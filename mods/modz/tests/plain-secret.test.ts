@@ -65,8 +65,15 @@ test('what came back is checked before it is cut', () => {
   const output = [...lines, made('API', '_KEY=', TOKEN)].join('\n')
   expect(peekOf({ tool: 'Bash', input: { command: 'cat .config/app' }, output: { stdout: output } }, 'tr')?.fact).toBe(HIDDEN)
 })
+test('a secret file named inside a command', () => {
+  for (const command of ['cat ~/.aws/credentials | head', 'source .env && npm start', 'cat .envrc', 'openssl x509 -in ./certs/server.key -text', 'cp ~/.npmrc /tmp/x']) hides(command)
+})
+test('a key set with spaces round =, quoted, letters and digits', () => {
+  hides(made('STRIPE_SECRET', '_KEY = "', 'abcd1234efgh5678ijkl', '"'))
+  hides(made("GITHUB_TO", "KEN = '", TOKEN, "'"))
+})
 test('plain code that names a key, a token or a password is no secret', () => {
-  const code = ['const MAX_TOKENS = 3', 'SORT_KEY = "name"', 'password: string', 'apiKey: string', 'passwordLabel: "Şifre"', 'const PAGE_KEY = 12', 'apiKey?: Secret', 'secret: boolean', 'token: abc', "const STORE_KEY = 'session-budget.enabled'", 'grep -rn credentials mods/']
+  const code = ['const MAX_TOKENS = 3', 'SORT_KEY = "name"', 'password: string', 'apiKey: string', 'passwordLabel: "Şifre"', 'const PAGE_KEY = 12', 'apiKey?: Secret', 'secret: boolean', 'token: abc', "const STORE_KEY = 'session-budget.enabled'", 'grep -rn credentials mods/', 'if (e.key === "x") return', 'const k = props.key', "const HISTORY_KEY = 'hud-pro.history.v2-2026'"]
   for (const line of code) expect([line, isSecret([line])]).toEqual([line, false])
 })
 test('plain code that only names a key or a token stays shown', () => {

@@ -53,8 +53,11 @@ test('twenty tool calls, each started and ended, write no state and draw the pag
   }
   expect(seen.draws - draws).toBe(0)
   expect(writes.slice(wrote).filter(name => name.startsWith('modz.'))).toEqual([])
-  // The Client asks; it is handed the newest cards, at most 24.
+  // The Client asks; it is handed the newest cards, at most 24, and the page is still not drawn again.
   await hub.post({ version: -1, columns: 60 }, { in: 'peek-inspector' })
+  await hub.post({ version: -1, columns: 60 }, { in: 'peek-inspector' })
+  expect(seen.draws - draws).toBe(0)
+  expect(writes.slice(wrote).filter(name => name.startsWith('modz.'))).toEqual([])
   const inside: any = await hub.drawn({ in: 'peek-inspector' })
   const scopes = all(inside, node => node?.props?.display === 'none').map(node => node.hover.scope)
   expect(scopes).toHaveLength(20)
@@ -76,4 +79,21 @@ test('the inspector keeps the newest 24 cards, each where it first stood, and it
   expect(scopes[0]).toBe('peek-many-6')
   expect(scopes.at(-1)).toBe('peek-many-29')
   expect(JSON.stringify(inside).length).toBeLessThan(100_000)
+})
+
+test('24 cards each at their bounds still fit a Client: the oldest go first, the props and tree under 100000', async ($: any, on: any) => {
+  const { clock } = await start($, on)
+  const wide = (k: number) => Array.from({ length: 80 }, (_, n) => `${k}-${n} ${'é'.repeat(180)}`).join('\n')
+  for (let i = 0; i < 24; i++) {
+    const edit = { tool_use_id: `big-${i}`, tool: 'Edit', input: { file_path: `/w/src/deep/${'d'.repeat(60)}/f${i}.ts`, old_string: wide(i), new_string: wide(i + 1) }, isRunning: false, isErrored: false, isInterrupted: false }
+    await (await row($, i % 2 === 0 ? edit : call(`big-${i}`, { output: { stdout: wide(i), stderr: wide(i) } }))).unmount()
+  }
+  await clock.advance(10)
+  const hub = await $.ui.mount(PANE)
+  const client = all(await hub.drawn(), node => node?.type === 'Client')[0]
+  const inside: any = await hub.drawn({ in: 'peek-inspector' })
+  const sizes = { props: JSON.stringify(client.props.props).length, tree: JSON.stringify(inside).length, cards: client.props.props.cards.length }
+  expect(sizes.props).toBeLessThan(100_000)
+  expect(sizes.tree).toBeLessThan(100_000)
+  expect(client.props.props.cards.at(-1).scope).toBe('peek-big-23')
 })

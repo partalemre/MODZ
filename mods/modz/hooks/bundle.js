@@ -2548,12 +2548,15 @@ const INSPECT_KEY = "peek-inspector";
 const WIDTH$4 = { most: 48, least: 30, edge: 2 };
 const ROWS = { most: 30, frame: 3, part: 2 };
 const PLAIN_UI = { Box: "Box", Text: "Text" };
+const PROPS_MOST = 95000;
+const fitting = (cards) => cards.length > 0 && JSON.stringify(cards).length > PROPS_MOST ? fitting(cards.slice(1)) : cards;
 const rowsOf$2 = (peek) => ROWS.frame + (peek.file === undefined ? 0 : 1) + peek.parts.reduce((sum, part) => sum + part.lines.length + ROWS.part, 0);
 function inspectProps(columns) {
   const { cards, version } = recentNow();
   const width = Math.max(WIDTH$4.least, Math.min(WIDTH$4.most, columns - WIDTH$4.edge));
   const rows = Math.min(ROWS.most, Math.max(0, ...cards.map((one) => rowsOf$2(one.peek))));
-  return { version, width, rows, cards: cards.map((one) => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang$2() }) })) };
+  const drawn = cards.map((one) => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang$2() }) }));
+  return { version, width, rows, cards: fitting(drawn) };
 }
 function inspector(ui, columns) {
   const { Client } = ui;
@@ -6896,8 +6899,20 @@ function answersTree(ui, a, ctx) {
   ].filter(Boolean);
 }
 
-const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|(^|\/)[^/\s]*credentials[^/\s]*\.(json|ya?ml|toml|ini|xml)$|(^|\/)credentials$|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i;
-const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|_authToken\s*=/;
+const AT = String.raw`(?:^|[/\s"'=])`;
+const END = String.raw`(?=[\s"'|;)]|$)`;
+const SECRET_PATH = new RegExp([
+  String.raw`${AT}\.env(rc)?(\.[\w.-]+)?${END}`,
+  String.raw`${AT}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
+  String.raw`(^|/)[^/\s"']+\.key${END}`,
+  String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)`,
+  String.raw`${AT}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
+  String.raw`(^|/)credentials${END}`,
+  String.raw`secrets?\.(json|ya?ml|toml)${END}`,
+  String.raw`${AT}service-account[^/\s"']*\.json${END}`,
+  String.raw`${AT}\.(npmrc|netrc|pgpass)${END}`
+].join("|"), "i");
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/;
 const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
 const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
 const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi;

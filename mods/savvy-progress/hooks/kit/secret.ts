@@ -3,12 +3,30 @@
 // a secret file by its name, a line that sets or sends a credential, a token of a known service. Plain code that only
 // names a key or a token (`const MAX_TOKENS = 3`, `SORT_KEY = "name"`, `password: string`) is no secret.
 
-// Files that hold secrets by their name.
-const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|(^|\/)[^/\s]*credentials[^/\s]*\.(json|ya?ml|toml|ini|xml)$|(^|\/)credentials$|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i
+// Files that hold secrets by their name, as a whole path or inside a command: a name starts after `/`, a space, a quote
+// or `=`, and ends at a space, a quote, `|`, `;`, `)` or the end.
+const AT = String.raw`(?:^|[/\s"'=])`
+const END = String.raw`(?=[\s"'|;)]|$)`
+const SECRET_PATH = new RegExp(
+  [
+    String.raw`${AT}\.env(rc)?(\.[\w.-]+)?${END}`,
+    String.raw`${AT}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
+    // `.key` only after a folder: code says `e.key` and `props.key` all the time.
+    String.raw`(^|/)[^/\s"']+\.key${END}`,
+    String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)`,
+    String.raw`${AT}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
+    String.raw`(^|/)credentials${END}`,
+    String.raw`secrets?\.(json|ya?ml|toml)${END}`,
+    String.raw`${AT}service-account[^/\s"']*\.json${END}`,
+    String.raw`${AT}\.(npmrc|netrc|pgpass)${END}`,
+  ].join('|'),
+  'i',
+)
 // An upper-case env name set as a shell or `.env` file sets it, with no space round `=` (code's `const STORE_KEY = 'x'`
 // has them): one that holds a key, token or secret given a long value that is not a number; one that holds a password
-// (PASS, PWD) given any word of four or more; npm's `_authToken=`.
-const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|_authToken\s*=/
+// (PASS, PWD) given any word of four or more; npm's `_authToken=`. With spaces round `=` (TOML, a settings file) the
+// value must be quoted, 16 or more, with letters and digits and no dot: a key, not a store's name.
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/
 // Sent with a request: an auth or cookie header, a user and password on the command line or in a web address, a key in
 // a query, a database client's `-p<password>`.
 const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i

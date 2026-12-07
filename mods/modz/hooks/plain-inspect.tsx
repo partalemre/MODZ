@@ -24,6 +24,12 @@ const ROWS = { most: 30, frame: 3, part: 2 }
 // The table a card is drawn with off any site: plain trees, as a Client's props carry them.
 const PLAIN_UI = { Box: 'Box', Text: 'Text' }
 
+// A Client's props and its drawn tree are each at most 100000 characters (ClientProps.props, ClientElements): past it
+// the Client unmounts. The oldest cards go first until the rest fit, with room for the frame around them.
+const PROPS_MOST = 95_000
+
+const fitting = <T,>(cards: T[]): T[] => (cards.length > 0 && JSON.stringify(cards).length > PROPS_MOST ? fitting(cards.slice(1)) : cards)
+
 const rowsOf = (peek: Peek): number => ROWS.frame + (peek.file === undefined ? 0 : 1) + peek.parts.reduce((sum, part) => sum + part.lines.length + ROWS.part, 0)
 
 /** The cards kept now as the inspector's props, laid out for a panel `columns` wide. */
@@ -31,8 +37,9 @@ export function inspectProps(columns: number): InspectProps {
   const { cards, version } = recentNow()
   const width = Math.max(WIDTH.least, Math.min(WIDTH.most, columns - WIDTH.edge))
   const rows = Math.min(ROWS.most, Math.max(0, ...cards.map(one => rowsOf(one.peek))))
+  const drawn = cards.map(one => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang() }) }))
 
-  return { version, width, rows, cards: cards.map(one => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang() }) })) }
+  return { version, width, rows, cards: fitting(drawn) }
 }
 
 /** The inspector at the front page's foot: its Client, with the cards kept when the page was drawn. */

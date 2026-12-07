@@ -12101,7 +12101,7 @@ const TR = {
 };
 const usageWords = () => pick({ en: EN, tr: TR });
 
-const MINUTE_MS$1 = 60000;
+const MINUTE_MS$2 = 60000;
 const TENTHS = 10;
 const BEFORE_SEPARATOR = " · ";
 function rateText(perHour) {
@@ -12112,7 +12112,7 @@ function rateText(perHour) {
 }
 function whyNoPace(pace) {
   const says = usageWords();
-  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$1;
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$2;
   if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
     return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
   if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
@@ -14834,6 +14834,8 @@ const villageWidth = (columns) => Math.max(WIDTH.min, Math.min(WIDTH.max, (colum
 const objOf = (value) => typeof value === "object" && value !== null ? value : null;
 const textOf = (value) => typeof value === "string" ? value : "";
 const listOf = (value) => Array.isArray(value) ? value.flatMap((one) => objOf(one) ?? []) : [];
+const MINUTE_MS$1 = 60000;
+const minutesOf = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null;
 function placedBy(plan) {
   return plan === undefined ? { done: 0, total: 0, step: null } : { done: plan.done, total: plan.total, step: { at: plan.at, subject: plan.step } };
 }
@@ -14843,24 +14845,27 @@ function stateOf(self, main) {
   const isAtWork = self === null ? main !== undefined && isWorking(main) : self.isWorking === true;
   return isAtWork ? "working" : "idle";
 }
-function mainOf(kept) {
+function mainOf(kept, now) {
   const self = objOf(kept.self);
   const main = listOf(kept.agents).find((run) => run.isMain === true);
   const dress = main === undefined ? { costume: "other", look: lookAt(0) } : { ...dressOf(main), look: lookOf$2(main) };
-  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
+  const since = self?.since;
+  const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
+  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
 }
 const otherOf = (chat) => ({
   id: textOf(chat.id),
   title: textOf(chat.title) || hubWords().village.otherChat,
   state: chat.state,
+  minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: { costume: "other", look: lookOf$2({ id: textOf(chat.id) }) }
 });
-function chatsOf(kept) {
+function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
   const others = listOf(kept.chats).filter((chat) => typeof chat.id === "string" && STATES.includes(chat.state) && (project === "" || chat.project === project));
-  return [mainOf(kept), ...others.map(otherOf)];
+  return [mainOf(kept, now), ...others.map(otherOf)];
 }
 function countsOf(chats) {
   if (chats.length < 2)
@@ -14879,10 +14884,11 @@ function placesOf(progress, span) {
   return progress.map((_, i) => order.find((one) => one.i === i)?.x ?? span.x0);
 }
 const shareOf = (chat) => chat.total === 0 ? 0 : chat.done / chat.total;
+const stateLine = (chat) => chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS$1)}`;
 function cardLines(chat) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }];
-  const head = chat.state === "waiting" ? [{ text: words.states.waiting, isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: words.states[chat.state] }];
+  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }];
   return [...head, ...step];
 }
 const WAIT_MARK = `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
@@ -14901,6 +14907,7 @@ function altOf(chats, more) {
   const said = chats.map((chat) => `${chat.title}: ${words.states[chat.state]}`).join(", ");
   return [words.alt, said, more > 0 ? `+${more}` : ""].filter(Boolean).join(" · ");
 }
+const fitted = (source, width) => source.replace(` width="${width}" height="${BANNER_H}" `, ' width="100%" ');
 function villageSvg(facts) {
   const { width } = facts;
   const shown = facts.chats.slice(0, MAX_CRABS);
@@ -14914,7 +14921,7 @@ function villageSvg(facts) {
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
-  return { source: paneSvg(width, BANNER_H, body), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
 }
 
 const PANE = HUB_PANE;
@@ -14997,7 +15004,7 @@ async function villageOf($, site) {
       tasks: await valueOf($.state.get({ plugin: "plan-steps", key: "tasks" }))
     };
     const now = Math.floor(await $.clock.now() / MINUTE_MS) * MINUTE_MS;
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept) });
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) });
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: "debug" });
     return null;

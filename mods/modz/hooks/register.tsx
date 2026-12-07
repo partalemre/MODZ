@@ -139,7 +139,7 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
     }
     const now = Math.floor((await $.clock.now()) / MINUTE_MS) * MINUTE_MS
 
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept) })
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) })
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: 'debug' })
 

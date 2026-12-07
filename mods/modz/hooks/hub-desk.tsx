@@ -28,14 +28,16 @@ function valueText(ui: Ui, opts: { key: string; tone: HubTone; text: string }) {
   return color === undefined ? <Text key={opts.key}>{opts.text}</Text> : <Text key={opts.key} color={color}>{opts.text}</Text>
 }
 
-// The name, pressed to open the mod's pane; it lights in the clay while the pointer is anywhere on the row. While
-// customizing it is only a name, so a press meant for Up or Hide never opens a pane.
+// The name, pressed to open the mod's pane; under the pointer it lights as the app lights any button. No hover style
+// of the row's own: a row with live values is redrawn many times a second while helpers work, and a style the surface
+// applies after each drawing blinked there (the owner saw the rows flicker, 2026-12-07). While customizing it is only
+// a name, so a press meant for Up or Hide never opens a pane.
 function nameLine(ui: Ui, view: HubView, row: HubRow) {
   const { Box, Button, Text } = ui
   const { pane, title, badge } = row.entry
   const name = view.isEditing
     ? <Text bold>{title}</Text>
-    : <Button key={`open-${pane}`} label={title} plain hover={{ color: 'claude' }} onPress={() => view.actions.onOpen(pane)} />
+    : <Button key={`open-${pane}`} label={title} plain onPress={() => view.actions.onOpen(pane)} />
 
   return (
     <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">

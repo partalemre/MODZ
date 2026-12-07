@@ -2088,7 +2088,6 @@ function nameLine$1(ui, view, row) {
     key: `open-${pane}`,
     label: title,
     plain: true,
-    hover: { color: "claude" },
     onPress: () => view.actions.onOpen(pane)
   });
   return h(Box, {

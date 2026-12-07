@@ -3,6 +3,8 @@ import type { EngineInterface, Register, ThemeKey } from 'claude-code'
 
 import type { CrabMood } from '../types'
 import { bandCrabSvg } from './band-svg'
+import { homeKind } from './home-dress'
+import type { Family } from './species'
 import { onOpen, showPane } from './band-pane'
 import { isWorldAsked, stripIo } from './band-io'
 import { t } from './i18n'
@@ -66,15 +68,15 @@ function buttons(ui: Ui, $: EngineInterface, view: JobView) {
 }
 
 /** `mood` is the home crab's while it sits in the row: only with `crabInBand` on and the session idle. */
-type BandInput = { view: JobView; cols: number; mood?: CrabMood }
+type BandInput = { view: JobView; cols: number; mood?: CrabMood; kind?: Family }
 
 // The job in words, as the app's own text: the title on top, wrapping to the column, never cut; under it one short
 // status in the state's colour (for helpers, the Agents page's own first line). Every number is said there with its
 // words, so no meter or bare percent.
 
-function desktopBand(ui: Ui, $: EngineInterface, { view, mood }: BandInput) {
+function desktopBand(ui: Ui, $: EngineInterface, { view, mood, kind }: BandInput) {
   const { Box, Svg, Text } = ui
-  const face = mood === undefined ? null : bandCrabSvg(mood)
+  const face = mood === undefined ? null : bandCrabSvg(mood, kind)
 
   return (
     <Box key="savvy-band" flexDirection="row" alignItems="center" columnGap={2}>
@@ -173,7 +175,8 @@ export function onBand(on: On, opts: BandOptions): void {
       return theirs
     }
     const view = await viewOf($)
-    const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) }
+    const kind = homeKind(await read($, agents))
+    const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand), ...(kind === undefined ? {} : { kind }) }
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input)
     const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns, isCrewSaid: job !== null })
     return (

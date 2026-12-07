@@ -11,13 +11,16 @@ export type FootLine = { text: string; label?: string; isBold?: boolean }
 export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
-/** `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
+/** `size`: how big it stands, 1 being the grid at DOT points a pixel (species.ts). `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
  *  milliseconds from now it stands at its place, 0 once there (until then hooks/foot-arrive.tsx draws it coming). */
-export type FootCrab = { id: string; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number }
+export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number }
 /** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `rise`: the ground's height
  *  over its lowest point, in points, a sample every FOOT_SAMPLE points along the scene. `isNight`, `isLively`: what
- *  lives on the ground goes by them (foot-life.tsx): fireflies or butterflies, astir while the session works. */
-export type FootProps = { cols: number; rise: number[]; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[]; isNight: boolean; isLively: boolean }
+ *  lives on the ground goes by them (foot-life.tsx): fireflies or butterflies, astir while the session works.
+ *  `only`: the one crab this instance draws and hears the pointer on, by its id (the session crab's draws the plan's
+ *  marks too); absent, all of the scene. A crab to an instance keeps each drawn tree small: the surface sends a
+ *  frame's tree whole, and may draw 100000 characters of it at most. */
+export type FootProps = { cols: number; rise: number[]; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[]; isNight: boolean; isLively: boolean; only?: string }
 
 /** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
  *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
@@ -35,24 +38,34 @@ const INSET = { from: 26, to: 44, flag: 16 }
 const GRID = { w: 30, feet: 26 }
 const DOT = 1.4
 const CRAB_PT = GRID.w * DOT
-const GAP_PT = CRAB_PT * 0.86
+// Two crabs stand this much of their two half-widths apart.
+const GAP = 1.1
 // A card is wide enough that a task's words seldom wrap, and no line of it takes more than two rows: with the name,
 // the job, the task, what it does, its time and its cost it still fits under the region's top.
 const CARD_COLS = 56
 const CARD_LINE_ROWS = 2
 // What the card's frame and padding take: rows over and under, columns left and right.
 const CARD_FRAME = { rows: 2, cols: 4 }
-// A card opens this far over the ground: past a crab's hat, the thought over it and its rise under the pointer.
-const CRAB_OVER = GRID.feet * DOT + 4
+// A card opens this far over the tallest crab's hat: past the thought over it and its rise under the pointer.
+const CARD_OVER = 4
 // The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
 const STRIDE = 9
 // The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
 const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
+// A card stays open this long after the pointer is found off its crab: the crab rises under the pointer and the
+// region grows as the card opens, and for a moment either can put the pointer beside it. The owner saw a card open
+// and shut over and over under a still pointer (2026-12-07); the likely cause is that the card shut, the crab dropped
+// back under the pointer and the card opened again. The wait and the box under the crab (HIT) both stand against it.
+const AWAY_MS = 160
+// Under each crab a box no eye sees, as wide and tall as the crab with its rise: the pointer between its legs or
+// beside its hat is still on it.
+const HIT = { c: 'rgba(0,0,0,0.01)', under: 2, over: 8 }
 
 // `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`:
 // when each crab stands at its place, and whether it has been drawn there.
-type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean> } }
+// `awayAt`: when the pointer was last found off the thing whose card is open, 0 while it is on it.
+type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
@@ -60,10 +73,14 @@ type Ui = Record<string, any>
 type Room = { cols: number; rows: number }
 // A place something stands, in points: along the scene, and over the box's edge.
 type Place = { x: number; lift: number }
-// `over`: how far over the box's edge its card opens, clear of the crabs that may stand there.
-type Spot = Place & { key: string; lines: FootLine[]; tall: number; over: number }
+// `half`: how far to each side the pointer finds it; `over`: how far over the box's edge its card opens, clear of
+// the crabs that may stand there.
+type Spot = Place & { key: string; lines: FootLine[]; tall: number; half: number; over: number }
 
 const crabsOf = (props: FootProps): FootCrab[] => [props.lead, ...props.helpers]
+// The crabs this instance draws, and whether the plan's marks are its to draw.
+const ownCrabs = (props: FootProps): FootCrab[] => crabsOf(props).filter(crab => props.only === undefined || crab.id === props.only)
+const hasMarks = (props: FootProps): boolean => props.only === undefined || props.only === props.lead.id
 
 // Frames counted by the timer: the time, should the surface's realm give none.
 let frames = 0
@@ -85,17 +102,25 @@ const rowsOf = (state: Local): number => (state.hover === '' ? FOOT_ROWS.rest : 
 const isThere = (ref: Local['ref'], crab: FootCrab, now: number): boolean => (ref.lands[crab.id] ?? 0) <= now
 
 function seat(props: FootProps, surface: Surface): Local {
-  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {} } }
+  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     const cur = surface.state
     frames += 1
-    if (cur === undefined || surface.isMotionReduced === true || surface.isWindowFocused === false) return
+    if (cur === undefined) return
+    // The card shuts once the pointer has stayed off its crab, whatever else moves or holds still.
+    if (cur.hover !== '' && cur.ref.awayAt > 0 && footClock.now() - cur.ref.awayAt >= AWAY_MS) {
+      cur.ref.awayAt = 0
+      surface.setState({ ...cur, hover: '' })
+
+      return
+    }
+    if (surface.isMotionReduced === true || surface.isWindowFocused === false) return
     cur.ref.beat += 1
     const now = footClock.now()
     // Drawn again when a helper lands, and when the legs change: a working scene redraws a few times a second.
-    const isLanding = crabsOf(cur.ref.props).some(crab => cur.ref.shown[crab.id] !== true && isThere(cur.ref, crab, now))
-    const isStep = cur.ref.beat % STRIDE === 0 && crabsOf(cur.ref.props).some(crab => crab.isMoving)
+    const isLanding = ownCrabs(cur.ref.props).some(crab => cur.ref.shown[crab.id] !== true && isThere(cur.ref, crab, now))
+    const isStep = cur.ref.beat % STRIDE === 0 && ownCrabs(cur.ref.props).some(crab => crab.isMoving)
     if (isLanding || isStep) surface.setState({ ...cur, stride: cur.stride + (isStep ? 1 : 0), landed: cur.landed + (isLanding ? 1 : 0) })
   })
   surface.onPointer(event => {
@@ -103,7 +128,12 @@ function seat(props: FootProps, surface: Surface): Local {
     if (cur === undefined) return
     const room = { cols: cur.ref.cols, rows: rowsOf(cur) }
     const hover = event.type === 'leave' ? '' : (spotAt(cur.ref.props, room, event)?.key ?? '')
-    if (hover !== cur.hover) surface.setState({ ...cur, hover })
+    // On a crab or a mark its card opens at once; off it, the card waits a moment before it shuts (AWAY_MS).
+    if (hover === '') cur.ref.awayAt = cur.hover === '' ? 0 : cur.ref.awayAt || footClock.now()
+    else {
+      cur.ref.awayAt = 0
+      if (hover !== cur.hover) surface.setState({ ...cur, hover })
+    }
   })
 
   return state
@@ -122,36 +152,48 @@ function layout(props: FootProps, cols: number): { from: number; to: number; ste
   const steps = props.steps.map((_, i) => (last <= 0 ? (from + to) / 2 : from + ((to - from) * i) / last))
   const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand
   const side = lead > (from + to) / 2 ? -1 : 1
+  // Each helper stands beside the one before it, as far off as the two are wide.
+  const crabs = [lead]
+  crabsOf(props).slice(1).forEach((crab, i) => crabs.push((crabs[i] ?? lead) + (side * GAP * CRAB_PT * ((crabsOf(props)[i]?.size ?? 1) + crab.size)) / 2))
 
-  return { from, to, steps, crabs: [lead, ...props.helpers.map((_, i) => lead + side * GAP_PT * (i + 1))] }
+  return { from, to, steps, crabs }
 }
 
+// Where every crab and step is; `crabs` holds a place for each crab of the scene, whoever draws it.
 function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] } {
   const lay = layout(props, cols)
+  const over = GRID.feet * DOT * Math.max(...crabsOf(props).map(crab => crab.size)) + CARD_OVER
 
   return {
     crabs: crabsOf(props).map((crab, i) => {
       const x = lay.crabs[i] ?? 0
 
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT, over: groundAt(props, x) + CRAB_OVER }
+      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: (CRAB_PT * crab.size) / 2, over: groundAt(props, x) + over }
     }),
     steps: props.steps.map((step, i) => {
       const x = lay.steps[i] ?? 0
 
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, over: groundAt(props, x) + CRAB_OVER }
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, half: 12, over: groundAt(props, x) + over }
     }),
   }
+}
+
+// The spots that are this instance's: its crabs, and the steps where the marks are its own.
+function own(props: FootProps, all: { crabs: Spot[]; steps: Spot[] }): { crabs: Spot[]; steps: Spot[] } {
+  const mine = new Set(ownCrabs(props).map(crab => `c:${crab.id}`))
+
+  return { crabs: all.crabs.filter(spot => mine.has(spot.key)), steps: hasMarks(props) ? all.steps : [] }
 }
 
 // The thing under the pointer: a crab before the step it stands over.
 function spotAt(props: FootProps, room: Room, event: ClientPointerEvent): Spot | undefined {
   const x = (event.fine?.x ?? event.x + 0.5) * FOOT_CELL.w
   const lift = (room.rows - (event.fine?.y ?? event.y + 0.5)) * FOOT_CELL.h
-  const all = spots(props, room.cols)
+  const all = own(props, spots(props, room.cols))
   const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2
   const reach = Math.min(12, all.steps.length < 2 ? 12 : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
 
-  return all.crabs.find(spot => isOn(spot, CRAB_PT / 2)) ?? all.steps.find(spot => isOn(spot, reach))
+  return all.crabs.find(spot => isOn(spot, spot.half)) ?? all.steps.find(spot => isOn(spot, reach))
 }
 
 // One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
@@ -273,21 +315,27 @@ export function lifeFacts(props: FootProps, cols: number): { walked: number; fla
   return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
 }
 
-// One crab's pixels: its legs step while it works and it rises a little under the pointer.
+// What a crab holds, by the stride: up past the body's bob and down with it, so the work shows in its hands.
+const HELD: [up: number, down: number] = [1, -1]
+
+// One crab's pixels at its size: while it works its legs step in turn, its body bobs, what it carries behind it sways
+// against the bob and what it holds is worked up and down; it rises a little under the pointer.
 function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
   const { state } = at
   const isUp = state.stride % 2 === 0
   const raised = state.hover === `c:${crab.id}` ? 4 : 0
-  const stepOf = (group: string): number => (!crab.isMoving ? 0 : group === 'la' ? (isUp ? 1 : 0) : group === 'lb' ? (isUp ? 0 : 1) : isUp ? 0 : -1)
+  const dot = DOT * crab.size
+  const STEP: Record<string, [up: number, down: number]> = { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }
+  const stepOf = (group: string): number => (!crab.isMoving ? 0 : (STEP[group] ?? HELD)[isUp ? 0 : 1])
 
   return crab.rects.map(([x, y, wide, tall, c, group], i) =>
-    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x - CRAB_PT / 2 + x * DOT, lift: at.lift + raised + (GRID.feet - y - tall + stepOf(group)) * DOT, w: wide * DOT, h: tall * DOT, c }),
+    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + raised + (GRID.feet - y - tall + stepOf(group)) * dot, w: wide * dot, h: tall * dot, c }),
   )
 }
 
 // The session crab's thought while it works: a small pill over its shoulder, three dots in it.
-function thought(ui: Ui, rows: number, at: Place) {
-  const pill = { x: at.x - CRAB_PT / 2 - 16, lift: at.lift + GRID.feet * DOT - 6 }
+function thought(ui: Ui, rows: number, at: Spot) {
+  const pill = { x: at.x - at.half - 16, lift: at.lift + at.tall - 6 }
 
   return [
     ink(ui, rows, { key: 'th1', x: pill.x + 2, lift: pill.lift, w: 18, h: 12, c: 'subtle' }),
@@ -340,22 +388,25 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   // here until it lands; with less motion asked for it simply stands there.
   ref.props = props
   ref.cols = cols
-  for (const crab of crabsOf(props)) ref.lands[crab.id] ??= surface.isMotionReduced === true ? 0 : now + crab.landsIn
+  for (const crab of ownCrabs(props)) ref.lands[crab.id] ??= surface.isMotionReduced === true ? 0 : now + crab.landsIn
   const room = { cols, rows: rowsOf(state) }
   const all = spots(props, cols)
-  const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
+  const mine = own(props, all)
+  const open = [...mine.crabs, ...mine.steps].find(spot => spot.key === state.hover)
+  const lead = hasMarks(props) ? all.crabs[0] : undefined
 
   return (
     <Box width={cols} height={room.rows}>
-      {marks(ui, props, room)}
-      {crabsOf(props).map((crab, i) => {
-        const at = all.crabs[i] ?? { x: 0, lift: 0 }
+      {hasMarks(props) ? marks(ui, props, room) : null}
+      {ownCrabs(props).map(crab => {
+        const at = mine.crabs.find(spot => spot.key === `c:${crab.id}`) ?? { x: 0, lift: 0 }
         if (!isThere(ref, crab, now)) return null
         ref.shown[crab.id] = true
+        const hit = 'half' in at ? [ink(ui, room.rows, { key: `hit-${crab.id}`, x: at.x - at.half, lift: Math.max(0, at.lift - HIT.under), w: at.half * 2, h: at.tall + HIT.over, c: HIT.c })] : []
 
-        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
+        return [...hit, ...pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })]
       })}
-      {props.lead.isMoving && all.crabs[0] !== undefined && open === undefined ? thought(ui, room.rows, all.crabs[0]) : null}
+      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, room.rows, lead) : null}
       {open === undefined ? null : card(ui, open, room)}
     </Box>
   )
@@ -366,7 +417,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
 export function crabPlaces(props: FootProps, cols: number): { x: number; lift: number; edge: number }[] {
   const middle = (cols * FOOT_CELL.w) / 2
 
-  return spots(props, cols).crabs.map(at => ({ x: at.x, lift: at.lift, edge: at.x < middle ? CRAB_PT / 2 - at.x : middle * 2 - at.x - CRAB_PT / 2 }))
+  return spots(props, cols).crabs.map(at => ({ x: at.x, lift: at.lift, edge: at.x < middle ? at.half - at.x : middle * 2 - at.x - at.half }))
 }
 
 export default Foot

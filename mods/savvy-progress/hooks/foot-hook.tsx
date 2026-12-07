@@ -30,6 +30,15 @@ const SPEC_PX = 720
 const came = new Map<string, { at: number; turn: number }>()
 let isSeated = false
 
+// The scene as one crab's instance needs it: every crab's place and size, and only its own boxes and card.
+const bare = (crab: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], lines: [] })
+const sceneOf = (props: FootProps, only: string): FootProps => ({
+  ...props,
+  only,
+  lead: props.lead.id === only ? props.lead : bare(props.lead),
+  helpers: props.helpers.map(crab => (crab.id === only ? crab : bare(crab))),
+})
+
 // Sets out the helpers not seen before, tells each crab how long until it stands, and names those still coming.
 function comers(props: FootProps, cols: number, now: number): ArriveProps {
   for (const crab of props.helpers) if (!came.has(crab.id)) came.set(crab.id, { at: isSeated || crab.isNew ? now : 0, turn: came.size })
@@ -41,7 +50,7 @@ function comers(props: FootProps, cols: number, now: number): ArriveProps {
     const age = now - (set?.at ?? 0)
     crab.landsIn = Math.max(0, ARRIVE_MS - age)
 
-    return set === undefined || place === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, rects: crab.rects, ...place, way: set.turn, age }]
+    return set === undefined || place === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, ...place, way: set.turn, age }]
   })
 
   return { cols, crabs }
@@ -62,7 +71,7 @@ export function onFoot(on: On): void {
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
-          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client (the pointer on a crab or a step's mark is its own), and over it the helpers on their way in, which draws nothing once they stand. */}
+          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab (the session crab's with the plan's marks; the pointer on a crab or a mark is its own, and each tree stays small), and over it the helpers on their way in, which draws nothing once they stand. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
           </Box>
@@ -72,9 +81,11 @@ export function onFoot(on: On): void {
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
           </Box>
-          <Box position="absolute" left={0} bottom={0} width={cols}>
-            <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
-          </Box>
+          {[props.lead, ...props.helpers].map(crab => (
+            <Box key={crab.id} position="absolute" left={0} bottom={0} width={cols}>
+              <Client key={crab.id === props.lead.id ? 'savvy-foot' : `savvy-foot-${crab.id}`} module="./foot-client.tsx" props={sceneOf(props, crab.id)} width={cols} />
+            </Box>
+          ))}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-arrive" module="./foot-arrive.tsx" props={coming} width={cols} />
           </Box>

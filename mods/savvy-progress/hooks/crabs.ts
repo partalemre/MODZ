@@ -16,6 +16,7 @@ export const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
 :is(.run,.act) g{transform-box:fill-box}
+:is(.run,.act) .bk{animation:st 1s steps(1) infinite -.5s}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
 .c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
@@ -178,8 +179,9 @@ export const crab = (x: number, y: number, opts: CrabOptions): string => {
   const key = paint(opts, f)
   const drawn = (cls: string) => (groups.get(cls) ?? []).map(l => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join('')}"/>`).join('')
   const group = (cls: string) => `<g class="${cls}">${drawn(cls)}</g>`
-  const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb')
-  const body = `<g class="bd">${drawn('bd')}${props.map(group).join('')}</g>`
+  const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb' && k !== 'bk')
+  // What a creature carries behind it lies under its outfit, as it was painted.
+  const body = `<g class="bd">${groups.has('bk') ? group('bk') : ''}${drawn('bd')}${props.map(group).join('')}</g>`
   const walk = opts.isWalking ? ' run' : opts.isBusy ? ' act' : ''
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group('la')}${group('lb')}</g></g>`
 }

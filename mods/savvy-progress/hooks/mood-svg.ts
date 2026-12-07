@@ -1,5 +1,7 @@
 import type { CrabMood } from '../types'
 import { crab } from './crabs'
+import { restingDress } from './home-dress'
+import type { Family } from './species'
 
 import { lookAt } from './identity'
 import { FONT } from './theme'
@@ -8,7 +10,8 @@ import { FONT } from './theme'
 // only loop is the live dot of work under way.
 
 /** What the empty pane draws of the home crab. */
-export type HomeMark = { mood: CrabMood }
+/** `kind`: the session's model family, once known: the home crab is that creature, as in the session's scene. */
+export type HomeMark = { mood: CrabMood; kind?: Family }
 
 /** The home crab is the first look: clay, dot eyes, Pip. */
 export const HOME_LOOK = lookAt(0)
@@ -27,7 +30,7 @@ const snoozeSvg = (x: number, y: number, scale: number): string => {
 /** The home crab at (x, y) in its mood. */
 export const homeCrab = (x: number, y: number, opts: { home: HomeMark; scale: number }): string => {
   const { mood } = opts.home
-  const body = crab(x, y, { costume: 'other', look: HOME_LOOK, mood, scale: opts.scale })
+  const body = crab(x, y, { ...restingDress(opts.home.kind), mood, scale: opts.scale })
   return mood === 'sleeping' ? body + snoozeSvg(x, y, opts.scale) : body
 }
 

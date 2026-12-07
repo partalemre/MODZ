@@ -1,12 +1,15 @@
 import type { AgentRun } from '../types'
 import { t } from './i18n'
+import { familyOf } from './species'
+import type { Family } from './species'
 
 // Each agent gets a look of its own: a shell colour, a pair of eyes and a name, handed out in order
 // of arrival so agents working side by side never wear the same one. The costume says the job (tiers.ts `dressOf`).
 
 export type Eyes = 'dot' | 'tall' | 'wide' | 'wink'
 
-export type Look = { shell: string; eyes: Eyes; name: string }
+/** `kind`: the creature it is, by its model's family (species.ts); absent, the crab as it always was. */
+export type Look = { shell: string; eyes: Eyes; name: string; kind?: Family }
 
 // Clay first (the brand body), then colours that stay readable under every costume's hat.
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
@@ -36,9 +39,11 @@ export const lookAt = (slot: number): Look => ({
 
 // The session's own loop is no crab with a pet name: it is called what it is. A courier is called by the worker it
 // serves, with its own name beside it: two couriers to one worker are told apart ("ChatGPT · Pip", "ChatGPT · Mako").
-export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'>): Look => {
+export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'> & { model?: string }): Look => {
   // A run with no slot of its own (a picture of a made-up one) gets a first-round name.
-  const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length)
+  const slot = lookAt(a.look ?? hashOf(a.id) % NAMES.length)
+  const kind = a.outside ? undefined : familyOf(a.model)
+  const look: Look = kind === undefined ? slot : { ...slot, kind }
   if (a.outside) return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` }
 
   return a.isMain === true ? { ...look, name: t().mainName } : look

@@ -9,7 +9,7 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_ROWS, footClock, land } from '../hooks/foot-client'
+import Foot, { FOOT_ROWS, crabPlaces, footClock, land } from '../hooks/foot-client'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
@@ -108,8 +108,10 @@ function seated(props: FootProps) {
   }
   const draw = (now: FootProps = props) => timed(() => JSON.stringify(Foot(now as never, surface)))
   const tick = () => timed(() => kept.tick?.())
+  // The pointer, by the same clock.
+  const point = (event: unknown) => timed(() => kept.point?.(event))
 
-  return { surface, kept, draw, clock, tick }
+  return { surface, kept, draw, clock, tick, point }
 }
 
 // The arrival module run by hand, on the same kind of clock.
@@ -129,7 +131,7 @@ function arriving(crabs: Comer[], cols = CELL.cols) {
 
   return { surface, clock, draw: () => timed(() => JSON.stringify(Arrive({ cols, crabs } as never, surface))), tick: () => timed(() => kept.tick?.()) }
 }
-const comer = (more: Partial<Comer> = {}): Comer => ({ id: 'h9', rects: footOf(scene(), CELL.cols).lead.rects as Comer['rects'], x: 380, lift: 20, edge: -359, way: 0, age: 0, ...more })
+const comer = (more: Partial<Comer> = {}): Comer => ({ id: 'h9', size: 1, rects: footOf(scene(), CELL.cols).lead.rects as Comer['rects'], x: 380, lift: 20, edge: -359, way: 0, age: 0, ...more })
 const WAYS = 8
 // How far a helper's first box is over the box's edge, in rows: the region's height changes, its foot does not.
 const upOf = (drawn: string, id: string): number => JSON.parse(drawn).props.height - Number(new RegExp(`"key":"${id}-0"[^}]*?"top":(-?[\\d.]+)`).exec(drawn)?.[1])
@@ -222,7 +224,8 @@ test('arrive: a helper that comes from the side starts at the scene`s end, never
 test('arrive: a frame is the comers alone, small; it asks for frames only while one comes, and draws nothing with less motion', () => {
   const { surface, clock, draw, tick } = arriving([comer({ way: 2 }), comer({ id: 'h8', way: 4, x: 500 })])
   clock.now += ARRIVE_MS / 3
-  expect(draw().length).toBeLessThan(30_000)
+  // Two at once, each a creature in its outfit: a frame of one is half of this.
+  expect(draw().length).toBeLessThan(36_000)
   const before = surface.state
   tick()
   expect(surface.state).not.toBe(before)
@@ -238,18 +241,31 @@ test('arrive: a frame is the comers alone, small; it asks for frames only while 
 test('client: the card opens for the crab under the pointer and for a step, and closes when the pointer leaves', () => {
   setLang('tr')
   const foot = footOf(scene({ helpers: [], lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
-  const { kept, draw } = seated(foot)
+  const { point, draw, clock, tick } = seated(foot)
   draw()
   // The session crab stands at the middle step: the middle column, on the edge.
   // At rest the region is the crabs' rows alone; with a card open it is tall, and the pointer counts from its new top.
-  kept.point?.({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
+  point({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
   expect(draw()).toContain('Claude, bu sohbetin kendisi')
   expect(draw()).toContain('$4,2')
-  kept.point?.({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
+  point({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
   expect(draw()).toContain('Step 1')
   expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
-  kept.point?.({ type: 'leave', x: 2, y: 0 })
+  // Off it, the card waits a moment before it shuts: a pointer found beside the crab for an instant, as the crab
+  // rises under it, does not shut the card and open it again.
+  point({ type: 'leave', x: 2, y: 0 })
+  tick()
+  expect(draw()).toContain('"key":"card"')
+  point({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
+  clock.now += 1000
+  tick()
+  expect(draw()).toContain('"key":"card"')
+  point({ type: 'leave', x: 2, y: 0 })
+  clock.now += 1000
+  tick()
   expect(draw()).not.toContain('"key":"card"')
+  // Under the crab a box no eye sees, so the pointer between its legs is still on it.
+  expect(draw()).toContain('"key":"hit-lead"')
 })
 
 // The open card, the last thing drawn: its place in cells and the rows its lines may take.
@@ -287,17 +303,61 @@ const TREE_MAX = 80_000
 
 test('client: the fullest scene, every helper standing and a card open, stays well under the size a Client may draw', () => {
   const crowd = Array.from({ length: 9 }, (_, i) => ({ run: run({ id: `helper-with-a-long-id-${i}`, look: i, description: LONG }), motion: 'arrive' as const }))
-  const { surface, draw } = seated(footOf(scene({ steps: steps(24, 9), helpers: crowd }), 122))
+  const foot = footOf(scene({ steps: steps(24, 9), helpers: crowd }), 122)
+  // A crab to an instance: the session crab's draws the plan's marks and its card, a helper's its own crab and card.
+  const { surface, draw } = seated({ ...foot, only: 'lead' })
   draw()
   surface.state = { ...surface.state, hover: 'c:lead' }
   const drawn = draw()
 
   expect(drawn).toContain('"key":"card"')
-  expect(drawn.length).toBeLessThan(TREE_MAX)
+  expect(drawn.length).toBeLessThan(TREE_MAX / 2)
   // The land is not the module's to draw; each step's mark is, so the pointer there is the module's to hear.
   expect(drawn).not.toContain('"key":"p0"')
   expect(drawn).toContain('"key":"m0"')
   expect(drawn).toContain('"key":"m23"')
+  expect(drawn).not.toContain('"key":"helper-with-a-long-id-8-0"')
+  for (const helper of foot.helpers) {
+    const one = seated({ ...foot, only: helper.id })
+    one.draw()
+    one.surface.state = { ...one.surface.state, hover: `c:${helper.id}` }
+    const own = one.draw()
+    expect(own).toContain('"key":"card"')
+    expect(own).toContain(`"key":"${helper.id}-0"`)
+    expect(own).not.toContain('"key":"lead-0"')
+    expect(own).not.toContain('"key":"m0"')
+    expect(own.length).toBeLessThan(TREE_MAX / 3)
+  }
+})
+
+// A box's place and size by its key, in cells.
+const boxOf = (drawn: string, key: string): number[] => {
+  const found = new RegExp(`"key":"${key}"[^}]*?"left":(-?[\\d.]+),"top":(-?[\\d.]+),"width":([\\d.]+),"height":([\\d.]+)`).exec(drawn)
+
+  return (found ?? []).slice(1).map(Number)
+}
+
+test('client: a helper stands smaller than the session crab, by its model and effort, feet on the same ground; one coming in lands as it will stand', () => {
+  const light = { run: run({ id: 'h1', look: 1, model: 'claude-haiku-5-5', effort: 'low' }), motion: '' as const }
+  const foot = footOf(scene({ helpers: [light] }), CELL.cols)
+  const still = { ...foot, lead: { ...foot.lead, isMoving: false }, helpers: foot.helpers.map(helper => ({ ...helper, isMoving: false })) }
+  const drawn = seated(still).draw()
+  const helper = still.helpers[0] as (typeof still.helpers)[number]
+  const edges = (id: string, crab: { rects: unknown[] }): number[][] => crab.rects.map((_, i) => boxOf(drawn, `${id}-${i}`)).map(([left = 0, , across = 0]) => [left, left + across])
+  const wide = (id: string, crab: { rects: unknown[] }): number => Math.max(...edges(id, crab).map(([, right = 0]) => right)) - Math.min(...edges(id, crab).map(([left = 0]) => left))
+
+  expect(still.lead.size).toBeGreaterThan(helper.size)
+  expect(wide('h1', helper) / wide('lead', still.lead)).toBeLessThan(0.75)
+  // Each box of the one coming in ends where the scene draws it standing: nothing jumps as the scene takes it over.
+  const place = crabPlaces(still, CELL.cols)[1] ?? { x: 0, lift: 0, edge: 0 }
+  const { clock, draw } = arriving([{ id: 'h1', size: helper.size, rects: helper.rects as Comer['rects'], ...place, way: 1, age: 0 }])
+  draw()
+  clock.now += ARRIVE_MS + 10
+  const landed = draw()
+  // The two regions differ in height, and a box's top is counted from its region's: the foot is the same.
+  const taller = JSON.parse(landed).props.height - JSON.parse(drawn).props.height
+  helper.rects.forEach((_, i) => boxOf(landed, `h1-${i}`).forEach((n, k) => expect(Math.abs(n - (k === 1 ? taller : 0) - (boxOf(drawn, `h1-${i}`)[k] ?? NaN))).toBeLessThan(0.002)))
+  expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 
 test('the land is the ground filled to its top, turf where the plan has walked and the path along it; no mark, well under a tree`s size', () => {
@@ -486,11 +546,15 @@ test('world: the scene stands on the message box, a client with the plan and the
   // Under the crabs, what lives on the ground: a module of its own, laid out by how far the plan has walked.
   // Behind the land the far hills, on it what lives there, then the crew, and over it the helpers on their way in:
   // each a module of its own.
-  expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
+  expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
+  // A crab to an instance, the session's first: each is told every crab's place and only its own boxes.
+  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['lead', 'a1'])
+  expect(clients[3].props.props.lead.rects).toEqual([])
+  expect(clients[3].props.props.helpers[0].rects.length).toBeGreaterThan(20)
   expect(clients[1].props.props.walked).toBeGreaterThan(0)
   // A helper is either on its way in or standing: the two modules are told the same of it.
   const helper = (client.props.props as FootProps).helpers[0]
-  expect(clients[3].props.props.crabs.map((crab: Comer) => crab.id)).toEqual((helper?.landsIn ?? 0) > 0 ? ['a1'] : [])
+  expect(clients[4].props.props.crabs.map((crab: Comer) => crab.id)).toEqual((helper?.landsIn ?? 0) > 0 ? ['a1'] : [])
 
   expect(client.props.module).toBe('hooks/foot-client.tsx')
   // No height of its own: the client's drawing gives it, three rows at rest, so the conversation keeps the pointer.
@@ -503,7 +567,7 @@ test('world: the scene stands on the message box, a client with the plan and the
   await foot.unmount()
   // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
   const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)
-  expect(((await narrow.findAll({ type: 'Client' })) as any[]).map(one => one.props.width)).toEqual([30, 30, 30, 30])
+  expect(((await narrow.findAll({ type: 'Client' })) as any[]).map(one => one.props.width)).toEqual([30, 30, 30, 30, 30])
   await narrow.unmount()
   const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
   expect((await terminal.drawn())?.type).toBe('engine')

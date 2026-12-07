@@ -1,5 +1,6 @@
-import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, SharedAgent, SharedPlan } from '../types'
+import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, SharedAgent, SharedDress, SharedPlan } from '../types'
 import { clip } from './format'
+import { dressIn, sharedDressOf } from './home-dress'
 import { lookOf } from './identity'
 import { HANDED } from './main-run'
 import { isWorking } from './crew-state'
@@ -76,7 +77,7 @@ export function sharedPlanOf(tasks: unknown): SharedPlan | undefined {
   return { done: steps.filter(one => one.status === 'completed').length, total: steps.length, at: at + 1, step: titleOf(String(step.subject)) }
 }
 
-export type Shared = { agents?: SharedAgent[]; plan?: SharedPlan }
+export type Shared = { agents?: SharedAgent[]; plan?: SharedPlan; dress?: SharedDress }
 
 export const beatOf = (self: SelfChat, at: number, shared: Shared = {}): Heartbeat => ({
   project: self.project,
@@ -86,10 +87,11 @@ export const beatOf = (self: SelfChat, at: number, shared: Shared = {}): Heartbe
   at,
   ...(shared.agents && shared.agents.length > 0 ? { agents: shared.agents } : {}),
   ...(shared.plan ? { plan: shared.plan } : {}),
+  ...(shared.dress ? { dress: shared.dress } : {}),
 })
 
-/** What a beat says, less when it was written, what agents cost and the plan: the part a change is measured on. The plan
- * rides along on the beats that go out anyway, so a plan that moves never adds a write of its own. */
+/** What a beat says, less when it was written, what agents cost, the plan and the crab's dress: the part a change is
+ * measured on. The plan and the dress ride along on the beats that go out anyway, so neither adds a write of its own. */
 export const bodyOf = (beat: Heartbeat): Omit<Heartbeat, 'at'> => ({
   project: beat.project,
   title: beat.title,
@@ -152,7 +154,10 @@ export function scanOf(entries: readonly [key: string, value: unknown][], own: s
     const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE))
     const agents = agentsIn(value.agents, now)
     const plan = planIn(value.plan)
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...(agents.length > 0 ? { agents } : {}), ...(plan ? { plan } : {}) })
+    // Checked and said again in its own shape: what another session wrote is not drawn as it came.
+    const worn = dressIn(value.dress, '')
+    const dress = worn === undefined ? undefined : sharedDressOf(worn)
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...(agents.length > 0 ? { agents } : {}), ...(plan ? { plan } : {}), ...(dress ? { dress } : {}) })
   }
   chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id))
   return { chats, gone }

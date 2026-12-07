@@ -5,7 +5,7 @@ import { dropStale, list } from './git'
 import { HUB_PANE, isOpenFor } from './hub'
 import { glyphOf, sortGlyphs } from './meta'
 import type { MetaMap } from './meta'
-import { motion, paneTree } from './pane'
+import { motion, paneTree, undoPaths } from './pane'
 import { withHome } from './home'
 import { pinned } from './pin'
 import { shownOf } from './stage'
@@ -17,6 +17,8 @@ import { META_KEY, enabledAtom, greetHub, metaAtom, repoOf, runnerOf, saveMeta, 
 import { ask, confirm } from './undo'
 import { words } from './words'
 import type { CheckpointEntry } from '../types'
+import { openUndoFile, undoCards } from './file-refs'
+import { setLang as setKitLang } from './kit/lang'
 
 const PANE = 'checkpoints'
 const TOGGLE = 'checkpoint'
@@ -86,7 +88,10 @@ type On = Parameters<Register>[0]
 // Commands answer with no text: a transcript row would be read by the model on its next request.
 function hookCommands(on: On): void {
   on('session.start', async ($, e, next) => {
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+    const language = await $.env.get('MODZ_LANG').catch(() => undefined)
+    setLang(language)
+    // The kit's own copy (the hover cards' words, kit/file-peek.ts) reads its own variable.
+    setKitLang(language)
     try {
       const saved = await $.store.get(STORE_KEY)
       await update($, enabledAtom, () => saved !== false)
@@ -185,7 +190,9 @@ export const register: Register = on => {
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => $.ui.log('checkpoint: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
-    const tree = paneTree(ui, view, { now, meta, look, actions, isHomed: isHubOn })
+    const cards = look.isRich ? await undoCards($, undoPaths(view.pending)) : null
+    const files = cards ? { ...cards, now, open: (path: string) => void openUndoFile($, path) } : undefined
+    const tree = paneTree(ui, view, { now, meta, look, actions, isHomed: isHubOn, ...(files ? { files } : {}) })
 
     return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: words().title }))
   })

@@ -30,3 +30,20 @@ test('a pane redraw keeps every button’s press handle', async ($: any, on: any
   await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })
   expect(await pane.find({ key: 'cp-confirm' })).toBeDefined()
 })
+
+test('desktop: the undo card names its files as presses that open them, by the kit\'s rule', async ($: any, on: any) => {
+  const fake = newFake({ refs: 'refs/checkpoints/s/1\tc1\t100\tfix login', diff: 'M\0src/a.ts\0' })
+  stub(on, fake)
+  on('fs.stat', (_: any, e: any) => {
+    if (e.path !== '/w/src/a.ts') throw new Error(`ENOENT ${e.path}`)
+    return { value: { kind: 'file', size: 1, mtimeMs: 1, isLink: false } }
+  })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
+  await $.command.run({ command: 'checkpoints', args: '' })
+  const pane = await $.ui.mount(PANE)
+  await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })
+  const name = await pane.find({ key: 'cp-file-src/a.ts' })
+  expect(name?.props).toMatchObject({ label: 'a.ts', plain: true })
+  await pane.press({ key: 'cp-file-src/a.ts' })
+  expect(fake.calls.some(call => call.argv.at(-1) === '/w/src/a.ts')).toBe(true)
+})

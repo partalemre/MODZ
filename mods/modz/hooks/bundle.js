@@ -1870,10 +1870,10 @@ function styleOf$1() {
   const dark = varsOf$2(DARK$5);
   return `<style>svg{${varsOf$2(LIGHT$6)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
 }
-const SCHEME$3 = { light: "light", dark: "dark", auto: "light dark" };
+const SCHEME$4 = { light: "light", dark: "dark", auto: "light dark" };
 function svgDoc$4(doc) {
   const width = Math.round(doc.width);
-  const scheme = `:root{color-scheme:${SCHEME$3[doc.theme]}}`;
+  const scheme = `:root{color-scheme:${SCHEME$4[doc.theme]}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf$1()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
 }
 function themeOf(value) {
@@ -1893,7 +1893,7 @@ const NAME_PX$1 = 28;
 function inkDoc(o) {
   const cls = `.fg-${o.ink}`;
   const dark = `{fill:${DARK$5.roles[o.ink].fg}}`;
-  const css = `:root{color-scheme:${SCHEME$3[o.theme]}}${cls}{fill:${LIGHT$6.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
+  const css = `:root{color-scheme:${SCHEME$4[o.theme]}}${cls}{fill:${LIGHT$6.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
 }
 function hubMarkSvg(theme) {
@@ -1997,7 +1997,7 @@ const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash
 
 const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
 const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
-const SCHEME$2 = "<style>:root{color-scheme:light dark}</style>";
+const SCHEME$3 = "<style>:root{color-scheme:light dark}</style>";
 const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
 const PASS_MS = 120;
 const MAX_ORDER = 12;
@@ -2008,7 +2008,7 @@ function animate(source, spec) {
   if (parts === null)
     return source;
   const [, open, inner = "", close] = parts;
-  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$2;
+  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$3;
   const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
   const body = entering(lit, spec.cue);
   const css = motionCss(body);
@@ -6215,11 +6215,48 @@ function draftTree(ui, view, on) {
   })));
 }
 
+const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g;
+const SCHEME$2 = "file://";
+const MAX_LINKS = 256;
+const fileHrefs = (text) => [...new Set([...text.matchAll(FILE_HREF)].map((match) => match[1] ?? ""))].filter(Boolean).slice(0, MAX_LINKS);
+function pathOfHref(href) {
+  if (!href.startsWith(SCHEME$2))
+    return null;
+  try {
+    const path = decodeURI(href.slice(SCHEME$2.length));
+    return path.startsWith("/") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, open) {
+  const hrefs = fileHrefs(text);
+  if (hrefs.length === 0)
+    return {};
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null;
+      if (path !== null)
+        open(path);
+    }
+  };
+}
+
 let mainTranscript = "";
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+function logLink(ui, o) {
+  return h(ui.Markdown, {
+    key: o.key,
+    dimColor: true,
+    text: o.text,
+    ...o.open ? fileLinkProps(o.text, o.open) : {}
+  });
+}
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a, planSaid) {
+function aboutTree(ui, a, at = {}) {
+  const { planSaid } = at;
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -6236,11 +6273,7 @@ function aboutTree(ui, a, planSaid) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
-    key: `about-log-${a.id}`,
-    dimColor: true,
-    text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
-  }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, open: at.open }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
 const SENTENCES = 1;
@@ -7070,7 +7103,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, { ...ctx.planSaid === undefined ? {} : { planSaid: ctx.planSaid }, ...ctx.files ? { open: ctx.files.open } : {} }), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -7087,16 +7120,20 @@ function detailTree(ui, a, ctx) {
 }
 
 const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
-function reportTree(ui, view, key) {
+function reportTree(ui, view, at) {
   const { Text } = ui;
+  const { key } = at;
   if (view.reportPath === undefined)
     return null;
   const link = filesMarkdown([view.reportPath]);
+  const text = `${view.reportLabel}: ${link}`;
+  const press = at.open ? fileLinkProps(text, at.open) : {};
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
       dimColor: true,
-      text: `${view.reportLabel}: ${link}`
+      text,
+      ...press
     });
   return h(Text, {
     key,
@@ -7113,8 +7150,10 @@ function outsideState(ui, a) {
     ...tone === undefined ? {} : { color: tone }
   }, view.short);
 }
-function outsideTree(ui, a, key, isStateSaid = false) {
+function outsideTree(ui, a, at) {
   const { Box, Text } = ui;
+  const { key } = at;
+  const isStateSaid = at.isStateSaid === true;
   const view = outsideWords(a, t());
   if (view === undefined)
     return null;
@@ -7135,7 +7174,7 @@ function outsideTree(ui, a, key, isStateSaid = false) {
     dimColor: true
   }, view.hint), view.tokens === undefined ? null : h(Text, {
     dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.open ? { open: at.open } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -7301,7 +7340,7 @@ function rowBody(ui, a, ctx) {
     flexShrink: 1,
     minWidth: 0,
     rowGap: 0
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...ctx.files ? { open: ctx.files.open } : {} }), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
 function agentRow(ui, a, ctx) {
   const { Box } = ui;
@@ -8264,7 +8303,7 @@ function moreOf(pending, y) {
   const said = words$4().moreFiles(more);
   return { svg: text$1({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
 }
-function diffstatSvg(frame, pending) {
+function diffstatSvg(frame, pending, isListed = false) {
   const total = pending.added + pending.removed;
   const sumFont = { size: 13, isMono: true };
   const summary = runs$1({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
@@ -8275,11 +8314,12 @@ function diffstatSvg(frame, pending) {
   const isNoteBeside = noteX + measure$4(parts, { size: 11.5 }) <= frame.width;
   const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
-  const isTall = pending.files.some((file) => !fileFits(frame, file));
+  const drawn = isListed ? [] : pending.files;
+  const isTall = drawn.some((file) => !fileFits(frame, file));
   const rowH = isTall ? FILE_ROW_TALL : FILE_ROW_H;
-  const files = pending.files.map((file, index) => fileRow$1(frame, file, { y: statH + index * rowH, isTall }));
-  const more = moreOf(pending, statH + pending.files.length * rowH);
-  const height = statH + pending.files.length * rowH + more.height;
+  const files = drawn.map((file, index) => fileRow$1(frame, file, { y: statH + index * rowH, isTall }));
+  const more = moreOf(pending, statH + drawn.length * rowH);
+  const height = statH + drawn.length * rowH + more.height;
   const listed = [...pending.files.map((file) => file.path), ...more.text === "" ? [] : [more.text]].join(", ");
   return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` });
 }
@@ -8449,12 +8489,32 @@ function picture$1(ui, drawing, key, opts) {
     ...motion$3.pic(key, drawing, opts)
   });
 }
+const undoPaths = (pending) => pending?.root === undefined ? [] : pending.files.map((file) => `${pending.root}/${file.path}`);
+function undoFiles(ui, pending, opts) {
+  const { files } = opts;
+  if (!files || !opts.look.isRich || pending.root === undefined)
+    return null;
+  const said = words$4();
+  const { Box } = ui;
+  return h(Box, {
+    key: "cp-files",
+    flexDirection: "column"
+  }, pending.files.map((file, i) => {
+    const path = `${pending.root}/${file.path}`;
+    const facts = [file.path.includes("/") ? file.path.replace(/\/[^/]*$/, "") : "", `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ""].filter(Boolean).join(" · ");
+    return fileRef(ui, { path, key: `cp-file-${file.path}`, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...files.peeks[path] ? { peek: files.peeks[path] } : {}, ...isCardAbove(i, pending.files.length) ? { isAbove: true } : {}, after: [h(ui.Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, facts)] });
+  }));
+}
 function confirmCard(ui, pending, opts) {
   const { Box, Button } = ui;
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$3, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$4();
   const head = headSvg$2(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
   const confirm = confirmOf();
+  const listed = undoFiles(ui, pending, opts);
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -8462,7 +8522,7 @@ function confirmCard(ui, pending, opts) {
     paddingX: 2,
     paddingY: 1,
     rowGap: 1
-  }, picture$1(ui, head, "cp-card-head"), picture$1(ui, diffstatSvg(frame, pending), "cp-card-stat"), notesOf(pending).map((note, index) => h(ui.Text, {
+  }, picture$1(ui, head, "cp-card-head"), picture$1(ui, diffstatSvg(frame, pending, listed !== null), "cp-card-stat"), listed, notesOf(pending).map((note, index) => h(ui.Text, {
     key: `cp-note-${index}`,
     dimColor: true,
     wrap: "wrap"
@@ -8600,7 +8660,8 @@ const CP_THEME = { plugin: "checkpoint", key: "theme" };
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 async function checkpointsPage($, ui, site, act) {
   setLang$3(lang$2());
-  const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()]);
+  setLang$6(lang$2());
+  const [viewSet, metaSet, themeSet, now, refs] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now(), readFileRefs($)]);
   const view = viewSet.value ?? EMPTY_VIEW;
   const meta = metaSet.value ?? {};
   const theme = themeSet.value ?? AUTO$1;
@@ -8610,7 +8671,8 @@ async function checkpointsPage($, ui, site, act) {
     onCancel: () => act("cancel")
   };
   const look = { theme, columns: site.columns, isRich: site.surface !== "terminal" };
-  return paneTree$2(ui, view, { now, meta, look, actions });
+  const files = look.isRich ? pageFileRefs($, refs, undoPaths(view.pending)) : undefined;
+  return paneTree$2(ui, view, { now, meta, look, actions, ...files ? { files } : {} });
 }
 
 const mem = {

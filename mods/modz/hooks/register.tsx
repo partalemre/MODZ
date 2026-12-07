@@ -1,7 +1,6 @@
-// MODZ: the one pane that opens by itself (DESIGN.md §9). It lists every mod's pane with the
-// mod's own live line, and asks the owning mod to open its pane when a row is pressed. The hub,
-// its catalog ("Modlar") and every mod's pane take turns in one panel (kit/stage.ts): whichever
-// opens last is the one shown, the rest close, so they never pile up as tabs.
+// MODZ: the one pane that opens by itself (DESIGN.md §9). It lists every mod's pane with the mod's own live line,
+// and asks the owning mod to open its pane when a row is pressed. The hub, its catalog ("Modlar") and every mod's
+// pane take turns in one panel (kit/stage.ts): whichever opens last is shown, the rest close, never piling up as tabs.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
@@ -34,7 +33,7 @@ import { refreshSide, sidePage, wireUpkeep } from './upkeep'
 import type { Theme } from './theme'
 import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
-import { chatsOf, villageSvg, villageWidth } from './village'
+import { chatsOf, skyIn, villageSvg, villageWidth } from './village'
 import type { Banner } from './village'
 import { hubWords } from './words'
 
@@ -131,12 +130,12 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   if ((prefs as { world?: unknown } | undefined)?.world !== true) return null
   try {
     // Side by side: under a busy hooks worker every await waits its turn, so reads in a row add up while the pane is blank.
-    const [self, crew, chats, tasks, clock] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'village' })),
-      valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now()])
+    const [self, crew, chats, tasks, clock, sky] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'village' })),
+      valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now(), valueOf($.state.get({ plugin: 'savvy-progress', key: 'sky' }))])
     const kept = { self, crew, chats, tasks }
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS
 
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) })
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky) }) // the backdrop's sky; none yet: the hour's own
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: 'debug' })
 

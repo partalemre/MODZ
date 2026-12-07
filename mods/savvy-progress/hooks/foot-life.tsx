@@ -3,18 +3,21 @@
 // day. Where the plan has walked the growth is green and in flower; ahead of it the ground is bare and grey. It is
 // astir while the session works and breathes slowly while it rests; reduced motion and a window out of sight still it.
 //
-// This file is loaded by itself, beside the page: it imports nothing of the mod's, so the few measures it shares
-// with foot-client.tsx are written again here.
+// The scene's paint and sampling come in as this module's own imports, loaded with it (hooks/foot-ink.tsx says why).
 import type { ClientModule, ClientSurface } from 'claude-code'
+
+import { FOOT_CELL as CELL, cells, half, ink as inkIn } from './foot-ink'
+import type { InkBox } from './foot-ink'
+import { FOOT_SAMPLE as SAMPLE } from './foot-lay'
 
 /** `rise`: the ground's height as foot-client.tsx samples it; `walked`, `flag`: points along the scene. */
 export type LifeProps = { cols: number; rise: number[]; walked: number; flag: number; marks: number[]; isAllDone: boolean; isNight: boolean; isLively: boolean }
 
-// As foot-client.tsx's FOOT_CELL, FOOT_SAMPLE, FOOT_ROWS.rest and its ground's top.
-const CELL = { w: 8.4, h: 17 }
-const SAMPLE = 4
+// As foot-client.tsx's FOOT_ROWS.rest and its ground's top (the flat path's turf).
+// Every edge falls on a half point, as there (the window is a 2x screen), and everything is drawn about a third bigger
+// than before 2026-12-07, in step with the bigger crabs.
 const ROWS = 4
-const TOP = 7
+const TOP = 1
 // The surface is asked for a frame this often; a resting scene takes one in REST_EVERY.
 const TICK_MS = 130
 const REST_EVERY = 9
@@ -29,7 +32,6 @@ type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduc
 type Ui = Record<string, any>
 type At = { x: number; lift: number }
 
-const cells = (n: number): number => Math.round(n * 1000) / 1000
 // The same number each time for a place and a salt, between 0 and 1.
 const rnd = (i: number, salt: number): number => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
@@ -38,18 +40,16 @@ const rnd = (i: number, salt: number): number => {
 }
 const topAt = (props: LifeProps, x: number): number => TOP + (props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / SAMPLE)))] ?? 0)
 
-function ink(ui: Ui, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
-  const { Box } = ui
-
-  return <Box key={box.key} position="absolute" left={cells(box.x / CELL.w)} top={cells(ROWS - (box.lift + box.h) / CELL.h)} width={cells(box.w / CELL.w)} height={cells(box.h / CELL.h)} backgroundColor={box.c} />
-}
+// What lives here is drawn in the scene's resting rows.
+const ink = (ui: Ui, box: InkBox) => inkIn(ui, ROWS, box)
 
 function glyph(ui: Ui, at: At & { key: string; of: keyof typeof GLYPH; c: string }) {
   const { Box, Text } = ui
   const { ch, cx, cy } = GLYPH[at.of]
+  const [x, lift] = [half(at.x - cx), half(at.lift - cy)]
 
   return (
-    <Box key={at.key} position="absolute" left={cells((at.x - cx) / CELL.w)} top={cells(ROWS - (at.lift - cy) / CELL.h - 1)} width={2} height={1}>
+    <Box key={at.key} position="absolute" left={cells(x / CELL.w)} top={cells(ROWS - lift / CELL.h - 1)} width={2} height={1}>
       <Text color={at.c}>{ch}</Text>
     </Box>
   )
@@ -57,37 +57,39 @@ function glyph(ui: Ui, at: At & { key: string; of: keyof typeof GLYPH; c: string
 
 // Three blades, each a foot that stands and a tip that leans with the wind.
 const BLADES = [
-  { dx: -2.4, h: 4 },
-  { dx: 0, h: 6.5 },
-  { dx: 2.4, h: 4.6 },
+  { dx: -3, h: 5.5 },
+  { dx: 0, h: 8.5 },
+  { dx: 3, h: 6 },
 ] as const
 
 function tuft(ui: Ui, at: At & { key: string; lean: number; size: number; c: string }) {
   return BLADES.flatMap((blade, k) => [
-    ink(ui, { key: `${at.key}f${k}`, x: at.x + blade.dx, lift: at.lift, w: 1.1, h: (blade.h * at.size) / 2, c: at.c }),
-    ink(ui, { key: `${at.key}t${k}`, x: at.x + blade.dx + at.lean, lift: at.lift + (blade.h * at.size) / 2, w: 1.1, h: (blade.h * at.size) / 2, c: at.c }),
+    ink(ui, { key: `${at.key}f${k}`, x: at.x + blade.dx, lift: at.lift, w: BLADE_W, h: (blade.h * at.size) / 2, c: at.c }),
+    ink(ui, { key: `${at.key}t${k}`, x: at.x + blade.dx + at.lean, lift: at.lift + (blade.h * at.size) / 2, w: BLADE_W, h: (blade.h * at.size) / 2, c: at.c }),
   ])
 }
 
-const STEM = 7
+const STEM = 9.5
+// A blade of grass is this many points wide.
+const BLADE_W = 1.5
 
 function flower(ui: Ui, at: At & { key: string; lean: number; of: 'flower' | 'bloom'; isOut: boolean }) {
   const head = at.isOut ? (at.of === 'flower' ? INK.pink : INK.gold) : 'inactive'
 
   return [
     ink(ui, { key: `${at.key}s`, x: at.x - 0.5, lift: at.lift, w: 1, h: STEM, c: at.isOut ? INK.deep : INK.rest }),
-    glyph(ui, { key: `${at.key}h`, x: at.x + at.lean, lift: at.lift + STEM + 2.5, of: at.of, c: head }),
+    glyph(ui, { key: `${at.key}h`, x: at.x + at.lean, lift: at.lift + STEM + 3, of: at.of, c: head }),
   ]
 }
 
 const bush = (ui: Ui, at: At & { key: string; isOut: boolean }) => [
-  glyph(ui, { key: `${at.key}a`, x: at.x - 3, lift: at.lift + 3.5, of: 'club', c: at.isOut ? INK.deep : INK.restDeep }),
-  glyph(ui, { key: `${at.key}b`, x: at.x + 3, lift: at.lift + 4.5, of: 'club', c: at.isOut ? INK.grass : INK.rest }),
+  glyph(ui, { key: `${at.key}a`, x: at.x - 4, lift: at.lift + 5, of: 'club', c: at.isOut ? INK.deep : INK.restDeep }),
+  glyph(ui, { key: `${at.key}b`, x: at.x + 4, lift: at.lift + 6, of: 'club', c: at.isOut ? INK.grass : INK.rest }),
 ]
 
 const stone = (ui: Ui, at: At & { key: string }) => [
-  ink(ui, { key: `${at.key}a`, x: at.x - 3, lift: at.lift, w: 6, h: 2.4, c: 'subtle' }),
-  ink(ui, { key: `${at.key}b`, x: at.x - 1.6, lift: at.lift + 2.4, w: 3.4, h: 1.6, c: 'subtle' }),
+  ink(ui, { key: `${at.key}a`, x: at.x - 4, lift: at.lift, w: 8, h: 3, c: 'subtle' }),
+  ink(ui, { key: `${at.key}b`, x: at.x - 2, lift: at.lift + 3, w: 4.5, h: 2, c: 'subtle' }),
 ]
 
 // Growth comes in patches, a meadow here and a bare stretch there, as it does on a hillside: evenly spaced, the same
@@ -114,7 +116,7 @@ function places(wide: number): { x: number; kind: Kind; size: number }[] {
   }).flat()
 }
 
-const TREE = { trunk: 8, wide: 1.6, bark: '#7A5B45' }
+const TREE = { trunk: 10.5, wide: 2, bark: '#7A5B45' }
 const MARK_CLEAR = 11
 
 // A small round tree: a trunk and three tufts of leaves that sway a little.
@@ -124,9 +126,9 @@ function tree(ui: Ui, at: At & { key: string; lean: number; isOut: boolean }) {
 
   return [
     ink(ui, { key: `${at.key}k`, x: at.x - TREE.wide / 2, lift: at.lift, w: TREE.wide, h: TREE.trunk, c: at.isOut ? TREE.bark : INK.restDeep }),
-    glyph(ui, { key: `${at.key}a`, x: at.x - 3.2 + at.lean * 0.5, lift: top + 1.5, of: 'dot', c: dark }),
-    glyph(ui, { key: `${at.key}b`, x: at.x + 3.2 + at.lean * 0.5, lift: top + 1.5, of: 'dot', c: dark }),
-    glyph(ui, { key: `${at.key}c`, x: at.x + at.lean, lift: top + 5, of: 'dot', c: bright }),
+    glyph(ui, { key: `${at.key}a`, x: at.x - 4.5 + at.lean * 0.5, lift: top + 2, of: 'dot', c: dark }),
+    glyph(ui, { key: `${at.key}b`, x: at.x + 4.5 + at.lean * 0.5, lift: top + 2, of: 'dot', c: dark }),
+    glyph(ui, { key: `${at.key}c`, x: at.x + at.lean, lift: top + 6.5, of: 'dot', c: bright }),
   ]
 }
 
@@ -148,16 +150,16 @@ function growth(ui: Ui, props: LifeProps, t: number) {
 }
 
 // The flag past the last step: its cloth in strips that ride a wave, green once every step is done.
-const CLOTH = { strips: 5, w: 2, h: 6, pole: 21 }
+const CLOTH = { strips: 5, w: 2.5, h: 8, pole: 28, poleW: 1.5 }
 
 function flag(ui: Ui, props: LifeProps, t: number) {
   const at = { x: props.flag, lift: topAt(props, props.flag) }
   const c = props.isAllDone ? INK.ok : INK.run
 
   return [
-    ink(ui, { key: 'pole', x: at.x, lift: at.lift, w: 1.3, h: CLOTH.pole, c: 'inactive' }),
+    ink(ui, { key: 'pole', x: at.x, lift: at.lift, w: CLOTH.poleW, h: CLOTH.pole, c: 'inactive' }),
     ...Array.from({ length: CLOTH.strips }, (_, k) =>
-      ink(ui, { key: `fl${k}`, x: at.x + 1.3 + k * CLOTH.w, lift: at.lift + CLOTH.pole - CLOTH.h + Math.sin(t * 0.9 - k * 0.8) * (0.3 + k * 0.25), w: CLOTH.w, h: CLOTH.h, c }),
+      ink(ui, { key: `fl${k}`, x: at.x + CLOTH.poleW + k * CLOTH.w, lift: at.lift + CLOTH.pole - CLOTH.h + Math.sin(t * 0.9 - k * 0.8) * (0.3 + k * 0.25), w: CLOTH.w, h: CLOTH.h, c }),
     ),
   ]
 }
@@ -172,7 +174,7 @@ function fireflies(ui: Ui, props: LifeProps, t: number) {
     if (Math.sin(t * 0.33 + i * 1.7) < -0.15) return null
     const x = 20 + rnd(i, 5) * (wide - 40) + Math.sin(t * 0.07 + i * 2.1) * 16
 
-    return ink(ui, { key: `ff${i}`, x, lift: topAt(props, x) + 12 + rnd(i, 6) * 22 + Math.sin(t * 0.11 + i) * 6, w: 1.6, h: 1.6, c: INK.glow })
+    return ink(ui, { key: `ff${i}`, x, lift: topAt(props, x) + 12 + rnd(i, 6) * 22 + Math.sin(t * 0.11 + i) * 6, w: 2, h: 2, c: INK.glow })
   })
 }
 
@@ -185,13 +187,13 @@ function butterflies(ui: Ui, props: LifeProps, t: number) {
   return Array.from({ length: WINGS }, (_, i) => {
     const x = 40 + rnd(i, 7) * (wide - 80) + Math.sin(t * 0.05 + i * 3) * 34
     const lift = topAt(props, x) + 16 + Math.sin(t * 0.13 + i * 3) * 8
-    const span = (t + i) % 2 === 0 ? 2.4 : 1
+    const span = (t + i) % 2 === 0 ? 3 : 1.5
     const c = i % 2 === 0 ? INK.pink : INK.gold
 
     return [
-      ink(ui, { key: `bl${i}`, x: x - span, lift, w: span, h: 2.6, c }),
-      ink(ui, { key: `br${i}`, x: x + 0.8, lift, w: span, h: 2.6, c }),
-      ink(ui, { key: `bb${i}`, x, lift: lift - 0.4, w: 0.8, h: 2.2, c: 'inactive' }),
+      ink(ui, { key: `bl${i}`, x: x - span, lift, w: span, h: 3.5, c }),
+      ink(ui, { key: `br${i}`, x: x + 1, lift, w: span, h: 3.5, c }),
+      ink(ui, { key: `bb${i}`, x, lift: lift - 0.5, w: 1, h: 3, c: 'inactive' }),
     ]
   })
 }

@@ -178,9 +178,10 @@ function desktopCard(ui: any, $: EngineInterface, card: { entry: PrEntry & { vie
     <Box key={`c-${entry.url}`} flexDirection="column" gap={1}>
       <Box key={`h-${entry.url}`} flexDirection="column">
         <Svg key={`p-${entry.url}`} {...cardSvg(entry, { now: card.now, width: card.width })} />
-        {/* Hovering the card names the failing checks, in the flow: a chat row clips a floating card. */}
+        {/* The failing checks are named under the picture, always: a hover reveal in a chat row grew the row under a
+            passing pointer and moved the chat (owner, 2026-12-07). */}
         {failing.length === 0 ? null : (
-          <Box display="none" hover={{ display: 'flex' }} paddingTop={1}>
+          <Box paddingTop={1}>
             <Text wrap="wrap"><Text color="error">{words().failingLabel}:</Text> {failing.join(' · ')}</Text>
           </Box>
         )}

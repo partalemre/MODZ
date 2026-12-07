@@ -81,7 +81,7 @@ test('every word on the page takes strong, normal, quiet or an allowed theme key
   expect(await badColours(ui)).toEqual([])
 })
 
-test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card names its aim, one press per row', async ($: any, on: any) => {
+test('each step in "Adımlar" leads with its kind\'s coloured icon, nothing under it waits for a hover, one press per row', async ($: any, on: any) => {
   const { clock } = await setup($, on)
   await ownerCase($, clock, 5)
   const ui = await mount($)
@@ -93,12 +93,10 @@ test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card
     expect(icon?.props?.source).toMatch(/#[0-9A-Fa-f]{6}/)
     expect(icon?.props?.isInteractive).toBeUndefined()
   }
-  // Its hover card waits hidden in the flow under the step, never floating over the steps below it (the drawn tree
-  // leaves `hover` out, so the reveal itself is not seen here).
-  const card = walk(steps[0]).find(n => n.props?.display === 'none')
-  expect(card).toBeDefined()
-  expect(card?.props?.position).toBeUndefined()
-  expect(card?.props?.key).toBeUndefined()
+  // Nothing waits hidden under a step: a reveal in the list moved every step below it (owner, 2026-12-07).
+  expect(steps.flatMap(step => walk(step)).filter(n => n.props?.display === 'none')).toEqual([])
+  // Its tool and what it aimed at are said under it in the open card, quiet.
+  expect(steps.some(step => walk(step).some(n => n.props?.key === 'aim'))).toBe(true)
   // The row's press keeps its key and label, open or folded.
   expect((await ui.find({ key: 'open-a2' }))?.props?.label).toBe('Detay')
   await ui.press({ key: 'open-a2' })
@@ -106,6 +104,22 @@ test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card
 })
 
 // --- Previews (bin/preview): the owner's case, 3 live + 5 done, one failed, nobody yet, an open card. ---
+
+// A step whose command may hold a secret says nothing of what it aimed at (kit/secret.ts), like modz's cards. The
+// made-up key is joined at run time so the repository's own secret guard does not take it for a real one.
+test('a step whose command may hold a secret has no aim lines; its neighbours keep theirs', async ($: any, on: any) => {
+  const { clock } = await setup($, on)
+  await spawn($, 'Gizli iş')
+  await modelStep($, 'a1', 'high')
+  await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
+  await tool($, { tool: 'Bash', command: ['export GITHUB_TOKEN=', 'abcdef', 'ghijkl123 && gh pr list'].join(''), agentId: 'a1' })
+  await clock.advance(SECOND)
+  const ui = await mount($)
+  await ui.press({ key: 'open-a1' })
+  expect(await pageText(ui)).not.toContain('GITHUB_TOKEN')
+  const aims = walk(await ui.drawn()).filter(n => n.props?.key === 'aim')
+  expect(aims).toHaveLength(1)
+})
 
 const WIDTHS = [36, 50]
 

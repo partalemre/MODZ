@@ -265,6 +265,11 @@ test('the MODZ card adds the forecast to the window it reads: when it runs out b
   // Too few readings: no forecast, no words.
   expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı')
   expect(hubOf(usage).detail).toBe('5 saatlik hak %60 kullanıldı')
+  // The chat's memory past the point where summarizing pays is said on the card, in the warning tone.
+  const tight = { gauges: [...usage.gauges, { id: 'context', percent: 72 }] } as any
+  expect(hubOf(tight).detail).toBe('5 saatlik hak %60 kullanıldı · sohbet hafızası %72, özetlemek iyi olur')
+  expect(hubOf(tight).tone).toBe('warn')
+  expect(hubOf({ gauges: [...usage.gauges, { id: 'context', percent: 40 }] } as any).detail).toBe('5 saatlik hak %60 kullanıldı')
 })
 
 test('a count takes its unit after rounding: never "1000k"', () => {

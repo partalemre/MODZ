@@ -1,6 +1,7 @@
 import { clockText } from './forecast'
-import { FIVE_HOUR, isFull, percentText } from './format'
+import { CONTEXT, CONTEXT_WARN, FIVE_HOUR, isFull, percentText } from './format'
 import type { Pace } from './pace'
+import { pageWords } from './page-words'
 import { longLabels, paceWords, usedWord, words } from './words'
 import type { HubCard, HubTone, HudGauge, HudUsage } from '../types'
 
@@ -45,10 +46,20 @@ export function hubOf(usage: HudUsage | null, told: { pace: Pace | null; nowMs: 
     const pace = paceText(gauge, told)
 
     return pace === '' ? said : `${said}, ${pace}`
-  }).join(' · ')
+  })
   const five = gauges.find(gauge => gauge.id === FIVE_HOUR)?.percent ?? 0
+  const memory = memoryWarning(usage)
 
-  return { detail, tone: hubTone(five) }
+  return { detail: [...detail, ...(memory === '' ? [] : [memory])].join(' · '), tone: memory !== '' && hubTone(five) === 'idle' ? 'warn' : hubTone(five) }
+}
+
+// The chat's memory past the point where summarizing pays: said on the card, in the warning tone, since the line
+// above the message box that used to say it is not drawn in the world look.
+function memoryWarning(usage: HudUsage | null): string {
+  const memory = usage?.gauges.find(gauge => gauge.id === CONTEXT)
+  if (memory === undefined || memory.percent < CONTEXT_WARN) return ''
+
+  return `${longLabels()[CONTEXT] ?? CONTEXT} ${percentText(memory.percent)}, ${pageWords().worthSummarizing}`
 }
 
 // Whether a `modz.open` write asks for this mod's pane.

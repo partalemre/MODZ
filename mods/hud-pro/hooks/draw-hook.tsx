@@ -195,10 +195,17 @@ async function noticeRow($: EngineInterface, ui: Record<string, any>): Promise<R
 
 type BandSite = { ui: Record<string, any>; surface: string; columns: number; isWorking: boolean }
 
+// Whether the skins mod's world look is on; without that mod, or when its choice cannot be read, it is not.
+const isWorldOn = ($: EngineInterface): Promise<boolean> =>
+  $.state.get({ plugin: 'skins', key: 'prefs' }).then(got => (got.value as { world?: unknown } | undefined)?.world === true, () => false)
+
 async function hudRow($: EngineInterface, site: BandSite): Promise<RenderElement | null> {
   const usage = await read($, usageAtom)
   if (usage === null || (await read($, hiddenAtom))) return null
   const isDesktop = site.surface !== 'terminal' && 'Svg' in site.ui
+  // With the skins mod's world look nothing stands above the message box: the owner asked for the memory line that
+  // appeared there to go (2026-12-07). What it warned of is said on the hub's Usage row instead (hub.ts).
+  if (isDesktop && (await isWorldOn($))) return null
 
   return bandRow(site.ui, {
     usage,

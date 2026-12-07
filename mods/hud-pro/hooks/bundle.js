@@ -326,6 +326,34 @@ function clockText(atMs, nowMs) {
   return `${weekdays()[at.getDay()] ?? ""} ${time}`;
 }
 
+const EN$1 = {
+  allowanceTitle: "Usage allowance",
+  details: "Details",
+  costName: "Cost",
+  costHintPlan: "This chat at list prices, an estimate; on a subscription the allowance above is what counts.",
+  costHintPaid: "This chat so far, at list prices.",
+  toChange: "To change it, type one of these in your message box:",
+  copy: "Copy",
+  copied: "Copied: paste it into your message box.",
+  notCopied: "Could not copy; select the line and copy it yourself.",
+  worthSummarizing: "worth summarizing now",
+  cacheRead: (tokens) => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`
+};
+const TR$1 = {
+  allowanceTitle: "Kullanım hakkı",
+  details: "Ayrıntılar",
+  costName: "Maliyet",
+  costHintPlan: "Bu sohbetin liste fiyatıyla tahmini; abonelikte asıl ölçü yukarıdaki kullanım hakkıdır.",
+  costHintPaid: "Bu sohbetin şimdiye kadarki tutarı, liste fiyatıyla.",
+  toChange: "Değiştirmek için mesaj kutuna şunlardan birini yaz:",
+  copy: "Kopyala",
+  copied: "Kopyalandı: mesaj kutuna yapıştır.",
+  notCopied: "Kopyalanamadı; satırı seçip kendin kopyala.",
+  worthSummarizing: "özetlemek iyi olur",
+  cacheRead: (tokens) => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`
+};
+const pageWords = () => pick({ en: EN$1, tr: TR$1 });
+
 const HUB_PANE = "usage";
 const SEVEN_DAY$1 = "seven_day";
 const HUB_GAUGES = [FIVE_HOUR, SEVEN_DAY$1];
@@ -353,9 +381,16 @@ function hubOf(usage, told = { pace: null, nowMs: 0 }) {
     const said = isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
     const pace = paceText(gauge, told);
     return pace === "" ? said : `${said}, ${pace}`;
-  }).join(" · ");
+  });
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
-  return { detail, tone: hubTone(five) };
+  const memory = memoryWarning(usage);
+  return { detail: [...detail, ...memory === "" ? [] : [memory]].join(" · "), tone: memory !== "" && hubTone(five) === "idle" ? "warn" : hubTone(five) };
+}
+function memoryWarning(usage) {
+  const memory = usage?.gauges.find((gauge) => gauge.id === CONTEXT);
+  if (memory === undefined || memory.percent < CONTEXT_WARN)
+    return "";
+  return `${longLabels()[CONTEXT] ?? CONTEXT} ${percentText(memory.percent)}, ${pageWords().worthSummarizing}`;
 }
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
 
@@ -1096,7 +1131,7 @@ function bandRow(ui, input) {
 }
 
 const plural = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
-const EN$1 = {
+const EN = {
   rate: (window, percent, rate) => `${window} ${percent} used · rising ${rate} an hour`,
   lasts: (window) => `At this pace the ${window} lasts until it refills`,
   allLast: "At this pace both allowances last until they refill",
@@ -1118,7 +1153,7 @@ const EN$1 = {
   span: ({ days, hours, minutes }) => [days > 0 ? plural(days, "day") : "", hours > 0 ? plural(hours, "hour") : "", days === 0 && (minutes > 0 || hours === 0) ? plural(minutes, "minute") : ""].filter((part) => part !== "").join(" ")
 };
 const capital = (text) => `${text.charAt(0).toLocaleUpperCase("tr")}${text.slice(1)}`;
-const TR$1 = {
+const TR = {
   rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
   lasts: (window) => `Bu hızla ${window} yenilenene kadar yetiyor`,
   allLast: "Bu hızla iki hak da yenilenene kadar yetiyor",
@@ -1139,7 +1174,7 @@ const TR$1 = {
   days: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
   span: ({ days, hours, minutes }) => [days > 0 ? `${days} gün` : "", hours > 0 ? `${hours} saat` : "", days === 0 && (minutes > 0 || hours === 0) ? `${minutes} dakika` : ""].filter((part) => part !== "").join(" ")
 };
-const usageWords = () => pick({ en: EN$1, tr: TR$1 });
+const usageWords = () => pick({ en: EN, tr: TR });
 
 const MINUTE_MS$2 = 60000;
 const HOUR_MINUTES = 60;
@@ -1228,34 +1263,6 @@ function allowanceOf(spec) {
   const rates = spec.paces.flatMap((pace) => pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))]);
   return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...rates, ...shareLines(measured, spec.shares)] };
 }
-
-const EN = {
-  allowanceTitle: "Usage allowance",
-  details: "Details",
-  costName: "Cost",
-  costHintPlan: "This chat at list prices, an estimate; on a subscription the allowance above is what counts.",
-  costHintPaid: "This chat so far, at list prices.",
-  toChange: "To change it, type one of these in your message box:",
-  copy: "Copy",
-  copied: "Copied: paste it into your message box.",
-  notCopied: "Could not copy; select the line and copy it yourself.",
-  worthSummarizing: "worth summarizing now",
-  cacheRead: (tokens) => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`
-};
-const TR = {
-  allowanceTitle: "Kullanım hakkı",
-  details: "Ayrıntılar",
-  costName: "Maliyet",
-  costHintPlan: "Bu sohbetin liste fiyatıyla tahmini; abonelikte asıl ölçü yukarıdaki kullanım hakkıdır.",
-  costHintPaid: "Bu sohbetin şimdiye kadarki tutarı, liste fiyatıyla.",
-  toChange: "Değiştirmek için mesaj kutuna şunlardan birini yaz:",
-  copy: "Kopyala",
-  copied: "Kopyalandı: mesaj kutuna yapıştır.",
-  notCopied: "Kopyalanamadı; satırı seçip kendin kopyala.",
-  worthSummarizing: "özetlemek iyi olur",
-  cacheRead: (tokens) => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`
-};
-const pageWords = () => pick({ en: EN, tr: TR });
 
 const HISTORY_MAX = 96;
 const IDLE_SAMPLE_MS = 300000;
@@ -2439,11 +2446,14 @@ async function noticeRow($, ui) {
     wrap: "wrap"
   }, head.text));
 }
+const isWorldOn = ($) => $.state.get({ plugin: "skins", key: "prefs" }).then((got) => got.value?.world === true, () => false);
 async function hudRow($, site) {
   const usage = await read($, usageAtom$2);
   if (usage === null || await read($, hiddenAtom$1))
     return null;
   const isDesktop = site.surface !== "terminal" && "Svg" in site.ui;
+  if (isDesktop && await isWorldOn($))
+    return null;
   return bandRow(site.ui, {
     usage,
     columns: site.columns,

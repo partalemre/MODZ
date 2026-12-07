@@ -198,7 +198,9 @@ const HUB = {
       alt: "This project's chats",
       thisChat: "This chat",
       thisChatNamed: (title) => `This chat: ${title}`,
-      helpers: (n) => n === 1 ? "1 helper at work" : `${n} helpers at work`,
+      thisChatTag: "this chat",
+      helperLine: (name, title) => title === "" ? `↳ ${name}` : `↳ ${name}: ${title}`,
+      moreHelpers: (n) => `+${n} more`,
       otherChat: "Another chat",
       states: { working: "At work", waiting: "Waiting for you", idle: "Resting" },
       step: (n, m, subject) => `Step ${n}/${m}: ${subject}`,
@@ -251,7 +253,9 @@ const HUB = {
       alt: "Bu projenin sohbetleri",
       thisChat: "Bu sohbet",
       thisChatNamed: (title) => `Bu sohbet: ${title}`,
-      helpers: (n) => `${n} yardımcı çalışıyor`,
+      thisChatTag: "bu sohbet",
+      helperLine: (name, title) => title === "" ? `↳ ${name}` : `↳ ${name}: ${title}`,
+      moreHelpers: (n) => `+${n} daha`,
       otherChat: "Başka bir sohbet",
       states: { working: "Çalışıyor", waiting: "Seni bekliyor", idle: "Dinleniyor" },
       step: (n, m, subject) => `Adım ${n}/${m}: ${subject}`,
@@ -439,7 +443,7 @@ function candidates(cards, presence) {
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
-function rowsOf(cards, presence, layout = EMPTY_LAYOUT) {
+function rowsOf$1(cards, presence, layout = EMPTY_LAYOUT) {
   const shown = arrange(panedOf(candidates(cards, presence)), layout).filter((row) => !isHidden(layout, row.pane));
   return shown.map(({ entry, card }, i) => ({ entry, card, hotkey: HOTKEYS[i] ?? null }));
 }
@@ -2243,21 +2247,38 @@ function villageLine(ui, view, counts) {
     onPress: () => view.actions.onOpen(CHATS_PANE)
   }) : null);
 }
-function villageRows(ui, rows) {
-  const { Text } = ui;
-  return rows.map((row) => h(Text, {
-    key: `village-row-${row.tag}`,
-    maxLines: 2
+function villageRow(ui, row, i) {
+  const { Box, Text } = ui;
+  const words = hubWords().village;
+  const more = row.more > 0 ? [h(Text, {
+    key: `village-more-${i}`,
+    dimColor: true
+  }, `  ${words.moreHelpers(row.more)}`)] : [];
+  return h(Box, {
+    key: `village-row-${i}`,
+    flexDirection: "column"
   }, h(Text, {
+    key: `village-name-${i}`,
+    maxLines: 2
+  }, row.tag > 0 ? h(Text, {
     bold: true,
     color: row.color
-  }, `${row.tag} `), h(Text, {
+  }, `${row.tag} `) : "", h(Text, {
     bold: true
-  }, row.title), h(Text, {
+  }, row.title), row.isMain ? h(Text, {
+    dimColor: true
+  }, ` · ${words.thisChatTag}`) : ""), h(Text, {
+    key: `village-said-${i}`,
+    maxLines: 2,
     dimColor: !row.isWaiting,
     color: row.isWaiting ? "warning" : undefined
-  }, ` · ${row.said}`)));
+  }, row.said), row.helpers.map((line, k) => h(Text, {
+    key: `village-helper-${i}-${k}`,
+    maxLines: 2,
+    dimColor: true
+  }, `  ${line}`)), more);
 }
+const villageRows = (ui, rows) => rows.map((row, i) => villageRow(ui, row, i));
 function villageArea(ui, view) {
   const { Box, Svg } = ui;
   const village = view.village;
@@ -2273,7 +2294,11 @@ function villageArea(ui, view) {
     width: village.width,
     height: village.height,
     isInteractive: true
-  }), villageRows(ui, village.rows), villageLine(ui, view, village.counts));
+  }), village.rows.length > 0 ? h(Box, {
+    key: "village-rows",
+    flexDirection: "column",
+    rowGap: 1
+  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts));
 }
 const motion$5 = paneMotion();
 function desktopTree$1(ui, view) {
@@ -5497,6 +5522,7 @@ const titleOf$1 = (text) => {
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
 };
+const sharedOf = (list) => list.filter((a) => isWorking(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$2(a).name, title: titleOf$1(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 function sharedPlanOf(tasks) {
   const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
   const current = steps.findIndex((step) => step.status === "in_progress");
@@ -15160,7 +15186,7 @@ function metaOf(market, hasUpdate) {
 }
 function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
-  const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
+  const rows = withUnanswered(rowsOf$1(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
   const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
@@ -15172,7 +15198,7 @@ function withDigits(view) {
   return { ...view, rows: view.rows.map(digit), now: view.now.map((item) => ({ ...item, row: digit(item.row) })) };
 }
 function plainViewOf(parts, frame) {
-  const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
+  const rows = rowsOf$1(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
   return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
@@ -15462,7 +15488,7 @@ const MORE = { size: 11, top: 17, room: 26 };
 const RADIUS = 10;
 const TAGS = ["#E58A5F", "#7FB6E8", "#6FC593", "#B19CF3", "#E9B949", "#E07BC0"];
 const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: "#1F1E1D" };
-const ROW_TITLE_MAX = 26;
+const ROW_HELPERS_MAX = 3;
 const STATES = ["working", "waiting", "idle"];
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
 const PX_PER_COLUMN = 9;
@@ -15489,7 +15515,7 @@ function mainOf(kept, now) {
   const dress = homeDress(listOf(kept.agents));
   const since = self?.since;
   const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
-  const helpers = listOf(kept.agents).filter((run) => run.isMain !== true && isWorking(run)).length;
+  const helpers = sharedOf(listOf(kept.agents)).map(({ name, title }) => ({ name, title }));
   return { id: main?.id ?? "main", title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers };
 }
 const otherOf = (chat) => ({
@@ -15500,7 +15526,7 @@ const otherOf = (chat) => ({
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress$1(undefined),
-  helpers: listOf(chat.agents).length
+  helpers: listOf(chat.agents).map((agent) => ({ name: textOf(agent.name), title: textOf(agent.title) }))
 });
 function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
@@ -15534,9 +15560,16 @@ const nameOf = (chat) => {
 function rowOf(chat, tag) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)];
-  const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : [];
-  const title = chat.isMain ? words.thisChat : chat.title.length > ROW_TITLE_MAX ? `${chat.title.slice(0, ROW_TITLE_MAX - 1).trimEnd()}…` : chat.title;
-  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? "", title, said: [stateLine(chat), ...step, ...helpers].join(" · "), isWaiting: chat.state === "waiting" };
+  const helpers = chat.helpers.slice(0, ROW_HELPERS_MAX).map((helper) => words.helperLine(helper.name, helper.title));
+  const isUnnamed = chat.isMain && chat.title === "";
+  const title = isUnnamed ? words.thisChat : chat.title;
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? "" : "", title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(" · "), isWaiting: chat.state === "waiting", helpers, more: chat.helpers.length - helpers.length };
+}
+function rowsOf(shown) {
+  const isCrowd = shown.length > 1;
+  if (!isCrowd && shown.every((chat) => chat.helpers.length === 0))
+    return [];
+  return shown.map((chat, i) => rowOf(chat, isCrowd ? i + 1 : 0));
 }
 const tagMark = (tag) => {
   const top = -CRAB.feet - TAG.over - TAG.h;
@@ -15581,7 +15614,7 @@ function villageSvg(facts) {
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
-  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: isCrowd ? shown.map((chat, i) => rowOf(chat, i + 1)) : [] };
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: rowsOf(shown) };
 }
 
 const PANE = HUB_PANE;

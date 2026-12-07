@@ -3182,10 +3182,10 @@ function dressIn(value, name) {
 }
 
 const SECOND$3 = 1000;
-const MINUTE$3 = 60 * SECOND$3;
+const MINUTE$4 = 60 * SECOND$3;
 const HEARTBEAT_MS = 30 * SECOND$3;
 const SCAN_MS = 5 * SECOND$3;
-const STALE_MS = 2 * MINUTE$3;
+const STALE_MS = 2 * MINUTE$4;
 const KEY_PREFIX = "sessions/";
 const TITLE_MAX = 40;
 const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
@@ -3257,7 +3257,7 @@ const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) 
   id: a.id,
   name: a.name,
   title: a.title,
-  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$3)),
+  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$4)),
   costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
 }));
 const isCount = (value) => Number.isInteger(value) && Number(value) >= 0;
@@ -3281,7 +3281,7 @@ function scanOf(entries, own, now) {
       gone.push(key);
       continue;
     }
-    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$3));
+    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$4));
     const agents = agentsIn(value.agents, now);
     const plan = planIn(value.plan);
     const worn = dressIn(value.dress, "");
@@ -3348,15 +3348,15 @@ const plannedOf = (f, list) => {
 };
 
 const SECOND$2 = 1000;
-const MINUTE$2 = 60 * SECOND$2;
-const HOUR$2 = 60 * MINUTE$2;
-const FAILURE_FRESH_MS = 10 * MINUTE$2;
+const MINUTE$3 = 60 * SECOND$2;
+const HOUR$2 = 60 * MINUTE$3;
+const FAILURE_FRESH_MS = 10 * MINUTE$3;
 const roughSpan = (ms) => {
   const s = t();
-  if (ms < MINUTE$2)
+  if (ms < MINUTE$3)
     return s.seconds(Math.floor(ms / SECOND$2));
   if (ms < HOUR$2)
-    return s.minutes(Math.floor(ms / MINUTE$2));
+    return s.minutes(Math.floor(ms / MINUTE$3));
   return s.hours(Math.floor(ms / HOUR$2));
 };
 function stuckOf(a, at) {
@@ -4084,8 +4084,8 @@ function onOpen(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const MINUTE$1 = 60 * 1000;
-const REST_MS = 10 * MINUTE$1;
+const MINUTE$2 = 60 * 1000;
+const REST_MS = 10 * MINUTE$2;
 const TURNS_KEY = "crab/turns";
 const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
 const started$1 = (crab) => ({ ...crab, mood: "working" });
@@ -4102,15 +4102,15 @@ const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value
 
 const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
 const SECOND$1 = 1000;
-const MINUTE = 60;
-const HOUR$1 = 60 * MINUTE;
+const MINUTE$1 = 60;
+const HOUR$1 = 60 * MINUTE$1;
 const spanText = (ms) => {
   const s = Math.round(ms / SECOND$1);
   const words = t();
   if (s >= HOUR$1)
-    return `${words.hours(Math.floor(s / HOUR$1))} ${words.minutes(Math.floor(s % HOUR$1 / MINUTE))}`;
-  if (s >= MINUTE)
-    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
+    return `${words.hours(Math.floor(s / HOUR$1))} ${words.minutes(Math.floor(s % HOUR$1 / MINUTE$1))}`;
+  if (s >= MINUTE$1)
+    return `${words.minutes(Math.floor(s / MINUTE$1))} ${words.seconds(s % MINUTE$1)}`;
   return words.seconds(s);
 };
 
@@ -8579,6 +8579,86 @@ function onPane(on) {
   }).catch(($, e, next) => next(e));
 }
 
+const transcript = atom({ plugin: "savvy-progress", key: "transcript" }, "");
+const MINUTE = 60000;
+const TITLE_FOUND_MS = 5 * MINUTE;
+const TITLE_MISSED_MS = MINUTE;
+const LOOKUP_TIMEOUT_MS = 5000;
+const SESSION_ID = /^[0-9a-f-]{8,64}$/;
+const TITLE_LINE = '^\\{"type":"(custom-title|ai-title)"';
+const TRANSCRIPT_TAIL = /([\\/][^\\/]*){3}$/;
+const isSessionId = (id) => SESSION_ID.test(id);
+const lineOf$1 = (line) => {
+  try {
+    const value = JSON.parse(line);
+    return typeof value === "object" && value !== null ? value : null;
+  } catch {
+    return null;
+  }
+};
+const named = (value) => typeof value === "string" && value.trim() !== "" ? value : undefined;
+function sidebarTitleOf(lines) {
+  let written;
+  for (const line of lines.split(`
+`).reverse()) {
+    const fact = lineOf$1(line);
+    if (fact?.type === "custom-title" && named(fact.customTitle))
+      return named(fact.customTitle);
+    if (written === undefined && fact?.type === "ai-title")
+      written = named(fact.aiTitle);
+  }
+  return written;
+}
+const isDue = (looked, now) => looked === undefined || now - looked.at >= (looked.title === undefined ? TITLE_MISSED_MS : TITLE_FOUND_MS);
+const titles = new Map;
+const forgetTitles = () => titles.clear();
+const sidebarTitle = (id) => titles.get(id)?.title;
+async function configRoot($) {
+  const path = await read($, transcript);
+  if (path.endsWith(".jsonl"))
+    return path.replace(TRANSCRIPT_TAIL, "");
+  const dir = await $.env.get("CLAUDE_CONFIG_DIR").catch(() => {
+    return;
+  });
+  if (dir)
+    return dir;
+  const home = await $.env.get("HOME").catch(() => {
+    return;
+  });
+  return home ? `${home}/.claude` : "";
+}
+async function lookUp($, root, id) {
+  const argv = ["find", `${root}/projects`, "-maxdepth", "2", "-name", `${id}.jsonl`, "-exec", "grep", "-a", "-h", "-E", TITLE_LINE, "{}", "+"];
+  const { stdout } = await $.process.run(argv, { timeoutMs: LOOKUP_TIMEOUT_MS });
+  const found = sidebarTitleOf(stdout);
+  return found === undefined ? undefined : titleOf(found) || undefined;
+}
+async function nameSessions($, ids) {
+  const now = await $.clock.now();
+  const due = ids.filter((id) => isSessionId(id) && isDue(titles.get(id), now));
+  if (due.length === 0)
+    return;
+  for (const id of due)
+    titles.set(id, { title: titles.get(id)?.title, at: now });
+  const root = await configRoot($);
+  if (root === "")
+    return;
+  await Promise.all(due.map(async (id) => {
+    try {
+      const found = await lookUp($, root, id);
+      if (found !== undefined)
+        titles.set(id, { title: found, at: now });
+    } catch (error) {
+      $.ui.log(`savvy-progress: no sidebar name for a chat this time (${String(error)})`, { to: "debug" });
+    }
+  }));
+}
+const keepTitles = (ids) => {
+  for (const id of [...titles.keys()])
+    if (!ids.includes(id))
+      titles.delete(id);
+};
+
 const self = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -8629,8 +8709,10 @@ async function changeAndPublish($, fn) {
     log($, "heartbeat not written", error);
   }
 }
-async function scan($) {
-  const own = keyOf(await $.session.id());
+const withNames = (list) => list.map((chat) => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }));
+async function scan($, isNaming = true) {
+  const ownId = await $.session.id();
+  const own = keyOf(ownId);
   const entries = [];
   for (const key of await $.store.keys())
     if (key.startsWith(KEY_PREFIX) && key !== own)
@@ -8638,11 +8720,23 @@ async function scan($) {
   const found = scanOf(entries, own, await $.clock.now());
   for (const key of found.gone)
     await $.store.delete(key);
+  const ids = found.chats.map((chat) => chat.id);
+  keepTitles([ownId, ...ids]);
+  if (isNaming)
+    await nameSessions($, ids);
+  const named = withNames(found.chats);
   const prev = await read($, chats$1);
-  if (isSame(found.chats, prev))
+  if (isSame(named, prev))
     return;
-  await update($, chats$1, () => found.chats);
+  await update($, chats$1, () => named);
   await syncHub$1($);
+}
+async function nameSelf($) {
+  const id = await $.session.id();
+  await nameSessions($, [id]);
+  const title = sidebarTitle(id);
+  if (title !== undefined)
+    await change($, (prev) => ({ ...prev, title }));
 }
 async function syncHub$1($) {
   const sources = { flow: await read($, flow$1), agents: await read($, agents$1), job: await read($, job$1), tasks: await read($, tasks$1) };
@@ -8657,10 +8751,27 @@ async function moveCrab($, fn) {
   if (!isSame(fn(prev), prev))
     await update($, crab, fn);
 }
-async function beat($) {
+async function nameFirst($) {
   try {
+    await nameSelf($);
+    await publish($, false);
+    const prev = await read($, chats$1);
+    await nameSessions($, prev.map((chat) => chat.id));
+    const named = withNames(prev);
+    if (isSame(named, prev))
+      return;
+    await update($, chats$1, () => named);
+    await syncHub$1($);
+  } catch (error) {
+    log($, "no chat names this time", error);
+  }
+}
+async function beat($, isNaming = true) {
+  try {
+    if (isNaming)
+      await nameSelf($);
     await publish($, true);
-    await scan($);
+    await scan($, isNaming);
     const now = await $.clock.now();
     await moveCrab($, (prev) => rested(prev, now));
   } catch (error) {
@@ -8699,6 +8810,7 @@ async function followFolder($) {
   }
 }
 async function start($, cwd) {
+  forgetTitles();
   try {
     const turns = turnsFrom(await $.store.get(TURNS_KEY));
     await moveCrab($, (prev) => prev.mood === "working" ? { ...prev, turns } : { ...prev, mood: "sleeping", turns });
@@ -8709,9 +8821,10 @@ async function start($, cwd) {
   } catch (error) {
     log($, "other chats and the crab wait for the next beat", error);
   }
-  await beat($);
+  await beat($, false);
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)));
   $.clock.every(SCAN_MS, () => void glance($));
+  $.clock.after(0, () => void nameFirst($));
 }
 async function countTurn($) {
   const turns = turnsFrom(await $.store.get(TURNS_KEY)) + 1;

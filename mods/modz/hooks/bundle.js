@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 const PATHS = {
   trash: "M4 6.5h16M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5M6 6.5l.9 12.1a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5M10 10.5v6M14 10.5v6",
@@ -1044,14 +1044,20 @@ async function marketOf(disk) {
 }
 const MARKET_TTL_MS = 15000;
 let marketKept = null;
-function marketSoon(disk) {
-  const now = Date.now();
-  if (marketKept === null || now - marketKept.at > MARKET_TTL_MS)
-    marketKept = { at: now, market: marketOf(disk) };
-  return marketKept.market;
+function marketSoon(disk, now = Date.now()) {
+  if (marketKept !== null && now - marketKept.at <= MARKET_TTL_MS)
+    return marketKept.last === null ? marketKept.market : Promise.resolve(marketKept.last);
+  const reading = marketOf(disk);
+  const kept = { at: now, market: reading, last: marketKept?.last ?? null };
+  marketKept = kept;
+  reading.then((market) => kept.last = market, () => {
+    return;
+  });
+  return kept.last === null ? reading : Promise.resolve(kept.last);
 }
+const keptMarket = () => marketKept?.last ?? null;
 function keepMarket(market) {
-  marketKept = { at: Date.now(), market: Promise.resolve(market) };
+  marketKept = { at: Date.now(), market: Promise.resolve(market), last: market };
 }
 async function keepUpdated(disk) {
   const install = installOf(disk.root);
@@ -1127,6 +1133,15 @@ function stableDrawings() {
 const TITLE$3 = "modz";
 const titleOf$2 = (pane) => pane === null || pane === HUB_PANE ? TITLE$3 : `${TITLE$3} · ${paneWords(pane).title}`;
 const STAGE$3 = { plugin: "modz", key: "stage" };
+const beatAtom$2 = atom({ plugin: "modz", key: "beat" }, 0);
+function freshMarket($) {
+  const before = keptMarket();
+  $.clock.after(0, () => void marketOf(diskOf($)).then(async (market) => {
+    keepMarket(market);
+    if (before !== null && !isSame(market, before))
+      await update($, beatAtom$2, (n) => n + 1);
+  }).catch((cause) => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: "debug" })));
+}
 const hubDrawings = stableDrawings();
 const catalogDrawings = stableDrawings();
 const hubKept = { isHeld: false };
@@ -1145,6 +1160,8 @@ async function show($, pane, isFocused = true) {
   for (const own of [MODS_PANE, ...SIDE_PANES])
     if (up.has(own))
       await closeQuietly($, own);
+  if (pane === HUB_PANE)
+    freshMarket($);
 }
 const openHub = ($) => show($, HUB_PANE);
 async function copy($, text, press) {
@@ -12101,7 +12118,7 @@ const TR = {
 };
 const usageWords = () => pick({ en: EN, tr: TR });
 
-const MINUTE_MS$1 = 60000;
+const MINUTE_MS$2 = 60000;
 const TENTHS = 10;
 const BEFORE_SEPARATOR = " · ";
 function rateText(perHour) {
@@ -12112,7 +12129,7 @@ function rateText(perHour) {
 }
 function whyNoPace(pace) {
   const says = usageWords();
-  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$1;
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$2;
   if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
     return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
   if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
@@ -14834,6 +14851,8 @@ const villageWidth = (columns) => Math.max(WIDTH.min, Math.min(WIDTH.max, (colum
 const objOf = (value) => typeof value === "object" && value !== null ? value : null;
 const textOf = (value) => typeof value === "string" ? value : "";
 const listOf = (value) => Array.isArray(value) ? value.flatMap((one) => objOf(one) ?? []) : [];
+const MINUTE_MS$1 = 60000;
+const minutesOf = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null;
 function placedBy(plan) {
   return plan === undefined ? { done: 0, total: 0, step: null } : { done: plan.done, total: plan.total, step: { at: plan.at, subject: plan.step } };
 }
@@ -14843,24 +14862,27 @@ function stateOf(self, main) {
   const isAtWork = self === null ? main !== undefined && isWorking(main) : self.isWorking === true;
   return isAtWork ? "working" : "idle";
 }
-function mainOf(kept) {
+function mainOf(kept, now) {
   const self = objOf(kept.self);
   const main = listOf(kept.agents).find((run) => run.isMain === true);
   const dress = main === undefined ? { costume: "other", look: lookAt(0) } : { ...dressOf(main), look: lookOf$2(main) };
-  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
+  const since = self?.since;
+  const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
+  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
 }
 const otherOf = (chat) => ({
   id: textOf(chat.id),
   title: textOf(chat.title) || hubWords().village.otherChat,
   state: chat.state,
+  minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: { costume: "other", look: lookOf$2({ id: textOf(chat.id) }) }
 });
-function chatsOf(kept) {
+function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
   const others = listOf(kept.chats).filter((chat) => typeof chat.id === "string" && STATES.includes(chat.state) && (project === "" || chat.project === project));
-  return [mainOf(kept), ...others.map(otherOf)];
+  return [mainOf(kept, now), ...others.map(otherOf)];
 }
 function countsOf(chats) {
   if (chats.length < 2)
@@ -14879,10 +14901,11 @@ function placesOf(progress, span) {
   return progress.map((_, i) => order.find((one) => one.i === i)?.x ?? span.x0);
 }
 const shareOf = (chat) => chat.total === 0 ? 0 : chat.done / chat.total;
+const stateLine = (chat) => chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS$1)}`;
 function cardLines(chat) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }];
-  const head = chat.state === "waiting" ? [{ text: words.states.waiting, isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: words.states[chat.state] }];
+  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }];
   return [...head, ...step];
 }
 const WAIT_MARK = `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
@@ -14901,6 +14924,7 @@ function altOf(chats, more) {
   const said = chats.map((chat) => `${chat.title}: ${words.states[chat.state]}`).join(", ");
   return [words.alt, said, more > 0 ? `+${more}` : ""].filter(Boolean).join(" · ");
 }
+const fitted = (source, width) => source.replace(` width="${width}" height="${BANNER_H}" `, ' width="100%" ');
 function villageSvg(facts) {
   const { width } = facts;
   const shown = facts.chats.slice(0, MAX_CRABS);
@@ -14914,7 +14938,7 @@ function villageSvg(facts) {
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
-  return { source: paneSvg(width, BANNER_H, body), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
 }
 
 const PANE = HUB_PANE;
@@ -14990,25 +15014,39 @@ async function villageOf($, site) {
   if (prefs?.world !== true)
     return null;
   try {
-    const kept = {
-      self: await valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
-      agents: await valueOf($.state.get({ plugin: "savvy-progress", key: "agents" })),
-      chats: await valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
-      tasks: await valueOf($.state.get({ plugin: "plan-steps", key: "tasks" }))
-    };
-    const now = Math.floor(await $.clock.now() / MINUTE_MS) * MINUTE_MS;
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept) });
+    const [self, agents, chats, tasks, clock] = await Promise.all([
+      valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "agents" })),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
+      valueOf($.state.get({ plugin: "plan-steps", key: "tasks" })),
+      $.clock.now()
+    ]);
+    const kept = { self, agents, chats, tasks };
+    const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS;
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) });
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: "debug" });
     return null;
   }
 }
-const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($), village: await villageOf($, site) });
+async function frameOf($, site) {
+  const [theme, village] = await Promise.all([themeNow($), villageOf($, site)]);
+  return { ...site, theme, actions: actionsOf($), village };
+}
 async function partsOf($) {
-  await read($, beatAtom);
-  const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)];
-  const host = await $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false }));
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) };
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([
+    read($, beatAtom),
+    read($, cardsAtom),
+    read($, layoutAtom),
+    read($, editingAtom),
+    $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false })),
+    marketSoon(diskOf($)),
+    read($, unansweredAtom),
+    $.clock.now().catch(() => Date.now()),
+    read($, updatesAtom),
+    read($, upkeepAtom)
+  ]);
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen };
 }
 function stageHooks(on) {
   on("state.set", { key: "home" }, async ($, e, next) => {

@@ -79,18 +79,26 @@ export async function marketOf(disk: Disk): Promise<Market> {
 // Every card a mod writes redraws the hub; the catalog (some twenty files, settings and links) is read again only
 // after MARKET_TTL_MS, so a busy session does not reread it on each redraw. The catalog pane always reads it fresh.
 const MARKET_TTL_MS = 15_000
-let marketKept: { at: number; market: Promise<Market> } | null = null
+let marketKept: { at: number; market: Promise<Market>; last: Market | null } | null = null
 
-export function marketSoon(disk: Disk): Promise<Market> {
-  const now = Date.now()
-  if (marketKept === null || now - marketKept.at > MARKET_TTL_MS) marketKept = { at: now, market: marketOf(disk) }
+// A stale catalog is drawn at once and read anew behind it, for the next draw: the hub opened after a quiet spell must
+// not wait on twenty file reads (seconds in a busy worker). Only the first draw of an engine waits for the reading.
+export function marketSoon(disk: Disk, now = Date.now()): Promise<Market> {
+  if (marketKept !== null && now - marketKept.at <= MARKET_TTL_MS) return marketKept.last === null ? marketKept.market : Promise.resolve(marketKept.last)
+  const reading = marketOf(disk)
+  const kept = { at: now, market: reading, last: marketKept?.last ?? null }
+  marketKept = kept
+  void reading.then(market => (kept.last = market), () => undefined)
 
-  return marketKept.market
+  return kept.last === null ? reading : Promise.resolve(kept.last)
 }
+
+/** The catalog the hub last drew from, if any was read yet. */
+export const keptMarket = (): Market | null => marketKept?.last ?? null
 
 // The catalog pane read it fresh: the hub draws from the same reading.
 export function keepMarket(market: Market): void {
-  marketKept = { at: Date.now(), market: Promise.resolve(market) }
+  marketKept = { at: Date.now(), market: Promise.resolve(market), last: market }
 }
 
 // Turns on Claude Code's own auto-update for the marketplace this copy was installed from (auto-update.ts).

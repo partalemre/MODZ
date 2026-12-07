@@ -21,8 +21,10 @@ export type Look = {
   svg?: SvgElement
   // Puts text on the clipboard of the surface drawing; absent where nothing can copy.
   copy?: (text: string) => void
-  // Opens a file a row links to by the owner's rule (file-press.ts); absent, the app's own link handler.
+  // Opens a file outside the session a row links to by the owner's rule (file-press.ts); absent, the app's handler.
   open?: (path: string) => void
+  // The session's folder: a linked file inside it is the app's to open in Claude (kit/file-side.ts).
+  cwd?: string
 }
 
 export type Call = {

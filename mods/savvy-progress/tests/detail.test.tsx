@@ -101,6 +101,8 @@ for (const surface of SURFACES) {
   })
 
   test(`${surface}: files touched list the changed ones first and fold the rest, as names that open on the desktop`, async ($, on) => {
+    // The session works in /w, so its files are the app's to open in Claude.
+    on('session.cwd', () => ({ value: '/w' }))
     const { clock } = await setup($, on)
     await spawn($, 'Sweep')
     for (const name of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
@@ -116,12 +118,12 @@ for (const surface of SURFACES) {
     expect(all).toContain('+1 dosya daha')
     expect(all).not.toContain('/w/src (')
     if (surface === 'desktop') {
-      // One press per file, the changed one first, named by its file and opening by the owner's rule (never a
-      // markdown link, which the app hands to the system's default, Xcode on the owner's Mac).
-      const refs = (await ui.findAll({ type: 'Button' })).filter((b: any) => String(b.props.key).startsWith('file-a1-'))
-      expect(refs.map((b: any) => b.props.label)[0]).toBe('a.ts')
+      // One link per file, the changed one first, named by its file: inside the session (/w) the app opens it in
+      // Claude's own file pane, so the mod takes no press of it (kit/file-side.ts).
+      const refs = (await ui.findAll({ type: 'Markdown' })).filter((b: any) => String(b.props.key).startsWith('file-a1-'))
+      expect(refs.map((b: any) => b.props.text)[0]).toBe('[a.ts](<file:///w/src/a.ts>)')
       expect(refs).toHaveLength(6)
-      expect(refs.every((b: any) => b.props.plain === true)).toBe(true)
+      expect(refs.every((b: any) => b.props.pressableLinks === undefined)).toBe(true)
       expect(all).toContain('1 değişiklik · 1 okuma')
       expect(all).not.toContain(`${KIND_GLYPH.edit}1`)
       return

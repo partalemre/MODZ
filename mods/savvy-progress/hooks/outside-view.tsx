@@ -3,7 +3,7 @@ import type { ThemeKey } from 'claude-code'
 import type { AgentRun } from '../types'
 import { fmtTokens } from './format'
 import { t } from './i18n'
-import { fileLinkProps } from './kit/file-links'
+import { fileLinkProps, type LinkAt } from './kit/file-links'
 import { filesMarkdown } from './log'
 import { outsideWords } from './outside'
 import type { OutsideView } from './outside'
@@ -23,14 +23,14 @@ const TONE_KEY: Partial<Record<OutsideView['tone'], ThemeKey>> = { work: 'claude
 
 // The report as a link that opens it (markdown: the desktop opens a file only from a link inside markdown); where
 // there is no markdown, or the path is not absolute, the path itself as text.
-function reportTree(ui: Ui, view: OutsideView, at: { key: string; open?: (path: string) => void }) {
+function reportTree(ui: Ui, view: OutsideView, at: { key: string; links?: LinkAt }) {
   const { Text } = ui
   const { key } = at
   if (view.reportPath === undefined) return null
   const link = filesMarkdown([view.reportPath])
   const text = `${view.reportLabel}: ${link}`
-  // A press opens the report by the owner's rule (kit/file-links.ts), not through the app's handler.
-  const press = at.open ? fileLinkProps(text, at.open) : {}
+  // Inside the session the app opens it in Claude; outside, a press opens it by the editor rule (kit/file-links.ts).
+  const press = at.links ? fileLinkProps(text, at.links) : {}
   if (ui.Markdown && link !== '') return <ui.Markdown key={key} dimColor text={text} {...press} />
   return <Text key={key} dimColor>{`${view.reportLabel}: ${view.reportName}`}</Text>
 }
@@ -48,7 +48,7 @@ export function outsideState(ui: Ui, a: AgentRun) {
  * Its state, its tokens and its report, one line each; null for an agent that is no courier. `isStateSaid`: the
  * line beside its name already says the state (an Agents page row), so it is not said again here.
  */
-export type OutsideAt = { key: string; isStateSaid?: boolean; open?: (path: string) => void }
+export type OutsideAt = { key: string; isStateSaid?: boolean; links?: LinkAt }
 
 export function outsideTree(ui: Ui, a: AgentRun, at: OutsideAt) {
   const { Box, Text } = ui
@@ -67,7 +67,7 @@ export function outsideTree(ui: Ui, a: AgentRun, at: OutsideAt) {
       </Text>
       {view.hint === '' ? null : <Text dimColor>{view.hint}</Text>}
       {view.tokens === undefined ? null : <Text dimColor>{words.tokens(view.app, fmtTokens(view.tokens))}</Text>}
-      {reportTree(ui, view, { key: `${key}-report`, ...(at.open ? { open: at.open } : {}) })}
+      {reportTree(ui, view, { key: `${key}-report`, ...(at.links ? { links: at.links } : {}) })}
     </Box>
   )
 }

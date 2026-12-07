@@ -51,7 +51,7 @@ export async function replyView({ view, e, pass }: Drawing<'AssistantMessage'>):
   const look = view.look(active, true)
   const own = links === null
     ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg })
-    : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette, open: path => view.open(path) }, links)
+    : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links)
 
   return withBeneath(look, pinned(e, own), await pass(e))
 }

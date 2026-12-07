@@ -17,9 +17,11 @@ export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promis
   }
 
   const ms = await view.duration()
-  const target = summarize(e.props.tool, e.props.input, await view.cwd())
+  const cwd = await view.cwd()
+  const target = summarize(e.props.tool, e.props.input, cwd)
 
-  const look = view.look(active)
+  // The session's folder rides with the look: a file inside it is left to the app to open in Claude (kit/file-side.ts).
+  const look = { ...view.look(active), cwd }
   const beneath = await pass(e)
   const line = { call: e.props, kind, target, meta: metaOf(e.props, ms) }
 

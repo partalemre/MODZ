@@ -2088,14 +2088,16 @@ function linesOf(view) {
   return { title: t.idle };
 }
 
-const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);
 const XCODE_NAME = /^xcode/i;
 const XCODE_ID = "com.apple.dt.Xcode";
-const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
 const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
-const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
 const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
 const PLIST_MS = 3000;
 const APP_DIRS = ["/Applications", "/System/Applications"];
@@ -2104,10 +2106,14 @@ function openerKind(path) {
     return "picture";
   if (MEDIA.test(path))
     return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE.test(path))
+    return "archive";
   return OWN_APP.test(path) ? "own" : "editor";
 }
 const isXcodeName = (name) => XCODE_NAME.test(name);
-const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+const isBundle = (path) => BUNDLE.test(path);
 function editorOrder(chosen, isDir) {
   const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
   return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
@@ -2140,22 +2146,27 @@ async function editorFor(io, order) {
   }
   return null;
 }
+const reveal = (path) => ["open", "-R", "--", path];
 async function macArgv(io, req) {
   const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal(path) };
   const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal(path) };
   if (kind === "picture")
-    return ["open", "-a", "Preview", "--", path];
+    return { argv: ["open", "-a", "Preview", "--", path] };
   if (kind === "media")
-    return ["open", "-a", "QuickTime Player", "--", path];
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
   if (kind === "own")
-    return ["open", "--", path];
+    return { argv: ["open", "--", path] };
   const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
-  if (app !== null)
-    return ["open", "-a", app, "--", path];
-  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
 }
 
-const DEFAULT_EDITOR = "Antigravity";
+const DEFAULT_EDITOR = "Antigravity IDE";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -2194,6 +2205,19 @@ function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
   return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf = (why) => pick(NOTES)[why];
 async function openArgv(io, req) {
   const { target } = req;
   if (WEB.test(target))
@@ -2205,8 +2229,10 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
-  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -2215,7 +2241,7 @@ async function openPath(io, req) {
   try {
     const run = await io.run(cmd.argv, cmd.init);
     if (run.exitCode === 0)
-      return { ok: true };
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf("shown") } : { ok: true };
     const detail = run.stderr.trim().split(`
 `)[0] ?? "";
     return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
@@ -2224,10 +2250,15 @@ async function openPath(io, req) {
   }
 }
 
+const NOT_OPENED = {
+  en: (path) => `The video is ready but did not open by itself: ${path}`,
+  tr: (path) => `Video hazır ama kendiliğinden açılmadı: ${path}`
+};
 async function openVideo($, path) {
   const io = { os: "darwin", run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p) };
-  if (!(await openPath(io, { target: path })).ok)
-    $.ui.log("wrapped: the video did not open by itself", { to: "debug" });
+  const done = await openPath(io, { target: path });
+  if (!done.ok)
+    $.ui.toast(done.note ?? pick(NOT_OPENED)(path));
 }
 
 const HOME_LABEL = "‹ modz";

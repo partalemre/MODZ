@@ -24,10 +24,14 @@ function ioOf($: EngineInterface): GlueIo {
   }
 }
 
+// `cwd`: the session's folder, which decides who opens a name (kit/file-side.ts); `editor`: the card foot's app.
+export type FailingCards = { peeks: Record<string, Peek>; isCardless: boolean; cwd: string; editor?: string }
+
 /** The cards read so far for these files; the rest are read in the background. */
-export async function failingCards($: EngineInterface, paths: readonly string[]): Promise<{ peeks: Record<string, Peek>; isCardless: boolean }> {
-  const [saved, preview, now] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now()])
+export async function failingCards($: EngineInterface, paths: readonly string[]): Promise<FailingCards> {
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), $.session.cwd().catch(() => '')])
   const isCardless = isPreviewOff(preview)
   if (!isCardless) glue.want(ioOf($), paths, now)
-  return { peeks: saved.value ?? {}, isCardless }
+  const editor = glue.editor()
+  return { peeks: saved.value ?? {}, isCardless, cwd, ...(editor ? { editor } : {}) }
 }

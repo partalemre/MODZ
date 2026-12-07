@@ -87,7 +87,7 @@ test('desktop: the session list is words with buttons, and its head cascades in 
   expect((await draw($)).every(source => source.includes('class="m-in"'))).toBe(true)
 })
 
-test('desktop: the edit\'s file is a name that opens it, and its card shows the file as it is now', async ($: any, on: any) => {
+test('desktop: the edit\'s file is a link the app opens in Claude, and its card shows the file as it is now', async ($: any, on: any) => {
   const world = newWorld()
   const clock = await setup($, on, world)
   await plannedTurn($, world)
@@ -95,8 +95,8 @@ test('desktop: the edit\'s file is a name that opens it, and its card shows the 
   const pane = await $.ui.mount(paneOf('desktop'))
   await clock.advance(1_000)
   const name = await pane.find({ key: 'rt-file' })
-  expect(name?.props).toMatchObject({ plain: true })
-  expect(String(name?.props.label)).toMatch(/README\.md|hello\.js/)
+  expect((name as any)?.type).toBe('Markdown')
+  expect(String(name?.props.text)).toMatch(/^\[(README\.md|hello\.js)\]\(<file:\/\//)
   expect(JSON.stringify(await pane.drawn())).toContain('"hover":{"display":"flex"}')
   await pane.unmount()
 })

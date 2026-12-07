@@ -5,7 +5,6 @@
 // link stays markdown, its file paths made whole so they still open: it keeps its press, not a colour.
 import type { RenderElement } from 'claude-code'
 
-import { fileLinkProps } from './kit/file-links'
 import { linkKind } from './kit/link-kind'
 import type { LinkKind } from './kit/link-kind'
 import type { Piece } from './inline'
@@ -14,8 +13,7 @@ import { hardBreaks } from './markdown'
 import type { Palette } from './skin'
 
 type Ui = Record<string, any>
-// `open`: a file link's press, by the owner's rule (file-press.ts); absent, the app's own link handler.
-type Drawing = { ui: Ui; cwd: string; palette: Palette; open?: (path: string) => void }
+type Drawing = { ui: Ui; cwd: string; palette: Palette }
 
 // The skin's own role colours, already the light or the dark shade: the app's theme keys are not sure to differ
 // (its `permission` and `suggestion` can be one blue), and a colour that does not differ means nothing.
@@ -92,15 +90,9 @@ function pieceView(draw: Drawing, piece: Piece): RenderElement | string {
   return piece.href === undefined ? words : <Link href={piece.href}>{words}</Link>
 }
 
-// A line whose links only markdown draws; its file links the mod's to answer, so a press opens by the rule.
-function markdownRow(draw: Drawing, row: Row, key: string): RenderElement {
-  const text = rowMarkdown(row.pieces, draw.cwd)
-  return <draw.ui.Markdown key={key} text={text} {...(draw.open ? fileLinkProps(text, draw.open) : {})} />
-}
-
-function rowView(draw: Drawing, row: Row, key: string): RenderElement {
-  const { Box, Text } = draw.ui
-  const content = row.pieces.some(isMarkdownOnly) ? markdownRow(draw, row, key) : <Text>{row.pieces.map(piece => pieceView(draw, piece))}</Text>
+function rowView(draw: Drawing, row: Row): RenderElement {
+  const { Box, Markdown, Text } = draw.ui
+  const content = row.pieces.some(isMarkdownOnly) ? <Markdown text={rowMarkdown(row.pieces, draw.cwd)} /> : <Text>{row.pieces.map(piece => pieceView(draw, piece))}</Text>
   if (row.marker === '' && row.indent === 0) return content
 
   return (
@@ -111,15 +103,12 @@ function rowView(draw: Drawing, row: Row, key: string): RenderElement {
   )
 }
 
-function blockView(draw: Drawing, block: Block, at: number): RenderElement {
-  if (block.kind === 'rows') return <draw.ui.Box flexDirection="column">{block.rows.map((row, i) => rowView(draw, row, `link-row-${at}-${i}`))}</draw.ui.Box>
-  const text = hardBreaks(block.text)
-  return <draw.ui.Markdown key={`link-block-${at}`} text={text} {...(draw.open ? fileLinkProps(text, draw.open) : {})} />
-}
+const blockView = (draw: Drawing, block: Block): RenderElement =>
+  block.kind === 'markdown' ? <draw.ui.Markdown text={hardBreaks(block.text)} /> : <draw.ui.Box flexDirection="column">{block.rows.map(row => rowView(draw, row))}</draw.ui.Box>
 
 /** The reply's blocks one under another, a line between them as the app spaces paragraphs. */
 export function linkRows(draw: Drawing, blocks: readonly Block[]): RenderElement {
   const { Box } = draw.ui
 
-  return <Box flexDirection="column" gap={1}>{blocks.map((block, at) => blockView(draw, block, at))}</Box>
+  return <Box flexDirection="column" gap={1}>{blocks.map(block => blockView(draw, block))}</Box>
 }

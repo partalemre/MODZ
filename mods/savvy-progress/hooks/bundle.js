@@ -1116,7 +1116,7 @@ const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalı�
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const ARCHIVE$1 = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
 const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
 const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
 const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
@@ -1179,11 +1179,11 @@ const COMMANDS = {
   env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE,
-  zip: ARCHIVE,
-  unzip: ARCHIVE,
-  gzip: ARCHIVE,
-  gunzip: ARCHIVE,
+  tar: ARCHIVE$1,
+  zip: ARCHIVE$1,
+  unzip: ARCHIVE$1,
+  gzip: ARCHIVE$1,
+  gunzip: ARCHIVE$1,
   ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
   scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
   rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
@@ -4840,20 +4840,20 @@ function backdropSvg(spec) {
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === "working" ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${style}<defs>${defs}</defs><g class="b-art">${air}${land}</g></svg>`;
 }
-const FOOT = { ground: 150, wide: 3200 };
+const FOOT$1 = { ground: 150, wide: 3200 };
 const RIDGE_STEP = 24;
-const worldFar = (x) => FOOT.ground + 150 + 30 * Math.sin(x / 330 + 2.4) + 11 * Math.sin(x / 140 + 0.9);
-const worldMid = (x) => FOOT.ground + 100 + 22 * Math.sin(x / 260 + 5.1) + 8 * Math.sin(x / 96 + 1.7);
-const worldNear = (x) => FOOT.ground + 52 + 14 * Math.sin(x / 210 + 0.2) + 6 * Math.sin(x / 88 + 2);
+const worldFar = (x) => FOOT$1.ground + 150 + 30 * Math.sin(x / 330 + 2.4) + 11 * Math.sin(x / 140 + 0.9);
+const worldMid = (x) => FOOT$1.ground + 100 + 22 * Math.sin(x / 260 + 5.1) + 8 * Math.sin(x / 96 + 1.7);
+const worldNear = (x) => FOOT$1.ground + 52 + 14 * Math.sin(x / 210 + 0.2) + 6 * Math.sin(x / 88 + 2);
 const worldUnder = (y) => {
-  const points = Array.from({ length: FOOT.wide / RIDGE_STEP + 1 }, (_, i) => `L${i * RIDGE_STEP} ${(-y(i * RIDGE_STEP)).toFixed(0)}`).join("");
-  return `M0 0${points}L${FOOT.wide} 0Z`;
+  const points = Array.from({ length: FOOT$1.wide / RIDGE_STEP + 1 }, (_, i) => `L${i * RIDGE_STEP} ${(-y(i * RIDGE_STEP)).toFixed(0)}`).join("");
+  return `M0 0${points}L${FOOT$1.wide} 0Z`;
 };
 const PINE_D = PINE.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("");
 const WORLD_PINES = { every: 104, skip: 0.28, size: 2.4, grow: 2.2 };
 const worldPines = () => {
   let out = "";
-  for (let i = 0;30 + i * WORLD_PINES.every < FOOT.wide; i += 1) {
+  for (let i = 0;30 + i * WORLD_PINES.every < FOOT$1.wide; i += 1) {
     if (rnd(i, 51) < WORLD_PINES.skip)
       continue;
     const x = 30 + i * WORLD_PINES.every + rnd(i, 52) * 70;
@@ -4868,7 +4868,7 @@ const worldEmbers = () => Array.from({ length: EMBERS }, (_, i) => {
 }).join("");
 const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`;
 function onLand({ sky, was }) {
-  const lying = (weather) => (weather === "fog" ? fogBanks(FOOT.wide) : "") + (weather === "snow" ? `<path class="b-snowfield" d="${worldUnder(worldNear)}"/>${snowCap(worldNear, FOOT.wide, RIDGE_STEP)}` : "");
+  const lying = (weather) => (weather === "fog" ? fogBanks(FOOT$1.wide) : "") + (weather === "snow" ? `<path class="b-snowfield" d="${worldUnder(worldNear)}"/>${snowCap(worldNear, FOOT$1.wide, RIDGE_STEP)}` : "");
   const now = lying(sky.weather);
   if (was === undefined || was.sky.weather === sky.weather)
     return now;
@@ -7604,30 +7604,73 @@ function draftTree(ui, view, on) {
   })));
 }
 
-const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g;
-const SCHEME = "file://";
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]_*`]/g;
+function fileLink(label, path) {
+  return `[${label.replace(LABEL_SPECIAL, (ch) => `\\${ch}`)}](<file://${path.replace(/[<>\n]/g, encodeURIComponent)}>)`;
+}
+
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
 const MAX_LINKS = 256;
-const fileHrefs = (text) => [...new Set([...text.matchAll(FILE_HREF)].map((match) => match[1] ?? ""))].filter(Boolean).slice(0, MAX_LINKS);
+const MAX_HREF = 2048;
+const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
+function fileHrefs(text) {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
+  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
+}
 function pathOfHref(href) {
-  if (!href.startsWith(SCHEME))
+  if (!SCHEME.test(href))
     return null;
   try {
-    const path = decodeURI(href.slice(SCHEME.length));
-    return path.startsWith("/") ? path : null;
+    const path = decodeURIComponent(href.replace(SCHEME, ""));
+    return path.startsWith("/") && !path.includes("\x00") ? path : null;
   } catch {
     return null;
   }
 }
-function fileLinkProps(text, open) {
-  const hrefs = fileHrefs(text);
+function fileLinkProps(text, at) {
+  const hrefs = fileHrefs(text).filter((href) => {
+    const path = pathOfHref(href);
+    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
+  });
   if (hrefs.length === 0)
     return {};
+  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
   return {
     pressableLinks: hrefs,
     onLinkPress: (link) => {
-      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null;
-      if (path !== null)
-        open(path);
+      const path = pathOfHref(link.href);
+      if (path !== null && paths.has(path))
+        at.open(path);
     }
   };
 }
@@ -7643,7 +7686,7 @@ function logLink(ui, o) {
     key: o.key,
     dimColor: true,
     text: o.text,
-    ...o.open ? fileLinkProps(o.text, o.open) : {}
+    ...o.links ? fileLinkProps(o.text, o.links) : {}
   });
 }
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
@@ -7665,7 +7708,7 @@ function aboutTree(ui, a, at = {}) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, open: at.open }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, ...at.links ? { links: at.links } : {} }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
 const SENTENCES = 1;
@@ -7837,6 +7880,180 @@ const hrefOf = (path) => `file://${encodeURI(path)}`;
 const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE.test(path))
+    return "archive";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isBundle = (path) => BUNDLE.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+const reveal = (path) => ["open", "-R", "--", path];
+async function macArgv(io, req) {
+  const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal(path) };
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal(path) };
+  if (kind === "picture")
+    return { argv: ["open", "-a", "Preview", "--", path] };
+  if (kind === "media")
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
+  if (kind === "own")
+    return { argv: ["open", "--", path] };
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
+}
+
+const DEFAULT_EDITOR = "Antigravity IDE";
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
+const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
+const LINUX_OPEN = [
+  "set -f",
+  "f=$1",
+  "if command -v gio >/dev/null; then",
+  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
+  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
+  "      video/* | audio/*)",
+  "        app=$(xdg-mime query default text/plain)",
+  "        IFS=:",
+  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
+  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
+  "        done",
+  '        echo "No text/plain desktop application found for $f" >&2',
+  "        exit 1",
+  "        ;;",
+  "    esac",
+  "  fi",
+  '  if (exec gio open "$f"); then exit 0; fi',
+  "fi",
+  'exec xdg-open "$f"'
+].join(`
+`);
+const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
+function openCommand(os, target) {
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf$1 = (why) => pick(NOTES)[why];
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf$1("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$1("shown") } : { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+function opensWith(path, editor) {
+  if (isBundle(path))
+    return "Finder";
+  const kind = openerKind(path);
+  if (kind === "picture")
+    return "Preview";
+  if (kind === "media")
+    return "QuickTime Player";
+  if (kind === "archive")
+    return "Finder";
+  return kind === "editor" ? editor ?? null : null;
+}
+
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
 const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
@@ -7946,9 +8163,13 @@ function paintVars(isLight) {
 Object.keys(paintVars());
 
 const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/;
-const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/;
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
+const TOKEN_SHAPE = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bsk_(live|test)_[A-Za-z0-9]{10,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
+const KEY_NAME = String.raw`[\w.-]*(?:token|secret|passw(?:or)?d|auth(?!or(?:s|ed)?\b)|[a-z0-9][_.-]?key\b|\bkey[_.-]\w)[\w.-]*`;
+const CODE_WORD$1 = "string|number|boolean|any|unknown|null|undefined|true|false|none";
+const KEY_VALUE = String.raw`(?:["'][^"'\n]{4,}["']|(?!(?:${CODE_WORD$1})\b)(?![\d_.]+[ \t]*$)[^\s"'#,;(){}<>]{4,}[ \t]*(?:#.*)?$)`;
+const KEY_LINE = new RegExp(String.raw`["']?${KEY_NAME}["']?\s*[:=]\s*${KEY_VALUE}`, "im");
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -7962,7 +8183,7 @@ const YEAR_DAYS = 365;
 const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
-const looksSecret = (text) => SECRET_TEXT.test(text);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || KEY_LINE.test(text);
 const BAD_CHAR_SHARE = 50;
 const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK) {
@@ -8087,11 +8308,14 @@ function previewCard(ui, peek, at) {
     wrap: "truncate-end"
   }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
     wrap: "wrap"
-  }, card.note));
+  }, card.note), at.foot ? h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, at.foot) : null);
 }
 function withPreview(ui, o) {
   const { Box } = ui;
-  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
   const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
   return h(Box, {
     key: o.key,
@@ -8100,14 +8324,27 @@ function withPreview(ui, o) {
   }, o.children, card);
 }
 const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const FOOT = {
+  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
+  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
+};
+function footOf$1(path, at) {
+  if (at.isInside)
+    return pick(FOOT).claude;
+  const app = opensWith(path, at.editor);
+  return app === null ? undefined : pick(FOOT).app(app);
+}
 function fileRef(ui, o) {
-  const { Box, Button } = ui;
-  const name = h(Button, {
+  const { Box, Markdown } = ui;
+  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
+  const text = fileLink(o.label ?? baseName(o.path), o.path);
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
+  const name = h(Markdown, {
     key: o.key,
-    plain: true,
-    label: o.label ?? baseName(o.path),
+    text,
     ...o.isQuiet ? { dimColor: true } : {},
-    onPress: o.onOpen
+    ...press
   });
   const line = o.after?.some(Boolean) ? h(Box, {
     flexDirection: "row",
@@ -8115,7 +8352,8 @@ function fileRef(ui, o) {
     flexWrap: "wrap",
     alignItems: "center"
   }, name, o.after) : name;
-  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  const foot = footOf$1(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
 }
 
@@ -8259,6 +8497,8 @@ function fileRow(ui, f, at) {
   return fileRef(ui, {
     path: f.path,
     key: `file-${at.id}-${f.path}`,
+    cwd: at.refs.cwd,
+    ...at.refs.editor ? { editor: at.refs.editor } : {},
     onOpen: () => at.refs.open(f.path),
     now: at.refs.now,
     isCardless: at.refs.isCardless,
@@ -8404,7 +8644,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a, { ...ctx.planSaid === undefined ? {} : { planSaid: ctx.planSaid }, ...ctx.files ? { open: ctx.files.open } : {} }), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, { ...ctx.planSaid === undefined ? {} : { planSaid: ctx.planSaid }, ...ctx.files ? { links: ctx.files } : {} }), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -8428,7 +8668,7 @@ function reportTree(ui, view, at) {
     return null;
   const link = filesMarkdown([view.reportPath]);
   const text = `${view.reportLabel}: ${link}`;
-  const press = at.open ? fileLinkProps(text, at.open) : {};
+  const press = at.links ? fileLinkProps(text, at.links) : {};
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
@@ -8475,7 +8715,7 @@ function outsideTree(ui, a, at) {
     dimColor: true
   }, view.hint), view.tokens === undefined ? null : h(Text, {
     dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.open ? { open: at.open } : {} }));
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -8641,7 +8881,7 @@ function rowBody(ui, a, ctx) {
     flexShrink: 1,
     minWidth: 0,
     rowGap: 0
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...ctx.files ? { open: ctx.files.open } : {} }), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...ctx.files ? { links: ctx.files } : {} }), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
 function agentRow(ui, a, ctx) {
   const { Box } = ui;
@@ -8784,142 +9024,6 @@ function pageActOf(value) {
 
 const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDelivered(result.reason ?? "");
 
-const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
-const FILE_ONLY = new Set(["TextEdit"]);
-const XCODE_NAME = /^xcode/i;
-const XCODE_ID = "com.apple.dt.Xcode";
-const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
-const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
-const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
-const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
-const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
-const PLIST_MS = 3000;
-const APP_DIRS = ["/Applications", "/System/Applications"];
-function openerKind(path) {
-  if (PICTURE.test(path))
-    return "picture";
-  if (MEDIA.test(path))
-    return "media";
-  return OWN_APP.test(path) ? "own" : "editor";
-}
-const isXcodeName = (name) => XCODE_NAME.test(name);
-const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
-function editorOrder(chosen, isDir) {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
-  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
-}
-const ableApps = new Map;
-function opensFiles(io, app) {
-  const known = ableApps.get(app);
-  if (known)
-    return known;
-  const plist = `${app}/Contents/Info.plist`;
-  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
-  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
-  ableApps.set(app, able);
-  return able;
-}
-async function appPath(io, name) {
-  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
-  for (const dir of dirs) {
-    const path = `${dir}/${name}.app`;
-    if (await io.stat(path).then(() => true, () => false))
-      return path;
-  }
-  return null;
-}
-async function editorFor(io, order) {
-  for (const name of order) {
-    const path = await appPath(io, name);
-    if (path !== null && await opensFiles(io, path))
-      return name;
-  }
-  return null;
-}
-async function macArgv(io, req) {
-  const { path } = req;
-  const kind = req.isDir ? "editor" : openerKind(path);
-  if (kind === "picture")
-    return ["open", "-a", "Preview", "--", path];
-  if (kind === "media")
-    return ["open", "-a", "QuickTime Player", "--", path];
-  if (kind === "own")
-    return ["open", "--", path];
-  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
-  if (app !== null)
-    return ["open", "-a", app, "--", path];
-  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
-}
-
-const DEFAULT_EDITOR = "Antigravity";
-const WEB = /^https?:\/\//i;
-const OPEN_MS = 1e4;
-const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
-const LINUX_OPEN = [
-  "set -f",
-  "f=$1",
-  "if command -v gio >/dev/null; then",
-  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
-  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
-  "      video/* | audio/*)",
-  "        app=$(xdg-mime query default text/plain)",
-  "        IFS=:",
-  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
-  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
-  "        done",
-  '        echo "No text/plain desktop application found for $f" >&2',
-  "        exit 1",
-  "        ;;",
-  "    esac",
-  "  fi",
-  '  if (exec gio open "$f"); then exit 0; fi',
-  "fi",
-  'exec xdg-open "$f"'
-].join(`
-`);
-const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
-function openCommand(os, target) {
-  if (os === "linux")
-    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
-  if (os === "darwin")
-    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
-  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
-  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
-}
-function chosenEditor(setting) {
-  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
-}
-async function openArgv(io, req) {
-  const { target } = req;
-  if (WEB.test(target))
-    return openCommand(io.os, target);
-  if (!/^([A-Za-z]:)?[/\\]/.test(target))
-    return { ok: false, why: "relative" };
-  const stat = await io.stat(target).catch(() => null);
-  if (stat === null)
-    return { ok: false, why: "missing" };
-  if (io.os !== "darwin")
-    return openCommand(io.os, target);
-  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
-  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
-}
-async function openPath(io, req) {
-  const cmd = await openArgv(io, req);
-  if ("ok" in cmd)
-    return cmd;
-  try {
-    const run = await io.run(cmd.argv, cmd.init);
-    if (run.exitCode === 0)
-      return { ok: true };
-    const detail = run.stderr.trim().split(`
-`)[0] ?? "";
-    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
-  } catch (error) {
-    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
-  }
-}
-
 const FRESH_MS = 5000;
 const JPEG_QUALITY = 60;
 const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
@@ -8982,9 +9086,10 @@ async function readPeek(io, path, opts) {
   const stamp = stampOf(stat);
   if (stat === null)
     return { stamp, peek: { path, state: "missing" } };
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
   if (isSecretPath(path))
-    return { stamp, peek: { path, state: "secret" } };
-  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs };
+    return { stamp, peek: { path, state: "secret", ...real } };
+  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
   if (stat.realPath !== undefined && isSecretPath(stat.realPath))
     return { stamp, peek: { ...base, state: "secret" } };
   if (stat.kind === "dir")
@@ -9056,6 +9161,13 @@ function fileGlue() {
   const queue = { isQueued: false, paths: [], now: 0, saved: "" };
   const once = { os: null, thumbDir: null };
   const os = (io) => once.os ??= osOf(io);
+  const learned = { editor: undefined, isAsked: false };
+  async function learnEditor(io) {
+    if (await os(io) !== "darwin")
+      return;
+    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
+    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
+  }
   const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
   const peekIo = async (io) => {
     const dir = await thumbDir(io);
@@ -9063,6 +9175,12 @@ function fileGlue() {
   };
   return {
     want(io, paths, now) {
+      if (!learned.isAsked) {
+        learned.isAsked = true;
+        learnEditor(io).catch(() => {
+          return;
+        });
+      }
       Object.assign(queue, { paths, now });
       if (queue.isQueued)
         return;
@@ -9072,11 +9190,16 @@ function fileGlue() {
         peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
       });
     },
+    editor: () => learned.editor,
+    async peekOne(io, path, now) {
+      await warmPeeks(cache, await peekIo(io), { paths: [path], now });
+      return cachedPeeks(cache, [path])[path];
+    },
     async open(io, path) {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
       const done = await openPath(target, { target: path, setting: await io.env.openWith() });
       if (!done.ok)
-        io.say(done.why === "missing" ? io.words.gone(path) : io.words.failed(path));
+        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
     }
   };
 }
@@ -9104,11 +9227,12 @@ function ioOf($) {
   };
 }
 async function fileRefsOf($, paths) {
-  const [saved, preview, now] = await Promise.all([$.state.get(PEEKS), $.env.get("MODZ_PREVIEW"), $.clock.now()]);
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get("MODZ_PREVIEW"), $.clock.now(), $.session.cwd().catch(() => "")]);
   const isCardless = isPreviewOff(preview);
   if (!isCardless)
     glue.want(ioOf($), paths, now);
-  return { peeks: saved.value ?? {}, isCardless, now, open: (path) => void glue.open(ioOf($), path) };
+  const editor = glue.editor();
+  return { peeks: saved.value ?? {}, isCardless, now, cwd, ...editor ? { editor } : {}, open: (path) => void glue.open(ioOf($), path) };
 }
 const openFileOf = ($, path) => glue.open(ioOf($), path);
 
@@ -9857,11 +9981,11 @@ const cardOf = (ui, card, at) => {
     dimColor: true
   }, `↳ ${breakable(card.why)}`), card.result === "" ? null : h(Text, {
     color: card.isFailed ? "error" : undefined
-  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, { key: `outside-${run.id}`, open: at.open })));
+  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, { key: `outside-${run.id}`, links: at.links })));
 };
 async function crewOf(ui, $, where) {
   const row = where.row ?? "";
-  const at = await read($, minute$1);
+  const [at, cwd] = await Promise.all([read($, minute$1), $.session.cwd().catch(() => "")]);
   const runs = new Map((await cardsOf($, where.spots)).map((run) => [run.id, run]));
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id);
@@ -9869,8 +9993,8 @@ async function crewOf(ui, $, where) {
       return [];
     const above = where.spots[i - 1];
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id));
-    const open = (path) => void openFileOf($, path);
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, open })];
+    const links = { cwd, open: (path) => void openFileOf($, path) };
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, links })];
   });
 }
 const nothing = (ui) => {

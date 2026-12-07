@@ -56,7 +56,7 @@ function fileName(ui: Ui, step: ReplayStep, files: StepFiles | undefined) {
   if (files === undefined) return <ui.Text size="heading" weight="semibold">{baseName(step.file)}</ui.Text>
   const path = stepPath(step.file, files.cwd)
   const peek = files.peeks[path]
-  return fileRef(ui, { path, key: 'rt-file', onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(peek ? { peek } : {}) })
+  return fileRef(ui, { path, key: 'rt-file', cwd: files.cwd, ...(files.editor ? { editor: files.editor } : {}), onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(peek ? { peek } : {}) })
 }
 
 /** "Edit 2 / 4" with its counts, the file, what was done and where, Claude's line on it and the plan step it served. */

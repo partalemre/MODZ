@@ -41,5 +41,6 @@ export const openStepFile = ($: EngineInterface, path: string): Promise<void> =>
 export function stepFiles($: EngineInterface, read: StepRead, at: { file: string | undefined; now: number }): StepFiles {
   const path = at.file === undefined ? null : stepPath(at.file, read.cwd)
   if (path !== null && !read.isCardless) glue.want(ioOf($), [path], at.now)
-  return { ...read, now: at.now, open: file => void openStepFile($, file) }
+  const editor = glue.editor()
+  return { ...read, now: at.now, ...(editor ? { editor } : {}), open: file => void openStepFile($, file) }
 }

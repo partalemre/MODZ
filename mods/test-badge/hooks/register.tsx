@@ -53,7 +53,9 @@ async function openFailure($: EngineInterface, failure: Failure, where: { root: 
   const isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
   if (where.template.trim() === '' && !isWindows && (await isMac($))) {
     const io = { os: 'darwin' as const, run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), home: await $.env.get('HOME') }
-    if ((await openAtLine(io, { target: path, line: failure.line ?? 1, setting: await $.env.get('MODZ_OPEN_WITH') })).ok) return
+    const done = await openAtLine(io, { target: path, line: failure.line ?? 1, setting: await $.env.get('MODZ_OPEN_WITH') })
+    if (done.ok) return
+    if (done.why === 'missing' || done.note !== undefined) return void $.ui.toast(done.note ?? words().fileGone(path))
   } else {
     for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
       const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)

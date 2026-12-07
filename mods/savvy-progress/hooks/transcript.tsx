@@ -8,6 +8,7 @@ import { isAtWork, isShortWords, sharedAt, standingAt, standingAtWords } from '.
 import { cardsOf } from './crew-view'
 import { breakable } from './finding'
 import { openFileOf } from './file-refs'
+import type { LinkAt } from './kit/file-links'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
@@ -65,7 +66,7 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
 // The crab never shrinks and the words' column may (minWidth 0), with long paths and commands given places to break:
 // a running card's long step ran out of its box in the chat (seen in the app, 2026-12-06).
 // `open`: a press on the report link opens it by the owner's rule (no hover card in a chat row).
-const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; open: (path: string) => void }) => {
+const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; links: LinkAt }) => {
   const { run } = at
   const { Box, Svg, Text } = ui
 
@@ -82,7 +83,7 @@ const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; open: (path: strin
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
         {card.why === '' ? null : <Text dimColor>{`↳ ${breakable(card.why)}`}</Text>}
         {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`}</Text>}
-        {outsideTree(ui, run, { key: `outside-${run.id}`, open: at.open })}
+        {outsideTree(ui, run, { key: `outside-${run.id}`, links: at.links })}
       </Box>
     </Box>
   )
@@ -93,15 +94,15 @@ const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; open: (path: strin
 // `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
 async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly PlacedSpot[]; row?: string }) {
   const row = where.row ?? ''
-  const at = await read($, minute)
+  const [at, cwd] = await Promise.all([read($, minute), $.session.cwd().catch(() => '')])
   const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id)
     if (run === undefined) return []
     const above = where.spots[i - 1]
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id))
-    const open = (path: string) => void openFileOf($, path)
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, open })]
+    const links = { cwd, open: (path: string) => void openFileOf($, path) }
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, links })]
   })
 }
 

@@ -13,7 +13,7 @@ import { textPane } from './pane-text'
 import type { CheckpointEntry, CheckpointMeta, CheckpointStatus, CheckpointView, PendingUndo } from '../types'
 import { SAFETY_PREFIXES, words } from './words'
 import type { Peek } from './kit/file-peek'
-import { fileRef, isCardAbove } from './kit/file-ref'
+import { CARD_ROOM, fileRef, isCardAbove } from './kit/file-ref'
 
 // The resolved element table of the surface that draws the pane.
 export type Ui = Record<string, any>
@@ -27,7 +27,7 @@ export type PaneActions = {
 export type PaneLook = { theme: Theme; columns: number; isRich: boolean }
 // `isHomed`: the hub's way back heads the pane with the page's name, so the page does not say it again.
 // `files`: the undo's files as names that open by the owner's rule and preview on hover (kit/file-ref.tsx).
-export type PaneFiles = { peeks: Record<string, Peek>; isCardless: boolean; now: number; open: (path: string) => void }
+export type PaneFiles = { peeks: Record<string, Peek>; isCardless: boolean; now: number; cwd: string; editor?: string; open: (path: string) => void }
 export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions; isHomed?: boolean; files?: PaneFiles }
 
 // The columns a row's mark takes (about 9 px a column on the desktop), its dot centred in the first.
@@ -132,7 +132,7 @@ function undoFiles(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
       {pending.files.map((file, i) => {
         const path = `${pending.root}/${file.path}`
         const facts = [file.path.includes('/') ? file.path.replace(/\/[^/]*$/, '') : '', `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ''].filter(Boolean).join(' · ')
-        return fileRef(ui, { path, key: `cp-file-${file.path}`, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(files.peeks[path] ? { peek: files.peeks[path] } : {}), ...(isCardAbove(i, pending.files.length) ? { isAbove: true } : {}), after: [<ui.Text dimColor wrap="wrap">{facts}</ui.Text>] })
+        return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...(files.editor ? { editor: files.editor } : {}), onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(files.peeks[path] ? { peek: files.peeks[path] } : {}), ...(isCardAbove(i, pending.files.length) ? { isAbove: true } : {}), after: [<ui.Text dimColor wrap="wrap">{facts}</ui.Text>] })
       })}
     </Box>
   )
@@ -253,8 +253,10 @@ export function paneTree(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   const meta = turns === count ? '' : said.hubDetail(count)
   const head = headSvg(frame, { label: said.title, meta, ...lead })
 
+  // The undo's file list can be the page's last lines: room kept under it, so a card under its last name is whole.
+  const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0
   return (
-    <Box flexDirection="column" rowGap={1}>
+    <Box flexDirection="column" rowGap={1} paddingBottom={hasCards ? CARD_ROOM : 0}>
       {picture(ui, head, 'cp-head', { shows: { lead, turns, count, frame } })}
       {statusRow(ui, view, opts.actions)}
       {view.pending !== null && confirmCard(ui, view.pending, opts)}

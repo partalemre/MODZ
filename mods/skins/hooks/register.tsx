@@ -27,6 +27,7 @@ import { type Live, NO_STATS, withTurn } from './turn-stats'
 import { onCalls } from './call-marks'
 import type { View } from './view'
 import { setLang } from './lang'
+import { setLang as setKitLang } from './kit/lang'
 import { isOffStage, shownOf } from './stage'
 import { answerWeather, isNudgeDue, NUDGED_KEY } from './weather-pref'
 import type { WeatherAnswer } from './weather-pref'
@@ -146,7 +147,6 @@ function viewOf($: EngineInterface, e: Frozen<RenderInput>, live: Live): View {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf({ ui: $.ui.resolve(e), active, surface: e.surface, open: path => void openFileOf($, path), ...(isCopying ? { copy } : {}) }),
-    open: path => void openFileOf($, path),
     cwd: () => $.session.cwd(),
     now: () => $.clock.now(),
     duration: () => read($, memberOf(durationAtom, e)),
@@ -210,7 +210,8 @@ async function nudgeWeather($: EngineInterface): Promise<void> {
 function onSession(on: On, live: Live, loaded: SessionLoad): void {
   on('session.start', async ($, e, next) => {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+    // The kit's own copy too: its file-open notes speak the same language.
+    setKitLang(setLang(await $.env.get('MODZ_LANG').catch(() => undefined)))
     await $.command.register(skinCommand())
     const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema })
     await waitAtMost(design.catch((error: unknown) => $.ui.log(`skins: design tool: ${String(error)}`, { to: 'debug' })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn))

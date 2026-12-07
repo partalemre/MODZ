@@ -163,6 +163,8 @@ function fileRow(ui: Ui, f: TouchedFile, at: { id: string; refs: FileRefs; isAbo
   return fileRef(ui, {
     path: f.path,
     key: `file-${at.id}-${f.path}`,
+    cwd: at.refs.cwd,
+    ...(at.refs.editor ? { editor: at.refs.editor } : {}),
     onOpen: () => at.refs.open(f.path),
     now: at.refs.now,
     isCardless: at.refs.isCardless,

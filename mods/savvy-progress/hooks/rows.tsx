@@ -57,7 +57,8 @@ export type RowContext = {
 }
 
 // The files part of a page: their read hover cards, the clock their age is told by, and the press that opens one.
-export type FileRefs = { peeks: Record<string, Peek>; isCardless: boolean; now: number; open: (path: string) => void }
+// `cwd`: the session's folder, which decides whether a name is left to the app or opened by the mod (kit/file-side.ts).
+export type FileRefs = { peeks: Record<string, Peek>; isCardless: boolean; now: number; cwd: string; editor?: string; open: (path: string) => void }
 
 // A card's frame (the new-task form's): two cells of padding and a border on each side (DESIGN.md §4).
 export const FRAME_PX = 34
@@ -220,7 +221,7 @@ function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={0}>
         {nameLine(ui, a, ctx, stuck)}
         <Text>{a.description || a.type}</Text>
-        {outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...(ctx.files ? { open: ctx.files.open } : {}) })}
+        {outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...(ctx.files ? { links: ctx.files } : {}) })}
         {sayTree(ui, a, ctx)}
         {factsTree(ui, a, ctx)}
         {ctx.selected === a.id && detailTree(ui, a, ctx)}

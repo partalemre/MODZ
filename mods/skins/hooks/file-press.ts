@@ -18,5 +18,5 @@ export async function openFileOf($: EngineInterface, path: string): Promise<void
   const home = await $.env.get('HOME')
   const io = { os: await osOf($), run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), ...(home ? { home } : {}) }
   const done = await openPath(io, { target: path, setting: await $.env.get('MODZ_OPEN_WITH') })
-  if (!done.ok) $.ui.toast(done.why === 'missing' ? say().fileGone(path) : say().fileNotOpened(path))
+  if (!done.ok) $.ui.toast(done.why === 'missing' ? say().fileGone(path) : (done.note ?? say().fileNotOpened(path)))
 }

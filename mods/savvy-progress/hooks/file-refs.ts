@@ -27,10 +27,11 @@ function ioOf($: EngineInterface): GlueIo {
 
 /** The files' cards as read so far, and the press that opens one; asks for the rest in the background. */
 export async function fileRefsOf($: EngineInterface, paths: readonly string[]): Promise<FileRefs> {
-  const [saved, preview, now] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now()])
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), $.session.cwd().catch(() => '')])
   const isCardless = isPreviewOff(preview)
   if (!isCardless) glue.want(ioOf($), paths, now)
-  return { peeks: saved.value ?? {}, isCardless, now, open: path => void glue.open(ioOf($), path) }
+  const editor = glue.editor()
+  return { peeks: saved.value ?? {}, isCardless, now, cwd, ...(editor ? { editor } : {}), open: path => void glue.open(ioOf($), path) }
 }
 
 /** Opens a file by the owner's rule, for a press that has only `$` at hand (a chat card's report link). */

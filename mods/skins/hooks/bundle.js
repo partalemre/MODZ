@@ -790,7 +790,7 @@ function colorsAt(from, keys, where, why) {
     return assertHexColor(hex, `${where}[${k}]`), [k, hex];
   }));
 }
-var pick$2 = (ramp, stop) => ramp[stop] ?? fail$1(`defineTheme looked up stop ${stop} on a ramp that has none. This is a bug in make-colors.js.`);
+var pick$3 = (ramp, stop) => ramp[stop] ?? fail$1(`defineTheme looked up stop ${stop} on a ramp that has none. This is a bug in make-colors.js.`);
 function grayFromAnchors(stopOf, stops, stock, mode, anchors) {
   let where = `${mode}.gray.anchors`, placed = new Map;
   for (let [anchor, hex] of Object.entries(anchors)) {
@@ -812,7 +812,7 @@ function grayFromAnchors(stopOf, stops, stock, mode, anchors) {
     if (prev !== undefined && hexToLab(hex)[0] > hexToLab(prev.hex)[0] + LIGHTNESS_SLACK)
       fail$1(`In ${mode} mode ${anchor} (gray-${stop}, ${hex}) is lighter than ${prev.anchor} (gray-${prevStop}, ${prev.hex}). The gray ramp runs from lightest at gray-0 to darkest at gray-900, so ${anchor} has to be the darker of the two, or the same.`);
   });
-  let ladder = (s) => hexToLab(pick$2(stock, s))[0], knots = order.map(([s, { hex }]) => ({
+  let ladder = (s) => hexToLab(pick$3(stock, s))[0], knots = order.map(([s, { hex }]) => ({
     t: ladder(s),
     lab: hexToLab(hex)
   }));
@@ -820,7 +820,7 @@ function grayFromAnchors(stopOf, stops, stock, mode, anchors) {
     let t = ladder(s), found = knots.findIndex((k, i) => t <= k.t && t >= (knots[i + 1]?.t ?? 1 / 0)), i = found >= 0 ? found : t > (knots[0]?.t ?? 0) ? 0 : knots.length - 2, a = knots[i], b = knots[i + 1];
     return [
       s,
-      placed.get(s)?.hex ?? (a === undefined || b === undefined ? pick$2(stock, s) : labToHex(mixLab(a.lab, b.lab, (t - a.t) / (b.t - a.t))))
+      placed.get(s)?.hex ?? (a === undefined || b === undefined ? pick$3(stock, s) : labToHex(mixLab(a.lab, b.lab, (t - a.t) / (b.t - a.t))))
     ];
   }));
 }
@@ -841,18 +841,18 @@ function roleSpec(v, where, grid) {
   return Object.fromEntries(Object.entries({ ...spec, stops: byHand }).filter(([, value]) => value !== undefined));
 }
 function rampFromSeed(stops, stock, seed) {
-  let lch = stops.map((s) => hexToLch(pick$2(stock, s))), [seedL, seedC, seedH] = hexToLch(seed), match = lch.filter((c) => c[1] >= MATCH_CHROMA).reduce((best, c) => Math.abs(c[0] - seedL) < Math.abs(best[0] - seedL) ? c : best, [9, MATCH_CHROMA, 0]), gain = Math.min(MAX_GAIN, seedC / match[1]);
+  let lch = stops.map((s) => hexToLch(pick$3(stock, s))), [seedL, seedC, seedH] = hexToLch(seed), match = lch.filter((c) => c[1] >= MATCH_CHROMA).reduce((best, c) => Math.abs(c[0] - seedL) < Math.abs(best[0] - seedL) ? c : best, [9, MATCH_CHROMA, 0]), gain = Math.min(MAX_GAIN, seedC / match[1]);
   return Object.fromEntries(stops.map((s, i) => {
     let [l, c, h] = lch[i] ?? match;
     return [
       s,
-      c < NEUTRAL_CHROMA ? pick$2(stock, s) : lchToHex(l, c * gain, seedH + h - match[2])
+      c < NEUTRAL_CHROMA ? pick$3(stock, s) : lchToHex(l, c * gain, seedH + h - match[2])
     ];
   }));
 }
 function inkOn(fill, gray, stockEnd, floor) {
   let [same, other] = stockEnd === 0 ? [0, 900] : [900, 0], pure = (end) => end === 0 ? "#ffffff" : "#000000", reaches = (ink, ratio) => contrastRatio(ink, fill) >= ratio;
-  return [pick$2(gray, same), pure(same)].find((ink) => reaches(ink, floor)) ?? (reaches(pick$2(gray, other), 7) ? pick$2(gray, other) : pure(other));
+  return [pick$3(gray, same), pure(same)].find((ink) => reaches(ink, floor)) ?? (reaches(pick$3(gray, other), 7) ? pick$3(gray, other) : pure(other));
 }
 function deriveWith(data, def) {
   if (!isFields(def))
@@ -884,7 +884,7 @@ function deriveWith(data, def) {
       ...Object.fromEntries(Object.entries(byHand).flatMap(([stop, hex]) => typeof hex === "string" ? [[Number(stop), hex]] : []))
     };
     for (let s of stops)
-      out[`gray-${s}`] = pick$2(gray, s);
+      out[`gray-${s}`] = pick$3(gray, s);
     for (let [role, defaults] of Object.entries(data.roles)) {
       let own = fieldsOf$2(half?.roles)[role], base = roleSpec(fieldsOf$2(def.roles)[role], `roles.${role}`, stops), over = roleSpec(own, `${mode}.roles.${role}`, stops), spec = over.seed !== undefined ? over : {
         ...base,
@@ -901,11 +901,11 @@ function deriveWith(data, def) {
           ramp[Number(stop)] = hex;
       let shade = Number(spec.fillShade ?? (mode === "dark" ? defaults.darkShade : undefined) ?? defaults.shade), i = stops.indexOf(shade);
       for (let s of reads)
-        out[prefix + s] = pick$2(ramp, s);
-      let fill = pick$2(ramp, shade);
+        out[prefix + s] = pick$3(ramp, s);
+      let fill = pick$3(ramp, shade);
       out[prefix + "fill"] = fill;
       let last = stops.length - 1, beside = stops[i < last ? Math.min(i + defaults.hover, last) : i - defaults.hover] ?? shade, handSet = fieldsOf$2(spec.stops), [, fillChroma, fillHue] = hexToLch(fill);
-      out[prefix + "fill-hover"] = spec.seed === undefined && Object.hasOwn(handSet, String(shade)) && !Object.hasOwn(handSet, String(beside)) ? lchToHex(hexToLch(pick$2(ramp, beside))[0], fillChroma, fillHue) : pick$2(ramp, beside);
+      out[prefix + "fill-hover"] = spec.seed === undefined && Object.hasOwn(handSet, String(shade)) && !Object.hasOwn(handSet, String(beside)) ? lchToHex(hexToLch(pick$3(ramp, beside))[0], fillChroma, fillHue) : pick$3(ramp, beside);
       let isStockFill = fill.toLowerCase() === stock[prefix + "fill"], stockFloor = (mode === "dark" ? defaults.darkFloor : undefined) ?? defaults.floor;
       out[prefix + "on"] = isStockFill && defaults.hueInk ? stock[prefix + "on"] ?? "" : inkOn(fill, gray, defaults.ink, isStockFill ? stockFloor : 4.5);
     }
@@ -926,7 +926,7 @@ function deriveWith(data, def) {
     return { gray, out };
   }, light = build("light"), dark = build("dark");
   for (let [name, stop] of data.darkGrayInputs)
-    light.out[name] = dark.out[name] = pick$2(dark.gray, stop);
+    light.out[name] = dark.out[name] = pick$3(dark.gray, stop);
   let ordered = ({
     out
   }) => Object.fromEntries(names.map((name) => [
@@ -1256,15 +1256,15 @@ function nextScene(name) {
   return cycle[(cycle.indexOf(name) + 1) % cycle.length] ?? "off";
 }
 
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
+let current$1 = "en";
+const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$1(value) {
+  current$1 = langOf$1(value);
+  return current$1;
 }
-const lang = () => current;
-const pick$1 = (table) => table[current];
-const upper = (text) => text.toLocaleUpperCase(current);
+const lang = () => current$1;
+const pick$2 = (table) => table[current$1];
+const upper = (text) => text.toLocaleUpperCase(current$1);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const EN$3 = {
@@ -1375,7 +1375,7 @@ const TR$3 = {
   off: "Kapalı",
   slots: { user: "Vurgu", fg: "Yazı", muted: "Soluk yazı", surface: "Tablo başlığı", zebra: "Çizgili satır", ok: "Bitti", err: "Hata", warn: "Durduruldu", read: "Okuma", write: "Düzenleme", run: "Komut", search: "Arama", web: "İnternet", mcp: "Bağlı servis", other: "Diğer" }
 };
-const say$1 = () => pick$1({ en: EN$3, tr: TR$3 });
+const say$1 = () => pick$2({ en: EN$3, tr: TR$3 });
 
 const DEFAULT_PREFS = {
   skin: "tidemark",
@@ -1680,10 +1680,10 @@ const skin$1 = {
     light: { "surface-0": "#f4f2ec", "surface-1": "#f9f7f2", "surface-2": "#fdfcf9", "text-primary": "#1c1b19", "text-secondary": "#4f4b44", "text-muted": "#6b665e" }
   },
   get spinner() {
-    return pick$1({ en: ["Working", "Weighing", "Weaving", "Writing", "Trying"], tr: ["Düşünüyor", "Tartıyor", "Örüyor", "Yazıyor", "Deniyor"] });
+    return pick$2({ en: ["Working", "Weighing", "Weaving", "Writing", "Trying"], tr: ["Düşünüyor", "Tartıyor", "Örüyor", "Yazıyor", "Deniyor"] });
   },
   get done() {
-    return pick$1({ en: ["Done", "Finished", "Settled"], tr: ["Bitti", "Tamamlandı", "Yerleşti"] });
+    return pick$2({ en: ["Done", "Finished", "Settled"], tr: ["Bitti", "Tamamlandı", "Yerleşti"] });
   }
 };
 
@@ -2753,7 +2753,7 @@ function diffstat(output) {
     removed: lines.filter((line) => line.startsWith("-")).length
   };
 }
-function pick(items, seed) {
+function pick$1(items, seed) {
   let hash = 5381;
   for (let i = 0;i < seed.length; i++) {
     hash = hash * 33 + seed.charCodeAt(i) >>> 0;
@@ -3939,40 +3939,12 @@ function linkBlocks(text) {
   return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;
 }
 
-const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g;
-const SCHEME$3 = "file://";
-const MAX_LINKS = 256;
-const fileHrefs = (text) => [...new Set([...text.matchAll(FILE_HREF)].map((match) => match[1] ?? ""))].filter(Boolean).slice(0, MAX_LINKS);
-function pathOfHref(href) {
-  if (!href.startsWith(SCHEME$3))
-    return null;
-  try {
-    const path = decodeURI(href.slice(SCHEME$3.length));
-    return path.startsWith("/") ? path : null;
-  } catch {
-    return null;
-  }
-}
-function fileLinkProps(text, open) {
-  const hrefs = fileHrefs(text);
-  if (hrefs.length === 0)
-    return {};
-  return {
-    pressableLinks: hrefs,
-    onLinkPress: (link) => {
-      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null;
-      if (path !== null)
-        open(path);
-    }
-  };
-}
-
 const CODE_HOSTS = new Set(["github.com", "gist.github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]);
 const CHANGE_PATH = /^\/[^/]+\/[^/]+(?:\/-)?\/(?:pull|pulls|issues|merge_requests|pull-requests)\/\d+/;
 const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
 const CLAUDE_PATH = /^\/(?:chat|code|project|artifact|share)s?\//;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const SCHEME$2 = /^([a-z][a-z0-9+.-]*):/i;
+const SCHEME$3 = /^([a-z][a-z0-9+.-]*):/i;
 const MEDIA_HOSTS = new Set(["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "x.com", "twitter.com", "reddit.com", "instagram.com", "tiktok.com"]);
 const DOCS_HOST = /^(docs|doc|developer|developers|learn|wiki|help|support|manual)\.|(^|\.)(readthedocs\.io|wikipedia\.org|developer\.mozilla\.org|npmjs\.com|pypi\.org|stackoverflow\.com)$/;
 const DOCS_PATH = /^\/(docs|documentation|reference|guide|guides|manual|wiki)(\/|$)/;
@@ -3989,7 +3961,7 @@ function webKind(url) {
   return DOCS_HOST.test(host) || DOCS_PATH.test(url.pathname) ? "docs" : "web";
 }
 function linkKind(href) {
-  const scheme = SCHEME$2.exec(href)?.[1]?.toLowerCase();
+  const scheme = SCHEME$3.exec(href)?.[1]?.toLowerCase();
   if (scheme === undefined || scheme.length === 1)
     return href.trim() === "" ? "risky" : "file";
   if (scheme === "file")
@@ -4009,14 +3981,14 @@ function linkKind(href) {
 
 const LINK_ROLE = { file: "write", docs: "write", change: "run", code: "read", web: "ok", claude: "web", media: "err", risky: "err" };
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
-const SCHEME$1 = /^[a-z][a-z0-9+.-]+:/i;
+const SCHEME$2 = /^[a-z][a-z0-9+.-]+:/i;
 const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i;
 const isFile = (piece) => piece.href !== undefined && !piece.href.startsWith("#") && linkKind(piece.href) === "file";
 const isMarkdownOnly = (piece) => piece.href !== undefined && !LINKABLE.test(piece.href);
 const isColouredRow = (row) => !row.pieces.some(isMarkdownOnly) && row.pieces.some((piece) => piece.href !== undefined);
 const hasColour = (blocks) => blocks.some((block) => block.kind === "rows" && block.rows.some(isColouredRow));
 function fileHref(href, cwd) {
-  if (SCHEME$1.test(href) || href.startsWith("~"))
+  if (SCHEME$2.test(href) || href.startsWith("~"))
     return href;
   const path = href.startsWith("/") ? href : `${cwd.replace(/\/$/, "")}/${href.replace(/^\.\//, "")}`;
   return `file://${encodeURI(path)}`;
@@ -4065,17 +4037,11 @@ function pieceView(draw, piece) {
     href: piece.href
   }, words);
 }
-function markdownRow(draw, row, key) {
-  const text = rowMarkdown(row.pieces, draw.cwd);
-  return h(draw.ui.Markdown, {
-    key,
-    text,
-    ...draw.open ? fileLinkProps(text, draw.open) : {}
-  });
-}
-function rowView(draw, row, key) {
-  const { Box, Text } = draw.ui;
-  const content = row.pieces.some(isMarkdownOnly) ? markdownRow(draw, row, key) : h(Text, null, row.pieces.map((piece) => pieceView(draw, piece)));
+function rowView(draw, row) {
+  const { Box, Markdown, Text } = draw.ui;
+  const content = row.pieces.some(isMarkdownOnly) ? h(Markdown, {
+    text: rowMarkdown(row.pieces, draw.cwd)
+  }) : h(Text, null, row.pieces.map((piece) => pieceView(draw, piece)));
   if (row.marker === "" && row.indent === 0)
     return content;
   return h(Box, {
@@ -4088,24 +4054,17 @@ function rowView(draw, row, key) {
     flexShrink: 1
   }, content));
 }
-function blockView(draw, block, at) {
-  if (block.kind === "rows")
-    return h(draw.ui.Box, {
-      flexDirection: "column"
-    }, block.rows.map((row, i) => rowView(draw, row, `link-row-${at}-${i}`)));
-  const text = hardBreaks(block.text);
-  return h(draw.ui.Markdown, {
-    key: `link-block-${at}`,
-    text,
-    ...draw.open ? fileLinkProps(text, draw.open) : {}
-  });
-}
+const blockView = (draw, block) => block.kind === "markdown" ? h(draw.ui.Markdown, {
+  text: hardBreaks(block.text)
+}) : h(draw.ui.Box, {
+  flexDirection: "column"
+}, block.rows.map((row) => rowView(draw, row)));
 function linkRows(draw, blocks) {
   const { Box } = draw.ui;
   return h(Box, {
     flexDirection: "column",
     gap: 1
-  }, blocks.map((block, at) => blockView(draw, block, at)));
+  }, blocks.map((block) => blockView(draw, block)));
 }
 
 const DEFAULT_COLUMNS = 100;
@@ -4133,7 +4092,7 @@ async function replyView({ view, e, pass }) {
   }
   view.drewAt(e.viewport?.columns);
   const look = view.look(active, true);
-  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette, open: (path) => view.open(path) }, links);
+  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links);
   return withBeneath(look, pinned(e, own), await pass(e));
 }
 async function spinnerView({ view, e, pass }) {
@@ -4147,7 +4106,7 @@ async function spinnerView({ view, e, pass }) {
       return pass(e);
     return withBeneath(look, desktopSpinnerRow(look, { Svg: look.svg, mode: e.props.mode, text: e.props.message ?? e.props.word }), await pass(e));
   }
-  const word = pick(active.skin.spinner, e.props.word) ?? e.props.word;
+  const word = pick$1(active.skin.spinner, e.props.word) ?? e.props.word;
   if (!active.prefs.shimmer || e.props.message !== null) {
     return pass({ ...e, props: { ...e.props, word } });
   }
@@ -4163,9 +4122,82 @@ async function turnDurationView({ view, e, pass }) {
     return pass(e);
   }
   const turns = await view.turns();
-  const word = pick(active.skin.done, e.props.word) ?? e.props.word;
+  const word = pick$1(active.skin.done, e.props.word) ?? e.props.word;
   const look = view.look(active);
   return withBeneath(look, footerRow(look, { word, durationMs: e.props.durationMs, stats: turns[String(e.props.durationMs)] }), await pass(e));
+}
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
+}
+
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+const SCHEME$1 = /^file:\/\/(localhost)?(?=\/)/i;
+const MAX_LINKS = 256;
+const MAX_HREF = 2048;
+const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
+function fileHrefs(text) {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
+  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
+}
+function pathOfHref(href) {
+  if (!SCHEME$1.test(href))
+    return null;
+  try {
+    const path = decodeURIComponent(href.replace(SCHEME$1, ""));
+    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinksKey(text) {
+  let hash = 0;
+  for (const ch of text)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return `files-${(hash >>> 0).toString(36)}`;
+}
+function fileLinkProps(text, at) {
+  const hrefs = fileHrefs(text).filter((href) => {
+    const path = pathOfHref(href);
+    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
+  });
+  if (hrefs.length === 0)
+    return {};
+  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = pathOfHref(link.href);
+      if (path !== null && paths.has(path))
+        at.open(path);
+    }
+  };
 }
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
@@ -4186,7 +4218,7 @@ const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalı�
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const ARCHIVE$1 = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
 const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
 const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
 const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
@@ -4249,11 +4281,11 @@ const COMMANDS = {
   env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE,
-  zip: ARCHIVE,
-  unzip: ARCHIVE,
-  gzip: ARCHIVE,
-  gunzip: ARCHIVE,
+  tar: ARCHIVE$1,
+  zip: ARCHIVE$1,
+  unzip: ARCHIVE$1,
+  gzip: ARCHIVE$1,
+  gunzip: ARCHIVE$1,
   ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
   scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
   rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
@@ -5588,9 +5620,9 @@ function linkedLine(look, { call, target, meta, linked }) {
   return h(Box, {
     flexDirection: "column"
   }, h(Markdown, {
-    key: "tool-files",
+    key: fileLinksKey(linked),
     text: `**${linked}**`,
-    ...look.open ? fileLinkProps(`**${linked}**`, look.open) : {}
+    ...look.open && look.cwd !== undefined ? fileLinkProps(`**${linked}**`, { cwd: look.cwd, open: look.open }) : {}
   }), withMeta(look, rest, meta));
 }
 function toolRow(look, tool) {
@@ -5688,7 +5720,7 @@ const TR$1 = {
   ask: "Soru üstü bant",
   footer: "Tur altı satırı (terminal)"
 };
-const galleryWords = () => pick$1({ en: EN$1, tr: TR$1 });
+const galleryWords = () => pick$2({ en: EN$1, tr: TR$1 });
 
 const done = { isRunning: false, isErrored: false, isInterrupted: false };
 const table = () => ({
@@ -6152,7 +6184,7 @@ const TR = {
   askExample: "“gün batımı gibi hissettiren bir görünüm yap”",
   openGallery: "Galeriyi aç"
 };
-const pageWords = () => pick$1({ en: EN, tr: TR });
+const pageWords = () => pick$2({ en: EN, tr: TR });
 
 const hotkeyOf = (look, key) => look.surface === "terminal" && key !== undefined ? { hotkey: key } : {};
 function heading(ui, head) {
@@ -6599,8 +6631,9 @@ async function toolUseView({ view, e, pass }) {
     return pass(e);
   }
   const ms = await view.duration();
-  const target = summarize(e.props.tool, e.props.input, await view.cwd());
-  const look = view.look(active);
+  const cwd = await view.cwd();
+  const target = summarize(e.props.tool, e.props.input, cwd);
+  const look = { ...view.look(active), cwd };
   const beneath = await pass(e);
   const line = { call: e.props, kind, target, meta: metaOf(e.props, ms) };
   if (look.svg === undefined)
@@ -6783,6 +6816,14 @@ function onCalls(on, live) {
   });
 }
 
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const pick = (table) => table[current];
+
 const paneOf$1 = (value) => {
   if (typeof value !== "object" || value === null)
     return null;
@@ -6795,14 +6836,16 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);
 const XCODE_NAME = /^xcode/i;
 const XCODE_ID = "com.apple.dt.Xcode";
-const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
 const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
-const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
 const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
 const PLIST_MS = 3000;
 const APP_DIRS = ["/Applications", "/System/Applications"];
@@ -6811,10 +6854,14 @@ function openerKind(path) {
     return "picture";
   if (MEDIA.test(path))
     return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE.test(path))
+    return "archive";
   return OWN_APP.test(path) ? "own" : "editor";
 }
 const isXcodeName = (name) => XCODE_NAME.test(name);
-const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+const isBundle = (path) => BUNDLE.test(path);
 function editorOrder(chosen, isDir) {
   const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
   return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
@@ -6847,22 +6894,27 @@ async function editorFor(io, order) {
   }
   return null;
 }
+const reveal = (path) => ["open", "-R", "--", path];
 async function macArgv(io, req) {
   const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal(path) };
   const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal(path) };
   if (kind === "picture")
-    return ["open", "-a", "Preview", "--", path];
+    return { argv: ["open", "-a", "Preview", "--", path] };
   if (kind === "media")
-    return ["open", "-a", "QuickTime Player", "--", path];
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
   if (kind === "own")
-    return ["open", "--", path];
+    return { argv: ["open", "--", path] };
   const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
-  if (app !== null)
-    return ["open", "-a", app, "--", path];
-  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
 }
 
-const DEFAULT_EDITOR = "Antigravity";
+const DEFAULT_EDITOR = "Antigravity IDE";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -6901,6 +6953,19 @@ function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
   return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf = (why) => pick(NOTES)[why];
 async function openArgv(io, req) {
   const { target } = req;
   if (WEB.test(target))
@@ -6912,8 +6977,10 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
-  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -6922,7 +6989,7 @@ async function openPath(io, req) {
   try {
     const run = await io.run(cmd.argv, cmd.init);
     if (run.exitCode === 0)
-      return { ok: true };
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf("shown") } : { ok: true };
     const detail = run.stderr.trim().split(`
 `)[0] ?? "";
     return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
@@ -6943,7 +7010,7 @@ async function openFileOf($, path) {
   const io = { os: await osOf($), run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p), ...home ? { home } : {} };
   const done = await openPath(io, { target: path, setting: await $.env.get("MODZ_OPEN_WITH") });
   if (!done.ok)
-    $.ui.toast(done.why === "missing" ? say$1().fileGone(path) : say$1().fileNotOpened(path));
+    $.ui.toast(done.why === "missing" ? say$1().fileGone(path) : done.note ?? say$1().fileNotOpened(path));
 }
 
 const SETTINGS = "skins-settings";
@@ -7028,7 +7095,6 @@ function viewOf($, e, live) {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf$1({ ui: $.ui.resolve(e), active, surface: e.surface, open: (path) => void openFileOf($, path), ...isCopying ? { copy } : {} }),
-    open: (path) => void openFileOf($, path),
     cwd: () => $.session.cwd(),
     now: () => $.clock.now(),
     duration: () => read$1($, memberOf(durationAtom, e)),
@@ -7082,9 +7148,9 @@ async function nudgeWeather($) {
 }
 function onSession(on, live, loaded) {
   on("session.start", async ($, e, next) => {
-    setLang(await $.env.get("MODZ_LANG").catch(() => {
+    setLang(setLang$1(await $.env.get("MODZ_LANG").catch(() => {
       return;
-    }));
+    })));
     await $.command.register(skinCommand());
     const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema });
     await waitAtMost(design.catch((error) => $.ui.log(`skins: design tool: ${String(error)}`, { to: "debug" })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn));

@@ -31,7 +31,7 @@ test('a pane redraw keeps every button’s press handle', async ($: any, on: any
   expect(await pane.find({ key: 'cp-confirm' })).toBeDefined()
 })
 
-test('desktop: the undo card names its files as presses that open them, by the kit\'s rule', async ($: any, on: any) => {
+test('desktop: the undo card names its files as links; one inside the session is the app\'s to open in Claude', async ($: any, on: any) => {
   const fake = newFake({ refs: 'refs/checkpoints/s/1\tc1\t100\tfix login', diff: 'M\0src/a.ts\0' })
   stub(on, fake)
   on('fs.stat', (_: any, e: any) => {
@@ -42,8 +42,10 @@ test('desktop: the undo card names its files as presses that open them, by the k
   await $.command.run({ command: 'checkpoints', args: '' })
   const pane = await $.ui.mount(PANE)
   await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })
-  const name = await pane.find({ key: 'cp-file-src/a.ts' })
-  expect(name?.props).toMatchObject({ label: 'a.ts', plain: true })
-  await pane.press({ key: 'cp-file-src/a.ts' })
-  expect(fake.calls.some(call => call.argv.at(-1) === '/w/src/a.ts')).toBe(true)
+  const name = (await pane.find({ key: 'cp-file-src/a.ts' })) as any
+  expect(name?.type).toBe('Markdown')
+  expect(name?.props.text).toBe('[a.ts](<file:///w/src/a.ts>)')
+  // The app opens it in Claude's own file pane: the mod takes no press, so it never opens twice.
+  expect(name?.props.pressableLinks).toBeUndefined()
+  expect(fake.calls.some(call => call.argv.at(-1) === '/w/src/a.ts')).toBe(false)
 })

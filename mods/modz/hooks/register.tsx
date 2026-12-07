@@ -131,13 +131,11 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   const prefs = await valueOf($.state.get({ plugin: 'skins', key: 'prefs' }))
   if ((prefs as { world?: unknown } | undefined)?.world !== true) return null
   try {
-    const kept = {
-      self: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })),
-      agents: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'agents' })),
-      chats: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })),
-      tasks: await valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })),
-    }
-    const now = Math.floor((await $.clock.now()) / MINUTE_MS) * MINUTE_MS
+    // Side by side: under a busy hooks worker every await waits its turn, so reads in a row add up while the pane is blank.
+    const [self, agents, chats, tasks, clock] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'agents' })),
+      valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now()])
+    const kept = { self, agents, chats, tasks }
+    const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS
 
     return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) })
   } catch (cause) {
@@ -147,19 +145,22 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   }
 }
 
-const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($), village: await villageOf($, site) })
+async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
+  const [theme, village] = await Promise.all([themeNow($), villageOf($, site)])
+
+  return { ...site, theme, actions: actionsOf($), village }
+}
 
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times
 // their exactness, never the hub.
 async function partsOf($: EngineInterface): Promise<Parts> {
-  // Read so the cards' beat (cards.ts) redraws the hub alone.
-  await read($, beatAtom)
-  const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)]
-
+  // All at once: each read in a row would wait its own turn in a busy hooks worker. Every atom is still read, so each
+  // still redraws the hub; the beat (cards.ts) is read for that alone.
   // hud-pro says when its Usage pane hosts the other meter mods; nobody saying so means nobody hosts.
-  const host = await $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false }))
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
+    $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false })), marketSoon(diskOf($)), read($, unansweredAtom), $.clock.now().catch(() => Date.now()), read($, updatesAtom), read($, upkeepAtom)])
 
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) }
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen }
 }
 
 type On = Parameters<Register>[0]

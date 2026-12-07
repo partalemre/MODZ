@@ -1044,14 +1044,19 @@ async function marketOf(disk) {
 }
 const MARKET_TTL_MS = 15000;
 let marketKept = null;
-function marketSoon(disk) {
-  const now = Date.now();
-  if (marketKept === null || now - marketKept.at > MARKET_TTL_MS)
-    marketKept = { at: now, market: marketOf(disk) };
-  return marketKept.market;
+function marketSoon(disk, now = Date.now()) {
+  if (marketKept !== null && now - marketKept.at <= MARKET_TTL_MS)
+    return marketKept.last === null ? marketKept.market : Promise.resolve(marketKept.last);
+  const reading = marketOf(disk);
+  const kept = { at: now, market: reading, last: marketKept?.last ?? null };
+  marketKept = kept;
+  reading.then((market) => kept.last = market, () => {
+    return;
+  });
+  return kept.last === null ? reading : Promise.resolve(kept.last);
 }
 function keepMarket(market) {
-  marketKept = { at: Date.now(), market: Promise.resolve(market) };
+  marketKept = { at: Date.now(), market: Promise.resolve(market), last: market };
 }
 async function keepUpdated(disk) {
   const install = installOf(disk.root);
@@ -14997,25 +15002,39 @@ async function villageOf($, site) {
   if (prefs?.world !== true)
     return null;
   try {
-    const kept = {
-      self: await valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
-      agents: await valueOf($.state.get({ plugin: "savvy-progress", key: "agents" })),
-      chats: await valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
-      tasks: await valueOf($.state.get({ plugin: "plan-steps", key: "tasks" }))
-    };
-    const now = Math.floor(await $.clock.now() / MINUTE_MS) * MINUTE_MS;
+    const [self, agents, chats, tasks, clock] = await Promise.all([
+      valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "agents" })),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
+      valueOf($.state.get({ plugin: "plan-steps", key: "tasks" })),
+      $.clock.now()
+    ]);
+    const kept = { self, agents, chats, tasks };
+    const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS;
     return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) });
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: "debug" });
     return null;
   }
 }
-const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($), village: await villageOf($, site) });
+async function frameOf($, site) {
+  const [theme, village] = await Promise.all([themeNow($), villageOf($, site)]);
+  return { ...site, theme, actions: actionsOf($), village };
+}
 async function partsOf($) {
-  await read($, beatAtom);
-  const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)];
-  const host = await $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false }));
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) };
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([
+    read($, beatAtom),
+    read($, cardsAtom),
+    read($, layoutAtom),
+    read($, editingAtom),
+    $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false })),
+    marketSoon(diskOf($)),
+    read($, unansweredAtom),
+    $.clock.now().catch(() => Date.now()),
+    read($, updatesAtom),
+    read($, upkeepAtom)
+  ]);
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen };
 }
 function stageHooks(on) {
   on("state.set", { key: "home" }, async ($, e, next) => {

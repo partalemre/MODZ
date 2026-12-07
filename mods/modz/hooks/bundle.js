@@ -13255,6 +13255,8 @@ function memoryOf(spec) {
   const { view, context } = spec;
   if (view !== null) {
     const window = view.window ?? view.total;
+    if (context !== null && context.tokens !== view.usedTokens)
+      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
     return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
   }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };

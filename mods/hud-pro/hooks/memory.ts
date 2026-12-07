@@ -16,6 +16,10 @@ export function memoryOf(spec: { view: ContextView | null; context: HudContext |
     // A view kept by an older copy of this mod has no window of its own: its bar's whole stands in.
     const window = view.window ?? view.total
 
+    // A breakdown is read only while the page is up, so its count goes stale; the engine's own count comes with
+    // every measure. The newer count over the breakdown's window keeps the hub's row and the page on one figure.
+    if (context !== null && context.tokens !== view.usedTokens) return { tokens: context.tokens, window, percent: Math.round((context.tokens / window) * PERCENT) }
+
     return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round((view.usedTokens / window) * PERCENT) }
   }
 

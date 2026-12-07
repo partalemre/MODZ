@@ -6,6 +6,7 @@ import { hasRunningAgent, planState, stateNote } from './freshness'
 import type { PlanState } from './freshness'
 import { deskPlan, helperTask, motion } from './plan-page'
 import type { OutsideMap } from './plan-page'
+import type { Crew } from './plan-crew'
 import { filesText } from './plan-files'
 import type { Theme } from './ui/theme'
 import { words } from './words'
@@ -14,8 +15,8 @@ import { words } from './words'
 export type Ui = Record<string, any>
 
 // `touchedAt`: when this process last saw the plan move, below 0 if never, null where it cannot be known (the hub's
-// page, another plugin): then no note and no claim that the plan is under way. `outside`: plan-page.tsx OutsideMap.
-export type PaneView = { plan: Plan | null; tracks: Tracks; now: number; theme: Theme; touchedAt: number | null; outside?: OutsideMap }
+// page, another plugin): then no note and no claim that the plan is under way. `outside`: plan-page.tsx OutsideMap; `crew`: plan-crew.ts Crew.
+export type PaneView = { plan: Plan | null; tracks: Tracks; now: number; theme: Theme; touchedAt: number | null; outside?: OutsideMap; crew?: Crew }
 export type Layout = { columns: number; rows: number; surface: string }
 
 
@@ -201,7 +202,7 @@ function desktopPane(ui: Ui, view: PaneView, columns: number) {
 
   const state = stateOf({ ...view, plan })
   const isWaiting = state === 'stale'
-  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, columns }
+  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, crew: view.crew, columns }
 
   return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf(view), isLive: state === 'live', isWaiting })
 }

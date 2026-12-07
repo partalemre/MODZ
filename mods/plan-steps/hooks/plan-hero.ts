@@ -1,4 +1,5 @@
 import { CRAB_GRID, crabSvg, groundLine, groundY, LAND, LAND_CSS, landSvg } from './plan-land'
+import type { Family } from './creatures/species'
 import { svgDoc } from './ui/theme'
 import type { Theme } from './ui/theme'
 
@@ -10,10 +11,10 @@ import type { Theme } from './ui/theme'
 // stays byte-identical while nothing changes, so the frame is kept and its few loops run on (DESIGN.md §5).
 
 export type HeroStep = { title: string; isDone: boolean }
-/** A helper on the step under way: its task, and the outside worker it was handed to, if any. */
-export type HeroHelper = { task: string; outside: 'chatgpt' | 'gemini' | null }
-/** `stand`: the step under way (or the next one to do); `steps.length` once every step is done. */
-export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; helpers: HeroHelper[]; theme: Theme; alt: string; tip: (at: number, title: string) => string }
+/** A helper on the step under way: its task, the outside worker it was handed to, if any, and its creature (plan-crew.ts). */
+export type HeroHelper = { task: string; outside: 'chatgpt' | 'gemini' | null; kind?: Family }
+/** `stand`: the step under way (or the next one to do); `steps.length` once every step is done; `lead`: the session's creature. */
+export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; lead?: Family; helpers: HeroHelper[]; theme: Theme; alt: string; tip: (at: number, title: string) => string }
 /** What moves on this draw: where the crab walks in from, the stones just done, the helpers just come. */
 export type Cues = { from?: number; fresh: number[]; arrived: number }
 
@@ -118,7 +119,7 @@ function helpersSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): 
     const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap
     const shell = helper.outside === null ? SHELLS[k % SHELLS.length] as string : OUTSIDE[helper.outside]
     const isNew = cues.from !== undefined || k >= shown.length - cues.arrived
-    const body = `<g class="wk">${crabSvg(shell)}</g>`
+    const body = `<g class="wk">${crabSvg(shell, { kind: helper.kind })}</g>`
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`
 
     return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`
@@ -127,7 +128,7 @@ function helpersSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): 
 
 function leadSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): string {
   const isReached = spec.stand >= spec.steps.length
-  const crab = crabSvg(CLAY, isReached ? 'happy' : 'awake')
+  const crab = crabSvg(CLAY, { face: isReached ? 'happy' : 'awake', kind: spec.lead })
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`
 

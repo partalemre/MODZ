@@ -2088,6 +2088,140 @@ function cueKeeper() {
   };
 }
 
+const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const familyOf = (model) => FAMILIES.find((family) => (model ?? "").toLowerCase().includes(family));
+const toned = (hex, amount) => {
+  const to = amount > 0 ? 255 : 0;
+  const part = (at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16);
+    return Math.round(value + (to - value) * Math.abs(amount)).toString(16).padStart(2, "0");
+  };
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
+};
+const tonesOf = (shell) => ({ c: shell, hi: toned(shell, 0.24), lo: toned(shell, -0.26) });
+function core(f, { c, hi, lo }) {
+  f([8, 10, 14, 1], hi);
+  f([7, 11, 16, 10], c);
+  f([8, 21, 14, 1], lo);
+}
+function eyes(f, at) {
+  if (at.face)
+    return at.face.forEach((box) => f(box, INK));
+  const isWide = at.kind === "wide";
+  const y = at.kind === "tall" ? 11 : 12;
+  const h = at.kind === "tall" ? 3 : 2;
+  const left = isWide ? 8 : 9;
+  const right = isWide ? 20 : 19;
+  f([left, y, 2, h], INK);
+  f([left, y, at.lid, 1], at.glint);
+  if (at.kind === "wink")
+    return f([19, 13, 3, 1], INK);
+  f([right, y, 2, h], INK);
+  f([right, y, at.lid, 1], at.glint);
+}
+function legs(f, c) {
+  const pairs = [[7, "la"], [17, "la"], [11, "lb"], [21, "lb"]];
+  for (const [x, cls] of pairs)
+    f([x, 22, 2, 4], c, cls);
+}
+function holding(f, arm, rows, map) {
+  stamp(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+}
+const PINCER = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
+const HOLDER = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
+const BACK = "bk";
+const BODIES = {
+  fable: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo };
+    stamp(f, { x: 1, y: 10, rows: PINCER, map, cls: BACK });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  mythos: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER.m };
+    stamp(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
+    stamp(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
+    holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  opus: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned(tones.c, -0.6) };
+    stamp(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK });
+    stamp(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK });
+    stamp(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  sonnet: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD.m, d: "#CDB78C" };
+    const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
+    stamp(f, { x: 0, y: 7, rows: shell, map, cls: BACK });
+    stamp(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK });
+    holding(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  haiku: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE };
+    stamp(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
+    holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
+    core(f, tones);
+    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
+    for (const [x, cls] of thin)
+      f([x, 22, 1, 3], tones.lo, cls);
+  }
+};
+function creature(f, arm, look) {
+  BODIES[look.kind](f, arm, tonesOf(look.shell));
+  eyes(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER.m, lid: 2 } : { glint: WHITE, lid: 1 } });
+}
+
+const INK = "#1F1E1D";
+const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE = { m: "#7FB6E8", d: "#2464A0" };
+const AMBER = { m: "#E9B949", d: "#8A6000" };
+const FLARE = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE$1 = "#B4B2A6";
+const WOOD = { m: "#B07A45", d: "#6E4421" };
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK);
+};
+const crabBody = (f, arm, look) => {
+  if (look.kind !== undefined)
+    return creature(f, arm, { ...look, kind: look.kind });
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
 const LAND = { h: 92, base: 66, fadeEnd: 4 };
 const STEP = 8;
 const groundY = (x) => LAND.base + 3.4 * Math.sin(x / 61 + 1.3) + 1.8 * Math.sin(x / 23 + 0.4);
@@ -2124,53 +2258,36 @@ function landSvg(width) {
   const back = `<g mask="url(#edges)"><path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}<path d="${under(groundY)}" fill="url(#sof)"/><path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.2" stroke-linecap="round"/></g>`;
   return `<defs>${fade}${sides}</defs>${back}`;
 }
-const INK = "#1F1E1D";
-const OUTFIT = {
-  knit: "#F2727F",
-  knitDark: "#C0263A",
-  denim: "#7FB6E8",
-  denimDark: "#2464A0",
-  white: "#F4F3EE",
-  edge: "#B4B2A6",
-  coffee: "#6B3E1F",
-  button: "#E9B949"
-};
+const OUTFIT = { coffee: "#6B3E1F" };
 const CRAB_GRID = { w: 30, feet: 26 };
 const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
-const CLAW_Y = 10;
-function stamp(f, at) {
-  at.rows.forEach((row, dy) => {
-    for (const run of row.matchAll(/(.)\1*/g)) {
-      const colour = at.map[run[0][0] ?? ""];
-      if (colour)
-        f([at.x + (run.index ?? 0), at.y + dy, run[0].length, 1], colour);
-    }
-  });
-}
+const CLAW_LIFT = -4;
 function everyday(f) {
-  const o = OUTFIT;
-  stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: o.knit, d: o.knitDark, w: o.white, c: o.white, e: o.edge } });
-  stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: o.denimDark, d: o.denimDark, l: o.denim, t: o.button } });
-  stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: o.coffee, w: o.white, e: o.edge } });
+  stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE$1 } });
+  stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t: AMBER.m } });
+  stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: OUTFIT.coffee, w: WHITE, e: EDGE$1 } });
 }
-function crabSvg(shell, face = "awake") {
-  const runs = new Map;
-  const f = ([x, y, w, h], colour, group = "bd") => {
-    const key = `${group} ${colour}`;
-    runs.set(key, `${runs.get(key) ?? ""}M${x} ${y}h${w}v${h}h${-w}z`);
+const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function addBox(layers, box, colour) {
+  const at = layers.findLastIndex((l) => l.colour === colour);
+  const isCovered = at < 0 || layers.slice(at + 1).some((l) => l.boxes.some((b) => overlaps(b, box)));
+  if (isCovered)
+    layers.push({ colour, boxes: [box] });
+  else
+    layers[at]?.boxes.push(box);
+}
+function crabSvg(shell, o = {}) {
+  const groups = new Map;
+  const f = (box, colour, group = "bd") => {
+    const name = group === "la" || group === "lb" || group === "bk" ? group : "bd";
+    const layers = groups.get(name) ?? [];
+    groups.set(name, layers);
+    addBox(layers, box, colour);
   };
-  f([7, 10, 16, 12], shell);
-  f([3, 14, 4, 4], shell);
-  f([23, CLAW_Y, 4, 4], shell);
-  const eyes = face === "happy" ? HAPPY_EYES : [[9, 12, 2, 2], [19, 12, 2, 2]];
-  eyes.forEach((box) => f(box, INK));
+  crabBody(f, { front: CLAW_LIFT, ...o.face === "happy" ? { face: HAPPY_EYES } : {} }, { shell, eyes: "dot", name: "", kind: o.kind });
   everyday(f);
-  for (const x of [7, 17])
-    f([x, 22, 2, 4], shell, "la");
-  for (const x of [11, 21])
-    f([x, 22, 2, 4], shell, "lb");
-  const group = (name) => [...runs].filter(([key]) => key.startsWith(`${name} `)).map(([key, d]) => `<path fill="${key.slice(name.length + 1)}" d="${d}"/>`).join("");
-  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
+  const group = (name) => (groups.get(name) ?? []).map((l) => `<path fill="${l.colour}" d="${l.boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("")}"/>`).join("");
+  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd"><g class="bk">${group("bk")}</g>${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
 }
 
 const DARK = {
@@ -2322,14 +2439,14 @@ function helpersSvg(spec, lay, o) {
     const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap;
     const shell = helper.outside === null ? SHELLS[k % SHELLS.length] : OUTSIDE[helper.outside];
     const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
-    const body = `<g class="wk">${crabSvg(shell)}</g>`;
+    const body = `<g class="wk">${crabSvg(shell, { kind: helper.kind })}</g>`;
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
     return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`;
   }).join("");
 }
 function leadSvg(spec, lay, o) {
   const isReached = spec.stand >= spec.steps.length;
-  const crab = crabSvg(CLAY, isReached ? "happy" : "awake");
+  const crab = crabSvg(CLAY, { face: isReached ? "happy" : "awake", kind: spec.lead });
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
   return standing(lay.standX, CRAB_SCALE, inner);
@@ -2590,7 +2707,7 @@ function rowOf(ui, entry, view) {
 function helpersOf(view, index) {
   const step = view.plan.steps[index];
   const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter((agent) => agent.isRunning);
-  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null }));
+  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null, kind: view.crew?.byKey[agent.key] }));
 }
 function heroOf(ui, view) {
   const { Svg } = ui;
@@ -2603,9 +2720,10 @@ function heroOf(ui, view) {
   const done = steps.map((step) => step.status === "completed");
   const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
   const { isLive } = view;
-  const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), helpers]);
+  const lead = view.crew?.lead;
+  const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), lead, helpers]);
   const say = words();
-  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, lead, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
   const hero = heroSvg(spec, heroCues.cuesOf(sig, seen));
   return h(Svg, {
     key: "journey",
@@ -2832,7 +2950,7 @@ function desktopPane(ui, view, columns) {
     return deskEmpty(ui);
   const state = stateOf({ ...view, plan });
   const isWaiting = state === "stale";
-  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, columns };
+  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, crew: view.crew, columns };
   return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf(view), isLive: state === "live", isWaiting });
 }
 function quietNote(view) {
@@ -2864,6 +2982,19 @@ function planPane(ui, view, layout) {
     flexDirection: "column",
     paddingX: PAD
   }, header(ui, headline(plan), [plan.source, noteOf(view)].filter(Boolean).join(" · ")), bar(ui, { percent: progressOf(plan).percent, columns: layout.columns, eta: eta === null || noteOf(view) !== "" ? "" : words().left(formatDuration(eta)) }), h(Text, null, " "), stepList(ui, { ...view, plan }, layout.rows));
+}
+
+const kindOf = (run) => typeof run.model === "string" ? familyOf(run.model) : undefined;
+function crewOfAgents(agents) {
+  const runs = (Array.isArray(agents) ? agents : []).filter((run) => typeof run === "object" && run !== null);
+  const main = runs.find((run) => run.isMain === true);
+  const byKey = {};
+  for (const run of runs) {
+    const kind = kindOf(run);
+    if (run.isMain !== true && run.outside === undefined && typeof run.toolUseId === "string" && kind !== undefined)
+      byKey[run.toolUseId] = kind;
+  }
+  return { lead: main === undefined ? undefined : kindOf(main), byKey };
 }
 
 const docAtom$1 = atom({ plugin: "plan-steps", key: "doc" }, null);
@@ -3004,8 +3135,8 @@ function opening(on) {
 async function drawnPane($, ui, o) {
   await read($, tickAtom);
   const plan = resolvePlan(await read($, tasksAtom$1), await read($, docAtom$1));
-  const outside = outsideOfAgents((await $.state.get({ plugin: "savvy-progress", key: "agents" })).value);
-  const view = { plan, tracks: await read($, tracksAtom$1), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside };
+  const agents = (await $.state.get({ plugin: "savvy-progress", key: "agents" })).value;
+  const view = { plan, tracks: await read($, tracksAtom$1), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents), crew: crewOfAgents(agents) };
   const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
   if (!isHubOn)
     return planPane(ui, view, o.room);

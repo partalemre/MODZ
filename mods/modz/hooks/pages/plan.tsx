@@ -3,6 +3,7 @@ import type { EngineInterface, RenderElement } from 'claude-code'
 
 import { resolvePlan } from '../../../plan-steps/hooks/match'
 import { planPane } from '../../../plan-steps/hooks/pane'
+import { crewOfAgents } from '../../../plan-steps/hooks/plan-crew'
 import { outsideOfAgents } from '../../../plan-steps/hooks/plan-page'
 import { touchedOf } from './plan-touch'
 import type { PageSite } from './site'
@@ -23,9 +24,9 @@ export async function planPage($: EngineInterface, ui: Ui, site: PageSite): Prom
   const tasks = ((await $.state.get(PLAN_TASKS)).value ?? []) as Parameters<typeof resolvePlan>[0]
   const doc = ((await $.state.get(PLAN_DOC)).value ?? null) as Parameters<typeof resolvePlan>[1]
   const tracks = ((await $.state.get(PLAN_TRACKS)).value ?? {}) as Parameters<typeof planPane>[1]['tracks']
-  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS)).value)
+  const agents = (await $.state.get(SAVVY_AGENTS)).value
   const now = await $.clock.now()
-  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: 'auto' as const, touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside }
+  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: 'auto' as const, touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside: outsideOfAgents(agents), crew: crewOfAgents(agents) }
 
   return planPane(ui, view, site)
 }

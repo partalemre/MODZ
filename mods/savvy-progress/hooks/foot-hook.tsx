@@ -2,7 +2,8 @@ import type { Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
-import { FOOT_ROWS, land } from './foot-client'
+import { FOOT_ROWS, land, lifeFacts } from './foot-client'
+import type { LifeProps } from './foot-life'
 import { sceneFacts } from './strip'
 
 // With the skins mod's `/skin world on` (desktop only) the session's scene stands on the message box's top edge:
@@ -30,6 +31,7 @@ export function onFoot(on: On): void {
     const cols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)))
     const { Box, Client } = ui
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols)
+    const life: LifeProps = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) }
 
     return (
       <Box width={0} height={1}>
@@ -37,7 +39,10 @@ export function onFoot(on: On): void {
           <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
             {land(ui, props, cols)}
           </Box>
-          {/* Placed after the land, so painted over it: the pointer on a step's mark is the Client's, which opens its card. */}
+          {/* Painted in this order: the land, what lives on it (a Client that only draws), then the crew's Client, last so the pointer on a crab or a step's mark is its own. */}
+          <Box position="absolute" left={0} bottom={0} width={cols}>
+            <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
+          </Box>
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
           </Box>

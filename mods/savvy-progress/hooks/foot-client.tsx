@@ -13,11 +13,10 @@ export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
 /** `isMoving`: at work, so its legs step; `isNew`: just started, so it drops in; `isLeaving`: just ended. */
 export type FootCrab = { id: string; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean }
-/** A thing on the ground `x` points along: its boxes from its foot at (0, 0), y up being negative, each with its ink. */
-export type FootThing = { x: number; isFront: boolean; boxes: [c: string, x: number, y: number, w: number, h: number][] }
 /** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `rise`: the ground's height
- *  over its lowest point, in points, a sample every FOOT_SAMPLE points along the scene. */
-export type FootProps = { cols: number; rise: number[]; things: FootThing[]; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[] }
+ *  over its lowest point, in points, a sample every FOOT_SAMPLE points along the scene. `isNight`, `isLively`: what
+ *  lives on the ground goes by them (foot-life.tsx): fireflies or butterflies, astir while the session works. */
+export type FootProps = { cols: number; rise: number[]; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[]; isNight: boolean; isLively: boolean }
 
 /** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
  *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
@@ -27,8 +26,8 @@ export const FOOT_CELL = { w: 8.4, h: 17 }
 /** The ground's shape is sampled this many points apart. */
 export const FOOT_SAMPLE = 4
 
-// The path lies this far over the box's edge at the ground's lowest point; the ground the crabs stand on, over the path.
-const LIFT = { path: 4, ground: 8 }
+// The ground's top lies this far over the box's edge at its lowest point, the path along it; the crabs stand on it.
+const LIFT = { path: 8, ground: 1 }
 const PATH_PT = 2
 // The path's height moves in steps this fine, in points, so a stretch of one height is one box.
 const PATH_STEP = 0.5
@@ -180,96 +179,101 @@ function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; 
   return <Box key={box.key} position="absolute" left={cells(box.x / FOOT_CELL.w)} top={cells(rows - (box.lift + box.h) / FOOT_CELL.h)} width={cells(box.w / FOOT_CELL.w)} height={cells(box.h / FOOT_CELL.h)} backgroundColor={box.c} />
 }
 
-// A circle of `r` points around a place, a box to each point row; with `hole`, a ring that wide.
-function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: string; hole?: number }) {
-  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5)
+// The marks are set in type, which the surface draws crisp at any size where a circle of boxes shows its steps: each
+// glyph with where its middle lies in its cell, in points from the cell's left and bottom (measured in the app,
+// 2026-12-07).
+const GLYPH = {
+  disc: { ch: '⬤', cx: 8.75, cy: 7 },
+  tick: { ch: '✓', cx: 4.75, cy: 8.5 },
+  dot: { ch: '●', cx: 4.5, cy: 8.5 },
+} as const
 
-  return lines.flatMap(dy => {
-    const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2))
-    const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2))
-    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c }
-    if (inner === 0) return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })]
+// One glyph with its middle at a place.
+function glyph(ui: Ui, rows: number, at: Place & { key: string; of: keyof typeof GLYPH; c: string }) {
+  const { Box, Text } = ui
+  const { ch, cx, cy } = GLYPH[at.of]
 
-    return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })]
-  })
+  return (
+    <Box key={at.key} position="absolute" left={cells((at.x - cx) / FOOT_CELL.w)} top={cells(rows - (at.lift - cy) / FOOT_CELL.h - 1)} width={2} height={1}>
+      <Text color={at.c}>{ch}</Text>
+    </Box>
+  )
 }
 
-// The tick of a step done, as the strip draws it: down a little, then up to the right.
-const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]] as const
+// A plan of more steps than this sets its marks as plain dots (the step under way keeps its ring), so they do not
+// crowd the path.
+const MARKS_FULL_MAX = 12
 
-// A plan of more steps than this draws its marks as plain dots (the step under way keeps its ring): every tree may be
-// 100000 characters at most, and 24 ticked discs with the path are that.
-const MARKS_FULL_MAX = 10
-
-const tick = (ui: Ui, rows: number, at: Place & { key: string }) =>
-  TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))
-
-function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state']; isPlain: boolean }) {
-  if (at.isPlain && at.state !== 'now') return round(ui, rows, { ...at, r: at.state === 'done' ? 2.5 : 1.5, c: at.state === 'done' ? INK.ok : 'inactive' })
-  if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...tick(ui, rows, at)]
-  if (at.state === 'now') return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK.run })]
-
-  return round(ui, rows, { ...at, r: 3.5, hole: 2.3, c: 'inactive' })
-}
-
-// A pad at the middle of each step's mark, the Client's own drawing over the hook's land: a Client hears the pointer
-// only where it draws (seen in the app, 2026-12-07), so with no pad no step's card would open. Each is in its mark's
-// colour, so the mark looks as the land drew it; a ticked one gets its tick again, over the pad.
-const PAD_PT = { done: 6, now: 5, next: 3.4, plain: 4 }
-
-function pads(ui: Ui, props: FootProps, room: Room) {
+// The plan's marks along the path: a ticked disc for a step done, a ring for the one under way, a dot for one to come.
+// They are the Client's own drawing, so the pointer on one is its to hear (a Client hears it only where it draws).
+function marks(ui: Ui, props: FootProps, room: Room) {
   const lay = layout(props, room.cols)
   const isPlain = props.steps.length > MARKS_FULL_MAX
 
   return props.steps.flatMap((step, i) => {
-    const at = { key: `d${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) }
-    const pad = (size: number, c: string) => ink(ui, room.rows, { key: at.key, x: at.x - size / 2, lift: at.lift - size / 2, w: size, h: size, c })
-    if (step.state === 'now') return [pad(PAD_PT.now, INK.run)]
-    if (step.state === 'next') return [pad(isPlain ? PAD_PT.next - 1 : PAD_PT.next, 'inactive')]
+    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) }
+    const set = (part: string, of: keyof typeof GLYPH, c: string) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c })
+    // The crab stands on the step under way, so its mark is a dot in the work's ink, not a disc hidden under it.
+    if (step.state === 'now') return [set('', 'dot', INK.run)]
+    if (step.state === 'next') return [set('', 'dot', 'inactive')]
 
-    return isPlain ? [pad(PAD_PT.plain, INK.ok)] : [pad(PAD_PT.done, INK.okDeep), ...tick(ui, room.rows, at)]
+    return isPlain ? [set('', 'dot', INK.ok)] : [set('', 'disc', INK.okDeep), set('t', 'tick', INK.ok)]
   })
 }
 
-// The path along the ground, a box to each run of one height: walked in green as far as the step reached.
-function path(ui: Ui, props: FootProps, room: Room) {
-  const lay = layout(props, room.cols)
-  const reached = props.steps.findLastIndex(step => step.state !== 'next')
-  const until = lay.steps[reached] ?? lay.from
+// How far along the scene the plan has walked, in points: the place of the last step done or under way.
+const walkedTo = (props: FootProps, lay: { from: number; steps: number[] }): number => lay.steps[props.steps.findLastIndex(step => step.state !== 'next')] ?? lay.from
+
+// The ground's top along the scene as runs of one height, `fine` points apart in height: a stretch is one box.
+function runsOf(props: FootProps, span: { to: number; walked: number }, fine: number) {
   const runs: { x: number; w: number; lift: number; isWalked: boolean }[] = []
-  for (let x = lay.from; x < lay.to; x += FOOT_SAMPLE) {
-    const next = { lift: Math.round(pathAt(props, x) / PATH_STEP) * PATH_STEP, isWalked: x < until }
+  for (let x = 0; x < span.to; x += FOOT_SAMPLE) {
+    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked }
     const last = runs.at(-1)
     if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked) last.w += FOOT_SAMPLE
     else runs.push({ x, w: FOOT_SAMPLE, ...next })
   }
-  const isAllDone = props.steps.length > 0 && props.steps.every(step => step.state === 'done')
-  const flag = { x: lay.to + INSET.flag, lift: groundAt(props, lay.to + INSET.flag), c: isAllDone ? INK.ok : 'inactive' }
+
+  return runs
+}
+
+// The turf under the path where the plan has walked: two bands of green, each this far under the top and this thick.
+const TURF = [
+  { under: 0, h: 2.5, c: '#2F6B48' },
+  { under: 2.5, h: 3, c: '#21503A' },
+] as const
+const GROUND_STEP = 1
+// Ahead of the plan the ground is alive too, only quieter: a thin dark turf and a path half as thick.
+const AHEAD = { turf: 2.5, c: '#1D3A2F', path: 1 } as const
+
+/**
+ * The land, as boxes in a room `FOOT_ROWS.rest` tall: the ground from the box's edge up to its top in the page's own
+ * colour (so words the scene stands over do not run through it), turf where the plan has walked, and the path along
+ * the top, green as far as it has been walked. The hook draws it under the Clients (foot-hook.tsx): it never moves,
+ * and a Client's own tree may be 100000 characters at most.
+ */
+export function land(ui: Ui, props: FootProps, cols: number) {
+  const rows = FOOT_ROWS.rest
+  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) }
+  const coarse = runsOf(props, span, GROUND_STEP)
 
   return [
-    ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : 'subtle' })),
-    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state, isPlain: props.steps.length > MARKS_FULL_MAX })),
-    ink(ui, room.rows, { key: 'pole', ...flag, w: 1.5, h: 17 }),
-    ink(ui, room.rows, { key: 'flag', ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 }),
+    ...coarse.map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: 'inverseText' })),
+    ...coarse.flatMap((run, i) => (run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [ink(ui, rows, { key: `u${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - AHEAD.turf), h: Math.min(AHEAD.turf, run.lift), c: AHEAD.c })])),
+    ...runsOf(props, span, PATH_STEP).map((run, i) => {
+      const thick = run.isWalked ? PATH_PT : AHEAD.path
+
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - thick / 2, h: thick, c: run.isWalked ? INK.ok : 'inactive' })
+    }),
   ]
 }
 
-// What grows on the ground: behind the crabs, or in front of them.
-const growth = (ui: Ui, props: FootProps, at: { rows: number; isFront: boolean }) =>
-  props.things
-    .filter(thing => thing.isFront === at.isFront)
-    .flatMap((thing, i) => thing.boxes.map(([c, x, y, w, tall], k) => ink(ui, at.rows, { key: `g${at.isFront ? 'f' : 'b'}${i}-${k}`, x: thing.x + x, lift: groundAt(props, thing.x) - y - tall, w, h: tall, c })))
+/** What the life on the ground is laid out by (foot-life.tsx): how far the plan has walked and where the flag stands. */
+export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; isAllDone: boolean } {
+  const lay = layout(props, cols)
 
-/**
- * The land: what grows on the ground, the path and the plan's marks, as boxes in a room `FOOT_ROWS.rest` tall. The hook
- * draws it under the Client (foot-hook.tsx): it never moves, and a Client's own tree may be 100000 characters at most,
- * which the land and three crabs together passed (seen in the app, 2026-12-07).
- */
-export const land = (ui: Ui, props: FootProps, cols: number) => [
-  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: false }),
-  ...path(ui, props, { cols, rows: FOOT_ROWS.rest }),
-  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: true }),
-]
+  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
+}
 
 // The canopy a gliding helper hangs from: three rows of cloth and two cords, gone as it lands.
 function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
@@ -375,7 +379,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
 
   return (
     <Box width={cols} height={room.rows}>
-      {pads(ui, props, room)}
+      {marks(ui, props, room)}
       {crabsOf(props).map((crab, i) => {
         const at = all.crabs[i] ?? { x: 0, lift: 0 }
 

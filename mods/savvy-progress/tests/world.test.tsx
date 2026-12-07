@@ -10,6 +10,8 @@ import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
 import Foot, { FOOT_ROWS, land } from '../hooks/foot-client'
+import Life from '../hooks/foot-life'
+import type { LifeProps } from '../hooks/foot-life'
 import type { FootProps } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
@@ -226,20 +228,65 @@ test('client: the fullest scene, every helper arriving and a card open, stays we
 
   expect(drawn).toContain('"key":"card"')
   expect(drawn.length).toBeLessThan(TREE_MAX)
-  // The land is not the module's to draw; a pad at each step's mark is, so the pointer there is the module's to hear.
+  // The land is not the module's to draw; each step's mark is, so the pointer there is the module's to hear.
   expect(drawn).not.toContain('"key":"p0"')
-  expect(drawn).toContain('"key":"d0"')
-  expect(drawn).toContain('"key":"d23"')
+  expect(drawn).toContain('"key":"m0"')
+  expect(drawn).toContain('"key":"m23"')
 })
 
-test('the land of the longest plan, every step ticked, stays well under the size a tree may be; a short plan keeps its ticks', () => {
+test('the land is the ground filled to its top, turf where the plan has walked and the path along it; no mark, well under a tree`s size', () => {
   const ui = { Box: 'Box', Text: 'Text' } as never
-  const long = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
-  const short = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 3), helpers: [] }), 122), 122))
+  const walked = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
+  const fresh = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 0), helpers: [] }), 122), 122))
 
-  expect(long.length).toBeLessThan(TREE_MAX)
-  expect(long).not.toContain('"m0t0"')
-  expect(short).toContain('"m0t0"')
+  expect(walked.length).toBeLessThan(TREE_MAX)
+  expect(walked).toContain('"q0"')
+  expect(walked).toContain('"p0"')
+  expect(walked).not.toContain('"m0"')
+  // Turf grows only where the plan has walked: all along a plan done, nowhere past the start of one just begun.
+  expect((walked.match(/"t0-/g) ?? []).length).toBeGreaterThan(20)
+  expect((fresh.match(/"t0-/g) ?? []).length).toBeLessThan(12)
+})
+
+const lifeOf = (more: Partial<LifeProps> = {}): LifeProps => ({ cols: 122, rise: footOf(scene(), 122).rise, walked: 500, flag: 1000, isAllDone: false, isNight: false, isLively: true, ...more })
+
+function living(props: LifeProps) {
+  const kept: { tick?: () => void } = {}
+  const surface: any = { elements: { Box: 'Box', Text: 'Text' }, state: undefined, columns: props.cols, rows: FOOT_ROWS.rest, isWindowFocused: true, isMotionReduced: false, setState: (next: unknown) => void (surface.state = next), every: (_: number, fn: () => void) => ((kept.tick = fn), () => undefined) }
+
+  return { surface, kept, draw: () => JSON.stringify(Life(props as never, surface)) }
+}
+
+test('life: growth leans while the session works, breathes slowly at rest and stands still under reduced motion', () => {
+  const astir = living(lifeOf())
+  const first = astir.draw()
+  astir.kept.tick?.()
+  expect(astir.draw()).not.toBe(first)
+  expect(first.length).toBeLessThan(TREE_MAX)
+  const resting = living(lifeOf({ isLively: false }))
+  const calm = resting.draw()
+  for (let i = 0; i < 5; i++) resting.kept.tick?.()
+  expect(resting.draw()).toBe(calm)
+  for (let i = 0; i < 5; i++) resting.kept.tick?.()
+  expect(resting.draw()).not.toBe(calm)
+  const still = living(lifeOf())
+  const held = still.draw()
+  still.surface.isMotionReduced = true
+  for (let i = 0; i < 12; i++) still.kept.tick?.()
+  expect(still.draw()).toBe(held)
+})
+
+test('life: flowers are out where the plan has walked and grey ahead of it; fireflies by night, butterflies by day', () => {
+  const day = living(lifeOf()).draw()
+  const night = living(lifeOf({ isNight: true })).draw()
+  const bare = living(lifeOf({ isNight: true, walked: 0 })).draw()
+
+  expect(night).toContain('#E07BC0')
+  expect(bare).not.toContain('#E07BC0')
+  expect(day).toContain('"key":"bl0"')
+  expect(day).not.toContain('"key":"ff')
+  expect(night).toContain('"key":"ff')
+  expect(night).not.toContain('"key":"bl0"')
 })
 
 test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {
@@ -253,16 +300,17 @@ test('client: the region is the crabs alone at rest and tall only for a card or 
   expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.rest)
 })
 
-test('the foot scene stands on the strip`s own land: the same ground shape, and what grows on it in inks of its own', () => {
+test('the foot scene stands on the strip`s own land: the same ground shape, and what lives on it goes by the hour and the work', () => {
   const foot = footOf(scene(), CELL.cols)
 
   expect(foot.rise.length).toBeGreaterThan(150)
   expect(Math.min(...foot.rise)).toBeGreaterThanOrEqual(0)
   expect(Math.max(...foot.rise)).toBeLessThanOrEqual(12.5)
   expect(new Set(foot.rise).size).toBeGreaterThan(8)
-  expect(foot.things.length).toBeGreaterThan(8)
-  expect(foot.things.some(thing => thing.isFront)).toBe(true)
-  for (const thing of foot.things) for (const [color] of thing.boxes) expect(color).toMatch(/^(#[0-9A-F]{6}|subtle|inactive)$/)
+  // What lives on it goes by the hour and by whether the session works.
+  expect(foot.isNight).toBe(true)
+  expect(foot.isLively).toBe(true)
+  expect(footOf(scene({ mood: 'idle', sky: { phase: 'day', at: 0.5 } }), CELL.cols)).toMatchObject({ isNight: false, isLively: false })
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {
@@ -358,7 +406,11 @@ test('world: the scene stands on the message box, a client with the plan and the
   await spawn($, 'Run the tests')
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
-  const client = (await foot.findAll({ type: 'Client' }))[0] as any
+  const clients = (await foot.findAll({ type: 'Client' })) as any[]
+  const client = clients.find(one => one.props.module === 'hooks/foot-client.tsx')
+  // Under the crabs, what lives on the ground: a module of its own, laid out by how far the plan has walked.
+  expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-life.tsx', 'hooks/foot-client.tsx'])
+  expect(clients[0].props.props.walked).toBeGreaterThan(0)
 
   expect(client.props.module).toBe('hooks/foot-client.tsx')
   // No height of its own: the client's drawing gives it, three rows at rest, so the conversation keeps the pointer.
@@ -371,7 +423,7 @@ test('world: the scene stands on the message box, a client with the plan and the
   await foot.unmount()
   // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
   const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)
-  expect(((await narrow.findAll({ type: 'Client' }))[0] as any).props.width).toBe(30)
+  expect(((await narrow.findAll({ type: 'Client' })) as any[]).map(one => one.props.width)).toEqual([30, 30])
   await narrow.unmount()
   const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
   expect((await terminal.drawn())?.type).toBe('engine')

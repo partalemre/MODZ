@@ -8,6 +8,7 @@ import { FRAME_COLS, FRAME_PX, agentRow, plannedRow } from './rows'
 import type { RowContext, Ui } from './rows'
 import { attentionTree, emptyTree, headTree, sectionHead } from './sections'
 import type { Layout, PaneView } from './sections'
+import { CARD_ROOM } from './kit/file-ref'
 
 // The Agents page as a pure drawing: the head that says who works and what is done, the attention line, the form
 // while it is open, then the running, finished and planned agents as rows, with the other chats. Finished agents
@@ -79,8 +80,9 @@ export function agentsTree(ui: Ui, view: PaneView) {
   const { d, layout, on } = view
   const listed = listedChats(d.chats)
   const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats })
+  // Fixed room at the foot for the tallest file card (kit/file-ref.tsx), so one is never cut off and nothing moves.
   return (
-    <Box flexDirection="column" rowGap={1}>
+    <Box flexDirection="column" rowGap={1} paddingBottom={on.files ? CARD_ROOM : 0}>
       {waitingTree(ui, d.chats, layout)}
       {paneTree(ui, view)}
       {crewTree(ui, listed.chats, layout)}

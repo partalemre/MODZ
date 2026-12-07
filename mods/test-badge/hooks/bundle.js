@@ -3097,7 +3097,10 @@ const DEFAULT_GROUND = "inverseText";
 const CARD_GAP = 1;
 const CARD_INDENT = 2;
 const CARD_FRAME_ROWS = 6;
-PEEK.lines + CARD_FRAME_ROWS;
+const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
+const ABOVE_FROM = 3;
+const ABOVE_LAST = 2;
+const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -3401,7 +3404,8 @@ function groupTree(ui, view, group) {
   const pic = picture(ui, head, `tb-head-${group.file ?? "-"}`);
   const path = group.file === null ? "" : absoluteOf(view.badge, group.file);
   const peek = view.files?.peeks[path];
-  const shown = peek && view.files ? withPreview(ui, { key: `tb-peek-${group.file}`, now: view.now, peek, isCardless: view.files.isCardless, children: pic }) : pic;
+  const card = { ...peek ? { peek } : {}, isCardless: view.files?.isCardless !== false, ...group.isAbove ? { isAbove: true } : {} };
+  const shown = withPreview(ui, { key: `tb-peek-${group.file ?? "-"}`, now: view.now, ...card, children: pic });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
@@ -3434,7 +3438,7 @@ function failuresTree(ui, view) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, chipRow(ui, view), groupsOf(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
+  }, chipRow(ui, view), groupsOf(view.badge, view.filter).map((group, i, all) => groupTree(ui, view, { ...group, isAbove: isCardAbove(i, all.length) })), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
   if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
@@ -3456,7 +3460,8 @@ function paneTree(ui, view) {
   const frame = { width: svgWidth(view.columns, WIDTH), mode: view.theme.mode };
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: view.files ? CARD_ROOM : 0
   }, picture(ui, verdictSvg(frame, verdictOf(state)), "tb-verdict"), localPart(ui, view, state), failuresTree(ui, view), rerunRow(ui, view), ciPart(ui, view));
 }
 

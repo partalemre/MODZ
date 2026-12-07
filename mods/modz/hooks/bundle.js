@@ -6962,6 +6962,7 @@ function fileRow$2(ui, f, at) {
     onOpen: () => at.refs.open(f.path),
     now: at.refs.now,
     isCardless: at.refs.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
     ...at.refs.peeks[f.path] ? { peek: at.refs.peeks[f.path] } : {},
     after: [after === "" ? null : h(ui.Text, {
       dimColor: true,
@@ -6982,7 +6983,7 @@ function filesTree(ui, a, ctx) {
   const refs = ctx.isDesktop && ctx.files ? ctx.files : null;
   let list = shown.map((f) => fileText(ui, f));
   if (refs)
-    list = shown.map((f) => fileRow$2(ui, f, { id: a.id, refs }));
+    list = shown.map((f, i) => fileRow$2(ui, f, { id: a.id, refs, isAbove: isCardAbove(i, shown.length) }));
   else if (isLinks)
     list = [h(ui.Markdown, {
       key: `file-links-${a.id}`,
@@ -7430,7 +7431,8 @@ function agentsTree(ui, view) {
   const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: on.files ? CARD_ROOM : 0
   }, waitingTree(ui, d.chats, layout), paneTree$3(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
     key: "chats-more",
     dimColor: true
@@ -13035,7 +13037,8 @@ function groupTree(ui, view, group) {
   const pic = picture(ui, head, `tb-head-${group.file ?? "-"}`);
   const path = group.file === null ? "" : absoluteOf(view.badge, group.file);
   const peek = view.files?.peeks[path];
-  const shown = peek && view.files ? withPreview(ui, { key: `tb-peek-${group.file}`, now: view.now, peek, isCardless: view.files.isCardless, children: pic }) : pic;
+  const card = { ...peek ? { peek } : {}, isCardless: view.files?.isCardless !== false, ...group.isAbove ? { isAbove: true } : {} };
+  const shown = withPreview(ui, { key: `tb-peek-${group.file ?? "-"}`, now: view.now, ...card, children: pic });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
@@ -13068,7 +13071,7 @@ function failuresTree(ui, view) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
+  }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group, i, all) => groupTree(ui, view, { ...group, isAbove: isCardAbove(i, all.length) })), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
   if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
@@ -13090,7 +13093,8 @@ function paneTree$1(ui, view) {
   const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: view.files ? CARD_ROOM : 0
   }, picture(ui, verdictSvg(frame, verdictOf$1(state)), "tb-verdict"), localPart(ui, view, state), failuresTree(ui, view), rerunRow(ui, view), ciPart(ui, view));
 }
 

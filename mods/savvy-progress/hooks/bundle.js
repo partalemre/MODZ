@@ -8041,7 +8041,10 @@ const DEFAULT_GROUND = "inverseText";
 const CARD_GAP = 1;
 const CARD_INDENT = 2;
 const CARD_FRAME_ROWS = 6;
-PEEK.lines + CARD_FRAME_ROWS;
+const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
+const ABOVE_FROM = 3;
+const ABOVE_LAST = 2;
+const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -8259,6 +8262,7 @@ function fileRow(ui, f, at) {
     onOpen: () => at.refs.open(f.path),
     now: at.refs.now,
     isCardless: at.refs.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
     ...at.refs.peeks[f.path] ? { peek: at.refs.peeks[f.path] } : {},
     after: [after === "" ? null : h(ui.Text, {
       dimColor: true,
@@ -8279,7 +8283,7 @@ function filesTree(ui, a, ctx) {
   const refs = ctx.isDesktop && ctx.files ? ctx.files : null;
   let list = shown.map((f) => fileText(ui, f));
   if (refs)
-    list = shown.map((f) => fileRow(ui, f, { id: a.id, refs }));
+    list = shown.map((f, i) => fileRow(ui, f, { id: a.id, refs, isAbove: isCardAbove(i, shown.length) }));
   else if (isLinks)
     list = [h(ui.Markdown, {
       key: `file-links-${a.id}`,
@@ -8727,7 +8731,8 @@ function agentsTree(ui, view) {
   const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: on.files ? CARD_ROOM : 0
   }, waitingTree(ui, d.chats, layout), paneTree(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
     key: "chats-more",
     dimColor: true

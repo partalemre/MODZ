@@ -6,7 +6,7 @@ import { durationText, failureCount, failureId, groupsOf, runMeta, spanOf, suite
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
 import type { Peek } from './kit/file-peek'
-import { withPreview } from './kit/file-ref'
+import { CARD_ROOM, isCardAbove, withPreview } from './kit/file-ref'
 import { ActionRow } from './kit/press'
 import { chipRow, rerunRow, textPane, unplacedOf } from './view-text'
 import type { CheckName } from './view-text'
@@ -69,7 +69,7 @@ function failureRow(ui: Ui, view: PaneView, failure: Failure) {
   return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words().openAt, head, body, onPress: () => view.onOpen(failure) })
 }
 
-function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[] }) {
+function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[]; isAbove: boolean }) {
   const { Box } = ui
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) })
 
@@ -77,7 +77,9 @@ function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failure
   const path = group.file === null ? '' : absoluteOf(view.badge, group.file)
   const peek = view.files?.peeks[path]
   // The file's card floats under its head on hover; its failures' buttons open it at the line.
-  const shown = peek && view.files ? withPreview(ui, { key: `tb-peek-${group.file}`, now: view.now, peek, isCardless: view.files.isCardless, children: pic }) : pic
+  // One shape whether or not its card was read yet: the keyed box is always there, the card inside it once it is.
+  const card = { ...(peek ? { peek } : {}), isCardless: view.files?.isCardless !== false, ...(group.isAbove ? { isAbove: true } : {}) }
+  const shown = withPreview(ui, { key: `tb-peek-${group.file ?? '-'}`, now: view.now, ...card, children: pic })
   return (
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
       {shown}
@@ -111,7 +113,7 @@ function failuresTree(ui: Ui, view: PaneView) {
   return (
     <Box flexDirection="column" rowGap={1}>
       {chipRow(ui, view)}
-      {groupsOf(view.badge, view.filter).map(group => groupTree(ui, view, group))}
+      {groupsOf(view.badge, view.filter).map((group, i, all) => groupTree(ui, view, { ...group, isAbove: isCardAbove(i, all.length) }))}
       {view.filter === 'all' && tailTree(ui, view, { name: 'tests', outcome: view.badge.tests })}
       {view.filter === 'all' && tailTree(ui, view, { name: 'lint', outcome: view.badge.lint })}
     </Box>
@@ -142,7 +144,8 @@ export function paneTree(ui: Ui, view: PaneView) {
   const frame = { width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }
 
   return (
-    <Box flexDirection="column" rowGap={1}>
+    // Fixed room at the foot for the tallest file card, so one under the last heading is never cut off.
+    <Box flexDirection="column" rowGap={1} paddingBottom={view.files ? CARD_ROOM : 0}>
       {picture(ui, verdictSvg(frame, verdictOf(state)), 'tb-verdict')}
       {localPart(ui, view, state)}
       {failuresTree(ui, view)}

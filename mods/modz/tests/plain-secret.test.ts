@@ -72,6 +72,12 @@ test('a key set with spaces round =, quoted, letters and digits', () => {
   hides(made('STRIPE_SECRET', '_KEY = "', 'abcd1234efgh5678ijkl', '"'))
   hides(made("GITHUB_TO", "KEN = '", TOKEN, "'"))
 })
+test('what came back may name a secret file without hiding the card: a listing, a status, a public key', () => {
+  const listed = (stdout: string) => peekOf({ tool: 'Bash', input: { command: 'ls -la' }, output: { stdout } }, 'tr')?.fact
+  for (const stdout of ['-rw-r--r--  1 me  staff  120 Dec  7 10:00 .env', '\tmodified:   .env.example', 'PWD=/Users/me/Projects']) expect(listed(stdout)).not.toBe(HIDDEN)
+  expect(isSecret(['cat ~/.ssh/id_ed25519.pub'])).toBe(false)
+  expect(isSecret(['cat ~/.ssh/id_ed25519'])).toBe(true)
+})
 test('plain code that names a key, a token or a password is no secret', () => {
   const code = ['const MAX_TOKENS = 3', 'SORT_KEY = "name"', 'password: string', 'apiKey: string', 'passwordLabel: "Şifre"', 'const PAGE_KEY = 12', 'apiKey?: Secret', 'secret: boolean', 'token: abc', "const STORE_KEY = 'session-budget.enabled'", 'grep -rn credentials mods/', 'if (e.key === "x") return', 'const k = props.key', "const HISTORY_KEY = 'hud-pro.history.v2-2026'"]
   for (const line of code) expect([line, isSecret([line])]).toEqual([line, false])

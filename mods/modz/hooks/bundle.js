@@ -6905,14 +6905,14 @@ const SECRET_PATH = new RegExp([
   String.raw`${AT}\.env(rc)?(\.[\w.-]+)?${END}`,
   String.raw`${AT}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
   String.raw`(^|/)[^/\s"']+\.key${END}`,
-  String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)`,
+  String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)(?!\.pub)`,
   String.raw`${AT}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
   String.raw`(^|/)credentials${END}`,
   String.raw`secrets?\.(json|ya?ml|toml)${END}`,
   String.raw`${AT}service-account[^/\s"']*\.json${END}`,
   String.raw`${AT}\.(npmrc|netrc|pgpass)${END}`
 ].join("|"), "i");
-const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/;
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)(?![/~$])[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/;
 const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
 const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
 const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi;
@@ -6922,8 +6922,9 @@ const isNamed$1 = (text) => [...text.matchAll(SECRET_NAMED)].some((found) => {
   const value = found[1] ?? "";
   return value.length >= NAMED_LEAST && !TYPE_WORD.test(value);
 });
-const PATTERNS = [SECRET_PATH, SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
-const isSecret = (texts) => texts.some((text) => PATTERNS.some((pattern) => pattern.test(text)) || isNamed$1(text));
+const CONTENT = [SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
+const isSecretContent = (texts) => texts.some((text) => CONTENT.some((pattern) => pattern.test(text)) || isNamed$1(text));
+const isSecret = (texts) => texts.some((text) => SECRET_PATH.test(text)) || isSecretContent(texts);
 
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
@@ -7097,7 +7098,7 @@ const AIM_ROWS = 2;
 function aimLines(ui, e) {
   const { Box, Text } = ui;
   const aim = e.path ?? e.target;
-  if (isSecret([aim, e.because ?? ""]))
+  if (isSecret([aim]) || isSecretContent([e.because ?? ""]))
     return null;
   return h(Box, {
     key: "aim",
@@ -15855,8 +15856,9 @@ function peekOf(call, lang, agent) {
   if (peek === null)
     return null;
   const raw = call.output === undefined ? [] : linesOf(outputText(call.output));
-  const shown = [...shownOf(fieldsOf(call.input)), ...raw, ...peek.parts.flatMap((part) => part.lines.map((line) => line.text))];
-  return isSecret(shown) ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS$1[lang].secret, end: peek.end, parts: [] } : peek;
+  const content = [...raw, ...peek.parts.flatMap((part) => part.lines.map((line) => line.text))];
+  const isHidden = isSecret(shownOf(fieldsOf(call.input))) || isSecretContent(content);
+  return isHidden ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS$1[lang].secret, end: peek.end, parts: [] } : peek;
 }
 
 const isAgentCall = (tool) => tool === "Agent" || tool === "Task";

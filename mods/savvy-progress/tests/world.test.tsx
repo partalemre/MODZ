@@ -645,6 +645,21 @@ test('world: the scene stands on the message box, a client with the plan and the
   expect((await off.drawn())?.type).toBe('engine')
 })
 
+// Every scene Client is loaded by the engine with its own imports (foot-ink, foot-lay, foot-card): each draws, not
+// only when called by hand as foot-seat.ts does (second review, item 6, 2026-12-07).
+test('world: the engine loads each Client of the scene with the files it imports, and each draws', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  const foot = await $.ui.mount(FOOT as never)
+  for (const key of ['savvy-foot-far', 'savvy-foot-life', 'savvy-foot-a1', 'savvy-foot', 'savvy-foot-arrive']) {
+    const inside = JSON.stringify(await foot.drawn({ in: key }))
+    expect([key, inside.startsWith('{"type":"Box"')]).toEqual([key, true])
+  }
+  expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot' }))).toContain('"key":"hit-')
+  expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot-life' }))).toContain('"key":"pole"')
+})
+
 test('world: a helper at work is a crab on the box, not a card under the newest words; the closed look keeps its card', SKINS, async ($: any, on: any) => {
   const { world } = await setup($, on)
   await askWorld($, true)

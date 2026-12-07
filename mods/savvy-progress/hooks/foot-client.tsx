@@ -16,7 +16,7 @@ export { FOOT_SAMPLE, nearest } from './foot-lay'
 // person has scrolled up climbs in from under the box, one that starts at the conversation's foot comes down from above.
 
 // The engine loads it beside the page with its own imports: the scene's paint (foot-ink.tsx), its places
-// (foot-lay.tsx) and its card (foot-card.tsx). foot.ts takes its types from here.
+// (foot-lay.ts) and its card (foot-card.tsx). foot.ts takes its types from here.
 /** One line of a card. `meta`: quiet words after the bold name (model, thinking level); `tone`: a theme key the words
  *  take (the trade's small word); `isLive`: what it is doing right now, led by a dot in the work's ink. */
 export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: string; tone?: string; isLive?: boolean }

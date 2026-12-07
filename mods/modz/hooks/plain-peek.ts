@@ -10,7 +10,7 @@ import { KIND_ICON, kindOf, kindWord } from './kit/plain'
 import type { Kind } from './kit/plain-kind'
 import { outputText } from './plain-detail'
 import { CELLS, cut, ends, fieldsOf, linesOf, moreLines, textOf, wrapped } from './plain-peek-util'
-import { isSecret } from './kit/secret'
+import { isSecret, isSecretContent } from './kit/secret'
 import { agentPeek } from './plain-peek-agent'
 import type { AgentFacts } from './plain-peek-agent'
 import { changePeek } from './plain-peek-change'
@@ -156,7 +156,8 @@ export function peekOf(call: PeekCall, lang: Lang, agent?: AgentFacts): Peek | n
   if (peek === null) return null
   // The raw output whole, before its lines are cut to the card's width: a key cut in half no longer looks like one.
   const raw = call.output === undefined ? [] : linesOf(outputText(call.output))
-  const shown = [...shownOf(fieldsOf(call.input)), ...raw, ...peek.parts.flatMap(part => part.lines.map(line => line.text))]
+  const content = [...raw, ...peek.parts.flatMap(part => part.lines.map(line => line.text))]
+  const isHidden = isSecret(shownOf(fieldsOf(call.input))) || isSecretContent(content)
 
-  return isSecret(shown) ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS[lang].secret, end: peek.end, parts: [] } : peek
+  return isHidden ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS[lang].secret, end: peek.end, parts: [] } : peek
 }

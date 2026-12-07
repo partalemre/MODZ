@@ -3,7 +3,7 @@ import type { EngineInterface, Frozen, On, Register, RenderInput } from 'claude-
 
 import type { Prefs, SkinSlot, UsageSnap } from '../types'
 import { cachedActive, onActiveCache } from './active-cache'
-import { type AppTheme, appPainter } from './app-look'
+import { onAppLook, repaint } from './app-hooks'
 import { DEFAULT_PREFS } from './command'
 import { resolveSkin } from './custom'
 import { DESIGN_TOOL, runDesign } from './designer'
@@ -213,6 +213,8 @@ function onSession(on: On, live: Live, loaded: SessionLoad): void {
     const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema })
     await waitAtMost(design.catch((error: unknown) => $.ui.log(`skins: design tool: ${String(error)}`, { to: 'debug' })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn))
     await loaded.start(sessionOf($))
+    // A mod that loads again has lost its theme, and the load's own write may not reach the hook that paints.
+    await repaint($)
     await refreshUsage($)
     await nudgeWeather($)
 
@@ -228,6 +230,7 @@ function onSession(on: On, live: Live, loaded: SessionLoad): void {
   // /clear, /resume and /branch reset $.state to its defaults and skip session.start; /resume loads for its own id.
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
     await loaded.start(sessionOf($), typeof e.session_id === 'string' && e.session_id !== '' ? e.session_id : undefined)
+    await repaint($)
     return next(e)
   })
 }
@@ -236,6 +239,7 @@ function onTurnStart(on: On, live: Live, loaded: SessionLoad): void {
   on('turn.start', async ($, e, next) => {
     // Where the guard holds classic.SessionStart back (Team, Enterprise), a new session's first turn loads it.
     await loaded.turn(sessionOf($))
+    await repaint($)
     live.stats = NO_STATS
     live.isWorking = true
     const now = await $.clock.now()
@@ -318,33 +322,6 @@ function onRenders(on: On, live: Live): void {
   on('ui.render', { component: 'TurnDuration' }, ($, e, next) => guarded(next.signal, () => turnDurationView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
   on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => guarded(next.signal, () => abovePromptView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
   on('ui.render', { component: 'AskUserQuestion' }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
-}
-
-// The app's own colours follow the skin while `app` is on (app-look.ts). Every way the prefs change (the load,
-// /skin, the pane, the design tool, unpin) writes them, so the write is where the app is painted.
-function onAppLook(on: On): void {
-  const painter = appPainter()
-
-  on('state.set', { plugin: 'skins', key: 'prefs' }, async ($, e, next) => {
-    const done = await next(e)
-    // The types this is checked against (Claude Code 2.1.296) have no `$.theme`; on such an engine the call throws.
-    const theme: AppTheme = {
-      // @ts-ignore -- no `theme` on $ in the 2.1.296 types
-      set: look => $.theme.set(look),
-      // @ts-ignore -- as above
-      clear: () => $.theme.clear(),
-    }
-    const prefs = e.value as Prefs
-    const skin = prefs.app ? resolveSkin(prefs.skin, await read($, customAtom)) : undefined
-
-    try {
-      if (!(await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world }))) $.ui.toast(say().appUnfit(prefs.skin))
-    } catch (error) {
-      $.ui.log(`skins: app colours not set: ${String(error)}`, { to: 'debug' })
-    }
-
-    return done
-  })
 }
 
 export const register: Register = on => {

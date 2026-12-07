@@ -97,7 +97,7 @@ declare module 'claude-code' {
       // A count a press bumps to ask for a run.
       rerun: number
       // The failing files' hover cards (hooks/file-refs.ts), by path.
-      peeks: Record<string, import('../hooks/kit/file-peek').Peek> }
+      peeks: Record<string, { path: string; state: 'text' | 'image' | 'binary' | 'secret' | 'missing' | 'folder' | 'other'; size?: number; mtimeMs?: number; lines?: string[]; pixels?: { width: number; height: number }; thumb?: string; realPath?: string }> }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
   }

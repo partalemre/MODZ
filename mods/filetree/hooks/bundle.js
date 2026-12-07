@@ -4903,8 +4903,21 @@ async function learnReal($, cwd) {
   if (real !== undefined)
     learnRealFolder(cwd, real);
 }
+const ENGINE_RULES = { plugin: "engine", key: "rules" };
+const known = new Set;
+async function learnKnown($) {
+  const rules = (await $.state.get(ENGINE_RULES).catch(() => null))?.value;
+  const dirs = Array.isArray(rules?.directories) ? rules.directories : [];
+  for (const { path } of dirs) {
+    if (typeof path !== "string" || known.has(path))
+      continue;
+    known.add(path);
+    await learnAdded($, path);
+  }
+}
 async function readSessionCwd($) {
   const cwd = await $.session.cwd().catch(() => "");
+  await learnKnown($);
   if (cwd !== "" && !resolved.has(cwd)) {
     resolved.add(cwd);
     learnReal($, cwd);

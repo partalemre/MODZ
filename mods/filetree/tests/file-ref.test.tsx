@@ -7,6 +7,7 @@ import { fileHrefs, fileLinkProps, fileLinksKey, pathOfHref } from '../hooks/kit
 import { fileLink, fileSide, learnAddedFolder, learnRealFolder } from '../hooks/kit/file-side'
 import { cachedPeeks, peekCache, type PeekIo, PEEK_LIMITS, warmPeeks } from '../hooks/kit/file-peek-read'
 import { setLang } from '../hooks/kit/lang'
+import { readSessionCwd } from '../hooks/kit/session-dirs'
 
 const NOW = 1_800_000_000_000
 const DAY = 86_400_000
@@ -229,4 +230,19 @@ test('the secrets table: names and lines that are refused, and the code that is 
   const names = ['/a/.dev.vars', '/a/terraform.tfstate', '/a/terraform.tfstate.backup', '/h/.vault-token', '/h/.claude/settings.json', '/h/.claude/settings.local.json', '/h/.CLAUDE/Settings.json', '/h/.claude.json', '/h/.SSH/id']
   expect(names.filter(path => !isSecretPath(path))).toEqual([])
   expect(['/h/.claude/agents/x.json', '/a/settings.json'].filter(isSecretPath)).toEqual([])
+})
+
+test('a folder the session already had when the mod loaded counts as inside (the engine\'s own list)', async () => {
+  const cwd = '/Users/k/MODZ'
+  const engine: any = {
+    session: { cwd: async () => cwd },
+    state: { get: async () => ({ value: { rules: [], directories: [{ path: '/Users/k/Earlier', source: 'session' }] } }) },
+    fs: { stat: async () => null },
+  }
+  expect(fileSide('/Users/k/Earlier/a.md', { cwd })).toBe('outside')
+  expect(await readSessionCwd(engine)).toBe(cwd)
+  expect(fileSide('/Users/k/Earlier/a.md', { cwd })).toBe('inside')
+  // A host that serves no list (the value undefined) changes nothing and does not fail.
+  engine.state.get = async () => ({ value: undefined })
+  expect(await readSessionCwd(engine)).toBe(cwd)
 })

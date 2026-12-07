@@ -93,8 +93,8 @@ declare module 'claude-code' {
       updates: Updates | null
       upkeepFolds: string[]
       // The file cards the hub's pages show (hooks/pages/file-refs.ts), by path.
-      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
-      peek: import('claude-code').StateFamily<'' | 'open' | 'kept'>
+      peeks: Record<string, { path: string; state: 'text' | 'image' | 'binary' | 'secret' | 'missing' | 'folder' | 'other'; size?: number; mtimeMs?: number; lines?: string[]; pixels?: { width: number; height: number }; thumb?: string; realPath?: string }>
+      peek: StateFamily<'' | 'open' | 'kept'>
     }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village

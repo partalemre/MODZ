@@ -63,7 +63,7 @@ export type HubCard = { pane: string; detail: string; tone: HubTone; at: number 
 
 declare module 'claude-code' {
   interface PluginState {
-    checkpoint: { view: CheckpointView; isEnabled: boolean; meta: Record<string, CheckpointMeta>; theme: CheckpointTheme; hub: HubCard; home: { at: number; pane?: string }; shown: { pane: string; at: number }; peeks: Record<string, import('../hooks/kit/file-peek').Peek> }
+    checkpoint: { view: CheckpointView; isEnabled: boolean; meta: Record<string, CheckpointMeta>; theme: CheckpointTheme; hub: HubCard; home: { at: number; pane?: string }; shown: { pane: string; at: number }; peeks: Record<string, { path: string; state: 'text' | 'image' | 'binary' | 'secret' | 'missing' | 'folder' | 'other'; size?: number; mtimeMs?: number; lines?: string[]; pixels?: { width: number; height: number }; thumb?: string; realPath?: string }> }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
   }

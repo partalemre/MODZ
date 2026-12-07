@@ -1767,10 +1767,14 @@ function contextMeter(draw, view, width) {
 }
 function emptyCard(draw, view, width) {
   const says = words();
+  const { Text } = draw.ui;
   const buttons = [{ key: "handoff-write-now", label: says.writeNow, variant: "primary", onPress: view.actions.onWrite }];
   return Card(draw, {
-    header: { icon: "flag", eyebrow: says.latest, sub: says.emptyLine(askPointOf(view)), width },
-    children: [...contextMeter(draw, view, width), ButtonRow(draw, { buttons })]
+    header: { icon: "flag", eyebrow: says.latest, width },
+    children: [h(Text, {
+      key: "handoff-empty",
+      wrap: "wrap"
+    }, says.emptyLine(askPointOf(view))), ...contextMeter(draw, view, width), ButtonRow(draw, { buttons })]
   });
 }
 function noteCard(draw, view, note, width) {
@@ -1802,13 +1806,27 @@ function noteCard(draw, view, note, width) {
 function writingCard$1(draw, width) {
   return Card(draw, { header: { icon: "pencil", role: "edit", hasDot: true, eyebrow: words().latest, headline: words().writingHeadline, width } });
 }
-function aboutCard(draw, view, width) {
+function plainSection(draw, o) {
+  const { Box, Text } = draw.ui;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    gap: 1,
+    paddingX: 2
+  }, h(Text, {
+    bold: true,
+    dimColor: true
+  }, o.title), o.children);
+}
+function aboutCard(draw, view) {
   const { Text } = draw.ui;
   const lines = words().aboutLines(askPointOf(view), view.autoAt, Math.round(NOTES_MAX_AGE_MS / MS_PER_DAY));
-  return Card(draw, {
-    header: { icon: "flag", eyebrow: words().aboutEyebrow, width },
+  return plainSection(draw, {
+    key: "handoff-about",
+    title: words().aboutEyebrow,
     children: lines.map((line, index) => h(Text, {
       key: `handoff-about-${index}`,
+      dimColor: true,
       wrap: "wrap"
     }, line))
   });
@@ -1828,14 +1846,14 @@ function noteRow(draw, view, entry) {
     wrap: "wrap"
   }, `${kind} · ${ageText(view.now - entry.at)}`), ButtonRow(draw, { buttons: [button] }));
 }
-function notesCard(draw, view, width) {
+function notesCard(draw, view) {
   const { Text } = draw.ui;
   const others = view.notes.filter((entry) => entry.path !== view.note?.path);
   const rows = others.length === 0 ? [h(Text, {
     key: "handoff-notes-empty",
     dimColor: true
   }, words().notesEmpty)] : others.map((entry) => noteRow(draw, view, entry));
-  return Card(draw, { header: { icon: "flag", eyebrow: words().notesEyebrow, width }, children: rows });
+  return plainSection(draw, { key: "handoff-notes", title: words().notesEyebrow, children: rows });
 }
 function latestCard(draw, view, width) {
   if (view.stage === "writing")
@@ -1848,7 +1866,7 @@ function paneTree(draw, view) {
   return h(Box, {
     flexDirection: "column",
     gap: 1
-  }, latestCard(draw, view, width), aboutCard(draw, view, width), notesCard(draw, view, width));
+  }, latestCard(draw, view, width), notesCard(draw, view), aboutCard(draw, view));
 }
 
 function quietLine(draw, text, buttons) {

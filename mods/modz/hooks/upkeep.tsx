@@ -9,12 +9,14 @@ import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
 import { HUB_PANE } from './kit/stage'
 import { isSame } from './kit/same'
-import { hasLinks, linksCard, linksOf } from './links'
+import { hasLinks, knownNames, linksCard, linksOf } from './links'
+import { linksTree } from './links-pane'
 import { diskOf } from './disk'
 import { setAutoUpdate, updatesOf } from './market'
 import { copy, openHub } from './own-panes'
 import { updatesCard } from './updates'
-import { linksTree, updatesTree, weightTree } from './upkeep-pane'
+import { updatesTree } from './upkeep-pane'
+import { weightTree } from './weight-pane'
 import { hubWords } from './words'
 import { weightCard, weightsOf } from './weight'
 
@@ -23,6 +25,8 @@ const cardsAtom = atom({ plugin: 'modz', key: 'cards' } as const, {} as Record<s
 const linksAtom = atom({ plugin: 'modz', key: 'links' } as const, null as Links | null)
 const weightsAtom = atom({ plugin: 'modz', key: 'weights' } as const, null as Weights | null)
 const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Updates | null)
+// The folds the person opened on these pages; written only by a press, so the pages read a still value.
+const foldsAtom = atom({ plugin: 'modz', key: 'upkeepFolds' } as const, [] as string[])
 
 // GitHub is asked once a session and on the person's press, never on each fill.
 const UPDATE_CHECK_MS = 10_000
@@ -34,6 +38,9 @@ const FILL_GAP_MS = 60_000
 let filledAt = 0
 // A query no tool matches: the reply still names the servers that failed, and nothing is loaded for the model.
 const NO_MATCH = 'zzqqxxjj'
+// The desktop's own list of connectors, the one place a claude.ai connector's id meets its name. Absent on the
+// terminal, where the ids stay unnamed.
+const CONNECTORS = { server: 'ccd_connectors', tool: 'session_connectors_status' } as const
 
 type On = Parameters<Register>[0]
 
@@ -69,18 +76,73 @@ async function keepCard($: EngineInterface, card: HubCard): Promise<void> {
   await update($, cardsAtom, cards => ({ ...cards, [card.pane]: card }))
 }
 
-// `isAsking` also asks the engine which servers failed. That is a real tool call every mod's tool hooks see, so it
-// is made only when the person opens the pane or presses "Look again", never on a timer.
-async function refreshLinks($: EngineInterface, isAsking: boolean): Promise<void> {
+// How long the page waits for the tool search and the desktop's connector list before it draws without them.
+export const CONNECTORS_WAIT_MS = 4_000
+
+// The answer, or undefined when it is refused or has not come in time; a late answer is dropped.
+function inTime<T>($: EngineInterface, ask: () => Promise<T>): Promise<T | undefined> {
+  return new Promise(resolve => {
+    let timer: { cancel: () => void } | null = null
+    const done = (value: T | undefined) => {
+      timer?.cancel()
+      resolve(value)
+    }
+    try {
+      timer = $.clock.after(CONNECTORS_WAIT_MS, () => resolve(undefined))
+    } catch {
+      timer = null
+    }
+    ask().then(done, () => done(undefined))
+  })
+}
+
+type Asked = { search: unknown; connectors: unknown }
+
+// A refresh that did not ask keeps the broken ones the last ask found, unless a server came back with tools since.
+export function carried(kept: Links | null, servers: readonly string[]): unknown {
+  const back = new Set(servers)
+  const failed = (kept?.failed ?? []).filter(one => !back.has(one.name)).map(one => ({ name: one.name, error: one.error }))
+
+  return { result: { failed_mcp_servers: failed } }
+}
+
+async function linksNow($: EngineInterface, asked: Asked | null): Promise<void> {
   const places = await placesOf($)
-  const servers = ((await breakdownOf($))?.mcpTools ?? []).map(tool => tool.serverName)
-  const search = isAsking ? await $.tool.call({ tool: 'ToolSearch', query: NO_MATCH, max_results: 1 }).catch(() => undefined) : undefined
+  const tools = (await breakdownOf($))?.mcpTools ?? []
+  const servers = tools.map(tool => tool.serverName)
   const now = await $.clock.now().catch(() => Date.now())
-  const links = linksOf({ servers, authCache: await jsonAt($, places === null ? undefined : `${places.dir}/mcp-needs-auth-cache.json`), search, now })
+  const kept = await read($, linksAtom)
+  const authCache = await jsonAt($, places === null ? undefined : `${places.dir}/mcp-needs-auth-cache.json`)
+  const search = asked === null ? carried(kept, servers) : asked.search
+  const links = linksOf({ servers, tools, authCache, search, connectors: asked?.connectors, known: knownNames(kept), now })
   // A session with no outside tool at all gets no row, and nothing is written for it.
-  if (isSame(await read($, linksAtom), links) || (!hasLinks(links) && (await read($, linksAtom)) === null)) return
+  if (isSame(kept, links) || (!hasLinks(links) && kept === null)) return
+  // An ask that wrote while this quiet refresh ran has the newer answer.
+  if (asked === null && !isSame(await read($, linksAtom), kept)) return
   await update($, linksAtom, () => links)
   await keepCard($, linksCard(links, now))
+}
+
+// The ask now under way: a second press, or a quiet refresh, waits for it instead of asking again.
+let asking: Promise<void> | null = null
+
+// `isAsking` also asks the engine which servers failed and the desktop what its connectors are called. Those are
+// real calls other mods' hooks see, so they are made only when the person opens the pane or presses "Look again".
+function refreshLinks($: EngineInterface, isAsking: boolean): Promise<void> {
+  if (asking !== null) return asking
+  if (!isAsking) return linksNow($, null)
+  const ask = async () => {
+    const [search, connectors] = await Promise.all([
+      inTime($, () => $.tool.call({ tool: 'ToolSearch', query: NO_MATCH, max_results: 1 })),
+      inTime($, () => $.mcp.call(CONNECTORS.server, CONNECTORS.tool, {})),
+    ])
+    await linksNow($, { search, connectors })
+  }
+  asking = ask().finally(() => {
+    asking = null
+  })
+
+  return asking
 }
 
 // False when there was nothing to weigh by yet.
@@ -149,17 +211,25 @@ export function fillSideRows($: EngineInterface): void {
   void fill($).catch(log($, 'filling the side rows'))
 }
 
+// A fold opened or shut by a press on one of these pages.
+const folder = ($: EngineInterface) => (key: string, isOpen: boolean) =>
+  void update($, foldsAtom, open => [...open.filter(one => one !== key), ...(isOpen ? [key] : [])]).catch(log($, 'folding'))
+
 async function linksPage($: EngineInterface, e: any) {
   const onHome = () => void openHub($).catch(log($, 'opening the hub'))
   const onCheck = () => void refreshLinks($, true).catch(log($, 'reading the connections'))
+  const view = { links: await read($, linksAtom), open: await read($, foldsAtom), onHome, onCheck, onFold: folder($) }
 
-  return pinned(e, linksTree($.ui.resolve(e), { links: await read($, linksAtom), onHome, onCheck }))
+  return pinned(e, linksTree($.ui.resolve(e), view))
 }
 
 async function weightPage($: EngineInterface, e: any) {
   const onHome = () => void openHub($).catch(log($, 'opening the hub'))
+  const now = await $.clock.now().catch(() => Date.now())
+  const onCopy = (text: string, press: unknown) => copy($, text, press)
+  const view = { weights: await read($, weightsAtom), now, open: await read($, foldsAtom), onHome, onCopy, onFold: folder($) }
 
-  return pinned(e, weightTree($.ui.resolve(e), { weights: await read($, weightsAtom), now: await $.clock.now().catch(() => Date.now()), onHome, onCopy: (text, press) => copy($, text, press) }))
+  return pinned(e, weightTree($.ui.resolve(e), view))
 }
 
 async function updatesPage($: EngineInterface, e: any) {

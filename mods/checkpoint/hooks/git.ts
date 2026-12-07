@@ -32,7 +32,8 @@ const KB_PER_MB = 1024
 // While git collects a store (`gc.pid` names the process, and it is a git still running) a snapshot there waits: a
 // file the collection is about to drop could otherwise be named by the new point (retire.ts holds its side: no
 // collection over a snapshot). Measured: 44 s for a 1.7 GB store; past three minutes the snapshot goes ahead.
-const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`
+// A `gc.pid` older than twelve hours was left by a collection that died (git's own rule for a stale one).
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -n "$(find "$f" -mmin -720 2>/dev/null)" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`
 const GC_WAIT_MS = 180_000
 // macOS: /usr/bin/git is an Xcode shim that fails until the Xcode license is accepted.
 const GIT_BINARIES = ['git', '/Library/Developer/CommandLineTools/usr/bin/git']

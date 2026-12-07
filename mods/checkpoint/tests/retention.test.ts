@@ -49,7 +49,7 @@ function machine(rows: { repo: string[]; stores: Record<string, string[]> }, ove
     calls.push({ argv: [...argv], stdin: init?.stdin, timeoutMs: init?.timeoutMs })
     const dir = argv.find(arg => arg.startsWith('--git-dir='))?.slice('--git-dir='.length) ?? ''
     const name = dir.slice(STORE.length + 1)
-    if (argv[0] === 'sh' && argv[2]?.startsWith('ls ')) return ok('', argv[4] === `${STORE}/${over.busy}` ? 0 : 1)
+    if (argv[0] === 'sh' && argv[2]?.includes('checkpoint-*')) return ok('', argv[4] === `${STORE}/${over.busy}` ? 0 : 1)
     if (argv[0] === 'sh') return ok(Object.entries(rows.stores).map(([store, list]) => [`#${STORE}/${store}`, ...list].join('\n')).join('\n'))
     // Asked by itself, a broken store answers what it had before git gave up, and says it failed.
     const isCut = over.isCut === true

@@ -18,7 +18,8 @@ const GC_TIMEOUT_MS = 600_000
 const GC_GRACE = '1.hour.ago'
 const FORMAT = '%(refname)%09%(committerdate:unix)'
 // Every store's points in one process: a `#` line names the store the rows after it belong to.
-const SNAPSHOT_UNDER_WAY = 'ls "$1"/checkpoint-* >/dev/null 2>&1'
+// A snapshot's index file (or its lock) touched in the last half hour; an older one was left by a process that died.
+const SNAPSHOT_UNDER_WAY = `find "$1" -maxdepth 1 -name 'checkpoint-*' -mmin -30 | grep -q .`
 const LIST_STORES = `for d in "$1"/*.git; do [ -d "$d" ] || continue; echo "#$d"; "$2" --git-dir="$d" for-each-ref --format='${FORMAT}' refs/checkpoints; done`
 
 // A point's chat: its ref without the point's own name (`refs/checkpoints/<folder>/<chat>/`).

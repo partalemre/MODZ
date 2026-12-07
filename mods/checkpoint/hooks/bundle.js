@@ -37,7 +37,7 @@ const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/
 const DEFAULT_FILE_MB = 5;
 const limits = { fileMb: DEFAULT_FILE_MB };
 const KB_PER_MB$1 = 1024;
-const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`;
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -n "$(find "$f" -mmin -720 2>/dev/null)" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`;
 const GC_WAIT_MS = 180000;
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
@@ -230,7 +230,7 @@ const DAY_MS$1 = 86400000;
 const GC_TIMEOUT_MS = 600000;
 const GC_GRACE = "1.hour.ago";
 const FORMAT = "%(refname)%09%(committerdate:unix)";
-const SNAPSHOT_UNDER_WAY = 'ls "$1"/checkpoint-* >/dev/null 2>&1';
+const SNAPSHOT_UNDER_WAY = `find "$1" -maxdepth 1 -name 'checkpoint-*' -mmin -30 | grep -q .`;
 const LIST_STORES = `for d in "$1"/*.git; do [ -d "$d" ] || continue; echo "#$d"; "$2" --git-dir="$d" for-each-ref --format='${FORMAT}' refs/checkpoints; done`;
 const chatOf = (ref) => ref.slice(0, ref.lastIndexOf("/") + 1);
 function staleRefs(rows, opts) {

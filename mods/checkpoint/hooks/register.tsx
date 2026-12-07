@@ -187,6 +187,6 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     const tree = paneTree(ui, view, { now, meta, look, actions })
 
-    return pinned(e, withHome(ui, tree, isHubOn ? goHome : null))
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: words().title }))
   })
 }

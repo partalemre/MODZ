@@ -1,6 +1,8 @@
 // The foot scene's one card (hooks/foot-client.tsx draws it for the crab or step under the pointer): its lines in a
-// rounded frame on the window's ground, as wide as its words want, a notch under it pointing at its crab, coming in
-// over its first frames. Loaded with the scene's Client, as its own import (hooks/foot-ink.tsx says why that holds).
+// rounded frame on the window's ground, as wide as its words want, a notch under it pointing at its crab. It is whole
+// on the draw that opens it: stepped in over the timer's frames it showed three positions in a fifth of a second, each
+// a resend of the whole tree, and the owner saw it open at "about 5 fps" (2026-12-07). Loaded with the scene's Client,
+// as its own import (hooks/foot-ink.tsx says why that holds).
 import { FOOT_CELL, INK, cells, ink } from './foot-ink'
 import type { FootLine } from './foot-client'
 import type { Spot } from './foot-lay'
@@ -19,13 +21,6 @@ const CARD_MIN_COLS = 24
 const CARD_FRAME = { rows: 2, cols: 4 }
 // The notch under the card, pointing down at its crab: two bars of the border's ink, in points.
 const NOTCH = [{ w: 9, h: 2.5, down: 2.5 }, { w: 4, h: 2.5, down: 5 }] as const
-// A card comes in over a few frames: a little low and quiet, then where it stays (DESIGN §5: in by rising, 200 ms).
-// The surface has no fade for a Box, so the words come up from quiet to full.
-const ENTER = [{ drop: 0.6, isQuiet: true }, { drop: 0.25, isQuiet: false }, { drop: 0, isQuiet: false }] as const
-export const ENTER_TICKS = 2
-/** Ticks after a card opens until it stands where it stays. */
-export const SETTLED = ENTER.length * ENTER_TICKS
-const SETTLED_FRAME = { drop: 0, isQuiet: false }
 
 // The labels' column: as wide as the longest label and two cells, so the facts line up under each other.
 const labelCols = (lines: readonly FootLine[]): number => Math.max(0, ...lines.map(line => (line.label === undefined ? 0 : [...line.label].length + 2)))
@@ -47,15 +42,15 @@ function cardRows(spot: Spot, wide: number, room: Room): number[] {
   })
 }
 
-type Said = { line: FootLine; key: string; rows: number; labels: number; isQuiet: boolean }
+type Said = { line: FootLine; key: string; rows: number; labels: number }
 
 // One line of a card: the name bold with its model and thinking level quiet after it; the trade as a small word in its
 // colour; a fact as a quiet label in the labels' column and its words beside it, wrapped under themselves.
-function said(ui: Ui, { line, key, rows, labels, isQuiet }: Said) {
+function said(ui: Ui, { line, key, rows, labels }: Said) {
   const { Box, Text } = ui
   if (line.label === undefined) {
     return (
-      <Text key={key} bold={line.isBold === true && !isQuiet} dimColor={isQuiet} color={isQuiet ? undefined : line.tone} maxLines={rows}>
+      <Text key={key} bold={line.isBold === true} color={line.tone} maxLines={rows}>
         {line.text}
         {line.meta === undefined ? null : <Text dimColor bold={false}>{`  ${line.meta}`}</Text>}
       </Text>
@@ -66,7 +61,7 @@ function said(ui: Ui, { line, key, rows, labels, isQuiet }: Said) {
     <Box key={key} flexDirection="row">
       <Box width={labels} flexShrink={0}><Text dimColor>{line.label}</Text></Box>
       <Box flexShrink={1}>
-        <Text dimColor={isQuiet} maxLines={rows}>
+        <Text maxLines={rows}>
           {line.isLive === true ? <Text color={INK.run}>{'● '}</Text> : null}
           {line.text}
         </Text>
@@ -82,8 +77,8 @@ function notch(ui: Ui, rows: number, at: { x: number; bottom: number; left: numb
   return NOTCH.map((bar, i) => ink(ui, rows, { key: `n${i}`, x: x - bar.w / 2, lift: at.bottom - bar.down, w: bar.w, h: bar.h, c: 'subtle' }))
 }
 
-// The one card, over the crab or step under the pointer and as wide as fits, coming in over its first frames.
-export function card(ui: Ui, spot: Spot, at: Room & { enter: number }) {
+// The one card, over the crab or step under the pointer and as wide as fits.
+export function card(ui: Ui, spot: Spot, at: Room) {
   const { Box } = ui
   const labels = labelCols(spot.lines)
   // As wide as its longest line wants, so a short card is not a wide empty box; never wider than CARD_COLS.
@@ -91,13 +86,10 @@ export function card(ui: Ui, spot: Spot, at: Room & { enter: number }) {
   const wide = Math.min(CARD_COLS, at.cols, natural)
   const left = Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
   const rows = cardRows(spot, wide, at)
-  const frame = ENTER[Math.min(ENTER.length - 1, Math.floor(at.enter / ENTER_TICKS))] ?? SETTLED_FRAME
-  const bottom = spot.over - frame.drop * FOOT_CELL.h
-
   return [
-    <Box key="card" position="absolute" left={left} bottom={cells(bottom / FOOT_CELL.h)} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
-      {spot.lines.map((line, i) => said(ui, { line, key: `l${i}`, rows: rows[i] ?? 1, labels, isQuiet: frame.isQuiet }))}
+    <Box key="card" position="absolute" left={left} bottom={cells(spot.over / FOOT_CELL.h)} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+      {spot.lines.map((line, i) => said(ui, { line, key: `l${i}`, rows: rows[i] ?? 1, labels }))}
     </Box>,
-    ...notch(ui, at.rows, { x: spot.x, bottom, left, wide }),
+    ...notch(ui, at.rows, { x: spot.x, bottom: spot.over, left, wide }),
   ]
 }

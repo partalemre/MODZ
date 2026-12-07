@@ -284,6 +284,8 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
   her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
   an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
+  Kart açıldığı ilk çizimde tamdır, adım adım girmez: zamanlayıcıyla üç karede girerken sahibi onu "saniyede 5 kare"
+  açılıyor gördü (2026-12-07); işaretçi aynı yengecin üstünde gezerken hiçbir şey yeniden çizilmez.
   **Tür ve boy** (`species.ts`): her ajan modelinin ailesinin canlısıdır (Fable kıskaçları havada yengeç, Mythos
   sırtı kehribar dikenli, Opus koyu bantlı kuyruklu ıstakoz, Sonnet sarmal kabuklu keşiş, Haiku ak kuyruklu
   karides); kıyafet yine işi söyler ve hepsine uyar, ayırt eden parça arkadadır (`bk`) ve çalışırken sallanır.

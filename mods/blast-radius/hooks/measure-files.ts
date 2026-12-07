@@ -38,10 +38,13 @@ if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
 # A relative path gets ./ in front, so find never reads a name like -delete as an action.
 for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
 files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
+# Each path is asked of its own repo: one outside the folder the command runs in was counted as never saved.
 tracked=0
-if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  tracked=$(git ls-files -- "\${paths[@]}" 2>/dev/null | wc -l | tr -d ' ')
-fi
+for p in "\${paths[@]}"; do
+  if [[ -d "$p" && ! -L "$p" ]]; then n=$(git -C "$p" ls-files 2>/dev/null | wc -l)
+  else n=$(git -C "$(dirname -- "$p")" ls-files -- "$(basename -- "$p")" 2>/dev/null | wc -l); fi
+  tracked=$(( tracked + n ))
+done
 echo "H $files \${#paths[@]} $tracked"
 find "\${paths[@]}" -type f -exec wc -c {} + 2>/dev/null | awk '
   { path = $0; sub(/^ *[0-9]+ /, "", path); if (path == "total") next

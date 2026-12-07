@@ -56,7 +56,8 @@ const LOOK_COLUMNS = 22
 const BACKDROP_COLUMNS = 14
 const GAP = 2
 const BACKDROPS: readonly Backdrop[] = ['none', 'sky', 'world']
-const BACKDROP_KEYS: Readonly<Record<Backdrop, string | undefined>> = { none: undefined, sky: 'k', world: 'd' }
+// `k` and `d` were the sky's and the world's switches; `p` (plain) takes both away.
+const BACKDROP_KEYS: Readonly<Record<Backdrop, string>> = { none: 'p', sky: 'k', world: 'd' }
 
 // How many tiles stand in one row of a panel `width` columns wide.
 export const perRow = (width: number, columns: number): number => Math.max(1, Math.floor((width + GAP) / (columns + GAP)))

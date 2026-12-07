@@ -124,7 +124,7 @@ for (const surface of SURFACES) {
     await expectSameLabels(ui, () => ui.press({ key: 'toggle-band' }))
     expect(await stateOf(ui, 'band')).toBe('Açık')
     await expectSameLabels(ui, () => ui.press({ key: 'scene' }))
-    expect(await labelOf(ui, 'scene')).toBe('Mesaj kutusunun üstünde sahne')
+    expect(await labelOf(ui, 'scene')).toBe('Sahne')
     expect(await stateOf(ui, 'scene')).toBe('Honu Lagoon')
 
     await expectSameLabels(ui, () => ui.press({ key: 'skin-off' }))
@@ -162,6 +162,11 @@ test('desktop: shut, the page is the pictures and one "Özelleştir"; no key box
   const buttons = drawn.filter(node => node.type === 'Button')
 
   expect(drawn.filter(node => node.type === 'Svg')).toHaveLength(LOOK_TILES + BACKDROP_TILES)
+  // The page's height, held: five rows of looks, one of backgrounds, and nothing under "Özelleştir".
+  const rows = drawn.filter(node => /^row-(22|14)-/.test(String(node.props?.key)))
+  expect(rows.filter(node => String(node.props?.key).startsWith('row-22-'))).toHaveLength(5)
+  expect(rows.filter(node => String(node.props?.key).startsWith('row-14-'))).toHaveLength(1)
+  expect(await ui.find({ key: 'customise-body' })).toBeUndefined()
   // Each look, each background and "Özelleştir": nothing else asks for a press while it is shut.
   expect(buttons.map(node => node.props?.key)).toHaveLength(LOOK_TILES + BACKDROP_TILES + 1)
   expect(buttons.filter(node => node.props?.hotkey !== undefined)).toHaveLength(0)
@@ -218,6 +223,7 @@ test('terminal: every group is drawn open with its shortcuts; no pictures', asyn
   expect(((await ui.find({ key: 'skin-tidemark' })) as Node | undefined)?.props?.hotkey).toBe('1')
   expect(((await ui.find({ key: 'toggle-rail' })) as Node | undefined)?.props?.hotkey).toBe('r')
   expect(((await ui.find({ key: 'backdrop-world' })) as Node | undefined)?.props?.hotkey).toBe('d')
+  expect(((await ui.find({ key: 'backdrop-none' })) as Node | undefined)?.props?.hotkey).toBe('p')
   expect(await labelOf(ui, 'icons')).toBe('İkonlar')
   expect(await stateOf(ui, 'icons')).toBe('Simgeler')
   await expectSameLabels(ui, () => ui.press({ key: 'icons' }))

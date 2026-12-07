@@ -35,7 +35,7 @@ function option({ look, ui }: Parts, o: Option) {
 
   return (
     <Box key={`option-${o.key}`} flexDirection="column">
-      <Box key={`row-${o.key}`} flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={2}>
+      <Box key={`row-${o.key}`} flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
         <Button key={o.button ?? `toggle-${o.key}`} label={o.name} plain {...hotkeyOf(look, o.hotkey)} onPress={o.onPress} />
         <Text dimColor={!o.isOn}>{o.state}</Text>
       </Box>

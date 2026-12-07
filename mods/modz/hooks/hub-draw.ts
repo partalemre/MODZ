@@ -21,7 +21,7 @@ const ICON_PX = ICON.box + ICON_PAD * 2
 const NAME_PX = 28
 
 // A small picture in one ink: only that ink's colour for both schemes, not the whole palette (svgDoc). The hub draws a
-// dozen of these on every redraw; with every colour each one carried some four thousand characters to the app.
+// dozen of these on every redraw; with every colour each one carried some three thousand characters to the app.
 function inkDoc(o: { width: number; height: number; theme: Theme; ink: RoleName; body: string }): string {
   const cls = `.fg-${o.ink}`
   const dark = `{fill:${DARK.roles[o.ink].fg}}`

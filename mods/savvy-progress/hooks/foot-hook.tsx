@@ -2,7 +2,7 @@ import type { Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
-import { FOOT_ROWS, land } from './foot-client'
+import { FOOT_ROWS, land, stepCards } from './foot-client'
 import { sceneFacts } from './strip'
 
 // With the skins mod's `/skin world on` (desktop only) the session's scene stands on the message box's top edge:
@@ -37,9 +37,12 @@ export function onFoot(on: On): void {
           <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
             {land(ui, props, cols)}
           </Box>
-          {/* Placed after the land, so painted over it: the pointer on a step's mark is the Client's, which opens its card. */}
+          {/* Each placed after the one before, so painted over it: the land, the crabs, then the steps' cards. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
+          </Box>
+          <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
+            {stepCards(ui, props, cols)}
           </Box>
         </Box>
       </Box>

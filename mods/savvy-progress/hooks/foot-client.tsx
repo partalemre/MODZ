@@ -158,15 +158,12 @@ function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] }
   }
 }
 
-// The thing under the pointer: a crab before the step it stands over.
+// The crab under the pointer. A step's card is the hook's (`stepCards`).
 function spotAt(props: FootProps, room: Room, event: ClientPointerEvent): Spot | undefined {
   const x = (event.fine?.x ?? event.x + 0.5) * FOOT_CELL.w
   const lift = (room.rows - (event.fine?.y ?? event.y + 0.5)) * FOOT_CELL.h
-  const all = spots(props, room.cols)
-  const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2
-  const reach = Math.min(12, all.steps.length < 2 ? 12 : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
 
-  return all.crabs.find(spot => isOn(spot, CRAB_PT / 2)) ?? all.steps.find(spot => isOn(spot, reach))
+  return spots(props, room.cols).crabs.find(spot => Math.abs(x - spot.x) <= CRAB_PT / 2 && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2)
 }
 
 // One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
@@ -306,14 +303,17 @@ function cardRows(spot: Spot, wide: number, room: Room): number[] {
   })
 }
 
-function card(ui: Ui, spot: Spot, room: Room) {
+// `under`: the keyed Box the card is placed in and opens under the pointer of (the surface's own hover), its left and
+// bottom edges in cells; left out, the card is the Client's own, drawn while its crab is pointed at.
+function card(ui: Ui, spot: Spot, room: Room, under?: { left: number; bottom: number }) {
   const { Box, Text } = ui
   const wide = Math.min(CARD_COLS, room.cols)
   const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
   const rows = cardRows(spot, wide, room)
+  const place = under === undefined ? { left, bottom: spot.over / FOOT_CELL.h } : { left: cells(left - under.left), bottom: cells(spot.over / FOOT_CELL.h - under.bottom), display: 'none', hover: { display: 'flex' } }
 
   return (
-    <Box key="card" position="absolute" left={left} bottom={spot.over / FOOT_CELL.h} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+    <Box key="card" position="absolute" {...place} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => (
         <Text key={`l${i}`} bold={line.isBold} maxLines={rows[i]}>
           {line.label === undefined ? null : <Text dimColor>{`${line.label} `}</Text>}
@@ -322,6 +322,28 @@ function card(ui: Ui, spot: Spot, room: Room) {
       ))}
     </Box>
   )
+}
+
+// How far around a step's mark the pointer opens its card, in points.
+const STEP_REACH = 8
+
+/**
+ * The steps' cards, for the hook to draw over the Client (foot-hook.tsx): each waits hidden in a Box around its step's
+ * mark and opens while the pointer is on that Box, by the surface's own hover. No hook runs, and no Client could hear
+ * it: a Client hears the pointer only where it draws, and the marks are the hook's (seen in the app, 2026-12-07).
+ */
+export function stepCards(ui: Ui, props: FootProps, cols: number) {
+  const { Box } = ui
+
+  return spots(props, cols).steps.map((spot, i) => {
+    const under = { left: cells((spot.x - STEP_REACH) / FOOT_CELL.w), bottom: cells(Math.max(0, pathAt(props, spot.x) - STEP_REACH) / FOOT_CELL.h) }
+
+    return (
+      <Box key={`s${i}`} position="absolute" {...under} width={cells((STEP_REACH * 2) / FOOT_CELL.w)} height={cells((STEP_REACH * 2) / FOOT_CELL.h)}>
+        {card(ui, spot, { cols, rows: FOOT_ROWS.tall }, under)}
+      </Box>
+    )
+  })
 }
 
 // The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
@@ -348,7 +370,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   seated.born = born
   const room = { cols, rows: rowsOf(state, props) }
   const all = spots(props, cols)
-  const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
+  const open = all.crabs.find(spot => spot.key === state.hover)
   const middle = (cols * FOOT_CELL.w) / 2
 
   return (

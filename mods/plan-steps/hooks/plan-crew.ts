@@ -1,26 +1,48 @@
+import type { CrabOptions } from './creatures/crabs'
+import { dressOf } from './creatures/dress'
+import { drawnLookOf, lookAt } from './creatures/looks'
+import type { LookSource } from './creatures/looks'
 import { familyOf } from './creatures/species'
 import type { Family } from './creatures/species'
 
-// Which creature each of the Plan page's crabs is, from savvy-progress' published `agents`, as that mod decides it
-// (hooks/home-dress.ts homeKind, hooks/identity.ts lookOf): the session's by its own loop's model, a helper by its
-// own, a courier none (it wears its outside worker's colour). Without that mod, or a model of no known family, the
-// plain crab as before.
+// Who the Plan page's crabs are and what they wear, from savvy-progress' published `agents`, as that mod dresses them
+// in its scene and the hub's village (hooks/home-dress.ts homeDress, tiers.ts dressOf, identity.ts lookOf): the
+// session's crab in its work's outfit while its loop works and the everyday one at rest, each helper in its job's
+// outfit, shell and eyes, as its model's creature. Without that mod, the plain crabs in the everyday outfit.
 
-/** `lead`: the session's creature; `byKey`: a helper's, by its Agent call's tool_use_id (the plan's agent `key`). */
-export type Crew = { lead?: Family; byKey: Record<string, Family> }
+export type Dress = Pick<CrabOptions, 'costume' | 'accent' | 'look'>
+/** `lead`: the session's crab; `byKey`: a helper's, by its Agent call's tool_use_id (the plan's agent `key`). */
+export type Crew = { lead: Dress; byKey: Record<string, Dress> }
 
-type Run = { model?: unknown; isMain?: unknown; toolUseId?: unknown; outside?: unknown }
+type Run = { id: string; type: string; isMain?: unknown; toolUseId?: unknown; model?: unknown; effort?: unknown; trade?: unknown; look?: unknown; outside?: { worker?: unknown }; crew?: { kind?: unknown } }
 
-const kindOf = (run: Run): Family | undefined => (typeof run.model === 'string' ? familyOf(run.model) : undefined)
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+// Another mod's value: a run is read only for the fields the drawing takes, each checked.
+function sourceOf(run: Run): LookSource {
+  const worker = run.outside?.worker
+  const look = typeof run.look === 'number' ? run.look : undefined
+
+  return { id: run.id, look, model: textOf(run.model), outside: worker === 'chatgpt' || worker === 'gemini' ? { worker } : undefined }
+}
+
+const dressedAs = (run: Run): Dress => ({ ...dressOf({ type: run.type, effort: textOf(run.effort), trade: textOf(run.trade) }), look: drawnLookOf(sourceOf(run)) })
+
+/** The session crab at rest: the everyday outfit on the brand's shell, as its model family's creature (homeDress). */
+export const restingDress = (kind: Family | undefined): Dress => ({ costume: 'other', look: { ...lookAt(0), kind } })
+
+/** A helper savvy-progress has no record of: the plain crab in the shell its place gives (the session's is slot 0). */
+export const plainHelper = (k: number): Dress => ({ costume: 'other', look: lookAt(k + 1) })
+
+export const NO_CREW: Crew = { lead: restingDress(undefined), byKey: {} }
 
 export function crewOfAgents(agents: unknown): Crew {
-  const runs = (Array.isArray(agents) ? agents : []).filter((run): run is Run => typeof run === 'object' && run !== null)
+  const runs = (Array.isArray(agents) ? agents : []).filter((run): run is Run => typeof run?.id === 'string' && typeof run?.type === 'string')
   const main = runs.find(run => run.isMain === true)
-  const byKey: Record<string, Family> = {}
-  for (const run of runs) {
-    const kind = kindOf(run)
-    if (run.isMain !== true && run.outside === undefined && typeof run.toolUseId === 'string' && kind !== undefined) byKey[run.toolUseId] = kind
-  }
+  // At work as savvy-progress last wrote it (crew-view.ts writes `crew` with each list); no word of it reads as at rest.
+  const isAtWork = main?.crew?.kind === 'working'
+  const byKey: Record<string, Dress> = {}
+  for (const run of runs) if (run.isMain !== true && typeof run.toolUseId === 'string') byKey[run.toolUseId] = dressedAs(run)
 
-  return { lead: main === undefined ? undefined : kindOf(main), byKey }
+  return { lead: main !== undefined && isAtWork ? dressedAs(main) : restingDress(familyOf(textOf(main?.model))), byKey }
 }

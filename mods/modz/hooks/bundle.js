@@ -366,17 +366,17 @@ const DETAIL_MAX = 200;
 const TITLE_MAX$2 = 32;
 const BADGE_MAX = 12;
 const PANE_ID = /^[\w-]{1,64}$/;
-const textOf$4 = (value, max) => typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, max) : undefined;
+const textOf$5 = (value, max) => typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, max) : undefined;
 const LINES_MAX = 4;
 const VALUE_MAX = 16;
 function lineOf$1(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const line = value;
-  const label = textOf$4(line.label, DETAIL_MAX);
+  const label = textOf$5(line.label, DETAIL_MAX);
   if (label === undefined)
     return null;
-  const short = textOf$4(line.value, VALUE_MAX);
+  const short = textOf$5(line.value, VALUE_MAX);
   return { label, ...typeof line.since === "number" && Number.isFinite(line.since) ? { since: line.since } : {}, ...short === undefined ? {} : { value: short } };
 }
 function liveOf$1(value) {
@@ -395,11 +395,11 @@ function cardOf$4(value) {
   if (typeof card.pane !== "string" || !PANE_ID.test(card.pane) || typeof card.detail !== "string" || !TONES$2.includes(card.tone))
     return null;
   const own = {
-    title: textOf$4(card.title, TITLE_MAX$2),
-    hint: textOf$4(card.hint, DETAIL_MAX),
-    icon: textOf$4(card.icon, TITLE_MAX$2),
+    title: textOf$5(card.title, TITLE_MAX$2),
+    hint: textOf$5(card.hint, DETAIL_MAX),
+    icon: textOf$5(card.icon, TITLE_MAX$2),
     section: SECTIONS.includes(card.section) ? card.section : undefined,
-    badge: textOf$4(card.badge, BADGE_MAX),
+    badge: textOf$5(card.badge, BADGE_MAX),
     live: liveOf$1(card.live),
     isBandOnly: card.isBandOnly === true ? true : undefined
   };
@@ -760,7 +760,7 @@ function autoUpdateSettings(plan) {
   return `${JSON.stringify({ ...settings, extraKnownMarketplaces: { ...markets, [plan.market]: entry } }, null, 2)}
 `;
 }
-function sourceOf(plan, declared) {
+function sourceOf$1(plan, declared) {
   if (isRecord$2(declared) && isRemote(declared.source))
     return declared.source;
   const known = parsed$1(plan.knownText)?.[plan.market];
@@ -781,7 +781,7 @@ function settingsWithAuto(plan, isOn) {
     return;
   const markets = isRecord$2(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {};
   const declared = markets[plan.market];
-  const source = sourceOf(plan, declared);
+  const source = sourceOf$1(plan, declared);
   if (source === undefined)
     return;
   const entry = { ...isRecord$2(declared) ? declared : {}, source, autoUpdate: isOn };
@@ -1028,7 +1028,7 @@ async function linksOf(disk) {
   const dirOf = await skillLinks(disk);
   return { hasLink: async (name) => await dirOf(name) !== undefined, linkedDir: dirOf };
 }
-async function textOf$3(disk, path) {
+async function textOf$4(disk, path) {
   return await disk.exists(path) ? String(await disk.read(path)) : undefined;
 }
 async function marketOf(disk) {
@@ -1037,7 +1037,7 @@ async function marketOf(disk) {
       return;
     }) ?? disk.root;
     const install = installOf(real);
-    const root = install === undefined ? marketRoot(real) : installedMarketRoot(install, await textOf$3(disk, `${install.pluginsDir}/known_marketplaces.json`).catch(() => {
+    const root = install === undefined ? marketRoot(real) : installedMarketRoot(install, await textOf$4(disk, `${install.pluginsDir}/known_marketplaces.json`).catch(() => {
       return;
     }));
     return await loadCatalog({ read: (path) => disk.read(path), root, enabledPlugins: await enabledPlugins(disk), ...await linksOf(disk) });
@@ -1074,8 +1074,8 @@ async function keepUpdated(disk) {
   const settingsPath = `${configDir}/settings.json`;
   const next = autoUpdateSettings({
     market: install.market,
-    settingsText: await textOf$3(disk, settingsPath),
-    knownText: await textOf$3(disk, `${install.pluginsDir}/known_marketplaces.json`)
+    settingsText: await textOf$4(disk, settingsPath),
+    knownText: await textOf$4(disk, `${install.pluginsDir}/known_marketplaces.json`)
   });
   if (next === undefined)
     return;
@@ -1092,10 +1092,10 @@ async function updatesOf(disk, ask) {
   if (install === undefined)
     return { isInstalled: false, isAuto: false, hasNew: false, mods: [], market: "" };
   const settingsPath = await settingsPathOf(disk);
-  const knownText = await textOf$3(disk, `${install.pluginsDir}/known_marketplaces.json`);
-  const isAuto = isAutoOn({ market: install.market, settingsText: settingsPath === undefined ? undefined : await textOf$3(disk, settingsPath), knownText });
+  const knownText = await textOf$4(disk, `${install.pluginsDir}/known_marketplaces.json`);
+  const isAuto = isAutoOn({ market: install.market, settingsText: settingsPath === undefined ? undefined : await textOf$4(disk, settingsPath), knownText });
   const url = remoteOf(knownText, install.market);
-  const installedText = await textOf$3(disk, `${install.pluginsDir}/installed_plugins.json`);
+  const installedText = await textOf$4(disk, `${install.pluginsDir}/installed_plugins.json`);
   const installed = installedCommit(installedText, `modz@${install.market}`);
   const known = { isInstalled: true, isAuto, mods: installedFrom(installedText, install.market), market: install.market };
   if (ask.run === undefined || url === undefined || installed === undefined)
@@ -1109,8 +1109,8 @@ async function setAutoUpdate(disk, isOn) {
     return false;
   const next = settingsWithAuto({
     market: install.market,
-    settingsText: await textOf$3(disk, settingsPath),
-    knownText: await textOf$3(disk, `${install.pluginsDir}/known_marketplaces.json`)
+    settingsText: await textOf$4(disk, settingsPath),
+    knownText: await textOf$4(disk, `${install.pluginsDir}/known_marketplaces.json`)
   }, isOn);
   if (next === undefined)
     return false;
@@ -3418,16 +3418,16 @@ const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   }
 });
 const TIDE$2 = { m: "#7FB6E8", d: "#2464A0" };
-const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
-const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
-const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
+const KILN$2 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$2 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$2 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$2 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$2 = { m: "#E07BC0", d: "#A8337F" };
 const AMBER$2 = { m: "#E9B949", d: "#8A6000" };
 const FLARE$2 = { m: "#F2727F", d: "#C0263A" };
 const WHITE$1 = "#F4F3EE";
 const EDGE$4 = "#B4B2A6";
-const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const STEEL$1 = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
 const WOOD$1 = { m: "#B07A45", d: "#6E4421" };
 const eyesOf$1 = (f, kind) => {
   const isWide = kind === "wide";
@@ -3550,27 +3550,32 @@ function creature$1(f, arm, look) {
 }
 
 const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
-const EYES$1 = ["dot", "tall", "wide", "wink"];
-const NAMES$1 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const EYES$2 = ["dot", "tall", "wide", "wink"];
+const NAMES$2 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY$1 = SHELLS$2[0] ?? "#D97757";
-const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
-const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
-const nameAt = (slot) => {
-  const name = NAMES$1[slot % NAMES$1.length] ?? "Pip";
-  const round = Math.floor(slot / NAMES$1.length) + 1;
+const OUTSIDE_SHELL$1 = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const hashOf$1 = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt$1 = (slot) => {
+  const name = NAMES$2[slot % NAMES$2.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES$2.length) + 1;
   return round === 1 ? name : `${name} ${round}`;
 };
-const lookAt = (slot) => ({
+const lookAt$1 = (slot) => ({
   shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
-  eyes: EYES$1[Math.floor(slot / SHELLS$2.length) % EYES$1.length] ?? "dot",
-  name: nameAt(slot)
+  eyes: EYES$2[Math.floor(slot / SHELLS$2.length) % EYES$2.length] ?? "dot",
+  name: nameAt$1(slot)
 });
-const lookOf$2 = (a) => {
-  const slot = lookAt(a.look ?? hashOf(a.id) % NAMES$1.length);
+const drawnLookOf$1 = (a) => {
+  const slot = lookAt$1(a.look ?? hashOf$1(a.id) % NAMES$2.length);
   const kind = a.outside ? undefined : familyOf$1(a.model);
   const look = kind === undefined ? slot : { ...slot, kind };
+  return a.outside ? { ...look, shell: OUTSIDE_SHELL$1[a.outside.worker] } : look;
+};
+
+const lookOf$2 = (a) => {
+  const look = drawnLookOf$1(a);
   if (a.outside)
-    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
+    return { ...look, name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 
@@ -3647,11 +3652,11 @@ function stateOf$5(a, at, list = []) {
   return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
 const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
-const kindOf$4 = (a) => crewStateOf(a).kind;
-const isWorking = (a) => kindOf$4(a) === "working";
-const isOpen = (a) => OPEN$1.includes(kindOf$4(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN$1.includes(kindOf$3(a));
 
-const textOf$2 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const textOf$3 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
@@ -4558,7 +4563,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$3(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
@@ -4596,7 +4601,7 @@ const namedOf$1 = (kind, args) => {
     return clip$3(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$3(plain[0] ?? "") : "";
 };
-const say = (entry, lang, x = "") => fill(textOf$2(entry, lang), x);
+const say = (entry, lang, x = "") => fill(textOf$3(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
@@ -4661,7 +4666,7 @@ function plainShell(command, lang) {
   const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf$2(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$3(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
 const TR$6 = {
@@ -4931,7 +4936,7 @@ function aimOf(fields) {
 function aimedSay(aim, server, lang) {
   const isBrowser = server === "";
   const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
-  return fill(textOf$2(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+  return fill(textOf$3(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
 }
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
@@ -4942,29 +4947,29 @@ function serviceSay(tool, fields, lang) {
   const aim = aimOf(fields);
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$2(act ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$3(act ?? BROWSER, lang);
   if (known !== undefined)
-    return textOf$2(known, lang);
+    return textOf$3(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
   if (aim !== undefined)
     return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
-  return fill(textOf$2(isId ? OTHER.tool : OTHER.service, lang), clip$2((isId ? name : server).replace(/[_-]+/g, " ")));
+  return fill(textOf$3(isId ? OTHER.tool : OTHER.service, lang), clip$2((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
   const fields = fieldsOf$2(input);
   if (tool === "Bash" || tool === "PowerShell") {
     const command = typeof fields.command === "string" ? fields.command : "";
-    return command.trim() === "" ? textOf$2(OTHER.command, lang) : plainShell(command, lang);
+    return command.trim() === "" ? textOf$3(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
   const known = own(TOOLS, tool);
   if (known === undefined)
-    return fill(textOf$2(OTHER.tool, lang), clip$2(tool));
+    return fill(textOf$3(OTHER.tool, lang), clip$2(tool));
   const [entry, field, as] = known;
   const named = field === undefined ? "" : namedOf(fields[field], as);
-  const template = textOf$2(entry, lang);
-  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$2(OTHER.tool, lang), tool) : fill(template, named);
+  const template = textOf$3(entry, lang);
+  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$3(OTHER.tool, lang), tool) : fill(template, named);
 }
 [
   ...Object.values(TOOLS).map(([entry]) => entry),
@@ -5107,11 +5112,11 @@ const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
 const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
 const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
 const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
-const OUTSIDE$1 = [
+const OUTSIDE = [
   { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
 ];
-const kindOf$2 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
+const kindOf$1 = (worker) => OUTSIDE.find((k) => k.worker === worker);
 function argOf(command, flags) {
   const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
@@ -5195,7 +5200,7 @@ const specOf = (o, t) => [o.model === undefined ? "" : workerModelName(o.model),
 const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
-  const kind = o && kindOf$2(o.worker);
+  const kind = o && kindOf$1(o.worker);
   if (!o || !kind)
     return;
   const words = t.outside;
@@ -5300,7 +5305,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => kindOf$4(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -5335,7 +5340,7 @@ const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 
-const TIER_COLOR = {
+const TIER_COLOR$1 = {
   fable: "#7F77DD",
   heavy: "#D85A30",
   careful: "#BA7517",
@@ -5343,53 +5348,54 @@ const TIER_COLOR = {
   light: "#1D9E75",
   other: "#888780"
 };
-const TIER_MODEL = {
+const TIER_MODEL$1 = {
   fable: "Fable · high",
   heavy: "Opus · xhigh",
   careful: "Opus · high",
   medium: "Opus · medium",
   light: "Opus · low"
 };
-const EFFORT_TIER = {
+const EFFORT_TIER$1 = {
   max: "heavy",
   xhigh: "heavy",
   high: "careful",
   medium: "medium",
   low: "light"
 };
-const colorOf$1 = (tier) => TIER_COLOR[tier] ?? "#888780";
-const savvyTierOf = (type) => {
+const colorOf$2 = (tier) => TIER_COLOR$1[tier] ?? "#888780";
+const savvyTierOf$1 = (type) => {
   const bare = type.replace(/^[^:]*:/, "");
   const tier = bare.replace(/^savvy-/, "").toLowerCase();
-  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL$1, tier) ? tier : null;
 };
-const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
-const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
-const dressOf = (a) => {
+const effortTierOf$1 = (effort = "") => Object.hasOwn(EFFORT_TIER$1, effort) ? EFFORT_TIER$1[effort] ?? null : null;
+const tierOf$1 = (a) => savvyTierOf$1(a.type) ?? effortTierOf$1(a.effort) ?? "other";
+const TRADE_COSTUME$1 = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf$1 = (a) => {
   if (a.trade === undefined)
     return { costume: "other" };
-  const tier = tierOf(a);
-  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
+  const tier = tierOf$1(a);
+  return { costume: TRADE_COSTUME$1[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$2(tier) };
 };
-const effortWord = (effort = "") => t().efforts[effort] ?? effort;
-const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
-const EYES = ["dot", "tall", "wide", "wink"];
+const effortWord = (effort = "") => t().efforts[effort] ?? effort;
+const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL$1, tier) ? tier : "other";
+
+const EYES$1 = ["dot", "tall", "wide", "wink"];
 const FAMILIES$1 = ["fable", "mythos", "opus", "sonnet", "haiku"];
 const HEX = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf$1(all.find((a) => a.isMain === true)?.model);
-const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
+const restingDress$1 = (kind) => ({ costume: "other", look: kind === undefined ? lookAt$1(0) : { ...lookAt$1(0), kind } });
 function homeDress(all) {
   const main = all.find((a) => a.isMain === true);
-  return main === undefined || !isWorking(main) ? restingDress(homeKind(all)) : { ...dressOf(main), look: lookOf$2(main) };
+  return main === undefined || !isWorking(main) ? restingDress$1(homeKind(all)) : { ...dressOf$1(main), look: lookOf$2(main) };
 }
 function dressIn(value, name) {
   if (typeof value !== "object" || value === null)
     return;
   const v = value;
-  const eyes = EYES.find((one) => one === v.eyes);
+  const eyes = EYES$1.find((one) => one === v.eyes);
   if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX.test(v.shell) || eyes === undefined)
     return;
   const kind = FAMILIES$1.find((one) => one === v.kind);
@@ -5424,7 +5430,7 @@ function paneDataOf(state) {
 }
 const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
 const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$4(a) === kind).length;
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
   return {
     total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
     running: count("working"),
@@ -5516,11 +5522,11 @@ function listedChats(chats) {
   return { chats: listed, more: chats.length - listed.length };
 }
 
-const CLAY_RIM = "#8A5F30";
-const WORK_COLOR = {
+const CLAY_RIM$1 = "#8A5F30";
+const WORK_COLOR$1 = {
   read: AMBER$2.m,
   write: AMBER$2.m,
-  test: MOSS$1.d,
+  test: MOSS$2.d,
   ship: AMBER$2.m,
   radio: AMBER$2.m,
   lead: AMBER$2.m,
@@ -5529,64 +5535,64 @@ const WORK_COLOR = {
   design: AMBER$2.m,
   guard: AMBER$2.d
 };
-const mortarboard = (f, t) => {
+const mortarboard$1 = (f, t) => {
   stamp$3(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$2.d, h: TIDE$2.m, d: "#17426B" } });
   f([5, 6, 1, 2], t);
   f([4, 8, 3, 2], t);
 };
-const WORK_COSTUMES = {
+const WORK_COSTUMES$1 = {
   read: (f, t, look) => {
     crabBody$1(f, {}, look);
-    mortarboard(f, t);
+    mortarboard$1(f, t);
     stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$2.m, d: TIDE$2.d } });
     stamp$3(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$2.d, w: WHITE$1, g: EDGE$4 } });
     stamp$3(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE$1, g: EDGE$4 }, cls: "pg" });
   },
   write: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE$1, t } });
-    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE$1 } });
-    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$1.d, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$1.d } });
+    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$2.d, l: "#C8673F", b: KILN$2.m, d: "#6E2C12", w: WHITE$1, t } });
+    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$2.m, d: KILN$2.d, w: WHITE$1 } });
+    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$2.d, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$2.d } });
   },
   test: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     stamp$3(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE$1, o: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK$1 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$1.m, t } });
-    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
-    f([25, 1, 1, 1], MOSS$1.m, "bub");
-    f([27, 0, 1, 1], MOSS$1.m, "bub");
+    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$2.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$2.m, t } });
+    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$2.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS$2.m, "bub");
+    f([27, 0, 1, 1], MOSS$2.m, "bub");
   },
   ship: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "box" }, look);
     stamp$3(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD$1.m, d: WOOD$1.d, t } });
     stamp$3(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD$1.d } });
     stamp$3(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$2.m, b: WOOD$1.m, d: WOOD$1.d } });
-    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$2.m }, cls: "box" });
+    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM$1, t: AMBER$2.m }, cls: "box" });
   },
   radio: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
-    f([7, 13, 1, 2], IRIS$1.d);
-    f([8, 15, 2, 1], IRIS$1.d);
-    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE$1, t } });
-    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
+    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$2.d, t: IRIS$2.m } });
+    f([7, 13, 1, 2], IRIS$2.d);
+    f([8, 15, 2, 1], IRIS$2.d);
+    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$2.d, w: WHITE$1, t } });
+    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL$1.s, d: IRIS$2.d, s: IRIS$2.m, l: "#CFE9FF" }, cls: "it" });
     f([24, 5, 2, 1], "#CFE9FF", "ant");
-    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
+    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$2.m }, cls: "sig" });
   },
   lead: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE$1, a: AMBER$2.m } });
-    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE$1, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
+    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$2.d, y: t, k: "#5E1A45" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$2.m, d: ORCHID$2.d, w: WHITE$1, a: AMBER$2.m } });
+    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$2.d, w: WHITE$1, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$2.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
+    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$2.m, h: "#F2B3DE", d: ORCHID$2.d } });
     f([14, 4, 2, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
+    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$2.d, a: ORCHID$2.m } });
     stamp$3(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$2.d, w: "#CFE3FF" }, cls: "it" });
   },
   review: (f, t, look) => {
@@ -5599,15 +5605,15 @@ const WORK_COSTUMES = {
   design: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     stamp$3(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$2.m, h: "#F8B3BA", d: FLARE$2.d } });
-    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$2.m, y: AMBER$2.m, r: FLARE$2.m, g: MOSS$1.m } });
-    stamp$3(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD$1.m }, cls: "it" });
-    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$2.m, r: FLARE$2.m, b: TIDE$2.m, g: MOSS$1.m } });
+    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$2.m, y: AMBER$2.m, r: FLARE$2.m, g: MOSS$2.m } });
+    stamp$3(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL$1.h, h: WOOD$1.m }, cls: "it" });
+    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$2.m, r: FLARE$2.m, b: TIDE$2.m, g: MOSS$2.m } });
   },
   guard: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$2.m, y: AMBER$2.m } });
-    stamp$3(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD$1.d, t } });
-    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$2.m, w: WHITE$1 }, cls: "sh" });
+    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL$1, r: FLARE$2.m, y: AMBER$2.m } });
+    stamp$3(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL$1, y: WOOD$1.d, t } });
+    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL$1.d, t: FLARE$2.m, w: WHITE$1 }, cls: "sh" });
   }
 };
 const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
@@ -5659,11 +5665,11 @@ const everyday$1 = (f, t, look) => {
   stamp$3(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$2.d, d: TIDE$2.d, l: TIDE$2.m, t } });
   stamp$3(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE$1, e: EDGE$4 }, cls: "it" });
 };
-const COSTUMES = {
+const COSTUMES$1 = {
   fable: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     f([6, 8, 18, 14], "rgba(169,214,245,.28)");
-    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE$1, t } });
+    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$2.m, d: LAGOON$2.d, w: WHITE$1, t } });
     f([6, 7, 18, 1], "#E6E8EE");
     f([5, 8, 1, 14], "#E6E8EE");
     f([24, 8, 1, 14], "#E6E8EE");
@@ -5671,31 +5677,31 @@ const COSTUMES = {
     f([8, 9, 2, 1], "#fff");
     f([8, 10, 1, 2], "#fff");
     f([14, 4, 2, 3], "#C9CCD2");
-    f([13, 2, 4, 2], LAGOON$1.m, "ant");
-    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$2.m }, cls: "it" });
+    f([13, 2, 4, 2], LAGOON$2.m, "ant");
+    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$2.m, d: LAGOON$2.d, a: AMBER$2.m }, cls: "it" });
     f([28, 0, 1, 3], AMBER$2.m, "star");
     f([27, 1, 3, 1], AMBER$2.m, "star");
   },
   heavy: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
+    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$2.m, c: LAGOON$2.d, d: LAGOON$2.d } });
     f([6, 9, 18, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$2.d, d: "#0B4A4D" } });
     stamp$3(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$2.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
     f([24, 6, 2, 4], WOOD$1.d, "it");
     f([23, 1, 1, 2], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
+    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$2.m, l: "#F6C2A6", d: KILN$2.d } });
     f([10, 6, 3, 2], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE$1, d: "#6E2C12" } });
-    stamp$3(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$2.d, w: WHITE$1, d: "#6E2C12" } });
+    stamp$3(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL$1.h, s: STEEL$1.s, d: STEEL$1.d }, cls: "it" });
   },
   medium: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "pan" }, look);
     stamp$3(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE$1, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE$1, e: EDGE$4, k: STEEL.d } });
+    stamp$3(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE$1, e: EDGE$4, k: STEEL$1.d } });
     f([22, 8, 7, 2], "#4A4A48", "pan");
     f([22, 8, 7, 1], "#77777A", "pan");
     f([26, 10, 1, 1], "#4A4A48", "pan");
@@ -5703,21 +5709,21 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody$1(f, { front: -4 }, look);
-    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE$1, d: IRIS$1.d, k: INK$1 } });
-    f([7, 15, 2, 7], IRIS$1.m);
-    f([21, 15, 2, 7], IRIS$1.m);
+    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$2.m, w: WHITE$1, d: IRIS$2.d, k: INK$1 } });
+    f([7, 15, 2, 7], IRIS$2.m);
+    f([21, 15, 2, 7], IRIS$2.m);
     stamp$3(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$4, w: WHITE$1, k: t } });
-    f([25, 0, 1, 10], STEEL.s);
+    f([25, 0, 1, 10], STEEL$1.s);
     stamp$3(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE$1, g: AMBER$2.m } });
+    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$2.d, w: WHITE$1, g: AMBER$2.m } });
     f([8, 10, 14, 1], INK$1);
     f([18, 11, 4, 3], INK$1);
-    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$1.m, t } });
-    f([27, 5, 1, 9], STEEL.h, "it");
-    f([28, 6, 1, 8], STEEL.d, "it");
+    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$2.m, t } });
+    f([27, 5, 1, 9], STEEL$1.h, "it");
+    f([28, 6, 1, 8], STEEL$1.d, "it");
     f([26, 14, 4, 1], AMBER$2.m, "it");
   },
   other: everyday$1,
@@ -5727,16 +5733,16 @@ const COSTUMES = {
     stamp$3(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE$1 } });
   }
 };
-const FACES = {
+const FACES$1 = {
   sleeping: [[9, 13, 2, 1], [19, 13, 2, 1]],
   working: undefined,
   happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
   worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
 };
-const SWEAT = TIDE$2.m;
-const CRAB_SCALE$1 = 1.1;
-const outfitOf = (costume) => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday$1;
-const ACCENT = { fable: LAGOON$1.d, heavy: AMBER$2.m, careful: AMBER$2.m, medium: "#D8433B", light: IRIS$1.d, explore: "#D8433B", other: AMBER$2.m };
+const SWEAT$1 = TIDE$2.m;
+const CRAB_SCALE$2 = 1.1;
+const outfitOf$1 = (costume) => COSTUMES$1[costume] ?? WORK_COSTUMES$1[costume] ?? everyday$1;
+const ACCENT$1 = { fable: LAGOON$2.d, heavy: AMBER$2.m, careful: AMBER$2.m, medium: "#D8433B", light: IRIS$2.d, explore: "#D8433B", other: AMBER$2.m };
 const overlaps$1 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 function addBox$1(layers, box, c) {
   const at = layers.findLastIndex((l) => l.c === c);
@@ -5746,31 +5752,31 @@ function addBox$1(layers, box, c) {
   else
     layers[at]?.boxes.push(box);
 }
-function paint(opts, f) {
-  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
+function paint$1(opts, f) {
+  const isKnown = Object.hasOwn(COSTUMES$1, opts.costume) || Object.hasOwn(WORK_COSTUMES$1, opts.costume);
   const key = isKnown ? opts.costume : "other";
-  const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES[opts.mood] };
-  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN$1.m, worn);
+  const worn = { ...opts.look ?? lookAt$1(0), face: opts.mood && FACES$1[opts.mood] };
+  outfitOf$1(key)(f, opts.accent ?? ACCENT$1[key] ?? WORK_COLOR$1[key] ?? KILN$2.m, worn);
   if (opts.mood === "worried") {
-    f([13, 10, 1, 1], SWEAT);
-    f([12, 11, 2, 2], SWEAT);
+    f([13, 10, 1, 1], SWEAT$1);
+    f([12, 11, 2, 2], SWEAT$1);
   }
   return key;
 }
-const crab = (x, y, opts) => {
+const crab$1 = (x, y, opts) => {
   const groups = new Map([["bd", []]]);
   const f = (box, c, cls = "bd") => {
     const layers = groups.get(cls) ?? [];
     groups.set(cls, layers);
     addBox$1(layers, box, c);
   };
-  const key = paint(opts, f);
+  const key = paint$1(opts, f);
   const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
   const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
   const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb" && k !== "bk");
   const body = `<g class="bd">${groups.has("bk") ? group("bk") : ""}${drawn("bd")}${props.map(group).join("")}</g>`;
   const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
-  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$1})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
+  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$2})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
 
 const FONT$3 = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
@@ -5827,7 +5833,7 @@ ${rulesOf(0)}
 </style>`;
 const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${TIDEMARK_CSS}${CRAB_CSS}${body}</svg>`;
 
-const HOME_LOOK = lookAt(0);
+const HOME_LOOK = lookAt$1(0);
 const SNOOZE = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9, min2: 7 };
 const snoozeSvg = (x, y, scale) => {
   const big = Math.max(SNOOZE.min1, SNOOZE.size1 * scale);
@@ -5837,7 +5843,7 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab(x, y, { ...restingDress(opts.home.kind), mood, scale: opts.scale });
+  const body = crab$1(x, y, { ...restingDress$1(opts.home.kind), mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 
@@ -5860,9 +5866,9 @@ const modelLine = (a) => {
   const model = hasModelName(a) ? modelName(a.model) : "";
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
-const crabSvg$1 = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab(1, 0, opts));
+const crabSvg$1 = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$1(1, 0, opts));
 const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
-const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab(1, 0, { ...opts, scale: CARD_CRAB.scale }));
+const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$1(1, 0, { ...opts, scale: CARD_CRAB.scale }));
 const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
 const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
 const pulseSvg = () => {
@@ -5875,7 +5881,7 @@ const outcomeSvg = (isOk) => {
   return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? "i-m" : "i-danger"} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
 };
 const plannedLine = (p) => {
-  const [model = "", effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? "").split(" · ");
+  const [model = "", effort] = (TIER_MODEL$1[plannedTierOf(p.tier)] ?? "").split(" · ");
   const parts = [model, effort === undefined ? "" : effortWord(effort)];
   if (p.after.length)
     parts.push(t().after(p.after.join(", ")));
@@ -6362,7 +6368,7 @@ const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRe
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf$1 = (tool) => {
+const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
@@ -6424,7 +6430,7 @@ const verbOf = (a, now) => {
 function nowOf$1(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$4(a, last);
-  const kind = last ? kindOf$1(last.tool) : "other";
+  const kind = last ? kindOf(last.tool) : "other";
   const isLatest = last !== undefined && last.tool === a.lastTool;
   const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
   const verb = verbOf(a, { state, kind, at });
@@ -6478,14 +6484,14 @@ const outcomeOf = (e, isLive) => {
 };
 const KIND_KEY = { read: "suggestion", edit: "claude", run: "permission", agent: "merged" };
 function glyphOf$3(ui, tool) {
-  const kind = kindOf$1(tool);
+  const kind = kindOf(tool);
   const key = KIND_KEY[kind];
   return h(ui.Text, {
     ...key === undefined ? { dimColor: true } : { color: key }
   }, KIND_GLYPH[kind]);
 }
 function kindIcon(ui, e) {
-  const kind = kindOf$3(e.tool, { command: e.target, file_path: e.path });
+  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
   return h(ui.Svg, {
     key: "kind",
     source: stepIconSvg(kind),
@@ -6691,7 +6697,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = isOpen(a) ? s.lastSaid : kindOf$4(a) === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -6710,7 +6716,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = kindOf$4(a) === "done";
+  const isDone = kindOf$3(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -6786,7 +6792,7 @@ const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running",
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  const kind = kindOf$4(a);
+  const kind = kindOf$3(a);
   if (kind === "working")
     return { color: "claude" };
   return kind === "failed" ? { color: "error" } : { dimColor: true };
@@ -6802,7 +6808,7 @@ function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (kindOf$4(a) === "done")
+  if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return lastStepSay(a);
 }
@@ -6847,8 +6853,8 @@ function markOf$1(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[KIND_STATUS[kindOf$4(a)]] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
+  const crab = cardCrabSvg({ ...dressOf$1(a), look: lookOf$2(a) });
   const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
@@ -6891,7 +6897,7 @@ function sayTree(ui, a, ctx) {
   if (say === null || ctx.selected === a.id)
     return null;
   const isEnded = !isOpen(a) || isQuiet;
-  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$4(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -6942,7 +6948,7 @@ function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
   const trade = tradeOfTask({ type: "", description: p.title });
-  const crab = { source: crabSvg$1({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB$2.w, height: CRAB$2.h };
+  const crab = { source: crabSvg$1({ ...dressOf$1({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB$2.w, height: CRAB$2.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
@@ -8680,7 +8686,7 @@ const BRANCH_ICON = ICON$1.branch;
 const cp = (n) => String.fromCodePoint(n);
 const CHEVRON_OPEN = cp(62588);
 const CHEVRON_CLOSED = cp(62560);
-const NAMES = {
+const NAMES$1 = {
   "agents.md": 983892,
   "changelog.md": 983892,
   "contributing.md": 983892,
@@ -8784,7 +8790,7 @@ function fileIcon(n, open, isRepo) {
   if (n.kind === "dir")
     return cp(open ? 58878 : 58879);
   const lower = n.name.toLowerCase();
-  const named = NAMES[lower];
+  const named = NAMES$1[lower];
   if (named)
     return cp(named);
   const dot = lower.lastIndexOf(".");
@@ -9955,10 +9961,16 @@ const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   }
 });
 const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
+const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
 const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
 const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
 const WHITE = "#F4F3EE";
 const EDGE$3 = "#B4B2A6";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
 const WOOD = { m: "#B07A45", d: "#6E4421" };
 const eyesOf = (f, kind) => {
   const isWide = kind === "wide";
@@ -9987,6 +9999,244 @@ const crabBody = (f, arm, look) => {
   f([17, 22, 2, 4], c, "la");
   f([11, 22, 2, 4], c, "lb");
   f([21, 22, 2, 4], c, "lb");
+};
+
+const CLAY_RIM = "#8A5F30";
+const WORK_COLOR = {
+  read: AMBER$1.m,
+  write: AMBER$1.m,
+  test: MOSS$1.d,
+  ship: AMBER$1.m,
+  radio: AMBER$1.m,
+  lead: AMBER$1.m,
+  plan: AMBER$1.m,
+  review: AMBER$1.m,
+  design: AMBER$1.m,
+  guard: AMBER$1.d
+};
+const mortarboard = (f, t) => {
+  stamp$1(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
+  f([5, 6, 1, 2], t);
+  f([4, 8, 3, 2], t);
+};
+const WORK_COSTUMES = {
+  read: (f, t, look) => {
+    crabBody(f, {}, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
+    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE, g: EDGE$3 } });
+    stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$3 }, cls: "pg" });
+  },
+  write: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE, t } });
+    stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE } });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN$1.d, k: INK }, cls: "it" });
+    stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN$1.d } });
+  },
+  test: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK } });
+    stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS$1.m, t } });
+    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS$1.m, "bub");
+    f([27, 0, 1, 1], MOSS$1.m, "bub");
+  },
+  ship: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "box" }, look);
+    stamp$1(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
+    stamp$1(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
+    stamp$1(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD.m, d: WOOD.d } });
+    stamp$1(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$1.m }, cls: "box" });
+  },
+  radio: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
+    f([7, 13, 1, 2], IRIS$1.d);
+    f([8, 15, 2, 1], IRIS$1.d);
+    stamp$1(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE, t } });
+    stamp$1(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
+    f([24, 5, 2, 1], "#CFE9FF", "ant");
+    stamp$1(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
+  },
+  lead: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE, a: AMBER$1.m } });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE, k: INK }, cls: "it" });
+    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
+  },
+  plan: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
+    f([14, 4, 2, 1], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
+    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
+  },
+  review: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$1.d, d: "#8A1626", w: WHITE } });
+    f([27, 8, 1, 7], WOOD.m, "it");
+    stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
+  },
+  design: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$1.m, h: "#F8B3BA", d: FLARE$1.d } });
+    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$3, w: WHITE, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$1.m, g: MOSS$1.m } });
+    stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
+    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$1.m, b: TIDE$1.m, g: MOSS$1.m } });
+  },
+  guard: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$1.m, y: AMBER$1.m } });
+    stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$1.m, w: WHITE }, cls: "sh" });
+  }
+};
+
+const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const EYES = ["dot", "tall", "wide", "wink"];
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const CLAY = SHELLS[0] ?? "#D97757";
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt = (slot) => {
+  const name = NAMES[slot % NAMES.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
+const lookAt = (slot) => ({
+  shell: SHELLS[slot % SHELLS.length] ?? CLAY,
+  eyes: EYES[Math.floor(slot / SHELLS.length) % EYES.length] ?? "dot",
+  name: nameAt(slot)
+});
+const drawnLookOf = (a) => {
+  const slot = lookAt(a.look ?? hashOf(a.id) % NAMES.length);
+  const kind = a.outside ? undefined : familyOf(a.model);
+  const look = kind === undefined ? slot : { ...slot, kind };
+  return a.outside ? { ...look, shell: OUTSIDE_SHELL[a.outside.worker] } : look;
+};
+
+const everyday = (f, t, look) => {
+  crabBody(f, { front: -4, cls: "it" }, look);
+  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE, c: WHITE, e: EDGE$3 } });
+  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
+  stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$3 }, cls: "it" });
+};
+const COSTUMES = {
+  fable: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    f([6, 8, 18, 14], "rgba(169,214,245,.28)");
+    stamp$1(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE, t } });
+    f([6, 7, 18, 1], "#E6E8EE");
+    f([5, 8, 1, 14], "#E6E8EE");
+    f([24, 8, 1, 14], "#E6E8EE");
+    f([6, 22, 18, 1], "#C9CCD2");
+    f([8, 9, 2, 1], "#fff");
+    f([8, 10, 1, 2], "#fff");
+    f([14, 4, 2, 3], "#C9CCD2");
+    f([13, 2, 4, 2], LAGOON$1.m, "ant");
+    stamp$1(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
+    f([28, 0, 1, 3], AMBER$1.m, "star");
+    f([27, 1, 3, 1], AMBER$1.m, "star");
+  },
+  heavy: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
+    f([6, 9, 18, 1], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
+    stamp$1(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    f([24, 6, 2, 4], WOOD.d, "it");
+    f([23, 1, 1, 2], "#fff", "gl");
+  },
+  careful: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
+    f([10, 6, 3, 2], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE, d: "#6E2C12" } });
+    stamp$1(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
+  },
+  medium: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "pan" }, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE, e: EDGE$3, k: STEEL.d } });
+    f([22, 8, 7, 2], "#4A4A48", "pan");
+    f([22, 8, 7, 1], "#77777A", "pan");
+    f([26, 10, 1, 1], "#4A4A48", "pan");
+    f([24, 7, 3, 1], "#F5B731", "egg");
+  },
+  light: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE, d: IRIS$1.d, k: INK } });
+    f([7, 15, 2, 7], IRIS$1.m);
+    f([21, 15, 2, 7], IRIS$1.m);
+    stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$3, w: WHITE, k: t } });
+    f([25, 0, 1, 10], STEEL.s);
+    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
+  },
+  explore: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE, g: AMBER$1.m } });
+    f([8, 10, 14, 1], INK);
+    f([18, 11, 4, 3], INK);
+    stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON$1.m, t } });
+    f([27, 5, 1, 9], STEEL.h, "it");
+    f([28, 6, 1, 8], STEEL.d, "it");
+    f([26, 14, 4, 1], AMBER$1.m, "it");
+  },
+  other: everyday,
+  mate: (f, _t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE, b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE } });
+  }
+};
+const FACES = {
+  sleeping: [[9, 13, 2, 1], [19, 13, 2, 1]],
+  working: undefined,
+  happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
+  worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
+};
+const SWEAT = TIDE$1.m;
+const CRAB_SCALE$1 = 1.1;
+const outfitOf = (costume) => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday;
+const ACCENT = { fable: LAGOON$1.d, heavy: AMBER$1.m, careful: AMBER$1.m, medium: "#D8433B", light: IRIS$1.d, explore: "#D8433B", other: AMBER$1.m };
+const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function addBox(layers, box, c) {
+  const at = layers.findLastIndex((l) => l.c === c);
+  const isCovered = at < 0 || layers.slice(at + 1).some((l) => l.boxes.some((b) => overlaps(b, box)));
+  if (isCovered)
+    layers.push({ c, boxes: [box] });
+  else
+    layers[at]?.boxes.push(box);
+}
+function paint(opts, f) {
+  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
+  const key = isKnown ? opts.costume : "other";
+  const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES[opts.mood] };
+  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN$1.m, worn);
+  if (opts.mood === "worried") {
+    f([13, 10, 1, 1], SWEAT);
+    f([12, 11, 2, 2], SWEAT);
+  }
+  return key;
+}
+const crab = (x, y, opts) => {
+  const groups = new Map([["bd", []]]);
+  const f = (box, c, cls = "bd") => {
+    const layers = groups.get(cls) ?? [];
+    groups.set(cls, layers);
+    addBox(layers, box, c);
+  };
+  const key = paint(opts, f);
+  const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
+  const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
+  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb" && k !== "bk");
+  const body = `<g class="bd">${groups.has("bk") ? group("bk") : ""}${drawn("bd")}${props.map(group).join("")}</g>`;
+  const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
+  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$1})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
 
 const LAND = { h: 92, base: 66, fadeEnd: 4 };
@@ -10025,37 +10275,8 @@ function landSvg(width) {
   const back = `<g mask="url(#edges)"><path class="hill" d="${under(farY$1)}"/><path class="hill2" d="${under(hillY$1)}"/>${pines$1(width)}<path d="${under(groundY$1)}" fill="url(#sof)"/><path class="turf" d="${curve$1(groundY$1, 0, width)}" fill="none" stroke-width="1.2" stroke-linecap="round"/></g>`;
   return `<defs>${fade}${sides}</defs>${back}`;
 }
-const OUTFIT = { coffee: "#6B3E1F" };
 const CRAB_GRID = { w: 30, feet: 26 };
-const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
-const CLAW_LIFT = -4;
-function everyday(f) {
-  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE, c: WHITE, e: EDGE$3 } });
-  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t: AMBER$1.m } });
-  stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: OUTFIT.coffee, w: WHITE, e: EDGE$3 } });
-}
-const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
-function addBox(layers, box, colour) {
-  const at = layers.findLastIndex((l) => l.colour === colour);
-  const isCovered = at < 0 || layers.slice(at + 1).some((l) => l.boxes.some((b) => overlaps(b, box)));
-  if (isCovered)
-    layers.push({ colour, boxes: [box] });
-  else
-    layers[at]?.boxes.push(box);
-}
-function crabSvg(shell, o = {}) {
-  const groups = new Map;
-  const f = (box, colour, group = "bd") => {
-    const name = group === "la" || group === "lb" || group === "bk" ? group : "bd";
-    const layers = groups.get(name) ?? [];
-    groups.set(name, layers);
-    addBox(layers, box, colour);
-  };
-  crabBody(f, { front: CLAW_LIFT, ...o.face === "happy" ? { face: HAPPY_EYES } : {} }, { shell, eyes: "dot", name: "", kind: o.kind });
-  everyday(f);
-  const group = (name) => (groups.get(name) ?? []).map((l) => `<path fill="${l.colour}" d="${l.boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("")}"/>`).join("");
-  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd"><g class="bk">${group("bk")}</g>${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
-}
+const crabSvg = (dress, face = "awake") => crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...face === "happy" ? { mood: "happy" } : {} });
 
 const DARK$2 = {
   line: "rgba(255,255,255,.14)",
@@ -10134,9 +10355,6 @@ const LIFT = 7;
 const MIN_GAP = 13;
 const CRAB_SCALE = 1.2;
 const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 };
-const CLAY = "#D97757";
-const SHELLS = ["#4FA3C7", "#6BB26F", "#B07CC6"];
-const OUTSIDE = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 };
 const HOP_DELAY = 0.2;
 const HOP_STAGGER = 0.12;
@@ -10198,23 +10416,22 @@ function helpersSvg(spec, lay, o) {
   const isRoomLeft = lay.standX - HELPER.behind - shown.length * HELPER.gap > PAD$5;
   return shown.map((helper, k) => {
     const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap;
-    const shell = helper.outside === null ? SHELLS[k % SHELLS.length] : OUTSIDE[helper.outside];
     const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
-    const body = `<g class="wk">${crabSvg(shell, { kind: helper.kind })}</g>`;
+    const body = `<g class="wk">${crabSvg(helper.dress)}</g>`;
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
     return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`;
   }).join("");
 }
 function leadSvg(spec, lay, o) {
   const isReached = spec.stand >= spec.steps.length;
-  const crab = crabSvg(CLAY, { face: isReached ? "happy" : "awake", kind: spec.lead });
+  const crab = crabSvg(spec.lead, isReached ? "happy" : "awake");
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
   return standing(lay.standX, CRAB_SCALE, inner);
 }
 const CSS = [
   LAND_CSS,
-  ".lit{stroke:var(--ok);opacity:.85}.flag{fill:var(--lo);opacity:.6}",
+  ".lit{stroke:var(--ok);opacity:.85}rect.flag{fill:var(--lo);opacity:.6}",
   ".st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}",
   ".ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}",
   ".br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}",
@@ -10232,6 +10449,65 @@ function heroSvg(spec, cues) {
   const css = CSS + (cues.from === undefined ? "" : walkCss(fromX, lay.standX, walk));
   const body = SCHEME$1 + landSvg(spec.width) + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay.goal, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk });
   return { source: svgDoc$2({ width: spec.width, height: LAND.h, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: LAND.h };
+}
+
+const TIER_COLOR = {
+  fable: "#7F77DD",
+  heavy: "#D85A30",
+  careful: "#BA7517",
+  medium: "#378ADD",
+  light: "#1D9E75",
+  other: "#888780"
+};
+const TIER_MODEL = {
+  fable: "Fable · high",
+  heavy: "Opus · xhigh",
+  careful: "Opus · high",
+  medium: "Opus · medium",
+  light: "Opus · low"
+};
+const EFFORT_TIER = {
+  max: "heavy",
+  xhigh: "heavy",
+  high: "careful",
+  medium: "medium",
+  low: "light"
+};
+const colorOf$1 = (tier) => TIER_COLOR[tier] ?? "#888780";
+const savvyTierOf = (type) => {
+  const bare = type.replace(/^[^:]*:/, "");
+  const tier = bare.replace(/^savvy-/, "").toLowerCase();
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+};
+const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
+const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
+};
+
+const textOf$2 = (value) => typeof value === "string" ? value : undefined;
+function sourceOf(run) {
+  const worker = run.outside?.worker;
+  const look = typeof run.look === "number" ? run.look : undefined;
+  return { id: run.id, look, model: textOf$2(run.model), outside: worker === "chatgpt" || worker === "gemini" ? { worker } : undefined };
+}
+const dressedAs = (run) => ({ ...dressOf({ type: run.type, effort: textOf$2(run.effort), trade: textOf$2(run.trade) }), look: drawnLookOf(sourceOf(run)) });
+const restingDress = (kind) => ({ costume: "other", look: { ...lookAt(0), kind } });
+const plainHelper = (k) => ({ costume: "other", look: lookAt(k + 1) });
+const NO_CREW = { lead: restingDress(undefined), byKey: {} };
+function crewOfAgents(agents) {
+  const runs = (Array.isArray(agents) ? agents : []).filter((run) => typeof run?.id === "string" && typeof run?.type === "string");
+  const main = runs.find((run) => run.isMain === true);
+  const isAtWork = main?.crew?.kind === "working";
+  const byKey = {};
+  for (const run of runs)
+    if (run.isMain !== true && typeof run.toolUseId === "string")
+      byKey[run.toolUseId] = dressedAs(run);
+  return { lead: main !== undefined && isAtWork ? dressedAs(main) : restingDress(familyOf(textOf$2(main?.model))), byKey };
 }
 
 const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 };
@@ -10467,7 +10743,7 @@ function rowOf$1(ui, entry, view) {
 function helpersOf(view, index) {
   const step = view.plan.steps[index];
   const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter((agent) => agent.isRunning);
-  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null, kind: view.crew?.byKey[agent.key] }));
+  return running.map((agent, k) => ({ task: helperTask(agent, view.outside), dress: view.crew?.byKey[agent.key] ?? plainHelper(k) }));
 }
 function heroOf(ui, view) {
   const { Svg } = ui;
@@ -10480,7 +10756,7 @@ function heroOf(ui, view) {
   const done = steps.map((step) => step.status === "completed");
   const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
   const { isLive } = view;
-  const lead = view.crew?.lead;
+  const lead = (view.crew ?? NO_CREW).lead;
   const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), lead, helpers]);
   const say = words$2();
   const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, lead, helpers, theme: view.theme, alt: headOf$1(view.plan, view.tracks, view.isWaiting), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
@@ -10742,19 +11018,6 @@ function planPane(ui, view, layout) {
     flexDirection: "column",
     paddingX: PAD$4
   }, header(ui, headline(plan), [plan.source, noteOf$1(view)].filter(Boolean).join(" · ")), bar$1(ui, { percent: progressOf(plan).percent, columns: layout.columns, eta: eta === null || noteOf$1(view) !== "" ? "" : words$2().left(formatDuration(eta)) }), h(Text, null, " "), stepList(ui, { ...view, plan }, layout.rows));
-}
-
-const kindOf = (run) => typeof run.model === "string" ? familyOf(run.model) : undefined;
-function crewOfAgents(agents) {
-  const runs = (Array.isArray(agents) ? agents : []).filter((run) => typeof run === "object" && run !== null);
-  const main = runs.find((run) => run.isMain === true);
-  const byKey = {};
-  for (const run of runs) {
-    const kind = kindOf(run);
-    if (run.isMain !== true && run.outside === undefined && typeof run.toolUseId === "string" && kind !== undefined)
-      byKey[run.toolUseId] = kind;
-  }
-  return { lead: main === undefined ? undefined : kindOf(main), byKey };
 }
 
 function touchedOf(card, now) {
@@ -14519,7 +14782,7 @@ function fileOf(input) {
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
 const toldOf = (call, lang, isWhole) => ({
-  kind: kindOf$3(call.tool, call.input),
+  kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf$1(call.input, isWhole),
@@ -14573,7 +14836,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$3(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
 }
 const seenLive = new Map;
 const SEEN_MAX = 256;
@@ -15165,7 +15428,7 @@ const otherOf = (chat) => ({
   minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
-  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
+  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress$1(undefined),
   helpers: listOf(chat.agents).length
 });
 function chatsOf(kept, now) {
@@ -15220,7 +15483,7 @@ function crabAt(chat, opts) {
   const { x, key } = opts;
   const tagged = opts.tag > 0 ? tagMark(opts.tag) : "";
   const mark = tagged + (chat.state === "waiting" ? waitMark(opts.tag > 0 ? TAG.h + TAG.over : 0) : "");
-  const body = crab(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === "working", scale: CRAB.scale }) + mark;
+  const body = crab$1(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === "working", scale: CRAB.scale }) + mark;
   const foot = groundY(x) + 1;
   const target = { x, y: foot - TOP - HIT.halfH, ...HIT };
   const card = cardSvg(key, cardLines(chat), target, { width: opts.width, height: BANNER_H });

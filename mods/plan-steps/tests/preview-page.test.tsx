@@ -66,11 +66,11 @@ for (const lang of ['tr', 'en'] as const) {
   })
 
   test(`preview: plan page, step 2 of 6 with a Claude helper and two couriers (${lang})`, async ($: any, on: any) => {
-    // The crew as savvy-progress recorded it: plan-steps names a courier, and draws each crab's creature, only from
-    // that mod's own record. The session runs on Fable, the Claude helper on Haiku.
+    // The crew as savvy-progress recorded it: plan-steps names a courier, and dresses each crab, only from that mod's
+    // own record. The session works on Fable (writing), the Claude helper on Haiku (testing).
     const run = (o: Record<string, unknown>) => ({ type: 'general-purpose', description: 'd', status: 'running', startedAt: 0, steps: 1, toolCount: 1, ...o })
-    const crew = [run({ id: 'main', isMain: true, type: 'main', model: 'claude-fable-5-2', status: 'ended' }),
-      run({ id: 'a1', toolUseId: 'tu-1', model: 'claude-haiku-4-5', look: 1 }),
+    const crew = [run({ id: 'main', isMain: true, type: 'main', model: 'claude-fable-5-2', trade: 'write', crew: { kind: 'working', since: 0 } }),
+      run({ id: 'a1', toolUseId: 'tu-1', type: 'savvy-careful', model: 'claude-haiku-4-5', trade: 'test', look: 1 }),
       run({ id: 'a2', toolUseId: 'tu-2', model: 'claude-sonnet-4-6', look: 2, outside: { worker: 'chatgpt', task: lang === 'tr' ? 'köprü betiğini incele ve zaman aşımlarını bul' : 'read the bridge script and find its timeouts' } }),
       run({ id: 'a3', toolUseId: 'tu-3', model: 'claude-sonnet-4-6', look: 3, outside: { worker: 'gemini', task: lang === 'tr' ? 'kurulum belgesini baştan sona gözden geçir' : 'review the setup guide from start to end' } })]
     on('state.get', { plugin: 'savvy-progress', key: 'agents' }, () => ({ value: { value: crew, version: 1 } }))

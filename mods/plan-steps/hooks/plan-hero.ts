@@ -1,5 +1,5 @@
 import { CRAB_GRID, crabSvg, groundLine, groundY, LAND, LAND_CSS, landSvg } from './plan-land'
-import type { Family } from './creatures/species'
+import type { Dress } from './plan-crew'
 import { svgDoc } from './ui/theme'
 import type { Theme } from './ui/theme'
 
@@ -11,10 +11,10 @@ import type { Theme } from './ui/theme'
 // stays byte-identical while nothing changes, so the frame is kept and its few loops run on (DESIGN.md §5).
 
 export type HeroStep = { title: string; isDone: boolean }
-/** A helper on the step under way: its task, the outside worker it was handed to, if any, and its creature (plan-crew.ts). */
-export type HeroHelper = { task: string; outside: 'chatgpt' | 'gemini' | null; kind?: Family }
-/** `stand`: the step under way (or the next one to do); `steps.length` once every step is done; `lead`: the session's creature. */
-export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; lead?: Family; helpers: HeroHelper[]; theme: Theme; alt: string; tip: (at: number, title: string) => string }
+/** A helper on the step under way: its task, and the crab it is (plan-crew.ts; a courier in its worker's colour). */
+export type HeroHelper = { task: string; dress: Dress }
+/** `stand`: the step under way (or the next one to do); `steps.length` once every step is done; `lead`: the session's crab. */
+export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; lead: Dress; helpers: HeroHelper[]; theme: Theme; alt: string; tip: (at: number, title: string) => string }
 /** What moves on this draw: where the crab walks in from, the stones just done, the helpers just come. */
 export type Cues = { from?: number; fresh: number[]; arrived: number }
 
@@ -27,11 +27,6 @@ const LIFT = 7
 const MIN_GAP = 13
 const CRAB_SCALE = 1.2
 const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 } as const
-const CLAY = '#D97757'
-// Claude helpers in the strip's shells (savvy-progress identity.ts), outside workers in their own makers' colours.
-const SHELLS = ['#4FA3C7', '#6BB26F', '#B07CC6'] as const
-// The same shells as the strip and the Agents page give them (savvy-progress identity.ts OUTSIDE_SHELL).
-const OUTSIDE = { chatgpt: '#10A37F', gemini: '#5B8DEF' } as const
 const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 } as const
 const HOP_DELAY = 0.2
 const HOP_STAGGER = 0.12
@@ -117,9 +112,8 @@ function helpersSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): 
   const isRoomLeft = lay.standX - HELPER.behind - shown.length * HELPER.gap > PAD
   return shown.map((helper, k) => {
     const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap
-    const shell = helper.outside === null ? SHELLS[k % SHELLS.length] as string : OUTSIDE[helper.outside]
     const isNew = cues.from !== undefined || k >= shown.length - cues.arrived
-    const body = `<g class="wk">${crabSvg(shell, { kind: helper.kind })}</g>`
+    const body = `<g class="wk">${crabSvg(helper.dress)}</g>`
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`
 
     return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`
@@ -128,7 +122,7 @@ function helpersSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): 
 
 function leadSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): string {
   const isReached = spec.stand >= spec.steps.length
-  const crab = crabSvg(CLAY, { face: isReached ? 'happy' : 'awake', kind: spec.lead })
+  const crab = crabSvg(spec.lead, isReached ? 'happy' : 'awake')
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`
 
@@ -137,7 +131,8 @@ function leadSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): str
 
 const CSS = [
   LAND_CSS,
-  '.lit{stroke:var(--ok);opacity:.85}.flag{fill:var(--lo);opacity:.6}',
+  // `rect.flag`: the racer's outfit holds a flag group of its own, which this rule must not dim.
+  '.lit{stroke:var(--ok);opacity:.85}rect.flag{fill:var(--lo);opacity:.6}',
   '.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}',
   '.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}',
   '.br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}',

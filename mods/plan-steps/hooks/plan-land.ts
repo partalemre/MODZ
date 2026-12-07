@@ -1,11 +1,10 @@
-import { AMBER, EDGE, FLARE, TIDE, WHITE, crabBody, stamp } from './creatures/crab-parts'
-import type { Box, Fill } from './creatures/crab-parts'
-import type { Family } from './creatures/species'
+import { crab } from './creatures/crabs'
+import type { Dress } from './plan-crew'
 
 // The Plan page's small world, in the strip's visual language: rolling ground, faint hills and pines behind it, and
-// the session's pixel crab. Cut down from savvy-progress hooks/strip-land.ts (groundY, curve, pines) and hooks/crabs.ts
-// (the everyday outfit); the creatures under it are that mod's own (creatures/). No sky, sun or weather: the page
-// sits on the app's own panel colour. Everything is placed by its x alone, so one width always draws one land.
+// the session's pixel crab. Cut down from savvy-progress hooks/strip-land.ts (groundY, curve, pines). No sky, sun or
+// weather: the page sits on the app's own panel colour. Everything is placed by its x alone, so one width always
+// draws one land.
 
 export const LAND = { h: 92, base: 66, fadeEnd: 4 } as const
 const STEP = 8
@@ -63,46 +62,12 @@ export function landSvg(width: number): string {
   return `<defs>${fade}${sides}</defs>${back}`
 }
 
-// The crab: 24×18 pixels on a 30×28 grid (savvy-progress crabs.ts), its model family's creature, never bare: it wears
-// the everyday outfit there (a red knit beanie, denim dungarees, a mug held up in its claw). Legs are their own groups
-// so they can step; what the creature carries behind it (`bk`) lies under its body, as savvy-progress paints it.
-const OUTFIT = { coffee: '#6B3E1F' } as const
+// The crab is savvy-progress' own drawing (creatures/crabs.ts, a copy kept by bin/creature-sync): the same creature
+// in the same outfit as in the scene above the prompt. Its legs are their own groups (`la`, `lb`), so the page steps
+// them itself.
 export const CRAB_GRID = { w: 30, feet: 26 } as const
 export type CrabFace = 'awake' | 'happy'
-const HAPPY_EYES: Box[] = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]]
-// The claw is held up, so the mug sits in it.
-const CLAW_LIFT = -4
 
-function everyday(f: Fill): void {
-  stamp(f, { x: 7, y: 2, rows: ['.......ww.......', '......wwww......', '....mmmmmmmm....', '..mmdmmdmmdmmd..', '.mmdmmdmmdmmdmm.', 'mmdmmdmmdmmdmmdm', 'mmmmmmmmmmmmmmmm', 'cccccccccccccccc', 'eeeeeeeeeeeeeeee'], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE } })
-  stamp(f, { x: 7, y: 14, rows: ['.ss..........ss.', '.ss..........ss.', '..ss........ss..', '...dddddddddd...', '...dllttllld...', 'dddddddddddddddd', 'dddddddddddddddd', 'llllllllllllllll'], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t: AMBER.m } })
-  stamp(f, { x: 23, y: 4, rows: ['.kkkk.', 'ekkkke', 'wwwwee', 'wkkw.e', 'wwwwee', 'eeee..'], map: { k: OUTFIT.coffee, w: WHITE, e: EDGE } })
-}
-
-// One path per colour and group, unless something of another colour was painted over its boxes since: then a new
-// path, so what is painted later still lies on top (savvy-progress crabs.ts addBox).
-type Layer = { colour: string; boxes: Box[] }
-const overlaps = (a: Box, b: Box): boolean => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-
-function addBox(layers: Layer[], box: Box, colour: string): void {
-  const at = layers.findLastIndex(l => l.colour === colour)
-  const isCovered = at < 0 || layers.slice(at + 1).some(l => l.boxes.some(b => overlaps(b, box)))
-  if (isCovered) layers.push({ colour, boxes: [box] })
-  else layers[at]?.boxes.push(box)
-}
-
-/** A crab with its feet at (0, 0), facing right; `shell` its colour, `kind` its creature (none: the plain crab). */
-export function crabSvg(shell: string, o: { face?: CrabFace; kind?: Family } = {}): string {
-  const groups = new Map<string, Layer[]>()
-  const f: Fill = (box, colour, group = 'bd') => {
-    const name = group === 'la' || group === 'lb' || group === 'bk' ? group : 'bd'
-    const layers = groups.get(name) ?? []
-    groups.set(name, layers)
-    addBox(layers, box, colour)
-  }
-  crabBody(f, { front: CLAW_LIFT, ...(o.face === 'happy' ? { face: HAPPY_EYES } : {}) }, { shell, eyes: 'dot', name: '', kind: o.kind })
-  everyday(f)
-  const group = (name: string) => (groups.get(name) ?? []).map(l => `<path fill="${l.colour}" d="${l.boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}"/>`).join('')
-
-  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd"><g class="bk">${group('bk')}</g>${group('bd')}</g><g class="la">${group('la')}</g><g class="lb">${group('lb')}</g></g>`
-}
+/** A crab with its feet at (0, 0), facing right, dressed as `dress` says. */
+export const crabSvg = (dress: Dress, face: CrabFace = 'awake'): string =>
+  crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...(face === 'happy' ? { mood: 'happy' as const } : {}) })

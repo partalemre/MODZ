@@ -2,15 +2,19 @@
 import { atom, update, memberOf, read as read$1 } from 'claude-code';
 
 let cached;
-function cachedActive(load) {
-  cached ??= load().catch((cause) => {
-    cached = undefined;
-    throw cause;
-  });
-  return cached;
+let writes = 0;
+async function cachedActive(load) {
+  if (cached !== undefined)
+    return cached.active;
+  const at = writes;
+  const active = await load();
+  if (at === writes)
+    cached = { active };
+  return active;
 }
 async function forget($, e, next) {
   const done = await next(e);
+  writes += 1;
   cached = undefined;
   $.ui.invalidate("ui.render");
   return done;
@@ -1969,9 +1973,15 @@ function runDesign(raw, state) {
 
 function guarded(signal, draw, cut) {
   if (signal.aborted)
-    return Promise.resolve(cut());
+    return Promise.resolve().then(cut);
   return new Promise((resolve, reject) => {
-    const stop = () => resolve(cut());
+    const stop = () => {
+      try {
+        resolve(cut());
+      } catch (cause) {
+        reject(cause);
+      }
+    };
     signal.addEventListener("abort", stop, { once: true });
     Promise.resolve().then(draw).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
   });

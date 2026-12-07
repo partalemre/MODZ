@@ -5,9 +5,16 @@ import type { EngineInterface, Frozen, RenderElement, RenderInput } from 'claude
 // waiting and settles with an empty row: the engine has already gone on without it.
 /** `draw`, settled with `cut()` (an empty row) as soon as the hook's signal aborts. */
 export function guarded(signal: AbortSignal, draw: () => RenderElement | Promise<RenderElement>, cut: () => RenderElement): Promise<RenderElement> {
-  if (signal.aborted) return Promise.resolve(cut())
+  if (signal.aborted) return Promise.resolve().then(cut)
   return new Promise<RenderElement>((resolve, reject) => {
-    const stop = (): void => resolve(cut())
+    // Called by the signal, outside any hook: a throw here would land nowhere.
+    const stop = (): void => {
+      try {
+        resolve(cut())
+      } catch (cause) {
+        reject(cause)
+      }
+    }
     signal.addEventListener('abort', stop, { once: true })
     Promise.resolve()
       .then(draw)

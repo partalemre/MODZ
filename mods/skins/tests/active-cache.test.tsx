@@ -5,16 +5,16 @@ import { expect, mock, test } from 'claude-code/testing'
 // already on screen, not only one drawn after it.
 
 const STOCK: RenderElement = { type: 'Text', props: {}, children: ['stock row'] }
-const ROW = {
+const ROW = (id: string) => ({
   plugin: 'skins',
   viewport: { columns: 100, rows: 30 },
   surface: 'terminal',
   component: 'ToolUse',
-  requestId: 'tu1',
-  props: { tool_use_id: 'tu1', tool: 'Bash', input: { command: 'ls' }, isRunning: false, isErrored: false, isInterrupted: false },
-} as const
+  requestId: id,
+  props: { tool_use_id: id, tool: 'Bash', input: { command: 'ls' }, isRunning: false, isErrored: false, isInterrupted: false },
+})
 
-test('a change of the prefs redraws what is already drawn', async ($, on) => {
+test('a change of the prefs redraws a row drawn from memory', async ($, on) => {
   const store: Record<string, unknown> = {}
   mock.clock(on, { now: 10_000 })
   on('session.cwd', () => ({ value: '/work' }))
@@ -30,7 +30,9 @@ test('a change of the prefs redraws what is already drawn', async ($, on) => {
   on('tool.register', () => ({ value: { tool: 'mcp__skins__design' } }))
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
 
-  const row = await $.ui.mount(ROW as any)
+  // The first row loads the skin, reading the prefs itself; the second is drawn from memory and reads none.
+  await $.ui.mount(ROW('tu1') as any)
+  const row = await $.ui.mount(ROW('tu2') as any)
   const before = JSON.stringify(await row.drawn())
   await $.command.run({ command: 'skin', args: 'icons ascii', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as any)
   expect(JSON.stringify(await row.drawn())).not.toBe(before)

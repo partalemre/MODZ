@@ -87,7 +87,7 @@ for (const theme of ['dark', 'light']) {
     const call = ($ as any).tool.call({ tool: 'Bash', command: 'rm -rf build' })
     await pass(w, 0)
     const ui = await mountBand($, 'desktop')
-    await ui.press({ key: 'toggle' })
+    await ui.press({ key: 'show-more' })
     await show(`br-expanded${suffix}`, ui)
     await ui.press({ key: 'cancel' })
     await pass(w)

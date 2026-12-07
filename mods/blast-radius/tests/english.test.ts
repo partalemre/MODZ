@@ -41,7 +41,7 @@ for (const surface of SURFACES) {
     expect(drawn).toContain('This would delete 9 files (286 KB). None of them were ever saved as a version, so they can\'t be brought back.')
     expect(drawn).toContain('+ 3 more files · 29 KB')
     expect(drawn).toContain('Show more')
-    await ui.press({ key: 'toggle' })
+    await ui.press({ key: 'show-more' })
     const open = await ui.drawn()
     expect(JSON.stringify(open)).toContain('Show less')
     expect(hasTurkish(open)).toBe(false)

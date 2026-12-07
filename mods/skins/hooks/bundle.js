@@ -1318,7 +1318,7 @@ const EN$2 = {
   sampleHeader: ["Route", "Limit", "Window"],
   minute: "1 min",
   toggles: { rail: "Reply line", tables: "Table cards", links: "Links in colour", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
-  linksHint: "In the desktop app a link in a reply takes the colour of where it goes: purple a pull request or issue, blue code, green a web page, pink Claude itself, red a link to be careful with. A link to a file keeps its usual look, so it still opens the file",
+  linksHint: "In the desktop app a link in a reply takes the colour of where it goes: purple a pull request or issue, blue code, orange documentation, green any other web page, pink Claude itself, red a video or a social post. A link to a file keeps its usual look, so it still opens the file",
   skyHint: "The session strip's sky and land, drawn behind the conversation in the desktop app (needs the Agents mod, savvy-progress)",
   worldHint: "The sky and the land behind the chat; nothing stands above the prompt, and the session's scene (the plan's path, the crabs, their cards) stands on the message box's top edge. Wins over the sky (needs the Agents mod, savvy-progress)",
   weatherTitle: "Real weather?",
@@ -1395,7 +1395,7 @@ const TR$2 = {
   sampleHeader: ["Yol", "Sınır", "Pencere"],
   minute: "1 dk",
   toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", links: "Renkli bağlantılar", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
-  linksHint: "Masaüstü uygulamasında yanıttaki bağlantı gittiği yerin rengini alır: mor değişiklik isteği ya da konu, mavi kod, yeşil web sayfası, pembe Claude'un kendisi, kırmızı dikkat edilecek bağlantı. Dosya bağlantısı her zamanki görünümünde kalır, böylece dosyayı açmaya devam eder",
+  linksHint: "Masaüstü uygulamasında yanıttaki bağlantı gittiği yerin rengini alır: mor değişiklik isteği ya da konu, mavi kod, turuncu belge sayfası, yeşil öteki web sayfaları, pembe Claude'un kendisi, kırmızı video ya da sosyal medya. Dosya bağlantısı her zamanki görünümünde kalır, böylece dosyayı açmaya devam eder",
   skyHint: "Oturum şeridinin gökyüzü ve arazisi masaüstü uygulamasında sohbetin arkasına çizilir (Ajanlar modu, savvy-progress gerekir)",
   worldHint: "Sohbetin arkasında gökyüzü ve arazi; istemin üstü boş kalır, oturumun sahnesi (planın yolu, yengeçler, kartları) mesaj kutusunun üst kenarında durur. Gökyüzünden önce gelir (Ajanlar modu, savvy-progress gerekir)",
   weatherTitle: "Gerçek hava?",
@@ -3901,6 +3901,9 @@ const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
 const CLAUDE_PATH = /^\/(?:chat|code|project|artifact|share)s?\//;
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const SCHEME$2 = /^([a-z][a-z0-9+.-]*):/i;
+const MEDIA_HOSTS = new Set(["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "x.com", "twitter.com", "reddit.com", "instagram.com", "tiktok.com"]);
+const DOCS_HOST = /^(docs|doc|developer|developers|learn|wiki|help|support|manual)\.|(^|\.)(readthedocs\.io|wikipedia\.org|developer\.mozilla\.org|npmjs\.com|pypi\.org|stackoverflow\.com)$/;
+const DOCS_PATH = /^\/(docs|documentation|reference|guide|guides|manual|wiki)(\/|$)/;
 function webKind(url) {
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   if (CLAUDE_HOSTS.has(host) && CLAUDE_PATH.test(url.pathname))
@@ -3909,7 +3912,9 @@ function webKind(url) {
     return CHANGE_PATH.test(url.pathname) ? "change" : "code";
   if (url.protocol === "http:" && !LOCAL_HOSTS.has(host))
     return "risky";
-  return "web";
+  if (MEDIA_HOSTS.has(host) || MEDIA_HOSTS.has(host.replace(/^(m|old|music)\./, "")))
+    return "media";
+  return DOCS_HOST.test(host) || DOCS_PATH.test(url.pathname) ? "docs" : "web";
 }
 function linkKind(href) {
   const scheme = SCHEME$2.exec(href)?.[1]?.toLowerCase();
@@ -3930,7 +3935,7 @@ function linkKind(href) {
   }
 }
 
-const LINK_ROLE = { file: "write", change: "run", code: "read", web: "ok", claude: "web", risky: "err" };
+const LINK_ROLE = { file: "write", docs: "write", change: "run", code: "read", web: "ok", claude: "web", media: "err", risky: "err" };
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
 const SCHEME$1 = /^[a-z][a-z0-9+.-]+:/i;
 const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i;

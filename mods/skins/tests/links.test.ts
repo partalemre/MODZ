@@ -21,7 +21,13 @@ test('a link takes its kind from where it goes', () => {
     ['https://github.com/acme/app', 'code'],
     ['https://github.com/acme/app/commit/abc123', 'code'],
     ['https://www.github.com/acme/app/tree/main', 'code'],
-    ['https://docs.python.org/3/', 'web'],
+    ['https://docs.python.org/3/', 'docs'],
+    ['https://example.com/docs/start', 'docs'],
+    ['https://en.wikipedia.org/wiki/Crab', 'docs'],
+    ['https://example.com/pricing', 'web'],
+    ['https://www.youtube.com/watch?v=x', 'media'],
+    ['https://youtu.be/x', 'media'],
+    ['https://old.reddit.com/r/x', 'media'],
     ['http://localhost:3000/', 'web'],
     ['mailto:a@b.co', 'web'],
     ['https://claude.ai/code/session_01', 'claude'],
@@ -37,10 +43,12 @@ test('a link takes its kind from where it goes', () => {
   for (const [href, kind] of kinds) expect([href, linkKind(href)]).toEqual([href, kind])
 })
 
-test('every kind wears its own theme key, never a raw colour', () => {
+test('every kind wears a theme key, never a raw colour: six colours, documentation in a file`s and a video in a wary link`s', () => {
   const inks = Object.values(LINK_INK)
 
-  expect(new Set(inks).size).toBe(inks.length)
+  expect(new Set(inks).size).toBe(6)
+  expect(LINK_INK.docs).toBe(LINK_INK.file)
+  expect(LINK_INK.media).toBe(LINK_INK.risky)
   for (const ink of inks) expect(ink).not.toMatch(/^#/)
 })
 
@@ -149,8 +157,8 @@ test('in Tidemark each kind has its own colour, readable at 4.5:1 or more on the
   const schemes = [['dark', tidemark?.palette, GROUND.dark], ['light', tidemark?.light, GROUND.light]] as const
 
   for (const [scheme, palette, ground] of schemes) {
-    const shades = Object.values(LINK_ROLE).map(role => palette?.[role] ?? '')
-    expect(new Set(shades).size).toBe(shades.length)
+    const shades = [...new Set(Object.values(LINK_ROLE))].map(role => palette?.[role] ?? '')
+    expect(new Set(shades).size).toBe(6)
     for (const shade of shades) expect([scheme, shade, contrast(shade, ground) >= MIN_CONTRAST]).toEqual([scheme, shade, true])
   }
 })

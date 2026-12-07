@@ -13858,10 +13858,12 @@ function catalogTree(ui, view) {
 
 const LINK_INK = {
   file: "claude",
+  docs: "claude",
   change: "permission",
   code: "suggestion",
   web: "success",
   claude: "merged",
+  media: "error",
   risky: "error"
 };
 

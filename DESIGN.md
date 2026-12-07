@@ -126,10 +126,12 @@ skin zaten açık ya da koyu tonunu taşır): uygulamanın tema anahtarları far
 | Tür | nereye gider | skin rolü · terminal anahtarı | Tidemark koyu · açık |
 |---|---|---|---|
 | file | dosya (şemasız yol, `file:`) | write · `claude` | #E58A5F · #A94A26 |
+| docs | belge sayfası (docs.*, developer.*, wiki, `/docs/…`, Wikipedia, MDN, npm, PyPI): dosya gibi okunacak şey, onun rengi | write · `claude` | #E58A5F · #A94A26 |
 | change | değişiklik isteği, konu (GitHub/GitLab/Bitbucket/Codeberg) | run · `permission` | #B19CF3 · #6243C4 |
 | code | aynı sitelerde başka kod (depo, commit, dal) | read · `suggestion` | #7FB6E8 · #2464A0 |
-| web | web sayfası, belge, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6E43 |
+| web | öteki web sayfaları, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6E43 |
 | claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | web · `merged` | #E07BC0 · #A8337F |
+| media | video ya da sosyal medya (YouTube, Vimeo, Twitch, X, Reddit, Instagram, TikTok) | err · `error` | #F2727F · #C0263A |
 | risky | düz `http:`, bilinmeyen şema, bozuk adres | err · `error` | #F2727F · #C0263A |
 
 Tidemark'ta altı ton birbirinden farklıdır ve kendi zemininde (koyu #0E0D12, açık #F4F2EC) en az 4.5:1 okunur (`mods/skins/tests/links.test.ts`

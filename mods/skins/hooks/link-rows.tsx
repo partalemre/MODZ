@@ -17,7 +17,7 @@ type Drawing = { ui: Ui; cwd: string; palette: Palette }
 
 // The skin's own role colours, already the light or the dark shade: the app's theme keys are not sure to differ
 // (its `permission` and `suggestion` can be one blue), and a colour that does not differ means nothing.
-export const LINK_ROLE: Readonly<Record<LinkKind, keyof Palette>> = { file: 'write', change: 'run', code: 'read', web: 'ok', claude: 'web', risky: 'err' }
+export const LINK_ROLE: Readonly<Record<LinkKind, keyof Palette>> = { file: 'write', docs: 'write', change: 'run', code: 'read', web: 'ok', claude: 'web', media: 'err', risky: 'err' }
 
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i

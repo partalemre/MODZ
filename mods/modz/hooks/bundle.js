@@ -10992,7 +10992,7 @@ function wireFilesPage(on) {
     return {};
   });
   on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
-    if (isPageTaller(e) || !await isFilesUp($))
+    if (e.origin?.kind !== "person" || isPageTaller(e) || !await isFilesUp($))
       return next(e);
     await handOn($, "scroll", { by: e.by });
     return {};

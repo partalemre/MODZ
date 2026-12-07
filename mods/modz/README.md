@@ -30,7 +30,7 @@ The panel stays closed until you ask for it: `/modz`, or a press on **modz** und
 | Safety | Tests | `test-badge` |
 | | Restore points | `checkpoint` |
 | Meter | Usage | `hud-pro` |
-| | Thinking level | `effort-router` |
+| | Thinking level | `effort-router` (inside Usage while `hud-pro` runs; a row of its own only without it) |
 | | Note for the next chat | `handoff` |
 | | Look | `skins` |
 | Upkeep | Mods | `modz` (the catalog below) |

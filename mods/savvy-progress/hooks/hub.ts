@@ -86,7 +86,7 @@ const roundCost = (usd: number): string => `≈$${Math.floor(usd)}`
 const lineLabel = (a: AgentRun): string => {
   const task = (isMain(a) && a.lastPlain) || a.description || a.type
   const view = outsideWords(a, t())
-  if (view === undefined && isMain(a)) return `${t().mainName}: ${clip(task, LABEL_MAX)}`
+  if (view === undefined && isMain(a)) return `${t().mainName}: ${clip(task, LABEL_MAX - t().mainName.length - 2)}`
   if (view === undefined) return clip(task, LABEL_MAX)
   const head = view.tone === 'wait' ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `
   return `${head}${clip(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`

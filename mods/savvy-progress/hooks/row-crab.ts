@@ -105,10 +105,11 @@ const prose = (text: string): string =>
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, '')
-    // Bold and code marks go first: a numbered item written in bold ("**1. Why**") is an item too, not a "1." sentence.
-    .replace(/\*\*|`/g, '')
+    // A numbered item written in bold ("**1. Why**") is an item too, not a "1." sentence: its opening mark goes first.
+    .replace(/^(\s*)\*\*(?=\d+[.)]\s)/gm, '$1')
     .replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM)
     .replace(/^\s*(#+|>)\s*/gm, '')
+    .replace(/\*\*|`/g, '')
     .replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, '$1')
     .replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, '')
     .replace(/\|/g, ' ')

@@ -197,7 +197,12 @@ function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: st
 // The tick of a step done, as the strip draws it: down a little, then up to the right.
 const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]] as const
 
-function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state'] }) {
+// A plan of more steps than this draws its marks as plain dots (the step under way keeps its ring): every tree may be
+// 100000 characters at most, and 24 ticked discs with the path are that.
+const MARKS_FULL_MAX = 10
+
+function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state']; isPlain: boolean }) {
+  if (at.isPlain && at.state !== 'now') return round(ui, rows, { ...at, r: at.state === 'done' ? 2.5 : 1.5, c: at.state === 'done' ? INK.ok : 'inactive' })
   if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))]
   if (at.state === 'now') return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK.run })]
 
@@ -221,7 +226,7 @@ function path(ui: Ui, props: FootProps, room: Room) {
 
   return [
     ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : 'subtle' })),
-    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state })),
+    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state, isPlain: props.steps.length > MARKS_FULL_MAX })),
     ink(ui, room.rows, { key: 'pole', ...flag, w: 1.5, h: 17 }),
     ink(ui, room.rows, { key: 'flag', ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 }),
   ]

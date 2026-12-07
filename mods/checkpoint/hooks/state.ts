@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { gitBinary, list, locate, prune, snapshot } from './git'
+import { gitBinary, limits, list, locate, prune, snapshot } from './git'
 import type { Repo, Run, Scoped } from './git'
 import { HUB_PANE, hubOf } from './hub'
 import { scopeOf } from './key'
@@ -16,6 +16,8 @@ import type { CheckpointEntry, CheckpointStatus, CheckpointView, HubCard } from 
 
 export const META_KEY = 'checkpoint.meta'
 const GIT_TIMEOUT_MS = 60_000
+// How many of the files left out for their size a point keeps by name.
+const BIG_NAMED = 3
 const EMPTY_VIEW: CheckpointView = { entries: [], status: null, isBusy: false, pending: null }
 export const failed = (): CheckpointStatus => ({ text: words().failed, tone: 'error' })
 
@@ -34,15 +36,41 @@ export function runnerOf($: EngineInterface): Run {
 // A folder's repository does not move during a session, so rev-parse runs once per cwd.
 const repos = new Map<string, Repo>()
 
+// The chat's own folder. Inside a helper agent's hook `$.session.cwd()` answers the helper's (its separate copy of
+// the project), so the folder is read on the chat's own events only and kept: the list, the count and every
+// snapshot stay with it while a helper works elsewhere.
+const chat = { cwd: null as string | null }
+
+// A read that fails keeps the folder known so far: a snapshot never waits on it.
+export async function noteFolder($: EngineInterface): Promise<void> {
+  chat.cwd = await $.session.cwd().catch(() => chat.cwd)
+}
+
+/** A helper agent's call made in a folder of its own: its files are not the chat's, so it takes no restore point. */
+export async function isHelperAway($: EngineInterface, e: object): Promise<boolean> {
+  if ((e as { agentId?: unknown }).agentId === undefined || chat.cwd === null) return false
+
+  return (await $.session.cwd()) !== chat.cwd
+}
+
+export const homeOf = async ($: EngineInterface): Promise<string> => (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
+
+/** The git that works on this machine, looked for once; null when none does. */
+export async function gitOf($: EngineInterface, cwd: string): Promise<string | null> {
+  tools.git ??= await gitBinary(runnerOf($), cwd)
+
+  return tools.git
+}
+
 // Scoped to this session in this work tree: another worktree's or session's checkpoints are never listed or undone.
 export async function repoOf($: EngineInterface, isProbeOnly = false): Promise<Scoped | null> {
-  const cwd = await $.session.cwd()
+  const cwd = chat.cwd ?? (await $.session.cwd())
   let repo = repos.get(cwd) ?? null
   if (repo === null) {
-    const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
-    tools.git ??= await gitBinary(runnerOf($), cwd)
-    if (tools.git === null) return null
-    repo = await locate(runnerOf($), { cwd, home, bin: tools.git, isProbeOnly })
+    const home = await homeOf($)
+    const bin = await gitOf($, cwd)
+    if (bin === null) return null
+    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly })
     if (repo !== null) repos.set(cwd, repo)
   }
 
@@ -90,11 +118,12 @@ export async function take($: EngineInterface, label: string): Promise<string | 
       return null
     }
     const ref = await refName($)
-    await snapshot(runnerOf($), repo, { ref, label })
+    const { big } = await snapshot(runnerOf($), repo, { ref, label })
     const full = `${repo.scope}${ref}`
     const entries = await prune(runnerOf($), repo)
     const number = turn.number
-    await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: number } }))
+    const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } }
+    await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: number, ...left } }))
     await setView($, { entries })
     await writeHub($, entries)
 

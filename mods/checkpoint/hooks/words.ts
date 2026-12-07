@@ -2,6 +2,7 @@
 // Read through `words()` when drawing or answering: the language is set at session.start.
 
 import { pick } from './lang'
+import type { BigLeft } from '../types'
 
 export type Words = {
   title: string
@@ -48,6 +49,10 @@ export type Words = {
   commitsKept: (count: number) => string
   indexBack: string
   ignoredKept: string
+  // Files the point left out for their size, named: the undo does not touch them.
+  bigLeft: (big: BigLeft) => string
+  // The one line said after old chats' points were dropped at start; `kb` is 0 where the space was not measured.
+  retired: (done: { points: number; chats: number; kb: number; days: number }) => string
   restored: (count: number, target: string) => string
   toggled: (isOn: boolean) => string
   toggleLine: string
@@ -62,6 +67,20 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
+
+const KB_PER_MB = 1024
+const KB_PER_GB = KB_PER_MB * KB_PER_MB
+
+/** `412 MB`, `2.4 GB`; nothing under 1 MB, where the number would say nothing. */
+export function sizeText(kb: number, comma = '.'): string {
+  if (kb < KB_PER_MB) return ''
+
+  return kb < KB_PER_GB ? `${Math.round(kb / KB_PER_MB)} MB` : `${(kb / KB_PER_GB).toFixed(1).replace('.', comma)} GB`
+}
+
+// The first names, then how many more: "a.mp4, b.wav + 3 more".
+const namedOf = (big: BigLeft, more: (count: number) => string): string =>
+  [big.names.join(', '), big.count > big.names.length ? more(big.count - big.names.length) : ''].filter(Boolean).join(' ')
 
 /** `just now`, `3m ago`, `2h ago`, `1d ago`. */
 function agoEn(ms: number): string {
@@ -119,6 +138,8 @@ const EN: Words = {
   commitsKept: count => `${plural(count, 'saved version', 'saved versions')} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: 'Files marked for the next saved version (staged) go back as they were too.',
   ignoredKept: 'Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.',
+  bigLeft: big => `${plural(big.count, 'new file', 'new files')} over ${big.mb} MB ${big.count === 1 ? 'was' : 'were'} not saved at this point, so the undo leaves ${big.count === 1 ? 'it as it is' : 'them as they are'}: ${namedOf(big, count => `+ ${count} more`)}.`,
+  retired: done => [`Dropped ${plural(done.points, 'restore point', 'restore points')} of ${plural(done.chats, 'chat', 'chats')} not used for ${done.days} days`, sizeText(done.kb) === '' ? '' : `${sizeText(done.kb)} of disk space freed`].filter(Boolean).join(' · '),
   restored: (count, target) => `Restored ${plural(count, 'file', 'files')} to before ${target}.`,
   toggled: isOn => `restore points ${isOn ? 'on' : 'off'}`,
   toggleLine: 'Quietly saves a restore point before each turn\'s first file change: on/off',
@@ -164,6 +185,8 @@ const TR: Words = {
   commitsKept: count => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: 'Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.',
   ignoredKept: 'Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.',
+  bigLeft: big => `Bu noktada ${big.mb} MB'tan büyük ${big.count} yeni dosya kaydedilmedi, geri alma onlara dokunmaz: ${namedOf(big, count => `+${count} daha`)}.`,
+  retired: done => [`${done.days} gündür kullanılmayan ${done.chats} sohbetin ${done.points} geri dönüş noktası silindi`, sizeText(done.kb, ',') === '' ? '' : `${sizeText(done.kb, ',')} yer açıldı`].filter(Boolean).join(' · '),
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: isOn => `geri dönüş noktaları ${isOn ? 'açık' : 'kapalı'}`,
   toggleLine: 'Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa',

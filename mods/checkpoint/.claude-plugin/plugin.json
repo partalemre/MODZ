@@ -4,5 +4,19 @@
   "author": {
     "name": "Faik Emre Partal"
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "keepDays": {
+      "type": "number",
+      "title": "Days to keep an unused chat's restore points",
+      "description": "When a session starts, the restore points of chats that have not saved one for this many days are deleted for good (suggested: 14). 0 keeps them all",
+      "default": 0
+    },
+    "maxFileMb": {
+      "type": "number",
+      "title": "Largest new file to save (MB)",
+      "description": "A new file larger than this is left out of restore points and named on the undo card, so a folder of videos does not cost its size again on every turn",
+      "default": 5
+    }
+  }
 }

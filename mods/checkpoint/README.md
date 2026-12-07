@@ -35,15 +35,21 @@ On the desktop app the pane is drawn as pictures; in the terminal it is text.
 
 ## Settings
 
-There are no plugin options. Set `MODZ_THEME=light` or `MODZ_THEME=dark` in the `env` block of `~/.claude/settings.json` to pin the pane's theme.
+| Option | Default | Effect |
+|---|---|---|
+| `keepDays` | `0` | When a session starts, the restore points of chats that have not saved one for this many days are deleted for good, and one dim line says how many and how much disk space came back. `0` keeps them all. The chat you are in keeps its own, however old |
+| `maxFileMb` | `5` | A new file larger than this is left out of restore points; the undo card names the files a point left out |
+
+Set `MODZ_THEME=light` or `MODZ_THEME=dark` in the `env` block of `~/.claude/settings.json` to pin the pane's theme.
 
 ## How it works
 
 - After each prompt, the first `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call waits for one snapshot. Writes in parallel wait for the same snapshot, so none of them lands in it.
 - In a git repo, the work tree goes into a private index and is committed under `refs/checkpoints/<session>/<time>`. Your branch, `HEAD`, staging area and stash are never touched, and checkpoint refs are not pushed.
 - Outside a repo, a shadow repo at `~/.cache/claude-checkpoint/<folder>.git` is used. It never runs on your home folder, `/`, or the Downloads, Desktop and Documents folders themselves (a project inside them is fine). A folder's copy that no session has used for 30 days is deleted when a session starts.
-- `.gitignore` is respected. `node_modules` and files over 5 MB are skipped.
-- The newest 30 checkpoints per project are kept; older refs are deleted and git's normal `gc` collects the objects.
+- `.gitignore` is respected. `node_modules` and new files over 5 MB (`maxFileMb`) are skipped; the undo card names the ones a point left out.
+- The newest 30 checkpoints per chat and folder are kept; older refs are deleted and git's normal `gc` collects the objects. With `keepDays` set, a chat's points all go once it has saved none for that long; the stores under `~/.cache/claude-checkpoint` are then collected (files written in the last hour are left, so a snapshot under way is never harmed), a real repo is left to git's own `gc`.
+- A helper agent that works in its own copy of the project (a worktree) takes no restore point and does not change the list: the page and the count stay with the chat's own folder, and the turn's point is kept for the chat's own first write.
 - Before an undo, a safety checkpoint of the current state is taken, so the undo can itself be undone. Changed and deleted files come back with `git restore`; files created after the checkpoint are removed. Ignored files and files over 5 MB are left alone.
 - If `/usr/bin/git` fails on macOS (the Xcode shim does this until the license is accepted), it falls back to the Command Line Tools git.
 

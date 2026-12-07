@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 
-import { dropStale, list } from './git'
+import { DEFAULT_FILE_MB, dropStale, limits, list } from './git'
+import { retire } from './retire'
 import { HUB_PANE, isOpenFor } from './hub'
 import { glyphOf, sortGlyphs } from './meta'
 import type { MetaMap } from './meta'
@@ -13,7 +14,7 @@ import { hookStage } from './stage-hook'
 import { armTurn, isWrite, turn } from './turn'
 import { setLang } from './lang'
 import { themeFrom } from './tidemark'
-import { META_KEY, enabledAtom, greetHub, metaAtom, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
+import { META_KEY, enabledAtom, gitOf, greetHub, homeOf, isHelperAway, metaAtom, noteFolder, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
 import { ask, confirm } from './undo'
 import { words } from './words'
 import type { CheckpointEntry } from '../types'
@@ -86,8 +87,31 @@ async function onAct($: EngineInterface, value: unknown): Promise<void> {
 
 type On = Parameters<Register>[0]
 
+// The plugin's options (plugin.json `userConfig`). `keepDays` 0 keeps every chat's points: nothing is dropped
+// until the owner sets a number of days.
+export type Settings = { keepDays: number; fileMb: number }
+
+export function settingsOf(options: PluginOptions | undefined): Settings {
+  const days = Number(options?.keepDays)
+  const mb = Number(options?.maxFileMb)
+
+  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb >= 1 ? Math.round(mb) : DEFAULT_FILE_MB }
+}
+
+// Old chats' points go, in the background, and one dim line says how many and how much disk came back.
+async function retireOld($: EngineInterface, days: number): Promise<void> {
+  if (days === 0) return
+  const home = await homeOf($)
+  const bin = await gitOf($, home || (await $.session.cwd()))
+  if (bin === null) return
+  const repo = await repoOf($, true)
+  const at = { bin, home, repoRoot: repo === null || repo.isShadow ? null : repo.root }
+  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id() })
+  if (done.points > 0) $.ui.log(words().retired({ ...done, days }))
+}
+
 // Commands answer with no text: a transcript row would be read by the model on its next request.
-function hookCommands(on: On): void {
+function hookCommands(on: On, settings: Settings): void {
   on('session.start', async ($, e, next) => {
     const language = await $.env.get('MODZ_LANG').catch(() => undefined)
     setLang(language)
@@ -106,8 +130,10 @@ function hookCommands(on: On): void {
       $.ui.log('checkpoint: could not load settings', { to: 'debug' })
     }
     const done = await next(e)
+    await noteFolder($)
     await greetHub($)
-    const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
+    const home = await homeOf($)
+    void retireOld($, settings.keepDays).catch(cause => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: 'debug' }))
     void dropStale(runnerOf($), home).catch(cause => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: 'debug' }))
 
     return done
@@ -120,11 +146,14 @@ function hookCommands(on: On): void {
 
 // Both hooks hand the event on untouched: nothing reaches the prompt or a tool result.
 function hookTurns(on: On): void {
-  on('prompt.submit', async ($, e, next) => (armTurn(e.text), next(e))).catch(($, e, next) => next(e))
+  on('prompt.submit', async ($, e, next) => (armTurn(e.text), await noteFolder($), next(e))).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     const glyph = glyphOf(String(e.tool))
     if (glyph !== undefined) turn.tools.add(glyph)
+    // A helper in its own copy of the project: the turn's point stays for the chat's own first write.
+    if (await isHelperAway($, e)) return next(e)
+    if (e.agentId === undefined) await noteFolder($)
     if (!isWrite(e)) return next(e)
     if (turn.isArmed && (await read($, enabledAtom))) {
       turn.isArmed = false
@@ -138,6 +167,7 @@ function hookTurns(on: On): void {
   // The turn's files and tools join its checkpoint once it ends.
   on('turn.complete', async ($, e, next) => {
     const ref = turn.ref
+    if (e.agentId === undefined) await noteFolder($)
     if (e.agentId === undefined && ref !== null) {
       const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) }
       await saveMeta($, meta => ({ ...meta, [ref]: { ...meta[ref], ...done } })).catch(() => $.ui.log('checkpoint: could not keep turn notes', { to: 'debug' }))
@@ -147,10 +177,12 @@ function hookTurns(on: On): void {
   })
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const settings = settingsOf(options)
+  limits.fileMb = settings.fileMb
   // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
   learnAddedFolders(on)
-  hookCommands(on)
+  hookCommands(on, settings)
   hookTurns(on)
   hookStage(on)
 

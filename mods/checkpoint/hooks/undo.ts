@@ -21,11 +21,12 @@ async function planned($: EngineInterface, repo: Scoped, entry: CheckpointEntry)
   const isIndexMoved = taken.index !== null && taken.index !== changes.index
   if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved) return { changes, index: taken.index, pending: null }
   const stats = await numstat(run, repo, { tree: changes.tree, commit: entry.commit })
-  const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null
+  const own = (await read($, metaAtom))[entry.ref]
+  const turnOf = own?.turn ?? null
   const commits = await madeSince(run, repo, taken.head ?? null)
 
   const pending = pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved })
-  return { changes, index: taken.index, pending: { ...pending, root: repo.root } }
+  return { changes, index: taken.index, pending: { ...pending, root: repo.root, ...(own?.big === undefined ? {} : { big: own.big }) } }
 }
 
 // The same files, lines and staging area as the card the person said yes to.
@@ -60,7 +61,7 @@ async function restore($: EngineInterface, shown: PendingUndo): Promise<Partial<
   const run = runnerOf($)
   const safety = await refName($)
   const label = `${words().safetyPrefix}${clip(entry.label)}`
-  const commit = await snapshot(run, repo, { ref: safety, label })
+  const { commit } = await snapshot(run, repo, { ref: safety, label })
   const safetyRef = `${repo.scope}${safety}`
   try {
     await apply(run, repo, { commit: entry.commit, plan: changes, index })

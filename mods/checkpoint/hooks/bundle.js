@@ -34,7 +34,8 @@ const KEEP = 30;
 const HEAD_TRAILER = "Checkpoint-Head";
 const INDEX_TRAILER = "Checkpoint-Index";
 const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/", ".nuxt/", "dist/", "build/", "target/", ".gradle/", ".dart_tool/", "Pods/", ".cache/", ".DS_Store"];
-const BIG_FILE = "+5M";
+const DEFAULT_FILE_MB = 5;
+const limits = { fileMb: DEFAULT_FILE_MB };
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
 const RADIX = 36;
@@ -105,7 +106,7 @@ async function bigFiles(run, repo, env) {
   const untracked = listed.stdout.split("\x00").filter((path) => path !== "");
   const big = [];
   for (const part of chunks(untracked)) {
-    const out = await run(["find", ...part.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", BIG_FILE, "-print"], { cwd: repo.root });
+    const out = await run(["find", ...part.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", `+${limits.fileMb}M`, "-print"], { cwd: repo.root });
     big.push(...out.stdout.split(`
 `).filter((line) => line !== "").map((line) => line.replace(/^\.\//, "")));
   }
@@ -124,7 +125,7 @@ async function writeTree(run, repo) {
       await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
     }
     const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
-    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null };
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null, big };
   } finally {
     await run(["rm", "-f", index], { cwd: repo.root });
   }
@@ -141,9 +142,10 @@ async function commitOf(run, repo, spec) {
   return commitTree([spec.tree, ...parents, "-m", spec.label, ...message]);
 }
 async function snapshot(run, repo, opts) {
-  const commit = await commitOf(run, repo, { label: opts.label, ...await writeTree(run, repo) });
+  const written = await writeTree(run, repo);
+  const commit = await commitOf(run, repo, { label: opts.label, ...written });
   await git(run, repo, ["update-ref", `${repo.scope}${opts.ref}`, commit]);
-  return commit;
+  return { commit, big: written.big };
 }
 async function takenWith(run, repo, commit) {
   const body = await run(argvOf(repo, ["log", "-1", "--format=%B", commit]), { cwd: repo.root });
@@ -219,6 +221,83 @@ async function apply(run, repo, opts) {
     await git(run, repo, ["read-tree", opts.index]);
 }
 
+const DAY_MS$1 = 86400000;
+const GC_TIMEOUT_MS = 600000;
+const GC_GRACE = "1.hour.ago";
+const FORMAT = "%(refname)%09%(committerdate:unix)";
+const LIST_STORES = `for d in "$1"/*.git; do [ -d "$d" ] || continue; echo "#$d"; "$2" --git-dir="$d" for-each-ref --format='${FORMAT}' refs/checkpoints; done`;
+const chatOf = (ref) => ref.slice(0, ref.lastIndexOf("/") + 1);
+function staleRefs(rows, opts) {
+  const newest = new Map;
+  for (const row of rows)
+    newest.set(chatOf(row.ref), Math.max(newest.get(chatOf(row.ref)) ?? 0, row.at));
+  const own = `/${slug(opts.session)}/`;
+  const isStale = (chat) => !chat.endsWith(own) && (newest.get(chat) ?? 0) < opts.cut;
+  return { refs: rows.filter((row) => isStale(chatOf(row.ref))).map((row) => row.ref), chats: [...newest.keys()].filter(isStale).length };
+}
+function rowOf(line) {
+  const [ref = "", unix = ""] = line.split("\t");
+  return ref.startsWith("refs/checkpoints/") && Number(unix) > 0 ? { ref, at: Number(unix) * 1000 } : null;
+}
+const rowsOf = (out) => out.split(`
+`).flatMap((line) => rowOf(line) ?? []);
+async function storeRows(run, at) {
+  const stores = new Map;
+  const out = await run(["sh", "-c", LIST_STORES, "sh", `${at.home}/.cache/claude-checkpoint`, at.bin], { cwd: at.home });
+  if (out.isStdoutTruncated)
+    return stores;
+  let rows = [];
+  for (const line of out.stdout.split(`
+`)) {
+    if (line.startsWith("#"))
+      stores.set(line.slice(1), rows = []);
+    else
+      rows.push(...rowsOf(line));
+  }
+  return stores;
+}
+async function sizeKb(run, dir) {
+  const out = await run(["du", "-sk", dir], { cwd: dir });
+  return out.exitCode === 0 ? Number(out.stdout.split("\t")[0]) || 0 : 0;
+}
+async function drop(run, argv, at) {
+  const out = await run([...argv, "update-ref", "--stdin"], { cwd: at.cwd, stdin: at.refs.map((ref) => `delete ${ref}
+`).join("") });
+  return out.exitCode === 0;
+}
+async function retireStore(run, store, cut) {
+  const none = { points: 0, chats: 0, kb: 0 };
+  const stale = staleRefs(store.rows, cut);
+  if (stale.refs.length === 0)
+    return none;
+  const argv = [store.bin, `--git-dir=${store.dir}`];
+  const before = await sizeKb(run, store.dir);
+  if (!await drop(run, argv, { cwd: store.dir, refs: stale.refs }))
+    return none;
+  const collected = await run([...argv, "gc", `--prune=${GC_GRACE}`, "--quiet"], { cwd: store.dir, timeoutMs: GC_TIMEOUT_MS }).catch(() => null);
+  const after = collected?.exitCode === 0 ? await sizeKb(run, store.dir) : before;
+  return { points: stale.refs.length, chats: stale.chats, kb: Math.max(0, before - after) };
+}
+async function retire(run, at, opts) {
+  const total = { points: 0, chats: 0, kb: 0 };
+  if (!(opts.days > 0))
+    return total;
+  const cut = { cut: opts.now - opts.days * DAY_MS$1, session: opts.session };
+  if (at.repoRoot !== null) {
+    const listed = await run([at.bin, "for-each-ref", `--format=${FORMAT}`, "refs/checkpoints"], { cwd: at.repoRoot });
+    const stale = listed.exitCode === 0 && !listed.isStdoutTruncated ? staleRefs(rowsOf(listed.stdout), cut) : { refs: [], chats: 0 };
+    if (stale.refs.length > 0 && await drop(run, [at.bin], { cwd: at.repoRoot, refs: stale.refs }))
+      Object.assign(total, { points: stale.refs.length, chats: stale.chats });
+  }
+  if (at.home === "")
+    return total;
+  for (const [dir, rows] of await storeRows(run, at)) {
+    const done = await retireStore(run, { bin: at.bin, dir, rows }, cut);
+    Object.assign(total, { points: total.points + done.points, chats: total.chats + done.chats, kb: total.kb + done.kb });
+  }
+  return total;
+}
+
 let current$1 = "en";
 const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
 function setLang$1(value) {
@@ -234,6 +313,14 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const KB_PER_MB = 1024;
+const KB_PER_GB = KB_PER_MB * KB_PER_MB;
+function sizeText$1(kb, comma = ".") {
+  if (kb < KB_PER_MB)
+    return "";
+  return kb < KB_PER_GB ? `${Math.round(kb / KB_PER_MB)} MB` : `${(kb / KB_PER_GB).toFixed(1).replace(".", comma)} GB`;
+}
+const namedOf = (big, more) => [big.names.join(", "), big.count > big.names.length ? more(big.count - big.names.length) : ""].filter(Boolean).join(" ");
 function agoEn(ms) {
   if (ms < MINUTE)
     return "just now";
@@ -290,6 +377,8 @@ const EN = {
   commitsKept: (count) => `${plural(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
   ignoredKept: "Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.",
+  bigLeft: (big) => `${plural(big.count, "new file", "new files")} over ${big.mb} MB ${big.count === 1 ? "was" : "were"} not saved at this point, so the undo leaves ${big.count === 1 ? "it as it is" : "them as they are"}: ${namedOf(big, (count) => `+ ${count} more`)}.`,
+  retired: (done) => [`Dropped ${plural(done.points, "restore point", "restore points")} of ${plural(done.chats, "chat", "chats")} not used for ${done.days} days`, sizeText$1(done.kb) === "" ? "" : `${sizeText$1(done.kb)} of disk space freed`].filter(Boolean).join(" · "),
   restored: (count, target) => `Restored ${plural(count, "file", "files")} to before ${target}.`,
   toggled: (isOn) => `restore points ${isOn ? "on" : "off"}`,
   toggleLine: "Quietly saves a restore point before each turn's first file change: on/off",
@@ -334,6 +423,8 @@ const TR = {
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
   ignoredKept: "Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.",
+  bigLeft: (big) => `Bu noktada ${big.mb} MB'tan büyük ${big.count} yeni dosya kaydedilmedi, geri alma onlara dokunmaz: ${namedOf(big, (count) => `+${count} daha`)}.`,
+  retired: (done) => [`${done.days} gündür kullanılmayan ${done.chats} sohbetin ${done.points} geri dönüş noktası silindi`, sizeText$1(done.kb, ",") === "" ? "" : `${sizeText$1(done.kb, ",")} yer açıldı`].filter(Boolean).join(" · "),
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: (isOn) => `geri dönüş noktaları ${isOn ? "açık" : "kapalı"}`,
   toggleLine: "Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa",
@@ -1622,7 +1713,7 @@ const changedText = (pending) => words().changed(pending.restore + pending.remov
 const confirmOf = () => words().confirm;
 function notesOf(pending) {
   const said = words();
-  return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
+  return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ""].filter((note) => note !== "");
 }
 const emptyText = () => `${words().emptyLead} · ${words().emptyRest}`;
 function targetOf(turn, label, max = LABEL_MAX) {
@@ -2015,6 +2106,7 @@ function isWrite(e) {
 
 const META_KEY = "checkpoint.meta";
 const GIT_TIMEOUT_MS = 60000;
+const BIG_NAMED = 3;
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 const failed = () => ({ text: words().failed, tone: "error" });
 const viewAtom = atom({ plugin: "checkpoint", key: "view" }, EMPTY_VIEW);
@@ -2027,15 +2119,29 @@ function runnerOf($) {
   return (argv, init) => $.process.run(argv, { timeoutMs: GIT_TIMEOUT_MS, ...init });
 }
 const repos = new Map;
+const chat = { cwd: null };
+async function noteFolder($) {
+  chat.cwd = await $.session.cwd().catch(() => chat.cwd);
+}
+async function isHelperAway($, e) {
+  if (e.agentId === undefined || chat.cwd === null)
+    return false;
+  return await $.session.cwd() !== chat.cwd;
+}
+const homeOf = async ($) => await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
+async function gitOf($, cwd) {
+  tools.git ??= await gitBinary(runnerOf($), cwd);
+  return tools.git;
+}
 async function repoOf($, isProbeOnly = false) {
-  const cwd = await $.session.cwd();
+  const cwd = chat.cwd ?? await $.session.cwd();
   let repo = repos.get(cwd) ?? null;
   if (repo === null) {
-    const home = await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
-    tools.git ??= await gitBinary(runnerOf($), cwd);
-    if (tools.git === null)
+    const home = await homeOf($);
+    const bin = await gitOf($, cwd);
+    if (bin === null)
       return null;
-    repo = await locate(runnerOf($), { cwd, home, bin: tools.git, isProbeOnly });
+    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly });
     if (repo !== null)
       repos.set(cwd, repo);
   }
@@ -2074,11 +2180,12 @@ async function take($, label) {
       return null;
     }
     const ref = await refName($);
-    await snapshot(runnerOf($), repo, { ref, label });
+    const { big } = await snapshot(runnerOf($), repo, { ref, label });
     const full = `${repo.scope}${ref}`;
     const entries = await prune(runnerOf($), repo);
     const number = turn.number;
-    await saveMeta($, (meta) => ({ ...keepListed(meta, entries), [full]: { turn: number } }));
+    const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } };
+    await saveMeta($, (meta) => ({ ...keepListed(meta, entries), [full]: { turn: number, ...left } }));
     await setView($, { entries });
     await writeHub($, entries);
     return full;
@@ -2096,10 +2203,11 @@ async function planned($, repo, entry) {
   if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved)
     return { changes, index: taken.index, pending: null };
   const stats = await numstat(run, repo, { tree: changes.tree, commit: entry.commit });
-  const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null;
+  const own = (await read($, metaAtom))[entry.ref];
+  const turnOf = own?.turn ?? null;
   const commits = await madeSince(run, repo, taken.head ?? null);
   const pending = pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved });
-  return { changes, index: taken.index, pending: { ...pending, root: repo.root } };
+  return { changes, index: taken.index, pending: { ...pending, root: repo.root, ...own?.big === undefined ? {} : { big: own.big } } };
 }
 const isSamePlan = (a, b) => JSON.stringify([a.restore, a.remove, a.added, a.removed, a.isIndexMoved, a.files]) === JSON.stringify([b.restore, b.remove, b.added, b.removed, b.isIndexMoved, b.files]);
 async function ask($, entry) {
@@ -2134,7 +2242,7 @@ async function restore($, shown) {
   const run = runnerOf($);
   const safety = await refName($);
   const label = `${words().safetyPrefix}${clip(entry.label)}`;
-  const commit = await snapshot(run, repo, { ref: safety, label });
+  const { commit } = await snapshot(run, repo, { ref: safety, label });
   const safetyRef = `${repo.scope}${safety}`;
   try {
     await apply(run, repo, { commit: entry.commit, plan: changes, index });
@@ -2474,7 +2582,25 @@ async function onAct($, value) {
   if (entry !== undefined)
     await ask($, entry);
 }
-function hookCommands(on) {
+function settingsOf(options) {
+  const days = Number(options?.keepDays);
+  const mb = Number(options?.maxFileMb);
+  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb >= 1 ? Math.round(mb) : DEFAULT_FILE_MB };
+}
+async function retireOld($, days) {
+  if (days === 0)
+    return;
+  const home = await homeOf($);
+  const bin = await gitOf($, home || await $.session.cwd());
+  if (bin === null)
+    return;
+  const repo = await repoOf($, true);
+  const at = { bin, home, repoRoot: repo === null || repo.isShadow ? null : repo.root };
+  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id() });
+  if (done.points > 0)
+    $.ui.log(words().retired({ ...done, days }));
+}
+function hookCommands(on, settings) {
   on("session.start", async ($, e, next) => {
     const language = await $.env.get("MODZ_LANG").catch(() => {
       return;
@@ -2497,8 +2623,10 @@ function hookCommands(on) {
       $.ui.log("checkpoint: could not load settings", { to: "debug" });
     }
     const done = await next(e);
+    await noteFolder($);
     await greetHub($);
-    const home = await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
+    const home = await homeOf($);
+    retireOld($, settings.keepDays).catch((cause) => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: "debug" }));
     dropStale(runnerOf($), home).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
     return done;
   });
@@ -2506,11 +2634,15 @@ function hookCommands(on) {
   on("command.run", { command: PANE }, async ($) => (await askForPage($), {}));
 }
 function hookTurns(on) {
-  on("prompt.submit", async ($, e, next) => (armTurn(e.text), next(e))).catch(($, e, next) => next(e));
+  on("prompt.submit", async ($, e, next) => (armTurn(e.text), await noteFolder($), next(e))).catch(($, e, next) => next(e));
   on("tool.call", async ($, e, next) => {
     const glyph = glyphOf$1(String(e.tool));
     if (glyph !== undefined)
       turn.tools.add(glyph);
+    if (await isHelperAway($, e))
+      return next(e);
+    if (e.agentId === undefined)
+      await noteFolder($);
     if (!isWrite(e))
       return next(e);
     if (turn.isArmed && await read($, enabledAtom)) {
@@ -2523,6 +2655,8 @@ function hookTurns(on) {
   }).catch(($, e, next) => next(e));
   on("turn.complete", async ($, e, next) => {
     const ref = turn.ref;
+    if (e.agentId === undefined)
+      await noteFolder($);
     if (e.agentId === undefined && ref !== null) {
       const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) };
       await saveMeta($, (meta) => ({ ...meta, [ref]: { ...meta[ref], ...done } })).catch(() => $.ui.log("checkpoint: could not keep turn notes", { to: "debug" }));
@@ -2530,9 +2664,11 @@ function hookTurns(on) {
     return next(e);
   });
 }
-const register = (on) => {
+const register = (on, options) => {
+  const settings = settingsOf(options);
+  limits.fileMb = settings.fileMb;
   learnAddedFolders(on);
-  hookCommands(on);
+  hookCommands(on, settings);
   hookTurns(on);
   hookStage(on);
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
@@ -2572,4 +2708,4 @@ const register = (on) => {
   });
 };
 
-export { register };
+export { register, settingsOf };

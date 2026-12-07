@@ -6871,15 +6871,24 @@ function nameLine(ui, a, ctx, stuck) {
     columnGap: 1,
     flexShrink: 1,
     minWidth: 0
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    minWidth: 0
   }, h(Text, {
     bold: true,
     hover: { underline: true }
   }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
-  }, `· ${jobWord(a)} ·`), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+  }, `· ${jobWord(a)}`)), h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     ...statusProps(a, stuck)
-  }, statusWord(a, stuck))), h(Box, {
+  }, statusWord(a, stuck)))), h(Box, {
     flexShrink: 0
   }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
 }
@@ -7042,17 +7051,28 @@ async function speakHubLang($) {
   })) ?? "en");
 }
 async function agentsPage($, ui, site, act) {
-  await speakHubLang($);
+  const [, list, flow, panel, limit, types, crab, chats, gone, now] = await Promise.all([
+    speakHubLang($),
+    $.state.get(AGENTS),
+    $.state.get(FLOW),
+    $.state.get(PANEL),
+    $.state.get(LIMIT),
+    $.state.get(TYPES),
+    $.state.get(CRAB$1),
+    $.state.get(CHATS),
+    $.state.get(GONE),
+    $.clock.now()
+  ]);
   const kept = {
-    list: (await $.state.get(AGENTS)).value ?? [],
-    flow: (await $.state.get(FLOW)).value ?? null,
-    now: await $.clock.now(),
-    panel: (await $.state.get(PANEL)).value ?? {},
-    limit: (await $.state.get(LIMIT)).value ?? null,
-    types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
-    crab: (await $.state.get(CRAB$1)).value ?? restingCrab(0),
-    chats: (await $.state.get(CHATS)).value ?? [],
-    gone: (await $.state.get(GONE)).value ?? undefined
+    list: list.value ?? [],
+    flow: flow.value ?? null,
+    now,
+    panel: panel.value ?? {},
+    limit: limit.value ?? null,
+    types: types.value ?? BUILTIN_TYPES,
+    crab: crab.value ?? restingCrab(0),
+    chats: chats.value ?? [],
+    gone: gone.value ?? undefined
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
   return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });
@@ -7887,6 +7907,17 @@ const TONE_ROLE = {
   red: "danger"
 };
 const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const ROLE_INK = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged",
+  note: "permission",
+  neutral: undefined
+};
 const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
 const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
 const DIM_MIX = 0.55;
@@ -8233,11 +8264,15 @@ function nowLine$1(hero, w) {
   const width = w - x - PAD$6;
   const rows = titleRows(hero, width);
   const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE$2}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(row)}</text>`).join("");
+  if (hero.sub.length === 0)
+    return { svg: head, lines: rows.length };
   const lastY = TITLE_Y + (rows.length - 1) * LINE$2;
   const used = measure$3(rows.at(-1) ?? "", TITLE$2, true) + 8;
-  const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return { svg: head + sub, lines: rows.length };
+  const subW = hero.sub.reduce((sum, p) => sum + measure$3(p.text, SUB, p.isBold), 0);
+  if (subW <= width - used && width - used >= MIN_SUB)
+    return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length };
+  const sub = `<text x="${x}" y="${lastY + LINE$2}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`;
+  return { svg: head + sub, lines: rows.length + 1 };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
@@ -9179,7 +9214,7 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
-function syncNote(ui, t, color) {
+function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
     return null;
@@ -9187,7 +9222,6 @@ function syncNote(ui, t, color) {
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
   return h(ui.Text, {
     key: "ft-sync",
-    color,
     wrap: "wrap"
   }, parts.filter(Boolean).join(" · "));
 }
@@ -9209,6 +9243,7 @@ function legendOf(s, git) {
     ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
   ];
 }
+const isSaidAbove = (s) => !s.turn.isRunning && s.latest?.kind === "git commit" && s.latest.state === "done" && s.turn.sha !== "" && s.latest.detail === s.turn.sha;
 const motion$2 = paneMotion();
 function cardsOf(s, w) {
   const { t, look } = s;
@@ -9239,7 +9274,7 @@ function drawDesktop(ui, frame, act) {
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
   if (t.showSize)
     act.sizes(unsized(t, win.rows));
-  const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => pal.roles[roleOfTone(tone)].fg }) : null;
+  const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => ROLE_INK[roleOfTone(tone)] }) : null;
   const svg = (key, card) => h(Svg, {
     key,
     ...motion$2.pic(key, card.drawn, { shows: card.shows })
@@ -9251,7 +9286,7 @@ function drawDesktop(ui, frame, act) {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -9469,22 +9504,33 @@ const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaud
 const shown = { at: -1, isLoaded: false };
 async function filesPage($, ui, site, act) {
   setLang$2(lang$1());
-  const t = { ...emptyTree(""), ...(await $.state.get(TREE)).value };
+  const [tree, theme, activity, turn, reads, look, feel, staged, now] = await Promise.all([
+    $.state.get(TREE),
+    $.state.get(THEME$1),
+    $.state.get(ACTIVITY),
+    $.state.get(TURN$1),
+    $.state.get(READS),
+    $.state.get(LOOK),
+    $.state.get(FEEL),
+    $.state.get(STAGE$2),
+    $.clock.now()
+  ]);
+  const t = { ...emptyTree(""), ...tree.value };
   const parts = {
-    theme: (await $.state.get(THEME$1)).value,
-    activities: (await $.state.get(ACTIVITY)).value ?? [],
-    turn: { ...NO_TURN$1, ...(await $.state.get(TURN$1)).value },
-    readTotal: (await $.state.get(READS)).value,
-    look: (await $.state.get(LOOK)).value,
-    feel: { ...FEEL_DEFAULT, ...(await $.state.get(FEEL)).value }
+    theme: theme.value,
+    activities: activity.value ?? [],
+    turn: { ...NO_TURN$1, ...turn.value },
+    readTotal: reads.value,
+    look: look.value,
+    feel: { ...FEEL_DEFAULT, ...feel.value }
   };
-  const staged = (await $.state.get(STAGE$2)).value;
-  const at = typeof staged?.at === "number" ? staged.at : -1;
+  const stagedAt = staged.value?.at;
+  const at = typeof stagedAt === "number" ? stagedAt : -1;
   const isLoaded = t.nodes.length > 0;
   if (at !== shown.at || isLoaded !== shown.isLoaded)
     motion$2.reset();
   Object.assign(shown, { at, isLoaded });
-  const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
+  const s = sceneFrom({ ...parts, t, now });
   const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
@@ -10184,7 +10230,8 @@ function metaOf$2(view) {
   const right = view.note !== "" ? view.note : eta === null ? "" : words$2().left(formatDuration(eta));
   const { steps } = view.plan;
   const done = steps.filter((step) => step.status === "completed").length;
-  const count = done > 0 && done < steps.length ? words$2().drawnCount(done, steps.length) : "";
+  const isSeveral = steps.filter((step) => step.status === "in_progress").length > 1;
+  const count = isSeveral && done > 0 ? words$2().drawnCount(done, steps.length) : "";
   return [words$2().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
 function tickedRuns(steps, tracks) {
@@ -10638,12 +10685,16 @@ const PLAN_TRACKS = { plugin: "plan-steps", key: "tracks" };
 const PLAN_HUB = { plugin: "plan-steps", key: "hub" };
 const SAVVY_AGENTS$1 = { plugin: "savvy-progress", key: "agents" };
 async function planPage($, ui, site) {
-  const tasks = (await $.state.get(PLAN_TASKS)).value ?? [];
-  const doc = (await $.state.get(PLAN_DOC)).value ?? null;
-  const tracks = (await $.state.get(PLAN_TRACKS)).value ?? {};
-  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS$1)).value);
-  const now = await $.clock.now();
-  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: "auto", touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside };
+  const [tasks, doc, tracks, agents, card, now] = await Promise.all([
+    $.state.get(PLAN_TASKS),
+    $.state.get(PLAN_DOC),
+    $.state.get(PLAN_TRACKS),
+    $.state.get(SAVVY_AGENTS$1),
+    $.state.get(PLAN_HUB),
+    $.clock.now()
+  ]);
+  const plan = resolvePlan(tasks.value ?? [], doc.value ?? null);
+  const view = { plan, tracks: tracks.value ?? {}, now, theme: "auto", touchedAt: touchedOf(card.value, now), outside: outsideOfAgents(agents.value) };
   return planPane(ui, view, site);
 }
 
@@ -13185,11 +13236,10 @@ const ACT = { plugin: "modz", key: "act" };
 const HOME_ROWS = 2;
 const DEFAULT_ROWS = 24;
 async function pageTree($, e, o) {
-  await $.state.get(BEAT);
   const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS;
   const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface };
   const act = (action, arg) => void $.state.set(ACT, { page: o.page, action, ...arg === undefined ? {} : { arg }, at: Date.now() }).catch((cause) => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: "debug" }));
-  const page = await pageOf($, { page: o.page, ui: o.ui, site, act });
+  const [, page] = await Promise.all([$.state.get(BEAT), pageOf($, { page: o.page, ui: o.ui, site, act })]);
   const { Box } = o.ui;
   return h(Box, {
     flexDirection: "column",

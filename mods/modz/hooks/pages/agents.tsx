@@ -30,19 +30,23 @@ async function speakHubLang($: EngineInterface): Promise<void> {
 }
 
 export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
-  await speakHubLang($)
+  // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
+  const [, list, flow, panel, limit, types, crab, chats, gone, now] = await Promise.all([
+    speakHubLang($), $.state.get(AGENTS), $.state.get(FLOW), $.state.get(PANEL), $.state.get(LIMIT), $.state.get(TYPES),
+    $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(),
+  ])
   const kept: Kept = {
-    list: ((await $.state.get(AGENTS)).value ?? []) as Kept['list'],
-    flow: ((await $.state.get(FLOW)).value ?? null) as Kept['flow'],
+    list: (list.value ?? []) as Kept['list'],
+    flow: (flow.value ?? null) as Kept['flow'],
     // The hub's own clock: savvy-progress moves its `now` only while agents run.
-    now: await $.clock.now(),
-    panel: ((await $.state.get(PANEL)).value ?? {}) as Kept['panel'],
-    limit: ((await $.state.get(LIMIT)).value ?? null) as Kept['limit'],
-    types: ((await $.state.get(TYPES)).value ?? BUILTIN_TYPES) as Kept['types'],
-    crab: ((await $.state.get(CRAB)).value ?? restingCrab(0)) as Kept['crab'],
-    chats: ((await $.state.get(CHATS)).value ?? []) as Kept['chats'],
+    now,
+    panel: (panel.value ?? {}) as Kept['panel'],
+    limit: (limit.value ?? null) as Kept['limit'],
+    types: (types.value ?? BUILTIN_TYPES) as Kept['types'],
+    crab: (crab.value ?? restingCrab(0)) as Kept['crab'],
+    chats: (chats.value ?? []) as Kept['chats'],
     // Helpers dropped from a long list: still in the chat's total, as on savvy-progress' own page.
-    gone: ((await $.state.get(GONE)).value ?? undefined) as Kept['gone'],
+    gone: (gone.value ?? undefined) as Kept['gone'],
   }
   const isDesktop = site.surface === 'desktop' && 'Svg' in ui
 

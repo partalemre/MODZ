@@ -93,8 +93,8 @@ const TYPE_CSS = [
 ].join('')
 
 // Breathing marks a live thing; DESIGN.md §5 allows one loop per surface, and it settles when work stops.
-const MOTION_CSS = '.breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}'
-const REDUCED = '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}'
+export const MOTION_CSS = '.breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}'
+export const REDUCED = '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}'
 
 export function styleOf(): string {
   const dark = varsOf(DARK)
@@ -107,7 +107,7 @@ export type SvgDoc = { width: number; height: number; theme: Theme; body: string
 
 // An interactive Svg is drawn in a frame of its own; a frame whose colour scheme differs from the page's is painted
 // on an opaque sheet, so the drawing says its scheme (a style in an inline svg reaches the frame's root too).
-const SCHEME: Record<Theme, string> = { light: 'light', dark: 'dark', auto: 'light dark' }
+export const SCHEME: Record<Theme, string> = { light: 'light', dark: 'dark', auto: 'light dark' }
 
 export function svgDoc(doc: SvgDoc): string {
   const width = Math.round(doc.width)

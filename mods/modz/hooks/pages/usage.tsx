@@ -42,52 +42,63 @@ type Range = Parameters<typeof pastViewOf>[1]['range']
 const NO_TURN: NonNullable<View['turn']> = { requests: 0, input: 0, output: 0, cacheRead: 0 }
 const WEEK: Range = 7
 
-// Pace (hud-pro's own section), then what the other meter mods published; a value that is not a section is left out.
-async function sectionsOf($: EngineInterface, o: { usage: View['usage']; history: View['history']; nowMs: number }): Promise<View['sections']['sections']> {
-  const published: unknown[] = [(await $.state.get(BUDGET)).value, (await $.state.get(CACHE)).value, (await $.state.get(EFFORT)).value]
-  const pace = paceOf({ usage: o.usage, history: o.history, nowMs: o.nowMs })
-  const shares = ((await $.state.get(SHARES)).value ?? []) as Parameters<typeof paceSection>[0]['shares']
-  const own = o.usage === null ? [] : [paceSection({ pace, shares, nowMs: o.nowMs })]
+// What the page reads, all at once: under a busy hooks worker each await waits its turn, and this page redraws on the
+// hub's beat. Every key is still read on every draw, so the same writes redraw it.
+async function kept($: EngineInterface) {
+  const [, nowMs, usage, history, turn, breakdown, turns, lastCompact, compacting, live, past, range, shares, focus, budget, cache, effort] = await Promise.all([
+    $.state.get(BEAT), $.clock.now(), $.state.get(USAGE), $.state.get(HISTORY), $.state.get(TURN), $.state.get(BREAKDOWN), $.state.get(CONTEXT_TURNS),
+    $.state.get(LAST_COMPACT), $.state.get(COMPACTING), $.state.get(LIVE), $.state.get(PAST), $.state.get(RANGE), $.state.get(SHARES), $.state.get(FOCUS),
+    $.state.get(BUDGET), $.state.get(CACHE), $.state.get(EFFORT),
+  ])
 
-  return [...own, ...published.filter(isSection)]
+  return {
+    nowMs,
+    usage: (usage.value ?? null) as View['usage'],
+    history: (history.value ?? []) as View['history'],
+    turn: (turn.value ?? NO_TURN) as NonNullable<View['turn']>,
+    breakdown: (breakdown.value ?? null) as Breakdown,
+    turns: (turns.value ?? []) as Card['turns'],
+    lastCompact: (lastCompact.value ?? null) as Card['lastCompact'],
+    isCompacting: compacting.value === true,
+    isLive: live.value === true,
+    past: (past.value ?? null) as Parameters<typeof pastViewOf>[0],
+    range: (range.value ?? WEEK) as Range,
+    shares: (shares.value ?? []) as Parameters<typeof paceSection>[0]['shares'],
+    focus: (focus.value ?? null) as string | null,
+    published: [budget.value, cache.value, effort.value] as unknown[],
+  }
 }
 
-async function cardOf($: EngineInterface, act: PageAct): Promise<{ card: Card; compactAt: number | null }> {
-  const breakdown = ((await $.state.get(BREAKDOWN)).value ?? null) as Breakdown
-  const card: Card = {
-    view: breakdown?.view ?? null,
-    turns: ((await $.state.get(CONTEXT_TURNS)).value ?? []) as Card['turns'],
-    lastCompact: ((await $.state.get(LAST_COMPACT)).value ?? null) as Card['lastCompact'],
-    isCompacting: (await $.state.get(COMPACTING)).value === true,
-    compact: () => act('compact'),
-  }
+type Kept = Awaited<ReturnType<typeof kept>>
 
-  return { card, compactAt: breakdown?.compactAt ?? null }
+// Pace (hud-pro's own section), then what the other meter mods published; a value that is not a section is left out.
+function sectionsOf(k: Kept): View['sections']['sections'] {
+  const pace = paceOf({ usage: k.usage, history: k.history, nowMs: k.nowMs })
+  const own = k.usage === null ? [] : [paceSection({ pace, shares: k.shares, nowMs: k.nowMs })]
+
+  return [...own, ...k.published.filter(isSection)]
 }
 
 export async function usagePage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // hud-pro's words read its own language value, which only its own session.start sets: the hub's is the same setting.
   setLang(lang())
-  await $.state.get(BEAT)
-  const nowMs = await $.clock.now()
-  const usage = ((await $.state.get(USAGE)).value ?? null) as View['usage']
-  const history = ((await $.state.get(HISTORY)).value ?? []) as View['history']
-  const turn = ((await $.state.get(TURN)).value ?? NO_TURN) as NonNullable<View['turn']>
-  const { card, compactAt } = await cardOf($, act)
+  const k = await kept($)
+  const card: Card = { view: k.breakdown?.view ?? null, turns: k.turns, lastCompact: k.lastCompact, isCompacting: k.isCompacting, compact: () => act('compact') }
   const choose = (range: Range) => act('range', String(range))
   const view: View = {
-    usage,
-    history,
-    turn: turn.requests > 0 ? turn : ((await $.state.get(LAST_TURN)).value ?? null) as View['turn'],
+    usage: k.usage,
+    history: k.history,
+    // The last turn is read only while this one has none, so its write redraws the page only then.
+    turn: k.turn.requests > 0 ? k.turn : ((await $.state.get(LAST_TURN)).value ?? null) as View['turn'],
     columns: site.columns,
-    nowMs,
+    nowMs: k.nowMs,
     card,
-    isLive: (await $.state.get(LIVE)).value === true,
-    forecasts: forecastsFrom({ history, turns: card.turns, usage, compactAt }),
-    past: pastViewOf(((await $.state.get(PAST)).value ?? null) as Parameters<typeof pastViewOf>[0], { range: ((await $.state.get(RANGE)).value ?? WEEK) as Range, choose }),
+    isLive: k.isLive,
+    forecasts: forecastsFrom({ history: k.history, turns: card.turns, usage: k.usage, compactAt: k.breakdown?.compactAt ?? null }),
+    past: pastViewOf(k.past, { range: k.range, choose }),
     // A section's button is handed on as hud-pro's pane hands it on, so the mod that owns the section hears it.
-    sections: { sections: await sectionsOf($, { usage, history, nowMs }), press: (section, action) => act('press', JSON.stringify([section, action])) },
-    focus: ((await $.state.get(FOCUS)).value ?? null) as string | null,
+    sections: { sections: sectionsOf(k), press: (section, action) => act('press', JSON.stringify([section, action])) },
+    focus: k.focus,
     ...(site.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),
   }
 

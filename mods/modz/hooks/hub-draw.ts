@@ -5,7 +5,7 @@
 import type { HubCard } from '../types'
 import type { Drawing } from './draw'
 import { pixelGlyph, pixelWord } from './kit/pixels'
-import { svgDoc } from './theme'
+import { DARK, LIGHT, MOTION_CSS, REDUCED, SCHEME } from './theme'
 import type { RoleName, Theme } from './theme'
 
 // The wordmark is the panel's name, not a headline: about one line of text tall.
@@ -20,12 +20,22 @@ const ICON_PX = ICON.box + ICON_PAD * 2
 // as tall and centred in it, so the glyph sits on the name's line, not above it.
 const NAME_PX = 28
 
+// A small picture in one ink: only that ink's colour for both schemes, not the whole palette (svgDoc). The hub draws a
+// dozen of these on every redraw; with every colour each one carried some four thousand characters to the app.
+function inkDoc(o: { width: number; height: number; theme: Theme; ink: RoleName; body: string }): string {
+  const cls = `.fg-${o.ink}`
+  const dark = `{fill:${DARK.roles[o.ink].fg}}`
+  const css = `:root{color-scheme:${SCHEME[o.theme]}}${cls}{fill:${LIGHT.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS}${REDUCED}</style>${o.body}</svg>`
+}
+
 export function hubMarkSvg(theme: Theme): Drawing & { width: number } {
   const height = Math.round(MARK_ROWS * MARK.pitch + MARK_PAD * 2)
   const mark = pixelWord('modz', { x: MARK_PAD, y: MARK_PAD, ...MARK, className: 'fg-edit' })
   const width = Math.ceil(mark.width + MARK_PAD * 2)
 
-  return { source: svgDoc({ width, height, theme, body: mark.svg }), alt: 'modz', width, height }
+  return { source: inkDoc({ width, height, theme, ink: 'edit', body: mark.svg }), alt: 'modz', width, height }
 }
 
 // A state that needs the person outranks the mod's colour.
@@ -47,6 +57,6 @@ export function hubIconSvg(spec: { icon: string; role: RoleName; card: HubCard |
   const tile = `<rect x="${ICON_PAD}" y="${top}" width="${ICON.box}" height="${ICON.box}" rx="${TILE.radius}" class="fg-${ink}" opacity="${TILE.opacity}"/>`
   const body = tile + pixelGlyph(spec.icon, { x: ICON_PAD, y: top, ...ICON, className: isLive ? `fg-${ink} breathe` : `fg-${ink}` })
 
-  return { source: svgDoc({ width: ICON_PX, height: NAME_PX, theme: spec.theme, body }), alt: '', width: ICON_PX, height: NAME_PX }
+  return { source: inkDoc({ width: ICON_PX, height: NAME_PX, theme: spec.theme, ink, body }), alt: '', width: ICON_PX, height: NAME_PX }
 }
 

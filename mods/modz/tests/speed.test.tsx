@@ -86,3 +86,35 @@ test('the hub coming forward reads the catalog anew, and a changed one reaches t
   await pause(SLOW_MS)
   expect(await (await $.ui.mount(PANE)).find({ key: 'open-agents' })).toBeDefined()
 })
+
+// Stands for hud-pro: asks the hub for its Usage page.
+const usageAsker = {
+  name: 'hud-pro',
+  register(on: any) {
+    on('command.run', { command: 'ask-usage' }, async ($: any) => (await $.state.set({ plugin: 'hud-pro', key: 'home' }, { pane: 'usage', at: 2 }), {}))
+  },
+}
+
+test("the Usage page's reads all start before any of them answers", { plugins: [usageAsker] }, async ($: any, on: any) => {
+  stubWorld(on, { hasOwnClock: true })
+  const clock = mock.clock(on, { now: 60_000 })
+  const order: string[] = []
+  for (const key of ['usage', 'history', 'past', 'focus']) {
+    on('state.get', { plugin: 'hud-pro', key }, async () => {
+      order.push('asked')
+      await pause(SLOW_MS)
+      order.push('answered')
+
+      return { value: { value: undefined, version: 1 } }
+    })
+  }
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'ask-usage', args: '' })
+  await clock.advance(1)
+  order.splice(0)
+  const ui = await $.ui.mount(PANE)
+
+  expect(await ui.find({ key: 'modz-home' })).toBeDefined()
+  // Eighteen reads one after another made a busy worker wait eighteen turns; side by side every ask comes first.
+  expect(order.slice(0, 4)).toEqual(['asked', 'asked', 'asked', 'asked'])
+})

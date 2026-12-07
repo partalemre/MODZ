@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { ageText } from '../hooks/age'
 import { setLang } from '../hooks/lang'
-import { SURFACES, newWorld, paneOf, plannedTurn, setup, svgText, texts } from './fixtures'
+import { SURFACES, newWorld, paneOf, plannedTurn, setup, shownText, texts } from './fixtures'
 
 const OPEN_WAIT_MS = 200
 const MINUTE_MS = 60_000
@@ -32,7 +32,7 @@ for (const surface of SURFACES) {
     await clock.advance(OPEN_WAIT_MS)
     await opening
     const pane = await $.ui.mount(paneOf(surface))
-    const shown = surface === 'desktop' ? await svgText(pane) : (await texts(pane)).join('\n')
+    const shown = surface === 'desktop' ? await shownText(pane) : (await texts(pane)).join('\n')
 
     expect(shown).toContain('“greet adını welcome yap”')
     expect(shown).toContain('4 dk önce')

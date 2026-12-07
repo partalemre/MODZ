@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { SURFACES, newWorld, paneOf, plannedTurn, replayCommand, settle, setup, startWithArchive, svgText, texts } from './fixtures'
+import { SURFACES, newWorld, paneOf, plannedTurn, replayCommand, settle, setup, startWithArchive, shownText, texts } from './fixtures'
 import { archiveWorld, BIG_ID, DIR, NOW_ID, OLD_ID } from './transcripts'
 
 const MIB = String(1024 * 1024)
@@ -8,7 +8,7 @@ const MIB = String(1024 * 1024)
 // Going back further than the last turn: this session's turns and this project's past sessions, read from
 // their transcripts, each turn replayed step by step like the live one.
 
-const shownIn = async (pane: any): Promise<string> => [...(await texts(pane)), await svgText(pane)].join('\n')
+const shownIn = async (pane: any): Promise<string> => [...(await texts(pane)), await shownText(pane)].join('\n')
 
 async function press(pane: any, clock: any, key: string): Promise<void> {
   await pane.press({ key })

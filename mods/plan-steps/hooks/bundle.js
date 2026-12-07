@@ -2424,7 +2424,11 @@ function metaOf(view) {
   const right = view.note !== "" ? view.note : eta === null ? "" : words().left(formatDuration(eta));
   const { steps } = view.plan;
   const done = steps.filter((step) => step.status === "completed").length;
-  const count = done > 0 && done < steps.length ? words().drawnCount(done, steps.length) : "";
+  const isSeveral = steps.filter((step) => step.status === "in_progress").length > 1;
+  const current = currentIndex(steps, view.tracks);
+  const named = current >= 0 ? current : steps.findIndex((step) => step.status !== "completed");
+  const isSaid = !isSeveral && named === done;
+  const count = done > 0 && done < steps.length && !isSaid ? words().drawnCount(done, steps.length) : "";
   return [words().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
 function tickedRuns(steps, tracks) {
@@ -3002,11 +3006,17 @@ function opening(on) {
   }).catch(($, e, next) => next(e));
 }
 async function drawnPane($, ui, o) {
-  await read($, tickAtom);
-  const plan = resolvePlan(await read($, tasksAtom$1), await read($, docAtom$1));
-  const outside = outsideOfAgents((await $.state.get({ plugin: "savvy-progress", key: "agents" })).value);
-  const view = { plan, tracks: await read($, tracksAtom$1), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside };
-  const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
+  const [, tasks, doc, agents, tracks, now, hub] = await Promise.all([
+    read($, tickAtom),
+    read($, tasksAtom$1),
+    read($, docAtom$1),
+    $.state.get({ plugin: "savvy-progress", key: "agents" }),
+    read($, tracksAtom$1),
+    $.clock.now(),
+    $.state.get({ plugin: "modz", key: "isOn" })
+  ]);
+  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents.value) };
+  const isHubOn = hub.value === true;
   if (!isHubOn)
     return planPane(ui, view, o.room);
   const { Box } = ui;

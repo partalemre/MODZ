@@ -55,7 +55,7 @@ test('between two steps the first line names the next one and its place', async 
   await setup($, on)
   await $.tool.call(todos([['Metni yaz', 'completed'], ['Görselleri hazırla', 'pending'], ['Yayına al', 'pending']]))
 
-  expect(await textOf($, 'head')).toBe('Sıradaki: adım 2/3Kaynak: görev listesi · 1/3 adım bitti')
+  expect(await textOf($, 'head')).toBe('Sıradaki: adım 2/3Kaynak: görev listesi')
 })
 
 test('a step ticked with others, never seen under way, says so instead of a time', async ($: any, on: any) => {
@@ -76,18 +76,30 @@ test('several steps ticked together say so once, under the last of them', async 
   expect(await textOf($, 'step-uc')).toBe('ÜçBu 3 adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi')
 })
 
-test('two steps in progress at once both read as under way, and the first line counts them', async ($: any, on: any) => {
+test('two steps in progress at once both read as under way, the first line counts them and the next how many are done', async ($: any, on: any) => {
   await setup($, on)
-  await $.tool.call(todos([['Metni yaz', 'in_progress'], ['Görselleri hazırla', 'in_progress'], ['Yayına al', 'pending']]))
+  await $.tool.call(todos([['Konuyu seç', 'completed'], ['Metni yaz', 'in_progress'], ['Görselleri hazırla', 'in_progress'], ['Yayına al', 'pending']]))
   await $.command.run({ command: 'steps', args: '' })
   const pane = await $.ui.mount(paneOf)
   const head = String((await pane.find({ type: 'Box', key: 'head' }))?.text ?? '')
   const titles = (await pane.findAll({ type: 'Text' })).filter((t: any) => t.props.weight === 'semibold').map((t: any) => t.text)
   await pane.unmount()
 
-  expect(head.startsWith('3 adımdan 2 tanesi aynı anda sürüyor')).toBe(true)
+  // No step number in the head says how far the plan got: the done count does, once.
+  expect(head).toBe('4 adımdan 2 tanesi aynı anda sürüyorKaynak: görev listesi · 1/4 adım bitti')
   expect(titles).toContain('Metni yaz')
   expect(titles).toContain('Görselleri hazırla')
+})
+
+test('steps done out of order keep their count: "Step 4/5" over one done step says so', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call(todos([['Konuyu seç', 'pending'], ['Metni yaz', 'pending'], ['Görselleri hazırla', 'completed'], ['Yayına al', 'in_progress'], ['Duyur', 'pending']]))
+  await $.command.run({ command: 'steps', args: '' })
+  const pane = await $.ui.mount(paneOf)
+  const head = String((await pane.find({ type: 'Box', key: 'head' }))?.text ?? '')
+  await pane.unmount()
+
+  expect(head).toBe('Adım 4/5 sürüyorKaynak: görev listesi · 1/5 adım bitti')
 })
 
 test("where the plan's last move is unknown (the hub's page) no wait is told, nor that Claude works on it", () => {

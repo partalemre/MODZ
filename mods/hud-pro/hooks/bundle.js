@@ -1135,6 +1135,8 @@ function verdictOf(pace, nowMs) {
   const window = longLabelOf(pace.gauge.id);
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
   const reset = Number.isNaN(resetMs) ? null : clockText(resetMs, nowMs);
+  if (!Number.isNaN(resetMs) && resetMs <= nowMs)
+    return { verdict: whyNoPace(pace), tone: "neutral" };
   if (pace.gauge.percent >= PERCENT$1)
     return { verdict: says.usedUp(window, reset ?? "—"), tone: "danger" };
   if (pace.perHour === null)
@@ -1737,7 +1739,7 @@ function statsOf(past) {
   ];
 }
 function gridOf(past, width) {
-  const widest = Math.max(...statsOf(past).map((stat) => Math.max(measure(stat.value, STAT.value), measure(stat.label, STAT.label))));
+  const widest = Math.max(...statsOf(past).map((stat) => Math.max(measure(stat.value, STAT.value, true), measure(stat.label, STAT.label))));
   const w = Math.max(STAT.minW, Math.ceil(widest + STAT.gap));
   return { columns: STAT_COLUMNS * w <= width ? STAT_COLUMNS : 1, w };
 }

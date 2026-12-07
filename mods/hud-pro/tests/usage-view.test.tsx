@@ -26,6 +26,10 @@ test('the verdict says the allowance lasts, or in the warning tone when it runs 
   setLang('en')
   expect(allowanceOf({ pace: { gauge: week(10), readings: 9, perHour: 0.1, fullAt: null }, shares: [], nowMs: 0 })?.verdict).toMatch(/^At this pace the weekly allowance lasts until it refills \(/)
   expect(allowanceOf({ pace: null, shares: [], nowMs: 0 })).toBeNull()
+  // A full window whose reset has passed kept the week before's reading: no red "used up" on it.
+  const refilled = allowanceOf({ pace: { gauge: week(100), readings: 0, perHour: null, fullAt: null }, shares: [], nowMs: 95 * MS_PER_HOUR })
+  expect(refilled?.tone).toBe('neutral')
+  expect(refilled?.verdict).not.toMatch(/used up/)
 })
 
 // The owner's chat: a long-window model (1M) whose chat works in a 700k compaction window, 363.1k of it used.
@@ -137,7 +141,7 @@ test('a row says its name, state and use; its fold opens the details and a comma
 // The figures' texts in the history drawing, with where each starts and how wide it is.
 function textsOf(source: string) {
   return [...source.matchAll(/<text class="(f-hi num|f-lo)" x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(match => ({
-    x: Number(match[2]), y: Number(match[3]), size: Number(match[4]), text: match[5] ?? '',
+    x: Number(match[2]), y: Number(match[3]), size: Number(match[4]), text: match[5] ?? '', isMono: match[1] === 'f-hi num',
   }))
 }
 
@@ -166,8 +170,8 @@ for (const lang of ['tr', 'en'] as const) {
         for (const text of texts) {
           const top = text.y - text.size
           const beside = cells.filter(cell => cell.x > text.x && cell.y < text.y && cell.y + CELL_PX > top)
-          for (const cell of beside) expect(text.x + measure(text.text, text.size)).toBeLessThanOrEqual(cell.x)
-          const right = text.x + measure(text.text, text.size)
+          for (const cell of beside) expect(text.x + measure(text.text, text.size, text.isMono)).toBeLessThanOrEqual(cell.x)
+          const right = text.x + measure(text.text, text.size, text.isMono)
           const blocking = texts.filter(other => other !== text && Math.abs(other.y - text.y) < 1 && other.x > text.x)
           for (const other of blocking) expect(right).toBeLessThanOrEqual(other.x)
           expect(right).toBeLessThanOrEqual(width)

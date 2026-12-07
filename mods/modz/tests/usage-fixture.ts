@@ -79,7 +79,7 @@ export const USAGE_FIXTURE = {
       "hafıza · 363.098 token",
       "bedel · baştan okumak $5,81 (hazırken bir tur $0,07)",
       "hazır tutma · kapalı",
-      "değer mi · 80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin",
+      "değer mi · 80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin, ama hazır tutma bir seferde en çok 12 tazeleme yapar",
       "koruma · yalnızca uyarır",
       "bu sohbet · sohbet 0 kez baştan okundu, $0,00",
       "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
@@ -217,7 +217,7 @@ export const USAGE_FIXTURE = {
       "chat memory · 363,098 tokens",
       "cost · full re-read $5.81 (a turn while ready $0.07)",
       "keep ready · off",
-      "worth it · up to 80 refreshes cost the same as one full re-read; at one every 50m, that covers ≈2d 18h away",
+      "worth it · up to 80 refreshes cost the same as one full re-read; at one every 50m, that covers ≈2d 18h away, though one stretch of keeping it ready stops after 12",
       "guard · only warns",
       "this chat · 0 full re-reads paid, $0.00",
       "$ are estimates at list prices; on a subscription the share of your usage allowance is what counts."

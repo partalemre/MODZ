@@ -38,6 +38,8 @@ function verdictOf(pace: Pace, nowMs: number): Pick<Allowance, 'verdict' | 'tone
   const window = longLabelOf(pace.gauge.id)
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt)
   const reset = Number.isNaN(resetMs) ? null : clockText(resetMs, nowMs)
+  // A window past its reset kept its old reading: its percent is the window before's, so no verdict rests on it.
+  if (!Number.isNaN(resetMs) && resetMs <= nowMs) return { verdict: whyNoPace(pace), tone: 'neutral' }
   if (pace.gauge.percent >= PERCENT) return { verdict: says.usedUp(window, reset ?? '—'), tone: 'danger' }
   if (pace.perHour === null) return { verdict: whyNoPace(pace), tone: 'neutral' }
   if (pace.fullAt === null) return { verdict: reset === null ? says.lastsAlways(window) : says.lasts(window, reset), tone: 'neutral' }

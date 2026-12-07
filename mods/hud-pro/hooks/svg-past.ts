@@ -39,9 +39,9 @@ function statsOf(past: HudPast): Array<{ value: string; label: string }> {
 
 type Grid = { columns: number; w: number }
 
-// The figures' columns: each as wide as the widest value or label plus a gap; one column where two would overflow.
+// The figures' columns (their values drawn in the mono `num` face): each as wide as the widest value or label plus a gap; one column where two would overflow.
 function gridOf(past: HudPast, width: number): Grid {
-  const widest = Math.max(...statsOf(past).map(stat => Math.max(measure(stat.value, STAT.value), measure(stat.label, STAT.label))))
+  const widest = Math.max(...statsOf(past).map(stat => Math.max(measure(stat.value, STAT.value, true), measure(stat.label, STAT.label))))
   const w = Math.max(STAT.minW, Math.ceil(widest + STAT.gap))
 
   return { columns: STAT_COLUMNS * w <= width ? STAT_COLUMNS : 1, w }

@@ -50,6 +50,16 @@ test('its one row says if the chat is ready and what a break costs; the facts an
   const [cold] = cacheSection(s, START + 2 * HOUR).rows ?? []
   expect(cold).toMatchObject({ value: expect.stringMatching(/^hazır değil · /), tone: 'warn', note: expect.stringMatching(/^Sonraki mesaj sohbeti baştan okur: \$/) })
   expect(cacheSection(freshState(), 0).rows?.[0]).toMatchObject({ value: 'henüz yanıt yok', commands: [{ text: '/keepwarm' }] })
+  // Kept ready before the first answer: no time left nor price is said yet.
+  const armed = cacheSection({ ...freshState(), deadline: START + 6 * HOUR }, START).rows?.[0]
+  expect(armed).toMatchObject({ value: 'ilk yanıt bekleniyor', commands: [{ text: '/keepwarm off' }, { text: '/cache-tax guard refuse' }] })
+  expect(armed?.note).toBeUndefined()
+  expect(cacheSection({ ...s, compacted: true }, START + 5 * MIN).rows?.[0]?.value).toBe('özetlendi · ilk tur bekleniyor')
+  // A model with no price row: no dollar figure is made up.
+  expect(cacheSection({ ...s, lastModel: 'gateway-model' }, START + 5 * MIN).rows?.[0]?.note).toBeUndefined()
+  // A break-even past what one stretch sends says so, naming no command.
+  const even = (ready?.details ?? []).find(line => line.startsWith('değer mi'))
+  expect(even).toMatch(/bir seferde en çok 12 tazeleme yapar$/)
 })
 
 test('the section is published at start and after each turn', { plugins: [HUD] } as any, async ($: any, on: any) => {

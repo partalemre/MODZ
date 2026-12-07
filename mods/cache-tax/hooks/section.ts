@@ -2,7 +2,7 @@
 // kept ready and what a break would cost, the /cache-tax card's facts folded under it with the commands that change
 // it; and the card's rows as plain lines for a host that does not know rows yet. Pure.
 
-import { breakEvenPings, coldUsd, isCold, priceOf, untilCold, warmUsd, SOON_MS } from './core'
+import { breakEvenPings, coldUsd, isCold, MAX_PINGS, MAX_PING_OUTPUT, priceOf, untilCold, warmUsd, SOON_MS } from './core'
 import type { State } from './core'
 import { fmtDuration, fmtInt, fmtUsd } from './fmt'
 import { modelName } from './model-switch'
@@ -22,14 +22,17 @@ function stateOf(s: State, now: number): Pick<UsageRow, 'value' | 'note'> {
   const usd = coldUsd(s)
   const cost = usd === null ? null : fmtUsd(usd)
   if (s.compacted) return { value: say.restarted }
+  // Kept ready before any answer came: nothing is held yet, so there is no time left nor a price to say.
+  if (!s.lastRequestAt) return { value: say.waiting }
   if (isCold(s, now)) return { value: say.notReady(fmtDuration(now - s.lastRequestAt)), ...(cost === null ? {} : { note: say.nextReads(cost) }) }
 
   return { value: say.ready(fmtDuration(untilCold(s, now) ?? 0)), ...(cost === null ? {} : { note: say.ifPaused(cost) }) }
 }
 
 function keepText(s: State, now: number): string {
-  if (s.deadline) return say().on(heldText(s, now))
-  if (s.stopped) return say().stoppedRow(s.stopped)
+  const always = s.always ? rowWords().always : ''
+  if (s.deadline) return `${say().on(heldText(s, now))}${always}${say().cap(MAX_PINGS, MAX_PING_OUTPUT)}`
+  if (s.stopped) return `${say().stoppedRow(s.stopped)}${always}`
 
   return s.always ? say().offUntilNext(fmtDuration(s.alwaysMs)) : rowWords().keepOff
 }
@@ -40,6 +43,10 @@ function guardText(s: State): string {
 
   return s.guardFloor ? guard.floor(fmtUsd(s.guardFloor)) : guard.refuse
 }
+
+// The break-even can pass what one stretch sends; the line must not promise a break keeping it ready stops short of.
+const evenText = (s: State, pings: number): string =>
+  say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + (pings > MAX_PINGS ? rowWords().evenCap(MAX_PINGS) : '')
 
 // The card's facts, each "label · value", none of them telling a command (those are the row's own lines).
 function detailsOf(s: State, now: number): string[] {
@@ -53,7 +60,7 @@ function detailsOf(s: State, now: number): string[] {
     `${labels.context} · ${say().context(fmtInt(s.ctx))}`,
     `${labels.cost} · ${hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice}`,
     `${rowWords().keepReady} · ${keepText(s, now)}`,
-    ...(pings === null ? [] : [`${labels.even} · ${say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })}`]),
+    ...(pings === null ? [] : [`${labels.even} · ${evenText(s, pings)}`]),
     `${labels.guard} · ${guardText(s)}`,
     `${labels.session} · ${sessionText(s)}`,
     bandWords().listPrice,

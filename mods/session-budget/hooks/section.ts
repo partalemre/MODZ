@@ -37,7 +37,12 @@ function brakeRow(spec: SectionSpec): UsageRow {
   const base = { id: 'brake', name: say.brake, hint: say.brakeHint(isWeekly) }
   if (spec.brakeAt === null) return { ...base, value: say.off, commands: say.brakeOffCommands(BRAKE_DEFAULT) }
 
-  return { ...base, value: say.brakeOn(spec.brakeAt), commands: say.brakeOnCommands(Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP)) }
+  const later = Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP)
+  // At the top already, "ask later" would offer the same line: only turning it off is left.
+  const [askLater, turnOff] = say.brakeOnCommands(later)
+  const commands = [...(later > spec.brakeAt && askLater !== undefined ? [askLater] : []), ...(turnOff === undefined ? [] : [turnOff])]
+
+  return { ...base, value: say.brakeOn(spec.brakeAt), commands }
 }
 
 export function budgetSection(spec: SectionSpec): UsageSection {

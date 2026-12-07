@@ -1241,6 +1241,9 @@ const EN = {
   model: "model",
   keepReady: "keep ready",
   keepOff: "off",
+  waiting: "waiting for the first answer",
+  always: " (always on)",
+  evenCap: (most) => `, though one stretch of keeping it ready stops after ${most}`,
   guard: { warn: "only warns", refuse: "holds a costly message once", floor: (usd) => `holds a message of ${usd} or more once` },
   keepOn: [{ text: "/keepwarm", says: "Keep the chat ready for 6 hours with small refreshes" }],
   keepStop: [{ text: "/keepwarm off", says: "Stop keeping it ready" }],
@@ -1259,6 +1262,9 @@ const TR = {
   model: "model",
   keepReady: "hazır tutma",
   keepOff: "kapalı",
+  waiting: "ilk yanıt bekleniyor",
+  always: " (hep açık)",
+  evenCap: (most) => `, ama hazır tutma bir seferde en çok ${most} tazeleme yapar`,
   guard: { warn: "yalnızca uyarır", refuse: "pahalı mesajı bir kez bekletir", floor: (usd) => `${usd} ve üstündeki mesajı bir kez bekletir` },
   keepOn: [{ text: "/keepwarm", says: "Sohbeti küçük tazelemelerle 6 saat hazır tut" }],
   keepStop: [{ text: "/keepwarm off", says: "Hazır tutmayı durdur" }],
@@ -1277,15 +1283,18 @@ function stateOf(s, now) {
   const cost = usd === null ? null : fmtUsd(usd);
   if (s.compacted)
     return { value: say.restarted };
+  if (!s.lastRequestAt)
+    return { value: say.waiting };
   if (isCold(s, now))
     return { value: say.notReady(fmtDuration(now - s.lastRequestAt)), ...cost === null ? {} : { note: say.nextReads(cost) } };
   return { value: say.ready(fmtDuration(untilCold(s, now) ?? 0)), ...cost === null ? {} : { note: say.ifPaused(cost) } };
 }
 function keepText(s, now) {
+  const always = s.always ? rowWords().always : "";
   if (s.deadline)
-    return say().on(heldText(s, now));
+    return `${say().on(heldText(s, now))}${always}${say().cap(MAX_PINGS, MAX_PING_OUTPUT)}`;
   if (s.stopped)
-    return say().stoppedRow(s.stopped);
+    return `${say().stoppedRow(s.stopped)}${always}`;
   return s.always ? say().offUntilNext(fmtDuration(s.alwaysMs)) : rowWords().keepOff;
 }
 function guardText(s) {
@@ -1294,6 +1303,7 @@ function guardText(s) {
     return guard.warn;
   return s.guardFloor ? guard.floor(fmtUsd(s.guardFloor)) : guard.refuse;
 }
+const evenText = (s, pings) => say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + (pings > MAX_PINGS ? rowWords().evenCap(MAX_PINGS) : "");
 function detailsOf(s, now) {
   const { labels } = say();
   const hasPrice = s.lastModel === null || priceOf(s.lastModel, s.ctx) !== null;
@@ -1304,7 +1314,7 @@ function detailsOf(s, now) {
     `${labels.context} · ${say().context(fmtInt(s.ctx))}`,
     `${labels.cost} · ${hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice}`,
     `${rowWords().keepReady} · ${keepText(s, now)}`,
-    ...pings === null ? [] : [`${labels.even} · ${say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })}`],
+    ...pings === null ? [] : [`${labels.even} · ${evenText(s, pings)}`],
     `${labels.guard} · ${guardText(s)}`,
     `${labels.session} · ${sessionText(s)}`,
     bandWords().listPrice

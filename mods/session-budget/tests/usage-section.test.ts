@@ -63,6 +63,8 @@ test('its rows: the budget and the brake, each a state, a use, and the commands 
     { value: 'kapalı', commands: [{ text: '/budget brake 85' }] },
   ])
   expect(budgetSection({ budget: null, brakeAt: 85, isEnabled: false, nowMs: 0 }).rows).toMatchObject([{ value: 'kapalı', commands: [{ text: '/session-budget on' }] }])
+  // At the top the brake has no later line to offer: only turning it off.
+  expect(budgetSection({ budget: null, brakeAt: 95, isEnabled: true, nowMs: 0 }).rows?.[1]?.commands?.map(command => command.text)).toEqual(['/budget brake off'])
 })
 
 test('switched off, the section says so and how to turn it on', () => {

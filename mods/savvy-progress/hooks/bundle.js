@@ -9318,7 +9318,7 @@ function whyOf(run, isPlanSaid) {
   return run.planStep === undefined || isPlanSaid ? "" : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject);
 }
 const ITEM = "␞";
-const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, "").replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM).replace(/^\s*(#+|>)\s*/gm, "").replace(/\*\*|`/g, "").replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, "$1").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, "").replace(/\*\*|`/g, "").replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM).replace(/^\s*(#+|>)\s*/gm, "").replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, "$1").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
 function firstSentences(report) {
   const sentences = prose(report).split(new RegExp(`(?<=[.!?…])\\s+|\\s*${ITEM}\\s*`, "u")).filter(Boolean);
   let said = "";

@@ -200,7 +200,8 @@ function stageHooks(on: On): void {
     return done
   }).catch(($, e, next) => {
     const from: string = e.plugin
-    if (next.error.kind === 're-entry' && from !== 'modz') noteAnswer(paneOf(e.value))
+    const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
+    if (kind === 're-entry' && from !== 'modz') noteAnswer(paneOf(e.value))
 
     return next(e)
   })
@@ -249,7 +250,8 @@ function paneHooks(on: On): void {
   }).catch(async ($, e, next) => {
     // The drawing threw or ran out of time. The engine would draw nothing and drop every row's press, so the tree
     // the desktop still shows would go dead: the plain rows keep the hub, and the presses, alive.
-    if (next.error.kind === 're-entry') return next(e)
+    const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
+    if (kind === 're-entry') return next(e)
     $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: 'debug' })
     return hubDrawn($, e, plainViewOf)
   })

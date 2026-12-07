@@ -520,7 +520,7 @@ const BAND = (surface: (typeof SURFACES)[number], isWorking: boolean) =>
     surface,
     component: 'AbovePrompt',
     requestId: 'band',
-    props: { hasSurvey: false, isWorking, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} },
+    props: { hasSurvey: false, isCollapsed: false, isWorking, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} },
   }) as const
 
 test('the band offers Compact, nudges at 70% context, and compacts on a press', async ($, on) => {

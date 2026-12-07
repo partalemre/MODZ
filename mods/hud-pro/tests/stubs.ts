@@ -11,6 +11,7 @@ export const BAND = {
   viewport: { columns: 120, rows: 30 },
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 5,
     bodyColumns: 120,

@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { compact, costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
 import { hubOf, isOwnOpen } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
-import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts } from './stubs'
+import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts, memoryAt } from './stubs'
 
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -141,7 +141,7 @@ for (const surface of SURFACES) {
   })
 
   test(`from 70% context a Sıkıştır button compacts once, hidden while it runs and while working (${surface})`, ALWAYS, async ($, on) => {
-    const clock = stubSession(on, { ...USAGE, context: { window: 200_000, tokens: 168_000, percent: 84 } })
+    const clock = stubSession(on, { ...USAGE, context: memoryAt(168_000, 84) })
     await start($, surface)
 
     const band = await $.ui.mount({ ...BAND, surface })
@@ -185,12 +185,13 @@ async function fullPane($: any, on: any, surface: string) {
   return $.ui.mount({ ...PANE, surface })
 }
 
-test('/hud full on the terminal: each limit with its pace tick, reset, range, sparkline, the last turn', async ($, on) => {
+test('/hud full on the terminal: each limit with its pace tick, reset, range, sparkline; the last turn under the memory', async ($, on) => {
   const ui = await fullPane($, on, 'terminal')
 
-  expect(await ui.find({ type: 'Text', text: 'Şu anki kullanım' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Kullanım hakkı' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '%64' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '· yenilenme 2sa 0dk · aralık %32–%64' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '· aralık %32–%64' })).toBeDefined()
+  await ui.press({ key: 'fold-hud-memory' })
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k · yazılan 640/ })).toBeDefined()
 })
 
@@ -198,12 +199,14 @@ test('/hud full on the desktop: stat tiles with meters and sparklines', async ($
   const ui = await fullPane($, on, 'desktop')
   const svg = (await ui.find({ type: 'Svg' })) as Drawn
 
-  expect(svg?.props.alt).toContain('Şu anki kullanım')
+  expect(svg?.props.alt).toContain('Kullanım hakkı')
   expect(svg?.props.alt).toContain('5 saatlik hak %64')
   expect(svg?.props.alt).toContain('aralık %32–%64')
-  expect(svg?.props.alt).toContain('oturum maliyeti ≈$1,23')
+  expect(await ui.find({ type: 'Text', text: 'Maliyet' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '≈$1,23' })).toBeDefined()
   expect(svg?.props.source).toContain('fill-opacity="0.12"')
   expect(svg?.props.width).toBeLessThanOrEqual(80 * 9)
+  await ui.press({ key: 'fold-hud-memory' })
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k/ })).toBeDefined()
 })
 
@@ -262,6 +265,11 @@ test('the MODZ card adds the forecast to the window it reads: when it runs out b
   // Too few readings: no forecast, no words.
   expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı')
   expect(hubOf(usage).detail).toBe('5 saatlik hak %60 kullanıldı')
+  // The chat's memory past the point where summarizing pays is said on the card, in the warning tone.
+  const tight = { gauges: [...usage.gauges, { id: 'context', percent: 72 }] } as any
+  expect(hubOf(tight).detail).toBe('5 saatlik hak %60 kullanıldı · sohbet hafızası %72, özetlemek iyi olur')
+  expect(hubOf(tight).tone).toBe('warn')
+  expect(hubOf({ gauges: [...usage.gauges, { id: 'context', percent: 40 }] } as any).detail).toBe('5 saatlik hak %60 kullanıldı')
 })
 
 test('a count takes its unit after rounding: never "1000k"', () => {

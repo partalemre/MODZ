@@ -91,7 +91,7 @@ function nextPingText(s: State, now: number): string {
 export const lastPingText = (s: State): string => (s.last ? say().lastPing(fmtTok(s.last.read), fmtUsd(s.last.usd)) : '')
 
 /** Time left, the next refresh and the last one: what the keepwarm line and the card's row share. */
-const heldText = (s: State, now: number): string =>
+export const heldText = (s: State, now: number): string =>
   `${say().left(fmtDuration(s.deadline - now))}${nextPingText(s, now)}${lastPingText(s)}`
 
 /** The keepwarm line: the status fallback and `/keepwarm status`. */
@@ -131,7 +131,7 @@ export const commands = (): Record<'keepwarm' | 'cacheTax', CommandSpec> => ({
 
 const row = (label: string, value: string): string => `${label.padEnd(12)}${value}`
 
-function stateRow(s: State, now: number): string {
+export function stateRow(s: State, now: number): string {
   if (s.compacted) return say().compacted
   if (!s.lastRequestAt) return say().noRequest
   if (isCold(s, now)) return say().coldState(fmtDuration(now - s.lastRequestAt))
@@ -148,7 +148,8 @@ function keepwarmRow(s: State, now: number): string {
 /** `/cache-tax`: the model, the clock, the price and the session's tally. */
 export function cardText(s: State, now: number): string {
   const { labels } = say()
-  const lines = [s.lastModel ?? say().noModel, row(labels.state, stateRow(s, now)), row(labels.context, say().context(fmtInt(s.ctx)))]
+  // The model as every MODZ mod names it ("Fable 5.2"), never the engine's id.
+  const lines = [s.lastModel === null ? say().noModel : modelName(s.lastModel), row(labels.state, stateRow(s, now)), row(labels.context, say().context(fmtInt(s.ctx)))]
   const hasPrice = s.lastModel === null || priceOf(s.lastModel, s.ctx) !== null
   lines.push(row(labels.cost, hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice))
   lines.push(row(labels.keepwarm, keepwarmRow(s, now)))
@@ -159,10 +160,17 @@ export function cardText(s: State, now: number): string {
     lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + cap))
   }
   lines.push(row(labels.guard, guardRow(s)))
-  const priced = s.misses.filter(m => m.usd != null)
-  const paid = fmtUsd(priced.reduce((a, m) => a + (m.usd ?? 0), 0))
-  // A cold write with no price row is counted apart, never totalled as $0.00.
-  const unpriced = s.misses.length - priced.length
-  lines.push(row(labels.session, say().session(s.misses.length, unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid)))
+  lines.push(row(labels.session, sessionText(s)))
   return lines.join('\n')
 }
+
+/** What this chat's full re-reads came to; one with no price row is counted apart, never totalled as $0.00. */
+export function rereadPaidText(s: State): string {
+  const priced = s.misses.filter(m => m.usd != null)
+  const paid = fmtUsd(priced.reduce((a, m) => a + (m.usd ?? 0), 0))
+  const unpriced = s.misses.length - priced.length
+  return unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid
+}
+
+/** How often this chat was read again in full and what that came to. */
+export const sessionText = (s: State): string => say().session(s.misses.length, rereadPaidText(s))

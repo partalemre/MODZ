@@ -30,10 +30,6 @@ export function seriesOf(history: HudSample[], id: string): number[] {
   return history.map(sample => sample.percents[id]).filter((value): value is number => value !== undefined)
 }
 
-export function costSeries(history: HudSample[]): number[] {
-  return history.map(sample => sample.cost).filter((value): value is number => value !== undefined)
-}
-
 // The account's limit windows alone, without this session's context and cost; null when it holds no limit.
 function limitsOnly(sample: HudSample): HudSample | null {
   const percents = Object.fromEntries(Object.entries(sample.percents).filter(([id]) => id !== CONTEXT))

@@ -95,13 +95,13 @@ function arriving(way: Way, t: number, edge: number): { dx: number; dy: number }
 const ageOf = (state: Local, id: string): number => state.tick - (state.born[id]?.at ?? NEVER)
 const isArriving = (state: Local, props: FootProps): boolean => crabsOf(props).some(crab => ageOf(state, crab.id) < ARRIVE_FRAMES)
 const rowsOf = (state: Local, props: FootProps): number => (state.hover !== '' || isArriving(state, props) ? FOOT_ROWS.tall : FOOT_ROWS.rest)
-// The same helper comes in the same way each time it is drawn: its id picks.
-const wayOf = (id: string): Way => WAYS[[...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % WAYS.length] ?? 'fall'
+// Each newcomer takes the next way in turn, so two in a row never come in alike; `seen`: the crabs met before it.
+const wayOf = (seen: number): Way => WAYS[seen % WAYS.length] ?? 'fall'
 
 // The first call seats the instance: a helper flagged new comes in, the others are simply there. Later, any helper
 // not seen before comes in.
 function seat(props: FootProps, surface: Surface): Local {
-  const born = Object.fromEntries(crabsOf(props).map(crab => [crab.id, { at: crab.isNew ? 0 : NEVER, way: wayOf(crab.id) }]))
+  const born = Object.fromEntries(crabsOf(props).map((crab, i) => [crab.id, { at: crab.isNew ? 0 : NEVER, way: wayOf(i) }]))
   const state: Local = { hover: '', tick: 0, stride: 0, born, ref: { props, cols: surface.columns, beat: 0 } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
@@ -197,7 +197,12 @@ function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: st
 // The tick of a step done, as the strip draws it: down a little, then up to the right.
 const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]] as const
 
-function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state'] }) {
+// A plan of more steps than this draws its marks as plain dots (the step under way keeps its ring): every tree may be
+// 100000 characters at most, and 24 ticked discs with the path are that.
+const MARKS_FULL_MAX = 10
+
+function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state']; isPlain: boolean }) {
+  if (at.isPlain && at.state !== 'now') return round(ui, rows, { ...at, r: at.state === 'done' ? 2.5 : 1.5, c: at.state === 'done' ? INK.ok : 'inactive' })
   if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))]
   if (at.state === 'now') return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK.run })]
 
@@ -221,7 +226,7 @@ function path(ui: Ui, props: FootProps, room: Room) {
 
   return [
     ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : 'subtle' })),
-    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state })),
+    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state, isPlain: props.steps.length > MARKS_FULL_MAX })),
     ink(ui, room.rows, { key: 'pole', ...flag, w: 1.5, h: 17 }),
     ink(ui, room.rows, { key: 'flag', ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 }),
   ]
@@ -249,9 +254,10 @@ function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
   const top = at.lift + GRID.feet * DOT + 16
 
   return [
-    ink(ui, rows, { key: `${at.key}c1`, x: at.x - 13, lift: top + 6, w: 26, h: 4, c: '#F4F3EE' }),
-    ink(ui, rows, { key: `${at.key}c2`, x: at.x - 19, lift: top + 2, w: 38, h: 4, c: '#F4F3EE' }),
-    ink(ui, rows, { key: `${at.key}c3`, x: at.x - 19, lift: top, w: 38, h: 2, c: INK.run }),
+    // The cloth in the scene's own violet, so it shows on a light ground as on a dark one.
+    ink(ui, rows, { key: `${at.key}c1`, x: at.x - 13, lift: top + 6, w: 26, h: 4, c: INK.run }),
+    ink(ui, rows, { key: `${at.key}c2`, x: at.x - 19, lift: top + 2, w: 38, h: 4, c: INK.run }),
+    ink(ui, rows, { key: `${at.key}c3`, x: at.x - 19, lift: top, w: 38, h: 2, c: '#F4F3EE' }),
     ink(ui, rows, { key: `${at.key}c4`, x: at.x - 17, lift: top - 14, w: 1, h: 14, c: 'inactive' }),
     ink(ui, rows, { key: `${at.key}c5`, x: at.x + 16, lift: top - 14, w: 1, h: 14, c: 'inactive' }),
   ]
@@ -335,7 +341,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   // from above. The timer and the pointer read the props and the width from the ref.
   const born = { ...seated.born }
   const firstRows = rowsOf(seated, props)
-  for (const crab of crabsOf(props)) born[crab.id] ??= { at: seated.tick, way: isScrolledUp(surface, { cols, rows: firstRows }) ? 'rise' : wayOf(crab.id) }
+  for (const crab of crabsOf(props)) born[crab.id] ??= { at: seated.tick, way: isScrolledUp(surface, { cols, rows: firstRows }) ? 'rise' : wayOf(Object.keys(born).length) }
   const state: Local = { ...seated, born }
   seated.ref.props = props
   seated.ref.cols = cols

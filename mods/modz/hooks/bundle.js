@@ -14582,7 +14582,7 @@ function placed(target, size, box) {
   return { x: clampX, y };
 }
 function cardSvg(id, lines, target, box) {
-  const room = Math.max(box.width / 2 - target.halfW - GAP$1 - EDGE * 2, 140);
+  const room = Math.max(Math.max(target.x, box.width - target.x) - target.halfW - GAP$1 - EDGE * 2, 140);
   const natural = Math.max(...lines.map(widthOf)) + PAD$1.x * 2;
   const w = Math.ceil(Math.min(MAX_W, room, natural));
   const laid = lay(lines, w - PAD$1.x * 2);

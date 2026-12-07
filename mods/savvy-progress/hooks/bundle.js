@@ -5176,7 +5176,7 @@ function placed(target, size, box) {
   return { x: clampX, y };
 }
 function cardSvg(id, lines, target, box) {
-  const room = Math.max(box.width / 2 - target.halfW - GAP$1 - EDGE$2 * 2, 140);
+  const room = Math.max(Math.max(target.x, box.width - target.x) - target.halfW - GAP$1 - EDGE$2 * 2, 140);
   const natural = Math.max(...lines.map(widthOf$1)) + PAD$2.x * 2;
   const w = Math.ceil(Math.min(MAX_W$1, room, natural));
   const laid = lay(lines, w - PAD$2.x * 2);
@@ -8616,7 +8616,10 @@ function round(ui, rows, at) {
   });
 }
 const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]];
+const MARKS_FULL_MAX = 10;
 function mark(ui, rows, at) {
+  if (at.isPlain && at.state !== "now")
+    return round(ui, rows, { ...at, r: at.state === "done" ? 2.5 : 1.5, c: at.state === "done" ? INK$1.ok : "inactive" });
   if (at.state === "done")
     return [...round(ui, rows, { ...at, r: 5, c: INK$1.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK$1.ok }))];
   if (at.state === "now")
@@ -8640,7 +8643,7 @@ function path(ui, props, room) {
   const flag = { x: lay.to + INSET.flag, lift: groundAt(props, lay.to + INSET.flag), c: isAllDone ? INK$1.ok : "inactive" };
   return [
     ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK$1.ok : "subtle" })),
-    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state })),
+    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state, isPlain: props.steps.length > MARKS_FULL_MAX })),
     ink(ui, room.rows, { key: "pole", ...flag, w: 1.5, h: 17 }),
     ink(ui, room.rows, { key: "flag", ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 })
   ];
@@ -8715,19 +8718,25 @@ function onFoot(on) {
       position: "absolute",
       anchor: "above",
       right: BOX.right,
-      width: cols
+      width: cols,
+      height: FOOT_ROWS.rest
     }, h(Box, {
       position: "absolute",
       left: 0,
       bottom: 0,
       width: cols,
       height: FOOT_ROWS.rest
-    }, land(ui, props, cols)), h(Client, {
+    }, land(ui, props, cols)), h(Box, {
+      position: "absolute",
+      left: 0,
+      bottom: 0,
+      width: cols
+    }, h(Client, {
       key: "savvy-foot",
       module: "./foot-client.tsx",
       props,
       width: cols
-    })));
+    }))));
   }).catch(($, e, next) => next(e));
 }
 

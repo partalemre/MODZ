@@ -9,7 +9,7 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_ROWS } from '../hooks/foot-client'
+import Foot, { FOOT_ROWS, land } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
@@ -228,6 +228,16 @@ test('client: the fullest scene, every helper arriving and a card open, stays we
   expect(drawn.length).toBeLessThan(TREE_MAX)
   // The land is not the module's to draw.
   expect(drawn).not.toContain('"key":"p0"')
+})
+
+test('the land of the longest plan, every step ticked, stays well under the size a tree may be; a short plan keeps its ticks', () => {
+  const ui = { Box: 'Box', Text: 'Text' } as never
+  const long = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
+  const short = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 3), helpers: [] }), 122), 122))
+
+  expect(long.length).toBeLessThan(TREE_MAX)
+  expect(long).not.toContain('"m0t0"')
+  expect(short).toContain('"m0t0"')
 })
 
 test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {

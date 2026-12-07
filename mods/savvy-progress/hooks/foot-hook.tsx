@@ -33,11 +33,14 @@ export function onFoot(on: On): void {
 
     return (
       <Box width={0} height={1}>
-        <Box position="absolute" anchor="above" right={BOX.right} width={cols}>
+        <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
           <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
             {land(ui, props, cols)}
           </Box>
-          <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
+          {/* Placed after the land, so painted over it: the pointer on a step's mark is the Client's, which opens its card. */}
+          <Box position="absolute" left={0} bottom={0} width={cols}>
+            <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
+          </Box>
         </Box>
       </Box>
     )

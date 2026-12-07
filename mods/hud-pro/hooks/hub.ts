@@ -1,6 +1,8 @@
+import { clockText } from './forecast'
 import { FIVE_HOUR, isFull, percentText } from './format'
-import { longLabels, usedWord, words } from './words'
-import type { HubCard, HubTone, HudUsage } from '../types'
+import type { Pace } from './pace'
+import { longLabels, paceWords, usedWord, words } from './words'
+import type { HubCard, HubTone, HudGauge, HudUsage } from '../types'
 
 // The MODZ main panel's view of this mod (DESIGN.md §9): a one-line card under `hub`, and the
 // open request it writes to `modz.open` when its row is pressed.
@@ -19,14 +21,30 @@ function hubTone(fivePercent: number): HubTone {
   return fivePercent >= WARN_PERCENT ? 'warn' : 'idle'
 }
 
-// "5 saatlik hak %44 kullanıldı · haftalık hak %17 kullanıldı": each number with its name and what it counts, as a
-// person reads it (the hub wraps it); the 5-hour window alone sets the tone, as it is the one that stops work.
-export function hubOf(usage: HudUsage | null): Pick<HubCard, 'detail' | 'tone'> {
+// The forecast for the window `pace` reads (pace.ts), by the clock rather than a countdown: when it runs out at the
+// pace so far, or that the measured pace lasts until it refills; nothing without a measure.
+// Said to the quarter hour ("civarı"): the estimate moves a little with each reading, the card only now and then.
+const QUARTER_MS = 15 * 60_000
+
+function paceText(gauge: HudGauge, told: { pace: Pace | null; nowMs: number }): string {
+  const { pace } = told
+  if (pace === null || pace.gauge.id !== gauge.id || isFull(gauge.percent)) return ''
+  if (pace.fullAt !== null) return paceWords().ends(clockText(Math.round(pace.fullAt / QUARTER_MS) * QUARTER_MS, told.nowMs))
+
+  return pace.perHour !== null && gauge.resetsAt !== null ? paceWords().lasts : ''
+}
+
+// "5 saatlik hak %44 kullanıldı, bu hızla 14:30 civarı biter · haftalık hak %17 kullanıldı": each number with its name
+// and what it counts, as a person reads it (the hub wraps it); the 5-hour window alone sets the tone, as it is the one
+// that stops work.
+export function hubOf(usage: HudUsage | null, told: { pace: Pace | null; nowMs: number } = { pace: null, nowMs: 0 }): Pick<HubCard, 'detail' | 'tone'> {
   const gauges = HUB_GAUGES.flatMap(id => usage?.gauges.filter(gauge => gauge.id === id) ?? [])
   const detail = gauges.map(gauge => {
     const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, ' ')
+    const said = isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`
+    const pace = paceText(gauge, told)
 
-    return isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`
+    return pace === '' ? said : `${said}, ${pace}`
   }).join(' · ')
   const five = gauges.find(gauge => gauge.id === FIVE_HOUR)?.percent ?? 0
 

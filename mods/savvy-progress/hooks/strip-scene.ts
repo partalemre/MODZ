@@ -16,6 +16,8 @@ import { EDGE, isDone, stoneHovers, trackSvg } from './strip-stones'
 import type { Talk } from './strip-team'
 import { bubble, HAPPY, THOUGHT, WORRIED } from './strip-thought'
 import type { Sky } from './sun'
+import { SEVEN_DAY, whenText } from './runway'
+import type { Runway } from './runway'
 import { paneSvg } from './theme'
 import { dressOf } from './tiers'
 import { IS_HANDS_ON } from './work-kind'
@@ -42,7 +44,7 @@ export type Step = { subject: string; status: string; crew?: readonly { name: st
 /**
  * `from`: where the crab stood before the plan moved on; it walks in from there. `talk`: a teammate on the project.
  * `helpers`: the helper agents to draw. `ticked`: steps just seen done. `lead`: the session's time and cost for the
- * crab's card, and `now` on the minute for the helpers' cards.
+ * crab's card with its allowances' forecasts (runway.ts), and `now` on the minute for the helpers' cards.
  */
 export type SceneSpec = {
   width: number
@@ -54,7 +56,7 @@ export type SceneSpec = {
   talk?: Talk
   helpers?: readonly Helper[]
   ticked?: readonly number[]
-  lead?: { busyMs: number; cost: number }
+  lead?: { busyMs: number; cost: number; limits?: readonly Runway[] }
   now?: number
 }
 
@@ -113,11 +115,36 @@ function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? '' : 'br' }
 }
 
+const FULL = 100
+// The run-out moment moves a little with each reading: said to the quarter hour ("civarı"), so the card's words, and
+// the frame's source with them, change only now and then.
+const QUARTER_MS = 15 * 60_000
+
+// "Bu hızla": the allowance that runs out first at the pace so far, by the clock (a moment, so nothing counts down),
+// else which one's pace lasts until its reset; with neither measured the card says nothing of it.
+function paceLines(limits: readonly Runway[], now: number): CardLine[] {
+  const pace = t().stripPace
+  const nameOf = (run: Runway): string => (run.kind === SEVEN_DAY ? t().stripWeek : t().stripFive)
+  const first = limits.flatMap(run => (run.endsAt === null ? [] : [{ run, at: run.endsAt }])).sort((one, two) => one.at - two.at)[0]
+  if (first !== undefined) {
+    const at = Math.round(first.at / QUARTER_MS) * QUARTER_MS
+    const text = first.run.percent >= FULL ? pace.full(nameOf(first.run)) : pace.ends(nameOf(first.run), whenText(at, now))
+
+    return [{ label: pace.label, text }]
+  }
+  const lasting = limits.find(run => run.isLasting === true)
+
+  return lasting === undefined ? [] : [{ label: pace.label, text: pace.lasts(nameOf(lasting)) }]
+}
+
 function leadLines(spec: SceneSpec, lay: Layout, doing: string): CardLine[] {
   const card = t().stripCard
   const step = spec.steps[lay.standIndex]
-  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: 2 }]
-  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }]
+  const pace = spec.lead === undefined ? [] : paceLines(spec.lead.limits ?? [], spec.now ?? 0)
+  // With the pace line the plan's step keeps to one line, so the card stays six lines tall and inside the scene.
+  const planMax = pace.length > 0 ? 1 : 2
+  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: planMax }]
+  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }, ...pace]
 
   return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead]
 }

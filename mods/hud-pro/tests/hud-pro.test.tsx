@@ -247,6 +247,23 @@ test('the MODZ card reads both plan windows, the 5-hour one sets its tone, a sam
   expect(hubOf({ gauges: [{ id: 'five_hour', percent: 100 }] } as any).detail).toBe('5 saatlik hak doldu')
 })
 
+test('the MODZ card adds the forecast to the window it reads: when it runs out by the clock, or that it lasts', () => {
+  setLang('tr')
+  const nowMs = Date.parse('2026-12-07T09:00:00Z')
+  const gauge = { id: 'five_hour', label: '5h', percent: 60, resetsAt: new Date(nowMs + 3 * MS_PER_HOUR).toISOString() }
+  const usage = { gauges: [gauge] } as any
+  // Two minutes past a quarter hour: said as the quarter hour.
+  const ends = { gauge, readings: 4, perHour: 20, fullAt: nowMs + 2 * MS_PER_HOUR + 2 * 60_000 }
+  const at = new Date(nowMs + 2 * MS_PER_HOUR)
+  const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+
+  expect(hubOf(usage, { pace: ends, nowMs }).detail).toBe(`5 saatlik hak %60 kullanıldı, bu hızla ${clock} civarı biter`)
+  expect(hubOf(usage, { pace: { ...ends, perHour: 5, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı, bu hızla yenilenene kadar yetiyor')
+  // Too few readings: no forecast, no words.
+  expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı')
+  expect(hubOf(usage).detail).toBe('5 saatlik hak %60 kullanıldı')
+})
+
 test('a count takes its unit after rounding: never "1000k"', () => {
   setLang('tr')
   expect(compact(999_950)).toBe('1M')

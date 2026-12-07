@@ -20,6 +20,13 @@ export const shortLabels = (): Labels => pick(SHORT)
 export const longLabels = (): Labels => pick(LONG)
 // What a percent of an allowance counts, said after it on the hub's row.
 export const usedWord = (): string => pick({ en: 'used', tr: 'kullanıldı' })
+// The hub's forecast beside a window's percent: when it runs out at the pace so far, or that the pace lasts.
+type PaceWords = { ends: (time: string) => string; lasts: string }
+export const paceWords = (): PaceWords =>
+  pick<PaceWords>({
+    en: { ends: time => `at this pace runs out around ${time}`, lasts: 'at this pace it lasts until it refills' },
+    tr: { ends: time => `bu hızla ${time} civarı biter`, lasts: 'bu hızla yenilenene kadar yetiyor' },
+  })
 
 // How numbers read: the decimal mark, where the percent sign goes, a full window, the countdown units.
 export type Units = { decimalMark: string; percent: (rounded: number) => string; full: string; day: string; hour: string; minute: string; billion: string }

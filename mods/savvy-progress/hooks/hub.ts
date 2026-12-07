@@ -2,13 +2,14 @@ import type { AgentRun, Flow, HubCard, HubLive, HubTone, Job, OtherChat, Tracked
 import { quietOf, waitingOf } from './chats'
 import { clip, fmtCost } from './format'
 import { t } from './i18n'
-import { deriveJob } from './job'
+import { deriveJob, jobAgents } from './job'
 import type { JobView } from './job'
 import { crewOf, isMain } from './main-run'
 import { outsideWords } from './outside'
 import { isSame } from './same'
 import { HUB_PANE } from './state'
 import { isWorking } from './crew-state'
+import { crewCountOf } from './pane-data'
 
 // The MODZ data path (DESIGN.md §9), its pure half: whether the hub's open request names this
 // pane, and what this mod's one-line card says. The hooks live where `$` is: band.tsx opens the
@@ -28,26 +29,40 @@ export const toneOf = (view: JobView | null): HubTone => {
 
 /**
  * Each number once, with its verb: "1 ajan çalışıyor · 2 bitti · 1 hata" while agents run on their own, "Görevler 3/4 ·
- * 2 ajan çalışıyor" under a task list or a report, the band's label alone once all are done, "" with no job; then
- * "1 sohbet bekliyor" while another chat on this machine waits on the person, else "2 sohbet çalışıyor". The hub
- * wraps the words, so nothing is cut.
+ * 2 ajan çalışıyor" under a task list or a report, "3 yardımcı bitti · sonuncusu: …" once this job's helpers (`crew`)
+ * are all done, "" with no job; then "1 sohbet bekliyor" while another chat on this machine waits on the person, else
+ * "2 sohbet çalışıyor". The hub wraps the words, so nothing is cut.
  */
-export const hubDetailOf = (view: JobView | null, running: number, others: { waiting?: number; working?: number } = {}): string => {
+export const hubDetailOf = (view: JobView | null, running: number, others: { waiting?: number; working?: number } = {}, crew: readonly AgentRun[] = []): string => {
   const { waiting = 0, working = 0 } = others
-  const jobPart = view ? jobWords(view, running) : ''
+  const jobPart = view ? jobWords(view, running, crew) : ''
   const works = working > 0 ? t().chats.hubWorks(working) : ''
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works
 
   return [jobPart, waits].filter(Boolean).join(SEP)
 }
 
-function jobWords(view: JobView, running: number): string {
-  if (view.isFinished) return view.label
+function jobWords(view: JobView, running: number, crew: readonly AgentRun[]): string {
+  if (view.isFinished) return endedWords(crew) ?? view.label
   if (view.source !== 'agents') return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label
   const ended = view.done - view.failed
   const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : ''
 
   return `${t().hubCrew(view.active, ended)}${failed}`
+}
+
+// The helpers once none works: how many ended, how many failed, and what the last one to end was sent to do. None
+// known, or one still at work, quiet or waiting on its own (a report may say done before its helpers are), leaves
+// the band's own words.
+function endedWords(crew: readonly AgentRun[]): string | undefined {
+  const count = crewCountOf([...crew])
+  if (crew.length === 0 || count.running + (count.quiet ?? 0) + (count.waiting ?? 0) > 0) return undefined
+  const ended = count.done + (count.stopped ?? 0) + (count.ended ?? 0)
+  const last = [...crew].reverse().sort((one, two) => (two.endedAt ?? two.startedAt) - (one.endedAt ?? one.startedAt))[0]
+  const task = last === undefined ? '' : last.description || last.type
+  const parts = [ended > 0 ? t().hubEnded(ended) : '', count.failed > 0 ? t().errors(count.failed) : '', task === '' ? '' : t().hubLast(clip(task, LABEL_MAX))]
+
+  return parts.filter(Boolean).join(SEP)
 }
 
 /** Everything the card is drawn from, as it is stored. */
@@ -74,12 +89,15 @@ const lineLabel = (a: AgentRun): string => {
 
 /**
  * The running agents as the hub lists them (DESIGN.md §9): what each works on, when it started (the hub tells the
- * time itself, so a running clock costs no write) and its cost once it has one; a few by name, the rest counted.
+ * time itself, so a running clock costs no write) and its cost once it has one; a few by name, the newest first, the
+ * rest counted. `isCrewOnly`: a job of helpers is shown, so the row speaks of them alone, never of this chat's own loop.
  */
-export const hubLiveOf = (agents: AgentRun[]): HubLive | undefined => {
-  // The main loop leads: what this chat itself does now is the first thing asked of the hub.
+export const hubLiveOf = (agents: AgentRun[], isCrewOnly = false): HubLive | undefined => {
+  // With no helpers' job the main loop leads: what this chat itself does now is the first thing asked of the hub.
   // At work only: the state every surface reads (crew-state.ts), so the hub never counts a silent or waiting one.
-  const running = [...agents.filter(a => isWorking(a) && isMain(a)), ...crewOf(agents).filter(isWorking)]
+  // The list is in arrival order: reversed first, so of two started at one moment the later one leads.
+  const helpers = crewOf(agents).filter(isWorking).reverse().sort((one, two) => two.startedAt - one.startedAt)
+  const running = isCrewOnly ? helpers : [...agents.filter(a => isWorking(a) && isMain(a)), ...helpers]
   if (running.length === 0) return undefined
   const lines = running.slice(0, LIVE_LINES).map(a => ({
     // The main loop's line says what it does now, in plain words; an agent's line, the task it was handed.
@@ -96,9 +114,10 @@ export type HubShown = Pick<HubCard, 'detail' | 'tone' | 'live'>
 export const hubCardOf = (src: HubSources): HubShown => {
   const view = deriveJob({ flow: src.flow, agents: src.agents, job: src.job, tasks: src.tasks })
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter(chat => chat.state === 'working').length }
-  const live = hubLiveOf(src.agents)
+  const live = hubLiveOf(src.agents, view !== null)
   const tone = !view && (others.working > 0 || live !== undefined) ? 'live' : toneOf(view)
-  return { detail: hubDetailOf(view, crewOf(src.agents).filter(isWorking).length, others), tone, ...(live ? { live } : {}) }
+  const crew = view === null ? [] : crewOf(jobAgents(src))
+  return { detail: hubDetailOf(view, crewOf(src.agents).filter(isWorking).length, others, crew), tone, ...(live ? { live } : {}) }
 }
 
 /** Whether the stored card already shows this, so it is not written again. */

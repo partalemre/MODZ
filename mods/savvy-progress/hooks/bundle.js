@@ -122,6 +122,7 @@ const en = {
   stripRunsOut: (when) => `at this pace runs out ${when}`,
   stripResets: (when) => `resets ${when}`,
   stripFull: "used up",
+  stripPace: { label: "At this pace", ends: (allowance, when) => `${allowance} runs out around ${when}`, full: (allowance) => `${allowance} used up`, lasts: (allowance) => `the ${allowance} lasts until it resets` },
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural(n, "helper agent", "helper agents")} working`,
   andMore: (first, n) => `${first} and ${plural(n, "more task", "more tasks")}`,
@@ -141,6 +142,8 @@ const en = {
     aiWrote: (name) => `${name}'s AI wrote`
   },
   hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
+  hubEnded: (n) => `${n} ${n === 1 ? "helper" : "helpers"} done`,
+  hubLast: (task) => `the last one: ${task}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
@@ -324,6 +327,7 @@ const ru = {
   stripRunsOut: (when) => `при таком темпе кончится ${when}`,
   stripResets: (when) => `обновится ${when}`,
   stripFull: "исчерпан",
+  stripPace: { label: "При таком темпе", ends: (allowance, when) => `${allowance} кончится около ${when}`, full: (allowance) => `${allowance} исчерпан`, lasts: (allowance) => `${allowance}: хватит до обновления` },
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
   andMore: (first, n) => `${first} и ещё задач: ${n}`,
@@ -343,6 +347,8 @@ const ru = {
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
   hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
+  hubEnded: (n) => `помощников закончили: ${n}`,
+  hubLast: (task) => `последний: ${task}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
@@ -547,6 +553,7 @@ const tr = {
   stripRunsOut: (when) => `bu hızla ${when} biter`,
   stripResets: (when) => `${when} yenilenir`,
   stripFull: "doldu",
+  stripPace: { label: "Bu hızla", ends: (allowance, when) => `${allowance} ${when} civarı biter`, full: (allowance) => `${allowance} doldu`, lasts: (allowance) => `${allowance} yenilenene kadar yetiyor` },
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
   andMore: (first, n) => `${first} ve ${n} iş daha`,
@@ -566,6 +573,8 @@ const tr = {
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
   hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
+  hubEnded: (n) => `${n} yardımcı bitti`,
+  hubLast: (task) => `sonuncusu: ${task}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
@@ -3415,21 +3424,31 @@ const toneOf = (view) => {
     return "live";
   return view.failed ? "warn" : "ok";
 };
-const hubDetailOf = (view, running, others = {}) => {
+const hubDetailOf = (view, running, others = {}, crew = []) => {
   const { waiting = 0, working = 0 } = others;
-  const jobPart = view ? jobWords(view, running) : "";
+  const jobPart = view ? jobWords(view, running, crew) : "";
   const works = working > 0 ? t().chats.hubWorks(working) : "";
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works;
   return [jobPart, waits].filter(Boolean).join(SEP);
 };
-function jobWords(view, running) {
+function jobWords(view, running, crew) {
   if (view.isFinished)
-    return view.label;
+    return endedWords(crew) ?? view.label;
   if (view.source !== "agents")
     return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label;
   const ended = view.done - view.failed;
   const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : "";
   return `${t().hubCrew(view.active, ended)}${failed}`;
+}
+function endedWords(crew) {
+  const count = crewCountOf([...crew]);
+  if (crew.length === 0 || count.running + (count.quiet ?? 0) + (count.waiting ?? 0) > 0)
+    return;
+  const ended = count.done + (count.stopped ?? 0) + (count.ended ?? 0);
+  const last = [...crew].reverse().sort((one, two) => (two.endedAt ?? two.startedAt) - (one.endedAt ?? one.startedAt))[0];
+  const task = last === undefined ? "" : last.description || last.type;
+  const parts = [ended > 0 ? t().hubEnded(ended) : "", count.failed > 0 ? t().errors(count.failed) : "", task === "" ? "" : t().hubLast(clip$2(task, LABEL_MAX))];
+  return parts.filter(Boolean).join(SEP);
 }
 const LIVE_LINES = 3;
 const LABEL_MAX = 160;
@@ -3443,8 +3462,9 @@ const lineLabel = (a) => {
   const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `;
   return `${head}${clip$2(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`;
 };
-const hubLiveOf = (agents) => {
-  const running = [...agents.filter((a) => isWorking$1(a) && isMain(a)), ...crewOf$1(agents).filter(isWorking$1)];
+const hubLiveOf = (agents, isCrewOnly = false) => {
+  const helpers = crewOf$1(agents).filter(isWorking$1).reverse().sort((one, two) => two.startedAt - one.startedAt);
+  const running = isCrewOnly ? helpers : [...agents.filter((a) => isWorking$1(a) && isMain(a)), ...helpers];
   if (running.length === 0)
     return;
   const lines = running.slice(0, LIVE_LINES).map((a) => ({
@@ -3457,9 +3477,10 @@ const hubLiveOf = (agents) => {
 const hubCardOf = (src) => {
   const view = deriveJob({ flow: src.flow, agents: src.agents, job: src.job, tasks: src.tasks });
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter((chat) => chat.state === "working").length };
-  const live = hubLiveOf(src.agents);
+  const live = hubLiveOf(src.agents, view !== null);
   const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf(view);
-  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isWorking$1).length, others), tone, ...live ? { live } : {} };
+  const crew = view === null ? [] : crewOf$1(jobAgents(src));
+  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isWorking$1).length, others, crew), tone, ...live ? { live } : {} };
 };
 const isShowing = (card, shown) => card.detail === shown.detail && card.tone === shown.tone && isSame(card.live, shown.live);
 
@@ -4839,7 +4860,7 @@ const SEVEN_DAY = "seven_day";
 const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR, [SEVEN_DAY]: 7 * DAY };
 const MIN_ELAPSED = 0.05;
 const MIN_PERCENT = 3;
-const FULL$1 = 100;
+const FULL$2 = 100;
 const TWO_DIGITS = 2;
 function runwayOf(limit, now) {
   const span = SPAN_MS[limit.kind];
@@ -4849,13 +4870,13 @@ function runwayOf(limit, now) {
   if (Number.isNaN(reset))
     return { kind: limit.kind, percent: limit.percentUsed, resetsAt: null, endsAt: null };
   const base = { kind: limit.kind, percent: limit.percentUsed, resetsAt: reset };
-  if (limit.percentUsed >= FULL$1)
+  if (limit.percentUsed >= FULL$2)
     return { ...base, endsAt: now };
   const elapsed = now - (reset - span);
   if (elapsed < span * MIN_ELAPSED || limit.percentUsed < MIN_PERCENT)
     return { ...base, endsAt: null };
-  const endsAt = now + elapsed * (FULL$1 - limit.percentUsed) / limit.percentUsed;
-  return { ...base, endsAt: endsAt < reset ? endsAt : null };
+  const endsAt = now + elapsed * (FULL$2 - limit.percentUsed) / limit.percentUsed;
+  return endsAt < reset ? { ...base, endsAt } : { ...base, endsAt: null, isLasting: true };
 }
 function whenText(at, now) {
   const moment = new Date(at);
@@ -5860,11 +5881,27 @@ function leadOf$1(spec, isWalkingIn) {
   const body = crab$4(0, -GRID$2.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
+const FULL$1 = 100;
+const QUARTER_MS = 15 * 60000;
+function paceLines(limits, now) {
+  const pace = t().stripPace;
+  const nameOf = (run) => run.kind === SEVEN_DAY ? t().stripWeek : t().stripFive;
+  const first = limits.flatMap((run) => run.endsAt === null ? [] : [{ run, at: run.endsAt }]).sort((one, two) => one.at - two.at)[0];
+  if (first !== undefined) {
+    const at = Math.round(first.at / QUARTER_MS) * QUARTER_MS;
+    const text = first.run.percent >= FULL$1 ? pace.full(nameOf(first.run)) : pace.ends(nameOf(first.run), whenText(at, now));
+    return [{ label: pace.label, text }];
+  }
+  const lasting = limits.find((run) => run.isLasting === true);
+  return lasting === undefined ? [] : [{ label: pace.label, text: pace.lasts(nameOf(lasting)) }];
+}
 function leadLines(spec, lay, doing) {
   const card = t().stripCard;
   const step = spec.steps[lay.standIndex];
-  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: 2 }];
-  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }];
+  const pace = spec.lead === undefined ? [] : paceLines(spec.lead.limits ?? [], spec.now ?? 0);
+  const planMax = pace.length > 0 ? 1 : 2;
+  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: planMax }];
+  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }, ...pace];
   return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead];
 }
 const leadCard = (spec) => leadLines(spec, layoutOf$1(spec), leadOf$1(spec, false).doing);
@@ -5927,7 +5964,7 @@ const withPace = (limits, pace) => {
     return limits;
   const fullAt = told.fullAt;
   const isBeforeReset = (run) => fullAt === null || run.resetsAt === null || fullAt < run.resetsAt;
-  return limits.map((run) => run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt } : run);
+  return limits.map((run) => run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt, isLasting: false } : run);
 };
 async function factsOf$1(io) {
   const usage = await io.usage().catch(() => {
@@ -6021,7 +6058,7 @@ async function stripFacts(io) {
   const seen = await factsOf$1(io);
   return { ...seen, steps: withCrew(seen.steps, seen.crew) };
 }
-const leadOf = (facts, spec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost });
+const leadOf = (facts, spec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost, limits: facts.limits });
 async function sceneSpecOf(io, facts, width) {
   const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
   const sky = { ...skyOf(facts.now, await io.place().catch(() => {

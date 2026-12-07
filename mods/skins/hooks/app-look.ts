@@ -51,6 +51,7 @@ export const SKY_GLASS = { blur: 0, opacity: 0.78 }
 
 export const WORLD_SCENE = 'modz-world'
 // The world needs a clearer veil than the sky's: its land carries the open strip's crabs (measured in the app).
+// savvy-progress' sky-palette.ts (GLASS) picks the sky's colours for what shows through this: change both together.
 export const WORLD_GLASS = { blur: 0, opacity: 0.66 }
 
 type Backdrop = { scene: string; glass: typeof SKY_GLASS }

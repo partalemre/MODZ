@@ -1,6 +1,9 @@
 import type { CrabMood } from '../types'
 import type { Was } from './backdrop-change'
-import { ARC_STEPS, farY, glowDef, heavens, HORIZON, SUN, washCss, washDef } from './backdrop-sky'
+import { ARC_STEPS, farY, glowDef, heavens, HORIZON, SKY_FRAME, SUN, washCss } from './backdrop-sky'
+import type { Frame } from './backdrop-sky'
+import { fromFoot, worldFrame } from './backdrop-world'
+import type { Room } from './backdrop-world'
 import { CROSS_S, fogBanks, H, snowCap, W, weatherCss } from './backdrop-weather'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
@@ -72,16 +75,16 @@ const embers = (): string =>
 const css = (sky: Sky, moving: string): string => `<style>:root{color-scheme:light dark}
 ${washCss(sky, 'b-s')}
 .b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
-.b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
-@media (prefers-color-scheme: dark){.b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
-.b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}.b-moon{fill:${SUN.moon}}}
+.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
+@media (prefers-color-scheme: dark){.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
+.b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:.08}.b-moon{fill:${SUN.moon}}}
 .b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
 .b-tw{animation:b-tw 6s ease-in-out infinite}@keyframes b-tw{50%{opacity:.15}}
 .b-breath{animation:b-breath 6s ease-in-out infinite}@keyframes b-breath{50%{opacity:.5}}
-.b-fall{opacity:.5;animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
-@keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:.5}100%{transform:translate(-18px,60px);opacity:0}}
+.b-fall{animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
+@keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:1}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 ${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
@@ -91,18 +94,20 @@ ${weatherCss}${moving}
  * `at`: the clock in ms, which only places the clouds on their round; without it they start where they are drawn.
  * `was`: the sky it is moving on from, while that change plays (backdrop.tsx keeps it for SETTLE_MS).
  */
-export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined }
+export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined; room?: Room | undefined }
 
-/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. */
-export const backdropKey = ({ sky, mood }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood].join(' ')
+/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Only the
+ *  world reads `room` (the chat's width), so only its key holds it. */
+export const backdropKey = ({ sky, mood, room }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, room === undefined ? '' : worldFrame(room).name].join(' ')
 
 const SECOND_MS = 1000
 
-// The air (backdrop-sky.ts) and its style, for the clock `at`.
-function airOf({ sky, at = 0, was }: BackdropSpec): { style: string; defs: string; air: string } {
-  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS) % CROSS_S, at, was })
+// The air (backdrop-sky.ts) and its style, for the clock `at`, laid out by `frame`: the wash first, then the old one
+// fading, what lies under the light, the light, and what passes over it.
+function airOf({ sky, at = 0, was }: BackdropSpec, frame: Frame): { style: string; wash: string; back: string; light: string; front: string } {
+  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS) % CROSS_S, at, was, frame })
 
-  return { style: css(sky, drawn.css), defs: washDef('b-sky', 'b-s'), air: `<rect class="b-sky" width="${W}" height="${H}" fill="url(#b-sky)"/>${drawn.svg}` }
+  return { style: css(sky, drawn.css), wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
 }
 
 const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string }): string => {
@@ -113,11 +118,12 @@ const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string })
 
 /** The window's backdrop under `sky` in `mood`: one drawing for light and dark windows, the same for the same spec. */
 export function backdropSvg(spec: BackdropSpec): string {
-  const { style, defs, air } = airOf(spec)
+  const { style, wash, back, light, front } = airOf(spec, SKY_FRAME)
+  const air = wash + back + light + front
   const horizon = moodGlow(spec.mood, { cx: String(W / 2), cy: HORIZON, rx: String(W * 0.6) })
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === 'working' ? embers() : ''}<path class="b-near" d="${under(nearY)}"/>${pines()}`
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${style}<defs>${defs}</defs><g class="b-art">${air}${land}</g></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${style}<g class="b-art">${air}${land}</g></svg>`
 }
 
 // ---------------------------------------------------------------------------
@@ -164,8 +170,6 @@ const worldEmbers = (): string =>
     return `<rect class="b-em" x="${(((i + rnd(i, 31)) * 100) / EMBERS).toFixed(1)}%" y="${-(worldMid(i * 97) + 4).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
   }).join('')
 
-// A layer measured up from the window's bottom edge: its own origin is that edge's left end, y grows downward.
-const fromFoot = (inner: string): string => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`
 
 // What the weather leaves on the land: fog among the ranges, snow on the near crest; while the weather changes,
 // the old one thins away and the new one rolls in.
@@ -180,10 +184,12 @@ function onLand({ sky, was }: BackdropSpec): string {
 
 /** The window's backdrop with the land at its foot: one drawing for light and dark windows. Its key is `backdropKey`. */
 export function worldSvg(spec: BackdropSpec): string {
-  const { style, defs, air } = airOf(spec)
+  const { style, wash, back, light, front } = airOf(spec, worldFrame(spec.room))
   const glow = moodGlow(spec.mood, { cx: '50%', cy: -worldMid(0), rx: '62%' })
-  const sky = `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${air}</g></svg>`
+  const inView = (inner: string): string => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${inner}</g></svg>`
+  // The wash and the light are laid in the window's own pixels (backdrop-world.ts); stars and clouds in the picture's.
+  const sky = wash + inView(back) + light + inView(front)
   const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${spec.mood === 'working' ? worldEmbers() : ''}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>${onLand(spec)}`)
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}<defs>${defs}</defs>${sky}${land}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${sky}${land}</svg>`
 }

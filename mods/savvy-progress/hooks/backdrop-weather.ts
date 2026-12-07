@@ -1,3 +1,5 @@
+import { isDullOf, WEATHER_INK } from './sky-palette'
+import type { Scheme } from './sky-palette'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
 import type { Weather } from './weather'
@@ -10,8 +12,7 @@ import type { Weather } from './weather'
 export const W = 1600
 export const H = 1000
 
-// Weather that greys the whole sky: the sun or the moon only glimmers through, and no stars.
-export const isDullOf = (weather: Weather | undefined): boolean => weather !== undefined && weather !== 'clear' && weather !== 'cloudy'
+export { isDullOf }
 
 // One cell of a cloud, in viewBox units: the strip's pixel cut at the window's scale.
 const CELL = 6
@@ -87,6 +88,8 @@ const DECK: Partial<Record<Weather, { low: number; cls: string }>> = {
   snow: { low: 250, cls: 'b-deck b-pale' },
   storm: { low: 330, cls: 'b-deck b-dark' },
 }
+// The deck fades out from this far over its line to this far under it: its lowest puffs and the steps of its edge go soft.
+const DECK_FADE = { above: 150, below: 40 }
 // The deck's underside hangs in round puffs about this wide, each a little different.
 const PUFF = 150
 const OVERHANG = 300
@@ -114,16 +117,24 @@ function deck(weather: Weather): string {
   }
   const d = `M${-OVERHANG} -${CELL}H${W + OVERHANG}${runs.map(run => `V${run.y}H${run.x - run.w}`).join('')}`
   const lip = runs.map(run => rect(run.x - run.w, run.y - CELL, run.w, CELL)).join('')
+  // The deck's lower part fades out downward: its puffs soften into the sky, with no hard line through the words.
+  const id = `b-dfade-${weather}`
+  const fade = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${shape.low - DECK_FADE.above}" x2="0" y2="${shape.low + DECK_FADE.below}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}"><rect x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}" fill="url(#${id}-g)"/></mask>`
 
-  return `<path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/>`
+  return `${fade}<g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/></g>`
 }
+
+// Clouds by the hour on a fair day (none by night), by the weather where it says, and under a dull sky's deck low
+// scud with a few clouds over it.
+const FAIR: Record<Sky['phase'], readonly Drift[]> = { night: [], day: DRIFTS.fair, dawn: DRIFTS.low, dusk: DRIFTS.low }
+const BY_WEATHER: Partial<Record<Weather, readonly Drift[]>> = { clear: [], fog: [], cloudy: DRIFTS.cloudy }
+const DULL = [...DRIFTS.scud, ...DRIFTS.low]
 
 /** The drifting clouds of `sky`: their css and their drawing, placed `seconds` into their round; `name` leads their classes. */
 export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string; svg: string } {
-  const fair = sky.phase === 'night' ? [] : sky.phase === 'day' ? DRIFTS.fair : DRIFTS.low
   const weather = sky.weather
-  const places = weather === 'clear' || weather === 'fog' ? [] : weather === 'cloudy' ? DRIFTS.cloudy : isDullOf(weather) ? DRIFTS.scud : fair
-  const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: places === DRIFTS.scud }))
+  const places = (weather === undefined ? undefined : BY_WEATHER[weather]) ?? (isDullOf(weather) ? DULL : FAIR[sky.phase])
+  const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: isDullOf(weather) && i < DRIFTS.scud.length }))
 
   return { css: drawn.map(one => one.css).join(''), svg: drawn.map(one => one.svg).join('') }
 }
@@ -133,9 +144,9 @@ export const deckOf = (weather: Weather | undefined): string => (weather === und
 
 // What falls through the air: a far layer, thin and faint, and a near one; sparse and slow, words lie over it.
 const FALLS: Partial<Record<Weather, { far: number; near: number; seconds: number; isSnow: boolean }>> = {
-  rain: { far: 34, near: 18, seconds: 1.4, isSnow: false },
-  storm: { far: 46, near: 30, seconds: 1.0, isSnow: false },
-  snow: { far: 36, near: 16, seconds: 11, isSnow: true },
+  rain: { far: 44, near: 24, seconds: 1.4, isSnow: false },
+  storm: { far: 60, near: 40, seconds: 1.0, isSnow: false },
+  snow: { far: 44, near: 22, seconds: 11, isSnow: true },
 }
 const FALL_TOP = 300
 
@@ -146,7 +157,7 @@ function fallsOf(count: number, seconds: number, layer: { salt: number; isNear: 
     const pace = seconds * (layer.isNear ? 0.8 : 1.15) * (0.8 + rnd(i, layer.salt + 2) * 0.4)
     const beat = `style="animation-duration:${pace.toFixed(2)}s;animation-delay:-${(rnd(i, layer.salt + 3) * pace).toFixed(2)}s"`
     if (layer.isSnow) {
-      const size = layer.isNear ? 5 : 3
+      const size = layer.isNear ? 7 : 4
 
       return `<rect class="b-fall b-flake${layer.isNear ? ' b-fn' : ''}" x="${x}" y="${y}" width="${size}" height="${size}" ${beat}/>`
     }
@@ -176,24 +187,38 @@ const HAZE_UP = 460
 export function fogBanks(wide: number): string {
   const banks = BANKS.map(([up, tall], i) => `<rect class="b-bank" style="animation-duration:${(46 + i * 11).toFixed(0)}s;animation-delay:-${(i * 13).toFixed(0)}s" x="${-FOG_REACH}" y="${-up - tall / 2}" width="${wide + 2 * FOG_REACH}" height="${tall}" fill="url(#b-fog)"/>`).join('')
 
-  const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFB9C4" stop-opacity="0"/><stop offset="1" stop-color="#BFB9C4" stop-opacity=".9"/></linearGradient><rect class="b-bank b-haze" x="0" y="${-HAZE_UP}" width="${wide}" height="${HAZE_UP}" fill="url(#b-haze)"/>`
+  const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset="1" class="b-fogc" stop-opacity=".9"/></linearGradient><rect class="b-bank b-haze" x="0" y="${-HAZE_UP}" width="${wide}" height="${HAZE_UP}" fill="url(#b-haze)"/>`
 
-  return `<linearGradient id="b-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFB9C4" stop-opacity="0"/><stop offset=".5" stop-color="#BFB9C4"/><stop offset="1" stop-color="#BFB9C4" stop-opacity="0"/></linearGradient>${haze}${banks}`
+  return `<linearGradient id="b-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset=".5" class="b-fogc"/><stop offset="1" class="b-fogc" stop-opacity="0"/></linearGradient>${haze}${banks}`
 }
 
 /** Snow lying on a ridge: its crest drawn again as a pale line, `y` px up from the foot at `x`. */
 export const snowCap = (y: (x: number) => number, wide: number, step: number): string =>
   `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join('')}"/>`
 
+// How much of its ink each faint piece takes: a fog's thin deck, the snow on a crest, the snow lying on the land.
+const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 }
+// The snow on a crest, a line this wide.
+const CAP_W = 6
+// The deck's lit edge in a dark window: faint, so its steps draw no line through the words.
+const LIP_DARK = 0.12
+
+// The weather's inks in one scheme (sky-palette.ts, shared with the panel's village): through the glass a cloud is
+// a pale form with a lit rim and a shaded belly, the deck of a dull sky a grey band with puffs, fog a haze.
+function inks(scheme: Scheme): string {
+  const ink = WEATHER_INK[scheme]
+  const fill = (cls: string, [color, alpha]: readonly [string, number]): string => `.${cls}{fill:${color};opacity:${alpha}}`
+
+  return [fill('b-cloud', ink.cloud), fill('b-ct', ink.rim), fill('b-cb', ink.belly), fill('b-deck', ink.deck), fill('b-wet', ink.deck), fill('b-pale', ink.deck), fill('b-dark', ink.storm),
+    `.b-thin{opacity:${(ink.deck[1] * SHARE.thin).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
+    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`].join('')
+}
+
 /** The weather's inks, for a light window and, under the media rule, a dark one; and its loops. */
-export const weatherCss = `.b-cloud{fill:#fff;opacity:.85}.b-cb{fill:#D8D3DC;opacity:.85}.b-ct{fill:#fff;opacity:.95}
-.b-deck{fill:#8D8796;opacity:.22}.b-thin{opacity:.1}.b-wet{fill:#6F6A78;opacity:.22}.b-pale{fill:#B9B3C0;opacity:.28}.b-dark{fill:#4A4552;opacity:.42}.b-lip{fill:#000;opacity:.04}
-.b-drop{stroke:#6F6A78}.b-flake{fill:#8D8796}.b-bank{opacity:.35}.b-cap{fill:none;stroke:#fff;stroke-width:6;opacity:.7}.b-snowfield{fill:#fff;opacity:.5}
-@media (prefers-color-scheme: dark){.b-cloud{fill:#ECE8E1;opacity:.13}.b-cb{fill:#ECE8E1;opacity:.06}.b-ct{fill:#ECE8E1;opacity:.22}
-.b-deck{fill:#1C1A24;opacity:.75}.b-thin{opacity:.35}.b-wet{fill:#16141C;opacity:.85}.b-pale{fill:#302E34;opacity:.7}.b-dark{fill:#08070B;opacity:.8}.b-lip{fill:#000;opacity:.25}
-.b-drop{stroke:#BFB9C4}.b-flake{fill:#ECE8E1}.b-bank{opacity:.07}.b-cap{stroke:#ECE8E1;opacity:.2}.b-snowfield{fill:#ECE8E1;opacity:.045}}
-.b-scud{opacity:.55}.b-dn{stroke-width:2.6;opacity:.6}.b-fn{opacity:.7}.b-flake{animation-name:b-snow}
-@keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.75}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
+export const weatherCss = `${inks('light')}.b-lip{fill:#000;opacity:.06}
+@media (prefers-color-scheme: dark){${inks('dark')}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:${LIP_DARK}}}
+.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
+@keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
 .b-bank{animation:b-bank 50s ease-in-out infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(120px)}}
 `

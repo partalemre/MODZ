@@ -4,7 +4,7 @@ import { cardText, fileLabel, projectLabels, rowsOf, standalone } from '../hooks
 import { projectKindOf, projectKinds } from '../hooks/kinds'
 import { setLang } from '../hooks/kit/lang'
 import { modelSlide } from '../hooks/story-b'
-import { compact } from '../hooks/words'
+import { compact, dayText, words } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
@@ -426,4 +426,12 @@ test('one project under two spellings is one row, under the name it had most', (
   expect(w?.projects).toEqual([{ name: 'Satranç 2', count: 12 }, { name: 'other', count: 9 }])
   expect(w?.topProject).toEqual({ name: 'Satranç 2', count: 12 })
   expect(w?.months[0]?.project).toBe('Satranç 2')
+})
+
+test('the page says the day it was read as a person writes it, never an ISO date', () => {
+  setLang('tr')
+  expect(words().readAt(dayText('2026-11-14'))).toBe('14 Kasım 2026 günü okundu.')
+  expect(words().readAt(dayText('2026-03-04'))).toBe('4 Mart 2026 günü okundu.')
+  setLang('en')
+  expect(words().readAt(dayText('2026-11-14'))).toBe('Read on 14 Nov 2026.')
 })

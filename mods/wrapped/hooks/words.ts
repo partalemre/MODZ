@@ -78,6 +78,13 @@ const longMonths = {
 // `2026-10` → `October` / `Ekim`.
 export const monthName = (month: string): string => pick(longMonths)[Number(month.split('-')[1]) - 1] ?? month
 
+// `2026-11-04` → `4 Nov 2026` / `4 Kasım 2026`: a day as a person writes it.
+export const dayText = (day: string): string => {
+  const [year, month, date] = day.split('-')
+
+  return `${Number(date)} ${pick({ en: MONTHS.en, tr: longMonths.tr })[Number(month) - 1] ?? month} ${year}`
+}
+
 // `2026-10` → `Oct` / `Eki`.
 export const shortMonth = (month: string): string => pick(MONTHS)[Number(month.split('-')[1]) - 1] ?? month
 
@@ -208,6 +215,6 @@ export const words = () =>
       namesOn: 'görünüyor',
       namesOff: 'gizli',
       readAgain: 'Yeniden oku',
-      readAt: (when: string) => `${when} tarihinde okundu.`,
+      readAt: (when: string) => `${when} günü okundu.`,
     },
   })

@@ -13,6 +13,8 @@ export type World = {
   // The lint command's exit code when it differs from the tests'.
   lintCode?: number
   canOpen: boolean
+  // What `uname -s` answers: a Mac opens a file by the kit's rule (Antigravity), any other system with `code -g`.
+  uname?: string
   hold?: Promise<void>
   // Where the session starts; terminal unless a test needs the desktop.
   surface?: 'terminal' | 'desktop'
@@ -82,6 +84,10 @@ function stubHost(on: any, world: World) {
   on('fs.list', (_: any, e: any) => ({ value: (world.tree[e.path] ?? []).map(name => ({ name, kind: name.includes('.') ? 'file' : 'dir', size: 10 })) }))
   on('fs.read', (_: any, e: any) => ({ value: world.texts[e.path] ?? '' }))
   on('fs.exists', (_: any, e: any) => ({ value: world.existing.includes(e.path) }))
+  on('fs.stat', (_: any, e: any) => {
+    if (!world.existing.includes(e.path)) throw new Error(`ENOENT ${e.path}`)
+    return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 0, isLink: false } }
+  })
   on('tool.call', (_: any, e: any) => (e.tool === 'AskUserQuestion' ? answerAsk(world, e) : { result: 'ok' }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
@@ -94,6 +100,7 @@ export async function setup($: any, on: any, world: World) {
   on('process.run', async (_: any, e: any) => {
     // The CI watch's probe (git, gh) is not a check run; this folder is no git repo, so it stops there.
     if (e.argv[0] === 'git' || e.argv[0] === 'gh') return result('', 128)
+    if (e.argv[0] === 'uname') return result(world.uname ?? 'Linux', 0)
     world.runs.push(e.argv)
     if (e.argv[0] === 'nice') world.cwds.push(e.init?.cwd)
     if (e.argv[0] !== 'nice') {

@@ -2,7 +2,9 @@
 import type { EngineInterface, RenderElement } from 'claude-code'
 
 import { setLang } from '../../../checkpoint/hooks/lang'
-import { paneTree } from '../../../checkpoint/hooks/pane'
+import { setLang as setCardLang } from '../../../checkpoint/hooks/kit/lang'
+import { paneTree, undoPaths } from '../../../checkpoint/hooks/pane'
+import { pageFileRefs, readFileRefs } from './file-refs'
 import { AUTO } from '../../../checkpoint/hooks/tidemark'
 import { lang } from '../kit/lang'
 import type { PageAct, PageSite } from './site'
@@ -22,8 +24,9 @@ const EMPTY_VIEW: View = { entries: [], status: null, isBusy: false, pending: nu
 export async function checkpointsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // checkpoint's words read its own language value, which only its own session.start sets: the hub's is the same setting.
   setLang(lang())
+  setCardLang(lang())
   // Side by side: in a busy hooks worker every await waits its turn, and this is the page's first draw (DESIGN.md §9).
-  const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()])
+  const [viewSet, metaSet, themeSet, now, refs] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now(), readFileRefs($)])
   const view = (viewSet.value ?? EMPTY_VIEW) as View
   const meta = (metaSet.value ?? {}) as Opts['meta']
   const theme = (themeSet.value ?? AUTO) as Opts['look']['theme']
@@ -35,5 +38,7 @@ export async function checkpointsPage($: EngineInterface, ui: Ui, site: PageSite
   }
   const look = { theme, columns: site.columns, isRich: site.surface !== 'terminal' }
 
-  return paneTree(ui, view, { now, meta, look, actions }) as RenderElement
+  // The undo's files open by the owner's rule and preview on hover, read by the hub itself (file-refs.ts).
+  const files = look.isRich ? pageFileRefs($, refs, undoPaths(view.pending)) : undefined
+  return paneTree(ui, view, { now, meta, look, actions, ...(files ? { files } : {}) }) as RenderElement
 }

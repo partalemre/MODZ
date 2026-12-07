@@ -1,6 +1,7 @@
 import type { EngineInterface, Timer } from 'claude-code'
 
 import type { Activity, Feel, FileTree, HubCard, Look, ReadCost, Theme, TurnLog } from '../types'
+import type { Peek } from './kit/file-peek'
 import type { ApiMessage } from './readcost'
 
 type Engine = EngineInterface
@@ -22,6 +23,9 @@ export type StateHost = {
   theme(): Promise<Theme | undefined>
   setTheme(theme: Theme): Promise<void>
   feel(): Promise<Feel | undefined>
+  // The hover cards' previews (peeks.ts), by path.
+  peeks(): Promise<Record<string, Peek>>
+  setPeeks(peeks: Record<string, Peek>): Promise<void>
   setFeel(feel: Feel): Promise<void>
   // Whether the MODZ hub runs, and a request for it to come forward (the "← MODZ" button); with a pane, for that page.
   isHubOn(): Promise<boolean>
@@ -37,6 +41,7 @@ export type IoHost = {
   list: Engine['fs']['list']
   stat: Engine['fs']['stat']
   read(path: string): Promise<unknown>
+  readBytes(path: string): Promise<string>
   run: Engine['process']['run']
   now(): Promise<number>
   after(ms: number, fn: () => void): Timer
@@ -49,6 +54,10 @@ export type IoHost = {
   tmpdir(): Promise<string | undefined>
   osEnv(): Promise<string | undefined>
   homeEnv(): Promise<string | undefined>
+  // The editor files open in (kit/file-open.ts): MODZ_OPEN_WITH, Antigravity when unset.
+  openWithEnv(): Promise<string | undefined>
+  // MODZ_PREVIEW=off: file names without hover cards (kit/file-peek.ts).
+  previewEnv(): Promise<string | undefined>
   herdrEnv(): Promise<string | undefined>
   herdrBin(): Promise<string | undefined>
 }

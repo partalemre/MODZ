@@ -4,11 +4,13 @@ import { filesActs } from './actions'
 import { drawDesktop, opening } from './desktop'
 import { HomeButton } from './home'
 import { gitDir, hubAfterTurn, quickStatus } from './gitread'
-import type { Host, IoHost, StateHost, UiHost } from './host'
+import type { Host, StateHost, UiHost } from './host'
+import { ioOf } from './register-io'
 import { actOf, onHubAct } from './hubact'
 import { HUB_PANE, isOpenFor } from './hub'
+import { setLang as setKitLang } from './kit/lang'
 import { setLang } from './lang'
-import { onRows, type RowsMessage, scrollBy } from './keys'
+import { isPageTaller, onRows, type RowsMessage, scrollBy } from './keys'
 import { refreshLook } from './look'
 import { followCwd, sync } from './pane'
 import { promptContext } from './prompt'
@@ -18,12 +20,15 @@ import { sceneOf } from './scene'
 import { isAskedFor, isOffStage, shownOf } from './stage'
 import { mem } from './session'
 import { pinned } from './pin'
+import { isPreviewOff } from './kit/file-peek'
+import { peekEditor, wantPeeks } from './peeks'
 import { openByCommand, openForHub, resumePane, showInHub, startPane } from './start'
 import { drawTerminal } from './terminal'
 import { afterCall, beforeCall, callFailed, isWatched } from './toolcall'
 import { emptyTree, join, posix, useDrives } from './tree'
 import { NO_TURN, syncHub } from './turn'
 import { words } from './words'
+import { learnAddedFolders } from './kit/session-dirs'
 
 const TREE = { plugin: 'filetree', key: 'tree' } as const
 const THEME = { plugin: 'filetree', key: 'theme' } as const
@@ -33,6 +38,7 @@ const READS = { plugin: 'filetree', key: 'reads' } as const
 const LOOK = { plugin: 'filetree', key: 'look' } as const
 const HUB = { plugin: 'filetree', key: 'hub' } as const
 const FEEL = { plugin: 'filetree', key: 'feel' } as const
+const PEEKS = { plugin: 'filetree', key: 'peeks' } as const
 const PANE = 'filetree'
 const ACTIVITY_KEEP = 6
 // Git writes its index and HEAD in steps; the tree reads them once the burst settles.
@@ -60,6 +66,8 @@ function stateOf($: EngineInterface): StateHost {
     setTheme: async theme => { await $.state.set(THEME, theme) },
     feel: async () => (await $.state.get(FEEL)).value,
     setFeel: async feel => { await $.state.set(FEEL, feel) },
+    peeks: async () => (await $.state.get(PEEKS)).value ?? {},
+    setPeeks: async peeks => { await $.state.set(PEEKS, peeks) },
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     isHubDrawing: async () => [(await $.state.get({ plugin: 'modz', key: 'drawn' })).value].flat().includes(HUB_PANE),
     goHome: pane =>
@@ -75,29 +83,6 @@ function stateOf($: EngineInterface): StateHost {
         $.ui.log(`filetree: shown failed (${String(error)})`, { to: 'debug' })
       }
     },
-  }
-}
-
-function ioOf($: EngineInterface): IoHost {
-  return {
-    list: path => $.fs.list(path),
-    stat: (path, options) => $.fs.stat(path, options),
-    read: path => $.fs.read(path),
-    run: (argv, init) => $.process.run(argv, init),
-    now: () => $.clock.now(),
-    after: (ms, fn) => $.clock.after(ms, fn),
-    every: (ms, fn) => $.clock.every(ms, fn),
-    cwd: () => $.session.cwd(),
-    sessionId: () => $.session.id(),
-    messages: async (agentId, last) => {
-      const found = await $.session.messages({ ...(agentId ? { agentId } : {}), as: 'api', ...(last === undefined ? {} : { last }) }).catch(() => [])
-      return Array.isArray(found) ? found : []
-    },
-    tmpdir: () => $.env.get('TMPDIR'),
-    osEnv: () => $.env.get('OS'),
-    homeEnv: () => $.env.get('HOME'),
-    herdrEnv: () => $.env.get('HERDR_ENV'),
-    herdrBin: () => $.env.get('HERDR_BIN_PATH'),
   }
 }
 
@@ -118,8 +103,13 @@ function uiOf($: EngineInterface): UiHost {
   }
 }
 
+// Every change to the tree or the turn asks for the hover cards to be read again (peeks.ts), after it settles.
 function hostOf($: EngineInterface): Host {
-  return { ...stateOf($), ...ioOf($), ...uiOf($) }
+  const h: Host = { ...stateOf($), ...ioOf($), ...uiOf($) }
+  const { putTree, setTurn } = h
+  h.putTree = async fn => { await putTree(fn); void wantPeeks(h) }
+  h.setTurn = async fn => { await setTurn(fn); void wantPeeks(h) }
+  return h
 }
 
 function onStart(on: On): void {
@@ -151,7 +141,10 @@ function onStart(on: On): void {
   }).catch(($, e, next) => next(e))
   on('session.start', async ($, e, next) => {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+    const language = await $.env.get('MODZ_LANG').catch(() => undefined)
+    setLang(language)
+    // The kit's own copy (kit/file-peek.ts's card words) reads its own variable.
+    setKitLang(language)
     await $.command.register({ name: 'filetree', description: words().command })
     const isWindows = (await $.env.get('OS')) === 'Windows_NT'
     useDrives(isWindows)
@@ -246,7 +239,10 @@ function onPane(on: On): void {
     if (await host.look()) void refreshLook(host)
     return result
   })
-  on('ui.scroll', { component: 'Pane', requestId: PANE }, async ($, e) => {
+  on('ui.scroll', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    // A page taller than the panel (the desktop draws the tree whole) is the panel's to scroll; the terminal sizes
+    // its tree to the panel and moves a window of rows itself. Read from the event: there is no surface on it.
+    if (isPageTaller(e)) return next(e)
     await scrollBy(hostOf($), e.by)
     return {}
   })
@@ -276,7 +272,9 @@ function onRender(on: On): void {
     const act = filesActs(host, s.t)
     if (e.surface === 'desktop') {
       const desk = $.ui.resolve(e)
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null }, act))
+      const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()])
+      void wantPeeks(host)
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview), ...(peekEditor() ? { editor: peekEditor() } : {}) }, act))
     }
     const ui = $.ui.resolve(e)
     return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act))
@@ -284,6 +282,8 @@ function onRender(on: On): void {
 }
 
 export const register: Register = (on, options) => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   mem.glyphSetting = typeof options?.glyphs === 'string' ? options.glyphs : 'auto'
   const activity = typeof options?.activity === 'string' ? options.activity : 'reads and writes'
   mem.showReads = activity.includes('reads')

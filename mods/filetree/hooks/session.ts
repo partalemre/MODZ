@@ -20,7 +20,6 @@ export const mem = {
   themePoll: null as Timer | null,
   themeMtime: null as number | null,
   generation: 0,
-  lastPress: { key: '', at: 0 },
   noNerd: false,
   glyphSetting: 'auto',
   follow: true,

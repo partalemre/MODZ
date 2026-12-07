@@ -92,6 +92,8 @@ declare module 'claude-code' {
       weights: Weights | null
       updates: Updates | null
       upkeepFolds: string[]
+      // The file cards the hub's pages show (hooks/pages/file-refs.ts), by path.
+      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
       peek: import('claude-code').StateFamily<'' | 'open' | 'kept'>
     }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
@@ -99,7 +101,7 @@ declare module 'claude-code' {
     // (hooks/village.ts) reads `self` too, and `sky`, the sky the backdrop drew.
     'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; self: unknown; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown; crewGone: unknown; village: unknown; sky: unknown }
     // The Files page the hub draws itself (hooks/pages/files.tsx) reads what filetree keeps.
-    filetree: { hub: HubCard; home: ModzHome; shown: ModzStage; tree: unknown; theme: unknown; activity: unknown; turn: unknown; reads: unknown; look: unknown; feel: unknown }
+    filetree: { hub: HubCard; home: ModzHome; shown: ModzStage; tree: unknown; theme: unknown; activity: unknown; turn: unknown; reads: unknown; look: unknown; feel: unknown; peeks: unknown }
     // The plan page the hub draws itself (hooks/pages.tsx) reads what plan-steps keeps.
     'plan-steps': { hub: HubCard; home: ModzHome; shown: ModzStage; tasks: unknown; doc: unknown; tracks: unknown }
     transceiver: { hub: HubCard; home: ModzHome; shown: ModzStage }

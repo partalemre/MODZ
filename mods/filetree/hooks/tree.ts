@@ -23,7 +23,8 @@ export function emptyTree(root: string): FileTree {
     cursor: '',
     selected: '',
     query: '',
-    showHidden: true,
+    // Dot folders (.git, .claude) and ignored build folders are noise first: one press shows them.
+    showHidden: false,
     showSize: false,
     dirSizes: {},
     git: {},
@@ -162,10 +163,13 @@ export function relative(root: string, path: string): string {
   return path === root ? '' : path.slice(root.endsWith('/') ? root.length : root.length + 1)
 }
 
-export function visibleRows(t: FileTree): Row[] {
+// `shown`: files that show even while hidden ones are off (what Claude touched this turn), with their folders.
+export function visibleRows(t: FileTree, shown: readonly string[] = []): Row[] {
   const kids = new Map<string, FileNode[]>()
+  const ignored = new Set(t.showHidden ? [] : t.ignored)
+  const kept = new Set(shown.flatMap(id => [id, ...ancestorsOf(id, t.root)]))
   for (const n of t.nodes) {
-    if (!t.showHidden && n.hidden) continue
+    if (!t.showHidden && (n.hidden || ignored.has(n.id)) && !kept.has(n.id)) continue
     const list = kids.get(n.parent)
     if (list) list.push(n)
     else kids.set(n.parent, [n])

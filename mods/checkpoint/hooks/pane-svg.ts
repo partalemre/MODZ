@@ -128,8 +128,9 @@ function moreOf(pending: PendingUndo, y: number): { svg: string; height: number;
   return { svg: text({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: 'lo' }), height: MORE_H, text: said }
 }
 
-// "+42 −17" with a bar and what the undo does, then up to five files with their own counts.
-export function diffstatSvg(frame: Frame, pending: PendingUndo): Drawing {
+// "+42 −17" with a bar and what the undo does, then up to five files with their own counts. `isListed`: the files
+// are drawn under it as names that open (pane.tsx), so the picture keeps only the count of the rest.
+export function diffstatSvg(frame: Frame, pending: PendingUndo, isListed = false): Drawing {
   const total = pending.added + pending.removed
   const sumFont: Font = { size: 13, isMono: true }
   const summary = runs({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: 'moss', weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: 'flare', weight: 650, isMono: true }] })
@@ -141,11 +142,12 @@ export function diffstatSvg(frame: Frame, pending: PendingUndo): Drawing {
   const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width
   const note = text({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: 'lo' })
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13
-  const isTall = pending.files.some(file => !fileFits(frame, file))
+  const drawn = isListed ? [] : pending.files
+  const isTall = drawn.some(file => !fileFits(frame, file))
   const rowH = isTall ? FILE_ROW_TALL : FILE_ROW_H
-  const files = pending.files.map((file, index) => fileRow(frame, file, { y: statH + index * rowH, isTall }))
-  const more = moreOf(pending, statH + pending.files.length * rowH)
-  const height = statH + pending.files.length * rowH + more.height
+  const files = drawn.map((file, index) => fileRow(frame, file, { y: statH + index * rowH, isTall }))
+  const more = moreOf(pending, statH + drawn.length * rowH)
+  const height = statH + drawn.length * rowH + more.height
   const listed = [...pending.files.map(file => file.path), ...(more.text === '' ? [] : [more.text])].join(', ')
 
   return drawing(frame, { height, body: summary + blocks + note + files.join('') + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` })

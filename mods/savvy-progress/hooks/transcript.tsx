@@ -7,11 +7,14 @@ import { isWorldAsked } from './band-io'
 import { isAtWork, isShortWords, sharedAt, standingAt, standingAtWords } from './crew-rows'
 import { cardsOf } from './crew-view'
 import { breakable } from './finding'
+import { openFileOf } from './file-refs'
+import type { LinkAt } from './kit/file-links'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
 import type { AgentCard, CardLine } from './row-crab'
 import { STEP_TOOL, TOOL } from './state'
+import { readSessionCwd } from './kit/session-dirs'
 
 // The `progress` and `step` calls only feed the band and the panel, which already show what they
 // said; their rows ("savvy-progress:progress 2ms") were noise in the transcript. A call that went
@@ -63,7 +66,9 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
 // quiet. A courier adds its outside worker: the mark beside its name, then the worker's state, tokens and report.
 // The crab never shrinks and the words' column may (minWidth 0), with long paths and commands given places to break:
 // a running card's long step ran out of its box in the chat (seen in the app, 2026-12-06).
-const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
+// `open`: a press on the report link opens it by the owner's rule (no hover card in a chat row).
+const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; links: LinkAt }) => {
+  const { run } = at
   const { Box, Svg, Text } = ui
 
   return (
@@ -79,7 +84,7 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
         {card.why === '' ? null : <Text dimColor>{`↳ ${breakable(card.why)}`}</Text>}
         {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`}</Text>}
-        {outsideTree(ui, run, `outside-${run.id}`)}
+        {outsideTree(ui, run, { key: `outside-${run.id}`, links: at.links })}
       </Box>
     </Box>
   )
@@ -90,14 +95,15 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 // `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
 async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly PlacedSpot[]; row?: string }) {
   const row = where.row ?? ''
-  const at = await read($, minute)
+  const [at, cwd] = await Promise.all([read($, minute), readSessionCwd($)])
   const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id)
     if (run === undefined) return []
     const above = where.spots[i - 1]
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id))
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), run)]
+    const links = { cwd, open: (path: string) => void openFileOf($, path) }
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, links })]
   })
 }
 

@@ -86,3 +86,17 @@ test('desktop: the session list is words with buttons, and its head cascades in 
   await replayCommand($, clock, 'sessions')
   expect((await draw($)).every(source => source.includes('class="m-in"'))).toBe(true)
 })
+
+test('desktop: the edit\'s file is a link the app opens in Claude, and its card shows the file as it is now', async ($: any, on: any) => {
+  const world = newWorld()
+  const clock = await setup($, on, world)
+  await plannedTurn($, world)
+  await replayCommand($, clock, '')
+  const pane = await $.ui.mount(paneOf('desktop'))
+  await clock.advance(1_000)
+  const name = await pane.find({ key: 'rt-file' })
+  expect((name as any)?.type).toBe('Markdown')
+  expect(String(name?.props.text)).toMatch(/^\[(README\.md|hello\.js)\]\(<file:\/\//)
+  expect(JSON.stringify(await pane.drawn())).toContain('"hover":{"display":"flex"}')
+  await pane.unmount()
+})

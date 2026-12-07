@@ -1,8 +1,6 @@
 // What the "Now" card says: the turn's file activity told as one sentence in the session's language.
 
 import type { Touch, TouchRole, TurnLog } from '../types'
-import type { TouchedRow } from './cards'
-import { costText } from './costtext'
 import type { Role } from './theme'
 import { words } from './words'
 
@@ -24,7 +22,6 @@ export type NowInput = {
   diff: Record<string, [number, number]>
 }
 
-const ROLE: Record<TouchRole, Role> = { read: 'read', edit: 'edit', commit: 'ok' }
 
 export const baseName = (id: string): string => id.slice(id.lastIndexOf('/') + 1)
 
@@ -130,21 +127,3 @@ export function heroOf(input: NowInput): Hero {
 
 export const heroText = (h: Hero): string => `${h.title.lead}${h.title.name}${h.title.tail}`
 export const subText = (h: Hero): string => h.sub.map(p => p.text).join('')
-
-// The touched card's rows: past tense once Claude has moved on, present while it is there.
-export function touchedRows(input: NowInput): TouchedRow[] {
-  const { turn, root } = input
-  const w = words()
-  return turn.touches.map(t => {
-    const isLive = turn.isRunning && input.live.has(t.id)
-    const diff = t.role === 'read' ? undefined : input.diff[t.id]
-    const cost = turn.costs?.[t.id]
-    return {
-      name: baseName(t.id),
-      dir: relDir(t.id, root),
-      pill: { text: (isLive ? w.pillLive : w.pillDone)[t.role], role: isLive ? ROLE[t.role] : null },
-      ...(diff && (diff[0] || diff[1]) ? { diff } : {}),
-      ...(cost ? { cost: costText(cost) } : {}),
-    }
-  })
-}

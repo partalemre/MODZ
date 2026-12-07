@@ -24,7 +24,8 @@ async function planned($: EngineInterface, repo: Scoped, entry: CheckpointEntry)
   const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null
   const commits = await madeSince(run, repo, taken.head ?? null)
 
-  return { changes, index: taken.index, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) }
+  const pending = pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved })
+  return { changes, index: taken.index, pending: { ...pending, root: repo.root } }
 }
 
 // The same files, lines and staging area as the card the person said yes to.

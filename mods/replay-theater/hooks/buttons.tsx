@@ -1,9 +1,12 @@
 import type { Ui } from './facts'
 import type { PaneModel } from './pane-svg'
 import { words } from './words'
+import type { Peek } from './kit/file-peek'
 
 // `onFinish` ends the last step: the live replay closes, a turn read back returns to its session's turns.
-export type PaneHandlers = { onPrev: () => void; onNext: () => void; onFinish: () => void; onTurns: () => void; onSessions: () => void; onClose: () => void }
+// `files`: the edit's file as a name that opens by the owner's rule and previews on hover (kit/file-ref.tsx).
+export type StepFiles = { peeks: Record<string, Peek>; isCardless: boolean; now: number; cwd: string; editor?: string; open: (path: string) => void }
+export type PaneHandlers = { onPrev: () => void; onNext: () => void; onFinish: () => void; onTurns: () => void; onSessions: () => void; onClose: () => void; files?: StepFiles }
 
 export function buttons(ui: Ui, model: PaneModel, on: PaneHandlers) {
   const { Box, Button } = ui

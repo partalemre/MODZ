@@ -30,7 +30,7 @@ const modz = {
 const hub = async ($: any) => JSON.parse((await $.command.run({ command: 'modz-hub', args: '' } as any)).text)
 
 const props = { title: 'Dosyalar', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as any
-const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }))
+const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
 const SEED = 'P=/Users/k/playground; mkdir -p $P && cd $P && git init -q -b main\ngit add -A && git commit -qm "chore: seed" && bun test | tail -4'
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -123,7 +123,7 @@ test('with the hub on an opened Files pane reports itself shown, and steps aside
   expect(closed).toEqual(['filetree'])
 })
 
-test('desktop toolbar: the tree header holds its actions, the rest under Daha fazla, and single-key shortcuts', { timeoutMs: 20_000 }, async ($, on) => {
+test('desktop toolbar: the tree header holds its actions, hidden folders stay hidden until asked, the rest under Diğer seçenekler', { timeoutMs: 20_000 }, async ($, on) => {
   const root = '/Users/k/MODZ'
   const clock = world(on, { root, files: ['.env', 'a.ts'], status: '## main\0', heads: { [root]: ['1111111aaaa'] } })
   await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
@@ -131,16 +131,19 @@ test('desktop toolbar: the tree header holds its actions, the rest under Daha fa
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props })
   await clock.settle()
   const shown = await texts(ui)
-  for (const label of ['Daralt', 'Yenile', 'Daha fazla']) expect(shown).toContain(label)
-  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar']) expect(shown).not.toContain(label)
-  expect(shown).toContain('.env')
-  await ui.post({ key: '.' }, { in: 'rows' })
+  for (const label of ['Klasörleri kapat', 'Gizli dosyalar', 'Diğer seçenekler', 'gizli dosya ve klasörler (.git, .claude…) gösterilmiyor']) expect(shown).toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön']) expect(shown).not.toContain(label)
+  expect(shown).not.toContain('.env')
+  await ui.press({ key: 'hidden' })
   await clock.settle()
-  expect(await texts(ui)).not.toContain('.env')
+  expect(await texts(ui)).toContain('.env')
+  expect(await texts(ui)).toContain('gizli dosya ve klasörler gösteriliyor')
   await ui.press({ key: 'more' })
   await clock.settle()
   const open = await texts(ui)
-  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar', 'Daha fazla', 'Ağaç seçiliyken']) expect(open).toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Diğer seçenekler']) expect(open).toContain(label)
+  // The desktop is pointed at: no keyboard legend.
+  expect(open).not.toContain('Ağaç seçiliyken')
   await ui.unmount()
 })
 

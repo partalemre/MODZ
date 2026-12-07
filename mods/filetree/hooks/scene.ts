@@ -24,9 +24,12 @@ export type Scene = {
   look: Look
   isCommitting: boolean
   feel: Feel
+  // The session's own folder ($.session.cwd()), not the tree's root, which the person can move: a file outside it is
+  // opened by the editor rule, not left to the app (kit/file-side.ts). Empty where unknown: every file then outside.
+  cwd: string
 }
 // What a scene is made of, as this mod keeps it: read by its own pane through the host, by the hub from state.
-export type SceneParts = { t: FileTree; theme: Theme | undefined; now: number; activities: Activity[]; readTotal: ReadCost | undefined; turn: TurnLog; look: Look | undefined; feel: Feel }
+export type SceneParts = { t: FileTree; theme: Theme | undefined; now: number; activities: Activity[]; readTotal: ReadCost | undefined; turn: TurnLog; look: Look | undefined; feel: Feel; cwd?: string }
 export type Room = { width: number; bodyRows: number }
 export type TreeWindow = { rows: Row[]; specs: RowSpec[]; bar?: RowsProps['bar'] }
 export type Draw = { toSpec: (r: Row) => RowSpec; colors: { thumb: string; track: string; note: string } }
@@ -54,16 +57,17 @@ export function sceneFrom(p: SceneParts): Scene {
     look: p.look ?? { isLight: false, isAuto: true },
     isCommitting: live.some(a => a.kind === 'git commit' && a.state === 'running'),
     feel: p.feel,
+    cwd: p.cwd ?? '',
   }
 }
 
 export async function sceneOf(h: Host, isDesktop: boolean): Promise<Scene> {
   // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
-  const [t, now, activities, readTotal, stored, theme, turn] = await Promise.all([
-    h.tree(), h.now(), h.activities(), h.readTotal(), isDesktop ? h.look() : undefined, h.theme(), h.turn(),
+  const [t, now, activities, readTotal, stored, theme, turn, cwd] = await Promise.all([
+    h.tree(), h.now(), h.activities(), h.readTotal(), isDesktop ? h.look() : undefined, h.theme(), h.turn(), h.cwd().catch(() => ''),
   ])
   if (isDesktop && !stored) void refreshLook(h)
-  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow() })
+  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow(), cwd })
 }
 
 // Live: shimmering now and part of Claude's latest step (a read is over once it edits).
@@ -89,7 +93,8 @@ export function rowCtx(s: Scene, width: number, unicode: boolean): RowCtx {
   }
   const { t } = s
   const costOf = (id: string): string => rowCost(s.turn, id)
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf }
+  const touched = new Set(s.turn.touches.map(x => x.id))
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf, isLight: s.look.isLight, cwd: s.cwd, touched }
 }
 
 // Follows Claude's latest file and pins lit rows above it; a scroll the person made wins.
@@ -115,7 +120,8 @@ function spanOf(s: Scene, rows: Row[], room: number): { from: number; pinned: Ro
 
 // Which rows fit under the header: follows Claude's latest file, pins lit rows above it.
 export function treeWindow(s: Scene, room: number, draw: Draw): TreeWindow {
-  const rows = visibleRows(s.t)
+  // What Claude touched this turn shows in the tree, hidden folder or not.
+  const rows = visibleRows(s.t, s.turn.touches.map(x => x.id))
   const { from, pinned } = spanOf(s, rows, room)
   const max = Math.max(0, rows.length - room)
   mem.view = { from, max }

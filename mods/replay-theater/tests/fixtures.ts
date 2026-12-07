@@ -84,6 +84,11 @@ function answerModel(world: World, e: any) {
 
 function engineIo(on: any, world: World) {
   on('fs.exists', (_: any, e: any) => ({ value: world.files[e.path] !== undefined }))
+  // A file's hover card (hooks/file-refs.ts) asks for its size and age first.
+  on('fs.stat', (_: any, e: any) => {
+    const text = world.files[e.path]
+    return text === undefined ? Promise.reject(new Error(`ENOENT ${e.path}`)) : { value: { kind: 'file', size: text.length, mtimeMs: 1, isLink: false } }
+  })
   on('fs.read', (_: any, e: any) => {
     world.reads.push(e.path)
     const text = world.files[e.path]

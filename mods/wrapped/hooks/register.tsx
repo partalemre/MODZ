@@ -7,6 +7,7 @@ import { makeFilm } from './film'
 import { projectKinds } from './kinds'
 import { filmLine } from './film-run'
 import { linesOf, stateTree } from './states'
+import { openVideo } from './open-video'
 import { withHome } from './kit/home'
 import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
@@ -132,8 +133,7 @@ function filmIo($: EngineInterface) {
   }
 }
 
-// Drawing and encoding take half a minute, so it runs in a dispatch of its own; its frames live in a folder of its
-// own, removed either way. The person pressed the button, so the finished video opens.
+// Half a minute of drawing and encoding, in its own dispatch; its frames' folder goes either way; the video opens.
 async function runFilm($: EngineInterface, spec: CardSpec): Promise<void> {
   const home = await $.env.get('HOME')
   const temp = await $.env.get('TMPDIR')
@@ -145,7 +145,7 @@ async function runFilm($: EngineInterface, spec: CardSpec): Promise<void> {
     })
     await makeFilm(filmIo($), spec, { dir, out })
     await update($, filmAtom, (): Film => ({ status: 'ready', path: out }))
-    await $.process.run(['open', out]).catch(() => $.ui.log('wrapped: the video did not open by itself', { to: 'debug' }))
+    await openVideo($, out)
   } catch (error) {
     await update($, filmAtom, (): Film => ({ status: 'failed', reason: why(error) }))
   } finally {

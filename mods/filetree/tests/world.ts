@@ -4,7 +4,8 @@ import { mock } from 'claude-code/testing'
 
 // `env` is what $.env.get answers: Turkish unless a test gives its own, as the English ones do.
 // `calls`, when given, collects every process argv and every listed folder (as `list <path>`).
-export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[] }
+// `texts`: what a file holds, read for its hover card; `apps`: other paths that exist (an editor's .app).
+export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[]; texts?: Record<string, string>; apps?: string[]; links?: Record<string, string>; listings?: Record<string, string[]> }
 export const opens: any[] = []
 
 export function world(on: any, w: World) {
@@ -20,18 +21,27 @@ export function world(on: any, w: World) {
     return { value: { isPlaced: true } }
   })
   on('ui.panes', () => ({ value: [] }))
-  on('fs.read', () => {
-    throw new Error('no file')
+  on('fs.read', (_$: any, e: any) => {
+    w.calls?.push(`read ${e.path}`)
+    const text = w.texts?.[e.path]
+    if (text === undefined) throw new Error('no file')
+    return { value: text }
   })
   on('fs.list', (_$: any, e: any) => {
     w.calls?.push(`list ${e.path}`)
-    if (e.path !== w.root) throw new Error(`ENOENT ${e.path}`)
+    const names = e.path === w.root ? w.files : w.listings?.[e.path]
+    if (names === undefined) throw new Error(`ENOENT ${e.path}`)
     // A name ending in a slash is a folder.
-    return { value: w.files.map(name => ({ name: name.replace(/\/$/, ''), kind: name.endsWith('/') ? 'dir' : 'file', size: 1, mtimeMs: 1_700_000_000_000, isLink: false })) }
+    return { value: names.map(name => ({ name: name.replace(/\/$/, ''), kind: name.endsWith('/') ? 'dir' : 'file', size: 1, mtimeMs: 1_700_000_000_000, isLink: false })) }
   })
   on('fs.stat', (_$: any, e: any) => {
     if (e.path === w.root) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
-    if (w.files.some(f => `${w.root}/${f}` === e.path)) return { value: { kind: 'file', size: 1, mtimeMs: 1, isLink: false } }
+    if (w.apps?.includes(e.path)) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
+    const text = w.texts?.[e.path]
+    const real = w.links?.[e.path]
+    const listed = Object.entries(w.listings ?? {}).flatMap(([dir, names]) => names.map(n => ({ path: `${dir}/${n.replace(/\/$/, '')}`, isDir: n.endsWith('/') }))).find(x => x.path === e.path)
+    if (listed || Object.hasOwn(w.listings ?? {}, e.path)) return { value: { kind: listed?.isDir === false ? 'file' : 'dir', size: 1, mtimeMs: 1, isLink: false } }
+    if (w.files.some(f => `${w.root}/${f}` === e.path)) return { value: { kind: 'file', size: text?.length ?? 1, mtimeMs: 1, isLink: real !== undefined, ...(real ? { realPath: real } : {}) } }
     throw new Error(`ENOENT ${e.path}`)
   })
   on('process.run', (_$: any, e: any) => (w.calls?.push(e.argv.join(' ')), gitAnswer(w, [...e.argv])))
@@ -54,5 +64,6 @@ function gitAnswer(w: World, argv: string[]) {
   }
   if (verb === 'rev-parse') return ok(`\n${w.root}\n`)
   if (verb === 'status') return ok(w.status)
+  if (verb === 'ls-files') return ok(w.files.filter(f => !f.endsWith('/')).map(f => `${f}\0`).join(''))
   return ok('')
 }

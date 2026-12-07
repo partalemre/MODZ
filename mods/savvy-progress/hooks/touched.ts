@@ -40,3 +40,7 @@ const EXT = /\.([a-z0-9]{1,5})$/i
 
 /** "TS", "MD", "JSON": the extension a file badge shows, or "" for none. */
 export const extOf = (path: string): string => (EXT.exec(path)?.[1] ?? '').toUpperCase()
+
+/** The files whose hover cards are read: the open agent's, as its card lists them, absolute paths only. */
+export const touchedPaths = (d: { list: AgentRun[]; panel: { selected?: string } }): string[] =>
+  filesShown(d.list.find(a => a.id === d.panel.selected)?.files ?? []).map(f => f.path).filter(path => path.startsWith('/'))

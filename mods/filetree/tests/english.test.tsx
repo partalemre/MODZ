@@ -9,7 +9,7 @@ const ROOT = '/Users/k/MODZ'
 const ENGLISH = { HOME: '/Users/k' }
 const TURKISH_ONLY = /[çğıöşüİ]/
 const props = { title: 'Files', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as any
-const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }))
+const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
 
 // Stands for the MODZ main panel: it writes open requests and reads the card, as `modz` does.
 const modz = {
@@ -44,12 +44,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await clock.settle()
     const shown = await texts(ui)
 
-    expect(shown).toContain('Done')
     expect(shown).toContain('Claude edited 1 file')
     expect(shown).toContain('Find a file')
     expect(shown).not.toMatch(TURKISH_ONLY)
+    if (surface === 'terminal') expect(shown).toContain('Done')
     if (surface === 'desktop') {
-      for (const label of ['Touched by Claude · 1 file', 'Edited', 'All files', 'Collapse', 'Refresh', 'More', '1 change']) expect(shown).toContain(label)
+      const labels = ['Touched by Claude this turn', 'changed', 'Changed since the last saved version', 'All files', 'Close folders', 'Hidden files', 'More options', 'changed and not saved yet']
+      for (const label of labels) expect(shown).toContain(label)
       for (const kicker of ['TOUCHED BY CLAUDE', 'ALL FILES', 'DONE']) expect(shown).not.toContain(kicker)
     }
     await ui.unmount()

@@ -1,11 +1,14 @@
-// One tree row as the rows Client draws it: upstream's terminal row, and the desktop row with indent guides, the
-// activity's colour while Claude touches the file and a word for what it is doing.
+// One tree row as the rows Client draws it: upstream's terminal row, and the desktop row: a calm indent, a folder's
+// chevron or a file's kind, the name in normal ink, a coloured dot and word for a change, the activity's colour while
+// Claude touches the file and a word for what it is doing. A Client draws only Box and Text (ClientElements has no
+// Svg), so the kind is its short coloured name, not a picture.
 
 import type { FileNode, FileTree, Theme } from '../types'
 import { TONES } from './git'
 import { CHEVRON_CLOSED, CHEVRON_OPEN, fileIcon, GIT_COLOR } from './icons'
 import type { RowSpec, Seg } from './rows'
 import { fitMiddle, measure } from './svg'
+import { deskWords } from './desk-words'
 import { type Palette, type Role, roleOfTone } from './theme'
 import { dirname, formatSize, type Row, stamp, underAny } from './tree'
 
@@ -24,6 +27,12 @@ export type RowCtx = {
   pillOf: (id: string, role: Role) => string
   // What the file's reads put into context this turn ("≈1.2k tokens"), or "".
   costOf: (id: string) => string
+  // The desktop's light scheme: a file kind's colour differs between the two.
+  isLight?: boolean
+  // The session's folder (not the tree's root): only a file inside it is a link the app opens (kit/file-side.ts).
+  cwd?: string
+  // The files Claude touched this turn: their dot in the gutter.
+  touched?: ReadonlySet<string>
 }
 
 const ADD_COLOR = '#98c379'
@@ -32,6 +41,9 @@ const DEL_COLOR = '#e06c75'
 export const PX_PER_COL = 9
 const NAME_PX = 14
 const LEVEL_CELLS = 2
+// A row's mark: a folder's chevron and the space after it; a file leaves the same cells blank (no kind letters: the
+// owner read "JS", "MD", "{}" as noise, 2026-12-07).
+const MARK_CELLS = 2
 const RIGHT_GAP_PX = 10
 // A row keeps at least this much for its name: what sits beside it goes first.
 const MIN_NAME_PX = 72
@@ -136,13 +148,38 @@ export function terminalRow(ctx: RowCtx, r: Row): RowSpec {
 
 const changesIn = (ctx: RowCtx, n: FileNode): number => (n.kind === 'dir' ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0)
 
-// Indent guides and the folder's chevron in boxes of fixed cells, so every name at one depth starts on one line in
-// the desktop's proportional face. A file keeps the chevron's cell empty. No file or folder glyph: the chevron and the name say which is which.
+// A row's mark in a box of fixed cells, so every name at one depth starts on one line in the desktop's proportional
+// face: a folder's open or closed chevron, a file's kind ("TS", "MD", "PNG") in that kind's colour. The indent is
+// calm space, no guide lines (the owner found the page "aşırı kötü", 2026-12-07).
 function desktopPrefix(ctx: RowCtx, r: Row, role: Role | null): Seg[] {
   const { pal } = ctx
-  const chevron = r.node.kind === 'dir' ? (r.open ? '⌄' : '›') : ''
-  const guides = Array.from({ length: r.depth }, (): Seg => ({ t: '│', c: pal.lineStrong, cells: LEVEL_CELLS }))
-  return [...guides, { t: chevron, c: role ? pal.roles[role].fg : pal.lo, cells: LEVEL_CELLS }]
+  const indent: Seg[] = r.depth > 0 ? [{ t: '', cells: r.depth * LEVEL_CELLS }] : []
+  if (r.node.kind === 'dir') return [...indent, { t: r.open ? '▾' : '▸', c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }]
+  const dot = dotOf(ctx, r.node.id)
+  return [...indent, { t: dot === null ? '' : '●', ...(dot === null ? {} : { c: role ? pal.roles[role].fg : dot }), cells: MARK_CELLS }]
+}
+
+// A file's state as a word and its colour: changed, new, deleted; touched this turn without a change, no word.
+function fileState(ctx: RowCtx, id: string): { word: string; c: string } | null {
+  const { pal } = ctx
+  const w = deskWords()
+  const status = statusOf(ctx, id)
+  if (status === 'D') return { word: w.rowGone, c: pal.roles.danger.fg }
+  if (status === '?' || status === 'A') return { word: w.rowNew, c: pal.roles.ok.fg }
+  if (status) return { word: w.rowChanged, c: pal.roles.warn.fg }
+  return ctx.touched?.has(id) ? { word: '', c: pal.mid } : null
+}
+
+/** The dot beside a file's name, in its state's colour: changed, new, deleted, or touched this turn; null for none. */
+export const dotOf = (ctx: RowCtx, id: string): string | null => fileState(ctx, id)?.c ?? null
+
+// The change git sees, as a word at the right; its dot sits in the gutter beside the name (desktopPrefix). A folder
+// counts what changed in it, its dot with the word.
+function changeMark(ctx: RowCtx, n: FileNode): Seg[] {
+  const changes = changesIn(ctx, n)
+  if (n.kind === 'dir') return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : []
+  const state = fileState(ctx, n.id)
+  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : []
 }
 
 // What the row must say beside the name, and what it says only with room to spare.
@@ -151,24 +188,18 @@ function desktopRight(ctx: RowCtx, r: Row, role: Role | null): { must: Seg[]; ma
   const n = r.node
   const live = role ? ctx.pillOf(n.id, role) : ''
   if (role && live) return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] }
-  const changes = changesIn(ctx, n)
-  if (changes && !t.showSize) return { must: [{ t: ` ${changes}`, c: pal.roles.warn.fg }], may: [] }
   const loc = t.diff[n.id]
-  const must: Seg[] = []
-  if (loc && !t.showSize) {
-    if (loc[0] > 0) must.push({ t: ` +${loc[0]}`, c: pal.roles.ok.fg })
-    if (loc[1] > 0) must.push({ t: ` −${loc[1]}`, c: pal.roles.danger.fg })
-  }
-  const cost = ctx.costOf(n.id)
+  const lines: Seg[] = loc && !t.showSize && n.kind !== 'dir' ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : []
+  // What a read cost is told in the file's card (desk-items.ts cardLines), not on its row.
   const meta = metaOf(ctx, r)
-  return { must, may: [...(cost ? [{ t: ` ${cost}`, c: pal.mid }] : []), ...(meta ? [{ t: ` ${meta}`, c: pal.lo }] : [])] }
+  return { must: changeMark(ctx, n), may: [...lines, ...(meta ? [{ t: ` ${meta}`, c: pal.lo }] : [])] }
 }
 
 const widthOf = (segs: Seg[]): number => measure(segs.map(x => x.t).join(''), NAME_PX)
 
 // Names get the room: dates and sizes stay only beside a whole name, and the middle of a name goes last.
 function fitRow(ctx: RowCtx, r: Row, right: { must: Seg[]; may: Seg[] }, isBold: boolean): { name: string; right: Seg[] } {
-  const room = (ctx.width - (r.depth + 1) * LEVEL_CELLS) * PX_PER_COL
+  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL
   const whole = measure(r.node.name, NAME_PX, isBold)
   const must = room - widthOf(right.must) < MIN_NAME_PX ? [] : right.must
   const kept = [...must]
@@ -176,12 +207,9 @@ function fitRow(ctx: RowCtx, r: Row, right: { must: Seg[]; may: Seg[] }, isBold:
   return { name: fitMiddle(r.node.name, Math.max(MIN_NAME_PX, room - widthOf(kept) - RIGHT_GAP_PX), { size: NAME_PX, isBold }), right: kept }
 }
 
+// The name in normal ink: a change is said by its mark, not by colouring the name; hidden and ignored ones are quiet.
 function nameColor(ctx: RowCtx, id: string, isHidden: boolean): string {
-  const { pal } = ctx
-  const status = statusOf(ctx, id)
-  if (status === 'D' || status === 'U') return pal.roles.danger.fg
-  if (status) return pal.roles.warn.fg
-  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi
+  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? ctx.pal.lo : ctx.pal.hi
 }
 
 export function desktopRow(ctx: RowCtx, r: Row): RowSpec {

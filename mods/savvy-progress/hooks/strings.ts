@@ -134,6 +134,11 @@ export type Strings = {
   doing: Kinds
   /** The files its calls read or changed, and how many more than shown. */
   files: string
+  // A touched file's counts and the toasts its press may say (detail-work.tsx, file-refs.ts).
+  fileEdits: (n: number) => string
+  fileReads: (n: number) => string
+  fileGone: (path: string) => string
+  fileNotOpened: (path: string) => string
   moreFiles: (n: number) => string
   /** The press that shows the task text whole or cut short again: one label for both, its state beside it. */
   showAll: string

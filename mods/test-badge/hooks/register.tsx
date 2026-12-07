@@ -8,6 +8,7 @@ import { hookHandoff } from './handoff'
 import { HUB_PANE, isOpenFor } from './hub'
 import { EMPTY, OPEN_TIMEOUT_MS } from './limits'
 import { openCandidates, pathOf, placeOf } from './open'
+import { openAtLine } from './kit/file-open'
 import { pagePressOf } from './page-act'
 import { failuresOf } from './parse'
 import { overridesOf, type Overrides } from './options'
@@ -17,9 +18,11 @@ import { isOffStage, paneOf, shownOf } from './stage'
 import { pinned } from './pin'
 import { AUTO } from './tidemark'
 import { motion } from './pane-pic'
-import { paneTree } from './view'
+import { failingPaths, paneTree } from './view'
+import { failingCards } from './file-refs'
 import { words } from './words'
 import type { CiWatch, Failure, SuiteFilter } from '../types'
+import { learnAddedFolders } from './kit/session-dirs'
 
 // The $.state values this file reads or writes, declared here: the scan lists them per file.
 const badgeAtom = atom({ plugin: 'test-badge', key: 'badge' } as const, EMPTY)
@@ -40,14 +43,25 @@ const SWITCH_ARGS = new Map([['on', true], ['off', false]])
 
 const homeRef = { plugin: 'test-badge', key: 'home' } as const
 
+// Asked at each press, which is rare: one short command.
+const isMac = ($: EngineInterface): Promise<boolean> =>
+  $.process.run(['uname', '-s'], { timeoutMs: OPEN_TIMEOUT_MS }).then(out => out.stdout.trim() === 'Darwin', () => false)
+
 // Opens the failure's file at its line; where no opener runs, copies "file:line" instead.
 async function openFailure($: EngineInterface, failure: Failure, where: { root: string; template: string; surface: RenderSurface }): Promise<void> {
   const path = pathOf(failure, where.root)
   if (path === null) return
   const isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
-  for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
-    const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)
-    if (out !== null && out.exitCode === 0) return
+  if (where.template.trim() === '' && !isWindows && (await isMac($))) {
+    const io = { os: 'darwin' as const, run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), home: await $.env.get('HOME') }
+    const done = await openAtLine(io, { target: path, line: failure.line ?? 1, setting: await $.env.get('MODZ_OPEN_WITH') })
+    if (done.ok) return
+    if (done.why === 'missing' || done.note !== undefined) return void $.ui.toast(done.note ?? words().fileGone(path))
+  } else {
+    for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
+      const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)
+      if (out !== null && out.exitCode === 0) return
+    }
   }
   const place = placeOf(failure)
   const copied = await $.ui.copy({ text: place, surface: where.surface })
@@ -151,7 +165,9 @@ function hookPane(on: On, overrides: Overrides): void {
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(homeRef, { at })).catch(() => $.ui.log('test-badge: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
+    const files = e.surface === 'terminal' ? undefined : await failingCards($, failingPaths(badge))
     const tree = paneTree(ui, {
+      ...(files ? { files } : {}),
       badge, now, columns: e.props.bodyColumns, filter, theme, isRich: e.surface !== 'terminal',
       onOpen: failure => openFailure($, failure, where),
       onRerun: () => update($, rerunAtom, count => count + 1),
@@ -165,6 +181,8 @@ function hookPane(on: On, overrides: Overrides): void {
 }
 
 export const register: Register = (on, options) => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   const overrides = overridesOf(options)
   hookRuns(on, overrides)
   on('command.run', { command: COMMAND }, async ($, e) => ({ text: await runCommand($, e.args.trim().toLowerCase()) }))

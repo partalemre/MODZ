@@ -130,18 +130,18 @@ function stronger(a, b) {
   return PRIORITY.indexOf(b) < PRIORITY.indexOf(a) ? b : a;
 }
 
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
+let current$1 = "en";
+const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$1(value) {
+  current$1 = langOf$1(value);
+  return current$1;
 }
-const lang = () => current;
-const pick = (table) => table[current];
+const lang = () => current$1;
+const pick$1 = (table) => table[current$1];
 
 const count$1 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const files = (n) => count$1(n, "file", "files");
-const EN$1 = {
+const files$1 = (n) => count$1(n, "file", "files");
+const EN$2 = {
   title: "Files",
   command: "Opens the file tree; add a folder to show it instead (empty: the current folder)",
   needsFullscreen: "The file tree opens in a side panel, which needs the full-screen layout. Run /tui fullscreen, then /filetree.",
@@ -150,23 +150,24 @@ const EN$1 = {
   cutShort: (kind) => `${kind} cut short`,
   copied: (text) => `Copied: ${text}`,
   notCopied: "Could not copy the path",
-  notOpened: (path, app) => `Could not open ${path} (${app})`,
+  notOpened: (path) => `Could not open ${path}`,
+  fileGone: (path) => `${path} is no longer there`,
   exitCode: (code) => `error code ${code}`,
   notListed: (dir, why) => `Could not list ${dir}: ${why}`,
   now: "Now",
   done: "Done",
   liveOne: { read: ["Claude is reading ", ""], edit: ["Claude is editing ", ""], commit: ["Claude saved ", " in a new version"] },
-  liveMany: { read: (n) => `Claude is reading ${files(n)}`, edit: (n) => `Claude is editing ${files(n)}`, commit: (n) => `Claude saved ${files(n)} in a new version` },
+  liveMany: { read: (n) => `Claude is reading ${files$1(n)}`, edit: (n) => `Claude is editing ${files$1(n)}`, commit: (n) => `Claude saved ${files$1(n)} in a new version` },
   inDir: (dir) => `in ${dir}`,
   inRoot: "in the main project folder",
-  openedFiles: (n) => `opened ${files(n)}`,
-  editedFiles: (n) => `edited ${files(n)}`,
+  openedFiles: (n) => `opened ${files$1(n)}`,
+  editedFiles: (n) => `edited ${files$1(n)}`,
   noTouchYet: "no files touched yet",
   onBranch: (branch) => `on ${branch}`,
   toBranch: (branch) => `to ${branch}`,
-  committedN: (n) => `Claude saved ${files(n)} in a new version`,
-  editedN: (n) => `Claude edited ${files(n)}`,
-  readN: (n) => `Claude read ${files(n)}`,
+  committedN: (n) => `Claude saved ${files$1(n)} in a new version`,
+  editedN: (n) => `Claude edited ${files$1(n)}`,
+  readN: (n) => `Claude read ${files$1(n)}`,
   untouched: "Claude didn't touch any files",
   untouchedSub: "No files read or edited last turn.",
   committing: "Claude is saving a new version",
@@ -184,7 +185,7 @@ const EN$1 = {
   notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
   notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
   clean: "all saved",
-  touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
+  touchedTitle: (n) => `Touched by Claude · ${files$1(n)}`,
   noTouchThisTurn: "No files touched this turn yet.",
   moreFiles: (n) => `+${n} more ${n === 1 ? "file" : "files"}`,
   noneYet: "none yet",
@@ -198,16 +199,14 @@ const EN$1 = {
   selected: "selected: ",
   tools: {
     refresh: "Refresh",
-    collapse: "Collapse",
+    collapse: "Close folders",
     sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
     hidden: "Hidden files",
     unselect: "Clear selection",
-    more: "More"
+    more: "More options"
   },
-  whileFocused: "With the tree focused:",
-  shortcuts: ["refresh", "collapse", "size/date", "hidden", "parent folder", "project", "clear selection"],
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   day: (day, month) => `${month} ${day}`,
   dayOfYear: (dayText, year) => `${dayText}, ${year}`,
@@ -217,14 +216,14 @@ const EN$1 = {
   costTurn: ["", " tokens read this turn"],
   costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
-  hubEditedLast: (n) => `${files(n)} edited last turn`,
+  hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files$1(touched)} read this turn`,
+  hubEditedLast: (n) => `${files$1(n)} edited last turn`,
   hubNoRepo: "no file changed yet",
   hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
   hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
-const TR$1 = {
+const TR$2 = {
   title: "Dosyalar",
   command: "Dosya ağacını açar; başka bir klasör göstermek için onu yaz (boşsa şu anki klasör)",
   needsFullscreen: "Dosya ağacı yan panelde açılır; bunun için tam ekran düzen gerekir. Önce /tui fullscreen, sonra /filetree çalıştır.",
@@ -233,7 +232,8 @@ const TR$1 = {
   cutShort: (kind) => `${kind} yarıda kaldı`,
   copied: (text) => `Kopyalandı: ${text}`,
   notCopied: "Yol kopyalanamadı",
-  notOpened: (path, app) => `${path} açılamadı (${app})`,
+  notOpened: (path) => `${path} açılamadı`,
+  fileGone: (path) => `${path} artık yok`,
   exitCode: (code) => `hata kodu ${code}`,
   notListed: (dir, why) => `${dir} listelenemedi: ${why}`,
   now: "Şu an",
@@ -260,7 +260,7 @@ const TR$1 = {
   pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
   rowLive: { read: "okunuyor", edit: "düzenleniyor" },
   rowCommitted: "kaydedildi",
-  rowStaged: "kayda seçildi",
+  rowStaged: "kaydetmeye hazır",
   emptyFolder: "boş klasör",
   changes: (n) => `${n} değişiklik`,
   cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
@@ -281,16 +281,14 @@ const TR$1 = {
   selected: "seçili: ",
   tools: {
     refresh: "Yenile",
-    collapse: "Daralt",
+    collapse: "Klasörleri kapat",
     sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
     hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    more: "Daha fazla"
+    more: "Diğer seçenekler"
   },
-  whileFocused: "Ağaç seçiliyken:",
-  shortcuts: ["yenile", "daralt", "boyut/tarih", "gizliler", "üst klasör", "proje", "seçimi kaldır"],
   months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
   day: (day, month) => `${day} ${month}`,
   dayOfYear: (dayText, year) => `${dayText} ${year}`,
@@ -307,7 +305,7 @@ const TR$1 = {
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
-const words = () => pick({ en: EN$1, tr: TR$1 });
+const words = () => pick$1({ en: EN$2, tr: TR$2 });
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const DEFAULT_THEME = {
@@ -326,7 +324,7 @@ function emptyTree(root) {
     cursor: "",
     selected: "",
     query: "",
-    showHidden: true,
+    showHidden: false,
     showSize: false,
     dirSizes: {},
     git: {},
@@ -464,10 +462,12 @@ function ancestorsOf(id, root) {
 function relative(root, path) {
   return path === root ? "" : path.slice(root.endsWith("/") ? root.length : root.length + 1);
 }
-function visibleRows(t) {
+function visibleRows(t, shown = []) {
   const kids = new Map;
+  const ignored = new Set(t.showHidden ? [] : t.ignored);
+  const kept = new Set(shown.flatMap((id) => [id, ...ancestorsOf(id, t.root)]));
   for (const n of t.nodes) {
-    if (!t.showHidden && n.hidden)
+    if (!t.showHidden && (n.hidden || ignored.has(n.id)) && !kept.has(n.id))
       continue;
     const list = kids.get(n.parent);
     if (list)
@@ -675,7 +675,6 @@ const mem = {
   themePoll: null,
   themeMtime: null,
   generation: 0,
-  lastPress: { key: "", at: 0 },
   noNerd: false,
   glyphSetting: "auto",
   follow: true,
@@ -1231,6 +1230,95 @@ async function flash(h, tones) {
   });
 }
 
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE$1 = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE$1.test(path))
+    return "archive";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isBundle = (path) => BUNDLE.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+const reveal$1 = (path) => ["open", "-R", "--", path];
+async function macArgv(io, req) {
+  const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal$1(path) };
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal$1(path) };
+  if (kind === "picture")
+    return { argv: ["open", "-a", "Preview", "--", path] };
+  if (kind === "media")
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
+  if (kind === "own")
+    return { argv: ["open", "--", path] };
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  return app === null ? { argv: reveal$1(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
+}
+
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const pick = (table) => table[current];
+
+const DEFAULT_EDITOR = "Antigravity IDE";
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
 const LINUX_OPEN = [
   "set -f",
@@ -1255,20 +1343,74 @@ const LINUX_OPEN = [
 ].join(`
 `);
 const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
-function argvOf(os, target) {
-  if (os === "linux")
-    return ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target];
-  return os === "darwin" ? ["open", "--", target] : ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN];
-}
 function openCommand(os, target) {
-  const argv = argvOf(os, target);
-  return {
-    argv,
-    init: {
-      timeoutMs: 1e4,
-      ...os === "win32" ? { env: { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") } } : {}
-    }
-  };
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf$1 = (why) => pick(NOTES)[why];
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf$1("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$1("shown") } : { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+function opensWith(path, editor) {
+  if (isBundle(path))
+    return "Finder";
+  const kind = openerKind(path);
+  if (kind === "picture")
+    return "Preview";
+  if (kind === "media")
+    return "QuickTime Player";
+  if (kind === "archive")
+    return "Finder";
+  return kind === "editor" ? editor ?? null : null;
 }
 
 const UNAME_MS = 3000;
@@ -1331,14 +1473,17 @@ async function finePointerOk(h) {
   }
 }
 async function openFile(h, path) {
-  const { argv, init } = openCommand(await osName(h), path);
-  try {
-    const run = await h.run(argv, init);
-    if (run.exitCode !== 0)
-      h.toast(`${words().notOpened(path, argv[0] ?? "")}: ${run.stderr.trim().split(`
-`)[0] || words().exitCode(run.exitCode)}`);
-  } catch {
-    h.toast(words().notOpened(path, argv[0] ?? ""));
+  const io = { os: await osName(h), run: h.run, stat: (p) => h.stat(p), home: await h.homeEnv() ?? undefined };
+  const done = await openPath(io, { target: path, setting: await h.openWithEnv() });
+  if (done.ok)
+    return;
+  if (done.why === "missing")
+    h.toast(words().fileGone(path));
+  else if (done.note !== undefined)
+    h.toast(done.note);
+  else {
+    const why = done.detail ?? (done.exitCode === undefined ? "" : words().exitCode(done.exitCode));
+    h.toast(why === "" ? words().notOpened(path) : `${words().notOpened(path)}: ${why}`);
   }
 }
 
@@ -1473,9 +1618,11 @@ async function search(h, query) {
   if (!q)
     return [];
   const t = await h.tree();
-  const hits = (await indexPaths(h, t)).filter((p) => relative(t.root, p).toLowerCase().includes(q)).slice(0, SEARCH_REVEAL_LIMIT);
+  const all = (await indexPaths(h, t)).filter((p) => relative(t.root, p).toLowerCase().includes(q));
+  const hits = all.slice(0, SEARCH_REVEAL_LIMIT);
   if ((await h.tree()).query !== query)
     return [];
+  await patch(h, (cur) => ({ found: { total: all.length, hidden: all.filter((p) => isHiddenPath(cur, p)).length } }));
   await revealPaths(h, hits);
   const shown = await h.tree();
   const ids = new Set(shown.nodes.map((n) => n.id));
@@ -1494,18 +1641,22 @@ async function jump(h, query) {
     return { query: "", expanded: [...open], cursor: hits[0] ?? cur.cursor, scroll: null };
   });
 }
+function isHiddenPath(t, path) {
+  const ignored = t.ignored.some((dir) => path === dir || path.startsWith(`${dir}/`));
+  return ignored || relative(t.root, path).split("/").some((part) => part.startsWith("."));
+}
 
 const MARK = { exact: "", share: "≈", guess: "~" };
 const THOUSAND = 1000;
 const DECIMAL_BELOW = 100;
-const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
+const grouped$1 = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
 function short(n) {
   if (n < THOUSAND)
     return String(Math.round(n));
   const k = n / THOUSAND;
   return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words().decimal)}k` : `${Math.round(k)}k`;
 }
-const costText = (c, isShort = false) => `${MARK[c.kind]}${isShort ? short(c.tokens) : grouped(c.tokens)}`;
+const costText = (c, isShort = false) => `${MARK[c.kind]}${isShort ? short(c.tokens) : grouped$1(c.tokens)}`;
 function turnCost(turn) {
   const all = Object.values(turn.costs ?? {});
   return all.length ? sumOf(all) : null;
@@ -1560,7 +1711,7 @@ const TR_VERBS = {
   reset: { running: "bir kayda dönülüyor", done: "kayda dönüldü" },
   restore: { running: "geri yükleniyor", done: "geri yüklendi" },
   revert: { running: "bir kayıt geri alınıyor", done: "kayıt geri alındı" },
-  add: { running: "kaydedilecekler seçiliyor", done: "kayda seçildi" },
+  add: { running: "kaydedilecekler seçiliyor", done: "kaydetmeye hazır" },
   rm: { running: "siliniyor", done: "silindi" },
   mv: { running: "taşınıyor", done: "taşındı" },
   tag: { running: "sürüm etiketleniyor", done: "sürüm etiketlendi" },
@@ -1575,7 +1726,7 @@ const TR_VERBS = {
   "release create": { running: "sürüm yayımlanıyor", done: "sürüm yayımlandı" },
   "issue create": { running: "sorun kaydı açılıyor", done: "sorun kaydı açıldı" }
 };
-const EN = {
+const EN$1 = {
   reasons: {
     nothing: "no changes to save",
     identity: "git does not know your name and email yet",
@@ -1594,7 +1745,7 @@ const EN = {
   failed: (doing) => `Did not work: ${doing}`,
   ran: (doing) => `Ran: ${doing}`
 };
-const TR = {
+const TR$1 = {
   reasons: {
     nothing: "kaydedilecek değişiklik yok",
     identity: "git adını ve e-postanı henüz bilmiyor",
@@ -1613,8 +1764,8 @@ const TR = {
   failed: (doing) => `Olmadı: ${doing}`,
   ran: (doing) => `Çalıştı: ${doing}`
 };
-const gitWords = () => pick({ en: EN, tr: TR });
-const saidOf = (verb) => pick({ en: EN_VERBS, tr: TR_VERBS })[verb] ?? { running: verb, done: verb };
+const gitWords = () => pick$1({ en: EN$1, tr: TR$1 });
+const saidOf = (verb) => pick$1({ en: EN_VERBS, tr: TR_VERBS })[verb] ?? { running: verb, done: verb };
 
 const SHA_SHOWN = 7;
 const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
@@ -1705,7 +1856,7 @@ function commitOutcome(f) {
   return { state: "done", label: w.commitRan, detail: "" };
 }
 
-const ICON$1 = {
+const ICON = {
   commit: { nerd: "", plain: "●" },
   push: { nerd: "\uDB81\uDD52", plain: "↑" },
   pull: { nerd: "\uDB81\uDD53", plain: "↓" },
@@ -1729,36 +1880,36 @@ const TONES = {
   red: { bright: ["#ef4444", "#f87171", "#fca5a5", "#fee2e2"], dim: ["#7f1d1d", "#991b1b", "#b54040", "#c96a6a"], solid: "#f87171" }
 };
 const GIT_VERBS = {
-  commit: { verb: "commit", tone: "green", icon: ICON$1.commit },
-  push: { verb: "push", tone: "teal", icon: ICON$1.push },
-  pull: { verb: "pull", tone: "blue", icon: ICON$1.pull },
-  fetch: { verb: "fetch", tone: "blue", icon: ICON$1.pull },
-  checkout: { verb: "checkout", tone: "blue", icon: ICON$1.branch },
-  switch: { verb: "switch", tone: "blue", icon: ICON$1.branch },
-  branch: { verb: "branch", tone: "blue", icon: ICON$1.branch },
-  merge: { verb: "merge", tone: "iris", icon: ICON$1.merge },
-  rebase: { verb: "rebase", tone: "iris", icon: ICON$1.merge },
-  "cherry-pick": { verb: "cherry-pick", tone: "iris", icon: ICON$1.merge },
-  stash: { verb: "stash", tone: "orange", icon: ICON$1.stash },
-  reset: { verb: "reset", tone: "red", icon: ICON$1.undo },
-  restore: { verb: "restore", tone: "red", icon: ICON$1.undo },
-  revert: { verb: "revert", tone: "red", icon: ICON$1.undo },
-  add: { verb: "add", tone: "green", icon: ICON$1.git },
-  rm: { verb: "rm", tone: "red", icon: ICON$1.git },
-  mv: { verb: "mv", tone: "orange", icon: ICON$1.git },
-  tag: { verb: "tag", tone: "iris", icon: ICON$1.tag },
-  init: { verb: "init", tone: "green", icon: ICON$1.git, init: true },
-  clone: { verb: "clone", tone: "blue", icon: ICON$1.pull, init: true }
+  commit: { verb: "commit", tone: "green", icon: ICON.commit },
+  push: { verb: "push", tone: "teal", icon: ICON.push },
+  pull: { verb: "pull", tone: "blue", icon: ICON.pull },
+  fetch: { verb: "fetch", tone: "blue", icon: ICON.pull },
+  checkout: { verb: "checkout", tone: "blue", icon: ICON.branch },
+  switch: { verb: "switch", tone: "blue", icon: ICON.branch },
+  branch: { verb: "branch", tone: "blue", icon: ICON.branch },
+  merge: { verb: "merge", tone: "iris", icon: ICON.merge },
+  rebase: { verb: "rebase", tone: "iris", icon: ICON.merge },
+  "cherry-pick": { verb: "cherry-pick", tone: "iris", icon: ICON.merge },
+  stash: { verb: "stash", tone: "orange", icon: ICON.stash },
+  reset: { verb: "reset", tone: "red", icon: ICON.undo },
+  restore: { verb: "restore", tone: "red", icon: ICON.undo },
+  revert: { verb: "revert", tone: "red", icon: ICON.undo },
+  add: { verb: "add", tone: "green", icon: ICON.git },
+  rm: { verb: "rm", tone: "red", icon: ICON.git },
+  mv: { verb: "mv", tone: "orange", icon: ICON.git },
+  tag: { verb: "tag", tone: "iris", icon: ICON.tag },
+  init: { verb: "init", tone: "green", icon: ICON.git, init: true },
+  clone: { verb: "clone", tone: "blue", icon: ICON.pull, init: true }
 };
 const GH_VERBS = {
-  "pr create": { verb: "pr create", tone: "iris", icon: ICON$1.pr },
-  "pr merge": { verb: "pr merge", tone: "iris", icon: ICON$1.merge },
-  "pr checkout": { verb: "pr checkout", tone: "blue", icon: ICON$1.pr },
-  "pr comment": { verb: "pr comment", tone: "iris", icon: ICON$1.pr },
-  "pr review": { verb: "pr review", tone: "iris", icon: ICON$1.pr },
-  "repo clone": { verb: "repo clone", tone: "blue", icon: ICON$1.github, init: true },
-  "release create": { verb: "release create", tone: "iris", icon: ICON$1.tag },
-  "issue create": { verb: "issue create", tone: "iris", icon: ICON$1.github }
+  "pr create": { verb: "pr create", tone: "iris", icon: ICON.pr },
+  "pr merge": { verb: "pr merge", tone: "iris", icon: ICON.merge },
+  "pr checkout": { verb: "pr checkout", tone: "blue", icon: ICON.pr },
+  "pr comment": { verb: "pr comment", tone: "iris", icon: ICON.pr },
+  "pr review": { verb: "pr review", tone: "iris", icon: ICON.pr },
+  "repo clone": { verb: "repo clone", tone: "blue", icon: ICON.github, init: true },
+  "release create": { verb: "release create", tone: "iris", icon: ICON.tag },
+  "issue create": { verb: "issue create", tone: "iris", icon: ICON.github }
 };
 const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "grep", "describe", "config", "remote", "reflog", "shortlog", "help", "version", "check-ignore"]);
 function gitVerb(tokens) {
@@ -1809,7 +1960,7 @@ function gitActions(command) {
   }
   return out;
 }
-const BRANCH_ICON = ICON$1.branch;
+const BRANCH_ICON = ICON.branch;
 const READERS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind", "cat", "head", "tail", "bat", "less", "more", "ls", "eza", "tree", "wc", "sed", "awk", "jq"]);
 const PATTERN_FIRST = new Set(["rg", "grep", "egrep", "fgrep", "sed", "awk", "jq"]);
 const OUTPUT_PATHS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind"]);
@@ -2379,7 +2530,7 @@ function unwrap(words) {
 }
 const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const FOUND = new Set(["{}", "+", ";", "\\;"]);
-function realOf(name, args) {
+function realOf$1(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
@@ -2414,7 +2565,7 @@ function callOf(command) {
   const [first, ...args] = words;
   if (first === undefined && out !== "")
     return { name: "echo", args: [], out: unquote(ungroup(out)) };
-  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf$1(first, args), out: unquote(ungroup(out)) };
 }
 
 const SHELL = {
@@ -2961,7 +3112,7 @@ function mix(a, b, t) {
 }
 const DARK_LO = "#8E8A80";
 const LIGHT_LO = "#77726A";
-const DARK = {
+const DARK$1 = {
   sheet: "#191917",
   card: "#1F1F1C",
   inset: "#171715",
@@ -2983,7 +3134,7 @@ const DARK = {
     neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
   }
 };
-const LIGHT = {
+const LIGHT$1 = {
   sheet: "#F4F2EC",
   card: "#FFFFFF",
   inset: "#F6F4EF",
@@ -3005,7 +3156,7 @@ const LIGHT = {
     neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
   }
 };
-const paletteOf = (isLight) => isLight ? LIGHT : DARK;
+const paletteOf$1 = (isLight) => isLight ? LIGHT$1 : DARK$1;
 const TONE_ROLE = {
   purple: "read",
   blue: "read",
@@ -3028,19 +3179,6 @@ const ROLE_INK = {
   note: "permission",
   neutral: undefined
 };
-const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
-const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
-const DIM_MIX = 0.55;
-function shimmerTones(p, isLight) {
-  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
-  const out = {};
-  for (const [tone, role] of Object.entries(TONE_ROLE)) {
-    const fg = p.roles[role].fg;
-    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
-    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
-  }
-  return out;
-}
 function lightByName(value) {
   const name = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (name.includes("light"))
@@ -3100,22 +3238,24 @@ function sceneFrom(p) {
     readTotal: p.readTotal,
     look: p.look ?? { isLight: false, isAuto: true },
     isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running"),
-    feel: p.feel
+    feel: p.feel,
+    cwd: p.cwd ?? ""
   };
 }
 async function sceneOf(h, isDesktop) {
-  const [t, now, activities, readTotal, stored, theme, turn] = await Promise.all([
+  const [t, now, activities, readTotal, stored, theme, turn, cwd] = await Promise.all([
     h.tree(),
     h.now(),
     h.activities(),
     h.readTotal(),
     isDesktop ? h.look() : undefined,
     h.theme(),
-    h.turn()
+    h.turn(),
+    h.cwd().catch(() => "")
   ]);
   if (isDesktop && !stored)
     refreshLook(h);
-  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow() });
+  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow(), cwd });
 }
 function liveOf(s) {
   const lit = s.turn.touches.filter((x) => s.bright.has(x.id));
@@ -3139,7 +3279,8 @@ function rowCtx(s, width, unicode) {
   };
   const { t } = s;
   const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf };
+  const touched = new Set(s.turn.touches.map((x) => x.id));
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf, isLight: s.look.isLight, cwd: s.cwd, touched };
 }
 function spanOf(s, rows, room) {
   const { t } = s;
@@ -3162,7 +3303,7 @@ function spanOf(s, rows, room) {
   return { from, pinned };
 }
 function treeWindow(s, room, draw) {
-  const rows = visibleRows(s.t);
+  const rows = visibleRows(s.t, s.turn.touches.map((x) => x.id));
   const { from, pinned } = spanOf(s, rows, room);
   const max = Math.max(0, rows.length - room);
   mem.view = { from, max };
@@ -3265,7 +3406,6 @@ async function staleSizes(h, paths) {
   });
 }
 
-const DOUBLE_MS = 450;
 const SYNC_MS = 2000;
 async function cwdOf(h) {
   return posix(await h.cwd());
@@ -3340,6 +3480,11 @@ async function copyPath(h, id, how) {
   const done = await h.copy({ text, ...how.surface ? { surface: how.surface } : {} });
   h.toast(done.isCopied ? words().copied(text) : words().notCopied);
 }
+async function foldAt(h, id) {
+  const n = (await h.tree()).nodes.find((x) => x.id === id && x.kind === "dir");
+  if (n)
+    await toggle(h, n);
+}
 async function toggle(h, n) {
   if (n.kind === "dir" && !(await h.tree()).expanded.includes(n.id))
     await loadDirs(h, [n.id]);
@@ -3362,14 +3507,9 @@ async function openNode(h, n) {
     await openFile(h, n.id);
 }
 async function press(h, n) {
-  const now = await h.now();
-  const isDouble = mem.lastPress.key === n.id && now - mem.lastPress.at < DOUBLE_MS;
-  mem.lastPress = { key: isDouble ? "" : n.id, at: now };
-  if (!isDouble || n.kind === "dir") {
-    await toggle(h, n);
-    return;
-  }
-  await openNode(h, n);
+  await toggle(h, n);
+  if (n.kind !== "dir")
+    await openNode(h, n);
 }
 async function reveal(h, paths) {
   if (await followCwd(h))
@@ -3419,237 +3559,7 @@ function actionsOf(h, t) {
   return Object.fromEntries(Object.entries(work).map(([key, run]) => [key, () => void run()]));
 }
 function filesActs(h, t) {
-  return { tool: actionsOf(h, t), find: (v) => void search(h, v), jump: (v) => void jump(h, v), sizes: (dirs) => wantSizes(h, dirs) };
-}
-
-const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`;
-const BOLD_WIDTH = 1.07;
-const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function measure$1(text, size, isBold = false) {
-  const plain = [...text].reduce((sum, ch) => {
-    if ("iljtfıI.,:;|!'` ".includes(ch))
-      return sum + size * 0.3;
-    if ("mwMW@%".includes(ch))
-      return sum + size * 0.84;
-    return sum + (ch >= "A" && ch <= "Z" ? size * 0.65 : size * 0.55);
-  }, 0);
-  return isBold ? plain * BOLD_WIDTH : plain;
-}
-function fitMiddle(text, width, font) {
-  const { size, isBold = false } = font;
-  if (measure$1(text, size, isBold) <= width)
-    return text;
-  const chars = [...text];
-  let keep = chars.length - 1;
-  while (keep > 2) {
-    const head = Math.ceil(keep / 2);
-    const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
-    if (measure$1(cut, size, isBold) <= width)
-      return cut;
-    keep -= 1;
-  }
-  return `${chars[0] ?? ""}…`;
-}
-const ROLE_NAMES = Object.keys(DARK.roles);
-function rules(p) {
-  const base = `.hi{fill:${p.hi}}.mid{fill:${p.mid}}.lo{fill:${p.lo}}.card{fill:${p.card};stroke:${p.line}}.track{fill:${p.track}}.s-mid{stroke:${p.mid}}`;
-  const roles = ROLE_NAMES.map((r) => {
-    const c = p.roles[r];
-    return `.f-${r}{fill:${c.fg}}.t-${r}{fill:${c.tint}}.l-${r}{stroke:${c.line}}.s-${r}{stroke:${c.fg}}`;
-  });
-  return base + roles.join("");
-}
-function style(look) {
-  const fonts = `text{font-family:${FONT}}.num{font-family:${MONO};font-variant-numeric:tabular-nums}`;
-  const breathe = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
-  const motion = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules(LIGHT)}}@media (prefers-color-scheme: dark){${rules(DARK)}}` : "";
-  return `<style>${fonts}${breathe}${rules(paletteOf(look.isLight))}${scheme}${motion}</style>`;
-}
-const svgDoc = ({ width, height }, look, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${style(look)}${body}</svg>`;
-const ICONS = {
-  eye: '<path d="M2.5 12c2.2-4.3 5.4-6.5 9.5-6.5s7.3 2.2 9.5 6.5c-2.2 4.3-5.4 6.5-9.5 6.5S4.7 16.3 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
-  pencil: '<path d="M15.2 4.8l4 4L8.6 19.4 3.8 20.2l.8-4.8z"/><path d="M13 7l4 4"/>',
-  check: '<path d="M4.5 12.8l4.6 4.4L19.5 6.8"/>',
-  sparkle: '<path d="M12 3.5c.7 4.6 3 6.9 7.5 7.5-4.5.6-6.8 2.9-7.5 7.5-.7-4.6-3-6.9-7.5-7.5 4.5-.6 6.8-2.9 7.5-7.5z"/>',
-  branch: '<circle cx="6.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="7.5" r="2.2"/><path d="M6.5 7.7v8.6M17.5 9.7c0 4.6-5.2 4.2-9.6 7.2"/>'
-};
-function icon(name, { x, y, size }) {
-  const scale = size / 24;
-  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" class="s-mid" stroke-width="${1.5 / scale}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</g>`;
-}
-const groupLabel = (text, { x, y, anchor = "start" }) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="600" class="lo">${escape(text)}</text>`;
-
-const PAD = 2;
-const GAP = 12;
-const TITLE = 13;
-const SUB = 12;
-const ROW = 13;
-const LINE = 22;
-const TITLE_Y = 15;
-const LINES_TOP = TITLE_Y;
-const ICON_INDENT = 20;
-const ICON = 14;
-const ICON_LIFT = 11.5;
-const DOT_R = 3;
-const MIN_SUB = 56;
-function fitEnd(text, width, font) {
-  const { size, isBold = false } = font;
-  if (measure$1(text, size, isBold) <= width)
-    return text;
-  const chars = [...text];
-  while (chars.length > 1 && measure$1(`${chars.join("")}…`, size, isBold) > width)
-    chars.pop();
-  return `${chars.join("")}…`;
-}
-function spans(parts, width, size) {
-  let used = 0;
-  const out = [];
-  for (const p of parts) {
-    const room = width - used;
-    if (room < size)
-      break;
-    const text = fitEnd(p.text, room, { size, isBold: p.isBold });
-    used += measure$1(text, size, p.isBold);
-    const weight = p.isBold ? ' font-weight="650"' : "";
-    out.push(`<tspan class="${p.cls}${p.isNum ? " num" : ""}"${weight}>${escape(text)}</tspan>`);
-    if (text !== p.text)
-      break;
-  }
-  return out.join("");
-}
-function titleRows(hero, width) {
-  const font = { size: TITLE, isBold: true };
-  const rows = [];
-  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
-    const last = rows.at(-1);
-    if (last !== undefined && measure$1(`${last} ${word}`, TITLE, true) <= width)
-      rows[rows.length - 1] = `${last} ${word}`;
-    else
-      rows.push(measure$1(word, TITLE, true) <= width ? word : fitMiddle(word, width, font));
-  }
-  return rows;
-}
-function gitLine(git, y, w) {
-  const said = words();
-  const status = git.changed ? [
-    ...git.add ? [{ text: `+${git.add} `, cls: "f-ok", isNum: true }] : [],
-    ...git.del ? [{ text: `−${git.del} `, cls: "f-danger", isNum: true }] : [],
-    ...git.add || git.del ? [{ text: "· ", cls: "lo" }] : [],
-    { text: said.changes(git.changed), cls: "f-warn" }
-  ] : [{ text: said.cleanNoChanges, cls: "mid" }];
-  const statusW = status.reduce((s, p) => s + measure$1(p.text, ROW, p.isBold), 0);
-  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - GAP;
-  const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
-  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan></text>`;
-  const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
-  return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`;
-}
-function costLine(cost, y, w) {
-  const said = words();
-  const [lead = "", tail = ""] = said.costTurn;
-  const left = cost.turn ? [{ text: lead, cls: "mid" }, { text: cost.turn, cls: "hi", isBold: true, isNum: true }, { text: tail, cls: "mid" }] : [{ text: said.costNone, cls: "lo" }];
-  const leftW = left.reduce((s, p) => s + measure$1(p.text, ROW, p.isBold), 0);
-  const room = w - 2 * PAD - ICON_INDENT;
-  const right = cost.session ? said.costSession(cost.session) : "";
-  const rightW = right ? measure$1(right, 12) + GAP : 0;
-  const isRightShown = right !== "" && leftW + rightW <= room;
-  const head = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
-  const tailText = isRightShown ? `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape(right)}</text>` : "";
-  return `${icon("eye", { x: PAD, y: y - ICON_LIFT, size: ICON })}${head}${tailText}`;
-}
-function legendLine(items, { y, w }) {
-  let x = PAD + ICON_INDENT;
-  return items.map((item) => {
-    if (x + 11 + measure$1(item.label, 12) > w - PAD)
-      return "";
-    const dot = `<circle cx="${x + 3}" cy="${y - 4}" r="3" class="f-${item.role}"/>`;
-    const label = `<text x="${x + 11}" y="${y}" font-size="12" class="lo">${escape(item.label)}</text>`;
-    x += 11 + measure$1(item.label, 12) + 14;
-    return dot + label;
-  }).join("");
-}
-const leadDot = (hero) => `<circle cx="${PAD + ICON / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
-function nowLine$1(hero, w) {
-  const x = PAD + ICON_INDENT;
-  const width = w - x - PAD;
-  const rows = titleRows(hero, width);
-  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join("");
-  if (hero.sub.length === 0)
-    return { svg: head, lines: rows.length };
-  const lastY = TITLE_Y + (rows.length - 1) * LINE;
-  const used = measure$1(rows.at(-1) ?? "", TITLE, true) + 8;
-  const subW = hero.sub.reduce((sum, p) => sum + measure$1(p.text, SUB, p.isBold), 0);
-  if (subW <= width - used && width - used >= MIN_SUB)
-    return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length };
-  const sub = `<text x="${x}" y="${lastY + LINE}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`;
-  return { svg: head + sub, lines: rows.length + 1 };
-}
-function heroCard(hero, { git, cost, legend }, { look, w }) {
-  const rows = [];
-  const now = nowLine$1(hero, w);
-  let y = LINES_TOP + (now.lines - 1) * LINE;
-  if (git)
-    rows.push(gitLine(git, y += LINE, w));
-  if (cost)
-    rows.push(costLine(cost, y += LINE, w));
-  if (legend.length)
-    rows.push(legendLine(legend, { y: y += LINE, w }));
-  const h = y + 8;
-  const [lead = "", tail = ""] = words().costTurn;
-  const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
-  const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
-  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
-}
-const ROW_H = 24;
-const HEAD_H = 22;
-const MAX_ROWS = 6;
-const ROW_BASE = 16;
-function touchedRow(r, y, w) {
-  const wordW = measure$1(r.pill.text, 12);
-  const diff = r.diff ? `${r.diff[0] ? `+${r.diff[0]}` : ""}${r.diff[0] && r.diff[1] ? " " : ""}${r.diff[1] ? `−${r.diff[1]}` : ""}` : "";
-  const diffW = diff ? measure$1(diff, 12) + GAP : 0;
-  const unit = r.cost ? ` ${words().tokUnit}` : "";
-  const costW = r.cost ? measure$1(`${r.cost}${unit}`, 12) + GAP : 0;
-  const room = w - 2 * PAD - wordW - diffW - costW - GAP;
-  const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW });
-  const dirRoom = room - measure$1(name, ROW) - 8;
-  const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
-  const base = y + ROW_BASE;
-  const parts = [
-    `<text x="${PAD}" y="${base}" font-size="${ROW}"><tspan class="hi">${escape(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape(dir)}</tspan>` : ""}</text>`,
-    `<text x="${w - PAD}" y="${base}" text-anchor="end" font-size="12" class="${r.pill.role ? `f-${r.pill.role}` : "lo"}">${escape(r.pill.text)}</text>`
-  ];
-  if (diff) {
-    const [add = 0, del = 0] = r.diff ?? [];
-    const plus = add ? `<tspan class="f-ok">+${add}</tspan>` : "";
-    const minus = del ? `<tspan class="f-danger">${add ? " " : ""}−${del}</tspan>` : "";
-    parts.push(`<text x="${w - PAD - wordW - GAP}" y="${base}" text-anchor="end" font-size="12" class="num">${plus}${minus}</text>`);
-  }
-  if (r.cost) {
-    const tokens = `<tspan class="num mid">${escape(r.cost)}</tspan><tspan class="lo">${escape(unit)}</tspan>`;
-    parts.push(`<text x="${w - PAD - wordW - diffW - GAP}" y="${base}" text-anchor="end" font-size="12">${tokens}</text>`);
-  }
-  return parts.join("");
-}
-function touchedCard(rows, look, w) {
-  const said = words();
-  const title = said.touchedTitle(rows.length);
-  const shown = rows.slice(0, MAX_ROWS);
-  const more = rows.length - shown.length;
-  const body = shown.length ? shown.map((r, i) => touchedRow(r, HEAD_H + i * ROW_H, w)).join("") : `<text x="2" y="${HEAD_H + 16}" font-size="${SUB}" class="lo">${escape(said.noTouchThisTurn)}</text>`;
-  const listH = shown.length ? HEAD_H + shown.length * ROW_H : HEAD_H + 22;
-  const moreLine = more > 0 ? `<text x="2" y="${listH + 14}" font-size="12" class="lo">${escape(said.moreFiles(more))}</text>` : "";
-  const h = listH + (more > 0 ? 20 : 0);
-  const head = groupLabel(title, { x: PAD, y: 15 });
-  const alt = `${title}: ${rows.map((r) => `${r.name} ${r.pill.text}${r.cost ? ` ${r.cost} ${said.tokUnit}` : ""}`).join(", ") || said.noneYet}`;
-  return { source: svgDoc({ width: w, height: h }, look, head + body + moreLine), width: w, height: h, alt };
-}
-function sectionLine({ label, name }, { look, w }) {
-  const h = 22;
-  const fitted = fitMiddle(name, w - 2 * PAD, { size: 12, isBold: true });
-  return { source: svgDoc({ width: w, height: h }, look, groupLabel(fitted, { x: PAD, y: 15 })), width: w, height: h, alt: `${label} · ${name}` };
+  return { tool: actionsOf(h, t), find: (v) => void search(h, v), jump: (v) => void jump(h, v), sizes: (dirs) => wantSizes(h, dirs), open: (path) => void openFile(h, path), fold: (id) => void foldAt(h, id) };
 }
 
 const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
@@ -3686,41 +3596,192 @@ function footer(ui, s, chip) {
   }), chip);
 }
 
-const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const WIDTH = /\swidth="([\d.]+)"/;
-const CLASS = /\sclass="([^"]*)"/;
-const STYLE = /\sstyle="([^"]*)"/;
-const MIN_RATIO_STEP = 0.02;
-const RATIO_DIGITS = 3;
-const widthOf$1 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
-function withClass(tag, name, extra = "") {
-  const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
-  return tagged.replace(/\s*\/?>$/, `${extra}$&`);
+const files = (n) => count$1(n, "file", "files");
+const EN = {
+  onBranch: (branch) => `Line of work (branch): ${branch}`,
+  unsaved: (n) => `${files(n)} changed and not saved yet`,
+  allSaved: "everything is saved",
+  noRepo: "This folder has no version history (git), so changes are not tracked.",
+  touchedTitle: "Touched by Claude this turn",
+  touchedNone: "Claude has not touched a file this turn yet.",
+  changedTitle: "Changed since the last saved version",
+  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
+  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
+  foundNone: "No file matches.",
+  treeTitle: "All files",
+  hiddenShown: "hidden files and folders shown",
+  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
+  moreRows: (n) => `${n} more rows: use Find a file`,
+  moreRowsFound: (n) => `${n} more rows`,
+  did: { read: "read", edit: "changed", commit: "saved" },
+  rowChanged: "changed",
+  rowNew: "new",
+  rowGone: "deleted",
+  dirChanged: (n) => `${n} changed`,
+  doing: { read: "reading", edit: "changing", commit: "saving" },
+  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
+  readsSession: (n) => `${n} this session`,
+  tokens: (n) => `${n} tokens`
+};
+const TR = {
+  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
+  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
+  allSaved: "hepsi kayıtlı",
+  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
+  touchedTitle: "Claude'un bu turda dokundukları",
+  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
+  changedTitle: "Son kayıttan beri değişenler",
+  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
+  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
+  foundNone: "Eşleşen dosya yok.",
+  treeTitle: "Tüm dosyalar",
+  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
+  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
+  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
+  moreRowsFound: (n) => `${n} satır daha`,
+  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
+  rowChanged: "değişti",
+  rowNew: "yeni",
+  rowGone: "silindi",
+  dirChanged: (n) => `${n} değişti`,
+  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
+  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
+  readsSession: (n) => `oturumun tamamında ${n}`,
+  tokens: (n) => `${n} token`
+};
+const deskWords = () => pick$1({ en: EN, tr: TR });
+
+const baseName$1 = (id) => id.slice(id.lastIndexOf("/") + 1);
+function relDir(id, root) {
+  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+  const cut = rel.lastIndexOf("/");
+  return cut < 0 ? "" : rel.slice(0, cut);
 }
-function slideFills(before, now) {
-  const old = before.match(FILL) ?? [];
-  if (old.length !== (now.match(FILL) ?? []).length)
-    return now;
-  let index = 0;
-  return now.replace(FILL, (tag) => {
-    const was = old[index++];
-    const from = was === undefined ? 0 : widthOf$1(was);
-    const to = widthOf$1(tag);
-    if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
-      return tag;
-    const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
-    const styled = STYLE.test(tag) ? tag.replace(STYLE, (_, rules) => ` style="${slide};${rules}"`) : tag.replace(/\s*\/?>$/, ` style="${slide}"$&`);
-    return withClass(styled, "m-from");
+const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+const where = (id, root) => {
+  const dir = relDir(id, root);
+  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
+};
+function diffParts(diff) {
+  if (!diff || diff[0] === 0 && diff[1] === 0)
+    return [];
+  return [
+    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
+    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
+  ];
+}
+const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
+function tally(turn) {
+  const w = words();
+  const parts = [
+    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
+    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : w.noTouchYet;
+}
+function liveHero(input, latest) {
+  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
+  const w = words();
+  const [lead = "", tail = ""] = w.liveOne[latest.role];
+  const isMany = same.length > 1;
+  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName$1(latest.id), tail };
+  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
+  return { label: w.now, title, sub };
+}
+function shaParts(input) {
+  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
+  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
+  return [...sha, ...branch];
+}
+const quiet = (label, lead, sub) => ({
+  label,
+  title: { lead, name: "", tail: "" },
+  sub: [{ text: sub, cls: "mid" }]
+});
+function names(touches) {
+  return touches.map((t) => baseName$1(t.id)).join(", ");
+}
+function doneHero(input) {
+  const { turn, root } = input;
+  const w = words();
+  const commits = count(turn, "commit");
+  if (commits || turn.committed) {
+    const n = Math.max(commits, turn.committed);
+    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
+  }
+  const edits = turn.touches.filter((t) => t.role === "edit");
+  const reads = count(turn, "read");
+  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
+  if (edits.length) {
+    const first = edits[0];
+    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
+    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
+  }
+  if (reads) {
+    const sub = [{ text: names(turn.touches), cls: "mid" }];
+    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
+  }
+  return quiet(w.done, w.untouched, w.untouchedSub);
+}
+function runningHero(input) {
+  const { turn } = input;
+  const w = words();
+  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
+  if (latest)
+    return liveHero(input, latest);
+  if (input.isCommitting) {
+    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
+    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
+  }
+  return quiet(w.now, w.thinking, tally(turn));
+}
+function heroOf(input) {
+  const { turn } = input;
+  if (turn.isRunning)
+    return { ...runningHero(input), isLive: true };
+  if (!turn.hasRun)
+    return quiet(words().now, words().waiting, words().waitingSub);
+  return doneHero(input);
+}
+const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
+const subText = (h) => h.sub.map((p) => p.text).join("");
+
+const LIST_MAX = { touched: 20, changed: 30, found: 20 };
+const TREE_CARDS = 60;
+function itemOf(t, id, did) {
+  const diff = t.diff[id];
+  return { id, name: baseName$1(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
+}
+function touchedItems(t, turn) {
+  const rank = { read: 0, edit: 1, commit: 2 };
+  const best = new Map;
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
+  for (const touch of newest) {
+    const was = best.get(touch.id);
+    if (was === undefined || rank[touch.role] > rank[was])
+      best.set(touch.id, touch.role);
+  }
+  const liveId = turn.isRunning ? newest[0]?.id : undefined;
+  const w = deskWords();
+  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
+    const cost = turn.costs?.[id];
+    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText(cost)) } : {} };
   });
 }
-function drawDone(before, now) {
-  const had = (before.match(DONE) ?? []).length;
-  let index = 0;
-  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+function changedItems(t) {
+  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
+  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
+  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
 }
-function markChanges(before, now) {
-  return drawDone(before, slideFills(before, now));
+function foundItems(t) {
+  if (!t.query.trim())
+    return [];
+  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
+}
+function peekPaths(t, turn) {
+  const listed = [...touchedItems(t, turn), ...changedItems(t), ...foundItems(t)].map((item) => item.id);
+  const rows = visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, TREE_CARDS).map((r) => r.node.id);
+  return [...new Set([...listed, ...rows])];
 }
 
 const STAGGER_MS = 45;
@@ -3763,6 +3824,461 @@ function entering(body, cue, kind = "in") {
 }
 const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
+};
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
+const palette = (isLight) => DARK;
+const OWN_BADGES = {
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+};
+const EXT_KIND = {
+  ts: "code",
+  tsx: "code",
+  js: "code",
+  jsx: "code",
+  mjs: "code",
+  cjs: "code",
+  mts: "code",
+  cts: "code",
+  py: "py",
+  pyi: "py",
+  md: "doc",
+  mdx: "doc",
+  txt: "doc",
+  rst: "doc",
+  json: "data",
+  csv: "data",
+  yaml: "data",
+  yml: "data",
+  toml: "data",
+  xml: "data",
+  pdf: "pdf",
+  png: "img",
+  jpg: "img",
+  jpeg: "img",
+  gif: "img",
+  svg: "img",
+  webp: "img",
+  ico: "img"
+};
+const EXT_LABEL = { json: "{}", yaml: "YML", jpeg: "JPG" };
+const BADGE_CHARS = 3;
+function fileType(name) {
+  const base = name.split("/").pop() ?? name;
+  const dot = base.lastIndexOf(".");
+  const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
+  const isGit = base.toLowerCase().startsWith(".git");
+  const kind = isGit ? "misc" : EXT_KIND[ext] ?? "misc";
+  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
+  return { kind, label: label || "·" };
+}
+const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+function paintVars(isLight) {
+  const p = palette();
+  const vars = {};
+  const { roles, ...neutrals } = p;
+  for (const [name, hex] of Object.entries(neutrals))
+    vars[kebab(name)] = hex;
+  for (const name of ROLES) {
+    vars[name] = roles[name].fg;
+    vars[`${name}-tint`] = roles[name].tint;
+    vars[`${name}-line`] = roles[name].line;
+  }
+  for (const kind of ["doc", "misc"]) {
+    const own = OWN_BADGES[kind]["dark"];
+    vars[`file-${kind}`] = own.fg;
+    vars[`file-${kind}-tint`] = own.tint;
+  }
+  return vars;
+}
+Object.keys(paintVars());
+
+const TOKEN_SHAPE = new RegExp([
+  "-----BEGIN ",
+  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
+  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
+  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
+  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`\bAKIA[0-9A-Z]{16}\b`,
+  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
+  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
+  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
+  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
+  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
+].join("|"), "i");
+const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
+const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
+const ABOUT = /^(hint|label|too.*|placeholder)$/;
+const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
+const MIN_VALUE = 4;
+const partsOf = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
+function isKeyName(name) {
+  const parts = partsOf(name);
+  const last = parts.at(-1) ?? "";
+  if (parts.length === 1 && last === "key")
+    return false;
+  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
+}
+function isCodeValue(value, name) {
+  if (/^["']/.test(value))
+    return false;
+  if (CODE_WORDS.has(value.toLowerCase()))
+    return true;
+  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
+    return true;
+  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf(name).at(-1) ?? "");
+}
+const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
+
+const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
+const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
+const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
+const TAB = /\t/g;
+const TAB_SPACES = "  ";
+const KIB = 1024;
+const MIB = KIB * KIB;
+const DAY_MS = 86400000;
+const MONTH_DAYS = 30;
+const YEAR_DAYS = 365;
+const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+const isImagePath = (path) => IMAGE.test(path);
+const isKnownBinary = (path) => KNOWN_BINARY.test(path);
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
+function firstLines(text, cap = PEEK) {
+  const lines = text.replace(/\r\n?/g, `
+`).split(`
+`, cap.lines + 1).slice(0, cap.lines);
+  const kept = lines.map((line) => {
+    const clean = line.replace(TAB, TAB_SPACES).replace(CONTROL, "").trimEnd();
+    const chars = [...clean];
+    return chars.length > cap.cols ? `${chars.slice(0, cap.cols - 1).join("")}…` : clean;
+  });
+  while (kept.length > 0 && kept[kept.length - 1] === "")
+    kept.pop();
+  return kept;
+}
+const TAIL_SHARE = 0.6;
+function shortMiddle(path, max = PEEK.pathCols) {
+  const chars = [...path];
+  if (chars.length <= max)
+    return path;
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
+  return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
+}
+function sizeText(bytes) {
+  const dec = pick({ en: ".", tr: "," });
+  const one = (n) => n < 10 ? n.toFixed(1).replace(".", dec) : String(Math.round(n));
+  if (bytes < KIB)
+    return `${bytes} B`;
+  return bytes < MIB ? `${one(bytes / KIB)} KB` : `${one(bytes / MIB)} MB`;
+}
+function ageText(mtimeMs, now) {
+  const days = Math.floor((now - mtimeMs) / DAY_MS);
+  if (days < 1)
+    return pick({ en: "changed today", tr: "bugün değişti" });
+  if (days === 1)
+    return pick({ en: "changed yesterday", tr: "dün değişti" });
+  if (days < MONTH_DAYS * 2)
+    return pick({ en: `changed ${days} days ago`, tr: `${days} gün önce değişti` });
+  const months = Math.floor(days / MONTH_DAYS);
+  if (days < YEAR_DAYS)
+    return pick({ en: `changed ${months} months ago`, tr: `${months} ay önce değişti` });
+  const years = Math.floor(days / YEAR_DAYS);
+  return pick({ en: `changed ${years === 1 ? "a year" : `${years} years`} ago`, tr: `${years} yıl önce değişti` });
+}
+const KIND_WORDS = {
+  text: { en: "text", tr: "metin" },
+  image: { en: "picture", tr: "resim" },
+  binary: { en: "file", tr: "dosya" },
+  secret: { en: "file", tr: "dosya" },
+  missing: { en: "file", tr: "dosya" },
+  folder: { en: "folder", tr: "klasör" },
+  other: { en: "file", tr: "dosya" }
+};
+function peekCard(peek, now) {
+  const label = fileType(peek.path).label;
+  const kind = peek.state === "folder" ? pick(KIND_WORDS.folder) : `${label} ${pick(KIND_WORDS[peek.state])}`;
+  const pixels = peek.pixels ? `${peek.pixels.width}×${peek.pixels.height}` : "";
+  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
+  return { path: shortMiddle(peek.path), facts: peek.state === "missing" ? "" : facts.filter(Boolean).join(" · "), note: noteOf(peek), lines: peek.state === "text" ? peek.lines ?? [] : [] };
+}
+function noteOf(peek) {
+  if (peek.state === "missing")
+    return pick({ en: "This file is no longer there.", tr: "Bu dosya artık yok." });
+  if (peek.state === "secret")
+    return pick({ en: "May hold secrets, no preview.", tr: "Gizli olabilir, önizleme yok." });
+  if (peek.state === "binary")
+    return pick({ en: "Not text: press to open it.", tr: "Metin değil: açmak için bas." });
+  if (peek.state === "text" && (peek.lines ?? []).length === 0)
+    return pick({ en: "Empty.", tr: "Boş." });
+  return null;
+}
+const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+
+const THUMB_MAX_PX = 160;
+const DEFAULT_GROUND = "inverseText";
+const CARD_GAP = 1;
+const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
+const ABOVE_FROM = 3;
+const ABOVE_LAST = 2;
+const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
+function thumbView(ui, peek) {
+  if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
+    return null;
+  const scale = Math.min(1, THUMB_MAX_PX / Math.max(peek.pixels.width, peek.pixels.height));
+  const width = Math.max(1, Math.round(peek.pixels.width * scale));
+  const height = Math.max(1, Math.round(peek.pixels.height * scale));
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image href="data:image/jpeg;base64,${peek.thumb}" width="${width}" height="${height}"/></svg>`;
+  return h(ui.Svg, {
+    source,
+    alt: peek.path.split("/").pop() ?? peek.path,
+    width,
+    height
+  });
+}
+function previewCard(ui, peek, at) {
+  const { Box, Text } = ui;
+  const card = peekCard(peek, at.now);
+  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP };
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    position: "absolute",
+    ...edge,
+    left: CARD_INDENT,
+    right: 0,
+    backgroundColor: at.ground ?? DEFAULT_GROUND,
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-middle"
+  }, card.path), card.facts === "" ? null : h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, card.facts), card.lines.map((line, i) => h(Text, {
+    key: `l${i}`,
+    mono: true,
+    wrap: "truncate-end"
+  }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
+    wrap: "wrap"
+  }, card.note), at.foot ? h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, at.foot) : null);
+}
+function withPreview(ui, o) {
+  const { Box } = ui;
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
+  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    position: "relative"
+  }, o.children, card);
+}
+const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const FOOT = {
+  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
+  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
+};
+function footOf(path, at) {
+  if (at.isInside)
+    return pick(FOOT).claude;
+  const app = opensWith(path, at.editor);
+  return app === null ? undefined : pick(FOOT).app(app);
+}
+function fileRef(ui, o) {
+  const { Box, Markdown } = ui;
+  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
+  const text = fileLink(o.label ?? baseName(o.path), o.path);
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
+  const name = h(Markdown, {
+    key: o.key,
+    text,
+    ...o.isQuiet ? { dimColor: true } : {},
+    ...press
+  });
+  const line = o.before || o.after?.some(Boolean) ? h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    alignItems: "center"
+  }, o.before ?? null, name, o.after) : name;
+  const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
+  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
+}
+
+function fileRow(ui, item, at) {
+  const { Text } = ui;
+  const { ctx } = at;
+  const diff = item.diff ? `+${item.diff[0]} −${item.diff[1]}` : "";
+  const facts = [item.dir, item.did, diff, item.cost ?? ""].filter(Boolean).join(" · ");
+  return fileRef(ui, {
+    path: item.id,
+    key: `${at.list}:${item.id}`,
+    cwd: ctx.cwd,
+    ...ctx.editor ? { editor: ctx.editor } : {},
+    onOpen: () => ctx.open(item.id),
+    now: ctx.now,
+    isCardless: ctx.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
+    ...ctx.ground ? { ground: ctx.ground } : {},
+    ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
+    ...ctx.dotOf?.(item.id) ? { before: h(Text, {
+      color: ctx.dotOf(item.id) ?? undefined
+    }, "●") } : {},
+    after: [facts === "" ? null : h(Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, facts)]
+  });
+}
+function fileList(ui, o) {
+  const { Box, Text } = ui;
+  if (o.items.length === 0 && o.empty === undefined)
+    return null;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, o.title), o.items.length === 0 ? h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, o.empty) : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) })));
+}
+
+const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
+const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
+const WIDTH = /\swidth="([\d.]+)"/;
+const CLASS = /\sclass="([^"]*)"/;
+const STYLE = /\sstyle="([^"]*)"/;
+const MIN_RATIO_STEP = 0.02;
+const RATIO_DIGITS = 3;
+const widthOf$1 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
+function withClass(tag, name, extra = "") {
+  const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
+  return tagged.replace(/\s*\/?>$/, `${extra}$&`);
+}
+function slideFills(before, now) {
+  const old = before.match(FILL) ?? [];
+  if (old.length !== (now.match(FILL) ?? []).length)
+    return now;
+  let index = 0;
+  return now.replace(FILL, (tag) => {
+    const was = old[index++];
+    const from = was === undefined ? 0 : widthOf$1(was);
+    const to = widthOf$1(tag);
+    if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
+      return tag;
+    const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
+    const styled = STYLE.test(tag) ? tag.replace(STYLE, (_, rules) => ` style="${slide};${rules}"`) : tag.replace(/\s*\/?>$/, ` style="${slide}"$&`);
+    return withClass(styled, "m-from");
+  });
+}
+function drawDone(before, now) {
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+}
+function markChanges(before, now) {
+  return drawDone(before, slideFills(before, now));
+}
 
 function stableDrawings() {
   const kept = new Map;
@@ -3833,116 +4349,31 @@ function paneMotion() {
   };
 }
 
-const ROLE = { read: "read", edit: "edit", commit: "ok" };
-const baseName = (id) => id.slice(id.lastIndexOf("/") + 1);
-function relDir(id, root) {
-  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-  const cut = rel.lastIndexOf("/");
-  return cut < 0 ? "" : rel.slice(0, cut);
+const BOLD_WIDTH = 1.07;
+function measure$1(text, size, isBold = false) {
+  const plain = [...text].reduce((sum, ch) => {
+    if ("iljtfıI.,:;|!'` ".includes(ch))
+      return sum + size * 0.3;
+    if ("mwMW@%".includes(ch))
+      return sum + size * 0.84;
+    return sum + (ch >= "A" && ch <= "Z" ? size * 0.65 : size * 0.55);
+  }, 0);
+  return isBold ? plain * BOLD_WIDTH : plain;
 }
-const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-const where = (id, root) => {
-  const dir = relDir(id, root);
-  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
-};
-function diffParts(diff) {
-  if (!diff || diff[0] === 0 && diff[1] === 0)
-    return [];
-  return [
-    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
-    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
-  ];
-}
-const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
-function tally(turn) {
-  const w = words();
-  const parts = [
-    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
-    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : w.noTouchYet;
-}
-function liveHero(input, latest) {
-  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
-  const w = words();
-  const [lead = "", tail = ""] = w.liveOne[latest.role];
-  const isMany = same.length > 1;
-  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName(latest.id), tail };
-  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
-  return { label: w.now, title, sub };
-}
-function shaParts(input) {
-  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
-  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
-  return [...sha, ...branch];
-}
-const quiet = (label, lead, sub) => ({
-  label,
-  title: { lead, name: "", tail: "" },
-  sub: [{ text: sub, cls: "mid" }]
-});
-function names(touches) {
-  return touches.map((t) => baseName(t.id)).join(", ");
-}
-function doneHero(input) {
-  const { turn, root } = input;
-  const w = words();
-  const commits = count(turn, "commit");
-  if (commits || turn.committed) {
-    const n = Math.max(commits, turn.committed);
-    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
+function fitMiddle(text, width, font) {
+  const { size, isBold = false } = font;
+  if (measure$1(text, size, isBold) <= width)
+    return text;
+  const chars = [...text];
+  let keep = chars.length - 1;
+  while (keep > 2) {
+    const head = Math.ceil(keep / 2);
+    const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
+    if (measure$1(cut, size, isBold) <= width)
+      return cut;
+    keep -= 1;
   }
-  const edits = turn.touches.filter((t) => t.role === "edit");
-  const reads = count(turn, "read");
-  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
-  if (edits.length) {
-    const first = edits[0];
-    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
-    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
-  }
-  if (reads) {
-    const sub = [{ text: names(turn.touches), cls: "mid" }];
-    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
-  }
-  return quiet(w.done, w.untouched, w.untouchedSub);
-}
-function runningHero(input) {
-  const { turn } = input;
-  const w = words();
-  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
-  if (latest)
-    return liveHero(input, latest);
-  if (input.isCommitting) {
-    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
-    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
-  }
-  return quiet(w.now, w.thinking, tally(turn));
-}
-function heroOf(input) {
-  const { turn } = input;
-  if (turn.isRunning)
-    return { ...runningHero(input), isLive: true };
-  if (!turn.hasRun)
-    return quiet(words().now, words().waiting, words().waitingSub);
-  return doneHero(input);
-}
-const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
-const subText = (h) => h.sub.map((p) => p.text).join("");
-function touchedRows(input) {
-  const { turn, root } = input;
-  const w = words();
-  return turn.touches.map((t) => {
-    const isLive = turn.isRunning && input.live.has(t.id);
-    const diff = t.role === "read" ? undefined : input.diff[t.id];
-    const cost = turn.costs?.[t.id];
-    return {
-      name: baseName(t.id),
-      dir: relDir(t.id, root),
-      pill: { text: (isLive ? w.pillLive : w.pillDone)[t.role], role: isLive ? ROLE[t.role] : null },
-      ...diff && (diff[0] || diff[1]) ? { diff } : {},
-      ...cost ? { cost: costText(cost) } : {}
-    };
-  });
+  return `${chars[0] ?? ""}…`;
 }
 
 const ADD_COLOR$1 = "#98c379";
@@ -3950,6 +4381,7 @@ const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL = 9;
 const NAME_PX = 14;
 const LEVEL_CELLS = 2;
+const MARK_CELLS = 2;
 const RIGHT_GAP_PX = 10;
 const MIN_NAME_PX = 72;
 function clean(segs) {
@@ -4065,9 +4497,31 @@ function terminalRow(ctx, r) {
 const changesIn = (ctx, n) => n.kind === "dir" ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0;
 function desktopPrefix(ctx, r, role) {
   const { pal } = ctx;
-  const chevron = r.node.kind === "dir" ? r.open ? "⌄" : "›" : "";
-  const guides = Array.from({ length: r.depth }, () => ({ t: "│", c: pal.lineStrong, cells: LEVEL_CELLS }));
-  return [...guides, { t: chevron, c: role ? pal.roles[role].fg : pal.lo, cells: LEVEL_CELLS }];
+  const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
+  if (r.node.kind === "dir")
+    return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
+  const dot = dotOf(ctx, r.node.id);
+  return [...indent, { t: dot === null ? "" : "●", ...dot === null ? {} : { c: role ? pal.roles[role].fg : dot }, cells: MARK_CELLS }];
+}
+function fileState(ctx, id) {
+  const { pal } = ctx;
+  const w = deskWords();
+  const status = statusOf(ctx, id);
+  if (status === "D")
+    return { word: w.rowGone, c: pal.roles.danger.fg };
+  if (status === "?" || status === "A")
+    return { word: w.rowNew, c: pal.roles.ok.fg };
+  if (status)
+    return { word: w.rowChanged, c: pal.roles.warn.fg };
+  return ctx.touched?.has(id) ? { word: "", c: pal.mid } : null;
+}
+const dotOf = (ctx, id) => fileState(ctx, id)?.c ?? null;
+function changeMark(ctx, n) {
+  const changes = changesIn(ctx, n);
+  if (n.kind === "dir")
+    return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : [];
+  const state = fileState(ctx, n.id);
+  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : [];
 }
 function desktopRight(ctx, r, role) {
   const { t, pal } = ctx;
@@ -4075,24 +4529,14 @@ function desktopRight(ctx, r, role) {
   const live = role ? ctx.pillOf(n.id, role) : "";
   if (role && live)
     return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] };
-  const changes = changesIn(ctx, n);
-  if (changes && !t.showSize)
-    return { must: [{ t: ` ${changes}`, c: pal.roles.warn.fg }], may: [] };
   const loc = t.diff[n.id];
-  const must = [];
-  if (loc && !t.showSize) {
-    if (loc[0] > 0)
-      must.push({ t: ` +${loc[0]}`, c: pal.roles.ok.fg });
-    if (loc[1] > 0)
-      must.push({ t: ` −${loc[1]}`, c: pal.roles.danger.fg });
-  }
-  const cost = ctx.costOf(n.id);
+  const lines = loc && !t.showSize && n.kind !== "dir" ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : [];
   const meta = metaOf(ctx, r);
-  return { must, may: [...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
+  return { must: changeMark(ctx, n), may: [...lines, ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
 }
 const widthOf = (segs) => measure$1(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
-  const room = (ctx.width - (r.depth + 1) * LEVEL_CELLS) * PX_PER_COL;
+  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL;
   const whole = measure$1(r.node.name, NAME_PX, isBold);
   const must = room - widthOf(right.must) < MIN_NAME_PX ? [] : right.must;
   const kept = [...must];
@@ -4102,13 +4546,7 @@ function fitRow(ctx, r, right, isBold) {
   return { name: fitMiddle(r.node.name, Math.max(MIN_NAME_PX, room - widthOf(kept) - RIGHT_GAP_PX), { size: NAME_PX, isBold }), right: kept };
 }
 function nameColor(ctx, id, isHidden) {
-  const { pal } = ctx;
-  const status = statusOf(ctx, id);
-  if (status === "D" || status === "U")
-    return pal.roles.danger.fg;
-  if (status)
-    return pal.roles.warn.fg;
-  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi;
+  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? ctx.pal.lo : ctx.pal.hi;
 }
 function desktopRow(ctx, r) {
   const { t } = ctx;
@@ -4125,14 +4563,12 @@ function desktopRow(ctx, r) {
 }
 
 const TOOL_KEYS = { r: "refresh", c: "collapse", s: "size", u: "up", p: "cwd", ".": "hidden", x: "unselect" };
-const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
+const MORE_KEYS = ["size", "up", "cwd", "unselect"];
 function toolLabels() {
   const { tools } = words();
   return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
 const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
-const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
-const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
   const { Box, Button, Input } = ui;
   const { t } = bar;
@@ -4147,7 +4583,6 @@ function drawFind(ui, bar) {
   }, h(Input, {
     key: "q",
     placeholder: w.find,
-    submitLabel: w.findOpen,
     autoFocus: true,
     value: t.query,
     onInput: bar.search.onInput,
@@ -4160,43 +4595,13 @@ function drawFind(ui, bar) {
     onPress: () => bar.search.onInput("")
   }) : null);
 }
-function drawActions(ui, bar) {
-  const { Box, Button } = ui;
-  const { t, act } = bar;
-  const labels = toolLabels();
-  return h(Box, {
-    flexDirection: "row",
-    flexShrink: 0,
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Button, {
-    key: "collapse",
-    plain: true,
-    dimColor: true,
-    label: labels.collapse,
-    onPress: act.collapse
-  }), h(Button, {
-    key: "refresh",
-    plain: true,
-    dimColor: true,
-    label: labels.refresh,
-    onPress: act.refresh
-  }), h(Button, {
-    key: "more",
-    plain: true,
-    dimColor: !isOnOf(t).more,
-    label: labels.more,
-    onPress: act.more
-  }));
-}
 function drawMore(ui, bar) {
-  const { Box, Button, Text } = ui;
+  const { Box, Button } = ui;
   const { t, act } = bar;
   if (!t.showTools)
     return null;
   const labels = toolLabels();
   const isOn = isOnOf(t);
-  const w = words();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
     flexDirection: "column",
@@ -4211,35 +4616,103 @@ function drawMore(ui, bar) {
     dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
-  }))), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2
-  }, h(Text, {
-    dimColor: true
-  }, w.whileFocused), shortcuts().map(([key, what]) => h(Text, {
-    dimColor: true
-  }, h(Text, {
-    bold: true
-  }, key), " ", what))));
+  }))));
 }
 
-const ROW_PX = 18;
-const MIN_SVG_W = 240;
-const MAX_SVG_W = 900;
-const TOOLBAR_ROWS = 3;
-const TOOLBAR_OPEN_ROWS = 9;
-const FOOTER_ROWS = 2;
-const MIN_BODY$1 = 5;
-const ACTIONS_PX = 260;
-const MIN_NAME_W = 90;
-function gitRowOf(t) {
-  if (!t.top || !t.branch)
-    return null;
-  const [add, del] = t.diff[t.root] ?? [0, 0];
-  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
-  return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
+const FOLDER_HREF = "https://partalemre.github.io/MODZ/";
+function tagOf(id) {
+  let hash = 0;
+  for (const ch of id)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return (hash >>> 0).toString(36);
 }
+function segView(ui, seg, key) {
+  const { Box, Text } = ui;
+  const text = h(Text, {
+    color: seg.c,
+    bold: seg.b,
+    strikethrough: seg.s,
+    italic: seg.i,
+    dimColor: seg.dim
+  }, seg.t);
+  return seg.cells === undefined ? h(Box, {
+    key
+  }, text) : h(Box, {
+    key,
+    width: seg.cells,
+    flexShrink: 0
+  }, text);
+}
+function nameView(ui, n, at) {
+  const { Markdown } = ui;
+  const { tree } = at;
+  const dim = at.label.dim || at.label.c === tree.rows.pal.lo ? { dimColor: true } : {};
+  if (n.kind === "dir") {
+    const href = `${FOLDER_HREF}?folder=${tagOf(n.id)}#details`;
+    const text = `[${linkLabel(`${at.arrow} ${at.label.t}`)}](${href})`;
+    return h(Markdown, {
+      key: `ft-dir:${n.id}`,
+      text,
+      ...dim,
+      pressableLinks: [href],
+      onLinkPress: () => tree.fold(n.id)
+    });
+  }
+  const text = fileLink(at.label.t, n.id);
+  if (fileSide(n.id, { cwd: tree.ctx.cwd, ...realOf(tree.ctx, n.id) }) === "inside")
+    return h(Markdown, {
+      key: `ft-name:${n.id}`,
+      text,
+      ...dim
+    });
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  return h(Markdown, {
+    key: `ft-name:${n.id}`,
+    text,
+    ...dim,
+    pressableLinks: [href],
+    onLinkPress: () => tree.ctx.open(n.id)
+  });
+}
+const realOf = (ctx, id) => ctx.peeks[id]?.realPath ? { realPath: ctx.peeks[id]?.realPath } : {};
+function cardOf(ui, n, at) {
+  const { ctx } = at.tree;
+  const peek = ctx.peeks[n.id];
+  if (peek === undefined || ctx.isCardless || n.kind === "dir")
+    return null;
+  const isInside = fileSide(n.id, { cwd: ctx.cwd, ...realOf(ctx, n.id) }) === "inside";
+  const foot = [at.tree.rows.costOf(n.id), footOf(n.id, { isInside, ...ctx.editor ? { editor: ctx.editor } : {} }) ?? ""].filter(Boolean).join(" · ");
+  return previewCard(ui, peek, { now: ctx.now, ...at.isAbove ? { isAbove: true } : {}, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
+}
+function treeRow(ui, spec, at) {
+  const { Box } = ui;
+  const { node, tree } = at;
+  const key = `ft-row:${spec.id || at.index}`;
+  if (node === undefined)
+    return h(Box, {
+      key,
+      flexDirection: "row"
+    }, spec.left.map((seg, i) => segView(ui, seg, `l${i}`)));
+  const label = spec.left.at(-1) ?? { t: node.name };
+  const prefix = spec.left.slice(0, -1);
+  const arrow = node.kind === "dir" ? prefix.at(-1)?.t ?? "" : "";
+  const lead = node.kind === "dir" ? prefix.slice(0, -1) : prefix;
+  const background = spec.bg ?? (node.id === tree.cursor ? tree.activeBg : undefined);
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    position: "relative",
+    ...background ? { backgroundColor: background } : {},
+    hover: { backgroundColor: tree.hoverBg }
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), nameView(ui, node, { label, arrow, tree })), h(Box, {
+    flexGrow: 1
+  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf(ui, node, { tree, isAbove: isCardAbove(at.index, at.count) }));
+}
+
+const TREE_MAX_ROWS = 250;
 function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
@@ -4248,26 +4721,9 @@ function syncNote(ui, t) {
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
   return h(ui.Text, {
     key: "ft-sync",
+    dimColor: true,
     wrap: "wrap"
   }, parts.filter(Boolean).join(" · "));
-}
-const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
-function costRowOf(s) {
-  const total = s.readTotal;
-  if (!total || total.reads === 0)
-    return null;
-  const turn = turnCost(s.turn);
-  return { turn: turn ? costText(turn) : null, session: total.reads > (turn?.reads ?? 0) ? costText(total) : null };
-}
-function legendOf(s, git) {
-  const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
-  const { legend } = words();
-  return [
-    ...has("read") ? [{ role: "read", label: legend.read }] : [],
-    ...has("edit") ? [{ role: "edit", label: legend.edit }] : [],
-    ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
-  ];
 }
 const isSaidAbove = (s) => !s.turn.isRunning && s.latest?.kind === "git commit" && s.latest.state === "done" && s.turn.sha !== "" && s.latest.detail === s.turn.sha;
 const motion = paneMotion();
@@ -4275,63 +4731,149 @@ function opening(open) {
   motion.reset();
   return open();
 }
-function cardsOf(s, w) {
-  const { t, look } = s;
-  const input = heroInput(s);
-  const git = gitRowOf(t);
-  const cost = costRowOf(s);
-  const hero = heroOf(input);
-  const legend = legendOf(s, git);
-  const touchedList = touchedRows(input);
-  const section = sectionLine({ label: words().allFiles, name: (t.top ? t.top : t.root).split("/").pop() ?? "" }, { look, w: w - ACTIONS_PX >= MIN_NAME_W ? w - ACTIONS_PX : w });
-  return {
-    hero: { drawn: heroCard(hero, { git, cost, legend }, { look, w }), shows: { hero, git, legend, isCounted: Boolean(cost?.turn), isSummed: Boolean(cost?.session), look, w } },
-    touched: touchedList.length ? { drawn: touchedCard(touchedList, look, w), shows: { rows: touchedList.map(({ cost: c, ...row }) => ({ ...row, isCounted: c !== undefined })), look, w } } : null,
-    section: { drawn: section }
-  };
+function readsLine(ui, s) {
+  const turn = turnCost(s.turn);
+  const total = s.readTotal;
+  if (!turn)
+    return null;
+  const w = deskWords();
+  const session = total && total.reads > turn.reads ? ` · ${w.readsSession(costText(total))}` : "";
+  return h(ui.Text, {
+    key: "ft-reads",
+    dimColor: true,
+    wrap: "wrap"
+  }, `${w.readsThisTurn(costText(turn))}${session}`);
 }
-function drawDesktop(ui, frame, act) {
-  const { Box, Client, Svg } = ui;
-  const { s, room, home } = frame;
-  const { t, look } = s;
-  const pal = paletteOf(look.isLight);
-  const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL)));
-  const lines = (px) => Math.ceil(px / ROW_PX) + 1;
-  const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
-  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
-  const ctx = rowCtx(s, room.width - 1, true);
-  const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
-  const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
-  if (t.showSize)
-    act.sizes(unsized(t, win.rows));
+function statusLines(ui, s) {
+  const { Box, Text } = ui;
+  const { t } = s;
+  const w = deskWords();
+  const hero = heroOf(heroInput(s));
+  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
+  const branch = t.top && t.branch ? `${w.onBranch(t.branch.head)} · ${changed > 0 ? w.unsaved(changed) : w.allSaved}` : w.noRepo;
   const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => ROLE_INK[roleOfTone(tone)] }) : null;
-  const svg = (key, card) => h(Svg, {
-    key,
-    ...motion.pic(key, card.drawn, { shows: card.shows })
-  });
+  return h(Box, {
+    key: "ft-status",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, heroText(hero)), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, branch), syncNote(ui, t), readsLine(ui, s), chip);
+}
+function treeHead(ui, s, act) {
+  const { Box, Button, Text } = ui;
+  const w = deskWords();
+  const labels = words().tools;
+  return h(Box, {
+    key: "ft-tree-head",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, w.treeTitle), h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Button, {
+    key: "collapse",
+    plain: true,
+    dimColor: true,
+    label: labels.collapse,
+    onPress: act.tool.collapse
+  }), h(Button, {
+    key: "refresh",
+    plain: true,
+    dimColor: true,
+    label: labels.refresh,
+    onPress: act.tool.refresh
+  }), h(Button, {
+    key: "hidden",
+    plain: true,
+    dimColor: !s.t.showHidden,
+    label: labels.hidden,
+    onPress: act.tool.hidden
+  }), h(Button, {
+    key: "more",
+    plain: true,
+    dimColor: !s.t.showTools,
+    label: labels.more,
+    onPress: act.tool.more
+  })), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
+}
+function treeRows(ui, s, at) {
+  const { act } = at;
+  const { Text } = ui;
+  const pal = paletteOf$1(s.look.isLight);
+  const rows = rowCtx(s, at.width, true);
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  if (s.t.showSize)
+    act.sizes(unsized(s.t, win.rows));
+  const nodes = new Map(win.rows.map((r) => [r.node.id, r.node]));
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
+  const rest = mem.view.max;
+  const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
+  return [
+    h(ui.Box, {
+      key: "ft-rows",
+      flexDirection: "column"
+    }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))),
+    rest > 0 ? h(Text, {
+      key: "ft-more-rows",
+      dimColor: true,
+      wrap: "wrap"
+    }, more) : null
+  ];
+}
+function foundList(ui, at) {
+  const { Box, Button, Text } = ui;
+  const { t } = at.s;
+  const w = deskWords();
+  const found = foundItems(t);
+  const hidden = t.showHidden ? 0 : t.found?.hidden ?? 0;
+  const total = Math.max(t.found?.total ?? 0, found.length + hidden);
+  const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null);
+  return h(Box, {
+    key: "ft-found",
+    flexDirection: "column"
+  }, fileList(ui, { key: "found", title, items: found, ...hidden > 0 ? {} : { empty: w.foundNone }, ctx: at.ctx }), hidden > 0 && h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, w.hiddenFound(grouped(hidden))), h(Button, {
+    key: "find-hidden",
+    plain: true,
+    label: words().tools.hidden,
+    onPress: at.act.tool.hidden
+  })));
+}
+const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
+function drawDesktop(ui, frame, act) {
+  const { Box } = ui;
+  const { s, room, home } = frame;
+  const { t } = s;
+  const w = deskWords();
+  const ground = paletteOf$1(s.look.isLight).sheet;
+  const rows = rowCtx(s, 1, true);
+  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: (id) => dotOf(rows, id), open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
   const find = { onInput: act.find, onSubmit: act.jump };
-  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: s.feel.pointer, ...bar ? { bar } : {} };
-  const tools = { t, act: act.tool, search: find };
   return h(Box, {
     flexDirection: "column",
     gap: 1,
-    minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), syncNote(ui, t), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+    paddingBottom: CARD_ROOM
+  }, home, statusLines(ui, s), fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }), fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }), drawFind(ui, { t, act: act.tool, search: find }), t.query.trim() ? foundList(ui, { s, act, ctx }) : null, h(Box, {
+    key: "ft-tree",
     flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between"
-  }, svg("ft-section", section), drawActions(ui, tools)), drawMore(ui, tools), h(Client, {
-    key: "rows",
-    module: "./rows.tsx",
-    props: rows
-  })), h(Box, {
-    flexGrow: 1
-  }), footer(ui, s, chip) ?? h(Box, {
-    height: 1
-  }));
+  }, treeHead(ui, s, act), treeRows(ui, s, { act, width: room.width, ctx })));
 }
 
 const HOME_LABEL = "‹ modz";
@@ -4353,6 +4895,60 @@ function HomeButton(ui, onPress, title) {
     key: "modz-page-title",
     weight: "semibold"
   }, title));
+}
+
+const resolved = new Set;
+async function learnReal($, cwd) {
+  const real = (await $.fs.stat(cwd, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined)
+    learnRealFolder(cwd, real);
+}
+async function readSessionCwd($) {
+  const cwd = await $.session.cwd().catch(() => "");
+  if (cwd !== "" && !resolved.has(cwd)) {
+    resolved.add(cwd);
+    learnReal($, cwd);
+  }
+  return cwd;
+}
+async function learnAdded($, dir) {
+  learnAddedFolder(dir);
+  const real = (await $.fs.stat(dir, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined && real !== dir)
+    learnAddedFolder(real);
+}
+function learnAddedFolders(on) {
+  on("classic.DirectoryAdded", async ($, e, next) => {
+    const done = await next(e);
+    await learnAdded($, e.directory);
+    return done;
+  });
+}
+
+function ioOf$1($) {
+  return {
+    list: (path) => $.fs.list(path),
+    stat: (path, options) => $.fs.stat(path, options),
+    read: (path) => $.fs.read(path),
+    readBytes: async (path) => (await $.fs.read(path, { as: "bytes" })).base64,
+    run: (argv, init) => $.process.run(argv, init),
+    now: () => $.clock.now(),
+    after: (ms, fn) => $.clock.after(ms, fn),
+    every: (ms, fn) => $.clock.every(ms, fn),
+    cwd: () => readSessionCwd($),
+    sessionId: () => $.session.id(),
+    messages: async (agentId, last) => {
+      const found = await $.session.messages({ ...agentId ? { agentId } : {}, as: "api", ...last === undefined ? {} : { last } }).catch(() => []);
+      return Array.isArray(found) ? found : [];
+    },
+    tmpdir: () => $.env.get("TMPDIR"),
+    osEnv: () => $.env.get("OS"),
+    homeEnv: () => $.env.get("HOME"),
+    openWithEnv: () => $.env.get("MODZ_OPEN_WITH"),
+    previewEnv: () => $.env.get("MODZ_PREVIEW"),
+    herdrEnv: () => $.env.get("HERDR_ENV"),
+    herdrBin: () => $.env.get("HERDR_BIN_PATH")
+  };
 }
 
 const PAGE = 10;
@@ -4438,6 +5034,7 @@ async function scrollBy(h, by) {
   if (to !== t.scroll)
     await patch(h, () => ({ scroll: to }));
 }
+const isPageTaller = (e) => typeof e.contentRows === "number" && typeof e.bodyRows === "number" && e.contentRows > e.bodyRows;
 
 const SIZE_ROWS = 60;
 function actOf(value) {
@@ -4461,6 +5058,11 @@ function takeView(view) {
   if (typeof from === "number" && typeof max === "number" && from >= 0 && max >= 0)
     mem.view = { from, max };
 }
+async function openShown(h, path) {
+  const [t, turn] = await Promise.all([h.tree(), h.turn()]);
+  if (inside(t.root, path) || turn.touches.some((x) => x.id === path))
+    await openFile(h, path);
+}
 async function runAct(h, act) {
   const { action, arg } = act;
   const tools = toolWork(h, await h.tree());
@@ -4472,6 +5074,10 @@ async function runAct(h, act) {
   }
   if (action === "jump")
     return jump(h, arg);
+  if (action === "open")
+    return openShown(h, arg);
+  if (action === "fold")
+    return foldAt(h, arg);
   if (action === "focus") {
     await sync(h);
     if (await h.look())
@@ -4835,6 +5441,210 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
+const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
+const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 };
+const CACHE_MAX = 400;
+const peekCache = () => ({ entries: new Map, busy: new Set });
+function cachedPeeks(cache, paths) {
+  const out = {};
+  for (const path of paths.slice(0, PEEK_LIMITS.files)) {
+    const hit = cache.entries.get(path);
+    if (hit)
+      out[path] = hit.peek;
+  }
+  return out;
+}
+async function headText(io, path, size) {
+  if (size <= PEEK.wholeMax)
+    return io.read(path);
+  if (io.os === "win32")
+    return null;
+  const out = await io.run(["head", "-c", String(PEEK.headBytes), "--", path]);
+  return out.exitCode === 0 ? out.stdout : null;
+}
+async function textPeek(io, base) {
+  const text = await headText(io, base.path, base.size ?? 0);
+  if (text === null)
+    return { ...base, state: "other" };
+  const head = text.slice(0, PEEK.headBytes);
+  if (looksSecret(head))
+    return { ...base, state: "secret" };
+  if (looksBinary(head))
+    return { ...base, state: "binary" };
+  return { ...base, state: "text", lines: firstLines(head) };
+}
+const PIXELS = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/;
+function thumbName(path, stamp) {
+  let hash = 0;
+  for (const ch of `${path}|${stamp}`)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return `${(hash >>> 0).toString(36)}.jpg`;
+}
+async function imagePeek(io, base, opts) {
+  if (io.os !== "darwin" || !base.path.startsWith("/"))
+    return base;
+  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
+  const px = PIXELS.exec(facts.stdout);
+  const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
+  const peek = { ...base, ...pixels ? { pixels } : {} };
+  if (!opts.isThumbed || !io.thumbDir)
+    return peek;
+  const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
+  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
+  if (made.exitCode !== 0)
+    return peek;
+  const thumb = await io.readBytes(out);
+  return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
+}
+const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
+async function readPeek(io, path, opts) {
+  const stat = await io.stat(path).catch(() => null);
+  const stamp = stampOf(stat);
+  if (stat === null)
+    return { stamp, peek: { path, state: "missing" } };
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
+  if (isSecretPath(path))
+    return { stamp, peek: { path, state: "secret", ...real } };
+  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
+  if (stat.realPath !== undefined && isSecretPath(stat.realPath))
+    return { stamp, peek: { ...base, state: "secret" } };
+  if (stat.kind === "dir")
+    return { stamp, peek: { ...base, state: "folder" } };
+  if (stat.kind !== "file" || isKnownBinary(path))
+    return { stamp, peek: { ...base, state: stat.kind === "file" ? "binary" : "other" } };
+  try {
+    if (isImagePath(path))
+      return { stamp, peek: await imagePeek(io, { ...base, state: "image" }, { stamp, isThumbed: opts.isThumbed }) };
+    return { stamp, peek: await textPeek(io, base) };
+  } catch {
+    return { stamp, peek: base };
+  }
+}
+function keep(cache, path, entry) {
+  cache.entries.delete(path);
+  cache.entries.set(path, entry);
+  if (cache.entries.size > CACHE_MAX)
+    cache.entries.delete(cache.entries.keys().next().value ?? "");
+}
+async function warmPeeks(cache, io, req) {
+  const wanted = [...new Set(req.paths)].slice(0, PEEK_LIMITS.files);
+  const due = wanted.filter((path) => !cache.busy.has(path) && req.now - (cache.entries.get(path)?.checkedAt ?? -1 / 0) >= FRESH_MS);
+  let thumbs = wanted.filter((path) => cache.entries.get(path)?.peek.thumb !== undefined).length;
+  let isNew = false;
+  for (let at = 0;at < due.length; at += PEEK_LIMITS.parallel) {
+    const batch = due.slice(at, at + PEEK_LIMITS.parallel);
+    batch.forEach((path) => cache.busy.add(path));
+    const read = await Promise.all(batch.map(async (path) => {
+      const prior = cache.entries.get(path);
+      const stat = await io.stat(path).catch(() => null);
+      const stamp = stampOf(stat);
+      if (prior && prior.stamp === stamp)
+        return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
+      const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
+      const fresh = await readPeek(io, path, { isThumbed });
+      return { path, entry: { ...fresh, checkedAt: req.now }, isChanged: true };
+    }));
+    for (const { path, entry, isChanged } of read) {
+      cache.busy.delete(path);
+      keep(cache, path, entry);
+      isNew ||= isChanged;
+    }
+  }
+  return isNew;
+}
+
+const RUN_MS = 5000;
+const SETTLE_MS = 200;
+const str = (value) => typeof value === "string" ? value : "";
+async function osOf(io) {
+  if (str(await io.env.os()) === "Windows_NT")
+    return "win32";
+  const out = await io.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
+  return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
+}
+async function warmAndSave(state, at) {
+  const { cache, queue } = state;
+  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now });
+  const cards = cachedPeeks(cache, queue.paths);
+  const said = JSON.stringify(cards);
+  if (said === queue.saved)
+    return;
+  queue.saved = said;
+  await at.io.save(cards);
+}
+function fileGlue() {
+  const cache = peekCache();
+  const queue = { isQueued: false, paths: [], now: 0, saved: "" };
+  const once = { os: null, thumbDir: null };
+  const os = (io) => once.os ??= osOf(io);
+  const learned = { editor: undefined, isAsked: false };
+  async function learnEditor(io) {
+    if (await os(io) !== "darwin")
+      return;
+    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
+    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
+  }
+  const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
+  const peekIo = async (io) => {
+    const dir = await thumbDir(io);
+    return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: (argv) => io.run(argv, { timeoutMs: RUN_MS }), ...dir ? { thumbDir: dir } : {} };
+  };
+  return {
+    want(io, paths, now) {
+      if (!learned.isAsked) {
+        learned.isAsked = true;
+        learnEditor(io).catch(() => {
+          return;
+        });
+      }
+      Object.assign(queue, { paths, now });
+      if (queue.isQueued)
+        return;
+      queue.isQueued = true;
+      io.after(SETTLE_MS, () => {
+        queue.isQueued = false;
+        peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
+      });
+    },
+    editor: () => learned.editor,
+    async open(io, path) {
+      const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
+      const done = await openPath(target, { target: path, setting: await io.env.openWith() });
+      if (!done.ok)
+        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
+    }
+  };
+}
+async function makeThumbDir(io) {
+  const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
+  if (tmp === "")
+    return;
+  const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
+  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
+}
+
+const glue = fileGlue();
+function ioOf(h) {
+  return {
+    run: (argv, init) => h.run(argv, init),
+    stat: (path) => h.stat(path, { resolve: true }),
+    read: async (path) => String(await h.read(path)),
+    readBytes: (path) => h.readBytes(path),
+    env: { os: () => h.osEnv(), home: () => h.homeEnv(), tmp: () => h.tmpdir(), openWith: () => h.openWithEnv() },
+    after: (ms, fn) => void h.after(ms, fn),
+    save: (peeks) => h.setPeeks(peeks),
+    say: (text) => h.toast(text),
+    words: { gone: (path) => words().fileGone(path), failed: (path) => words().notOpened(path) }
+  };
+}
+async function wantPeeks(h) {
+  const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()]);
+  if (t.root)
+    glue.want(ioOf(h), peekPaths(t, turn), now);
+}
+const peekEditor = () => glue.editor();
+
 const THEME_POLL_MS = 2000;
 const MIN_COLUMNS = 110;
 const NERD_CHARSET = "f04eb";
@@ -5171,6 +5981,7 @@ const READS = { plugin: "filetree", key: "reads" };
 const LOOK = { plugin: "filetree", key: "look" };
 const HUB = { plugin: "filetree", key: "hub" };
 const FEEL = { plugin: "filetree", key: "feel" };
+const PEEKS = { plugin: "filetree", key: "peeks" };
 const PANE = "filetree";
 const ACTIVITY_KEEP = 6;
 const GIT_SETTLE_MS = 300;
@@ -5211,6 +6022,10 @@ function stateOf($) {
     setFeel: async (feel) => {
       await $.state.set(FEEL, feel);
     },
+    peeks: async () => (await $.state.get(PEEKS)).value ?? {},
+    setPeeks: async (peeks) => {
+      await $.state.set(PEEKS, peeks);
+    },
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
     isHubDrawing: async () => [(await $.state.get({ plugin: "modz", key: "drawn" })).value].flat().includes(HUB_PANE),
     goHome: (pane) => $.clock.now().then((at) => $.state.set({ plugin: "filetree", key: "home" }, { at, ...pane ? { pane } : {} })).then(() => {
@@ -5225,28 +6040,6 @@ function stateOf($) {
         $.ui.log(`filetree: shown failed (${String(error)})`, { to: "debug" });
       }
     }
-  };
-}
-function ioOf($) {
-  return {
-    list: (path) => $.fs.list(path),
-    stat: (path, options) => $.fs.stat(path, options),
-    read: (path) => $.fs.read(path),
-    run: (argv, init) => $.process.run(argv, init),
-    now: () => $.clock.now(),
-    after: (ms, fn) => $.clock.after(ms, fn),
-    every: (ms, fn) => $.clock.every(ms, fn),
-    cwd: () => $.session.cwd(),
-    sessionId: () => $.session.id(),
-    messages: async (agentId, last) => {
-      const found = await $.session.messages({ ...agentId ? { agentId } : {}, as: "api", ...last === undefined ? {} : { last } }).catch(() => []);
-      return Array.isArray(found) ? found : [];
-    },
-    tmpdir: () => $.env.get("TMPDIR"),
-    osEnv: () => $.env.get("OS"),
-    homeEnv: () => $.env.get("HOME"),
-    herdrEnv: () => $.env.get("HERDR_ENV"),
-    herdrBin: () => $.env.get("HERDR_BIN_PATH")
   };
 }
 function uiOf($) {
@@ -5266,7 +6059,17 @@ function uiOf($) {
   };
 }
 function hostOf($) {
-  return { ...stateOf($), ...ioOf($), ...uiOf($) };
+  const h = { ...stateOf($), ...ioOf$1($), ...uiOf($) };
+  const { putTree, setTurn } = h;
+  h.putTree = async (fn) => {
+    await putTree(fn);
+    wantPeeks(h);
+  };
+  h.setTurn = async (fn) => {
+    await setTurn(fn);
+    wantPeeks(h);
+  };
+  return h;
 }
 function onStart(on) {
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
@@ -5292,9 +6095,11 @@ function onStart(on) {
     return done;
   }).catch(($, e, next) => next(e));
   on("session.start", async ($, e, next) => {
-    setLang(await $.env.get("MODZ_LANG").catch(() => {
+    const language = await $.env.get("MODZ_LANG").catch(() => {
       return;
-    }));
+    });
+    setLang$1(language);
+    setLang(language);
     await $.command.register({ name: "filetree", description: words().command });
     const isWindows = await $.env.get("OS") === "Windows_NT";
     useDrives(isWindows);
@@ -5393,7 +6198,9 @@ function onPane(on) {
       refreshLook(host);
     return result;
   });
-  on("ui.scroll", { component: "Pane", requestId: PANE }, async ($, e) => {
+  on("ui.scroll", { component: "Pane", requestId: PANE }, async ($, e, next) => {
+    if (isPageTaller(e))
+      return next(e);
     await scrollBy(hostOf($), e.by);
     return {};
   });
@@ -5426,13 +6233,16 @@ function onRender(on) {
     const act = filesActs(host, s.t);
     if (e.surface === "desktop") {
       const desk = $.ui.resolve(e);
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null }, act));
+      const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()]);
+      wantPeeks(host);
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview), ...peekEditor() ? { editor: peekEditor() } : {} }, act));
     }
     const ui = $.ui.resolve(e);
     return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act));
   });
 }
 const register = (on, options) => {
+  learnAddedFolders(on);
   mem.glyphSetting = typeof options?.glyphs === "string" ? options.glyphs : "auto";
   const activity = typeof options?.activity === "string" ? options.activity : "reads and writes";
   mem.showReads = activity.includes("reads");

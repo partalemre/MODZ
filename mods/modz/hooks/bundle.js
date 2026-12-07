@@ -393,7 +393,7 @@ function liveOf$1(value) {
     return;
   return typeof live.more === "number" && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines };
 }
-function cardOf$2(value) {
+function cardOf$3(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const card = value;
@@ -1540,8 +1540,8 @@ function stableDrawings() {
   };
 }
 
-const TITLE$3 = "modz";
-const titleOf$2 = (pane) => pane === null || pane === HUB_PANE ? TITLE$3 : `${TITLE$3} · ${paneWords(pane).title}`;
+const TITLE$2 = "modz";
+const titleOf$2 = (pane) => pane === null || pane === HUB_PANE ? TITLE$2 : `${TITLE$2} · ${paneWords(pane).title}`;
 const STAGE$3 = { plugin: "modz", key: "stage" };
 const beatAtom$2 = atom({ plugin: "modz", key: "beat" }, 0);
 function freshMarket($) {
@@ -1585,7 +1585,7 @@ async function copy($, text, press) {
 }
 
 const IDLE_DAYS = 30;
-const DAY_MS$1 = 24 * 60 * 60 * 1000;
+const DAY_MS$2 = 24 * 60 * 60 * 1000;
 const usageKey = (skill) => skill.name.includes(":") || skill.pluginName === undefined ? skill.name : `${skill.pluginName}:${skill.name}`;
 function lastUsedOf(usage, skill) {
   const use = usage[usageKey(skill)];
@@ -1610,10 +1610,10 @@ function weightsOf(facts) {
     const lastUsedAt = lastUsedOf(usage, skill);
     groups.set(key, { ...kept, skills: kept.skills + 1, tokens: kept.tokens + skill.tokens, lastUsedAt: lastUsedAt === null ? kept.lastUsedAt : Math.max(lastUsedAt, kept.lastUsedAt ?? 0) });
   }
-  const items = [...groups.values()].filter((one) => one.lastUsedAt === null || facts.now - one.lastUsedAt > IDLE_DAYS * DAY_MS$1).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
+  const items = [...groups.values()].filter((one) => one.lastUsedAt === null || facts.now - one.lastUsedAt > IDLE_DAYS * DAY_MS$2).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
   return { items, tokens: items.reduce((sum, one) => sum + one.tokens, 0) };
 }
-const idleDays = (lastUsedAt, now) => Math.floor((now - lastUsedAt) / DAY_MS$1);
+const idleDays = (lastUsedAt, now) => Math.floor((now - lastUsedAt) / DAY_MS$2);
 function weightCard(weights, at) {
   const say = weightWords();
   const detail = weights.items.length === 0 ? say.noneShort : say.count(weights.items.length, weights.tokens);
@@ -1965,7 +1965,7 @@ function keepBeat($, cards) {
 function wireCards(on) {
   on("state.set", { key: "hub" }, async ($, e, next) => {
     const done = await next(e);
-    const card = cardOf$2(e.value);
+    const card = cardOf$3(e.value);
     const from = e.plugin;
     if (card === null || from === "modz")
       return done;
@@ -2002,7 +2002,7 @@ const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has
 const PROBE_MODEL = "haiku";
 const PROBE_TIMEOUT_MS = 20000;
 const PROBE_MAX_TOKENS = 8;
-const EN$8 = {
+const EN$9 = {
   title: "MODZ check: what Claude Code answers in this chat",
   version: "Claude Code version",
   surfaces: "Where this chat draws",
@@ -2017,7 +2017,7 @@ const EN$8 = {
   someFailed: "The lines marked ✗ are why a panel shows 0 or stays quiet. Send this text to the mod author."
 };
 const WORDS$b = {
-  en: EN$8,
+  en: EN$9,
   tr: {
     title: "MODZ sınaması: Claude Code bu sohbette neye cevap veriyor",
     version: "Claude Code sürümü",
@@ -2195,24 +2195,24 @@ const LIGHT$7 = paletteOf$4(true, {
   line: 0.32,
   alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52 }
 });
-const ROLE_NAMES$2 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
-const FONT$4 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$4 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+const ROLE_NAMES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const FONT$3 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$3 = `ui-monospace, 'SF Mono', Menlo, monospace`;
 function varsOf$2(palette) {
   const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
   const neutral = base.map((key) => `--${key}:${palette[key]}`);
-  const roles = ROLE_NAMES$2.flatMap((name) => {
+  const roles = ROLE_NAMES$1.flatMap((name) => {
     const role = palette.roles[name];
     return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
   });
   return [...neutral, ...roles].join(";");
 }
 function roleClasses() {
-  return ROLE_NAMES$2.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
+  return ROLE_NAMES$1.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
 }
 const TYPE_CSS = [
-  `text{font-family:${FONT$4}}`,
-  `.num{font-family:${MONO$4};font-variant-numeric:tabular-nums}`,
+  `text{font-family:${FONT$3}}`,
+  `.num{font-family:${MONO$3};font-variant-numeric:tabular-nums}`,
   ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
   ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
   ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
@@ -2226,10 +2226,10 @@ function styleOf$1() {
   const dark = varsOf$2(DARK$6);
   return `<style>svg{${varsOf$2(LIGHT$7)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
 }
-const SCHEME$3 = { light: "light", dark: "dark", auto: "light dark" };
-function svgDoc$5(doc) {
+const SCHEME$4 = { light: "light", dark: "dark", auto: "light dark" };
+function svgDoc$4(doc) {
   const width = Math.round(doc.width);
-  const scheme = `:root{color-scheme:${SCHEME$3[doc.theme]}}`;
+  const scheme = `:root{color-scheme:${SCHEME$4[doc.theme]}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf$1()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
 }
 function themeOf(value) {
@@ -2242,14 +2242,14 @@ function themeOf(value) {
 const MARK$3 = { cell: 2, pitch: 2.4, gap: 4 };
 const MARK_ROWS = 7;
 const MARK_PAD = 2;
-const ICON$3 = { box: 16, cell: 2, pitch: 2.5 };
+const ICON$2 = { box: 16, cell: 2, pitch: 2.5 };
 const ICON_PAD = 2;
-const ICON_PX = ICON$3.box + ICON_PAD * 2;
+const ICON_PX = ICON$2.box + ICON_PAD * 2;
 const NAME_PX$1 = 28;
 function inkDoc(o) {
   const cls = `.fg-${o.ink}`;
   const dark = `{fill:${DARK$6.roles[o.ink].fg}}`;
-  const css = `:root{color-scheme:${SCHEME$3[o.theme]}}${cls}{fill:${LIGHT$7.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
+  const css = `:root{color-scheme:${SCHEME$4[o.theme]}}${cls}{fill:${LIGHT$7.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
 }
 function hubMarkSvg(theme) {
@@ -2267,9 +2267,9 @@ function glyphInk(role, card) {
 const TILE$1 = { radius: 4, opacity: 0.16 };
 function hubIconSvg(spec) {
   const { ink, isLive } = glyphInk(spec.role, spec.card);
-  const top = (NAME_PX$1 - ICON$3.box) / 2;
-  const tile = `<rect x="${ICON_PAD}" y="${top}" width="${ICON$3.box}" height="${ICON$3.box}" rx="${TILE$1.radius}" class="fg-${ink}" opacity="${TILE$1.opacity}"/>`;
-  const body = tile + pixelGlyph(spec.icon, { x: ICON_PAD, y: top, ...ICON$3, className: isLive ? `fg-${ink} breathe` : `fg-${ink}` });
+  const top = (NAME_PX$1 - ICON$2.box) / 2;
+  const tile = `<rect x="${ICON_PAD}" y="${top}" width="${ICON$2.box}" height="${ICON$2.box}" rx="${TILE$1.radius}" class="fg-${ink}" opacity="${TILE$1.opacity}"/>`;
+  const body = tile + pixelGlyph(spec.icon, { x: ICON_PAD, y: top, ...ICON$2, className: isLive ? `fg-${ink} breathe` : `fg-${ink}` });
   return { source: inkDoc({ width: ICON_PX, height: NAME_PX$1, theme: spec.theme, ink, body }), alt: "", width: ICON_PX, height: NAME_PX$1 };
 }
 
@@ -2353,7 +2353,7 @@ const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash
 
 const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
 const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
-const SCHEME$2 = "<style>:root{color-scheme:light dark}</style>";
+const SCHEME$3 = "<style>:root{color-scheme:light dark}</style>";
 const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
 const PASS_MS = 120;
 const MAX_ORDER = 12;
@@ -2364,7 +2364,7 @@ function animate(source, spec) {
   if (parts === null)
     return source;
   const [, open, inner = "", close] = parts;
-  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$2;
+  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$3;
   const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
   const body = entering(lit, spec.cue);
   const css = motionCss(body);
@@ -3115,6 +3115,10 @@ const en = {
   thinking: "Thinking",
   doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
   files: "Files",
+  fileEdits: (n) => plural$5(n, "change", "changes"),
+  fileReads: (n) => plural$5(n, "read", "reads"),
+  fileGone: (path) => `${path} is no longer there`,
+  fileNotOpened: (path) => `Could not open ${path}`,
   moreFiles: (n) => `+${plural$5(n, "more file", "more files")}`,
   showAll: "Show all",
   stepsWord: "steps",
@@ -3316,6 +3320,10 @@ const ru = {
   thinking: "Думает",
   doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
   files: "Файлы",
+  fileEdits: (n) => `изменений: ${n}`,
+  fileReads: (n) => `чтений: ${n}`,
+  fileGone: (path) => `${path} больше нет`,
+  fileNotOpened: (path) => `Не удалось открыть ${path}`,
   moreFiles: (n) => `ещё файлов: ${n}`,
   showAll: "Показать всё",
   stepsWord: "шаги",
@@ -3546,6 +3554,10 @@ const tr = {
   thinking: "Düşünüyor",
   doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
   files: "Dosyalar",
+  fileEdits: (n) => `${n} değişiklik`,
+  fileReads: (n) => `${n} okuma`,
+  fileGone: (path) => `${path} artık yok`,
+  fileNotOpened: (path) => `${path} açılamadı`,
   moreFiles: (n) => `+${n} dosya daha`,
   showAll: "Tamamını göster",
   stepsWord: "adım",
@@ -3696,6 +3708,7 @@ const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang$4 = (next) => {
   lang$1 = next;
   setLang$5(next);
+  setLang$6(next);
 };
 const plainLang = () => lang$1 === "tr" ? "tr" : "en";
 const langOf$4 = (value) => {
@@ -4059,7 +4072,7 @@ const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalı�
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const ARCHIVE$1 = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
 const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
 const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
 const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
@@ -4122,11 +4135,11 @@ const COMMANDS$1 = {
   env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE,
-  zip: ARCHIVE,
-  unzip: ARCHIVE,
-  gzip: ARCHIVE,
-  gunzip: ARCHIVE,
+  tar: ARCHIVE$1,
+  zip: ARCHIVE$1,
+  unzip: ARCHIVE$1,
+  gzip: ARCHIVE$1,
+  gunzip: ARCHIVE$1,
   ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
   scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
   rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
@@ -4536,7 +4549,7 @@ function unwrap(words) {
 }
 const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const FOUND = new Set(["{}", "+", ";", "\\;"]);
-function realOf(name, args) {
+function realOf$1(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
@@ -4571,7 +4584,7 @@ function callOf(command) {
   const [first, ...args] = words;
   if (first === undefined && out !== "")
     return { name: "echo", args: [], out: unquote(ungroup(out)) };
-  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf$1(first, args), out: unquote(ungroup(out)) };
 }
 
 const SHELL = {
@@ -5054,7 +5067,7 @@ function plainShell(command, lang) {
   return shown.join(textOf$3(SHELL.then, lang)) + (more > 0 ? say$1(SHELL.more, lang, String(more)) : "");
 }
 
-const TR$7 = {
+const TR$8 = {
   alıyor: "aldı",
   arıyor: "aradı",
   ayarlıyor: "ayarladı",
@@ -5122,7 +5135,7 @@ const TR$7 = {
   çalışıyor: "çalıştı",
   çekiyor: "çekti"
 };
-const EN$7 = {
+const EN$8 = {
   asking: "asked",
   bringing: "brought",
   building: "built",
@@ -5202,9 +5215,9 @@ const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were
 function pastOfPart(text, lang) {
   const [state, past] = STATES$1[lang];
   if (lang === "tr")
-    return text.replace(TR_VERB, (word) => TR$7[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$7[word.toLocaleLowerCase("tr")])).replace(state, past);
+    return text.replace(TR_VERB, (word) => TR$8[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$8[word.toLocaleLowerCase("tr")])).replace(state, past);
   return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
-    const past = EN$7[word.toLowerCase()];
+    const past = EN$8[word.toLowerCase()];
     return past === undefined ? all : lead + withCase(word, past);
   });
 }
@@ -6160,7 +6173,7 @@ const crab$1 = (x, y, opts) => {
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$2})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
 
-const FONT$3 = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
+const FONT$2 = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
 const ink$1 = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
 const HI = ink$1(0.9, 0.92);
 const MID = ink$1(0.68, 0.72);
@@ -6182,12 +6195,12 @@ const STROKES = {
 };
 const HEX_RADIX$5 = 16;
 const TINT$2 = ["0.1", "0.16"];
-const LINE$3 = ["0.32", "0.36"];
+const LINE$2 = ["0.32", "0.36"];
 const alphaOf$5 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5)).join(",")},${alpha})`;
 const role$1 = (light, dark) => ({
   fg: [light, dark],
   tint: [alphaOf$5(light, TINT$2[0]), alphaOf$5(dark, TINT$2[1])],
-  line: [alphaOf$5(light, LINE$3[0]), alphaOf$5(dark, LINE$3[1])]
+  line: [alphaOf$5(light, LINE$2[0]), alphaOf$5(dark, LINE$2[1])]
 });
 const ROLES$5 = {
   read: role$1("#2464A0", "#7FB6E8"),
@@ -6219,7 +6232,7 @@ const SNOOZE = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9
 const snoozeSvg = (x, y, scale) => {
   const big = Math.max(SNOOZE.min1, SNOOZE.size1 * scale);
   const small = Math.max(SNOOZE.min2, SNOOZE.size2 * scale);
-  const z = (zx, zy, size) => `<text class="m" x="${x + zx * scale}" y="${y + zy * scale}" font-family="${FONT$3}" font-size="${size}" font-weight="700">z</text>`;
+  const z = (zx, zy, size) => `<text class="m" x="${x + zx * scale}" y="${y + zy * scale}" font-family="${FONT$2}" font-size="${size}" font-weight="700">z</text>`;
   return z(SNOOZE.x1, SNOOZE.y1, big) + z(SNOOZE.x2, SNOOZE.y2, small);
 };
 const homeCrab = (x, y, opts) => {
@@ -6558,11 +6571,97 @@ function draftTree(ui, view, on) {
   })));
 }
 
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+const SCHEME$2 = /^file:\/\/(localhost)?(?=\/)/i;
+const MAX_LINKS = 256;
+const MAX_HREF = 2048;
+const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
+function fileHrefs(text) {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
+  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
+}
+function pathOfHref(href) {
+  if (!SCHEME$2.test(href))
+    return null;
+  try {
+    const path = decodeURIComponent(href.replace(SCHEME$2, ""));
+    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, at) {
+  const hrefs = fileHrefs(text).filter((href) => {
+    const path = pathOfHref(href);
+    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
+  });
+  if (hrefs.length === 0)
+    return {};
+  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = pathOfHref(link.href);
+      if (path !== null && paths.has(path))
+        at.open(path);
+    }
+  };
+}
+
 let mainTranscript = "";
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+function logLink(ui, o) {
+  return h(ui.Markdown, {
+    key: o.key,
+    dimColor: true,
+    text: o.text,
+    ...o.links ? fileLinkProps(o.text, o.links) : {}
+  });
+}
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a, planSaid) {
+function aboutTree(ui, a, at = {}) {
+  const { planSaid } = at;
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -6579,11 +6678,7 @@ function aboutTree(ui, a, planSaid) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
-    key: `about-log-${a.id}`,
-    dimColor: true,
-    text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
-  }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, ...at.links ? { links: at.links } : {} }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
 const SENTENCES = 1;
@@ -6855,6 +6950,519 @@ const filesShown = (files) => {
   const latest = [...files].sort((x, y) => y.at - x.at);
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
+const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter((path) => path.startsWith("/"));
+
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE.test(path))
+    return "archive";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isBundle = (path) => BUNDLE.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+const reveal = (path) => ["open", "-R", "--", path];
+async function macArgv(io, req) {
+  const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal(path) };
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal(path) };
+  if (kind === "picture")
+    return { argv: ["open", "-a", "Preview", "--", path] };
+  if (kind === "media")
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
+  if (kind === "own")
+    return { argv: ["open", "--", path] };
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
+}
+
+const DEFAULT_EDITOR = "Antigravity IDE";
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
+const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
+const LINUX_OPEN = [
+  "set -f",
+  "f=$1",
+  "if command -v gio >/dev/null; then",
+  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
+  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
+  "      video/* | audio/*)",
+  "        app=$(xdg-mime query default text/plain)",
+  "        IFS=:",
+  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
+  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
+  "        done",
+  '        echo "No text/plain desktop application found for $f" >&2',
+  "        exit 1",
+  "        ;;",
+  "    esac",
+  "  fi",
+  '  if (exec gio open "$f"); then exit 0; fi',
+  "fi",
+  'exec xdg-open "$f"'
+].join(`
+`);
+const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
+function openCommand(os, target) {
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf$3 = (why) => pick$4(NOTES)[why];
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf$3("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$3("shown") } : { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+function opensWith(path, editor) {
+  if (isBundle(path))
+    return "Finder";
+  const kind = openerKind(path);
+  if (kind === "picture")
+    return "Preview";
+  if (kind === "media")
+    return "QuickTime Player";
+  if (kind === "archive")
+    return "Finder";
+  return kind === "editor" ? editor ?? null : null;
+}
+
+const ROLES$4 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX$4 = 16;
+function alphaOf$4(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG$2 = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
+};
+function paletteOf$3(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES$4.map((name) => {
+    const fg = ROLE_FG$2[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf$4(fg, a.tint), line: alphaOf$4(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK$5 = paletteOf$3(false);
+const LIGHT$6 = paletteOf$3(true);
+const palette$1 = (isLight) => DARK$5;
+const OWN_BADGES = {
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf$4("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$4("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK$5.mid, tint: DARK$5.track }, light: { fg: LIGHT$6.mid, tint: LIGHT$6.track } }
+};
+const EXT_KIND = {
+  ts: "code",
+  tsx: "code",
+  js: "code",
+  jsx: "code",
+  mjs: "code",
+  cjs: "code",
+  mts: "code",
+  cts: "code",
+  py: "py",
+  pyi: "py",
+  md: "doc",
+  mdx: "doc",
+  txt: "doc",
+  rst: "doc",
+  json: "data",
+  csv: "data",
+  yaml: "data",
+  yml: "data",
+  toml: "data",
+  xml: "data",
+  pdf: "pdf",
+  png: "img",
+  jpg: "img",
+  jpeg: "img",
+  gif: "img",
+  svg: "img",
+  webp: "img",
+  ico: "img"
+};
+const EXT_LABEL = { json: "{}", yaml: "YML", jpeg: "JPG" };
+const BADGE_CHARS = 3;
+function fileType(name) {
+  const base = name.split("/").pop() ?? name;
+  const dot = base.lastIndexOf(".");
+  const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
+  const isGit = base.toLowerCase().startsWith(".git");
+  const kind = isGit ? "misc" : EXT_KIND[ext] ?? "misc";
+  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
+  return { kind, label: label || "·" };
+}
+const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+function paintVars(isLight) {
+  const p = palette$1();
+  const vars = {};
+  const { roles, ...neutrals } = p;
+  for (const [name, hex] of Object.entries(neutrals))
+    vars[kebab(name)] = hex;
+  for (const name of ROLES$4) {
+    vars[name] = roles[name].fg;
+    vars[`${name}-tint`] = roles[name].tint;
+    vars[`${name}-line`] = roles[name].line;
+  }
+  for (const kind of ["doc", "misc"]) {
+    const own = OWN_BADGES[kind]["dark"];
+    vars[`file-${kind}`] = own.fg;
+    vars[`file-${kind}-tint`] = own.tint;
+  }
+  return vars;
+}
+Object.keys(paintVars());
+
+const TOKEN_SHAPE = new RegExp([
+  "-----BEGIN ",
+  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
+  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
+  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
+  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`\bAKIA[0-9A-Z]{16}\b`,
+  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
+  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
+  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
+  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
+  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
+].join("|"), "i");
+const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
+const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
+const ABOUT = /^(hint|label|too.*|placeholder)$/;
+const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
+const MIN_VALUE = 4;
+const partsOf$1 = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
+function isKeyName(name) {
+  const parts = partsOf$1(name);
+  const last = parts.at(-1) ?? "";
+  if (parts.length === 1 && last === "key")
+    return false;
+  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
+}
+function isCodeValue(value, name) {
+  if (/^["']/.test(value))
+    return false;
+  if (CODE_WORDS.has(value.toLowerCase()))
+    return true;
+  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
+    return true;
+  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf$1(name).at(-1) ?? "");
+}
+const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
+
+const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
+const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
+const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
+const TAB = /\t/g;
+const TAB_SPACES = "  ";
+const KIB = 1024;
+const MIB = KIB * KIB;
+const DAY_MS$1 = 86400000;
+const MONTH_DAYS = 30;
+const YEAR_DAYS = 365;
+const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+const isImagePath = (path) => IMAGE.test(path);
+const isKnownBinary = (path) => KNOWN_BINARY.test(path);
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
+function firstLines(text, cap = PEEK) {
+  const lines = text.replace(/\r\n?/g, `
+`).split(`
+`, cap.lines + 1).slice(0, cap.lines);
+  const kept = lines.map((line) => {
+    const clean = line.replace(TAB, TAB_SPACES).replace(CONTROL, "").trimEnd();
+    const chars = [...clean];
+    return chars.length > cap.cols ? `${chars.slice(0, cap.cols - 1).join("")}…` : clean;
+  });
+  while (kept.length > 0 && kept[kept.length - 1] === "")
+    kept.pop();
+  return kept;
+}
+const TAIL_SHARE = 0.6;
+function shortMiddle(path, max = PEEK.pathCols) {
+  const chars = [...path];
+  if (chars.length <= max)
+    return path;
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
+  return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
+}
+function sizeText(bytes) {
+  const dec = pick$4({ en: ".", tr: "," });
+  const one = (n) => n < 10 ? n.toFixed(1).replace(".", dec) : String(Math.round(n));
+  if (bytes < KIB)
+    return `${bytes} B`;
+  return bytes < MIB ? `${one(bytes / KIB)} KB` : `${one(bytes / MIB)} MB`;
+}
+function ageText(mtimeMs, now) {
+  const days = Math.floor((now - mtimeMs) / DAY_MS$1);
+  if (days < 1)
+    return pick$4({ en: "changed today", tr: "bugün değişti" });
+  if (days === 1)
+    return pick$4({ en: "changed yesterday", tr: "dün değişti" });
+  if (days < MONTH_DAYS * 2)
+    return pick$4({ en: `changed ${days} days ago`, tr: `${days} gün önce değişti` });
+  const months = Math.floor(days / MONTH_DAYS);
+  if (days < YEAR_DAYS)
+    return pick$4({ en: `changed ${months} months ago`, tr: `${months} ay önce değişti` });
+  const years = Math.floor(days / YEAR_DAYS);
+  return pick$4({ en: `changed ${years === 1 ? "a year" : `${years} years`} ago`, tr: `${years} yıl önce değişti` });
+}
+const KIND_WORDS = {
+  text: { en: "text", tr: "metin" },
+  image: { en: "picture", tr: "resim" },
+  binary: { en: "file", tr: "dosya" },
+  secret: { en: "file", tr: "dosya" },
+  missing: { en: "file", tr: "dosya" },
+  folder: { en: "folder", tr: "klasör" },
+  other: { en: "file", tr: "dosya" }
+};
+function peekCard$1(peek, now) {
+  const label = fileType(peek.path).label;
+  const kind = peek.state === "folder" ? pick$4(KIND_WORDS.folder) : `${label} ${pick$4(KIND_WORDS[peek.state])}`;
+  const pixels = peek.pixels ? `${peek.pixels.width}×${peek.pixels.height}` : "";
+  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
+  return { path: shortMiddle(peek.path), facts: peek.state === "missing" ? "" : facts.filter(Boolean).join(" · "), note: noteOf$2(peek), lines: peek.state === "text" ? peek.lines ?? [] : [] };
+}
+function noteOf$2(peek) {
+  if (peek.state === "missing")
+    return pick$4({ en: "This file is no longer there.", tr: "Bu dosya artık yok." });
+  if (peek.state === "secret")
+    return pick$4({ en: "May hold secrets, no preview.", tr: "Gizli olabilir, önizleme yok." });
+  if (peek.state === "binary")
+    return pick$4({ en: "Not text: press to open it.", tr: "Metin değil: açmak için bas." });
+  if (peek.state === "text" && (peek.lines ?? []).length === 0)
+    return pick$4({ en: "Empty.", tr: "Boş." });
+  return null;
+}
+const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
+
+const THUMB_MAX_PX = 160;
+const DEFAULT_GROUND = "inverseText";
+const CARD_GAP = 1;
+const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
+const ABOVE_FROM = 3;
+const ABOVE_LAST = 2;
+const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
+function thumbView(ui, peek) {
+  if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
+    return null;
+  const scale = Math.min(1, THUMB_MAX_PX / Math.max(peek.pixels.width, peek.pixels.height));
+  const width = Math.max(1, Math.round(peek.pixels.width * scale));
+  const height = Math.max(1, Math.round(peek.pixels.height * scale));
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image href="data:image/jpeg;base64,${peek.thumb}" width="${width}" height="${height}"/></svg>`;
+  return h(ui.Svg, {
+    source,
+    alt: peek.path.split("/").pop() ?? peek.path,
+    width,
+    height
+  });
+}
+function previewCard(ui, peek, at) {
+  const { Box, Text } = ui;
+  const card = peekCard$1(peek, at.now);
+  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP };
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    position: "absolute",
+    ...edge,
+    left: CARD_INDENT,
+    right: 0,
+    backgroundColor: at.ground ?? DEFAULT_GROUND,
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-middle"
+  }, card.path), card.facts === "" ? null : h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, card.facts), card.lines.map((line, i) => h(Text, {
+    key: `l${i}`,
+    mono: true,
+    wrap: "truncate-end"
+  }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
+    wrap: "wrap"
+  }, card.note), at.foot ? h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, at.foot) : null);
+}
+function withPreview(ui, o) {
+  const { Box } = ui;
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
+  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    position: "relative"
+  }, o.children, card);
+}
+const baseName$2 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const FOOT = {
+  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
+  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
+};
+function footOf(path, at) {
+  if (at.isInside)
+    return pick$4(FOOT).claude;
+  const app = opensWith(path, at.editor);
+  return app === null ? undefined : pick$4(FOOT).app(app);
+}
+function fileRef(ui, o) {
+  const { Box, Markdown } = ui;
+  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
+  const text = fileLink(o.label ?? baseName$2(o.path), o.path);
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
+  const name = h(Markdown, {
+    key: o.key,
+    text,
+    ...o.isQuiet ? { dimColor: true } : {},
+    ...press
+  });
+  const line = o.before || o.after?.some(Boolean) ? h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    alignItems: "center"
+  }, o.before ?? null, name, o.after) : name;
+  const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
+  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
+}
 
 const STEPS_SHOWN$1 = 5;
 const FILES_SHOWN$2 = 6;
@@ -6984,6 +7592,26 @@ function fileText(ui, f) {
     dimColor: true
   }, `  ${counts}`));
 }
+function fileRow$2(ui, f, at) {
+  const counts = [f.edits ? t().fileEdits(f.edits) : "", f.reads ? t().fileReads(f.reads) : ""].filter(Boolean).join(" · ");
+  const where = shortPath$1(f.path).replace(/[^/]*$/, "").replace(/\/$/, "");
+  const after = [where, counts].filter(Boolean).join(" · ");
+  return fileRef(ui, {
+    path: f.path,
+    key: `file-${at.id}-${f.path}`,
+    cwd: at.refs.cwd,
+    ...at.refs.editor ? { editor: at.refs.editor } : {},
+    onOpen: () => at.refs.open(f.path),
+    now: at.refs.now,
+    isCardless: at.refs.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
+    ...at.refs.peeks[f.path] ? { peek: at.refs.peeks[f.path] } : {},
+    after: [after === "" ? null : h(ui.Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, after)]
+  });
+}
 function filesTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const all = filesShown(a.files ?? []);
@@ -6994,13 +7622,19 @@ function filesTree(ui, a, ctx) {
   const links = shown.map((f) => filesMarkdown([f.path])).filter(Boolean).map((link) => `- ${link}`).join(`
 `);
   const isLinks = ctx.isDesktop && ui.Markdown && links !== "";
+  const refs = ctx.isDesktop && ctx.files ? ctx.files : null;
+  let list = shown.map((f) => fileText(ui, f));
+  if (refs)
+    list = shown.map((f, i) => fileRow$2(ui, f, { id: a.id, refs, isAbove: isCardAbove(i, shown.length) }));
+  else if (isLinks)
+    list = [h(ui.Markdown, {
+      key: `file-links-${a.id}`,
+      text: links
+    })];
   return h(Box, {
     key: `files-${a.id}`,
     flexDirection: "column"
-  }, isLinks ? h(ui.Markdown, {
-    key: `file-links-${a.id}`,
-    text: links
-  }) : shown.map((f) => fileText(ui, f)), more > 0 && h(Text, {
+  }, list, more > 0 && h(Text, {
     dimColor: true
   }, t().moreFiles(more)));
 }
@@ -7112,7 +7746,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, { ...ctx.planSaid === undefined ? {} : { planSaid: ctx.planSaid }, ...ctx.files ? { links: ctx.files } : {} }), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -7129,16 +7763,20 @@ function detailTree(ui, a, ctx) {
 }
 
 const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
-function reportTree(ui, view, key) {
+function reportTree(ui, view, at) {
   const { Text } = ui;
+  const { key } = at;
   if (view.reportPath === undefined)
     return null;
   const link = filesMarkdown([view.reportPath]);
+  const text = `${view.reportLabel}: ${link}`;
+  const press = at.links ? fileLinkProps(text, at.links) : {};
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
       dimColor: true,
-      text: `${view.reportLabel}: ${link}`
+      text,
+      ...press
     });
   return h(Text, {
     key,
@@ -7155,8 +7793,10 @@ function outsideState(ui, a) {
     ...tone === undefined ? {} : { color: tone }
   }, view.short);
 }
-function outsideTree(ui, a, key, isStateSaid = false) {
+function outsideTree(ui, a, at) {
   const { Box, Text } = ui;
+  const { key } = at;
+  const isStateSaid = at.isStateSaid === true;
   const view = outsideWords(a, t());
   if (view === undefined)
     return null;
@@ -7177,7 +7817,7 @@ function outsideTree(ui, a, key, isStateSaid = false) {
     dimColor: true
   }, view.hint), view.tokens === undefined ? null : h(Text, {
     dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -7343,7 +7983,7 @@ function rowBody(ui, a, ctx) {
     flexShrink: 1,
     minWidth: 0,
     rowGap: 0
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...ctx.files ? { links: ctx.files } : {} }), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
 function agentRow(ui, a, ctx) {
   const { Box } = ui;
@@ -7433,7 +8073,8 @@ function agentsTree(ui, view) {
   const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: on.files ? CARD_ROOM : 0
   }, waitingTree(ui, d.chats, layout), paneTree$3(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
     key: "chats-more",
     dimColor: true
@@ -7445,6 +8086,247 @@ const layoutOf = (isDesktop, columns) => {
   const W = Math.max(MIN_W, Math.min(MAX_W$1, columns * PX_PER_COL$2));
   return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS };
 };
+
+const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
+const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 };
+const CACHE_MAX = 400;
+const peekCache = () => ({ entries: new Map, busy: new Set });
+function cachedPeeks(cache, paths) {
+  const out = {};
+  for (const path of paths.slice(0, PEEK_LIMITS.files)) {
+    const hit = cache.entries.get(path);
+    if (hit)
+      out[path] = hit.peek;
+  }
+  return out;
+}
+async function headText(io, path, size) {
+  if (size <= PEEK.wholeMax)
+    return io.read(path);
+  if (io.os === "win32")
+    return null;
+  const out = await io.run(["head", "-c", String(PEEK.headBytes), "--", path]);
+  return out.exitCode === 0 ? out.stdout : null;
+}
+async function textPeek(io, base) {
+  const text = await headText(io, base.path, base.size ?? 0);
+  if (text === null)
+    return { ...base, state: "other" };
+  const head = text.slice(0, PEEK.headBytes);
+  if (looksSecret(head))
+    return { ...base, state: "secret" };
+  if (looksBinary(head))
+    return { ...base, state: "binary" };
+  return { ...base, state: "text", lines: firstLines(head) };
+}
+const PIXELS = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/;
+function thumbName(path, stamp) {
+  let hash = 0;
+  for (const ch of `${path}|${stamp}`)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return `${(hash >>> 0).toString(36)}.jpg`;
+}
+async function imagePeek(io, base, opts) {
+  if (io.os !== "darwin" || !base.path.startsWith("/"))
+    return base;
+  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
+  const px = PIXELS.exec(facts.stdout);
+  const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
+  const peek = { ...base, ...pixels ? { pixels } : {} };
+  if (!opts.isThumbed || !io.thumbDir)
+    return peek;
+  const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
+  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
+  if (made.exitCode !== 0)
+    return peek;
+  const thumb = await io.readBytes(out);
+  return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
+}
+const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
+async function readPeek$1(io, path, opts) {
+  const stat = await io.stat(path).catch(() => null);
+  const stamp = stampOf(stat);
+  if (stat === null)
+    return { stamp, peek: { path, state: "missing" } };
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
+  if (isSecretPath(path))
+    return { stamp, peek: { path, state: "secret", ...real } };
+  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
+  if (stat.realPath !== undefined && isSecretPath(stat.realPath))
+    return { stamp, peek: { ...base, state: "secret" } };
+  if (stat.kind === "dir")
+    return { stamp, peek: { ...base, state: "folder" } };
+  if (stat.kind !== "file" || isKnownBinary(path))
+    return { stamp, peek: { ...base, state: stat.kind === "file" ? "binary" : "other" } };
+  try {
+    if (isImagePath(path))
+      return { stamp, peek: await imagePeek(io, { ...base, state: "image" }, { stamp, isThumbed: opts.isThumbed }) };
+    return { stamp, peek: await textPeek(io, base) };
+  } catch {
+    return { stamp, peek: base };
+  }
+}
+function keep(cache, path, entry) {
+  cache.entries.delete(path);
+  cache.entries.set(path, entry);
+  if (cache.entries.size > CACHE_MAX)
+    cache.entries.delete(cache.entries.keys().next().value ?? "");
+}
+async function warmPeeks(cache, io, req) {
+  const wanted = [...new Set(req.paths)].slice(0, PEEK_LIMITS.files);
+  const due = wanted.filter((path) => !cache.busy.has(path) && req.now - (cache.entries.get(path)?.checkedAt ?? -1 / 0) >= FRESH_MS);
+  let thumbs = wanted.filter((path) => cache.entries.get(path)?.peek.thumb !== undefined).length;
+  let isNew = false;
+  for (let at = 0;at < due.length; at += PEEK_LIMITS.parallel) {
+    const batch = due.slice(at, at + PEEK_LIMITS.parallel);
+    batch.forEach((path) => cache.busy.add(path));
+    const read = await Promise.all(batch.map(async (path) => {
+      const prior = cache.entries.get(path);
+      const stat = await io.stat(path).catch(() => null);
+      const stamp = stampOf(stat);
+      if (prior && prior.stamp === stamp)
+        return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
+      const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
+      const fresh = await readPeek$1(io, path, { isThumbed });
+      return { path, entry: { ...fresh, checkedAt: req.now }, isChanged: true };
+    }));
+    for (const { path, entry, isChanged } of read) {
+      cache.busy.delete(path);
+      keep(cache, path, entry);
+      isNew ||= isChanged;
+    }
+  }
+  return isNew;
+}
+
+const RUN_MS = 5000;
+const SETTLE_MS = 200;
+const str = (value) => typeof value === "string" ? value : "";
+async function osOf(io) {
+  if (str(await io.env.os()) === "Windows_NT")
+    return "win32";
+  const out = await io.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
+  return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
+}
+async function warmAndSave(state, at) {
+  const { cache, queue } = state;
+  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now });
+  const cards = cachedPeeks(cache, queue.paths);
+  const said = JSON.stringify(cards);
+  if (said === queue.saved)
+    return;
+  queue.saved = said;
+  await at.io.save(cards);
+}
+function fileGlue() {
+  const cache = peekCache();
+  const queue = { isQueued: false, paths: [], now: 0, saved: "" };
+  const once = { os: null, thumbDir: null };
+  const os = (io) => once.os ??= osOf(io);
+  const learned = { editor: undefined, isAsked: false };
+  async function learnEditor(io) {
+    if (await os(io) !== "darwin")
+      return;
+    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
+    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
+  }
+  const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
+  const peekIo = async (io) => {
+    const dir = await thumbDir(io);
+    return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: (argv) => io.run(argv, { timeoutMs: RUN_MS }), ...dir ? { thumbDir: dir } : {} };
+  };
+  return {
+    want(io, paths, now) {
+      if (!learned.isAsked) {
+        learned.isAsked = true;
+        learnEditor(io).catch(() => {
+          return;
+        });
+      }
+      Object.assign(queue, { paths, now });
+      if (queue.isQueued)
+        return;
+      queue.isQueued = true;
+      io.after(SETTLE_MS, () => {
+        queue.isQueued = false;
+        peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
+      });
+    },
+    editor: () => learned.editor,
+    async open(io, path) {
+      const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
+      const done = await openPath(target, { target: path, setting: await io.env.openWith() });
+      if (!done.ok)
+        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
+    }
+  };
+}
+async function makeThumbDir(io) {
+  const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
+  if (tmp === "")
+    return;
+  const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
+  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
+}
+
+const resolved = new Set;
+async function learnReal($, cwd) {
+  const real = (await $.fs.stat(cwd, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined)
+    learnRealFolder(cwd, real);
+}
+async function readSessionCwd($) {
+  const cwd = await $.session.cwd().catch(() => "");
+  if (cwd !== "" && !resolved.has(cwd)) {
+    resolved.add(cwd);
+    learnReal($, cwd);
+  }
+  return cwd;
+}
+async function learnAdded($, dir) {
+  learnAddedFolder(dir);
+  const real = (await $.fs.stat(dir, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined && real !== dir)
+    learnAddedFolder(real);
+}
+function learnAddedFolders(on) {
+  on("classic.DirectoryAdded", async ($, e, next) => {
+    const done = await next(e);
+    await learnAdded($, e.directory);
+    return done;
+  });
+}
+
+const PEEKS$1 = { plugin: "modz", key: "peeks" };
+const glue = fileGlue();
+function ioOf($) {
+  return {
+    run: (argv, init) => $.process.run(argv, init),
+    stat: (path) => $.fs.stat(path, { resolve: true }),
+    read: (path) => $.fs.read(path),
+    readBytes: async (path) => (await $.fs.read(path, { as: "bytes" })).base64,
+    env: { os: () => $.env.get("OS"), home: () => $.env.get("HOME"), tmp: () => $.env.get("TMPDIR"), openWith: () => $.env.get("MODZ_OPEN_WITH") },
+    after: (ms, fn) => void $.clock.after(ms, fn),
+    save: (peeks) => $.state.set(PEEKS$1, peeks),
+    say: (text) => $.ui.toast(text),
+    words: {
+      gone: (path) => pick$4({ en: `${path} is no longer there`, tr: `${path} artık yok` }),
+      failed: (path) => pick$4({ en: `Could not open ${path}`, tr: `${path} açılamadı` })
+    }
+  };
+}
+async function readFileRefs($) {
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS$1), $.env.get("MODZ_PREVIEW"), $.clock.now(), readSessionCwd($)]);
+  return { peeks: saved.value ?? {}, isCardless: isPreviewOff(preview), now, cwd };
+}
+function pageFileRefs($, read, paths) {
+  if (!read.isCardless)
+    glue.want(ioOf($), paths, read.now);
+  const editor = glue.editor();
+  return { ...read, ...editor ? { editor } : {}, open: (path) => void glue.open(ioOf($), path) };
+}
+const pageEditor = () => glue.editor();
 
 const AGENTS = { plugin: "savvy-progress", key: "agents" };
 const FLOW = { plugin: "savvy-progress", key: "flow" };
@@ -7460,7 +8342,7 @@ async function speakHubLang($) {
   })) ?? "en");
 }
 async function agentsPage($, ui, site, act) {
-  const [, list, flow, panel, limit, types, crab, chats, gone, now] = await Promise.all([
+  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs] = await Promise.all([
     speakHubLang($),
     $.state.get(AGENTS),
     $.state.get(FLOW),
@@ -7470,7 +8352,8 @@ async function agentsPage($, ui, site, act) {
     $.state.get(CRAB$1),
     $.state.get(CHATS),
     $.state.get(GONE),
-    $.clock.now()
+    $.clock.now(),
+    readFileRefs($)
   ]);
   const kept = {
     list: list.value ?? [],
@@ -7484,7 +8367,9 @@ async function agentsPage($, ui, site, act) {
     gone: gone.value ?? undefined
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
-  return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });
+  const d = paneDataOf(kept);
+  const files = isDesktop ? pageFileRefs($, refs, touchedPaths(d)) : undefined;
+  return agentsTree(ui, { d, layout: layoutOf(isDesktop, site.columns), on: { ...pageHandlers(act), ...files ? { files } : {} } });
 }
 
 let current$3 = "en";
@@ -7614,8 +8499,8 @@ function turnName(text, lang) {
 
 const AUTO$1 = { mode: "auto", isLight: false };
 const NEUTRALS$2 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
-const ROLES$4 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const ROLE_FG$2 = {
+const ROLES$3 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG$1 = {
   tide: ["#7FB6E8", "#2464A0"],
   kiln: ["#E58A5F", "#A94A26"],
   iris: ["#B19CF3", "#6243C4"],
@@ -7624,20 +8509,20 @@ const ROLE_FG$2 = {
   flare: ["#F2727F", "#C0263A"],
   orchid: ["#E07BC0", "#A8337F"]
 };
-const HEX_RADIX$4 = 16;
-const alphaOf$4 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4)).join(",")},${alpha})`;
-function paletteOf$3(isLight) {
+const HEX_RADIX$3 = 16;
+const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
+function paletteOf$2(isLight) {
   const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
   const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
   const swatch = (role) => {
-    const fg = ROLE_FG$2[role][isLight ? 1 : 0];
-    return { fg, tint: alphaOf$4(fg, tint), line: alphaOf$4(fg, line) };
+    const fg = ROLE_FG$1[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$3(fg, tint), line: alphaOf$3(fg, line) };
   };
   const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
-  return { ...neutrals, ...Object.fromEntries(ROLES$4.map((role) => [role, swatch(role)])) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$3.map((role) => [role, swatch(role)])) };
 }
-const DARK$5 = paletteOf$3(false);
-const LIGHT$6 = paletteOf$3(true);
+const DARK$4 = paletteOf$2(false);
+const LIGHT$5 = paletteOf$2(true);
 const THEME_KEY$1 = {
   tide: "suggestion",
   kiln: "claude",
@@ -7649,17 +8534,17 @@ const THEME_KEY$1 = {
 };
 const varsOf$1 = (palette) => [
   ...NEUTRALS$2.map((name) => `--${name}:${palette[name]}`),
-  ...ROLES$4.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+  ...ROLES$3.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss$1() {
-  return `svg,.t-dark{${varsOf$1(DARK$5)}}.t-light{${varsOf$1(LIGHT$6)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$6)}}}`;
+  return `svg,.t-dark{${varsOf$1(DARK$4)}}.t-light{${varsOf$1(LIGHT$5)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$5)}}}`;
 }
 function boxColor(role) {
   return THEME_KEY$1[role];
 }
 
 const SANS$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$3 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+const MONO$2 = `ui-monospace, 'SF Mono', Menlo, monospace`;
 const PX_PER_COLUMN$4 = 9;
 const MONO_EM$2 = 0.6;
 const BOLD_FROM$1 = 600;
@@ -7723,9 +8608,9 @@ function svgWidth$1(columns, range) {
   const room = (columns - (range.reserve ?? 0)) * PX_PER_COLUMN$4;
   return Math.round(Math.max(range.min, Math.min(range.max, room)));
 }
-function svgDoc$4(spec) {
+function svgDoc$3(spec) {
   const { width, height } = spec;
-  const style = `${themeCss$1()}text{font-family:${SANS$1};font-variant-numeric:tabular-nums}.mono{font-family:${MONO$3}}${MOTION$1}`;
+  const style = `${themeCss$1()}text{font-family:${SANS$1};font-variant-numeric:tabular-nums}.mono{font-family:${MONO$2}}${MOTION$1}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${spec.mode}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>${style}</style>${spec.body}</svg>`;
 }
 function text$1(spec) {
@@ -7799,7 +8684,7 @@ function agoTr(ms) {
     return `${Math.round(ms / HOUR$2)} sa önce`;
   return `${Math.round(ms / DAY)} g önce`;
 }
-const EN$6 = {
+const EN$7 = {
   title: "Restore points",
   ago: agoEn,
   hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
@@ -7843,7 +8728,7 @@ const EN$6 = {
   paneLine: "Lists the restore points; undoes a turn",
   promptFallback: "turn"
 };
-const TR$6 = {
+const TR$7 = {
   title: "Geri dönüş noktaları",
   ago: agoTr,
   hubDetail: (count) => `${count} geri dönüş noktası`,
@@ -7887,28 +8772,28 @@ const TR$6 = {
   paneLine: "Geri dönüş noktalarını listeler; bir turu geri alır",
   promptFallback: "tur"
 };
-const SAFETY_PREFIXES = [EN$6.safetyPrefix, TR$6.safetyPrefix];
-const words$4 = () => pick$3({ en: EN$6, tr: TR$6 });
+const SAFETY_PREFIXES = [EN$7.safetyPrefix, TR$7.safetyPrefix];
+const words$4 = () => pick$3({ en: EN$7, tr: TR$7 });
 
 const HEAD_LEAD_Y = 18;
 const HEAD_PAD_BOTTOM = 6;
 const SUB_LINE_H = 18;
 const LEAD = { size: 16, weight: 600 };
-const SUB$1 = { size: 12 };
+const SUB = { size: 12 };
 const LABEL_LINES = 2;
-const drawing = (frame, spec) => ({ source: svgDoc$4({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
+const drawing = (frame, spec) => ({ source: svgDoc$3({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
   const joiner = spec.joiner ?? " ";
   const isRestInline = spec.rest === "" || measure$4(`${spec.lead}${joiner}${spec.rest}`, LEAD) <= room;
-  const rest = isRestInline ? [] : wrap$1(spec.rest, room, { font: SUB$1, maxLines: LABEL_LINES }).map((part) => ({ text: part, ink: "mid" }));
-  const meta = spec.meta === "" ? [] : [{ text: fit$3(spec.meta, room, SUB$1), ink: "lo" }];
+  const rest = isRestInline ? [] : wrap$1(spec.rest, room, { font: SUB, maxLines: LABEL_LINES }).map((part) => ({ text: part, ink: "mid" }));
+  const meta = spec.meta === "" ? [] : [{ text: fit$3(spec.meta, room, SUB), ink: "lo" }];
   return { inline: isRestInline && spec.rest !== "" ? `${joiner}${spec.rest}` : "", sub: [...rest, ...meta] };
 }
 function headSvg$2(frame, spec) {
   const room = frame.width;
   const lines = headLines(room, spec);
   const lead = fit$3(spec.lead, room, LEAD);
-  const subs = lines.sub.map((part, index) => text$1({ ...SUB$1, x: 0, y: HEAD_LEAD_Y + SUB_LINE_H * (index + 1), text: part.text, ink: part.ink }));
+  const subs = lines.sub.map((part, index) => text$1({ ...SUB, x: 0, y: HEAD_LEAD_Y + SUB_LINE_H * (index + 1), text: part.text, ink: part.ink }));
   const body = runs$1({ x: 0, y: HEAD_LEAD_Y, size: LEAD.size, parts: [{ text: lead, ink: "hi", weight: LEAD.weight }, { text: lines.inline, ink: "mid", weight: 500 }] }) + subs.join("");
   const height = HEAD_LEAD_Y + SUB_LINE_H * lines.sub.length + HEAD_PAD_BOTTOM;
   const meta = spec.meta === "" ? "" : ` · ${spec.meta}`;
@@ -7919,7 +8804,7 @@ const DOT_X$1 = 8;
 const DOT_Y = 15;
 const RAIL_W = 16;
 const RAIL_H = 400;
-function dotOf$1(spec) {
+function dotOf$2(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
     return rect$1({ x: DOT_X$1 - 3.5, y: DOT_Y - 3.5, w: 7, h: 7, rx: 1.5, fill: "card", stroke: "lo" });
@@ -7936,7 +8821,7 @@ function railOf(spec) {
   return above + below;
 }
 function railSvg(frame, spec) {
-  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$1(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$2(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
 }
 const META$1 = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
@@ -7952,7 +8837,7 @@ const TAG$1 = { size: 11 };
 const countsOf$2 = (file) => `+${file.added} −${file.removed}`;
 const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG$1) + STAT_GAP : 0);
 const fileFits = (frame, file) => FILE_X + measure$4(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
-function fileRow(frame, file, at) {
+function fileRow$1(frame, file, at) {
   const countsW = measure$4(countsOf$2(file), META$1);
   const room = frame.width - FILE_X - STAT_GAP - rightOfFile(file);
   const cut = file.path.lastIndexOf("/");
@@ -7971,7 +8856,7 @@ function moreOf(pending, y) {
   const said = words$4().moreFiles(more);
   return { svg: text$1({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
 }
-function diffstatSvg(frame, pending) {
+function diffstatSvg(frame, pending, isListed = false) {
   const total = pending.added + pending.removed;
   const sumFont = { size: 13, isMono: true };
   const summary = runs$1({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
@@ -7982,11 +8867,12 @@ function diffstatSvg(frame, pending) {
   const isNoteBeside = noteX + measure$4(parts, { size: 11.5 }) <= frame.width;
   const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
-  const isTall = pending.files.some((file) => !fileFits(frame, file));
+  const drawn = isListed ? [] : pending.files;
+  const isTall = drawn.some((file) => !fileFits(frame, file));
   const rowH = isTall ? FILE_ROW_TALL : FILE_ROW_H;
-  const files = pending.files.map((file, index) => fileRow(frame, file, { y: statH + index * rowH, isTall }));
-  const more = moreOf(pending, statH + pending.files.length * rowH);
-  const height = statH + pending.files.length * rowH + more.height;
+  const files = drawn.map((file, index) => fileRow$1(frame, file, { y: statH + index * rowH, isTall }));
+  const more = moreOf(pending, statH + drawn.length * rowH);
+  const height = statH + drawn.length * rowH + more.height;
   const listed = [...pending.files.map((file) => file.path), ...more.text === "" ? [] : [more.text]].join(", ");
   return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` });
 }
@@ -8156,12 +9042,32 @@ function picture$1(ui, drawing, key, opts) {
     ...motion$3.pic(key, drawing, opts)
   });
 }
+const undoPaths = (pending) => pending?.root === undefined ? [] : pending.files.map((file) => `${pending.root}/${file.path}`);
+function undoFiles(ui, pending, opts) {
+  const { files } = opts;
+  if (!files || !opts.look.isRich || pending.root === undefined)
+    return null;
+  const said = words$4();
+  const { Box } = ui;
+  return h(Box, {
+    key: "cp-files",
+    flexDirection: "column"
+  }, pending.files.map((file, i) => {
+    const path = `${pending.root}/${file.path}`;
+    const facts = [file.path.includes("/") ? file.path.replace(/\/[^/]*$/, "") : "", `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ""].filter(Boolean).join(" · ");
+    return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...files.editor ? { editor: files.editor } : {}, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...files.peeks[path] ? { peek: files.peeks[path] } : {}, ...isCardAbove(i, pending.files.length) ? { isAbove: true } : {}, after: [h(ui.Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, facts)] });
+  }));
+}
 function confirmCard(ui, pending, opts) {
   const { Box, Button } = ui;
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$3, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$4();
   const head = headSvg$2(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
   const confirm = confirmOf();
+  const listed = undoFiles(ui, pending, opts);
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -8169,7 +9075,7 @@ function confirmCard(ui, pending, opts) {
     paddingX: 2,
     paddingY: 1,
     rowGap: 1
-  }, picture$1(ui, head, "cp-card-head"), picture$1(ui, diffstatSvg(frame, pending), "cp-card-stat"), notesOf(pending).map((note, index) => h(ui.Text, {
+  }, picture$1(ui, head, "cp-card-head"), picture$1(ui, diffstatSvg(frame, pending, listed !== null), "cp-card-stat"), listed, notesOf(pending).map((note, index) => h(ui.Text, {
     key: `cp-note-${index}`,
     dimColor: true,
     wrap: "wrap"
@@ -8295,9 +9201,11 @@ function paneTree$2(ui, view, opts) {
   const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
   const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg$2(frame, { label: said.title, meta, ...lead });
+  const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0;
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: hasCards ? CARD_ROOM : 0
   }, picture$1(ui, head, "cp-head", { shows: { lead, turns, count, frame } }), statusRow(ui, view, opts.actions), view.pending !== null && confirmCard(ui, view.pending, opts), view.pending === null && count > 0 && timeline(ui, view, opts));
 }
 
@@ -8307,7 +9215,8 @@ const CP_THEME = { plugin: "checkpoint", key: "theme" };
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 async function checkpointsPage($, ui, site, act) {
   setLang$3(lang$2());
-  const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()]);
+  setLang$6(lang$2());
+  const [viewSet, metaSet, themeSet, now, refs] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now(), readFileRefs($)]);
   const view = viewSet.value ?? EMPTY_VIEW;
   const meta = metaSet.value ?? {};
   const theme = themeSet.value ?? AUTO$1;
@@ -8317,504 +9226,8 @@ async function checkpointsPage($, ui, site, act) {
     onCancel: () => act("cancel")
   };
   const look = { theme, columns: site.columns, isRich: site.surface !== "terminal" };
-  return paneTree$2(ui, view, { now, meta, look, actions });
-}
-
-const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-function mix(a, b, t) {
-  const from = channels(a);
-  const to = channels(b);
-  return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
-}
-const DARK_LO = "#8E8A80";
-const LIGHT_LO = "#77726A";
-const DARK$4 = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: DARK_LO,
-  roles: {
-    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
-    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
-    neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
-  }
-};
-const LIGHT$5 = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: LIGHT_LO,
-  roles: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
-    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
-    neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
-  }
-};
-const paletteOf$2 = (isLight) => isLight ? LIGHT$5 : DARK$4;
-const TONE_ROLE = {
-  purple: "read",
-  blue: "read",
-  cyan: "read",
-  orange: "edit",
-  green: "ok",
-  teal: "ok",
-  iris: "run",
-  red: "danger"
-};
-const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
-const ROLE_INK = {
-  read: "suggestion",
-  edit: "claude",
-  run: "permission",
-  ok: "success",
-  warn: "warning",
-  danger: "error",
-  plan: "merged",
-  note: "permission",
-  neutral: undefined
-};
-const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
-const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
-const DIM_MIX = 0.55;
-function shimmerTones(p, isLight) {
-  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
-  const out = {};
-  for (const [tone, role] of Object.entries(TONE_ROLE)) {
-    const fg = p.roles[role].fg;
-    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
-    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
-  }
-  return out;
-}
-
-const FONT$2 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$2 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-const BOLD_WIDTH = 1.07;
-const escape$1 = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-function measure$3(text, size, isBold = false) {
-  const plain = [...text].reduce((sum, ch) => {
-    if ("iljtfıI.,:;|!'` ".includes(ch))
-      return sum + size * 0.3;
-    if ("mwMW@%".includes(ch))
-      return sum + size * 0.84;
-    return sum + (ch >= "A" && ch <= "Z" ? size * 0.65 : size * 0.55);
-  }, 0);
-  return isBold ? plain * BOLD_WIDTH : plain;
-}
-function fitMiddle(text, width, font) {
-  const { size, isBold = false } = font;
-  if (measure$3(text, size, isBold) <= width)
-    return text;
-  const chars = [...text];
-  let keep = chars.length - 1;
-  while (keep > 2) {
-    const head = Math.ceil(keep / 2);
-    const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
-    if (measure$3(cut, size, isBold) <= width)
-      return cut;
-    keep -= 1;
-  }
-  return `${chars[0] ?? ""}…`;
-}
-const ROLE_NAMES$1 = Object.keys(DARK$4.roles);
-function rules$1(p) {
-  const base = `.hi{fill:${p.hi}}.mid{fill:${p.mid}}.lo{fill:${p.lo}}.card{fill:${p.card};stroke:${p.line}}.track{fill:${p.track}}.s-mid{stroke:${p.mid}}`;
-  const roles = ROLE_NAMES$1.map((r) => {
-    const c = p.roles[r];
-    return `.f-${r}{fill:${c.fg}}.t-${r}{fill:${c.tint}}.l-${r}{stroke:${c.line}}.s-${r}{stroke:${c.fg}}`;
-  });
-  return base + roles.join("");
-}
-function style(look) {
-  const fonts = `text{font-family:${FONT$2}}.num{font-family:${MONO$2};font-variant-numeric:tabular-nums}`;
-  const breathe = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
-  const motion = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$5)}}@media (prefers-color-scheme: dark){${rules$1(DARK$4)}}` : "";
-  return `<style>${fonts}${breathe}${rules$1(paletteOf$2(look.isLight))}${scheme}${motion}</style>`;
-}
-const svgDoc$3 = ({ width, height }, look, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${style(look)}${body}</svg>`;
-const ICONS$1 = {
-  eye: '<path d="M2.5 12c2.2-4.3 5.4-6.5 9.5-6.5s7.3 2.2 9.5 6.5c-2.2 4.3-5.4 6.5-9.5 6.5S4.7 16.3 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
-  pencil: '<path d="M15.2 4.8l4 4L8.6 19.4 3.8 20.2l.8-4.8z"/><path d="M13 7l4 4"/>',
-  check: '<path d="M4.5 12.8l4.6 4.4L19.5 6.8"/>',
-  sparkle: '<path d="M12 3.5c.7 4.6 3 6.9 7.5 7.5-4.5.6-6.8 2.9-7.5 7.5-.7-4.6-3-6.9-7.5-7.5 4.5-.6 6.8-2.9 7.5-7.5z"/>',
-  branch: '<circle cx="6.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="7.5" r="2.2"/><path d="M6.5 7.7v8.6M17.5 9.7c0 4.6-5.2 4.2-9.6 7.2"/>'
-};
-function icon$1(name, { x, y, size }) {
-  const scale = size / 24;
-  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" class="s-mid" stroke-width="${1.5 / scale}" stroke-linecap="round" stroke-linejoin="round">${ICONS$1[name]}</g>`;
-}
-const groupLabel$1 = (text, { x, y, anchor = "start" }) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="600" class="lo">${escape$1(text)}</text>`;
-
-let current$2 = "en";
-const langOf$2 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang$2(value) {
-  current$2 = langOf$2(value);
-  return current$2;
-}
-const pick$2 = (table) => table[current$2];
-
-const count$1 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const files = (n) => count$1(n, "file", "files");
-const EN$5 = {
-  title: "Files",
-  command: "Opens the file tree; add a folder to show it instead (empty: the current folder)",
-  needsFullscreen: "The file tree opens in a side panel, which needs the full-screen layout. Run /tui fullscreen, then /filetree.",
-  needsColumns: (min) => `The file tree opens in a side panel, which needs a terminal window at least ${min} characters wide. Widen the window, then run /filetree.`,
-  opened: (path, isFollowing) => `File tree: ${path}${isFollowing ? " (following the working folder)" : ""}.`,
-  cutShort: (kind) => `${kind} cut short`,
-  copied: (text) => `Copied: ${text}`,
-  notCopied: "Could not copy the path",
-  notOpened: (path, app) => `Could not open ${path} (${app})`,
-  exitCode: (code) => `error code ${code}`,
-  notListed: (dir, why) => `Could not list ${dir}: ${why}`,
-  now: "Now",
-  done: "Done",
-  liveOne: { read: ["Claude is reading ", ""], edit: ["Claude is editing ", ""], commit: ["Claude saved ", " in a new version"] },
-  liveMany: { read: (n) => `Claude is reading ${files(n)}`, edit: (n) => `Claude is editing ${files(n)}`, commit: (n) => `Claude saved ${files(n)} in a new version` },
-  inDir: (dir) => `in ${dir}`,
-  inRoot: "in the main project folder",
-  openedFiles: (n) => `opened ${files(n)}`,
-  editedFiles: (n) => `edited ${files(n)}`,
-  noTouchYet: "no files touched yet",
-  onBranch: (branch) => `on ${branch}`,
-  toBranch: (branch) => `to ${branch}`,
-  committedN: (n) => `Claude saved ${files(n)} in a new version`,
-  editedN: (n) => `Claude edited ${files(n)}`,
-  readN: (n) => `Claude read ${files(n)}`,
-  untouched: "Claude didn't touch any files",
-  untouchedSub: "No files read or edited last turn.",
-  committing: "Claude is saving a new version",
-  thinking: "Claude is thinking",
-  waiting: "Claude is waiting",
-  waitingSub: "No files touched this session yet",
-  pillLive: { read: "Reading", edit: "Editing", commit: "Saved" },
-  pillDone: { read: "Opened", edit: "Edited", commit: "Saved" },
-  rowLive: { read: "reading", edit: "editing" },
-  rowCommitted: "saved",
-  rowStaged: "picked to save",
-  emptyFolder: "empty folder",
-  changes: (n) => count$1(n, "change", "changes"),
-  cleanNoChanges: "all saved, no changes",
-  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
-  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
-  clean: "all saved",
-  touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
-  noTouchThisTurn: "No files touched this turn yet.",
-  moreFiles: (n) => `+${n} more ${n === 1 ? "file" : "files"}`,
-  noneYet: "none yet",
-  legend: { read: "read", edit: "edited", warn: "not saved yet" },
-  allFiles: "All files",
-  noRepo: "no version history (git) here · changes show once there is one",
-  find: "Find a file",
-  findGo: "Go",
-  findOpen: "Open",
-  clear: "Clear",
-  selected: "selected: ",
-  tools: {
-    refresh: "Refresh",
-    collapse: "Collapse",
-    sizes: "Sizes",
-    up: "Parent folder",
-    cwd: "Back to project",
-    hidden: "Hidden files",
-    unselect: "Clear selection",
-    more: "More"
-  },
-  whileFocused: "With the tree focused:",
-  shortcuts: ["refresh", "collapse", "size/date", "hidden", "parent folder", "project", "clear selection"],
-  months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  day: (day, month) => `${month} ${day}`,
-  dayOfYear: (dayText, year) => `${dayText}, ${year}`,
-  decimal: ".",
-  thousands: ",",
-  tokUnit: "tokens",
-  costTurn: ["", " tokens read this turn"],
-  costNone: "No reads counted this turn",
-  costSession: (n) => `session ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
-  hubEditedLast: (n) => `${files(n)} edited last turn`,
-  hubNoRepo: "no file changed yet",
-  hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
-  hubCommit: "latest changes saved",
-  hubClean: "all saved"
-};
-const TR$5 = {
-  title: "Dosyalar",
-  command: "Dosya ağacını açar; başka bir klasör göstermek için onu yaz (boşsa şu anki klasör)",
-  needsFullscreen: "Dosya ağacı yan panelde açılır; bunun için tam ekran düzen gerekir. Önce /tui fullscreen, sonra /filetree çalıştır.",
-  needsColumns: (min) => `Dosya ağacı yan panelde açılır; terminal penceresi en az ${min} karakter genişliğinde olmalı. Pencereyi genişletip /filetree çalıştır.`,
-  opened: (path, isFollowing) => `Dosya ağacı: ${path}${isFollowing ? " (çalışma klasörünü izliyor)" : ""}.`,
-  cutShort: (kind) => `${kind} yarıda kaldı`,
-  copied: (text) => `Kopyalandı: ${text}`,
-  notCopied: "Yol kopyalanamadı",
-  notOpened: (path, app) => `${path} açılamadı (${app})`,
-  exitCode: (code) => `hata kodu ${code}`,
-  notListed: (dir, why) => `${dir} listelenemedi: ${why}`,
-  now: "Şu an",
-  done: "Bitti",
-  liveOne: { read: ["Claude ", " dosyasını okuyor"], edit: ["Claude ", " dosyasını düzenliyor"], commit: ["Claude ", " dosyasını yeni sürüm olarak kaydetti"] },
-  liveMany: { read: (n) => `Claude ${n} dosyayı okuyor`, edit: (n) => `Claude ${n} dosyayı düzenliyor`, commit: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti` },
-  inDir: (dir) => `${dir} klasöründe`,
-  inRoot: "proje ana klasöründe",
-  openedFiles: (n) => `${n} dosya açtı`,
-  editedFiles: (n) => `${n} dosya düzenledi`,
-  noTouchYet: "henüz dosyaya dokunmadı",
-  onBranch: (branch) => `${branch} çalışma dalında`,
-  toBranch: (branch) => `${branch} çalışma dalına`,
-  committedN: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti`,
-  editedN: (n) => `Claude ${n} dosyayı düzenledi`,
-  readN: (n) => `Claude ${n} dosyayı okudu`,
-  untouched: "Claude dosyalara dokunmadı",
-  untouchedSub: "Son turda dosya okumadı, düzenlemedi.",
-  committing: "Claude yeni sürüm kaydediyor",
-  thinking: "Claude düşünüyor",
-  waiting: "Claude bekliyor",
-  waitingSub: "Bu oturumda henüz dosyaya dokunmadı",
-  pillLive: { read: "Okunuyor", edit: "Düzenleniyor", commit: "Kaydedildi" },
-  pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
-  rowLive: { read: "okunuyor", edit: "düzenleniyor" },
-  rowCommitted: "kaydedildi",
-  rowStaged: "kayda seçildi",
-  emptyFolder: "boş klasör",
-  changes: (n) => `${n} değişiklik`,
-  cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
-  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
-  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
-  clean: "hepsi kayıtlı",
-  touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
-  noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
-  moreFiles: (n) => `+${n} dosya daha`,
-  noneYet: "henüz yok",
-  legend: { read: "okudu", edit: "düzenledi", warn: "henüz kaydedilmedi" },
-  allFiles: "Tüm dosyalar",
-  noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
-  find: "Dosya bul",
-  findGo: "Bul",
-  findOpen: "Aç",
-  clear: "Temizle",
-  selected: "seçili: ",
-  tools: {
-    refresh: "Yenile",
-    collapse: "Daralt",
-    sizes: "Boyutlar",
-    up: "Üst klasör",
-    cwd: "Projeye dön",
-    hidden: "Gizli dosyalar",
-    unselect: "Seçimi kaldır",
-    more: "Daha fazla"
-  },
-  whileFocused: "Ağaç seçiliyken:",
-  shortcuts: ["yenile", "daralt", "boyut/tarih", "gizliler", "üst klasör", "proje", "seçimi kaldır"],
-  months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
-  day: (day, month) => `${day} ${month}`,
-  dayOfYear: (dayText, year) => `${dayText} ${year}`,
-  decimal: ",",
-  thousands: ".",
-  tokUnit: "token",
-  costTurn: ["Bu turda okunanlar ", " token"],
-  costNone: "Bu turda sayılan okuma yok",
-  costSession: (n) => `oturum ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
-  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
-  hubNoRepo: "henüz dosya değişmedi",
-  hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
-  hubCommit: "son değişiklikler kaydedildi",
-  hubClean: "hepsi kayıtlı"
-};
-const words$3 = () => pick$2({ en: EN$5, tr: TR$5 });
-
-const PAD$6 = 2;
-const GAP$3 = 12;
-const TITLE$2 = 13;
-const SUB = 12;
-const ROW = 13;
-const LINE$2 = 22;
-const TITLE_Y = 15;
-const LINES_TOP = TITLE_Y;
-const ICON_INDENT = 20;
-const ICON$2 = 14;
-const ICON_LIFT = 11.5;
-const DOT_R$1 = 3;
-const MIN_SUB = 56;
-function fitEnd(text, width, font) {
-  const { size, isBold = false } = font;
-  if (measure$3(text, size, isBold) <= width)
-    return text;
-  const chars = [...text];
-  while (chars.length > 1 && measure$3(`${chars.join("")}…`, size, isBold) > width)
-    chars.pop();
-  return `${chars.join("")}…`;
-}
-function spans(parts, width, size) {
-  let used = 0;
-  const out = [];
-  for (const p of parts) {
-    const room = width - used;
-    if (room < size)
-      break;
-    const text = fitEnd(p.text, room, { size, isBold: p.isBold });
-    used += measure$3(text, size, p.isBold);
-    const weight = p.isBold ? ' font-weight="650"' : "";
-    out.push(`<tspan class="${p.cls}${p.isNum ? " num" : ""}"${weight}>${escape$1(text)}</tspan>`);
-    if (text !== p.text)
-      break;
-  }
-  return out.join("");
-}
-function titleRows(hero, width) {
-  const font = { size: TITLE$2, isBold: true };
-  const rows = [];
-  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
-    const last = rows.at(-1);
-    if (last !== undefined && measure$3(`${last} ${word}`, TITLE$2, true) <= width)
-      rows[rows.length - 1] = `${last} ${word}`;
-    else
-      rows.push(measure$3(word, TITLE$2, true) <= width ? word : fitMiddle(word, width, font));
-  }
-  return rows;
-}
-function gitLine(git, y, w) {
-  const said = words$3();
-  const status = git.changed ? [
-    ...git.add ? [{ text: `+${git.add} `, cls: "f-ok", isNum: true }] : [],
-    ...git.del ? [{ text: `−${git.del} `, cls: "f-danger", isNum: true }] : [],
-    ...git.add || git.del ? [{ text: "· ", cls: "lo" }] : [],
-    { text: said.changes(git.changed), cls: "f-warn" }
-  ] : [{ text: said.cleanNoChanges, cls: "mid" }];
-  const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
-  const nameRoom = w - 2 * PAD$6 - ICON_INDENT - statusW - GAP$3;
-  const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
-  const branch = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
-  const right = `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
-  return `${icon$1("branch", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
-}
-function costLine(cost, y, w) {
-  const said = words$3();
-  const [lead = "", tail = ""] = said.costTurn;
-  const left = cost.turn ? [{ text: lead, cls: "mid" }, { text: cost.turn, cls: "hi", isBold: true, isNum: true }, { text: tail, cls: "mid" }] : [{ text: said.costNone, cls: "lo" }];
-  const leftW = left.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
-  const room = w - 2 * PAD$6 - ICON_INDENT;
-  const right = cost.session ? said.costSession(cost.session) : "";
-  const rightW = right ? measure$3(right, 12) + GAP$3 : 0;
-  const isRightShown = right !== "" && leftW + rightW <= room;
-  const head = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
-  const tailText = isRightShown ? `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape$1(right)}</text>` : "";
-  return `${icon$1("eye", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${head}${tailText}`;
-}
-function legendLine(items, { y, w }) {
-  let x = PAD$6 + ICON_INDENT;
-  return items.map((item) => {
-    if (x + 11 + measure$3(item.label, 12) > w - PAD$6)
-      return "";
-    const dot = `<circle cx="${x + 3}" cy="${y - 4}" r="3" class="f-${item.role}"/>`;
-    const label = `<text x="${x + 11}" y="${y}" font-size="12" class="lo">${escape$1(item.label)}</text>`;
-    x += 11 + measure$3(item.label, 12) + 14;
-    return dot + label;
-  }).join("");
-}
-const leadDot = (hero) => `<circle cx="${PAD$6 + ICON$2 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
-function nowLine$1(hero, w) {
-  const x = PAD$6 + ICON_INDENT;
-  const width = w - x - PAD$6;
-  const rows = titleRows(hero, width);
-  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE$2}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(row)}</text>`).join("");
-  if (hero.sub.length === 0)
-    return { svg: head, lines: rows.length };
-  const lastY = TITLE_Y + (rows.length - 1) * LINE$2;
-  const used = measure$3(rows.at(-1) ?? "", TITLE$2, true) + 8;
-  const subW = hero.sub.reduce((sum, p) => sum + measure$3(p.text, SUB, p.isBold), 0);
-  if (subW <= width - used && width - used >= MIN_SUB)
-    return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length };
-  const sub = `<text x="${x}" y="${lastY + LINE$2}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`;
-  return { svg: head + sub, lines: rows.length + 1 };
-}
-function heroCard(hero, { git, cost, legend }, { look, w }) {
-  const rows = [];
-  const now = nowLine$1(hero, w);
-  let y = LINES_TOP + (now.lines - 1) * LINE$2;
-  if (git)
-    rows.push(gitLine(git, y += LINE$2, w));
-  if (cost)
-    rows.push(costLine(cost, y += LINE$2, w));
-  if (legend.length)
-    rows.push(legendLine(legend, { y: y += LINE$2, w }));
-  const h = y + 8;
-  const [lead = "", tail = ""] = words$3().costTurn;
-  const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
-  const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
-  return { source: svgDoc$3({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
-}
-const ROW_H$1 = 24;
-const HEAD_H = 22;
-const MAX_ROWS = 6;
-const ROW_BASE = 16;
-function touchedRow(r, y, w) {
-  const wordW = measure$3(r.pill.text, 12);
-  const diff = r.diff ? `${r.diff[0] ? `+${r.diff[0]}` : ""}${r.diff[0] && r.diff[1] ? " " : ""}${r.diff[1] ? `−${r.diff[1]}` : ""}` : "";
-  const diffW = diff ? measure$3(diff, 12) + GAP$3 : 0;
-  const unit = r.cost ? ` ${words$3().tokUnit}` : "";
-  const costW = r.cost ? measure$3(`${r.cost}${unit}`, 12) + GAP$3 : 0;
-  const room = w - 2 * PAD$6 - wordW - diffW - costW - GAP$3;
-  const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW });
-  const dirRoom = room - measure$3(name, ROW) - 8;
-  const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
-  const base = y + ROW_BASE;
-  const parts = [
-    `<text x="${PAD$6}" y="${base}" font-size="${ROW}"><tspan class="hi">${escape$1(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape$1(dir)}</tspan>` : ""}</text>`,
-    `<text x="${w - PAD$6}" y="${base}" text-anchor="end" font-size="12" class="${r.pill.role ? `f-${r.pill.role}` : "lo"}">${escape$1(r.pill.text)}</text>`
-  ];
-  if (diff) {
-    const [add = 0, del = 0] = r.diff ?? [];
-    const plus = add ? `<tspan class="f-ok">+${add}</tspan>` : "";
-    const minus = del ? `<tspan class="f-danger">${add ? " " : ""}−${del}</tspan>` : "";
-    parts.push(`<text x="${w - PAD$6 - wordW - GAP$3}" y="${base}" text-anchor="end" font-size="12" class="num">${plus}${minus}</text>`);
-  }
-  if (r.cost) {
-    const tokens = `<tspan class="num mid">${escape$1(r.cost)}</tspan><tspan class="lo">${escape$1(unit)}</tspan>`;
-    parts.push(`<text x="${w - PAD$6 - wordW - diffW - GAP$3}" y="${base}" text-anchor="end" font-size="12">${tokens}</text>`);
-  }
-  return parts.join("");
-}
-function touchedCard(rows, look, w) {
-  const said = words$3();
-  const title = said.touchedTitle(rows.length);
-  const shown = rows.slice(0, MAX_ROWS);
-  const more = rows.length - shown.length;
-  const body = shown.length ? shown.map((r, i) => touchedRow(r, HEAD_H + i * ROW_H$1, w)).join("") : `<text x="2" y="${HEAD_H + 16}" font-size="${SUB}" class="lo">${escape$1(said.noTouchThisTurn)}</text>`;
-  const listH = shown.length ? HEAD_H + shown.length * ROW_H$1 : HEAD_H + 22;
-  const moreLine = more > 0 ? `<text x="2" y="${listH + 14}" font-size="12" class="lo">${escape$1(said.moreFiles(more))}</text>` : "";
-  const h = listH + (more > 0 ? 20 : 0);
-  const head = groupLabel$1(title, { x: PAD$6, y: 15 });
-  const alt = `${title}: ${rows.map((r) => `${r.name} ${r.pill.text}${r.cost ? ` ${r.cost} ${said.tokUnit}` : ""}`).join(", ") || said.noneYet}`;
-  return { source: svgDoc$3({ width: w, height: h }, look, head + body + moreLine), width: w, height: h, alt };
-}
-function sectionLine({ label, name }, { look, w }) {
-  const h = 22;
-  const fitted = fitMiddle(name, w - 2 * PAD$6, { size: 12, isBold: true });
-  return { source: svgDoc$3({ width: w, height: h }, look, groupLabel$1(fitted, { x: PAD$6, y: 15 })), width: w, height: h, alt: `${label} · ${name}` };
+  const files = look.isRich ? pageFileRefs($, refs, undoPaths(view.pending)) : undefined;
+  return paneTree$2(ui, view, { now, meta, look, actions, ...files ? { files } : {} });
 }
 
 const mem = {
@@ -8825,7 +9238,6 @@ const mem = {
   themePoll: null,
   themeMtime: null,
   generation: 0,
-  lastPress: { key: "", at: 0 },
   noNerd: false,
   glyphSetting: "auto",
   follow: true,
@@ -8852,6 +9264,182 @@ const mem = {
   rate: { tokens: 0, chars: 0 }
 };
 
+let current$2 = "en";
+const langOf$2 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$2(value) {
+  current$2 = langOf$2(value);
+  return current$2;
+}
+const pick$2 = (table) => table[current$2];
+
+const count$1 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const files$1 = (n) => count$1(n, "file", "files");
+const EN$6 = {
+  title: "Files",
+  command: "Opens the file tree; add a folder to show it instead (empty: the current folder)",
+  needsFullscreen: "The file tree opens in a side panel, which needs the full-screen layout. Run /tui fullscreen, then /filetree.",
+  needsColumns: (min) => `The file tree opens in a side panel, which needs a terminal window at least ${min} characters wide. Widen the window, then run /filetree.`,
+  opened: (path, isFollowing) => `File tree: ${path}${isFollowing ? " (following the working folder)" : ""}.`,
+  cutShort: (kind) => `${kind} cut short`,
+  copied: (text) => `Copied: ${text}`,
+  notCopied: "Could not copy the path",
+  notOpened: (path) => `Could not open ${path}`,
+  fileGone: (path) => `${path} is no longer there`,
+  exitCode: (code) => `error code ${code}`,
+  notListed: (dir, why) => `Could not list ${dir}: ${why}`,
+  now: "Now",
+  done: "Done",
+  liveOne: { read: ["Claude is reading ", ""], edit: ["Claude is editing ", ""], commit: ["Claude saved ", " in a new version"] },
+  liveMany: { read: (n) => `Claude is reading ${files$1(n)}`, edit: (n) => `Claude is editing ${files$1(n)}`, commit: (n) => `Claude saved ${files$1(n)} in a new version` },
+  inDir: (dir) => `in ${dir}`,
+  inRoot: "in the main project folder",
+  openedFiles: (n) => `opened ${files$1(n)}`,
+  editedFiles: (n) => `edited ${files$1(n)}`,
+  noTouchYet: "no files touched yet",
+  onBranch: (branch) => `on ${branch}`,
+  toBranch: (branch) => `to ${branch}`,
+  committedN: (n) => `Claude saved ${files$1(n)} in a new version`,
+  editedN: (n) => `Claude edited ${files$1(n)}`,
+  readN: (n) => `Claude read ${files$1(n)}`,
+  untouched: "Claude didn't touch any files",
+  untouchedSub: "No files read or edited last turn.",
+  committing: "Claude is saving a new version",
+  thinking: "Claude is thinking",
+  waiting: "Claude is waiting",
+  waitingSub: "No files touched this session yet",
+  pillLive: { read: "Reading", edit: "Editing", commit: "Saved" },
+  pillDone: { read: "Opened", edit: "Edited", commit: "Saved" },
+  rowLive: { read: "reading", edit: "editing" },
+  rowCommitted: "saved",
+  rowStaged: "picked to save",
+  emptyFolder: "empty folder",
+  changes: (n) => count$1(n, "change", "changes"),
+  cleanNoChanges: "all saved, no changes",
+  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
+  clean: "all saved",
+  touchedTitle: (n) => `Touched by Claude · ${files$1(n)}`,
+  noTouchThisTurn: "No files touched this turn yet.",
+  moreFiles: (n) => `+${n} more ${n === 1 ? "file" : "files"}`,
+  noneYet: "none yet",
+  legend: { read: "read", edit: "edited", warn: "not saved yet" },
+  allFiles: "All files",
+  noRepo: "no version history (git) here · changes show once there is one",
+  find: "Find a file",
+  findGo: "Go",
+  findOpen: "Open",
+  clear: "Clear",
+  selected: "selected: ",
+  tools: {
+    refresh: "Refresh",
+    collapse: "Close folders",
+    sizes: "Sizes",
+    up: "Parent folder",
+    cwd: "Back to project",
+    hidden: "Hidden files",
+    unselect: "Clear selection",
+    more: "More options"
+  },
+  months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  day: (day, month) => `${month} ${day}`,
+  dayOfYear: (dayText, year) => `${dayText}, ${year}`,
+  decimal: ".",
+  thousands: ",",
+  tokUnit: "tokens",
+  costTurn: ["", " tokens read this turn"],
+  costNone: "No reads counted this turn",
+  costSession: (n) => `session ${n}`,
+  hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files$1(touched)} read this turn`,
+  hubEditedLast: (n) => `${files$1(n)} edited last turn`,
+  hubNoRepo: "no file changed yet",
+  hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
+  hubCommit: "latest changes saved",
+  hubClean: "all saved"
+};
+const TR$6 = {
+  title: "Dosyalar",
+  command: "Dosya ağacını açar; başka bir klasör göstermek için onu yaz (boşsa şu anki klasör)",
+  needsFullscreen: "Dosya ağacı yan panelde açılır; bunun için tam ekran düzen gerekir. Önce /tui fullscreen, sonra /filetree çalıştır.",
+  needsColumns: (min) => `Dosya ağacı yan panelde açılır; terminal penceresi en az ${min} karakter genişliğinde olmalı. Pencereyi genişletip /filetree çalıştır.`,
+  opened: (path, isFollowing) => `Dosya ağacı: ${path}${isFollowing ? " (çalışma klasörünü izliyor)" : ""}.`,
+  cutShort: (kind) => `${kind} yarıda kaldı`,
+  copied: (text) => `Kopyalandı: ${text}`,
+  notCopied: "Yol kopyalanamadı",
+  notOpened: (path) => `${path} açılamadı`,
+  fileGone: (path) => `${path} artık yok`,
+  exitCode: (code) => `hata kodu ${code}`,
+  notListed: (dir, why) => `${dir} listelenemedi: ${why}`,
+  now: "Şu an",
+  done: "Bitti",
+  liveOne: { read: ["Claude ", " dosyasını okuyor"], edit: ["Claude ", " dosyasını düzenliyor"], commit: ["Claude ", " dosyasını yeni sürüm olarak kaydetti"] },
+  liveMany: { read: (n) => `Claude ${n} dosyayı okuyor`, edit: (n) => `Claude ${n} dosyayı düzenliyor`, commit: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti` },
+  inDir: (dir) => `${dir} klasöründe`,
+  inRoot: "proje ana klasöründe",
+  openedFiles: (n) => `${n} dosya açtı`,
+  editedFiles: (n) => `${n} dosya düzenledi`,
+  noTouchYet: "henüz dosyaya dokunmadı",
+  onBranch: (branch) => `${branch} çalışma dalında`,
+  toBranch: (branch) => `${branch} çalışma dalına`,
+  committedN: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti`,
+  editedN: (n) => `Claude ${n} dosyayı düzenledi`,
+  readN: (n) => `Claude ${n} dosyayı okudu`,
+  untouched: "Claude dosyalara dokunmadı",
+  untouchedSub: "Son turda dosya okumadı, düzenlemedi.",
+  committing: "Claude yeni sürüm kaydediyor",
+  thinking: "Claude düşünüyor",
+  waiting: "Claude bekliyor",
+  waitingSub: "Bu oturumda henüz dosyaya dokunmadı",
+  pillLive: { read: "Okunuyor", edit: "Düzenleniyor", commit: "Kaydedildi" },
+  pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
+  rowLive: { read: "okunuyor", edit: "düzenleniyor" },
+  rowCommitted: "kaydedildi",
+  rowStaged: "kaydetmeye hazır",
+  emptyFolder: "boş klasör",
+  changes: (n) => `${n} değişiklik`,
+  cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
+  clean: "hepsi kayıtlı",
+  touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
+  noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
+  moreFiles: (n) => `+${n} dosya daha`,
+  noneYet: "henüz yok",
+  legend: { read: "okudu", edit: "düzenledi", warn: "henüz kaydedilmedi" },
+  allFiles: "Tüm dosyalar",
+  noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
+  find: "Dosya bul",
+  findGo: "Bul",
+  findOpen: "Aç",
+  clear: "Temizle",
+  selected: "seçili: ",
+  tools: {
+    refresh: "Yenile",
+    collapse: "Klasörleri kapat",
+    sizes: "Boyutlar",
+    up: "Üst klasör",
+    cwd: "Projeye dön",
+    hidden: "Gizli dosyalar",
+    unselect: "Seçimi kaldır",
+    more: "Diğer seçenekler"
+  },
+  months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
+  day: (day, month) => `${day} ${month}`,
+  dayOfYear: (dayText, year) => `${dayText} ${year}`,
+  decimal: ",",
+  thousands: ".",
+  tokUnit: "token",
+  costTurn: ["Bu turda okunanlar ", " token"],
+  costNone: "Bu turda sayılan okuma yok",
+  costSession: (n) => `oturum ${n}`,
+  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
+  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
+  hubNoRepo: "henüz dosya değişmedi",
+  hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
+  hubCommit: "son değişiklikler kaydedildi",
+  hubClean: "hepsi kayıtlı"
+};
+const words$3 = () => pick$2({ en: EN$6, tr: TR$6 });
+
 const DEFAULT_THEME = {
   fg: "",
   accent: "#5b9bd5",
@@ -8868,7 +9456,7 @@ function emptyTree(root) {
     cursor: "",
     selected: "",
     query: "",
-    showHidden: true,
+    showHidden: false,
     showSize: false,
     dirSizes: {},
     git: {},
@@ -8919,10 +9507,12 @@ function ancestorsOf(id, root) {
 function relative(root, path) {
   return path === root ? "" : path.slice(root.endsWith("/") ? root.length : root.length + 1);
 }
-function visibleRows(t) {
+function visibleRows(t, shown = []) {
   const kids = new Map;
+  const ignored = new Set(t.showHidden ? [] : t.ignored);
+  const kept = new Set(shown.flatMap((id) => [id, ...ancestorsOf(id, t.root)]));
   for (const n of t.nodes) {
-    if (!t.showHidden && n.hidden)
+    if (!t.showHidden && (n.hidden || ignored.has(n.id)) && !kept.has(n.id))
       continue;
     const list = kids.get(n.parent);
     if (list)
@@ -9035,14 +9625,14 @@ const sumOf = (costs) => costs.reduce((acc, c) => merge(acc, c), NO_COST);
 const MARK$2 = { exact: "", share: "≈", guess: "~" };
 const THOUSAND$1 = 1000;
 const DECIMAL_BELOW = 100;
-const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
+const grouped$1 = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
 function short$1(n) {
   if (n < THOUSAND$1)
     return String(Math.round(n));
   const k = n / THOUSAND$1;
   return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words$3().decimal)}k` : `${Math.round(k)}k`;
 }
-const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped(c.tokens)}`;
+const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped$1(c.tokens)}`;
 function turnCost(turn) {
   const all = Object.values(turn.costs ?? {});
   return all.length ? sumOf(all) : null;
@@ -9052,7 +9642,61 @@ function rowCost(turn, id) {
   return c ? `${costText$1(c, true)} ${words$3().tokUnit}` : "";
 }
 
-const ROLE = { read: "read", edit: "edit", commit: "ok" };
+const files = (n) => count$1(n, "file", "files");
+const EN$5 = {
+  onBranch: (branch) => `Line of work (branch): ${branch}`,
+  unsaved: (n) => `${files(n)} changed and not saved yet`,
+  allSaved: "everything is saved",
+  noRepo: "This folder has no version history (git), so changes are not tracked.",
+  touchedTitle: "Touched by Claude this turn",
+  touchedNone: "Claude has not touched a file this turn yet.",
+  changedTitle: "Changed since the last saved version",
+  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
+  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
+  foundNone: "No file matches.",
+  treeTitle: "All files",
+  hiddenShown: "hidden files and folders shown",
+  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
+  moreRows: (n) => `${n} more rows: use Find a file`,
+  moreRowsFound: (n) => `${n} more rows`,
+  did: { read: "read", edit: "changed", commit: "saved" },
+  rowChanged: "changed",
+  rowNew: "new",
+  rowGone: "deleted",
+  dirChanged: (n) => `${n} changed`,
+  doing: { read: "reading", edit: "changing", commit: "saving" },
+  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
+  readsSession: (n) => `${n} this session`,
+  tokens: (n) => `${n} tokens`
+};
+const TR$5 = {
+  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
+  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
+  allSaved: "hepsi kayıtlı",
+  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
+  touchedTitle: "Claude'un bu turda dokundukları",
+  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
+  changedTitle: "Son kayıttan beri değişenler",
+  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
+  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
+  foundNone: "Eşleşen dosya yok.",
+  treeTitle: "Tüm dosyalar",
+  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
+  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
+  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
+  moreRowsFound: (n) => `${n} satır daha`,
+  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
+  rowChanged: "değişti",
+  rowNew: "yeni",
+  rowGone: "silindi",
+  dirChanged: (n) => `${n} değişti`,
+  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
+  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
+  readsSession: (n) => `oturumun tamamında ${n}`,
+  tokens: (n) => `${n} token`
+};
+const deskWords = () => pick$2({ en: EN$5, tr: TR$5 });
+
 const baseName$1 = (id) => id.slice(id.lastIndexOf("/") + 1);
 function relDir(id, root) {
   const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
@@ -9147,21 +9791,78 @@ function heroOf$1(input) {
 }
 const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
 const subText = (h) => h.sub.map((p) => p.text).join("");
-function touchedRows(input) {
-  const { turn, root } = input;
-  const w = words$3();
-  return turn.touches.map((t) => {
-    const isLive = turn.isRunning && input.live.has(t.id);
-    const diff = t.role === "read" ? undefined : input.diff[t.id];
-    const cost = turn.costs?.[t.id];
-    return {
-      name: baseName$1(t.id),
-      dir: relDir(t.id, root),
-      pill: { text: (isLive ? w.pillLive : w.pillDone)[t.role], role: isLive ? ROLE[t.role] : null },
-      ...diff && (diff[0] || diff[1]) ? { diff } : {},
-      ...cost ? { cost: costText$1(cost) } : {}
-    };
+
+const LIST_MAX = { touched: 20, changed: 30, found: 20 };
+function itemOf(t, id, did) {
+  const diff = t.diff[id];
+  return { id, name: baseName$1(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
+}
+function touchedItems(t, turn) {
+  const rank = { read: 0, edit: 1, commit: 2 };
+  const best = new Map;
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
+  for (const touch of newest) {
+    const was = best.get(touch.id);
+    if (was === undefined || rank[touch.role] > rank[was])
+      best.set(touch.id, touch.role);
+  }
+  const liveId = turn.isRunning ? newest[0]?.id : undefined;
+  const w = deskWords();
+  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
+    const cost = turn.costs?.[id];
+    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText$1(cost)) } : {} };
   });
+}
+function changedItems(t) {
+  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
+  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
+  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
+}
+function foundItems(t) {
+  if (!t.query.trim())
+    return [];
+  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
+}
+
+function fileRow(ui, item, at) {
+  const { Text } = ui;
+  const { ctx } = at;
+  const diff = item.diff ? `+${item.diff[0]} −${item.diff[1]}` : "";
+  const facts = [item.dir, item.did, diff, item.cost ?? ""].filter(Boolean).join(" · ");
+  return fileRef(ui, {
+    path: item.id,
+    key: `${at.list}:${item.id}`,
+    cwd: ctx.cwd,
+    ...ctx.editor ? { editor: ctx.editor } : {},
+    onOpen: () => ctx.open(item.id),
+    now: ctx.now,
+    isCardless: ctx.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
+    ...ctx.ground ? { ground: ctx.ground } : {},
+    ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
+    ...ctx.dotOf?.(item.id) ? { before: h(Text, {
+      color: ctx.dotOf(item.id) ?? undefined
+    }, "●") } : {},
+    after: [facts === "" ? null : h(Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, facts)]
+  });
+}
+function fileList(ui, o) {
+  const { Box, Text } = ui;
+  if (o.items.length === 0 && o.empty === undefined)
+    return null;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, o.title), o.items.length === 0 ? h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, o.empty) : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) })));
 }
 
 const ICON$1 = {
@@ -9312,11 +10013,115 @@ const GIT_COLOR = {
   T: "#e5c07b"
 };
 
+const BOLD_WIDTH = 1.07;
+function measure$3(text, size, isBold = false) {
+  const plain = [...text].reduce((sum, ch) => {
+    if ("iljtfıI.,:;|!'` ".includes(ch))
+      return sum + size * 0.3;
+    if ("mwMW@%".includes(ch))
+      return sum + size * 0.84;
+    return sum + (ch >= "A" && ch <= "Z" ? size * 0.65 : size * 0.55);
+  }, 0);
+  return isBold ? plain * BOLD_WIDTH : plain;
+}
+function fitMiddle(text, width, font) {
+  const { size, isBold = false } = font;
+  if (measure$3(text, size, isBold) <= width)
+    return text;
+  const chars = [...text];
+  let keep = chars.length - 1;
+  while (keep > 2) {
+    const head = Math.ceil(keep / 2);
+    const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
+    if (measure$3(cut, size, isBold) <= width)
+      return cut;
+    keep -= 1;
+  }
+  return `${chars[0] ?? ""}…`;
+}
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function mix(a, b, t) {
+  const from = channels(a);
+  const to = channels(b);
+  return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+const DARK_LO = "#8E8A80";
+const LIGHT_LO = "#77726A";
+const DARK$3 = {
+  sheet: "#191917",
+  card: "#1F1F1C",
+  inset: "#171715",
+  line: "#2E2E2A",
+  lineStrong: "#45443F",
+  track: "#34332F",
+  hi: "#F0EEE8",
+  mid: "#C2BEB4",
+  lo: DARK_LO,
+  roles: {
+    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
+    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
+    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
+    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
+    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
+    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
+    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
+    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
+    neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
+  }
+};
+const LIGHT$4 = {
+  sheet: "#F4F2EC",
+  card: "#FFFFFF",
+  inset: "#F6F4EF",
+  line: "#E4E0D6",
+  lineStrong: "#CFC9BC",
+  track: "#ECE8DF",
+  hi: "#1C1B19",
+  mid: "#4F4B44",
+  lo: LIGHT_LO,
+  roles: {
+    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
+    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
+    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
+    neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
+  }
+};
+const paletteOf$1 = (isLight) => isLight ? LIGHT$4 : DARK$3;
+const TONE_ROLE = {
+  purple: "read",
+  blue: "read",
+  cyan: "read",
+  orange: "edit",
+  green: "ok",
+  teal: "ok",
+  iris: "run",
+  red: "danger"
+};
+const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const ROLE_INK = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged",
+  note: "permission",
+  neutral: undefined
+};
+
 const ADD_COLOR$1 = "#98c379";
 const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL$1 = 9;
 const NAME_PX = 14;
 const LEVEL_CELLS = 2;
+const MARK_CELLS = 2;
 const RIGHT_GAP_PX = 10;
 const MIN_NAME_PX = 72;
 function clean(segs) {
@@ -9432,9 +10237,31 @@ function terminalRow$2(ctx, r) {
 const changesIn = (ctx, n) => n.kind === "dir" ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0;
 function desktopPrefix(ctx, r, role) {
   const { pal } = ctx;
-  const chevron = r.node.kind === "dir" ? r.open ? "⌄" : "›" : "";
-  const guides = Array.from({ length: r.depth }, () => ({ t: "│", c: pal.lineStrong, cells: LEVEL_CELLS }));
-  return [...guides, { t: chevron, c: role ? pal.roles[role].fg : pal.lo, cells: LEVEL_CELLS }];
+  const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
+  if (r.node.kind === "dir")
+    return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
+  const dot = dotOf$1(ctx, r.node.id);
+  return [...indent, { t: dot === null ? "" : "●", ...dot === null ? {} : { c: role ? pal.roles[role].fg : dot }, cells: MARK_CELLS }];
+}
+function fileState(ctx, id) {
+  const { pal } = ctx;
+  const w = deskWords();
+  const status = statusOf(ctx, id);
+  if (status === "D")
+    return { word: w.rowGone, c: pal.roles.danger.fg };
+  if (status === "?" || status === "A")
+    return { word: w.rowNew, c: pal.roles.ok.fg };
+  if (status)
+    return { word: w.rowChanged, c: pal.roles.warn.fg };
+  return ctx.touched?.has(id) ? { word: "", c: pal.mid } : null;
+}
+const dotOf$1 = (ctx, id) => fileState(ctx, id)?.c ?? null;
+function changeMark(ctx, n) {
+  const changes = changesIn(ctx, n);
+  if (n.kind === "dir")
+    return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : [];
+  const state = fileState(ctx, n.id);
+  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : [];
 }
 function desktopRight(ctx, r, role) {
   const { t, pal } = ctx;
@@ -9442,24 +10269,14 @@ function desktopRight(ctx, r, role) {
   const live = role ? ctx.pillOf(n.id, role) : "";
   if (role && live)
     return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] };
-  const changes = changesIn(ctx, n);
-  if (changes && !t.showSize)
-    return { must: [{ t: ` ${changes}`, c: pal.roles.warn.fg }], may: [] };
   const loc = t.diff[n.id];
-  const must = [];
-  if (loc && !t.showSize) {
-    if (loc[0] > 0)
-      must.push({ t: ` +${loc[0]}`, c: pal.roles.ok.fg });
-    if (loc[1] > 0)
-      must.push({ t: ` −${loc[1]}`, c: pal.roles.danger.fg });
-  }
-  const cost = ctx.costOf(n.id);
+  const lines = loc && !t.showSize && n.kind !== "dir" ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : [];
   const meta = metaOf$2(ctx, r);
-  return { must, may: [...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
+  return { must: changeMark(ctx, n), may: [...lines, ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
 }
 const widthOf$1 = (segs) => measure$3(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
-  const room = (ctx.width - (r.depth + 1) * LEVEL_CELLS) * PX_PER_COL$1;
+  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL$1;
   const whole = measure$3(r.node.name, NAME_PX, isBold);
   const must = room - widthOf$1(right.must) < MIN_NAME_PX ? [] : right.must;
   const kept = [...must];
@@ -9469,13 +10286,7 @@ function fitRow(ctx, r, right, isBold) {
   return { name: fitMiddle(r.node.name, Math.max(MIN_NAME_PX, room - widthOf$1(kept) - RIGHT_GAP_PX), { size: NAME_PX, isBold }), right: kept };
 }
 function nameColor(ctx, id, isHidden) {
-  const { pal } = ctx;
-  const status = statusOf(ctx, id);
-  if (status === "D" || status === "U")
-    return pal.roles.danger.fg;
-  if (status)
-    return pal.roles.warn.fg;
-  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi;
+  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? ctx.pal.lo : ctx.pal.hi;
 }
 function desktopRow$1(ctx, r) {
   const { t } = ctx;
@@ -9515,7 +10326,8 @@ function sceneFrom(p) {
     readTotal: p.readTotal,
     look: p.look ?? { isLight: false, isAuto: true },
     isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running"),
-    feel: p.feel
+    feel: p.feel,
+    cwd: p.cwd ?? ""
   };
 }
 function liveOf(s) {
@@ -9540,7 +10352,8 @@ function rowCtx(s, width, unicode) {
   };
   const { t } = s;
   const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$2(s.look.isLight), pillOf, costOf };
+  const touched = new Set(s.turn.touches.map((x) => x.id));
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf, isLight: s.look.isLight, cwd: s.cwd, touched };
 }
 function spanOf$1(s, rows, room) {
   const { t } = s;
@@ -9563,7 +10376,7 @@ function spanOf$1(s, rows, room) {
   return { from, pinned };
 }
 function treeWindow(s, room, draw) {
-  const rows = visibleRows(s.t);
+  const rows = visibleRows(s.t, s.turn.touches.map((x) => x.id));
   const { from, pinned } = spanOf$1(s, rows, room);
   const max = Math.max(0, rows.length - room);
   mem.view = { from, max };
@@ -9576,14 +10389,12 @@ function treeWindow(s, room, draw) {
   return { rows: [...pinned, ...shown], specs, ...rows.length > shown.length + pinned.length ? { bar } : {} };
 }
 
-const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
+const MORE_KEYS = ["size", "up", "cwd", "unselect"];
 function toolLabels() {
   const { tools } = words$3();
   return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
 const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
-const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
-const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words$3().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
   const { Box, Button, Input } = ui;
   const { t } = bar;
@@ -9598,7 +10409,6 @@ function drawFind(ui, bar) {
   }, h(Input, {
     key: "q",
     placeholder: w.find,
-    submitLabel: w.findOpen,
     autoFocus: true,
     value: t.query,
     onInput: bar.search.onInput,
@@ -9611,43 +10421,13 @@ function drawFind(ui, bar) {
     onPress: () => bar.search.onInput("")
   }) : null);
 }
-function drawActions(ui, bar) {
-  const { Box, Button } = ui;
-  const { t, act } = bar;
-  const labels = toolLabels();
-  return h(Box, {
-    flexDirection: "row",
-    flexShrink: 0,
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Button, {
-    key: "collapse",
-    plain: true,
-    dimColor: true,
-    label: labels.collapse,
-    onPress: act.collapse
-  }), h(Button, {
-    key: "refresh",
-    plain: true,
-    dimColor: true,
-    label: labels.refresh,
-    onPress: act.refresh
-  }), h(Button, {
-    key: "more",
-    plain: true,
-    dimColor: !isOnOf(t).more,
-    label: labels.more,
-    onPress: act.more
-  }));
-}
 function drawMore(ui, bar) {
-  const { Box, Button, Text } = ui;
+  const { Box, Button } = ui;
   const { t, act } = bar;
   if (!t.showTools)
     return null;
   const labels = toolLabels();
   const isOn = isOnOf(t);
-  const w = words$3();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
     flexDirection: "column",
@@ -9662,35 +10442,103 @@ function drawMore(ui, bar) {
     dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
-  }))), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2
-  }, h(Text, {
-    dimColor: true
-  }, w.whileFocused), shortcuts().map(([key, what]) => h(Text, {
-    dimColor: true
-  }, h(Text, {
-    bold: true
-  }, key), " ", what))));
+  }))));
 }
 
-const ROW_PX = 18;
-const MIN_SVG_W = 240;
-const MAX_SVG_W = 900;
-const TOOLBAR_ROWS = 3;
-const TOOLBAR_OPEN_ROWS = 9;
-const FOOTER_ROWS = 2;
-const MIN_BODY$1 = 5;
-const ACTIONS_PX = 260;
-const MIN_NAME_W = 90;
-function gitRowOf(t) {
-  if (!t.top || !t.branch)
-    return null;
-  const [add, del] = t.diff[t.root] ?? [0, 0];
-  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
-  return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
+const FOLDER_HREF = "https://partalemre.github.io/MODZ/";
+function tagOf(id) {
+  let hash = 0;
+  for (const ch of id)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return (hash >>> 0).toString(36);
 }
+function segView(ui, seg, key) {
+  const { Box, Text } = ui;
+  const text = h(Text, {
+    color: seg.c,
+    bold: seg.b,
+    strikethrough: seg.s,
+    italic: seg.i,
+    dimColor: seg.dim
+  }, seg.t);
+  return seg.cells === undefined ? h(Box, {
+    key
+  }, text) : h(Box, {
+    key,
+    width: seg.cells,
+    flexShrink: 0
+  }, text);
+}
+function nameView(ui, n, at) {
+  const { Markdown } = ui;
+  const { tree } = at;
+  const dim = at.label.dim || at.label.c === tree.rows.pal.lo ? { dimColor: true } : {};
+  if (n.kind === "dir") {
+    const href = `${FOLDER_HREF}?folder=${tagOf(n.id)}#details`;
+    const text = `[${linkLabel(`${at.arrow} ${at.label.t}`)}](${href})`;
+    return h(Markdown, {
+      key: `ft-dir:${n.id}`,
+      text,
+      ...dim,
+      pressableLinks: [href],
+      onLinkPress: () => tree.fold(n.id)
+    });
+  }
+  const text = fileLink(at.label.t, n.id);
+  if (fileSide(n.id, { cwd: tree.ctx.cwd, ...realOf(tree.ctx, n.id) }) === "inside")
+    return h(Markdown, {
+      key: `ft-name:${n.id}`,
+      text,
+      ...dim
+    });
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  return h(Markdown, {
+    key: `ft-name:${n.id}`,
+    text,
+    ...dim,
+    pressableLinks: [href],
+    onLinkPress: () => tree.ctx.open(n.id)
+  });
+}
+const realOf = (ctx, id) => ctx.peeks[id]?.realPath ? { realPath: ctx.peeks[id]?.realPath } : {};
+function cardOf$2(ui, n, at) {
+  const { ctx } = at.tree;
+  const peek = ctx.peeks[n.id];
+  if (peek === undefined || ctx.isCardless || n.kind === "dir")
+    return null;
+  const isInside = fileSide(n.id, { cwd: ctx.cwd, ...realOf(ctx, n.id) }) === "inside";
+  const foot = [at.tree.rows.costOf(n.id), footOf(n.id, { isInside, ...ctx.editor ? { editor: ctx.editor } : {} }) ?? ""].filter(Boolean).join(" · ");
+  return previewCard(ui, peek, { now: ctx.now, ...at.isAbove ? { isAbove: true } : {}, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
+}
+function treeRow(ui, spec, at) {
+  const { Box } = ui;
+  const { node, tree } = at;
+  const key = `ft-row:${spec.id || at.index}`;
+  if (node === undefined)
+    return h(Box, {
+      key,
+      flexDirection: "row"
+    }, spec.left.map((seg, i) => segView(ui, seg, `l${i}`)));
+  const label = spec.left.at(-1) ?? { t: node.name };
+  const prefix = spec.left.slice(0, -1);
+  const arrow = node.kind === "dir" ? prefix.at(-1)?.t ?? "" : "";
+  const lead = node.kind === "dir" ? prefix.slice(0, -1) : prefix;
+  const background = spec.bg ?? (node.id === tree.cursor ? tree.activeBg : undefined);
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    position: "relative",
+    ...background ? { backgroundColor: background } : {},
+    hover: { backgroundColor: tree.hoverBg }
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), nameView(ui, node, { label, arrow, tree })), h(Box, {
+    flexGrow: 1
+  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf$2(ui, node, { tree, isAbove: isCardAbove(at.index, at.count) }));
+}
+
+const TREE_MAX_ROWS = 250;
 function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
@@ -9699,87 +10547,158 @@ function syncNote(ui, t) {
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
   return h(ui.Text, {
     key: "ft-sync",
+    dimColor: true,
     wrap: "wrap"
   }, parts.filter(Boolean).join(" · "));
 }
-const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
-function costRowOf(s) {
-  const total = s.readTotal;
-  if (!total || total.reads === 0)
-    return null;
-  const turn = turnCost(s.turn);
-  return { turn: turn ? costText$1(turn) : null, session: total.reads > (turn?.reads ?? 0) ? costText$1(total) : null };
-}
-function legendOf(s, git) {
-  const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
-  const { legend } = words$3();
-  return [
-    ...has("read") ? [{ role: "read", label: legend.read }] : [],
-    ...has("edit") ? [{ role: "edit", label: legend.edit }] : [],
-    ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
-  ];
-}
 const isSaidAbove = (s) => !s.turn.isRunning && s.latest?.kind === "git commit" && s.latest.state === "done" && s.turn.sha !== "" && s.latest.detail === s.turn.sha;
 const motion$2 = paneMotion();
-function cardsOf(s, w) {
-  const { t, look } = s;
-  const input = heroInput(s);
-  const git = gitRowOf(t);
-  const cost = costRowOf(s);
-  const hero = heroOf$1(input);
-  const legend = legendOf(s, git);
-  const touchedList = touchedRows(input);
-  const section = sectionLine({ label: words$3().allFiles, name: (t.top ? t.top : t.root).split("/").pop() ?? "" }, { look, w: w - ACTIONS_PX >= MIN_NAME_W ? w - ACTIONS_PX : w });
-  return {
-    hero: { drawn: heroCard(hero, { git, cost, legend }, { look, w }), shows: { hero, git, legend, isCounted: Boolean(cost?.turn), isSummed: Boolean(cost?.session), look, w } },
-    touched: touchedList.length ? { drawn: touchedCard(touchedList, look, w), shows: { rows: touchedList.map(({ cost: c, ...row }) => ({ ...row, isCounted: c !== undefined })), look, w } } : null,
-    section: { drawn: section }
-  };
+function readsLine(ui, s) {
+  const turn = turnCost(s.turn);
+  const total = s.readTotal;
+  if (!turn)
+    return null;
+  const w = deskWords();
+  const session = total && total.reads > turn.reads ? ` · ${w.readsSession(costText$1(total))}` : "";
+  return h(ui.Text, {
+    key: "ft-reads",
+    dimColor: true,
+    wrap: "wrap"
+  }, `${w.readsThisTurn(costText$1(turn))}${session}`);
 }
-function drawDesktop(ui, frame, act) {
-  const { Box, Client, Svg } = ui;
-  const { s, room, home } = frame;
-  const { t, look } = s;
-  const pal = paletteOf$2(look.isLight);
-  const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL$1)));
-  const lines = (px) => Math.ceil(px / ROW_PX) + 1;
-  const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
-  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
-  const ctx = rowCtx(s, room.width - 1, true);
-  const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow$1(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
-  const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
-  if (t.showSize)
-    act.sizes(unsized(t, win.rows));
+function statusLines(ui, s) {
+  const { Box, Text } = ui;
+  const { t } = s;
+  const w = deskWords();
+  const hero = heroOf$1(heroInput(s));
+  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
+  const branch = t.top && t.branch ? `${w.onBranch(t.branch.head)} · ${changed > 0 ? w.unsaved(changed) : w.allSaved}` : w.noRepo;
   const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => ROLE_INK[roleOfTone(tone)] }) : null;
-  const svg = (key, card) => h(Svg, {
-    key,
-    ...motion$2.pic(key, card.drawn, { shows: card.shows })
-  });
+  return h(Box, {
+    key: "ft-status",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, heroText(hero)), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, branch), syncNote(ui, t), readsLine(ui, s), chip);
+}
+function treeHead(ui, s, act) {
+  const { Box, Button, Text } = ui;
+  const w = deskWords();
+  const labels = words$3().tools;
+  return h(Box, {
+    key: "ft-tree-head",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap"
+  }, w.treeTitle), h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Button, {
+    key: "collapse",
+    plain: true,
+    dimColor: true,
+    label: labels.collapse,
+    onPress: act.tool.collapse
+  }), h(Button, {
+    key: "refresh",
+    plain: true,
+    dimColor: true,
+    label: labels.refresh,
+    onPress: act.tool.refresh
+  }), h(Button, {
+    key: "hidden",
+    plain: true,
+    dimColor: !s.t.showHidden,
+    label: labels.hidden,
+    onPress: act.tool.hidden
+  }), h(Button, {
+    key: "more",
+    plain: true,
+    dimColor: !s.t.showTools,
+    label: labels.more,
+    onPress: act.tool.more
+  })), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
+}
+function treeRows(ui, s, at) {
+  const { act } = at;
+  const { Text } = ui;
+  const pal = paletteOf$1(s.look.isLight);
+  const rows = rowCtx(s, at.width, true);
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow$1(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  if (s.t.showSize)
+    act.sizes(unsized(s.t, win.rows));
+  const nodes = new Map(win.rows.map((r) => [r.node.id, r.node]));
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
+  const rest = mem.view.max;
+  const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
+  return [
+    h(ui.Box, {
+      key: "ft-rows",
+      flexDirection: "column"
+    }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))),
+    rest > 0 ? h(Text, {
+      key: "ft-more-rows",
+      dimColor: true,
+      wrap: "wrap"
+    }, more) : null
+  ];
+}
+function foundList(ui, at) {
+  const { Box, Button, Text } = ui;
+  const { t } = at.s;
+  const w = deskWords();
+  const found = foundItems(t);
+  const hidden = t.showHidden ? 0 : t.found?.hidden ?? 0;
+  const total = Math.max(t.found?.total ?? 0, found.length + hidden);
+  const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null);
+  return h(Box, {
+    key: "ft-found",
+    flexDirection: "column"
+  }, fileList(ui, { key: "found", title, items: found, ...hidden > 0 ? {} : { empty: w.foundNone }, ctx: at.ctx }), hidden > 0 && h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, w.hiddenFound(grouped(hidden))), h(Button, {
+    key: "find-hidden",
+    plain: true,
+    label: words$3().tools.hidden,
+    onPress: at.act.tool.hidden
+  })));
+}
+const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
+function drawDesktop(ui, frame, act) {
+  const { Box } = ui;
+  const { s, room, home } = frame;
+  const { t } = s;
+  const w = deskWords();
+  const ground = paletteOf$1(s.look.isLight).sheet;
+  const rows = rowCtx(s, 1, true);
+  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: (id) => dotOf$1(rows, id), open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
   const find = { onInput: act.find, onSubmit: act.jump };
-  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: s.feel.pointer, ...bar ? { bar } : {} };
-  const tools = { t, act: act.tool, search: find };
   return h(Box, {
     flexDirection: "column",
     gap: 1,
-    minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), syncNote(ui, t), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+    paddingBottom: CARD_ROOM
+  }, home, statusLines(ui, s), fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }), fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }), drawFind(ui, { t, act: act.tool, search: find }), t.query.trim() ? foundList(ui, { s, act, ctx }) : null, h(Box, {
+    key: "ft-tree",
     flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between"
-  }, svg("ft-section", section), drawActions(ui, tools)), drawMore(ui, tools), h(Client, {
-    key: "rows",
-    module: "./rows.tsx",
-    props: rows
-  })), h(Box, {
-    flexGrow: 1
-  }), footer(ui, s, chip) ?? h(Box, {
-    height: 1
-  }));
+  }, treeHead(ui, s, act), treeRows(ui, s, { act, width: room.width, ctx })));
 }
+
+const isPageTaller = (e) => typeof e.contentRows === "number" && typeof e.bodyRows === "number" && e.contentRows > e.bodyRows;
 
 const TERMINAL_TONE = { purple: "blue", iris: "purple" };
 const SHIMMER = Object.fromEntries(Object.keys(TONES$1).map((k) => {
@@ -9973,6 +10892,7 @@ const TURN$1 = { plugin: "filetree", key: "turn" };
 const READS = { plugin: "filetree", key: "reads" };
 const LOOK = { plugin: "filetree", key: "look" };
 const FEEL = { plugin: "filetree", key: "feel" };
+const PEEKS = { plugin: "filetree", key: "peeks" };
 const STAGE$2 = { plugin: "modz", key: "stage" };
 const ACT$1 = { plugin: "modz", key: "act" };
 const PAGE$1 = "files";
@@ -9981,7 +10901,8 @@ const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaud
 const shown = { at: -1, isLoaded: false };
 async function filesPage($, ui, site, act) {
   setLang$2(lang$2());
-  const [tree, theme, activity, turn, reads, look, feel, staged, now] = await Promise.all([
+  setLang$6(lang$2());
+  const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview, cwd] = await Promise.all([
     $.state.get(TREE),
     $.state.get(THEME$1),
     $.state.get(ACTIVITY),
@@ -9990,7 +10911,10 @@ async function filesPage($, ui, site, act) {
     $.state.get(LOOK),
     $.state.get(FEEL),
     $.state.get(STAGE$2),
-    $.clock.now()
+    $.clock.now(),
+    $.state.get(PEEKS),
+    $.env.get("MODZ_PREVIEW"),
+    readSessionCwd($)
   ]);
   const t = { ...emptyTree(""), ...tree.value };
   const parts = {
@@ -10007,12 +10931,14 @@ async function filesPage($, ui, site, act) {
   if (at !== shown.at || isLoaded !== shown.isLoaded)
     motion$2.reset();
   Object.assign(shown, { at, isLoaded });
-  const s = sceneFrom({ ...parts, t, now });
+  const s = sceneFrom({ ...parts, t, now, cwd });
   const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
-  } };
-  const frame = { s, room: { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows }, home: null };
+  }, open: (path) => act("open", path), fold: (id) => act("fold", id) };
+  const room = { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows };
+  const editor = pageEditor();
+  const frame = { s, room, home: null, peeks: peeks.value ?? {}, isCardless: isPreviewOff(preview), ...editor ? { editor } : {} };
   return site.surface === "desktop" ? drawDesktop(ui, frame, acts) : drawTerminal(ui, frame, acts);
 }
 async function isFilesUp($) {
@@ -10022,6 +10948,7 @@ async function handOn($, action, sent) {
   await $.state.set(ACT$1, { page: PAGE$1, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
 }
 function wireFilesPage(on) {
+  learnAddedFolders(on);
   on("ui.message", async ($, e, next) => {
     if (e.requestId !== HUB_PANE || e.element !== "rows" || !await isFilesUp($))
       return next(e);
@@ -10029,7 +10956,7 @@ function wireFilesPage(on) {
     return {};
   });
   on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
-    if (!await isFilesUp($))
+    if (isPageTaller(e) || !await isFilesUp($))
       return next(e);
     await handOn($, "scroll", { by: e.by });
     return {};
@@ -10795,7 +11722,7 @@ function landSvg(width) {
 const CRAB_GRID = { w: 30, feet: 26 };
 const crabSvg = (dress, face = "awake") => crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...face === "happy" ? { mood: "happy" } : {} });
 
-const DARK$3 = {
+const DARK$2 = {
   line: "rgba(255,255,255,.14)",
   lineStrong: "rgba(255,255,255,.24)",
   track: "rgba(255,255,255,.10)",
@@ -10804,7 +11731,7 @@ const DARK$3 = {
   lo: "rgba(255,255,255,.52)",
   on: "rgba(0,0,0,.72)"
 };
-const LIGHT$4 = {
+const LIGHT$3 = {
   line: "rgba(0,0,0,.14)",
   lineStrong: "rgba(0,0,0,.22)",
   track: "rgba(0,0,0,.08)",
@@ -10813,12 +11740,12 @@ const LIGHT$4 = {
   lo: "rgba(0,0,0,.52)",
   on: "#FFFFFF"
 };
-const HEX_RADIX$3 = 16;
+const HEX_RADIX$2 = 16;
 const TINT$1 = 0.16;
 const LINE$1 = 0.36;
-const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
-const tone = (fg) => ({ fg, tint: alphaOf$3(fg, TINT$1), line: alphaOf$3(fg, LINE$1) });
-const ROLES$3 = {
+const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$2)).join(",")},${alpha})`;
+const tone = (fg) => ({ fg, tint: alphaOf$2(fg, TINT$1), line: alphaOf$2(fg, LINE$1) });
+const ROLES$2 = {
   run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
   ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
   danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
@@ -10827,11 +11754,11 @@ const ROLES$3 = {
   tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
   plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
 };
-const ROLE_NAMES = Object.keys(ROLES$3);
-function palette$1(isLight) {
+const ROLE_NAMES = Object.keys(ROLES$2);
+function palette(isLight) {
   const mode = isLight ? "light" : "dark";
-  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$3[role][mode]]));
-  return { ...isLight ? LIGHT$4 : DARK$3, ...roles };
+  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$2[role][mode]]));
+  return { ...isLight ? LIGHT$3 : DARK$2, ...roles };
 }
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
@@ -10855,8 +11782,8 @@ const TYPE = [
 ].join("");
 const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function svgStyle$1(extra = "") {
-  const dark = vars(palette$1(false));
-  const light = vars(palette$1(true));
+  const dark = vars(palette(false));
+  const light = vars(palette(true));
   return `<style>svg{${dark}}svg.t-light{${light}}@media (prefers-color-scheme: light){svg.t-auto{${light}}}${TYPE}${extra}${CALM}</style>`;
 }
 function svgDoc$2(size, body, extraCss = "") {
@@ -11667,6 +12594,8 @@ const TR$3 = {
   paneTitle: "Testler",
   openCopied: (place) => `Açılamadı, kopyalandı: ${place}`,
   openFailed: (place) => `Açılamadı: ${place}`,
+  fileGone: (path) => `${path} artık yok`,
+  openFileAt: (line) => `Dosyayı aç (satır ${line})`,
   commandRunning: "test-badge: testler ve yazım kuralları denetimi çalışıyor",
   commandDetails: "test-badge: ayrıntılar açıldı",
   commandSwitched: (isOn) => `test-badge ${isOn ? "açık" : "kapalı"}`,
@@ -11804,6 +12733,8 @@ const EN$3 = {
   paneTitle: "Tests",
   openCopied: (place) => `Couldn't open it, so copied ${place}`,
   openFailed: (place) => `Couldn't open ${place}`,
+  fileGone: (path) => `${path} is no longer there`,
+  openFileAt: (line) => `Open the file (line ${line})`,
   commandRunning: "test-badge: running the tests and the style-rule check",
   commandDetails: "test-badge: details opened",
   commandSwitched: (isOn) => `test-badge ${isOn ? "on" : "off"}`,
@@ -11865,8 +12796,8 @@ function failuresOf(badge) {
 
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS$1 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo", "on"];
-const ROLES$2 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const ROLE_FG$1 = {
+const ROLES$1 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG = {
   tide: ["#7FB6E8", "#2464A0"],
   kiln: ["#E58A5F", "#A94A26"],
   iris: ["#B19CF3", "#6243C4"],
@@ -11875,20 +12806,20 @@ const ROLE_FG$1 = {
   flare: ["#F2727F", "#C0263A"],
   orchid: ["#E07BC0", "#A8337F"]
 };
-const HEX_RADIX$2 = 16;
-const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$2)).join(",")},${alpha})`;
-function paletteOf$1(isLight) {
+const HEX_RADIX$1 = 16;
+const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
+function paletteOf(isLight) {
   const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
   const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
   const swatch = (role) => {
-    const fg = ROLE_FG$1[role][isLight ? 1 : 0];
-    return { fg, tint: alphaOf$2(fg, tint), line: alphaOf$2(fg, line) };
+    const fg = ROLE_FG[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$1(fg, tint), line: alphaOf$1(fg, line) };
   };
   const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
-  return { ...neutrals, ...Object.fromEntries(ROLES$2.map((role) => [role, swatch(role)])) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$1.map((role) => [role, swatch(role)])) };
 }
-const DARK$2 = paletteOf$1(false);
-const LIGHT$3 = paletteOf$1(true);
+const DARK$1 = paletteOf(false);
+const LIGHT$2 = paletteOf(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -11900,10 +12831,10 @@ const THEME_KEY = {
 };
 const varsOf = (palette) => [
   ...NEUTRALS$1.map((name) => `--${name}:${palette[name]}`),
-  ...ROLES$2.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+  ...ROLES$1.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss() {
-  return `svg,.t-dark{${varsOf(DARK$2)}}.t-light{${varsOf(LIGHT$3)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$3)}}}`;
+  return `svg,.t-dark{${varsOf(DARK$1)}}.t-light{${varsOf(LIGHT$2)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$2)}}}`;
 }
 
 function countsOf$1(checks) {
@@ -12667,6 +13598,14 @@ function textPane(ui, view) {
   }, rows.length === 0 ? says.none : says.when), h(Text, null, " "), isFailing(badge) && chipRow(ui, view), isFailing(badge) && failuresText(ui, view), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "tests", outcome: badge.tests }), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "lint", outcome: badge.lint }), isFailing(badge) && h(Text, null, " "), rerunRow(ui, view), h(Text, null, " "), ciPart(ui, view));
 }
 
+const failingPaths = (badge) => [...new Set(failuresOf(badge).flatMap((failure) => failure.file === null ? [] : [absoluteOf(badge, failure.file)]))];
+const absoluteOf = (badge, file) => /^([A-Za-z]:)?\//.test(file) || badge.root === null ? file : `${badge.root}/${file}`;
+function isInside(view, path) {
+  if (!view.files)
+    return false;
+  const real = view.files.peeks[path]?.realPath;
+  return fileSide(path, { cwd: view.files.cwd, ...real ? { realPath: real } : {} }) === "inside";
+}
 const ROW_INDENT = 2;
 const WIDTH$1 = { min: 300, max: 880 };
 function failureRow(ui, view, failure) {
@@ -12697,6 +13636,20 @@ function failureRow(ui, view, failure) {
     }, failure.message)
   ];
   const id = failureId(failure);
+  if (failure.file !== null && isInside(view, absoluteOf(view.badge, failure.file))) {
+    const link = h(ui.Markdown, {
+      key: `tb-open-${id}`,
+      text: fileLink(words$1().openFileAt(failure.line ?? 1), absoluteOf(view.badge, failure.file))
+    });
+    return h(Box, {
+      key: `tb-press-${id}`,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      flexWrap: "wrap"
+    }, head), link, body);
+  }
   if (failure.file === null)
     return h(Box, {
       key: `tb-press-${id}`,
@@ -12711,10 +13664,16 @@ function failureRow(ui, view, failure) {
 function groupTree(ui, view, group) {
   const { Box } = ui;
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
+  const pic = picture(ui, head, `tb-head-${group.file ?? "-"}`);
+  const path = group.file === null ? "" : absoluteOf(view.badge, group.file);
+  const peek = view.files?.peeks[path];
+  const foot = path === "" ? undefined : footOf(path, { isInside: isInside(view, path), ...view.files?.editor ? { editor: view.files.editor } : {} });
+  const card = { ...peek ? { peek } : {}, isCardless: view.files?.isCardless !== false, ...group.isAbove ? { isAbove: true } : {}, ...foot ? { foot } : {} };
+  const shown = withPreview(ui, { key: `tb-peek-${group.file ?? "-"}`, now: view.now, ...card, children: pic });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
-  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+  }, shown, group.failures.map((failure) => h(Box, {
     key: `tb-row-${failureId(failure)}`,
     flexDirection: "column",
     paddingLeft: ROW_INDENT,
@@ -12743,7 +13702,7 @@ function failuresTree(ui, view) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
+  }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group, i, all) => groupTree(ui, view, { ...group, isAbove: isCardAbove(i, all.length) })), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
   if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
@@ -12765,7 +13724,8 @@ function paneTree$1(ui, view) {
   const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
+    rowGap: 1,
+    paddingBottom: view.files ? CARD_ROOM : 0
   }, picture(ui, verdictSvg(frame, verdictOf$1(state)), "tb-verdict"), localPart(ui, view, state), failuresTree(ui, view), rerunRow(ui, view), ciPart(ui, view));
 }
 
@@ -12776,7 +13736,8 @@ const CI = { plugin: "test-badge", key: "ci" };
 const COMMANDS = { plugin: "test-badge", key: "commands" };
 async function testsPage($, ui, site, act) {
   setLang$1(lang$2());
-  const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()]);
+  setLang$6(lang$2());
+  const [badgeSet, filter, theme, ci, commands, now, refs] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now(), readFileRefs($)]);
   const badge = badgeSet.value ?? EMPTY;
   const view = {
     badge,
@@ -12791,6 +13752,8 @@ async function testsPage($, ui, site, act) {
     ci: ci.value ?? null,
     commands: commands.value ?? null
   };
+  if (site.surface !== "terminal")
+    view.files = pageFileRefs($, refs, failingPaths(badge));
   return paneTree$1(ui, view);
 }
 
@@ -13318,16 +14281,16 @@ const NEUTRALS = {
   mid: ink(0.72, 0.68),
   lo: ink(0.52, 0.52)
 };
-const HEX_RADIX$1 = 16;
-const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
 const TINT = { dark: 0.16, light: 0.1 };
 const ROLE_LINE = { dark: 0.36, light: 0.32 };
 const role = ([dark, light]) => ({
   fg: { dark, light },
-  tint: { dark: alphaOf$1(dark, TINT.dark), light: alphaOf$1(light, TINT.light) },
-  line: { dark: alphaOf$1(dark, ROLE_LINE.dark), light: alphaOf$1(light, ROLE_LINE.light) }
+  tint: { dark: alphaOf(dark, TINT.dark), light: alphaOf(light, TINT.light) },
+  line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) }
 });
-const ROLES$1 = {
+const ROLES = {
   read: role(["#7FB6E8", "#2464A0"]),
   edit: role(["#E58A5F", "#A94A26"]),
   run: role(["#B19CF3", "#6243C4"]),
@@ -13349,7 +14312,7 @@ const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui
 const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`;
 function rules(scheme) {
   const neutral = Object.entries(NEUTRALS).map(([name, pair]) => `.f-${name}{fill:${pair[scheme]}}.s-${name}{stroke:${pair[scheme]}}`);
-  const roles = Object.entries(ROLES$1).map(([name, colors]) => [
+  const roles = Object.entries(ROLES).map(([name, colors]) => [
     `.f-${name}{fill:${colors.fg[scheme]}}.s-${name}{stroke:${colors.fg[scheme]}}`,
     `.f-${name}-t{fill:${colors.tint[scheme]}}.s-${name}-l{stroke:${colors.line[scheme]}}`
   ].join(""));
@@ -14769,7 +15732,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 
-const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
+const settled = (spec) => spec.cue === undefined ? svgDoc$4(spec) : svgDoc$4({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
 const HEAD = 44;
 const GROUP = 28;
 const TEXT_X = 16;
@@ -15195,73 +16158,6 @@ function peekCard(ui, peek, at) {
     color: "diffRemoved"
   }, ` −${peek.file.removed}`)), peek.parts.map((part, i) => partOf(ui, part, { key: `${at.id}-p${i}`, isPlain: at.actions === undefined })), at.actions === undefined ? null : controls(ui, { id: at.id, actions: at.actions, words }));
 }
-
-const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
-const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
-const HEX_RADIX = 16;
-function alphaOf(hex, alpha) {
-  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
-  return `rgba(${channels.join(",")},${alpha})`;
-}
-const ROLE_FG = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
-  run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
-};
-function paletteOf(isLight) {
-  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
-  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
-  const roles = Object.fromEntries(ROLES.map((name) => {
-    const fg = ROLE_FG[name][isLight ? 1 : 0];
-    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
-  }));
-  return {
-    sheet: ink(a.sheet),
-    card: ink(a.card),
-    inset: ink(a.inset),
-    line: ink(a.line),
-    lineStrong: ink(a.lineStrong),
-    track: ink(a.track),
-    hi: ink(a.hi),
-    mid: ink(a.mid),
-    lo: ink(a.lo),
-    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
-    roles
-  };
-}
-const DARK$1 = paletteOf(false);
-const LIGHT$2 = paletteOf(true);
-const palette = (isLight) => DARK$1;
-const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
-  misc: { dark: { fg: DARK$1.mid, tint: DARK$1.track }, light: { fg: LIGHT$2.mid, tint: LIGHT$2.track } }
-};
-const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
-function paintVars(isLight) {
-  const p = palette();
-  const vars = {};
-  const { roles, ...neutrals } = p;
-  for (const [name, hex] of Object.entries(neutrals))
-    vars[kebab(name)] = hex;
-  for (const name of ROLES) {
-    vars[name] = roles[name].fg;
-    vars[`${name}-tint`] = roles[name].tint;
-    vars[`${name}-line`] = roles[name].line;
-  }
-  for (const kind of ["doc", "misc"]) {
-    const own = OWN_BADGES[kind]["dark"];
-    vars[`file-${kind}`] = own.fg;
-    vars[`file-${kind}-tint`] = own.tint;
-  }
-  return vars;
-}
-Object.keys(paintVars());
 
 const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -16248,7 +17144,7 @@ function cardSvg(id, lines, target, box) {
   const h = laid.length * LINE + PAD$1.y * 2 - 2;
   const at = placed(target, { w, h }, box);
   const text = laid.map((l, i) => `<text x="${PAD$1.x}" y="${PAD$1.y + 11.5 + i * LINE}">${tspan(l)}</text>`).join("");
-  return `<g class="cd cd-${id}" transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)})"><rect class="cbg" width="${w}" height="${h}" rx="${RADIUS$2}" filter="url(#csh)"/><g font-family="${FONT$3}" font-size="${SIZE}">${text}</g></g>`;
+  return `<g class="cd cd-${id}" transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)})"><rect class="cbg" width="${w}" height="${h}" rx="${RADIUS$2}" filter="url(#csh)"/><g font-family="${FONT$2}" font-size="${SIZE}">${text}</g></g>`;
 }
 const hoverPair = (target, card) => `<rect class="hk" x="${(target.x - target.halfW).toFixed(1)}" y="${(target.y - target.halfH).toFixed(1)}" width="${(target.halfW * 2).toFixed(1)}" height="${(target.halfH * 2).toFixed(1)}" rx="6"/>${card}`;
 const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>';
@@ -16590,7 +17486,7 @@ function rowsOf(shown) {
 }
 const tagMark = (tag) => {
   const top = -CRAB.feet - TAG.over - TAG.h;
-  return `<g transform="translate(${CRAB.w / 2},${top})"><rect x="${-TAG.w / 2}" width="${TAG.w}" height="${TAG.h}" rx="3" fill="${TAGS[(tag - 1) % TAGS.length]}"/><text y="${TAG.h - 2.2}" text-anchor="middle" font-family="${FONT$3}" font-size="${TAG.size}" font-weight="700" fill="${TAG.ink}">${tag}</text></g>`;
+  return `<g transform="translate(${CRAB.w / 2},${top})"><rect x="${-TAG.w / 2}" width="${TAG.w}" height="${TAG.h}" rx="3" fill="${TAGS[(tag - 1) % TAGS.length]}"/><text y="${TAG.h - 2.2}" text-anchor="middle" font-family="${FONT$2}" font-size="${TAG.size}" font-weight="700" fill="${TAG.ink}">${tag}</text></g>`;
 };
 function cardLines(chat) {
   const words = hubWords().village;
@@ -16617,7 +17513,7 @@ function crabAt(chat, opts) {
   const card = cardSvg(key, cardLines(chat), target, { width: opts.width, height: BANNER_H });
   return { body: `<g transform="translate(${(x - CRAB.w / 2).toFixed(1)},${foot.toFixed(1)})"><g class="lift lift-${key}">${body}</g></g>`, hover: hoverPair(target, card) };
 }
-const moreText = (more, width) => more <= 0 ? "" : `<text class="m" x="${width - PAD}" y="${MORE.top}" text-anchor="end" font-family="${FONT$3}" font-size="${MORE.size}" font-weight="600">+${more}</text>`;
+const moreText = (more, width) => more <= 0 ? "" : `<text class="m" x="${width - PAD}" y="${MORE.top}" text-anchor="end" font-family="${FONT$2}" font-size="${MORE.size}" font-weight="600">+${more}</text>`;
 function altOf(chats, more) {
   const words = hubWords().village;
   const said = chats.map((chat) => `${nameOf(chat)}: ${words.states[chat.state]}`).join(", ");

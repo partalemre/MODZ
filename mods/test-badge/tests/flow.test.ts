@@ -17,8 +17,9 @@ const shown = async (ui: any, surface: string): Promise<string> =>
   [...(surface === 'desktop' ? alts(await ui.drawn()) : []), ...(await ui.findAll({ type: 'Text' })).map((t: any) => t.text)].join('\n')
 
 // The failure rows' open buttons, in the order they are drawn.
+// A failure's "open" is a Button, or on the desktop for a file inside the session a link the app opens in Claude.
 const openKeys = async (pane: any): Promise<string[]> =>
-  (await pane.findAll({ type: 'Button' })).map((b: any) => String(b.props.key ?? b.key ?? '')).filter((key: string) => key.startsWith('tb-open-'))
+  [...(await pane.findAll({ type: 'Button' })), ...(await pane.findAll({ type: 'Markdown' }))].map((b: any) => String(b.props.key ?? b.key ?? '')).filter((key: string) => key.startsWith('tb-open-'))
 
 test('a turn that edited source runs tests then lint, niced, 5s after it ends', async ($: any, on: any) => {
   const world = newWorld()
@@ -104,10 +105,42 @@ for (const surface of SURFACES) {
     expect(await band.find({ key: 'tb-details' })).toBeUndefined()
   })
 
+  test(`${surface}: a failing file's head floats its first lines on hover on the desktop, not on the terminal`, async ($: any, on: any) => {
+    const world = newWorld()
+    world.existing.push('/w/src/api/user.ts')
+    world.texts['/w/src/api/user.ts'] = 'export function user() {}\n'
+    const clock = await setup($, on, world)
+    await editAndRun($, clock)
+    const pane = await $.ui.mount(paneOf(surface))
+    await clock.advance(1_000)
+    const drawn = JSON.stringify(await pane.drawn())
+    if (surface === 'terminal') {
+      expect(drawn).not.toContain('export function user')
+      return
+    }
+    expect(drawn).toContain('export function user() {}')
+    expect(drawn).toContain('"position":"absolute"')
+  })
+
+  test(`${surface}: on a Mac a failure row opens at its line through the editor's own tool, never Xcode`, async ($: any, on: any) => {
+    const world = newWorld()
+    world.uname = 'Darwin'
+    world.existing.push('/w/src/api/user.ts', '/Applications/Antigravity.app', '/Applications/Xcode.app')
+    await editAndRun($, await setup($, on, world))
+    const pane = await $.ui.mount(paneOf(surface))
+    // On the desktop a file inside the session is a link the app opens in Claude: no line jump of the mod's.
+    if (surface === 'desktop') return expect((await pane.findAll({ type: 'Button' })).some((b: any) => String(b.props.key).startsWith('tb-open-'))).toBe(false)
+
+    await pane.press({ key: (await openKeys(pane))[1] })
+    expect(world.runs.at(-1)).toEqual(['code', '-g', '/w/src/api/user.ts:3'])
+  })
+
   test(`${surface}: a failure row opens the file at its line; with no opener it copies file:line`, async ($: any, on: any) => {
     const world = newWorld()
     await editAndRun($, await setup($, on, world))
     const pane = await $.ui.mount(paneOf(surface))
+    // On the desktop a file inside the session is a link the app opens in Claude: nothing of the mod's to press.
+    if (surface === 'desktop') return expect((await pane.findAll({ type: 'Button' })).some((b: any) => String(b.props.key).startsWith('tb-open-'))).toBe(false)
 
     const keys = await openKeys(pane)
     await pane.press({ key: keys[1] })
@@ -243,4 +276,15 @@ test('the 15 s refresh tells the status line only when its words change', async 
   await clock.advance(30_000)
 
   expect(world.statuses.slice(sent)).toEqual(['testler 41/42 · yazım kuralları: 2 hata · 1 dk önce'])
+})
+
+test('desktop: a failing file inside the session is a link the app opens in Claude; the mod takes no press', async ($: any, on: any) => {
+  const world = newWorld()
+  world.surface = 'desktop'
+  await editAndRun($, await setup($, on, world))
+  const pane = await $.ui.mount(paneOf('desktop'))
+  const links = (await pane.findAll({ type: 'Markdown' })).filter((m: any) => String(m.props.key).startsWith('tb-open-')) as any[]
+  expect(links.length).toBeGreaterThan(0)
+  expect(links[0].props.text).toMatch(/\]\(<file:\/\/\/w\//)
+  expect(links.every(link => link.props.pressableLinks === undefined)).toBe(true)
 })

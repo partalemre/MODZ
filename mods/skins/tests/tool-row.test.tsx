@@ -62,7 +62,8 @@ const wordsOf = (node: unknown): string[] => {
 
   return (el?.children ?? []).flatMap(wordsOf)
 }
-const linksOf = (node: unknown): string[] => JSON.stringify(node).match(/file:\/\/[^>)]+/g) ?? []
+// The links as the markdown writes them (`](<file://…>)`), not the list of which a press belongs to.
+const linksOf = (node: unknown): string[] => [...JSON.stringify(node).matchAll(/\]\(<(file:\/\/[^>)]+)>\)/g)].map(m => m[1] ?? '')
 const count = (texts: string[], words: string): number => texts.filter(text => text.includes(words)).length
 
 async function drawnRow($: any, props: ReturnType<typeof call>, surface: 'terminal' | 'desktop' = 'desktop', beneath = modzRow(props.tool_use_id)) {
@@ -160,5 +161,34 @@ test('a skinned edit row carries modz’s hover card and its coloured icon, the 
   const shown = hide(drawn)
   expect(count(wordsOf(shown), 'index.js dosyasını değiştirdi')).toBe(1)
   expect(linksOf(shown)).toEqual(['file:///work/src/index.js'])
+  // Inside the session (/work): the app opens it in Claude's own file pane, so the mod takes no press.
+  expect(JSON.stringify(shown)).not.toContain('pressableLinks')
   expect(JSON.stringify(shown)).toContain('--c:#E58A5F')
+})
+
+// A file outside the session: the app would show an empty tab, so the mod takes the press and the editor rule opens it.
+test('a tool row\'s link to a file outside the session is the mod\'s press and reaches the editor rule', { plugins: [MODZ_BENEATH] }, async ($, on) => {
+  stubEngine(on)
+  const runs: string[] = []
+  const there = ['/elsewhere/notes.js', '/Applications/Cursor.app']
+  on('fs.stat', (_$: any, e: any) => {
+    if (!there.includes(e.path)) throw new Error(`ENOENT ${e.path}`)
+    return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 1, isLink: false } }
+  })
+  on('process.run', ((_$: any, e: any) => {
+    runs.push(e.argv.join(' '))
+    if (e.argv[0] === 'uname') return { value: { exitCode: 0, stdout: 'Darwin\n', stderr: '' } }
+    if (e.argv[0] === 'open' || e.argv[0] === '/usr/libexec/PlistBuddy') return { value: { exitCode: 0, stdout: e.argv[2] === 'Print :CFBundleIdentifier' ? 'com.todesktop.cursor\n' : '', stderr: '' } }
+    // Nothing else runs here (the theme's appearance probe among them), as in the other tests.
+    throw new Error(`no ${e.argv[0]} here`)
+  }) as any)
+  await start($)
+  const beneath = JSON.parse(JSON.stringify(modzRow('peek')).replaceAll('/work/src/index.js', '/elsewhere/notes.js').replaceAll('[index.js]', '[notes.js]'))
+  const props = { ...call('Edit', { file_path: '/elsewhere/notes.js', old_string: 'a', new_string: 'b' }), tool_use_id: 'peek', modzDrawn: beneath }
+  const ui = await $.ui.mount(toolUse(props as any, 'desktop'))
+  const link = (await ui.findAll({ type: 'Markdown' })).find((m: any) => m.props.pressableLinks !== undefined) as any
+  expect(link?.props.pressableLinks).toEqual(['file:///elsewhere/notes.js'])
+  await ui.press({ key: link.props.key, link: { href: 'file:///elsewhere/notes.js' } } as any)
+  expect(runs).toContain('open -a Cursor -- /elsewhere/notes.js')
+  await ui.unmount()
 })

@@ -37,6 +37,8 @@ export type PendingUndo = {
   commits: number
   // The staging area differs from the checkpoint's, and the undo brings it back too.
   isIndexMoved: boolean
+  // The repository's folder the files' paths are under, so a file can be opened.
+  root?: string
 }
 
 export type CheckpointStatus = {
@@ -61,7 +63,7 @@ export type HubCard = { pane: string; detail: string; tone: HubTone; at: number 
 
 declare module 'claude-code' {
   interface PluginState {
-    checkpoint: { view: CheckpointView; isEnabled: boolean; meta: Record<string, CheckpointMeta>; theme: CheckpointTheme; hub: HubCard; home: { at: number; pane?: string }; shown: { pane: string; at: number } }
+    checkpoint: { view: CheckpointView; isEnabled: boolean; meta: Record<string, CheckpointMeta>; theme: CheckpointTheme; hub: HubCard; home: { at: number; pane?: string }; shown: { pane: string; at: number }; peeks: Record<string, import('../hooks/kit/file-peek').Peek> }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
   }

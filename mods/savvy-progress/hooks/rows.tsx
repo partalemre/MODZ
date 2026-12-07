@@ -22,6 +22,7 @@ import { toggleTree } from './toggle'
 import { crewStateOf, isOpen, isWorking, kindOf } from './crew-state'
 import { waitWord } from './now'
 import { factsRow } from './sections'
+import type { Peek } from './kit/file-peek'
 
 // One agent as a row, the same words on both surfaces: who it is (its crab on the desktop, a glyph on the terminal)
 // and its state, the task in the person's words, one sentence of what it does now or what it found, and its time
@@ -51,7 +52,13 @@ export type RowContext = {
   onSend: (id: string, text: string) => void
   onStop: (id: string) => void
   onLog: (id: string) => void
+  /** How a touched file opens and what its hover card holds (kit/file-ref.tsx); absent, the files are links. */
+  files?: FileRefs
 }
+
+// The files part of a page: their read hover cards, the clock their age is told by, and the press that opens one.
+// `cwd`: the session's folder, which decides whether a name is left to the app or opened by the mod (kit/file-side.ts).
+export type FileRefs = { peeks: Record<string, Peek>; isCardless: boolean; now: number; cwd: string; editor?: string; open: (path: string) => void }
 
 // A card's frame (the new-task form's): two cells of padding and a border on each side (DESIGN.md §4).
 export const FRAME_PX = 34
@@ -214,7 +221,7 @@ function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={0}>
         {nameLine(ui, a, ctx, stuck)}
         <Text>{a.description || a.type}</Text>
-        {outsideTree(ui, a, `outside-${a.id}`, true)}
+        {outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...(ctx.files ? { links: ctx.files } : {}) })}
         {sayTree(ui, a, ctx)}
         {factsTree(ui, a, ctx)}
         {ctx.selected === a.id && detailTree(ui, a, ctx)}

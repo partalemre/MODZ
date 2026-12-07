@@ -87,6 +87,8 @@ export type HubCard = { pane: string; detail: string; tone: HubTone; at: number;
 declare module 'claude-code' {
   interface PluginState {
     'replay-theater': {
+      // The replayed edit's file's hover card (hooks/file-refs.ts), by path.
+      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
       // Edits of the turn under way; they become the replay when it ends.
       pending: ReplayStep[]
       replay: Replay | null

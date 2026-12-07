@@ -79,3 +79,7 @@ export async function scrollBy(h: Host, by: number): Promise<void> {
   const to = Math.max(0, Math.min(mem.view.max, (t.scroll ?? mem.view.from) + Math.sign(by) * Math.max(MIN_SCROLL, Math.abs(by))))
   if (to !== t.scroll) await patch(h, () => ({ scroll: to }))
 }
+
+/** Whether a scroll is the panel's own: the drawn page is taller than the panel shows at once. */
+export const isPageTaller = (e: { contentRows?: number; bodyRows?: number }): boolean =>
+  typeof e.contentRows === 'number' && typeof e.bodyRows === 'number' && e.contentRows > e.bodyRows

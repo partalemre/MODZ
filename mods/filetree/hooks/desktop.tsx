@@ -1,39 +1,34 @@
 import type { ElementTable } from 'claude-code'
 
 import type { FileTree } from '../types'
-import { type CostRow, type Drawn, type GitRow, heroCard, type LegendItem, sectionLine, touchedCard } from './cards'
-import { activityChip, footer } from './chrome'
+import { activityChip } from './chrome'
 import { costText, turnCost } from './costtext'
+import { changedItems, foundItems, touchedItems } from './desk-items'
+import { fileList, type RefCtx } from './desk-lists'
+import { deskWords } from './desk-words'
+import type { Peek } from './kit/file-peek'
+import { CARD_ROOM } from './kit/file-ref'
 import { paneMotion } from './kit/moving'
-import { heroOf, touchedRows } from './now'
-import type { RowsProps } from './rows'
-import { desktopRow, PX_PER_COL } from './rowspec'
+import { heroOf, heroText } from './now'
+import { desktopRow, dotOf } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
-import { mix, paletteOf, ROLE_INK, roleOfTone, shimmerTones } from './theme'
-import { drawActions, drawFind, drawMore, type FilesActs } from './toolbar'
+import { mem } from './session'
+import { mix, paletteOf, ROLE_INK, roleOfTone } from './theme'
+import { drawFind, drawMore, type FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
+import { treeRow } from './desk-tree'
 
 type Ui = ElementTable<'desktop'>
 
-const ROW_PX = 18
-const MIN_SVG_W = 240
-const MAX_SVG_W = 900
-// Rows the desktop toolbar takes: its one line, and with "More" open the extra buttons and hint.
-const TOOLBAR_ROWS = 3
-const TOOLBAR_OPEN_ROWS = 9
-const FOOTER_ROWS = 2
-const MIN_BODY = 5
-// What the tree header's three actions take, in either language, so the folder's name fits beside them; short of room they wrap under it.
-const ACTIONS_PX = 260
-const MIN_NAME_W = 90
+// The desktop page is as tall as its content and the panel scrolls it as a whole; past this many tree rows the rest
+// is reached through "Find a file", so a huge folder does not make one endless drawing.
+// The page stays well inside one drawing's 100000 characters with this many rows and their cards (desk.test.tsx
+// measures it).
+export const TREE_MAX_ROWS = 250
 
-function gitRowOf(t: FileTree): GitRow | null {
-  if (!t.top || !t.branch) return null
-  const [add, del] = t.diff[t.root] ?? [0, 0]
-  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0)
-  return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del }
-}
+// What the page draws besides the scene: the hover cards' previews and the person's switch for them.
+export type DeskFrame = { s: Scene; room: Room; home: JSX.Element | null; peeks?: Record<string, Peek>; isCardless?: boolean; editor?: string }
 
 // Saved versions not yet sent to the shared copy, or there and not yet brought in: a sentence, not "↑1".
 function syncNote(ui: Ui, t: FileTree) {
@@ -41,32 +36,7 @@ function syncNote(ui: Ui, t: FileTree) {
   if (!b || (b.ahead === 0 && b.behind === 0)) return null
   const said = words()
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : '', b.behind > 0 ? said.notHere(b.behind) : '']
-  return <ui.Text key="ft-sync" wrap="wrap">{parts.filter(Boolean).join(' · ')}</ui.Text>
-}
-
-// The note's rows and the gap above it, kept off the tree's room; a narrow pane may wrap it to a second line.
-const syncRows = (t: FileTree): number => (t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0)
-
-// Shown once the session has read: this turn's count, and the session's when earlier turns read too.
-function costRowOf(s: Scene): CostRow | null {
-  const total = s.readTotal
-  if (!total || total.reads === 0) return null
-  const turn = turnCost(s.turn)
-  return { turn: turn ? costText(turn) : null, session: total.reads > (turn?.reads ?? 0) ? costText(total) : null }
-}
-
-// Only the colors the view shows right now get a legend entry.
-function legendOf(s: Scene, git: GitRow | null): LegendItem[] {
-  const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : []
-  // Once the turn ends and its lights fade, no row carries the read or edit colour: the legend stops naming them.
-  // While it runs the entry stays, so the card does not grow and shrink with every read's 2.7 s light.
-  const has = (role: 'read' | 'edit') => tones.includes(role) || (s.turn.isRunning && s.turn.touches.some(x => x.role === role))
-  const { legend } = words()
-  return [
-    ...(has('read') ? [{ role: 'read' as const, label: legend.read }] : []),
-    ...(has('edit') ? [{ role: 'edit' as const, label: legend.edit }] : []),
-    ...(git?.changed ? [{ role: 'warn' as const, label: legend.warn }] : []),
-  ]
+  return <ui.Text key="ft-sync" dimColor wrap="wrap">{parts.filter(Boolean).join(' · ')}</ui.Text>
 }
 
 // A saved version the card on top already names by its code (once the turn is over) is not said again in the
@@ -84,61 +54,126 @@ export function opening<T>(open: () => T): T {
   return open()
 }
 
-// The drawings above the tree, drawn at the pane's width. Each one's `shows` leaves out what reads put into
-// context: that count climbs with every read, so it redraws the card without the sweep a real change gets.
-function cardsOf(s: Scene, w: number) {
-  const { t, look } = s
-  const input = heroInput(s)
-  const git = gitRowOf(t)
-  const cost = costRowOf(s)
-  const hero = heroOf(input)
-  const legend = legendOf(s, git)
-  const touchedList = touchedRows(input)
-  const section = sectionLine({ label: words().allFiles, name: (t.top ? t.top : t.root).split('/').pop() ?? '' }, { look, w: w - ACTIONS_PX >= MIN_NAME_W ? w - ACTIONS_PX : w })
-  return {
-    hero: { drawn: heroCard(hero, { git, cost, legend }, { look, w }), shows: { hero, git, legend, isCounted: Boolean(cost?.turn), isSummed: Boolean(cost?.session), look, w } },
-    touched: touchedList.length ? { drawn: touchedCard(touchedList, look, w), shows: { rows: touchedList.map(({ cost: c, ...row }) => ({ ...row, isCounted: c !== undefined })), look, w } } : null,
-    section: { drawn: section },
-  }
+// Only once something was read: this turn's figure explained, the session's beside it when earlier turns read too.
+function readsLine(ui: Ui, s: Scene) {
+  const turn = turnCost(s.turn)
+  const total = s.readTotal
+  if (!turn) return null
+  const w = deskWords()
+  const session = total && total.reads > turn.reads ? ` · ${w.readsSession(costText(total))}` : ''
+  return <ui.Text key="ft-reads" dimColor wrap="wrap">{`${w.readsThisTurn(costText(turn))}${session}`}</ui.Text>
 }
 
-export function drawDesktop(ui: Ui, frame: { s: Scene; room: Room; home: JSX.Element | null }, act: FilesActs) {
-  const { Box, Client, Svg } = ui
-  const { s, room, home } = frame
-  const { t, look } = s
-  const pal = paletteOf(look.isLight)
-  const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL)))
-  const lines = (px: number) => Math.ceil(px / ROW_PX) + 1
-  const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS
-  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS
-  const ctx = rowCtx(s, room.width - 1, true)
-  const win = treeWindow(s, Math.max(MIN_BODY, room.bodyRows - fixed), { toSpec: r => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
-  const bar = win.bar ? { ...win.bar, isOverlay: true } : null
-  if (t.showSize) act.sizes(unsized(t, win.rows))
+// Two plain lines: what Claude is doing with files, and the line of work with what is not saved yet.
+function statusLines(ui: Ui, s: Scene) {
+  const { Box, Text } = ui
+  const { t } = s
+  const w = deskWords()
+  const hero = heroOf(heroInput(s))
+  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0)
+  const branch = t.top && t.branch ? `${w.onBranch(t.branch.head)} · ${changed > 0 ? w.unsaved(changed) : w.allSaved}` : w.noRepo
   const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: tone => ROLE_INK[roleOfTone(tone)] }) : null
-  // The full body width, so the cards end where the tree's right column does. A frame needs its box, so the
-  // drawing's size goes with it; a narrower slot than the columns promise caps the frame's width, and the
-  // drawing's viewBox scales it down inside instead of cutting it.
-  const svg = (key: string, card: { drawn: Drawn; shows?: unknown }) => <Svg key={key} {...motion.pic(key, card.drawn, { shows: card.shows })} />
-  const find = { onInput: act.find, onSubmit: act.jump }
-  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: s.feel.pointer, ...(bar ? { bar } : {}) } satisfies RowsProps
-  const tools = { t, act: act.tool, search: find }
   return (
-    <Box flexDirection="column" gap={1} minHeight={Math.max(1, room.bodyRows)}>
-      {home}
-      {svg('ft-hero', hero)}{syncNote(ui, t)}
-      {drawFind(ui, tools)}
-      {touched ? svg('ft-touched', touched) : null}
-      <Box flexDirection="column">
-        <Box flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between">
-          {svg('ft-section', section)}
-          {drawActions(ui, tools)}
-        </Box>
-        {drawMore(ui, tools)}
-        <Client key="rows" module="./rows.tsx" props={rows} />
+    <Box key="ft-status" flexDirection="column">
+      <Text bold wrap="wrap">{heroText(hero)}</Text>
+      <Text dimColor wrap="wrap">{branch}</Text>
+      {syncNote(ui, t)}
+      {readsLine(ui, s)}
+      {chip}
+    </Box>
+  )
+}
+
+// The tree's heading and its controls: close every folder, show or hide the hidden ones (what is shown said under
+// them), and the other options (sizes, the parent folder, back to the project) with the tree's keys.
+function treeHead(ui: Ui, s: Scene, act: FilesActs) {
+  const { Box, Button, Text } = ui
+  const w = deskWords()
+  const labels = words().tools
+  return (
+    <Box key="ft-tree-head" flexDirection="column">
+      <Text bold wrap="wrap">{w.treeTitle}</Text>
+      <Box flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
+        <Button key="collapse" plain dimColor label={labels.collapse} onPress={act.tool.collapse} />
+        <Button key="refresh" plain dimColor label={labels.refresh} onPress={act.tool.refresh} />
+        <Button key="hidden" plain dimColor={!s.t.showHidden} label={labels.hidden} onPress={act.tool.hidden} />
+        <Button key="more" plain dimColor={!s.t.showTools} label={labels.more} onPress={act.tool.more} />
       </Box>
-      <Box flexGrow={1} />
-      {footer(ui, s, chip) ?? <Box height={1} />}
+      <Text dimColor wrap="wrap">{s.t.showHidden ? w.hiddenShown : w.hiddenHidden}</Text>
+      {drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } })}
+    </Box>
+  )
+}
+
+// The tree drawn by the hook, one keyed row a node (desk-tree.tsx): a file's name a link, a folder's a fold.
+function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: RefCtx }) {
+  const { act } = at
+  const { Text } = ui
+  const pal = paletteOf(s.look.isLight)
+  const rows = rowCtx(s, at.width, true)
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: r => desktopRow(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
+  if (s.t.showSize) act.sizes(unsized(s.t, win.rows))
+  const nodes = new Map(win.rows.map(r => [r.node.id, r.node]))
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor }
+  const rest = mem.view.max
+  // While a search runs, the rows left out are its own matches: no telling him to search.
+  const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest)
+  return [
+    <ui.Box key="ft-rows" flexDirection="column">
+      {win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))}
+    </ui.Box>,
+    rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
+  ]
+}
+
+// What "Find a file" matched: every match counted, the first ones listed; matches in hidden files said with the switch.
+function foundList(ui: Ui, at: { s: Scene; act: FilesActs; ctx: RefCtx }) {
+  const { Box, Button, Text } = ui
+  const { t } = at.s
+  const w = deskWords()
+  const found = foundItems(t)
+  const hidden = t.showHidden ? 0 : (t.found?.hidden ?? 0)
+  // A count below what the tree itself matched (a folder git does not list) never reads "0 files" over a list.
+  const total = Math.max(t.found?.total ?? 0, found.length + hidden)
+  const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null)
+  return (
+    <Box key="ft-found" flexDirection="column">
+      {fileList(ui, { key: 'found', title, items: found, ...(hidden > 0 ? {} : { empty: w.foundNone }), ctx: at.ctx })}
+      {hidden > 0 && (
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+          <Text dimColor wrap="wrap">{w.hiddenFound(grouped(hidden))}</Text>
+          <Button key="find-hidden" plain label={words().tools.hidden} onPress={at.act.tool.hidden} />
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+const grouped = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands)
+
+export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
+  const { Box } = ui
+  const { s, room, home } = frame
+  const { t } = s
+  const w = deskWords()
+  const ground = paletteOf(s.look.isLight).sheet
+  // The row context the lists' dots are read from, made once for the page.
+  const rows = rowCtx(s, 1, true)
+  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: id => dotOf(rows, id), open: act.open, ground, ...(frame.editor ? { editor: frame.editor } : {}) }
+  const find = { onInput: act.find, onSubmit: act.jump }
+  // Fixed room at the foot for the tallest card, so a card under the last name is never cut off and nothing moves.
+  return (
+    <Box flexDirection="column" gap={1} paddingBottom={CARD_ROOM}>
+      {home}
+      {statusLines(ui, s)}
+      {fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx })}
+      {fileList(ui, { key: 'changed', title: w.changedTitle, items: changedItems(t), ctx })}
+      {drawFind(ui, { t, act: act.tool, search: find })}
+      {t.query.trim() ? foundList(ui, { s, act, ctx }) : null}
+      <Box key="ft-tree" flexDirection="column">
+        {treeHead(ui, s, act)}
+        {treeRows(ui, s, { act, width: room.width, ctx })}
+      </Box>
     </Box>
   )
 }

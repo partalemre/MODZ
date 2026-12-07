@@ -6,12 +6,13 @@ import type { Host } from './host'
 import { HUB_PANE } from './hub'
 import { onRows, type RowsMessage, scrollBy } from './keys'
 import { refreshLook } from './look'
-import { saveFeel, sync } from './pane'
+import { foldAt, saveFeel, sync } from './pane'
+import { openFile } from './platform'
 import { jump, search } from './search'
 import { mem } from './session'
 import { wantSizes } from './sizes'
 import type { ToolKey } from './toolbar'
-import { unsized, visibleRows } from './tree'
+import { inside, unsized, visibleRows } from './tree'
 
 type Act = { action: string; arg: string }
 type Sent = { data?: unknown; by?: unknown; view?: unknown; surface?: unknown }
@@ -42,6 +43,12 @@ function takeView(view: unknown): void {
   if (typeof from === 'number' && typeof max === 'number' && from >= 0 && max >= 0) mem.view = { from, max }
 }
 
+// Only a file the page shows opens: one in the project, or one Claude touched this turn.
+async function openShown(h: Host, path: string): Promise<void> {
+  const [t, turn] = await Promise.all([h.tree(), h.turn()])
+  if (inside(t.root, path) || turn.touches.some(x => x.id === path)) await openFile(h, path)
+}
+
 async function runAct(h: Host, act: Act): Promise<void> {
   const { action, arg } = act
   const tools = toolWork(h, await h.tree())
@@ -51,6 +58,8 @@ async function runAct(h: Host, act: Act): Promise<void> {
     return
   }
   if (action === 'jump') return jump(h, arg)
+  if (action === 'open') return openShown(h, arg)
+  if (action === 'fold') return foldAt(h, arg)
   if (action === 'focus') {
     await sync(h)
     if (await h.look()) await refreshLook(h)

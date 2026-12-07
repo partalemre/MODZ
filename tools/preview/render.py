@@ -144,10 +144,10 @@ def button(props, theme, inner=""):
 def md_inline(text):
     """Bold, inline code and links of one markdown line, as the desktop's reply renderer shows them."""
     out = html.escape(text)
-    out = re.sub(r"\[([^\]]*)\]\(&lt;?([^)]*?)&gt;?\)", r"<a style='color:#8ab4f8'>\1</a>", out)
+    out = re.sub(r"\[((?:\\.|[^\]\\])*)\]\((?:&lt;)?([^)]*?)(?:&gt;)?\)", r"<a style='color:#8ab4f8'>\1</a>", out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"`([^`]+)`", r"<code style='font:12.5px ui-monospace,Menlo;opacity:.85'>\1</code>", out)
-    return out.replace("\\_", "_")
+    return re.sub(r"\\([\\\[\]<>`*_:.])", r"\1", out)
 
 
 def markdown(source, theme):

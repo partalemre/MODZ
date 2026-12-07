@@ -21,7 +21,7 @@
     "openCommand": {
       "type": "string",
       "title": "Open command",
-      "description": "How a failing test opens its file in your editor, e.g. \"cursor -g {file}:{line}\"; leave empty to use VS Code, or else the computer's default app",
+      "description": "How a failing test opens its file in your editor, e.g. \"cursor -g {file}:{line}\"; leave empty to open it on a Mac in the editor MODZ_OPEN_WITH names (Antigravity by default, never Xcode), elsewhere VS Code at the line, or else the computer's default app",
       "default": ""
     }
   }

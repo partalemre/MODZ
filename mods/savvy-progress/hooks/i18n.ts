@@ -1,6 +1,7 @@
 // English by default. The plugin's `language` option wins, then MODZ_LANG (the MODZ-wide switch), then
 // Claude Code's `language` setting, then the locale; register.tsx walks that order at session.start.
 import type { Trade } from '../types'
+import { setLang as setCardLang } from './kit/lang'
 import { setLang as setKitLang } from './lang'
 import { en } from './lang-en'
 import { ru } from './lang-ru'
@@ -28,6 +29,8 @@ export const jobWord = (a: { trade?: Trade }): string => (a.trade === 'cook' ? '
 export const setLang = (next: Lang): void => {
   lang = next
   setKitLang(next)
+  // The hover cards' words (kit/file-peek.ts) read the kit folder's own copy.
+  setCardLang(next)
 }
 
 /** The language the plain-words layer speaks: Turkish, or English for every other. */

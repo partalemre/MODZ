@@ -111,6 +111,9 @@ const TR = {
   paneTitle: 'Testler',
   openCopied: (place: string) => `Açılamadı, kopyalandı: ${place}`,
   openFailed: (place: string) => `Açılamadı: ${place}`,
+  fileGone: (path: string) => `${path} artık yok`,
+  // An inside file's link: it opens the file, not yet at the line.
+  openFileAt: (line: number) => `Dosyayı aç (satır ${line})`,
   commandRunning: 'test-badge: testler ve yazım kuralları denetimi çalışıyor',
   commandDetails: 'test-badge: ayrıntılar açıldı',
   commandSwitched: (isOn: boolean) => `test-badge ${isOn ? 'açık' : 'kapalı'}`,
@@ -250,6 +253,8 @@ const EN: Words = {
   paneTitle: 'Tests',
   openCopied: place => `Couldn't open it, so copied ${place}`,
   openFailed: place => `Couldn't open ${place}`,
+  fileGone: path => `${path} is no longer there`,
+  openFileAt: line => `Open the file (line ${line})`,
   commandRunning: 'test-badge: running the tests and the style-rule check',
   commandDetails: 'test-badge: details opened',
   commandSwitched: isOn => `test-badge ${isOn ? 'on' : 'off'}`,

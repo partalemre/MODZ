@@ -25,6 +25,8 @@ import { deliveryText } from './steer'
 import type { StopNoun } from './steer'
 import { writeAgents } from './crew-view'
 import { isWorking } from './crew-state'
+import { fileRefsOf } from './file-refs'
+import { touchedPaths } from './touched'
 
 // The Ajanlar panel: the head (who works, what is done, what they used, "Yeni görev"), the attention line, the
 // form while it is open, then the running, finished and planned agents as rows (pane-tree.tsx).
@@ -165,7 +167,8 @@ async function drawnPane($: EngineInterface, ui: Ui, room: Room) {
   const { Box } = ui
   const [hub, d] = await Promise.all([$.state.get({ plugin: 'modz', key: 'isOn' }), paneData($)])
   const home = hub.value === true && HomeButton(ui, () => void goHome($))
-  const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) })
+  const files = room.isDesktop ? await fileRefsOf($, touchedPaths(d)) : undefined
+  const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: { ...handlersOf($, d), ...(files ? { files } : {}) } })
   return <Box flexDirection="column" rowGap={1}>{home}{body}</Box>
 }
 

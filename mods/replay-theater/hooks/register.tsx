@@ -18,7 +18,8 @@ import type { ExplainIo } from './explainer'
 import { hookEdits } from './edits-hook'
 import { withHome } from './home'
 import { HUB_PANE, hubOf, isOpenFor } from './hub'
-import { setLang } from './lang'
+import { turnName } from './kit/turn-name'
+import { lang, setLang } from './lang'
 import { motion } from './pane-motion'
 import { LIST_PAGE, PANE_ROWS_MAX } from './pane-io'
 import type { PaneIo } from './pane-io'
@@ -227,7 +228,7 @@ function hookRecording(on: On): void {
 
       return r
     }
-    const turn = { quote: shortLine(e.answer ?? ''), ask: shortLine(flags.ask), at: await $.clock.now(), ...(byCommands > 0 ? { byCommands } : {}) }
+    const turn = { quote: shortLine(e.answer ?? ''), ask: shortLine(turnName(flags.ask, lang())), at: await $.clock.now(), ...(byCommands > 0 ? { byCommands } : {}) }
     await update($, replayAtom, () => ({ id: e.turnId, steps: pending, explain: 'none' as const, ...turn }))
     await update($, pendingAtom, () => [])
     await update($, commandsAtom, () => 0)
@@ -261,7 +262,7 @@ function hookPane(on: On): void {
     const ui = $.ui.resolve(e)
     const [hub, body] = await Promise.all([$.state.get({ plugin: 'modz', key: 'isOn' }), drawn($, ui, site)])
 
-    return pinned(e, withHome(ui, body, hub.value === true ? goHome : null))
+    return pinned(e, withHome(ui, body, { onHome: hub.value === true ? goHome : null, title: words().title }))
   })
 
   // The person closed the pane (Escape, the close mark): keep the view in step.

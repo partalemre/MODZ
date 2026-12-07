@@ -17,8 +17,8 @@ const LEGEND_GAP = 18
 const SWATCH = 11
 const TAB = '  '
 const CODE_PAD_RIGHT = 12
-// Past this a line is cut after all: a drawing must stay under the Svg size cap.
-const LINE_CHARS_MAX = 400
+// A line goes on in at most this many rows; the last is cut with "…".
+const WRAP_ROWS_MAX = 4
 
 const TINT: Record<string, string> = { '-': 'var(--danger-t)', '+': 'var(--ok-t)' }
 const WORD: Record<string, string> = { '-': 'var(--danger-l)', '+': 'var(--ok-l)' }
@@ -26,33 +26,56 @@ const SIGN: Record<string, string> = { '-': '−', '+': '+' }
 const SIGN_CLS: Record<string, string> = { '-': 'f-danger', '+': 'f-ok' }
 
 export type DiffModel = { lines: ReplayDiffLine[]; width: number; theme: Theme }
-export type DiffDrawing = { source: string; height: number; hidden: number; contentWidth: number }
+export type DiffDrawing = { source: string; height: number; hidden: number }
 
-function clipLine(text: string, maxChars: number): { shown: string; isCut: boolean } {
+// A line wider than the pane goes on in the rows under it, so the drawing keeps the pane's width and its text its
+// size: a wider drawing was shrunk to fit its frame by the desktop, small and with blank room above and below it.
+// A row breaks after a space when one sits in its second half, else mid-word. `from` is where its characters start.
+type Piece = { text: string; from: number }
+
+function piecesOf(text: string, maxChars: number): Piece[] {
   const plain = text.replace(/\t/g, TAB)
-  if (plain.length <= maxChars) return { shown: plain, isCut: false }
+  const rows: Piece[] = []
+  let at = 0
+  while (at < plain.length && rows.length < WRAP_ROWS_MAX) {
+    const cut = Math.min(plain.length, at + maxChars)
+    const space = plain.lastIndexOf(' ', cut - 1)
+    const end = cut < plain.length && space > at + maxChars / 2 ? space + 1 : cut
+    rows.push({ text: plain.slice(at, end), from: at })
+    at = end
+  }
+  const last = rows.at(-1)
+  if (last === undefined) return [{ text: '', from: 0 }]
+  if (at < plain.length) last.text = `${last.text.slice(0, maxChars - 1)}…`
 
-  return { shown: `${plain.slice(0, Math.max(1, maxChars - 1))}…`, isCut: true }
+  return rows
 }
 
-function wordRect(line: ReplayDiffLine, y: number, maxChars: number): string {
+// The changed words' tint on one row of the line, the row holding its characters from `from` on.
+function wordRect(line: ReplayDiffLine, y: number, row: { from: number; chars: number }): string {
   if (line.span === undefined) return ''
-  const start = Math.min(line.span.start, maxChars)
-  const end = Math.min(line.span.end, maxChars)
+  const start = Math.max(0, Math.min(line.span.start - row.from, row.chars))
+  const end = Math.max(0, Math.min(line.span.end - row.from, row.chars))
   if (end <= start) return ''
 
   return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`
 }
 
-function diffRow(line: ReplayDiffLine, y: number, inner: { width: number; maxChars: number }): string {
-  if (line.op === '~') return `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`
-  const { shown } = clipLine(line.t, inner.maxChars)
-  const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === ' ' ? 'lo' : 'hi'}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`
-  if (line.op === ' ') return code
-  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`
+function diffRow(line: ReplayDiffLine, y: number, inner: { width: number; maxChars: number }): { svg: string; rows: number } {
+  if (line.op === '~') return { svg: `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`, rows: 1 }
+  const pieces = piecesOf(line.t, inner.maxChars)
+  const isKept = line.op === ' '
+  const code = pieces.map((piece, k) => {
+    const rowY = y + k * ROW_H
+    const word = isKept ? '' : wordRect(line, rowY, { from: piece.from, chars: piece.text.length })
+
+    return `${word}<text x="${CODE_X}" y="${rowY + 14.5}" class="mono ${isKept ? 'lo' : 'hi'}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(piece.text)}</text>`
+  })
+  if (isKept) return { svg: code.join(''), rows: pieces.length }
+  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H * pieces.length}" fill="${TINT[line.op]}"/>`
   const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`
 
-  return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`
+  return { svg: `${tint}${sign}${code.join('')}`, rows: pieces.length }
 }
 
 type Swatch = { label: (w: Words) => string; svg: (x: number, y: number) => string }
@@ -88,10 +111,7 @@ function legend(width: number, top: number): { svg: string; height: number } {
   return { svg: parts.join(''), height: y - top + SWATCH }
 }
 
-const charsOf = (line: ReplayDiffLine): number => (line.op === '~' ? 0 : line.t.replace(/\t/g, TAB).length)
-
-// The diff as one drawing: tinted rows, the changed words on a stronger tint, then the legend. A line longer
-// than the pane widens the drawing to `contentWidth` instead of being cut; the pane scrolls it sideways.
+// The diff as one drawing, as wide as the pane: tinted rows, the changed words on a stronger tint, then the legend.
 function noteOf(shownCount: number, hidden: number): string {
   const w = words()
   if (shownCount === 0) return `${upper(w.noLineChanges.slice(0, 1))}${w.noLineChanges.slice(1)}.`
@@ -104,18 +124,23 @@ export function diffSvg(model: DiffModel): DiffDrawing {
   // A `⋯` gap marker is not a line of the file: it is never counted as one.
   const hidden = model.lines.slice(MAX_DIFF_LINES).filter(line => line.op !== '~').length
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0
-  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H
-  const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)))
-  const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT))
-  const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) }
-  const rows = shown.map((line, n) => diffRow(line, PAD_Y + n * ROW_H, inner))
-  const tail = PAD_Y + shown.length * ROW_H + 14
+  const width = model.width
+  const inner = { width, maxChars: Math.max(1, Math.floor((width - CODE_X - CODE_PAD_RIGHT) / CHAR)) }
+  const rows: string[] = []
+  let used = 0
+  for (const line of shown) {
+    const row = diffRow(line, PAD_Y + used * ROW_H, inner)
+    rows.push(row.svg)
+    used += row.rows
+  }
+  const boxH = PAD_Y * 2 + (used + extra) * ROW_H
+  const tail = PAD_Y + used * ROW_H + 14
   const note = noteOf(shown.length, hidden)
   const noteSvg = note === '' ? '' : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`
-  const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`
-  const key = legend(model.width, boxH + 14)
+  const box = `<rect x="0.5" y="0.5" width="${width - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`
+  const key = legend(width, boxH + 14)
   const height = boxH + 14 + key.height + 2
   const body = `${box}<g>${rows.join('')}</g>${noteSvg}${key.svg}`
 
-  return { source: svgDoc({ width: contentWidth, height, theme: model.theme }, body), height, hidden, contentWidth }
+  return { source: svgDoc({ width, height, theme: model.theme }, body), height, hidden }
 }

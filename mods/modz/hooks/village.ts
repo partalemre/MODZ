@@ -48,6 +48,7 @@ const RADIUS = 10
 // the same number in the same colour: bright enough for a dark sky, dark enough under the number for a light one.
 const TAGS = ['#E58A5F', '#7FB6E8', '#6FC593', '#B19CF3', '#E9B949', '#E07BC0']
 const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: '#1F1E1D' }
+const ROW_TITLE_MAX = 26
 const STATES: readonly ChatState[] = ['working', 'waiting', 'idle']
 const SCHEME = '<style>:root{color-scheme:light dark}</style>'
 // As the catalog pane measures it (pane.tsx): about 9 px a column; the hub's tree pads one column on each side.
@@ -161,7 +162,10 @@ export function rowOf(chat: VillageChat, tag: number): VillageRow {
   const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)]
   const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : []
 
-  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? '', title: nameOf(chat), said: [stateLine(chat), ...step, ...helpers].join(' · '), isWaiting: chat.state === 'waiting' }
+  // The line is short: this chat by what it is, another by the start of its name, so what it is doing fits beside it.
+  const title = chat.isMain ? words.thisChat : chat.title.length > ROW_TITLE_MAX ? `${chat.title.slice(0, ROW_TITLE_MAX - 1).trimEnd()}…` : chat.title
+
+  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? '', title, said: [stateLine(chat), ...step, ...helpers].join(' · '), isWaiting: chat.state === 'waiting' }
 }
 
 // The numbered tag over a crab's head, in the crab's own coordinates.

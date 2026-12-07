@@ -108,8 +108,10 @@ function seated(props: FootProps) {
   }
   const draw = (now: FootProps = props) => timed(() => JSON.stringify(Foot(now as never, surface)))
   const tick = () => timed(() => kept.tick?.())
+  // The pointer, by the same clock.
+  const point = (event: unknown) => timed(() => kept.point?.(event))
 
-  return { surface, kept, draw, clock, tick }
+  return { surface, kept, draw, clock, tick, point }
 }
 
 // The arrival module run by hand, on the same kind of clock.
@@ -239,18 +241,31 @@ test('arrive: a frame is the comers alone, small; it asks for frames only while 
 test('client: the card opens for the crab under the pointer and for a step, and closes when the pointer leaves', () => {
   setLang('tr')
   const foot = footOf(scene({ helpers: [], lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
-  const { kept, draw } = seated(foot)
+  const { point, draw, clock, tick } = seated(foot)
   draw()
   // The session crab stands at the middle step: the middle column, on the edge.
   // At rest the region is the crabs' rows alone; with a card open it is tall, and the pointer counts from its new top.
-  kept.point?.({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
+  point({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
   expect(draw()).toContain('Claude, bu sohbetin kendisi')
   expect(draw()).toContain('$4,2')
-  kept.point?.({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
+  point({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
   expect(draw()).toContain('Step 1')
   expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
-  kept.point?.({ type: 'leave', x: 2, y: 0 })
+  // Off it, the card waits a moment before it shuts: a pointer found beside the crab for an instant, as the crab
+  // rises under it, does not shut the card and open it again.
+  point({ type: 'leave', x: 2, y: 0 })
+  tick()
+  expect(draw()).toContain('"key":"card"')
+  point({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
+  clock.now += 1000
+  tick()
+  expect(draw()).toContain('"key":"card"')
+  point({ type: 'leave', x: 2, y: 0 })
+  clock.now += 1000
+  tick()
   expect(draw()).not.toContain('"key":"card"')
+  // Under the crab a box no eye sees, so the pointer between its legs is still on it.
+  expect(draw()).toContain('"key":"hit-lead"')
 })
 
 // The open card, the last thing drawn: its place in cells and the rows its lines may take.
@@ -311,7 +326,7 @@ test('client: the fullest scene, every helper standing and a card open, stays we
     expect(own).toContain(`"key":"${helper.id}-0"`)
     expect(own).not.toContain('"key":"lead-0"')
     expect(own).not.toContain('"key":"m0"')
-    expect(own.length).toBeLessThan(TREE_MAX / 4)
+    expect(own.length).toBeLessThan(TREE_MAX / 3)
   }
 })
 
@@ -327,20 +342,21 @@ test('client: a helper stands smaller than the session crab, by its model and ef
   const foot = footOf(scene({ helpers: [light] }), CELL.cols)
   const still = { ...foot, lead: { ...foot.lead, isMoving: false }, helpers: foot.helpers.map(helper => ({ ...helper, isMoving: false })) }
   const drawn = seated(still).draw()
-  const helper = still.helpers[0]
-  const wide = (id: string, crab: { rects: unknown[] }): number => Math.max(...crab.rects.map((_, i) => boxOf(drawn, `${id}-${i}`)[0] + boxOf(drawn, `${id}-${i}`)[2])) - Math.min(...crab.rects.map((_, i) => boxOf(drawn, `${id}-${i}`)[0]))
+  const helper = still.helpers[0] as (typeof still.helpers)[number]
+  const edges = (id: string, crab: { rects: unknown[] }): number[][] => crab.rects.map((_, i) => boxOf(drawn, `${id}-${i}`)).map(([left = 0, , across = 0]) => [left, left + across])
+  const wide = (id: string, crab: { rects: unknown[] }): number => Math.max(...edges(id, crab).map(([, right = 0]) => right)) - Math.min(...edges(id, crab).map(([left = 0]) => left))
 
   expect(still.lead.size).toBeGreaterThan(helper.size)
   expect(wide('h1', helper) / wide('lead', still.lead)).toBeLessThan(0.75)
   // Each box of the one coming in ends where the scene draws it standing: nothing jumps as the scene takes it over.
-  const place = crabPlaces(still, CELL.cols)[1]
+  const place = crabPlaces(still, CELL.cols)[1] ?? { x: 0, lift: 0, edge: 0 }
   const { clock, draw } = arriving([{ id: 'h1', size: helper.size, rects: helper.rects as Comer['rects'], ...place, way: 1, age: 0 }])
   draw()
   clock.now += ARRIVE_MS + 10
   const landed = draw()
   // The two regions differ in height, and a box's top is counted from its region's: the foot is the same.
   const taller = JSON.parse(landed).props.height - JSON.parse(drawn).props.height
-  helper.rects.forEach((_, i) => boxOf(landed, `h1-${i}`).forEach((n, k) => expect(Math.abs(n - (k === 1 ? taller : 0) - boxOf(drawn, `h1-${i}`)[k])).toBeLessThan(0.002)))
+  helper.rects.forEach((_, i) => boxOf(landed, `h1-${i}`).forEach((n, k) => expect(Math.abs(n - (k === 1 ? taller : 0) - (boxOf(drawn, `h1-${i}`)[k] ?? NaN))).toBeLessThan(0.002)))
   expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 

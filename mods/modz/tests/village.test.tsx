@@ -252,7 +252,7 @@ test('each crab carries a number, and a line under the banner says whose chat it
     expect(source).toContain(`font-weight="700" fill="#1F1E1D">${tag}</text>`)
     expect(drawn).toContain(`"children":["${tag} "]`)
   }
-  for (const word of ['Bu sohbet: Köy', '#E58A5F', 'Rapor', ' · Seni bekliyor', 'Harita', 'Adım 2/4: İki', '2 yardımcı çalışıyor']) expect(drawn).toContain(word)
+  for (const word of ['Bu sohbet', '#E58A5F', 'Rapor', ' · Seni bekliyor', 'Harita', 'Adım 2/4: İki', '2 yardımcı çalışıyor']) expect(drawn).toContain(word)
 })
 
 test('a chat alone needs no telling apart: no number over its crab, no line under the banner', PLUGINS, async ($: any, on: any) => {

@@ -14981,6 +14981,7 @@ const MORE = { size: 11, top: 17, room: 26 };
 const RADIUS = 10;
 const TAGS = ["#E58A5F", "#7FB6E8", "#6FC593", "#B19CF3", "#E9B949", "#E07BC0"];
 const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: "#1F1E1D" };
+const ROW_TITLE_MAX = 26;
 const STATES = ["working", "waiting", "idle"];
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
 const PX_PER_COLUMN = 9;
@@ -15053,7 +15054,8 @@ function rowOf(chat, tag) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)];
   const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : [];
-  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? "", title: nameOf(chat), said: [stateLine(chat), ...step, ...helpers].join(" · "), isWaiting: chat.state === "waiting" };
+  const title = chat.isMain ? words.thisChat : chat.title.length > ROW_TITLE_MAX ? `${chat.title.slice(0, ROW_TITLE_MAX - 1).trimEnd()}…` : chat.title;
+  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? "", title, said: [stateLine(chat), ...step, ...helpers].join(" · "), isWaiting: chat.state === "waiting" };
 }
 const tagMark = (tag) => {
   const top = -CRAB.feet - TAG.over - TAG.h;

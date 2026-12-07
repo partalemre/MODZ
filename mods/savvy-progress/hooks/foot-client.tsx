@@ -39,7 +39,7 @@ const GRID = { w: 30, feet: 26 }
 const DOT = 1.4
 const CRAB_PT = GRID.w * DOT
 // Two crabs stand this much of their two half-widths apart.
-const GAP = 1
+const GAP = 1.1
 // A card is wide enough that a task's words seldom wrap, and no line of it takes more than two rows: with the name,
 // the job, the task, what it does, its time and its cost it still fits under the region's top.
 const CARD_COLS = 56
@@ -53,10 +53,18 @@ const TICK_MS = 33
 const STRIDE = 9
 // The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
 const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
+// A card stays open this long after the pointer is found off its crab: the crab rises under the pointer and the
+// region grows as the card opens, and for a moment either can put the pointer beside it. Without the wait the card
+// shut, the crab dropped back under the pointer and the card opened again, over and over (seen in the app 2026-12-07).
+const AWAY_MS = 160
+// Under each crab a box no eye sees, as wide and tall as the crab with its rise: the pointer between its legs or
+// beside its hat is still on it.
+const HIT = { c: 'rgba(0,0,0,0.01)', under: 2, over: 8 }
 
 // `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`:
 // when each crab stands at its place, and whether it has been drawn there.
-type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean> } }
+// `awayAt`: when the pointer was last found off the thing whose card is open, 0 while it is on it.
+type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
@@ -93,12 +101,20 @@ const rowsOf = (state: Local): number => (state.hover === '' ? FOOT_ROWS.rest : 
 const isThere = (ref: Local['ref'], crab: FootCrab, now: number): boolean => (ref.lands[crab.id] ?? 0) <= now
 
 function seat(props: FootProps, surface: Surface): Local {
-  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {} } }
+  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     const cur = surface.state
     frames += 1
-    if (cur === undefined || surface.isMotionReduced === true || surface.isWindowFocused === false) return
+    if (cur === undefined) return
+    // The card shuts once the pointer has stayed off its crab, whatever else moves or holds still.
+    if (cur.hover !== '' && cur.ref.awayAt > 0 && footClock.now() - cur.ref.awayAt >= AWAY_MS) {
+      cur.ref.awayAt = 0
+      surface.setState({ ...cur, hover: '' })
+
+      return
+    }
+    if (surface.isMotionReduced === true || surface.isWindowFocused === false) return
     cur.ref.beat += 1
     const now = footClock.now()
     // Drawn again when a helper lands, and when the legs change: a working scene redraws a few times a second.
@@ -111,7 +127,12 @@ function seat(props: FootProps, surface: Surface): Local {
     if (cur === undefined) return
     const room = { cols: cur.ref.cols, rows: rowsOf(cur) }
     const hover = event.type === 'leave' ? '' : (spotAt(cur.ref.props, room, event)?.key ?? '')
-    if (hover !== cur.hover) surface.setState({ ...cur, hover })
+    // On a crab or a mark its card opens at once; off it, the card waits a moment before it shuts (AWAY_MS).
+    if (hover === '') cur.ref.awayAt = cur.hover === '' ? 0 : cur.ref.awayAt || footClock.now()
+    else {
+      cur.ref.awayAt = 0
+      if (hover !== cur.hover) surface.setState({ ...cur, hover })
+    }
   })
 
   return state
@@ -380,8 +401,9 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
         const at = mine.crabs.find(spot => spot.key === `c:${crab.id}`) ?? { x: 0, lift: 0 }
         if (!isThere(ref, crab, now)) return null
         ref.shown[crab.id] = true
+        const hit = 'half' in at ? [ink(ui, room.rows, { key: `hit-${crab.id}`, x: at.x - at.half, lift: Math.max(0, at.lift - HIT.under), w: at.half * 2, h: at.tall + HIT.over, c: HIT.c })] : []
 
-        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
+        return [...hit, ...pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })]
       })}
       {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, room.rows, lead) : null}
       {open === undefined ? null : card(ui, open, room)}

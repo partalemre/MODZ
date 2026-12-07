@@ -3,6 +3,7 @@ import { crabRects } from './crabs'
 import { FOOT_CELL, FOOT_SAMPLE } from './foot-client'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import { lookOf } from './identity'
+import { LEAD_SIZE, sizeOf } from './species'
 import type { CardLine } from './strip-card'
 import { linesOf } from './strip-crew'
 import { riseAt } from './strip-land'
@@ -23,19 +24,49 @@ export const FOOT_HELPERS_MAX = 5
 const NIGHT: readonly string[] = ['night', 'dusk']
 
 // The strip's own land across the scene's width: the ground's shape sampled along it, and what grows on it.
-// A crab's boxes with those that sit one on another joined: same left edge, width, colour and moving part. A Client's
-// drawn tree may be 100000 characters at most, and a crab is most of the scene's boxes.
-function stacked(rects: readonly FootRect[]): FootRect[] {
-  const kept: FootRect[] = []
-  const sorted = [...rects].sort((one, two) => one[0] - two[0] || one[2] - two[2] || one[1] - two[1])
-  for (const rect of sorted) {
-    const [x, y, wide, tall, c, part] = rect
-    const under = kept.find(last => last[0] === x && last[2] === wide && last[4] === c && last[5] === part && last[1] + last[3] === y)
-    if (under === undefined) kept.push([x, y, wide, tall, c, part])
-    else under[3] += tall
+// A crab's boxes joined into as few as paint the same picture: a Client's drawn tree may be 100000 characters at most,
+// and a crab is most of the scene's boxes. The body and its outfit are covered whole and painted first; each moving
+// part (the legs, what it holds, what it carries behind it) keeps the pixels where it lies on top, so one that shifts
+// a pixel as the crab works bares the body under it and not the ground.
+const BODY = 'bd'
+// A pixel's key: its row and column, with room for one drawn a little off the grid.
+const SPAN = 64
+const OFF = 8
+
+// Each pixel a box paints, by its key.
+function* pixelsOf([x, y, wide, tall]: FootRect): Generator<number> {
+  for (let row = y; row < y + tall; row++) for (let col = x; col < x + wide; col++) yield (row + OFF) * SPAN + col + OFF
+}
+
+// The fewest boxes found for a part's pixels, each pixel in the colour painted last: a run along the row, then down
+// for as long as the rows under it match.
+function covered(top: Map<number, string>, part: string): FootRect[] {
+  const boxes: FootRect[] = []
+  for (const key of [...top.keys()].sort((one, two) => one - two)) {
+    const c = top.get(key)
+    if (c === undefined) continue
+    let wide = 1
+    while (top.get(key + wide) === c) wide++
+    let tall = 1
+    while (Array.from({ length: wide }, (_, i) => top.get(key + tall * SPAN + i)).every(under => under === c)) tall++
+    for (let row = 0; row < tall; row++) for (let col = 0; col < wide; col++) top.delete(key + row * SPAN + col)
+    boxes.push([(key % SPAN) - OFF, Math.floor(key / SPAN) - OFF, wide, tall, c, part])
   }
 
-  return kept
+  return boxes
+}
+
+/** A crab's boxes as few boxes that paint the same picture: the body first, then each moving part. */
+export function merged(rects: readonly FootRect[]): FootRect[] {
+  const owner = new Map<number, string>()
+  for (const rect of rects) for (const key of pixelsOf(rect)) owner.set(key, rect[5])
+
+  return [...new Set([BODY, ...rects.map(rect => rect[5])])].flatMap(part => {
+    const top = new Map<number, string>()
+    for (const rect of rects) if (rect[5] === part) for (const key of pixelsOf(rect)) if (part === BODY || owner.get(key) === part) top.set(key, rect[4])
+
+    return covered(top, part)
+  })
 }
 
 const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * 2) / 2)
@@ -55,10 +86,11 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
     isLively: spec.mood === 'working',
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
-    lead: { id: 'lead', rects: stacked(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
+    lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map(helper => ({
       id: helper.run.id,
-      rects: stacked(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
+      size: sizeOf(helper.run),
+      rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
       lines: plain(linesOf(helper, now)),
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',

@@ -273,7 +273,15 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   taş, yer yer küçük bir ağaç), adım işaretlerinin üstünde hiçbir şey büyümez; planın ucunda bayrak. Yürünen yerde
   yeşil ve çiçekli, ileride sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Ekip** istemcisi
   (`foot-client.tsx`): adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor nokta; bekleyen: sönük nokta),
-  yerine varmış yengeçler ve kart. **Gelenler** en üstte ayrı bir istemcidir (`foot-arrive.tsx`): yeni yardımcı
+  yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
+  her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
+  an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
+  **Tür ve boy** (`species.ts`): her ajan modelinin ailesinin canlısıdır (Fable kıskaçları havada yengeç, Mythos
+  sırtı kehribar dikenli, Opus koyu bantlı kuyruklu ıstakoz, Sonnet sarmal kabuklu keşiş, Haiku ak kuyruklu
+  karides); kıyafet yine işi söyler ve hepsine uyar, ayırt eden parça arkadadır (`bk`) ve çalışırken sallanır.
+  Oturumun yengeci en büyüktür; yardımcının boyu ailesine göre başlar, eforuyla biraz büyür ya da küçülür, hiçbir
+  küçük aile bir Fable'ı geçmez. Bilinmeyen modelin ajanı eski yengeçtir. **Gelenler** en üstte ayrı bir istemcidir
+  (`foot-arrive.tsx`): yeni yardımcı
   yerine sekiz yoldan biriyle gelir (şemsiyeyle süzülür, düşüp seker, balonla iner, zıplar, yay çizerek uçar, yerde
   kayarak gelir, küçük bir bulutla iner, topraktan çıkar); kişi yukarı kaydırmışsa kenarın altından tırmanır.
   Gövdesi düşerken uzar, her inişte basılır; inişte toz kalkar, balon uçup gider, bulut dağılır. Hareket kareye
@@ -390,6 +398,10 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   yazım yapılamadığı için bu iş açılıştadır, çizimde değil.
 - **Köy (`/skin world on`, masaüstü):** wordmark'ın altında projenin her sohbeti bir yengeç; üstüne gelince kartı
   başlığını, ne yaptığını ve ne zamandan beri (bekliyorsa önce, amber), planı varsa adımını söyler (`village.ts`).
+  Birden çok sohbet varken her yengeç başının üstünde numara taşır ve resmin altında aynı numarayla, aynı renkte bir
+  satır kimin sohbeti olduğunu, ne yaptığını, adımını ve çalışan yardımcılarını söyler. Bir sohbetin yengeci her
+  yerde aynıdır: görünümü tek yerde belirlenir (savvy-progress `home-dress.ts`), her oturum bunu kalp atışıyla
+  ötekilere bildirir, köy başka sohbetin yengecine kendi uydurduğu bir renk vermez.
   Resim kendi çerçevesini doldurur (`width="100%"`, viewBox): sabit genişlik panelden genişken uygulama çerçeveyi
   küçültüyor ve üstüne gelme alanları yengeçlerden kayıyordu (2026-12-07).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde

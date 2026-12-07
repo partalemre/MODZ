@@ -106,6 +106,8 @@ const HUB = {
     village: {
       alt: "This project's chats",
       thisChat: 'This chat',
+      thisChatNamed: (title: string) => `This chat: ${title}`,
+      helpers: (n: number) => (n === 1 ? '1 helper at work' : `${n} helpers at work`),
       otherChat: 'Another chat',
       states: { working: 'At work', waiting: 'Waiting for you', idle: 'Resting' } as Record<'working' | 'waiting' | 'idle', string>,
       step: (n: number, m: number, subject: string) => `Step ${n}/${m}: ${subject}`,
@@ -157,6 +159,8 @@ const HUB = {
     village: {
       alt: 'Bu projenin sohbetleri',
       thisChat: 'Bu sohbet',
+      thisChatNamed: (title: string) => `Bu sohbet: ${title}`,
+      helpers: (n: number) => `${n} yardımcı çalışıyor`,
       otherChat: 'Başka bir sohbet',
       states: { working: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Dinleniyor' } as Record<'working' | 'waiting' | 'idle', string>,
       step: (n: number, m: number, subject: string) => `Adım ${n}/${m}: ${subject}`,

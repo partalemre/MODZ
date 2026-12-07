@@ -3,7 +3,8 @@ import { crab } from './crabs'
 import type { CrabOptions } from './crabs'
 import { t, tradeWord } from './i18n'
 import { lookOf } from './identity'
-import { HOME_LOOK } from './mood-svg'
+import { restingDress } from './home-dress'
+import type { Family } from './species'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from './strip-card'
 import type { CardLine } from './strip-card'
@@ -58,6 +59,8 @@ export type SceneSpec = {
   ticked?: readonly number[]
   lead?: { busyMs: number; cost: number; limits?: readonly Runway[] }
   now?: number
+  /** The session's model family, known from its loop's first request on: its crab is that creature at rest too. */
+  home?: Family
 }
 
 export type Layout = { x0: number; x1: number; at: number[]; stand: number; standIndex: number }
@@ -95,10 +98,10 @@ const RESTING: Record<CrabMood, string> = { sleeping: SNOOZE, working: bubble(st
 type Lead = { body: string; extra: string; doing: string; breath: string }
 
 /** What the session's own crab wears: its work's costume while it works, the everyday one with its mood's face at rest. */
-export function leadDress(spec: Pick<SceneSpec, 'crew' | 'mood'>): CrabOptions {
+export function leadDress(spec: Pick<SceneSpec, 'crew' | 'mood' | 'home'>): CrabOptions {
   const main = spec.crew.find(a => a.isMain === true)
 
-  return main === undefined ? { costume: 'other', look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf(main) }
+  return main === undefined ? { ...restingDress(spec.home), mood: spec.mood } : { ...dressOf(main), look: lookOf(main) }
 }
 
 // The session's own crab: at work in its costume (its bubble the kind of work), or resting in its mood.

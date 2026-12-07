@@ -291,7 +291,13 @@ export type Heartbeat = {
   agents?: SharedAgent[]
   /** The session's plan as plan-steps keeps it; left out while it has none (and by sessions older than this field). */
   plan?: SharedPlan
+  /** How the session's own crab is drawn in its own scene, so every chat's village draws it the same. */
+  dress?: SharedDress
 }
+
+/** A crab's outfit and look as its session tells the others: the costume's key, its accent, the shell's colour, the
+ * eyes and the creature (the model's family). */
+export type SharedDress = { costume: string; accent?: string; shell: string; eyes: string; kind?: string }
 
 /** A plan as its session tells the others: steps done of all, and the step it stands at (counted from 1) by name. */
 export type SharedPlan = { done: number; total: number; at: number; step: string }
@@ -315,7 +321,7 @@ export type SelfChat = {
 }
 
 /** Another session on this machine, as the panel draws it; `minutes` is how long it has been in `state`. */
-export type OtherChat = { id: string; project: string; title: string; state: ChatState; minutes: number; agents?: OtherAgent[]; plan?: SharedPlan }
+export type OtherChat = { id: string; project: string; title: string; state: ChatState; minutes: number; agents?: OtherAgent[]; plan?: SharedPlan; dress?: SharedDress }
 
 /** Another session's running agent, as the panel draws it; `minutes` is how long it has run. */
 export type OtherAgent = { id: string; name: string; title: string; minutes: number; costUsd: number }

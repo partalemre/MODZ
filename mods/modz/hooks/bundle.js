@@ -197,6 +197,8 @@ const HUB = {
     village: {
       alt: "This project's chats",
       thisChat: "This chat",
+      thisChatNamed: (title) => `This chat: ${title}`,
+      helpers: (n) => n === 1 ? "1 helper at work" : `${n} helpers at work`,
       otherChat: "Another chat",
       states: { working: "At work", waiting: "Waiting for you", idle: "Resting" },
       step: (n, m, subject) => `Step ${n}/${m}: ${subject}`,
@@ -248,6 +250,8 @@ const HUB = {
     village: {
       alt: "Bu projenin sohbetleri",
       thisChat: "Bu sohbet",
+      thisChatNamed: (title) => `Bu sohbet: ${title}`,
+      helpers: (n) => `${n} yardımcı çalışıyor`,
       otherChat: "Başka bir sohbet",
       states: { working: "Çalışıyor", waiting: "Seni bekliyor", idle: "Dinleniyor" },
       step: (n, m, subject) => `Adım ${n}/${m}: ${subject}`,
@@ -2234,6 +2238,21 @@ function villageLine(ui, view, counts) {
     onPress: () => view.actions.onOpen(CHATS_PANE)
   }) : null);
 }
+function villageRows(ui, rows) {
+  const { Text } = ui;
+  return rows.map((row) => h(Text, {
+    key: `village-row-${row.tag}`,
+    maxLines: 2
+  }, h(Text, {
+    bold: true,
+    color: row.color
+  }, `${row.tag} `), h(Text, {
+    bold: true
+  }, row.title), h(Text, {
+    dimColor: !row.isWaiting,
+    color: row.isWaiting ? "warning" : undefined
+  }, ` · ${row.said}`)));
+}
 function villageArea(ui, view) {
   const { Box, Svg } = ui;
   const village = view.village;
@@ -2249,7 +2268,7 @@ function villageArea(ui, view) {
     width: village.width,
     height: village.height,
     isInteractive: true
-  }), villageLine(ui, view, village.counts));
+  }), villageRows(ui, village.rows), villageLine(ui, view, village.counts));
 }
 const motion$5 = paneMotion();
 function desktopTree$1(ui, view) {
@@ -3059,7 +3078,7 @@ const ru = {
 
 const VOWELS = "aeıioöuü";
 const HARMONY = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
-const BACK = "aıou";
+const BACK$1 = "aıou";
 const lastVowel = (lower) => [...lower].reverse().find((ch) => VOWELS.includes(ch)) ?? "i";
 const suffixed = (name, pick) => {
   const lower = name.toLocaleLowerCase("tr");
@@ -3068,7 +3087,7 @@ const suffixed = (name, pick) => {
 };
 const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
 const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
-const dative = (name) => suffixed(name, (vowel) => BACK.includes(vowel) ? "a" : "e");
+const dative = (name) => suffixed(name, (vowel) => BACK$1.includes(vowel) ? "a" : "e");
 const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
 const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
 const HUNDRED = 100;
@@ -3390,8 +3409,148 @@ function pageHandlers(act) {
   return { ...bare, ...one, onSend: (id, text) => act(SEND, JSON.stringify([id, text])) };
 }
 
+const INK$1 = "#1F1E1D";
+const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
+const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
+const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
+const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE$3 = "#B4B2A6";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const WOOD = { m: "#B07A45", d: "#6E4421" };
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody = (f, arm, look) => {
+  if (look.kind !== undefined)
+    return creature(f, arm, { ...look, kind: look.kind });
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const FAMILIES$2 = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const familyOf = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCase().includes(family));
+const toned = (hex, amount) => {
+  const to = amount > 0 ? 255 : 0;
+  const part = (at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16);
+    return Math.round(value + (to - value) * Math.abs(amount)).toString(16).padStart(2, "0");
+  };
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
+};
+const tonesOf = (shell) => ({ c: shell, hi: toned(shell, 0.24), lo: toned(shell, -0.26) });
+function core(f, { c, hi, lo }) {
+  f([8, 10, 14, 1], hi);
+  f([7, 11, 16, 10], c);
+  f([8, 21, 14, 1], lo);
+}
+function eyes(f, at) {
+  if (at.face)
+    return at.face.forEach((box) => f(box, INK$1));
+  const isWide = at.kind === "wide";
+  const y = at.kind === "tall" ? 11 : 12;
+  const h = at.kind === "tall" ? 3 : 2;
+  const left = isWide ? 8 : 9;
+  const right = isWide ? 20 : 19;
+  f([left, y, 2, h], INK$1);
+  f([left, y, at.lid, 1], at.glint);
+  if (at.kind === "wink")
+    return f([19, 13, 3, 1], INK$1);
+  f([right, y, 2, h], INK$1);
+  f([right, y, at.lid, 1], at.glint);
+}
+function legs(f, c) {
+  const pairs = [[7, "la"], [17, "la"], [11, "lb"], [21, "lb"]];
+  for (const [x, cls] of pairs)
+    f([x, 22, 2, 4], c, cls);
+}
+function holding(f, arm, rows, map) {
+  stamp$3(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+}
+const PINCER = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
+const HOLDER = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
+const BACK = "bk";
+const BODIES = {
+  fable: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo };
+    stamp$3(f, { x: 1, y: 10, rows: PINCER, map, cls: BACK });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  mythos: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$1.m };
+    stamp$3(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
+    stamp$3(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
+    holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  opus: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned(tones.c, -0.6) };
+    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK });
+    stamp$3(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK });
+    stamp$3(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  sonnet: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD.m, d: "#CDB78C" };
+    const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
+    stamp$3(f, { x: 0, y: 7, rows: shell, map, cls: BACK });
+    stamp$3(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK });
+    holding(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  haiku: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE };
+    stamp$3(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
+    holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
+    core(f, tones);
+    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
+    for (const [x, cls] of thin)
+      f([x, 22, 1, 3], tones.lo, cls);
+  }
+};
+function creature(f, arm, look) {
+  BODIES[look.kind](f, arm, tonesOf(look.shell));
+  eyes(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER$1.m, lid: 2 } : { glint: WHITE, lid: 1 } });
+}
+
 const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
-const EYES = ["dot", "tall", "wide", "wink"];
+const EYES$1 = ["dot", "tall", "wide", "wink"];
 const NAMES$1 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY$1 = SHELLS$2[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
@@ -3403,11 +3562,13 @@ const nameAt = (slot) => {
 };
 const lookAt = (slot) => ({
   shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
-  eyes: EYES[Math.floor(slot / SHELLS$2.length) % EYES.length] ?? "dot",
+  eyes: EYES$1[Math.floor(slot / SHELLS$2.length) % EYES$1.length] ?? "dot",
   name: nameAt(slot)
 });
 const lookOf$2 = (a) => {
-  const look = lookAt(a.look ?? hashOf(a.id) % NAMES$1.length);
+  const slot = lookAt(a.look ?? hashOf(a.id) % NAMES$1.length);
+  const kind = a.outside ? undefined : familyOf(a.model);
+  const look = kind === undefined ? slot : { ...slot, kind };
   if (a.outside)
     return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
@@ -3820,7 +3981,7 @@ const BREW = {
     cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
   }
 };
-const FAMILIES = {
+const FAMILIES$1 = {
   git: GIT,
   gh: GH,
   npm: PACKAGE,
@@ -4476,7 +4637,7 @@ function callSay(call, lang) {
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
-  const family = own(FAMILIES, name);
+  const family = own(FAMILIES$1, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS$1, name);
@@ -4813,7 +4974,7 @@ function plainCall(tool, input, lang) {
   ...Object.values(OTHER),
   VERSION,
   ...Object.values(COMMANDS$1),
-  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.values(FAMILIES$1).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
 ];
 
@@ -5174,7 +5335,72 @@ const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 
-const homeOf = (crab) => ({ mood: crab.mood });
+const TIER_COLOR = {
+  fable: "#7F77DD",
+  heavy: "#D85A30",
+  careful: "#BA7517",
+  medium: "#378ADD",
+  light: "#1D9E75",
+  other: "#888780"
+};
+const TIER_MODEL = {
+  fable: "Fable · high",
+  heavy: "Opus · xhigh",
+  careful: "Opus · high",
+  medium: "Opus · medium",
+  light: "Opus · low"
+};
+const EFFORT_TIER = {
+  max: "heavy",
+  xhigh: "heavy",
+  high: "careful",
+  medium: "medium",
+  low: "light"
+};
+const colorOf$1 = (tier) => TIER_COLOR[tier] ?? "#888780";
+const savvyTierOf = (type) => {
+  const bare = type.replace(/^[^:]*:/, "");
+  const tier = bare.replace(/^savvy-/, "").toLowerCase();
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+};
+const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
+const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
+};
+const effortWord = (effort = "") => t().efforts[effort] ?? effort;
+const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
+
+const EYES = ["dot", "tall", "wide", "wink"];
+const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const HEX = /^#[0-9a-f]{6}$/i;
+const COSTUME = /^[a-z-]{1,24}$/;
+const homeKind = (all) => familyOf(all.find((a) => a.isMain === true)?.model);
+const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
+function homeDress(all) {
+  const main = all.find((a) => a.isMain === true);
+  return main === undefined || !isWorking(main) ? restingDress(homeKind(all)) : { ...dressOf(main), look: lookOf$2(main) };
+}
+function dressIn(value, name) {
+  if (typeof value !== "object" || value === null)
+    return;
+  const v = value;
+  const eyes = EYES.find((one) => one === v.eyes);
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX.test(v.shell) || eyes === undefined)
+    return;
+  const kind = FAMILIES.find((one) => one === v.kind);
+  const accent = typeof v.accent === "string" && HEX.test(v.accent) ? v.accent : undefined;
+  return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
+}
+
+const homeOf = (crab, list) => {
+  const kind = homeKind(list);
+  return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind };
+};
 function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
@@ -5191,7 +5417,7 @@ function paneDataOf(state) {
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf(state.crab),
+    home: homeOf(state.crab, list),
     chats: state.chats,
     ...state.gone === undefined ? {} : { gone: state.gone }
   };
@@ -5253,9 +5479,9 @@ const TITLE_MAX$1 = 40;
 const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
 const MASK = "•••";
 const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
-const TAG$1 = /<\/?[a-z][\w-]*[^>]*>/gi;
+const TAG$2 = /<\/?[a-z][\w-]*[^>]*>/gi;
 const titleOf$1 = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$1, " ");
+  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$2, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
@@ -5289,53 +5515,6 @@ function listedChats(chats) {
   const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
   return { chats: listed, more: chats.length - listed.length };
 }
-
-const INK$1 = "#1F1E1D";
-const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
-  for (const run of row.matchAll(/(.)\1*/g)) {
-    const c = map[run[0][0] ?? ""];
-    if (c)
-      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
-  }
-});
-const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
-const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
-const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
-const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
-const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
-const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
-const WHITE = "#F4F3EE";
-const EDGE$3 = "#B4B2A6";
-const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
-const WOOD = { m: "#B07A45", d: "#6E4421" };
-const eyesOf = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$1);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK$1);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK$1);
-};
-const crabBody = (f, arm, look) => {
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  const face = arm.face ?? look.face;
-  if (face)
-    face.forEach((box) => f(box, INK$1));
-  else
-    eyesOf(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
 
 const CLAY_RIM = "#8A5F30";
 const WORK_COLOR = {
@@ -5451,6 +5630,7 @@ const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
 :is(.run,.act) g{transform-box:fill-box}
+:is(.run,.act) .bk{animation:st 1s steps(1) infinite -.5s}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
 .c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
@@ -5587,8 +5767,8 @@ const crab = (x, y, opts) => {
   const key = paint(opts, f);
   const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
   const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
-  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
-  const body = `<g class="bd">${drawn("bd")}${props.map(group).join("")}</g>`;
+  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb" && k !== "bk");
+  const body = `<g class="bd">${groups.has("bk") ? group("bk") : ""}${drawn("bd")}${props.map(group).join("")}</g>`;
   const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$1})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
@@ -5657,49 +5837,9 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  const body = crab(x, y, { ...restingDress(opts.home.kind), mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
-
-const TIER_COLOR = {
-  fable: "#7F77DD",
-  heavy: "#D85A30",
-  careful: "#BA7517",
-  medium: "#378ADD",
-  light: "#1D9E75",
-  other: "#888780"
-};
-const TIER_MODEL = {
-  fable: "Fable · high",
-  heavy: "Opus · xhigh",
-  careful: "Opus · high",
-  medium: "Opus · medium",
-  light: "Opus · low"
-};
-const EFFORT_TIER = {
-  max: "heavy",
-  xhigh: "heavy",
-  high: "careful",
-  medium: "medium",
-  low: "light"
-};
-const colorOf$1 = (tier) => TIER_COLOR[tier] ?? "#888780";
-const savvyTierOf = (type) => {
-  const bare = type.replace(/^[^:]*:/, "");
-  const tier = bare.replace(/^savvy-/, "").toLowerCase();
-  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
-};
-const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
-const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
-const dressOf = (a) => {
-  if (a.trade === undefined)
-    return { costume: "other" };
-  const tier = tierOf(a);
-  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
-};
-const effortWord = (effort = "") => t().efforts[effort] ?? effort;
-const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
 const CRAB$2 = { w: 36, h: 32 };
 const PULSE = 12;
@@ -6238,9 +6378,9 @@ const timeOf = (at) => {
   const date = new Date(at);
   return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
 };
-const nameOf$1 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const nameOf$2 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
-const linkOf = (path) => `[${nameOf$1(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
+const linkOf = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
 const SECOND$4 = 1000;
@@ -7313,9 +7453,9 @@ const FILE_ROW_H = 24;
 const FILE_ROW_TALL = 38;
 const FILE_NAME = { size: 12.5 };
 const FILE_DIR = { size: 11 };
-const TAG = { size: 11 };
+const TAG$1 = { size: 11 };
 const countsOf$2 = (file) => `+${file.added} −${file.removed}`;
-const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG) + STAT_GAP : 0);
+const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG$1) + STAT_GAP : 0);
 const fileFits = (frame, file) => FILE_X + measure$4(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
 function fileRow(frame, file, at) {
   const countsW = measure$4(countsOf$2(file), META$1);
@@ -7323,7 +7463,7 @@ function fileRow(frame, file, at) {
   const cut = file.path.lastIndexOf("/");
   const name = at.isTall && cut >= 0 ? file.path.slice(cut + 1) : file.path;
   const folder = at.isTall && cut >= 0 ? file.path.slice(0, cut + 1) : "";
-  const tag = file.isRemoved ? text$1({ ...TAG, x: frame.width - countsW - STAT_GAP, y: at.y + 15, text: words$4().willDelete, ink: "flare", anchor: "end" }) : "";
+  const tag = file.isRemoved ? text$1({ ...TAG$1, x: frame.width - countsW - STAT_GAP, y: at.y + 15, text: words$4().willDelete, ink: "flare", anchor: "end" }) : "";
   const under = folder === "" ? "" : text$1({ ...FILE_DIR, x: FILE_X, y: at.y + 30, text: fitStart$1(folder, frame.width - FILE_X, FILE_DIR), ink: "lo" });
   return fileBadge$1({ x: 0, y: at.y + 3, path: file.path }) + text$1({ ...FILE_NAME, x: FILE_X, y: at.y + 15, text: fitStart$1(name, room, FILE_NAME), ink: "hi" }) + under + tag + runs$1({ x: frame.width - countsW, y: at.y + 15, size: META$1.size, parts: [{ text: `+${file.added}`, ink: countInk(file.added, "moss"), isMono: true }, { text: ` −${file.removed}`, ink: countInk(file.removed, "flare"), isMono: true }] });
 }
@@ -10193,7 +10333,7 @@ function peekOf$1(ui, entry, view) {
     key: `peek-${n}`
   }, line)));
 }
-function rowOf(ui, entry, view) {
+function rowOf$1(ui, entry, view) {
   const { Box } = ui;
   const isCurrent = entry.state === "current" && entry.more === undefined;
   return h(Box, {
@@ -10261,7 +10401,7 @@ function deskPlan(ui, view) {
     key: "path",
     flexDirection: "column",
     rowGap: 1
-  }, entries.map((entry) => rowOf(ui, entry, view))));
+  }, entries.map((entry) => rowOf$1(ui, entry, view))));
 }
 
 const GLYPH_CELLS = 2;
@@ -14227,7 +14367,7 @@ function stateOf$1(call) {
 }
 const worst = (states) => states.reduce((top, state) => RANK.indexOf(state) > RANK.indexOf(top) ? state : top, "done");
 const unique = (list) => list.filter((item, i) => list.indexOf(item) === i);
-function nameOf(input, isWhole) {
+function nameOf$1(input, isWhole) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const field = NAMED_BY.find((key) => typeof fields[key] === "string" && fields[key] !== "");
   if (field === undefined)
@@ -14249,7 +14389,7 @@ const toldOf = (call, lang, isWhole) => ({
   kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
-  name: nameOf(call.input, isWhole),
+  name: nameOf$1(call.input, isWhole),
   file: fileOf(call.input),
   state: stateOf$1(call),
   call
@@ -14853,6 +14993,9 @@ const GAP = CRAB.w + 2;
 const HIT = { halfW: 16, halfH: 15 };
 const MORE = { size: 11, top: 17, room: 26 };
 const RADIUS = 10;
+const TAGS = ["#E58A5F", "#7FB6E8", "#6FC593", "#B19CF3", "#E9B949", "#E07BC0"];
+const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: "#1F1E1D" };
+const ROW_TITLE_MAX = 26;
 const STATES = ["working", "waiting", "idle"];
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
 const PX_PER_COLUMN = 9;
@@ -14876,10 +15019,11 @@ function stateOf(self, main) {
 function mainOf(kept, now) {
   const self = objOf(kept.self);
   const main = listOf(kept.agents).find((run) => run.isMain === true);
-  const dress = main === undefined ? { costume: "other", look: lookAt(0) } : { ...dressOf(main), look: lookOf$2(main) };
+  const dress = homeDress(listOf(kept.agents));
   const since = self?.since;
   const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
-  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
+  const helpers = listOf(kept.agents).filter((run) => run.isMain !== true && isWorking(run)).length;
+  return { id: main?.id ?? "main", title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers };
 }
 const otherOf = (chat) => ({
   id: textOf(chat.id),
@@ -14888,7 +15032,8 @@ const otherOf = (chat) => ({
   minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
-  dress: { costume: "other", look: lookOf$2({ id: textOf(chat.id) }) }
+  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
+  helpers: listOf(chat.agents).length
 });
 function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
@@ -14913,16 +15058,35 @@ function placesOf(progress, span) {
 }
 const shareOf = (chat) => chat.total === 0 ? 0 : chat.done / chat.total;
 const stateLine = (chat) => chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS$1)}`;
+const nameOf = (chat) => {
+  const words = hubWords().village;
+  if (!chat.isMain)
+    return chat.title;
+  return chat.title === "" ? words.thisChat : words.thisChatNamed(chat.title);
+};
+function rowOf(chat, tag) {
+  const words = hubWords().village;
+  const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)];
+  const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : [];
+  const title = chat.isMain ? words.thisChat : chat.title.length > ROW_TITLE_MAX ? `${chat.title.slice(0, ROW_TITLE_MAX - 1).trimEnd()}…` : chat.title;
+  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? "", title, said: [stateLine(chat), ...step, ...helpers].join(" · "), isWaiting: chat.state === "waiting" };
+}
+const tagMark = (tag) => {
+  const top = -CRAB.feet - TAG.over - TAG.h;
+  return `<g transform="translate(${CRAB.w / 2},${top})"><rect x="${-TAG.w / 2}" width="${TAG.w}" height="${TAG.h}" rx="3" fill="${TAGS[(tag - 1) % TAGS.length]}"/><text y="${TAG.h - 2.2}" text-anchor="middle" font-family="${FONT$3}" font-size="${TAG.size}" font-weight="700" fill="${TAG.ink}">${tag}</text></g>`;
+};
 function cardLines(chat) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }];
-  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }];
+  const title = nameOf(chat);
+  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: title }] : [{ text: title, isBold: true }, { text: stateLine(chat) }];
   return [...head, ...step];
 }
-const WAIT_MARK = `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
+const waitMark = (lift) => `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3 - lift})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
 function crabAt(chat, opts) {
   const { x, key } = opts;
-  const mark = chat.state === "waiting" ? WAIT_MARK : "";
+  const tagged = opts.tag > 0 ? tagMark(opts.tag) : "";
+  const mark = tagged + (chat.state === "waiting" ? waitMark(opts.tag > 0 ? TAG.h + TAG.over : 0) : "");
   const body = crab(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === "working", scale: CRAB.scale }) + mark;
   const foot = groundY(x) + 1;
   const target = { x, y: foot - TOP - HIT.halfH, ...HIT };
@@ -14932,7 +15096,7 @@ function crabAt(chat, opts) {
 const moreText = (more, width) => more <= 0 ? "" : `<text class="m" x="${width - PAD}" y="${MORE.top}" text-anchor="end" font-family="${FONT$3}" font-size="${MORE.size}" font-weight="600">+${more}</text>`;
 function altOf(chats, more) {
   const words = hubWords().village;
-  const said = chats.map((chat) => `${chat.title}: ${words.states[chat.state]}`).join(", ");
+  const said = chats.map((chat) => `${nameOf(chat)}: ${words.states[chat.state]}`).join(", ");
   return [words.alt, said, more > 0 ? `+${more}` : ""].filter(Boolean).join(" · ");
 }
 const fitted = (source, width) => source.replace(` width="${width}" height="${BANNER_H}" `, ' width="100%" ');
@@ -14942,14 +15106,15 @@ function villageSvg(facts) {
   const more = facts.chats.length - shown.length;
   const span = { x0: PAD + CRAB.w / 2, x1: width - PAD - CRAB.w / 2 - (more > 0 ? MORE.room : 0) };
   const xs = placesOf(shown.map(shareOf), span);
-  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width }));
+  const isCrowd = shown.length > 1;
+  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }));
   const land = landOf(width, skyOf(facts.now, undefined));
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)];
   const world = `<g transform="translate(0,${-TOP})">${land.open}${land.back}${order.map((one) => one.body).join("")}${land.front}${land.close}</g>`;
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
-  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: isCrowd ? shown.map((chat, i) => rowOf(chat, i + 1)) : [] };
 }
 
 const PANE = HUB_PANE;

@@ -1,4 +1,5 @@
 import type { Eyes, Look } from './identity'
+import { creature } from './species'
 
 // What every costume is drawn with: the crab's own body on its 30×28 grid, a stamp for pixel maps, and the colours
 // the outfits are cut from. An Svg cannot read the app's theme, so every piece has a bright face that holds on a dark
@@ -56,6 +57,8 @@ export type Worn = Look & { face?: Box[] }
 export type Arm = { front?: number; cls?: string; face?: Box[] }
 
 export const crabBody = (f: Fill, arm: Arm, look: Worn): void => {
+  // An agent of a known model family is that family's creature; any other is the crab as it always was.
+  if (look.kind !== undefined) return creature(f, arm, { ...look, kind: look.kind })
   const c = look.shell
   f([7, 10, 16, 12], c)
   f([3, 14, 4, 4], c)

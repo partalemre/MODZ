@@ -4787,27 +4787,32 @@ const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflo
 const TOP_FADE = 0.32;
 const BAND = { top: 560, peak: 350 };
 const UP = { low: 352, high: 640 };
-const COLUMN = { from: 0.22, narrow: 0.64, wide: 0.9 };
-const WIDE_COLS = 130;
-const NOMINAL_W = 1512;
-const wayOf = (room) => (room?.cols ?? 0) >= WIDE_COLS ? { name: "wide", to: COLUMN.wide } : { name: "narrow", to: COLUMN.narrow };
+const COLUMN = { left: 243, cell: 8.4, margin: 70, cols: 97 };
+const COLS_STEP = 4;
+const MIN_COLS$1 = 40;
+const colsKept = (cols) => Math.max(MIN_COLS$1, Math.floor(cols / COLS_STEP) * COLS_STEP);
+const columnOf = (room) => {
+  const cols = colsKept(room?.cols !== undefined && room.cols > 0 ? room.cols : COLUMN.cols);
+  return { from: COLUMN.left + COLUMN.margin, to: COLUMN.left + cols * COLUMN.cell - COLUMN.margin };
+};
 function worldLightPlace(sky, room) {
   const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS;
   const [r] = lookOf(sky);
-  return { share: COLUMN.from + at * (wayOf(room).to - COLUMN.from), up: Math.round(UP.low + r + (UP.high - UP.low) * Math.sin(Math.PI * at)) };
+  const { from, to } = columnOf(room);
+  return { x: Math.round(from + at * (to - from)), up: Math.round(UP.low + r + (UP.high - UP.low) * Math.sin(Math.PI * at)) };
 }
-const pct = (share) => `${(share * 100).toFixed(1)}%`;
 function worldFrame(room) {
+  const { to } = columnOf(room);
   return {
-    name: wayOf(room).name,
+    name: `to${to}`,
     wash: (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${washStops(name, [[0, "0"], [TOP_FADE, "0z"]])}</linearGradient><rect width="100%" height="100%" fill="url(#${id})"/><rect class="${name}h" width="100%" height="100%"/>` + fromFoot(`<linearGradient id="${id}-hz" gradientUnits="userSpaceOnUse" x1="0" y1="${-BAND.top}" x2="0" y2="${-BAND.peak}">${washStops(name, [[0, "1z"], [0.5, "1q"], [1, "1"]])}</linearGradient><rect y="${-BAND.top}" width="100%" height="${BAND.top}" fill="url(#${id}-hz)"/>`),
     light: (sky, id) => {
-      const { share, up } = worldLightPlace(sky, room);
-      return fromFoot(`<svg x="${pct(share)}" y="${-up}" width="1" height="1" overflow="visible">${lightAt(sky, id, { x: 0, y: 0 })}</svg>`);
+      const { x, up } = worldLightPlace(sky, room);
+      return fromFoot(`<svg x="${x}" y="${-up}" width="1" height="1" overflow="visible">${lightAt(sky, id, { x: 0, y: 0 })}</svg>`);
     },
     shift: (from, to) => {
       const [a, b] = [worldLightPlace(from, room), worldLightPlace(to, room)];
-      return { x: Math.round((b.share - a.share) * NOMINAL_W), y: a.up - b.up };
+      return { x: b.x - a.x, y: a.up - b.up };
     }
   };
 }
@@ -4971,11 +4976,12 @@ async function tell($, sky) {
 function hearRoom(on) {
   on("ui.render", { component: "BesidePrompt" }, async ($, e, next) => {
     const cols = e.props.floatColumns;
-    if (e.surface === "desktop" && typeof cols === "number" && cols > 0 && cols !== heard) {
-      heard = cols;
+    if (e.surface === "desktop" && typeof cols === "number" && cols > 0 && colsKept(cols) !== heard) {
+      const kept = colsKept(cols);
+      heard = kept;
       later($, "the chat`s width was not kept", async () => {
-        if (await read($, room) !== cols)
-          await update($, room, () => cols);
+        if (await read($, room) !== kept)
+          await update($, room, () => kept);
       });
     }
     return next(e);

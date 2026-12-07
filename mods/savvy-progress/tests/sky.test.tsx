@@ -30,6 +30,11 @@ test('through the glass every sky differs from the bare page where its colour ga
   }
 })
 
+test('whatever the picture holds (a sun, a cloud rim, a flash), body text over it keeps AA through the glass', () => {
+  expect(contrast(seenOf(['#ffffff', 1], 'dark'), TEXT.dark)).toBeGreaterThanOrEqual(AA)
+  expect(contrast(seenOf(['#000000', 1], 'light'), TEXT.light)).toBeGreaterThanOrEqual(AA)
+})
+
 test('in the dark each hour of a clear sky is told apart by its horizon, and day is the lightest', () => {
   const horizons = PHASES.map(phase => seenOf(washOf({ phase, at: 0.5 }, 'dark').horizon, 'dark'))
   horizons.forEach((one, i) => horizons.slice(i + 1).forEach(other => expect(gapOf(one, other)).toBeGreaterThanOrEqual(SEEN_GAP)))
@@ -39,25 +44,28 @@ test('in the dark each hour of a clear sky is told apart by its horizon, and day
 
 // The far range's highest crest, px over the window's foot (backdrop-scene.ts, worldFar).
 const FAR_CREST = 341
-// Where the modz panel starts, as a share of the window, measured at 1512 pt wide.
-const PANEL_FROM = 1058 / 1512
+// The chat column as measured at 1512 pt wide: the side list ends near 243 pt, a cell is 8.4 pt.
+const chatEnd = (cols: number) => 243 + cols * 8.4
+// The biggest light's reach from its middle (a low sun).
+const R = 30
 
-test('the world`s sun and moon cross the chat column over the hills, and keep left of the open panel', () => {
-  for (let at = 0; at <= 1; at += 1 / 48) {
-    for (const phase of PHASES) {
-      const sky: Sky = { phase, at }
-      const narrow = worldLightPlace(sky, { cols: 97 })
-      const wide = worldLightPlace(sky, { cols: 144 })
-      expect(narrow.share).toBeLessThan(PANEL_FROM)
-      expect(wide.share).toBeLessThan(1)
-      expect(Math.min(narrow.share, wide.share)).toBeGreaterThan(0.2)
-      expect(narrow.up - 30).toBeGreaterThan(FAR_CREST)
+test('the world`s sun and moon cross the chat column over the hills, never behind the open panel, at any width', () => {
+  for (const cols of [60, 97, 130, 144, 200]) {
+    for (let at = 0; at <= 1; at += 1 / 48) {
+      for (const phase of PHASES) {
+        const { x, up } = worldLightPlace({ phase, at }, { cols })
+        expect(x + R, `${cols} cells, ${phase} ${at}`).toBeLessThan(chatEnd(cols))
+        expect(x - R).toBeGreaterThan(243)
+        expect(up - R).toBeGreaterThan(FAR_CREST)
+      }
     }
   }
   expect(worldLightPlace({ phase: 'day', at: 0.5 }, { cols: 97 }).up).toBeGreaterThan(worldLightPlace({ phase: 'dusk', at: 1 }, { cols: 97 }).up)
-  // Not told the width, the light keeps to the part every layout shows.
-  expect(worldLightPlace({ phase: 'dusk', at: 1 }, undefined).share).toBe(worldLightPlace({ phase: 'dusk', at: 1 }, { cols: 97 }).share)
-  expect(worldSvg({ sky: { phase: 'dusk', at: 1 }, mood: 'idle', room: { cols: 97 } })).not.toBe(worldSvg({ sky: { phase: 'dusk', at: 1 }, mood: 'idle', room: { cols: 144 } }))
+  // Not told the width, the light keeps to the column the open panel leaves.
+  expect(worldLightPlace({ phase: 'dusk', at: 1 }, undefined)).toEqual(worldLightPlace({ phase: 'dusk', at: 1 }, { cols: 97 }))
+  expect(worldSvg({ sky: { phase: 'dusk', at: 1 }, mood: 'sleeping', room: { cols: 97 } })).not.toBe(worldSvg({ sky: { phase: 'dusk', at: 1 }, mood: 'sleeping', room: { cols: 144 } }))
+  // A cell or two of a window being dragged is the same drawing.
+  expect(worldSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping', room: { cols: 145 } })).toBe(worldSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping', room: { cols: 146 } }))
 })
 
 // Stands for the skins mod: `world` on, so the foot scene answers beside the prompt.
@@ -94,7 +102,7 @@ test('desktop: the chat`s width heard beside the prompt is kept, the foot scene 
   await $.command.run({ command: 'world' } as never)
   const foot = await $.ui.mount(FOOT as never)
   expect(((await foot.findAll({ type: 'Client' })) as unknown[]).length).toBeGreaterThan(0)
-  expect(await valueOf($, clock, 'room', value => value === 97)).toBe(97)
+  expect(await valueOf($, clock, 'room', value => value === 96)).toBe(96)
   const backdrop = await $.ui.mount(BACKDROP as never)
   const open = (await backdrop.find({ type: 'Svg' }))?.props?.source as string
   await foot.unmount()

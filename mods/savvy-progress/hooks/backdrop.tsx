@@ -6,6 +6,7 @@ import { isMoved, SETTLE_MS } from './backdrop-change'
 import type { Was } from './backdrop-change'
 import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
 import { ARC_STEPS } from './backdrop-sky'
+import { colsKept } from './backdrop-world'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
@@ -86,10 +87,11 @@ async function tell($: EngineInterface, sky: Sky): Promise<void> {
 function hearRoom(on: On): void {
   on('ui.render', { component: 'BesidePrompt' } as never, async ($, e, next) => {
     const cols = (e.props as { floatColumns?: unknown }).floatColumns
-    if (e.surface === 'desktop' && typeof cols === 'number' && cols > 0 && cols !== heard) {
-      heard = cols
+    if (e.surface === 'desktop' && typeof cols === 'number' && cols > 0 && colsKept(cols) !== heard) {
+      const kept = colsKept(cols)
+      heard = kept
       later($, 'the chat`s width was not kept', async () => {
-        if ((await read($, room)) !== cols) await update($, room, () => cols)
+        if ((await read($, room)) !== kept) await update($, room, () => kept)
       })
     }
 

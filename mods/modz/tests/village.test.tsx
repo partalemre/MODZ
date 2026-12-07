@@ -263,10 +263,11 @@ test('the banner shows the sky the backdrop behind the chat shows; a value that 
     return (await drawAgain($))?.source
   }
   const dusk = await skyOf({ phase: 'dusk', at: 1 })
+  const day = await skyOf({ phase: 'day', at: 0.5 })
   const rainyDay = await skyOf({ phase: 'day', at: 0.5, weather: 'rain' })
 
-  expect(dusk).not.toBe(own)
-  expect(rainyDay).not.toBe(dusk)
+  expect(day).not.toBe(dusk)
+  expect(rainyDay).not.toBe(day)
   expect(rainyDay).toContain('class="drop"')
   expect(dusk).not.toContain('class="drop"')
   expect(await skyOf({ phase: 'noon', at: 2 })).toBe(own)

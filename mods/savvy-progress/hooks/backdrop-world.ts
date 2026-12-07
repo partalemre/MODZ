@@ -21,43 +21,52 @@ const BAND = { top: 560, peak: 350 }
 // The light's way, px from the foot to its middle: its lowest is clear of the far crest by its own size, its highest
 // at noon over the chat's upper part (seen at 949 pt tall; a window under about 650 pt crops the noon sun).
 const UP = { low: 352, high: 640 }
-// The chat column as a share of the window's width, measured in the desktop at 1512 × 949 pt: the side list ends near
-// 243 pt; with the modz panel open the chat ends at 1058 pt (97 cells), without it at the window's edge (144 cells).
-// The light keeps a margin inside both. Fewer cells than WIDE_COLS: the panel is open (or the window is narrow).
-const COLUMN = { from: 0.22, narrow: 0.64, wide: 0.9 }
-const WIDE_COLS = 130
-// Px a share of the width is taken to be while the light slides from one step to the next (the window measured).
-const NOMINAL_W = 1512
+// The chat column in the window's px, measured in the desktop at 1512 × 949 pt: the side list ends near 243 pt and a
+// cell of the chat is 8.4 pt wide, so with the modz panel open (97 cells) the chat ends at 1058 pt, where the panel
+// starts. The light keeps a margin inside the column. Not told the width yet, it takes the open panel's.
+// shortcut: the side list's width is the one measured; a hidden or dragged side list moves the column, and the
+// Backdrop ask carries no geometry of its own (engine 2.1.335) to say so.
+const COLUMN = { left: 243, cell: 8.4, margin: 70, cols: 97 }
+// The width is kept in steps this coarse, so dragging the window's edge redraws the backdrop now and then, not per cell.
+export const COLS_STEP = 4
+const MIN_COLS = 40
 
-type Way = { name: 'wide' | 'narrow'; to: number }
-const wayOf = (room: Room | undefined): Way => ((room?.cols ?? 0) >= WIDE_COLS ? { name: 'wide', to: COLUMN.wide } : { name: 'narrow', to: COLUMN.narrow })
+/** `cols` cells kept to the step below it, the smallest kept at MIN_COLS: what the backdrop keeps of the chat's width. */
+export const colsKept = (cols: number): number => Math.max(MIN_COLS, Math.floor(cols / COLS_STEP) * COLS_STEP)
 
-/** Where the light stands: its middle as a share of the window's width and px up from the foot. */
-export function worldLightPlace(sky: Sky, room: Room | undefined): { share: number; up: number } {
-  const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS
-  const [r] = lookOf(sky)
+const columnOf = (room: Room | undefined): { from: number; to: number } => {
+  const cols = colsKept(room?.cols !== undefined && room.cols > 0 ? room.cols : COLUMN.cols)
 
-  return { share: COLUMN.from + at * (wayOf(room).to - COLUMN.from), up: Math.round(UP.low + r + (UP.high - UP.low) * Math.sin(Math.PI * at)) }
+  return { from: COLUMN.left + COLUMN.margin, to: COLUMN.left + cols * COLUMN.cell - COLUMN.margin }
 }
 
-const pct = (share: number): string => `${(share * 100).toFixed(1)}%`
+/** Where the light stands: its middle in px from the window's left edge and up from its foot. */
+export function worldLightPlace(sky: Sky, room: Room | undefined): { x: number; up: number } {
+  const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS
+  const [r] = lookOf(sky)
+  const { from, to } = columnOf(room)
 
-/** The world's frame for a chat pane `room`: `name` says which way the light takes, part of the drawing's key. */
+  return { x: Math.round(from + at * (to - from)), up: Math.round(UP.low + r + (UP.high - UP.low) * Math.sin(Math.PI * at)) }
+}
+
+/** The world's frame for a chat pane `room`: `name` says how wide a column the light crosses, part of the drawing's key. */
 export function worldFrame(room: Room | undefined): Frame & { name: string } {
+  const { to } = columnOf(room)
+
   return {
-    name: wayOf(room).name,
+    name: `to${to}`,
     wash: (id, name) =>
       `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${washStops(name, [[0, '0'], [TOP_FADE, '0z']])}</linearGradient><rect width="100%" height="100%" fill="url(#${id})"/><rect class="${name}h" width="100%" height="100%"/>` +
       fromFoot(`<linearGradient id="${id}-hz" gradientUnits="userSpaceOnUse" x1="0" y1="${-BAND.top}" x2="0" y2="${-BAND.peak}">${washStops(name, [[0, '1z'], [0.5, '1q'], [1, '1']])}</linearGradient><rect y="${-BAND.top}" width="100%" height="${BAND.top}" fill="url(#${id}-hz)"/>`),
     light: (sky, id) => {
-      const { share, up } = worldLightPlace(sky, room)
+      const { x, up } = worldLightPlace(sky, room)
 
-      return fromFoot(`<svg x="${pct(share)}" y="${-up}" width="1" height="1" overflow="visible">${lightAt(sky, id, { x: 0, y: 0 })}</svg>`)
+      return fromFoot(`<svg x="${x}" y="${-up}" width="1" height="1" overflow="visible">${lightAt(sky, id, { x: 0, y: 0 })}</svg>`)
     },
     shift: (from, to) => {
       const [a, b] = [worldLightPlace(from, room), worldLightPlace(to, room)]
 
-      return { x: Math.round((b.share - a.share) * NOMINAL_W), y: a.up - b.up }
+      return { x: b.x - a.x, y: a.up - b.up }
     },
   }
 }

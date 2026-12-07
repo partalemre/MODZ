@@ -4,9 +4,10 @@
 // name already made plain reads the same when it is named again (rows kept from before are named as they are drawn).
 import type { Lang } from './lang'
 
-// The engine's tags all join two words (task-notification, system-reminder, ide_opened_file); a message that opens
-// with "<div>" names an HTML tag and stays the person's. A row kept from before may hold the bare first line only.
-const ENGINE_TAG = /^<[a-z]+[-_][\w-]*/
+// The engine's tags all join two words (task-notification, system-reminder, ide_opened_file), and its first line
+// holds the tag alone or the whole element; "<div> is off" or "<router-link> is broken" goes on in prose and stays
+// the person's. A row kept from before may hold that first line only, or a cut one ("<task-notif…").
+const ENGINE_OPEN = /^<([a-z]+[-_][\w-]*)([^>]*>)?/
 const NOTICE = /^\[SYSTEM NOTIFICATION\b/i
 const SUMMARY = /<summary>([\s\S]*?)<\/summary>/
 const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/
@@ -32,9 +33,13 @@ const say = (entry: readonly [string, string], lang: Lang, name = ''): string =>
 
 /** Whether the app, not the person, wrote this text (its markup, or a system notice). */
 export function isMachineText(text: string): boolean {
-  const start = text.trimStart()
+  const first = text.trimStart().split('\n')[0]?.trim() ?? ''
+  if (NOTICE.test(first)) return true
+  const open = first.match(ENGINE_OPEN)
+  if (open === null) return false
+  const rest = first.slice(open[0].length).trim()
 
-  return ENGINE_TAG.test(start) || NOTICE.test(start)
+  return open[2] === undefined || rest === '' || rest.includes(`</${open[1]}>`)
 }
 
 // A helper that has not finished ("is waiting on its own background work") is news, not an ending.

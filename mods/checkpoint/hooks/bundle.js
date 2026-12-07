@@ -575,7 +575,7 @@ function ActionRow(ui, o) {
   }))), o.body ?? null));
 }
 
-const ENGINE_TAG = /^<[a-z]+[-_][\w-]*/;
+const ENGINE_OPEN = /^<([a-z]+[-_][\w-]*)([^>]*>)?/;
 const NOTICE = /^\[SYSTEM NOTIFICATION\b/i;
 const SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
 const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
@@ -595,8 +595,15 @@ const SAID = {
 };
 const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
 function isMachineText(text) {
-  const start = text.trimStart();
-  return ENGINE_TAG.test(start) || NOTICE.test(start);
+  const first = text.trimStart().split(`
+`)[0]?.trim() ?? "";
+  if (NOTICE.test(first))
+    return true;
+  const open = first.match(ENGINE_OPEN);
+  if (open === null)
+    return false;
+  const rest = first.slice(open[0].length).trim();
+  return open[2] === undefined || rest === "" || rest.includes(`</${open[1]}>`);
 }
 function helperEntry(verb) {
   if (FAILED.test(verb))

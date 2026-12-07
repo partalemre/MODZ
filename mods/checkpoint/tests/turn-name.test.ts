@@ -40,7 +40,7 @@ test('a row kept with only the first line of the markup still reads plainly, nev
 })
 
 test('a person’s own words stay theirs, even with a "<" in them, and a plain name is named the same again', () => {
-  for (const own of ['<div> is misaligned, fix it', 'a < b ise ne olur?', 'fix login', '<b>kalın</b> yazı neden çıkmıyor']) {
+  for (const own of ['<div> is misaligned, fix it', 'a < b ise ne olur?', 'fix login', '<b>kalın</b> yazı neden çıkmıyor', '<router-link> is broken', '<my-widget> görünmüyor, neden?']) {
     expect(isMachineText(own)).toBe(false)
     expect(turnName(own, 'tr')).toBe(own)
   }

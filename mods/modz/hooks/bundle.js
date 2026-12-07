@@ -3510,15 +3510,15 @@ const BODIES = {
   },
   mythos: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$1.m };
-    stamp$3(f, { x: 0, y: 5, rows: [".....hh", "....ccc", ".....cc", "...hhcc", "..ccccc", ".....cc", "..hhhcc", ".cccccc", ".....cc"], map, cls: BACK });
+    stamp$3(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
     stamp$3(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
     holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
     core(f, tones);
     legs(f, tones.c);
   },
   opus: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo };
-    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchhlhh", "cccclcc", "cccclcc", "cccclcc", "cc.....", "c......"], map, cls: BACK });
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned(tones.c, -0.6) };
+    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK });
     stamp$3(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK });
     stamp$3(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK });
     holding(f, arm, HOLDER, map);
@@ -3535,8 +3535,8 @@ const BODIES = {
     legs(f, tones.c);
   },
   haiku: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo };
-    stamp$3(f, { x: 0, y: 5, rows: ["hhh....", "ccc....", ".cc....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE };
+    stamp$3(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
     holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
     core(f, tones);
     const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];

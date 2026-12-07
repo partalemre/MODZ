@@ -27,8 +27,6 @@ const FILES_SHOWN = 6
 // Rule A: live work in Claude's accent, silence in the waiting colour, a failure red, a finish plain; the kind's colour
 // is on its icon, not on words.
 const NOW_KEY: Partial<Record<NowView['state'], ThemeKey>> = { call: 'claude', thinking: 'claude', starting: 'claude', quiet: 'warning', failed: 'error' }
-// The hover card under a step: at most this many cells of its aim, so it stays a glance (rule E caps it).
-const AIM_MAX = 160
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 
@@ -79,21 +77,6 @@ function kindIcon(ui: Ui, e: ToolEvent) {
   return <ui.Svg key="kind" source={stepIconSvg(kind)} alt={kindWord(kind, plainLang())} width={STEP_ICON} height={STEP_ICON} />
 }
 
-// What a hover on a step reveals (rule E): its tool, the file or command it aimed at, why it was made. Built at draw
-// time and capped, since no hook runs on hover. It opens in the flow under the step: floating, it had no ground of its
-// own and its words sat on the steps below it (seen in the app, 2026-12-06).
-function aimCard(ui: Ui, e: ToolEvent) {
-  const { Box, Text } = ui
-  const aim = (e.path ?? e.target).slice(0, AIM_MAX)
-  if (!aim && !e.because) return null
-  return (
-    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-      <Text wrap="wrap"><Text dimColor>{`${e.tool} `}</Text><Text>{aim}</Text></Text>
-      {e.because ? <Text dimColor wrap="wrap">{e.because.slice(0, AIM_MAX)}</Text> : null}
-    </Box>
-  )
-}
-
 /** `id` is the agent's; `index` the step's place in its history, the key only for a step with no call id. */
 type StepContext = RowContext & { id: string; isLive: boolean; index: number }
 
@@ -104,8 +87,8 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
   const outcome = outcomeOf(e, ctx.isLive)
   const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(' ')
-  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full. The keyed Box
-  // is the hover's anchor; the card under it is never keyed.
+  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full. Nothing opens
+  // under it on hover: a reveal in a list moved every step below it (owner, 2026-12-07).
   const key = e.id ?? String(ctx.index)
   const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool)
   return (
@@ -116,7 +99,6 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
         <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
         <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
       </Box>
-      {ctx.isDesktop ? aimCard(ui, e) : null}
     </Box>
   )
 }

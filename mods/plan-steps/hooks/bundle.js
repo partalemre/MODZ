@@ -2939,31 +2939,6 @@ function markOf(ui, entry, view) {
     height: MARK$1.h
   }));
 }
-const PEEK = { lines: 8, cells: 76 };
-function peekOf(ui, entry, view) {
-  const { Box, Text } = ui;
-  if (entry.state !== "done" || entry.step === undefined)
-    return null;
-  const track = view.tracks[entry.step.key];
-  const helpers = (track?.agents ?? []).filter((agent) => !agent.isRunning).map((agent) => `•  ${helperTask(agent, view.outside)}`);
-  const files = filesText(track?.files ?? []);
-  if (helpers.length === 0 && files === "")
-    return null;
-  const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map((line) => line.slice(0, PEEK.cells));
-  return h(Box, {
-    display: "none",
-    hover: { display: "flex" },
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, helpers.length > 0 ? h(Text, {
-    key: "peek-head",
-    dimColor: true
-  }, words().agentsDone(helpers.length)) : null, lines.map((line, n) => h(Text, {
-    key: `peek-${n}`
-  }, line)));
-}
 function rowOf(ui, entry, view) {
   const { Box } = ui;
   const isCurrent = entry.state === "current" && entry.more === undefined;
@@ -2976,7 +2951,7 @@ function rowOf(ui, entry, view) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, wordsOf(ui, entry, view), peekOf(ui, entry, view)));
+  }, wordsOf(ui, entry, view)));
 }
 function helpersOf(view, index) {
   const step = view.plan.steps[index];

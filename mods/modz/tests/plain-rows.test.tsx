@@ -21,11 +21,10 @@ const row = (props: ReturnType<typeof call>, surface: 'terminal' | 'desktop') =>
 const group = (calls: ReturnType<typeof call>[], more: { isExpanded?: boolean; surface?: 'terminal' | 'desktop' } = {}) =>
   ({ ...SITE, surface: more.surface ?? 'desktop', component: 'ToolGroup', requestId: 'group:1', props: { calls, isActive: false, isExpanded: more.isExpanded === true } }) as const
 
-// Every piece of text the drawing shows, in order, as one string; a markdown line is its text. A hover card is hidden
-// until the pointer rests on its row (plain-peek.test.tsx), so it is not what the row says.
+// Every piece of text the drawing shows, in order, as one string; a markdown line is its text. A step's detail control
+// ("Ayrıntı" and its ▸, plain-peek.test.tsx) is no part of what the row says.
 const leaves = (node: any): string[] => {
-  if (typeof node === 'string') return [node]
-  if (node?.props?.display === 'none') return []
+  if (typeof node === 'string') return node === '▸' || node === '▾' ? [] : [node]
 
   return node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(leaves)
 }

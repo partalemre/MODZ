@@ -187,15 +187,15 @@ test('rule A: the state word takes its theme key; no word or frame takes a fixed
   expect(fixedInks(await (await $.ui.mount(groupOf('desktop'))).drawn())).toEqual([])
 })
 
-test('desktop: hovering a card with a failing check names it, in the flow under the picture', async ($: any, on: any) => {
+test('desktop: a card with a failing check names it under the picture, always: nothing in the row waits for a hover', async ($: any, on: any) => {
   const gh = newGh({ answer: openPr({ statusCheckRollup: [{ name: 'unit tests', status: 'COMPLETED', conclusion: 'FAILURE' }] }) })
   const clock = await setup($, on, { gh })
   await openThePr($, clock)
   const ui = await $.ui.mount(groupOf('desktop'))
   const anchor = await ui.find({ key: `h-${PR_URL}` })
-  const reveal = JSON.stringify(anchor.children.find((child: any) => child.props?.display === 'none'))
+  const drawn = JSON.stringify(anchor)
 
-  expect(reveal).toContain('"hover":{"display":"flex"}')
-  expect(reveal).not.toContain('absolute')
-  expect(reveal).toContain('unit tests')
+  expect(drawn).not.toContain('"display":"none"')
+  expect(drawn).not.toContain('"hover":{"display"')
+  expect(drawn).toContain('unit tests')
 })

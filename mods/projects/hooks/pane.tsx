@@ -1,7 +1,7 @@
 
 import { detailPane } from './detail'
 import { spent } from './build'
-import { agoText, percentText, tokensText } from './format'
+import { percentText, tokensText } from './format'
 import { WIDE_ROW, dotPic, factsPic, mapPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -56,9 +56,9 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
     )
   }
 
-  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Hovering the
-  // row opens where it stopped under it (rule E); the row says its facts without it. The keyed column is the hover's
-  // anchor, so the card sits below the row instead of beside its facts.
+  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Nothing opens
+  // under the row on hover: a reveal in a list moved every row below it (owner, 2026-12-07); where it stopped is
+  // in the map's caption over the list, which a hover inside the picture moves nothing to show.
   return (
     <Box key={key} flexDirection="column">
       <Box flexDirection="row" columnGap={1} alignItems="center">
@@ -66,7 +66,6 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
         <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
         <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
       </Box>
-      {peekOf(ui, project, view.nowMs)}
     </Box>
   )
 }
@@ -77,24 +76,6 @@ function budgeted<T extends { isInteractive: true }>(pic: T, project: Project): 
   const { isInteractive: _frame, ...still } = pic
 
   return still
-}
-
-const PEEK_CELLS = 76
-
-// Where the project stopped and when, built at draw time: no hook runs on hover. In the flow, not floating: a floating
-// card has no ground of its own and its words sat on the rows below it (seen in the app, 2026-12-06).
-function peekOf(ui: Ui, project: Project, nowMs: number) {
-  const { Box, Text } = ui
-  const stopped = stoppedAt(project)
-  if (stopped === '') return null
-  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs)
-
-  return (
-    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
-      <Text dimColor>{when}</Text>
-      <Text>{stopped.slice(0, PEEK_CELLS)}</Text>
-    </Box>
-  )
 }
 
 export function listPane(ui: Ui, view: PaneView) {

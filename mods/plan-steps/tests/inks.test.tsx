@@ -59,7 +59,7 @@ for (const surface of ['desktop', 'terminal']) {
   })
 }
 
-test('a done step: a green tick, and its row reveals its files while hovered', async ($: any, on: any) => {
+test('a done step: a green tick, and nothing under its row waits for a hover', async ($: any, on: any) => {
   await setup($, on)
   await planned($)
   const pane = await $.ui.mount(paneOf('desktop'))
@@ -67,9 +67,7 @@ test('a done step: a green tick, and its row reveals its files while hovered', a
   const drawn = JSON.stringify(row)
 
   expect(drawn).toContain('var(--ok)')
-  expect(drawn).toContain('"display":"none"')
-  expect(drawn).toContain('"hover":{"display":"flex"}')
-  // In the flow under the words: a floating card sat on the rows below it.
-  expect(drawn).not.toContain('"position":"absolute"')
-  expect(drawn).toContain('metin.md')
+  // A reveal in the list moved every step below it (owner, 2026-12-07).
+  expect(drawn).not.toContain('"display":"none"')
+  expect(drawn).not.toContain('"hover":{"display"')
 })

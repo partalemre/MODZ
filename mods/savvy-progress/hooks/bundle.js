@@ -7784,7 +7784,6 @@ const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).ma
 const STEPS_SHOWN = 5;
 const FILES_SHOWN = 6;
 const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", quiet: "warning", failed: "error" };
-const AIM_MAX = 160;
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
 function nowTree(ui, a, ctx) {
@@ -7833,27 +7832,6 @@ function kindIcon(ui, e) {
     height: STEP_ICON
   });
 }
-function aimCard(ui, e) {
-  const { Box, Text } = ui;
-  const aim = (e.path ?? e.target).slice(0, AIM_MAX);
-  if (!aim && !e.because)
-    return null;
-  return h(Box, {
-    display: "none",
-    hover: { display: "flex" },
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    dimColor: true
-  }, `${e.tool} `), h(Text, null, aim)), e.because ? h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, e.because.slice(0, AIM_MAX)) : null);
-}
 function stepTree(ui, e, ctx) {
   const { Box, Text } = ui;
   const outcome = outcomeOf(e, ctx.isLive);
@@ -7885,7 +7863,7 @@ function stepTree(ui, e, ctx) {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
-  }, outcome.glyph))), ctx.isDesktop ? aimCard(ui, e) : null);
+  }, outcome.glyph))));
 }
 function stepsTree(ui, a, ctx) {
   const { Box } = ui;

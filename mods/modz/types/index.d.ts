@@ -64,9 +64,11 @@ export type Weights = { items: Weight[]; tokens: number }
 
 declare module 'claude-code' {
   interface PluginState {
+    // `peek`: whether a chat row's detail card is open, by the call's id ('kept': open and left open while another
+    // opens). `dock`: the newest rows' cards, for the experimental hover dock (plain-dock.tsx, MODZ_PEEK=dock).
     // `isOn` is true while the hub runs: a mod's pane then draws its "← MODZ" button (kit/home.tsx). `unanswered`
     // names the pane of a row whose mod did not put it up when asked.
-    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
+    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null; peek: import('claude-code').StateFamily<'' | 'open' | 'kept'>; dock: unknown }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village
     // (hooks/village.ts) reads `self` too.

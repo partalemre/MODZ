@@ -66,9 +66,14 @@ Aşağıdaki A–G kuralları (§0.1–§0.4) her şeyden önce gelir.
    çıkarmak için (hub başı, karar kartı): dolgusuz, 1px kenar (`subtle` ya da rolün anahtarı), rx 10.
 8. **Tipografi.** Başlık 16/600 · satır başlığı 13/560 güçlü · gövde 12 normal · meta 12 sessiz (kural A). Mono yalnızca
    veri, kod ve ölçüde. Terminalde `● ETİKET` yerine kalın, cümle düzeninde, `dimColor` etiket.
-9. **Üzerine gelince açılan bilgi (kural E).** `key`'li `Box` bir hover alanıdır; içindeki `display="none"` +
-   `hover={{ display: 'flex' }}` çocuk, işaretçi üstündeyken görünür (`position="absolute"` ile hiçbir şeyi itmez).
-   Hover'da kanca çalışmaz: gösterilen çizim anında kurulur, ≤10 satır × 76 hücre. Satır hover olmadan da tam işe yarar.
+9. **Üzerine gelme yalnız biçim değiştirir; ayrıntı basışla açılır (kural E, 2026-12-07).** Sohbette ve bir listede
+   işaretçi hiçbir şeyi açmaz, hiçbir şeyi itmez: satırın düğmesi soluktan tam renge gelir, sözleri altı çizilir,
+   o kadar. Akışta açılan gizli kart (`display="none"` + `hover={{ display: 'flex' }}`) satırı büyütüp altındakileri
+   kaydırıyordu; işaretçi sohbette gezerken satırlar art arda açılıp kapanıyordu (sahibi, 2026-12-07). Ayrıntı,
+   satırın "Ayrıntı" düğmesine basınca altında açılan karttır (`plain-open.tsx`, `plain-card.tsx`): aynı anda bir
+   kart açık, "Açık tut" ile tutulan hariç. Akışı değiştirmeyen tek hover açılımı: bir panelde ya da bandda
+   `position="absolute"` ile yüzen kart, ve Svg'nin kendi çerçevesi içindeki `:hover`. Sahnedeki yengeç kartı tek
+   bir Client'ındır (ana yengecinki): iki kart aynı anda var olamaz.
 10. **Yengeç çıplak değildir (kural G).** Görülen her yengeç işini söyleyen kostüm giyer; işi yoksa gündelik kostüm.
    32 px'te okunur: başlık + bir gövde parçası + elinde bir alet, 2–3 doygun renk, meslekler ilk bakışta ayrılır.
 

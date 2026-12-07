@@ -1,10 +1,9 @@
 import type { CrabMood } from '../types'
 import type { Was } from './backdrop-change'
-import { ARC_STEPS, farY, glowDef, heavens, HORIZON, SKY_FRAME, SUN, washCss } from './backdrop-sky'
+import { ARC_STEPS, farY, glowDef, heavens, HORIZON, meteorCss, SKY_FRAME, SUN, washCss } from './backdrop-sky'
 import type { Frame } from './backdrop-sky'
-import { fromFoot, worldFrame } from './backdrop-world'
-import type { Room } from './backdrop-world'
-import { CROSS_S, fogBanks, H, snowCap, W, weatherCss } from './backdrop-weather'
+import { fromFoot, WORLD_FRAME } from './backdrop-world'
+import { fogBanks, H, snowCap, W, weatherCss } from './backdrop-weather'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
 
@@ -86,6 +85,7 @@ ${washCss(sky, 'b-s')}
 .b-fall{animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
 @keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:1}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
+${meteorCss}
 ${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`
@@ -94,18 +94,18 @@ ${weatherCss}${moving}
  * `at`: the clock in ms, which only places the clouds on their round; without it they start where they are drawn.
  * `was`: the sky it is moving on from, while that change plays (backdrop.tsx keeps it for SETTLE_MS).
  */
-export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined; room?: Room | undefined }
+export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined }
 
-/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Only the
- *  world reads `room` (the chat's width), so only its key holds it. */
-export const backdropKey = ({ sky, mood, room }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, room === undefined ? '' : worldFrame(room).name].join(' ')
+/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Nothing
+ *  of the window's layout is in it, so a side panel opening or closing never has it made again. */
+export const backdropKey = ({ sky, mood }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood].join(' ')
 
 const SECOND_MS = 1000
 
 // The air (backdrop-sky.ts) and its style, for the clock `at`, laid out by `frame`: the wash first, then the old one
 // fading, what lies under the light, the light, and what passes over it.
 function airOf({ sky, at = 0, was }: BackdropSpec, frame: Frame): { style: string; wash: string; back: string; light: string; front: string } {
-  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS) % CROSS_S, at, was, frame })
+  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame })
 
   return { style: css(sky, drawn.css), wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
 }
@@ -116,14 +116,17 @@ const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string })
   return tint === undefined ? '' : `${glowDef('b-g-mood', tint)}<ellipse class="b-hz${mood === 'working' ? ' b-breath' : ' b-in'}" cx="${place.cx}" cy="${place.cy}" rx="${place.rx}" ry="170" fill="url(#b-g-mood)"/>`
 }
 
-/** The window's backdrop under `sky` in `mood`: one drawing for light and dark windows, the same for the same spec. */
+// The picture (W × H) cropped to fill the window, kept on the window's foot, where the hills are.
+const inView = (inner: string): string => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${inner}</g></svg>`
+
+/** The window's backdrop under `sky` in `mood`: one drawing for light and dark windows, the same for the same spec.
+ *  The light is laid in the window's own pixels, between the air behind it and the clouds and land before it. */
 export function backdropSvg(spec: BackdropSpec): string {
   const { style, wash, back, light, front } = airOf(spec, SKY_FRAME)
-  const air = wash + back + light + front
   const horizon = moodGlow(spec.mood, { cx: String(W / 2), cy: HORIZON, rx: String(W * 0.6) })
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === 'working' ? embers() : ''}<path class="b-near" d="${under(nearY)}"/>${pines()}`
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${style}<g class="b-art">${air}${land}</g></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${inView(wash + back)}${light}${inView(front + land)}</svg>`
 }
 
 // ---------------------------------------------------------------------------
@@ -184,10 +187,9 @@ function onLand({ sky, was }: BackdropSpec): string {
 
 /** The window's backdrop with the land at its foot: one drawing for light and dark windows. Its key is `backdropKey`. */
 export function worldSvg(spec: BackdropSpec): string {
-  const { style, wash, back, light, front } = airOf(spec, worldFrame(spec.room))
+  const { style, wash, back, light, front } = airOf(spec, WORLD_FRAME)
   const glow = moodGlow(spec.mood, { cx: '50%', cy: -worldMid(0), rx: '62%' })
-  const inView = (inner: string): string => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${inner}</g></svg>`
-  // The wash and the light are laid in the window's own pixels (backdrop-world.ts); stars and clouds in the picture's.
+  // The wash (backdrop-world.ts) and the light (backdrop-sky.ts) are laid in the window's own pixels; stars and clouds in the picture's.
   const sky = wash + inView(back) + light + inView(front)
   const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${spec.mood === 'working' ? worldEmbers() : ''}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>${onLand(spec)}`)
 

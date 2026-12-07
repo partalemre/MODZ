@@ -6,7 +6,6 @@ import { isMoved, SETTLE_MS } from './backdrop-change'
 import type { Was } from './backdrop-change'
 import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
 import { ARC_STEPS } from './backdrop-sky'
-import { colsKept } from './backdrop-world'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
@@ -21,9 +20,6 @@ import type { Sky } from './sun'
 // the drawing made again: `crab` when the session starts or ends a turn, `skyStep` when the sun has moved on.
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const skyStep = atom({ plugin: 'savvy-progress', key: 'skyStep' } as const, '')
-// The chat pane's width in cells, as the app tells it beside the prompt (`floatColumns`): the world keeps its sun and
-// moon over the column the side panel leaves in view (backdrop-world.ts). Written only when it changes.
-const room = atom({ plugin: 'savvy-progress', key: 'room' } as const, 0)
 // The sky the backdrop shows (its phase, the sun's step, the weather), for the modz panel's village to show the same
 // one. Written only when it changes: a couple of times an hour.
 const shownSky = atom({ plugin: 'savvy-progress', key: 'sky' } as const, null as Sky | null)
@@ -35,13 +31,13 @@ const PAINTER = 'skins'
 // How often an idle session looks whether the sun has moved a step: the sky follows the hour with no turn running.
 const LOOK_MS = 5 * 60_000
 
-// `isWorld`: the world, whose light keeps over the chat column, reads the chat's width; the sky alone does not.
-const specOf = async ($: EngineInterface, isWorld = false): Promise<BackdropSpec> => {
+// Nothing of the window's layout is read: a side panel opening or closing never has the backdrop made again.
+const specOf = async ($: EngineInterface): Promise<BackdropSpec> => {
   const io = stripIo($)
   const at = await io.now()
   const sky = { ...skyOf(at, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
 
-  return { sky, mood: (await read($, crab)).mood, at, ...(isWorld ? { room: { cols: await read($, room) } } : {}) }
+  return { sky, mood: (await read($, crab)).mood, at }
 }
 
 // The drawing last made: kept while what it shows is the same, so the app keeps its frame and the loops go on.
@@ -73,37 +69,6 @@ function later($: EngineInterface, failure: string, write: () => Promise<void>):
   $.clock.after(0, () => void write().catch((cause: unknown) => $.ui.log(`savvy-progress: ${failure}: ${String(cause)}`, { to: 'debug' })))
 }
 
-// The width last kept, and the one waiting to be: a window being dragged sends a burst of widths, and only the last,
-// once none has come for SETTLE_ROOM_MS, is written (each write draws the backdrop again).
-let heard: number | undefined
-const pending = { wanted: undefined as number | undefined, turn: 0 }
-const SETTLE_ROOM_MS = 500
-
-// Kept only if no other width came since: `heard` moves once the write went through, so a refused one is tried again.
-async function keepRoom($: EngineInterface, kept: number, turn: number): Promise<void> {
-  if (turn !== pending.turn) return
-  try {
-    if ((await read($, room)) !== kept) await update($, room, () => kept)
-    heard = kept
-  } finally {
-    if (turn === pending.turn) pending.wanted = undefined
-  }
-}
-
-// A width heard: back to the one kept calls off the one waiting; a new one waits its turn.
-function hearCols($: EngineInterface, cols: number): void {
-  const kept = colsKept(cols)
-  if (kept === (pending.wanted ?? heard)) return
-  pending.turn += 1
-  if (kept === heard) {
-    pending.wanted = undefined
-    return
-  }
-  pending.wanted = kept
-  const turn = pending.turn
-  $.clock.after(SETTLE_ROOM_MS, () => void keepRoom($, kept, turn).catch((cause: unknown) => $.ui.log(`savvy-progress: the chat's width was not kept: ${String(cause)}`, { to: 'debug' })))
-}
-
 // What the village is told: the sky as drawn, the sun's place in the backdrop's own steps.
 const toldOf = (sky: Sky): Sky => ({ phase: sky.phase, at: Math.round(sky.at * ARC_STEPS) / ARC_STEPS, ...(sky.weather === undefined ? {} : { weather: sky.weather }) })
 
@@ -112,19 +77,7 @@ async function tell($: EngineInterface, sky: Sky): Promise<void> {
   if (JSON.stringify(await read($, shownSky)) !== JSON.stringify(told)) await update($, shownSky, () => told)
 }
 
-// Hears the chat pane's width where the app asks what stands beside the prompt, and passes the ask on untouched:
-// registered before the foot scene's hook (register.tsx), so it hears every ask whatever that hook answers.
-function hearRoom(on: On): void {
-  on('ui.render', { component: 'BesidePrompt' } as never, async ($, e, next) => {
-    const cols = (e.props as { floatColumns?: unknown }).floatColumns
-    if (e.surface === 'desktop' && typeof cols === 'number' && cols > 0) hearCols($, cols)
-
-    return next(e)
-  }).catch(($, e, next) => next(e))
-}
-
 export function onBackdrop(on: On): void {
-  hearRoom(on)
   // `as never`: the types this is checked against (Claude Code 2.1.296) name no Backdrop.
   on('ui.render', { component: 'Backdrop' } as never, async ($, e, next) => {
     const ui = $.ui.resolve(e) as Ui
@@ -134,7 +87,7 @@ export function onBackdrop(on: On): void {
     const { Svg } = ui
     watch($)
     await read($, skyStep)
-    const spec = await specOf($, isWorld)
+    const spec = await specOf($)
     const now = spec.at ?? 0
     // The first drawing of a run has nothing to move on from; later ones show the hour or the weather moving.
     if (drawn !== undefined && isMoved(drawn.sky, spec.sky)) {

@@ -21,6 +21,8 @@ export type PeekCache = { entries: Map<string, Entry>; busy: Set<string> }
 
 // A file checked this recently is not stat'ed again; a page redraws far more often than files change.
 const FRESH_MS = 5_000
+// A thumbnail's JPEG quality (0–100): a glance, kept small enough for a drawing.
+const JPEG_QUALITY = 60
 // How many files one page previews, and how many of them may carry a picture.
 export const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 } as const
 const CACHE_MAX = 400
@@ -73,7 +75,7 @@ async function imagePeek(io: PeekIo, base: Peek, opts: { stamp: string; isThumbe
   const peek = { ...base, ...(pixels ? { pixels } : {}) }
   if (!opts.isThumbed || !io.thumbDir) return peek
   const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`
-  const made = await io.run(['sips', '-Z', String(PEEK.thumbPx), '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', base.path, '--out', out])
+  const made = await io.run(['sips', '-Z', String(PEEK.thumbPx), '-s', 'format', 'jpeg', '-s', 'formatOptions', String(JPEG_QUALITY), base.path, '--out', out])
   if (made.exitCode !== 0) return peek
   const thumb = await io.readBytes(out)
   return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek

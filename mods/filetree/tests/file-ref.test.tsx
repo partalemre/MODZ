@@ -2,7 +2,7 @@
 // for it and how little, and the element every mod draws a file name with.
 import { expect, test } from 'claude-code/testing'
 
-import { firstLines, isSecretPath, looksBinary, peekCard, shortMiddle, sizeText } from '../hooks/kit/file-peek'
+import { firstLines, isSecretPath, looksBinary, looksSecret, peekCard, shortMiddle, sizeText } from '../hooks/kit/file-peek'
 import { cachedPeeks, peekCache, type PeekIo, PEEK_LIMITS, warmPeeks } from '../hooks/kit/file-peek-read'
 import { setLang } from '../hooks/kit/lang'
 
@@ -42,7 +42,8 @@ function ioOf(disk: Disk, os: PeekIo['os'] = 'darwin') {
 }
 
 test('the pure helpers: secrets by name, binary bytes, lines made safe, a path cut in its middle', () => {
-  for (const path of ['/w/.env', '/w/.env.local', '/w/id_ed25519', '/w/keys/server.pem', '/h/.ssh/config', '/w/credentials.json']) expect(isSecretPath(path)).toBe(true)
+  const secret = ['/w/.env', '/w/.env.local', '/w/.envrc', '/w/id_ed25519', '/w/keys/server.pem', '/h/.ssh/config', '/w/credentials.json', '/h/.credentials.json', '/h/.pgpass', '/w/prod.tfvars', '/h/.config/gh/hosts.yml', '/h/.claude.json', '/h/.netrc', '/h/.zshrc', '/h/.zprofile', '/h/.bashrc', '/h/.bash_profile', '/h/.profile']
+  for (const path of secret) expect(isSecretPath(path)).toBe(true)
   for (const path of ['/w/.env.example', '/w/src/env.ts', '/w/README.md']) expect(isSecretPath(path)).toBe(false)
   expect(looksBinary('ab\u0000cd')).toBe(true)
   expect(looksBinary('plain words')).toBe(false)
@@ -53,6 +54,14 @@ test('the pure helpers: secrets by name, binary bytes, lines made safe, a path c
   expect(cut).toContain('…')
   expect(cut.endsWith('memory.ts')).toBe(true)
   expect(sizeText(2048)).toBe('2.0 KB')
+})
+
+test('a line that looks like a key hides the whole card; ordinary code does not', () => {
+  // Made up and put together here, so no scanner takes this file for one holding keys.
+  const fake = (head: string, body: string) => `${head}${body}`
+  const lines = [fake('OPENAI=sk', '-abcdefghijklmnop1234'), fake('token gh', 'p_abcdefghijklmnopqrstuvwxyz12'), fake('xox', 'b-123456789012-abc'), fake('AK', 'IAABCDEFGHIJKLMNOP'), fake('-----BEGIN RSA PRIV', 'ATE KEY-----'), fake('API_KEY', '=hunter2hunter2'), fake('GITHUB_TOKEN', ': abcd1234'), fake('DB_PASSWORD', ' = "pa55word"')]
+  for (const line of lines) expect(looksSecret(`x\n${line}\n`)).toBe(true)
+  for (const line of ['password: string', 'const key = map.get(k)', 'export const TOKEN_TTL_MS = 5_000']) expect(looksSecret(line)).toBe(false)
 })
 
 test('the card says what a file is, in Turkish too, and what it cannot show', () => {
@@ -83,7 +92,7 @@ test('reading: a secret-looking file is never read, a missing one says so, a big
 })
 
 test('reading: a private key is caught by its first line, a picture gets its size and a small thumbnail', async () => {
-  const { io, calls } = ioOf({ '/w/notes.txt': { text: '-----BEGIN OPENSSH PRIVATE KEY-----\nabc' }, '/w/p.png': { size: 90_000 } })
+  const { io, calls } = ioOf({ '/w/notes.txt': { text: `-----BEGIN OPENSSH PRIV${'ATE KEY'}-----\nabc` }, '/w/p.png': { size: 90_000 } })
   const cache = peekCache()
   await warmPeeks(cache, io, { paths: ['/w/notes.txt', '/w/p.png'], now: NOW })
   const got = cachedPeeks(cache, ['/w/notes.txt', '/w/p.png'])
@@ -91,6 +100,15 @@ test('reading: a private key is caught by its first line, a picture gets its siz
   expect(got['/w/notes.txt']?.lines).toBeUndefined()
   expect(got['/w/p.png']).toMatchObject({ state: 'image', pixels: { width: 800, height: 600 }, thumb: 'AAAA' })
   expect(calls.some(c => c.startsWith('sips -Z 240'))).toBe(true)
+})
+
+test('a .env reached through a link is a secret: never read, its card empty', async () => {
+  const { io, calls } = ioOf({ '/w/config.txt': { text: 'KEY=1' } })
+  const linked: PeekIo = { ...io, stat: async path => ({ ...(await io.stat(path)), realPath: '/w/.env' }) }
+  const cache = peekCache()
+  await warmPeeks(cache, linked, { paths: ['/w/config.txt'], now: NOW })
+  expect(cachedPeeks(cache, ['/w/config.txt'])['/w/config.txt']?.state).toBe('secret')
+  expect(calls.some(call => call.startsWith('read'))).toBe(false)
 })
 
 test('reading is cached by size and age: a second ask within a few seconds reads nothing, an unchanged file is not read again', async () => {

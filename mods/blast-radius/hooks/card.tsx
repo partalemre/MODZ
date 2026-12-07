@@ -58,9 +58,8 @@ function toggleOf(ui: Ui, props: CardProps) {
 
 function actions(ui: Ui, props: CardProps, look: { hasFocus: boolean }) {
   const { Box, Button, Text } = ui
-  const said = words()
   if (props.phase === 'striking') {
-    const doing = said.doing(props.view.icon === 'trash')
+    const doing = words().doing(props.view.icon === 'trash')
 
     return <Text key="doing" color={TERMINAL_KEY.danger}>{doing}</Text>
   }
@@ -69,7 +68,6 @@ function actions(ui: Ui, props: CardProps, look: { hasFocus: boolean }) {
     <Box key="actions" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Button key="run" label={props.view.action.label} hotkey={props.view.action.hotkey} variant="secondary" onPress={props.onRun} />
       <Button key="cancel" label={props.view.cancel.label} hotkey={props.view.cancel.hotkey} variant="secondary" {...(look.hasFocus ? { autoFocus: true } : {})} onPress={props.onCancel} />
-      <Box key="holder" marginLeft={1}><Text dimColor>{said.holder}</Text></Box>
     </Box>
   )
 }

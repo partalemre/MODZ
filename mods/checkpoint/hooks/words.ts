@@ -8,7 +8,6 @@ export type Words = {
   ago: (ms: number) => string
   hubDetail: (count: number) => string
   headerMeta: (count: number, ago: string) => string
-  newest: (ago: string) => string
   emptyLead: string
   emptyRest: string
   turnsSaved: (turns: number) => string
@@ -26,15 +25,15 @@ export type Words = {
   cancel: { label: string; hotkey: string }
   redo: string
   files: (count: number) => string
-  // The tool chips' name for a reader: their monograms in a row.
-  tools: (glyphs: string[]) => string
+  // What a turn did beside its files, by the tool kind's glyph (meta.ts): only the kinds a file count leaves unsaid.
+  did: Partial<Record<string, string>>
   undone: string
   willDelete: string
   moreFiles: (count: number) => string
   more: (count: number) => string
-  toRestore: (count: number) => string
   toDelete: (count: number) => string
-  lines: string
+  // Beside the card's +/− counts: what they count.
+  linesChanged: string
   summary: (restore: number, remove: number) => string
   checking: string
   undoing: string
@@ -74,7 +73,7 @@ function agoEn(ms: number): string {
 }
 
 function agoTr(ms: number): string {
-  if (ms < MINUTE) return `${Math.max(0, Math.round(ms / SECOND))} sn önce`
+  if (ms < MINUTE) return 'az önce'
   if (ms < HOUR) return `${Math.round(ms / MINUTE)} dk önce`
   if (ms < DAY) return `${Math.round(ms / HOUR)} sa önce`
 
@@ -86,7 +85,6 @@ const EN: Words = {
   ago: agoEn,
   hubDetail: count => (count === 1 ? '1 restore point' : `${count} restore points`),
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
-  newest: ago => `newest ${ago}`,
   emptyLead: 'No restore points yet',
   emptyRest: 'one is saved quietly before the first file change',
   turnsSaved: turns => `${plural(turns, 'turn', 'turns')} saved`,
@@ -101,15 +99,14 @@ const EN: Words = {
   confirm: { label: 'Restore files', hotkey: 'r' },
   cancel: { label: 'Cancel', hotkey: 'c' },
   redo: 'Redo',
-  files: count => `+${plural(count, 'file', 'files')}`,
-  tools: glyphs => `tools ${glyphs.join(' ')}`,
+  files: count => `${plural(count, 'file', 'files')} changed`,
+  did: { $: 'ran commands', G: 'used the web', A: 'used helper agents' },
   undone: 'undone',
   willDelete: 'will be deleted',
   moreFiles: count => `+ ${plural(count, 'more file', 'more files')}`,
   more: count => `+ ${count} more`,
-  toRestore: count => `${count} to restore`,
   toDelete: count => `${count} to delete`,
-  lines: 'lines',
+  linesChanged: 'lines added and removed',
   summary: (restore, remove) => [`${plural(restore, 'file', 'files')} will be restored`, remove > 0 ? `${plural(remove, 'new file', 'new files')} will be deleted` : ''].filter(Boolean).join(', ') + '. The current state is saved first.',
   checking: 'Checking…',
   undoing: 'Undoing…',
@@ -120,7 +117,7 @@ const EN: Words = {
   failedHalfway: 'The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.',
   commitsKept: count => `${plural(count, 'saved version', 'saved versions')} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: 'Files marked for the next saved version (staged) go back as they were too.',
-  ignoredKept: 'Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.',
+  ignoredKept: 'Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.',
   restored: (count, target) => `Restored ${plural(count, 'file', 'files')} to before ${target}.`,
   toggled: isOn => `restore points ${isOn ? 'on' : 'off'}`,
   toggleLine: 'Quietly saves a restore point before each turn\'s first file change: on/off',
@@ -133,7 +130,6 @@ const TR: Words = {
   ago: agoTr,
   hubDetail: count => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
-  newest: ago => `en yenisi ${ago}`,
   emptyLead: 'Henüz geri dönüş noktası yok',
   emptyRest: 'ilk dosya değişikliğinden önce sessizce alınır',
   turnsSaved: turns => `${turns} tur kayıtlı`,
@@ -148,15 +144,14 @@ const TR: Words = {
   confirm: { label: 'Dosyaları geri al', hotkey: 'g' },
   cancel: { label: 'Vazgeç', hotkey: 'v' },
   redo: 'Yinele',
-  files: count => `+${count} dosya`,
-  tools: glyphs => `araçlar ${glyphs.join(' ')}`,
+  files: count => `${count} dosya değişti`,
+  did: { $: 'komut çalıştırdı', G: 'internete baktı', A: 'yardımcı ajan kullandı' },
   undone: 'geri alındı',
   willDelete: 'silinecek',
   moreFiles: count => `+${count} dosya daha`,
   more: count => `+${count} daha`,
-  toRestore: count => `${count} geri yüklenecek`,
   toDelete: count => `${count} silinecek`,
-  lines: 'satır',
+  linesChanged: 'eklenecek ve silinecek satır',
   summary: (restore, remove) => [`${restore} dosya geri yüklenecek`, remove > 0 ? `${remove} yeni dosya silinecek` : ''].filter(Boolean).join(', ') + '. Önce şimdiki hal kaydedilir.',
   checking: 'Denetleniyor…',
   undoing: 'Geri alınıyor…',
@@ -167,7 +162,7 @@ const TR: Words = {
   failedHalfway: 'Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele\'ye basın.',
   commitsKept: count => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: 'Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.',
-  ignoredKept: 'Git\'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.',
+  ignoredKept: 'Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.',
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: isOn => `geri dönüş noktaları ${isOn ? 'açık' : 'kapalı'}`,
   toggleLine: 'Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa',

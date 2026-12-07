@@ -244,7 +244,7 @@ function agoEn(ms) {
 }
 function agoTr(ms) {
   if (ms < MINUTE)
-    return `${Math.max(0, Math.round(ms / SECOND))} sn önce`;
+    return "az önce";
   if (ms < HOUR)
     return `${Math.round(ms / MINUTE)} dk önce`;
   if (ms < DAY)
@@ -256,7 +256,6 @@ const EN = {
   ago: agoEn,
   hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
-  newest: (ago) => `newest ${ago}`,
   emptyLead: "No restore points yet",
   emptyRest: "one is saved quietly before the first file change",
   turnsSaved: (turns) => `${plural(turns, "turn", "turns")} saved`,
@@ -271,15 +270,14 @@ const EN = {
   confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
-  files: (count) => `+${plural(count, "file", "files")}`,
-  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
+  files: (count) => `${plural(count, "file", "files")} changed`,
+  did: { $: "ran commands", G: "used the web", A: "used helper agents" },
   undone: "undone",
   willDelete: "will be deleted",
   moreFiles: (count) => `+ ${plural(count, "more file", "more files")}`,
   more: (count) => `+ ${count} more`,
-  toRestore: (count) => `${count} to restore`,
   toDelete: (count) => `${count} to delete`,
-  lines: "lines",
+  linesChanged: "lines added and removed",
   summary: (restore, remove) => [`${plural(restore, "file", "files")} will be restored`, remove > 0 ? `${plural(remove, "new file", "new files")} will be deleted` : ""].filter(Boolean).join(", ") + ". The current state is saved first.",
   checking: "Checking…",
   undoing: "Undoing…",
@@ -290,7 +288,7 @@ const EN = {
   failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
   commitsKept: (count) => `${plural(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
-  ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
+  ignoredKept: "Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.",
   restored: (count, target) => `Restored ${plural(count, "file", "files")} to before ${target}.`,
   toggled: (isOn) => `restore points ${isOn ? "on" : "off"}`,
   toggleLine: "Quietly saves a restore point before each turn's first file change: on/off",
@@ -302,7 +300,6 @@ const TR = {
   ago: agoTr,
   hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
-  newest: (ago) => `en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
   emptyRest: "ilk dosya değişikliğinden önce sessizce alınır",
   turnsSaved: (turns) => `${turns} tur kayıtlı`,
@@ -317,15 +314,14 @@ const TR = {
   confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
-  files: (count) => `+${count} dosya`,
-  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
+  files: (count) => `${count} dosya değişti`,
+  did: { $: "komut çalıştırdı", G: "internete baktı", A: "yardımcı ajan kullandı" },
   undone: "geri alındı",
   willDelete: "silinecek",
   moreFiles: (count) => `+${count} dosya daha`,
   more: (count) => `+${count} daha`,
-  toRestore: (count) => `${count} geri yüklenecek`,
   toDelete: (count) => `${count} silinecek`,
-  lines: "satır",
+  linesChanged: "eklenecek ve silinecek satır",
   summary: (restore, remove) => [`${restore} dosya geri yüklenecek`, remove > 0 ? `${remove} yeni dosya silinecek` : ""].filter(Boolean).join(", ") + ". Önce şimdiki hal kaydedilir.",
   checking: "Denetleniyor…",
   undoing: "Geri alınıyor…",
@@ -336,7 +332,7 @@ const TR = {
   failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
-  ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
+  ignoredKept: "Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.",
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: (isOn) => `geri dönüş noktaları ${isOn ? "açık" : "kapalı"}`,
   toggleLine: "Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa",
@@ -737,9 +733,6 @@ function fileBadge(spec) {
   const label = upper(ext === "" ? "·" : ext.slice(0, 3));
   return rect({ x: spec.x, y: spec.y, w: 26, h: 16, rx: 4, fill: "track" }) + text({ size: 9.5, weight: 600, isMono: true, x: spec.x + 13, y: spec.y + 11.5, text: label, ink: "lo", anchor: "middle" });
 }
-function monogram(spec) {
-  return rect({ x: spec.x, y: spec.y, w: 16, h: 16, rx: 4, fill: "track" }) + text({ size: 10, weight: 600, isMono: true, x: spec.x + 8, y: spec.y + 11.5, text: spec.glyph, ink: "lo", anchor: "middle" });
-}
 function bar(spec) {
   const radius = spec.height / 2;
   const track = rect({ x: spec.x, y: spec.y, w: spec.width, h: spec.height, rx: radius, fill: "track" });
@@ -782,8 +775,6 @@ const DOT_X = 8;
 const DOT_Y = 15;
 const RAIL_W = 16;
 const RAIL_H = 400;
-const CHIP = 16;
-const CHIP_GAP = 4;
 function dotOf(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
@@ -800,16 +791,8 @@ function railOf(spec) {
   const below = spec.isLast ? "" : line({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: "line" });
   return above + below;
 }
-const filesText = (meta) => meta.files === undefined || meta.files === 0 ? "" : words().files(meta.files);
 function railSvg(frame, spec) {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : "" });
-}
-function chipsSvg(frame, meta) {
-  const tools = meta.tools ?? [];
-  if (tools.length === 0)
-    return null;
-  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
-  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words().tools(tools) });
 }
 const META = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
@@ -850,7 +833,7 @@ function diffstatSvg(frame, pending) {
   const summary = runs({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
   const sumW = measure(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP;
   const blocks = bar({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
-  const parts = [words().toRestore(pending.restore), pending.remove > 0 ? words().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
+  const parts = [words().linesChanged, pending.remove > 0 ? words().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
   const noteX = sumW + STAT_BAR_W + STAT_GAP;
   const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width;
   const note = text({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
@@ -861,7 +844,7 @@ function diffstatSvg(frame, pending) {
   const more = moreOf(pending, statH + pending.files.length * rowH);
   const height = statH + pending.files.length * rowH + more.height;
   const listed = [...pending.files.map((file) => file.path), ...more.text === "" ? [] : [more.text]].join(", ");
-  return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${words().lines}, ${parts}: ${listed}` });
+  return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` });
 }
 
 const summaryText = (pending) => words().summary(pending.restore, pending.remove);
@@ -929,7 +912,7 @@ function rowText(ui, view, spec) {
   const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf(meta);
-  const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
+  const facts = [ago(spec.opts.now - entry.at), factsOf(meta)].filter((part) => part !== "");
   return h(Box, {
     key: `cp-row-${entry.ref}`,
     flexDirection: "row",
@@ -1008,7 +991,12 @@ function rowWords(entry, meta) {
   const isBare = label.trim() === "";
   if (isBare || title === words().beforeUndo)
     return { lead: title, kind: isBare ? null : label };
-  return { lead: label, kind: title };
+  return { lead: label, kind: title === words().saved ? null : title };
+}
+function factsOf(meta) {
+  const said = words();
+  const did = (meta.tools ?? []).map((glyph) => said.did[glyph] ?? "");
+  return [meta.files ? said.files(meta.files) : "", ...did].filter((part) => part !== "").join(" · ");
 }
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words().headerMeta(view.entries.length, ago(now - view.entries[0].at));
 const motion = paneMotion();
@@ -1073,21 +1061,13 @@ function railMark(ui, spec, at) {
   })));
 }
 function factsLine(ui, entry, opts) {
-  const { Box, Text } = ui;
-  const meta = opts.meta[entry.ref] ?? {};
-  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
-  const files = filesText(meta);
-  if (chips === null && files === "")
-    return null;
-  return h(Box, {
+  const facts = factsOf(opts.meta[entry.ref] ?? {});
+  return facts === "" ? null : h(ui.Text, {
     key: "facts",
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, chips === null ? null : picture(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
     dimColor: true,
-    size: "footnote"
-  }, files));
+    size: "footnote",
+    wrap: "wrap"
+  }, facts);
 }
 function checkpointRow(ui, entry, opts) {
   const space = opts.spec.isLast ? 0 : 1;
@@ -1164,8 +1144,7 @@ function paneTree(ui, view, opts) {
   const said = words();
   const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
   const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
-  const newest = view.entries[0];
-  const meta = newest !== undefined && turns === count ? said.newest(ago(opts.now - newest.at)) : headerMeta(view, opts.now);
+  const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg(frame, { label: said.title, meta, ...lead });
   return h(Box, {
     flexDirection: "column",
@@ -1651,11 +1630,12 @@ const register = (on) => {
       onConfirm: () => confirm($),
       onCancel: () => setView($, { pending: null, status: null })
     };
-    const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== "terminal" };
-    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
+    const [theme, isOn, view, now, meta] = await Promise.all([read($, themeAtom), $.state.get({ plugin: "modz", key: "isOn" }), read($, viewAtom), $.clock.now(), read($, metaAtom)]);
+    const look = { theme, columns: e.props.bodyColumns, isRich: e.surface !== "terminal" };
+    const isHubOn = isOn.value === true;
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => $.ui.log("checkpoint: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
-    const tree = paneTree(ui, await read($, viewAtom), { now: await $.clock.now(), meta: await read($, metaAtom), look, actions });
+    const tree = paneTree(ui, view, { now, meta, look, actions });
     return pinned(e, withHome(ui, tree, isHubOn ? goHome : null));
   });
 };

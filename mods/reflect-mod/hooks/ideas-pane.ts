@@ -29,7 +29,7 @@ const MIN_WIDTH = 300
 const HEAD_KEY = 'ideas-head'
 /** The pane's drawing on the desktop (kit/moving.ts): reset as `/mine` opens the pane, so it cascades in each time. */
 export const motion = paneMotion()
-/** How a surface colours: the desktop by hex from the palette, the terminal by theme keys and dim text. */
+/** How a surface colours: its words by the app's theme keys on both, the desktop's drawings by the palette. */
 type Ink = { ui: Ui; p: Palette; isDesktop: boolean }
 
 // Words take the app's own ink on both surfaces (DESIGN.md §0.1, rule A): a palette hex is one theme's neutral and

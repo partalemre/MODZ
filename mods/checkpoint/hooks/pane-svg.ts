@@ -135,7 +135,7 @@ export function diffstatSvg(frame: Frame, pending: PendingUndo): Drawing {
   const summary = runs({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: 'moss', weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: 'flare', weight: 650, isMono: true }] })
   const sumW = measure(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP
   const blocks = bar({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: 'moss' }, { value: pending.removed, ink: 'flare' }] })
-  // The file count is the card's question already ("7 files will change"); here the numbers say what they count.
+  // The file count stands beside the card's question ("7 files will change"); here the numbers say what they count.
   const parts = [words().linesChanged, pending.remove > 0 ? words().toDelete(pending.remove) : ''].filter(part => part !== '').join(' · ')
   const noteX = sumW + STAT_BAR_W + STAT_GAP
   const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width

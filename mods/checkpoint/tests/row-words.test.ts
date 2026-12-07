@@ -9,11 +9,11 @@ const entry = { ref: 'refs/checkpoints/k/s/1', commit: 'c1', at: 0, label: 'fix 
 
 test('a turn says the files it changed and what else it did, never its tools as letters', () => {
   setLang('en')
-  expect(factsOf({ files: 3, tools: ['E', 'W', '$', 'R', 'G'] })).toBe('3 files changed · ran commands · used the web')
-  expect(factsOf({ files: 1, tools: ['E'] })).toBe('1 file changed')
+  expect(factsOf({ files: 3, tools: ['E', 'W', '$', 'R', 'G'] })).toBe('worked on 3 files · ran commands · used the web')
+  expect(factsOf({ files: 1, tools: ['E'] })).toBe('worked on 1 file')
   expect(factsOf({ tools: ['R', 'S'] })).toBe('')
   setLang('tr')
-  expect(factsOf({ files: 2, tools: ['$', 'A'] })).toBe('2 dosya değişti · komut çalıştırdı · yardımcı ajan kullandı')
+  expect(factsOf({ files: 2, tools: ['$', 'A'] })).toBe('2 dosyada çalıştı · komut çalıştırdı · yardımcı ajan kullandı')
 })
 
 test('a row with no turn number has no kind beneath it; a numbered one keeps its turn', () => {

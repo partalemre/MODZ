@@ -76,13 +76,15 @@ export function headOf(plan: Plan, tracks: Tracks, isWaiting = false): string {
   return say.nextHead(next + 1, steps.length)
 }
 
-// Where the plan comes from, and a quiet plan's state or an honest estimate of the time left.
+// Where the plan comes from, and a quiet plan's state or an honest estimate of the time left. How many are done is
+// said only beside "3 of 8 steps under way at once": a head that names one step ("Step 6/8") already says it.
 function metaOf(view: DeskView): string {
   const eta = etaOf(view.plan, view.tracks)
   const right = view.note !== '' ? view.note : eta === null ? '' : words().left(formatDuration(eta))
   const { steps } = view.plan
   const done = steps.filter(step => step.status === 'completed').length
-  const count = done > 0 && done < steps.length ? words().drawnCount(done, steps.length) : ''
+  const isSeveral = steps.filter(step => step.status === 'in_progress').length > 1
+  const count = isSeveral && done > 0 ? words().drawnCount(done, steps.length) : ''
   return [words().from(view.plan.source), count, right].filter(Boolean).join(' · ')
 }
 

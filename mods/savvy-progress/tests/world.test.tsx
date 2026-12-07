@@ -9,7 +9,7 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_ROWS, crabPlaces, footClock, land } from '../hooks/foot-client'
+import Foot, { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces, footClock, land } from '../hooks/foot-client'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
@@ -327,6 +327,41 @@ test('client: the fullest scene, every helper standing and a card open, stays we
     expect(own).not.toContain('"key":"lead-0"')
     expect(own).not.toContain('"key":"m0"')
     expect(own.length).toBeLessThan(TREE_MAX / 3)
+  }
+})
+
+// How far over the message box the highest thing drawn stands, in points; a crab's unseen pointer pad is not drawn.
+const topOf = (drawn: string): number => {
+  const tops = [...drawn.matchAll(/"key":"(?!hit-)[^"]*"[^}]*?"top":(-?[\d.]+)/g)].map(found => Number(found[1]))
+
+  return (FOOT_ROWS.rest - Math.min(...tops)) * FOOT_CELL.h
+}
+
+// A place is rounded to a thousandth of a cell.
+const HAIR = FOOT_CELL.h / 1000
+
+test('client: at rest nothing stands higher than the room the app leaves over the message box, the thought beside the head and away from the helpers', () => {
+  const tall = { run: run({ id: 'h1', look: 1, model: 'claude-fable-5-2', effort: 'max' }), motion: '' as const }
+  for (const cols of [30, 89, 122]) {
+    for (const at of [0, 4, 8]) {
+      for (const helpers of [[], [tall]]) {
+        const made = footOf(scene({ steps: steps(9, at), helpers }), cols)
+        // The tallest costume there could be: a box in the grid's top row.
+        const foot = { ...made, lead: { ...made.lead, rects: [...made.lead.rects, [14, 0, 2, 1, '#fff', 'bd']] as typeof made.lead.rects } }
+        const drawn = seated({ ...foot, only: 'lead' }).draw()
+        expect(drawn).toContain('"key":"th1"')
+        expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        for (const helper of foot.helpers) expect(topOf(seated({ ...foot, only: helper.id }).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        expect(topOf(living(lifeOf({ cols, rise: foot.rise })).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        // The pill clears the crab it belongs to and the helper beside it.
+        const [pillLeft, , pillWide] = boxOf(drawn, 'th2') as [number, number, number]
+        const lead = crabPlaces(foot, cols)[0] as { x: number }
+        const helper = crabPlaces(foot, cols)[1]
+        const mid = (pillLeft + pillWide / 2) * FOOT_CELL.w
+        expect(Math.abs(mid - lead.x)).toBeGreaterThan(20)
+        if (helper !== undefined) expect(Math.sign(mid - lead.x)).toBe(-Math.sign(helper.x - lead.x))
+      }
+    }
   }
 })
 

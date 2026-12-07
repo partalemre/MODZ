@@ -1,0 +1,7 @@
+{
+  "name": "bench-links",
+  "description": "Dev bench: draws the link elements the link colours depend on beside the prompt, to see what the desktop app makes of each",
+  "author": {
+    "name": "Faik Emre Partal"
+  }
+}

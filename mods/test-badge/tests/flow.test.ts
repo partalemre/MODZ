@@ -33,7 +33,7 @@ test('a turn that edited source runs tests then lint, niced, 5s after it ends', 
     ['nice', '-n', '10', 'npm', 'run', '--silent', 'test'],
     ['nice', '-n', '10', 'npm', 'run', '--silent', 'lint'],
   ])
-  expect(world.statuses.at(-1)).toBe('testler 41/42 · yazım kuralları: 2 hata · 0 sn önce')
+  expect(world.statuses.at(-1)).toBe('testler 41/42 · yazım kuralları: 2 hata · az önce')
 })
 
 test('the status line holds a failure only: a green run clears it', async ($: any, on: any) => {
@@ -49,7 +49,7 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ 1\/42 başarısız[\s\S]*yazım kuralları: 2 hata[\s\S]*\d sn önce/)
+    expect(await shown(band, surface)).toMatch(/✕ 1\/42 başarısız[\s\S]*yazım kuralları: 2 hata[\s\S]*az önce/)
     // The other plugins' lines stay last.
     const shownChildren = (await band.drawn() as any).children
     expect(shownChildren.at(-1)).toEqual({ type: 'engine', ref: 1 })
@@ -62,7 +62,9 @@ for (const surface of SURFACES) {
     expect(text).toContain('src/auth/login.test.ts')
     expect(text).toContain('src/api/user.ts')
     expect(text).toMatch(/AssertionError: expected 200 to be 401/)
-    expect((await pane.find({ key: 'tb-filter-lint' }))?.text).toBe('Yazım kuralları 2')
+    expect((await pane.find({ key: 'tb-filter-lint' }))?.text).toBe('Yazım kuralları')
+    // The count stands beside the filter, out of its label: a press replays only onto an unchanged label.
+    expect(JSON.stringify(await pane.find({ key: 'tb-chip-lint' }))).toMatch(/"Yazım kuralları"[\s\S]*"2"/)
     expect(await pane.find({ key: 'tb-filter-e2e' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-filter-typecheck' })).toBeUndefined()
     const all = await openKeys(pane)

@@ -1,4 +1,4 @@
-import { ago, changedText, confirmOf, emptyText, headerMeta, notesOf, questionOf, rowWords, statusRow } from './pane'
+import { ago, changedText, confirmOf, emptyText, factsOf, headerMeta, notesOf, questionOf, rowWords, statusRow } from './pane'
 import type { PaneOpts, Ui } from './pane'
 import { words } from './words'
 import type { CheckpointMeta, CheckpointView, PendingUndo } from '../types'
@@ -48,7 +48,7 @@ function rowText(ui: Ui, view: CheckpointView, spec: { index: number; opts: Pane
   const named = rowWords(entry, spec.opts.meta)
   const isUndone = meta.isUndone === true
   const glyph = glyphOf(meta)
-  const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : '', (meta.tools ?? []).join(' ')].filter(part => part !== '')
+  const facts = [ago(spec.opts.now - entry.at), factsOf(meta)].filter(part => part !== '')
 
   return (
     <Box key={`cp-row-${entry.ref}`} flexDirection="row" columnGap={1}>

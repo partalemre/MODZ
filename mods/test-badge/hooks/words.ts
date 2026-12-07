@@ -6,7 +6,7 @@ import { pick } from './lang'
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
 const TR = {
-  ago: { s: (n: number) => `${n} sn önce`, m: (n: number) => `${n} dk önce`, h: (n: number) => `${n} sa önce` },
+  ago: { now: 'az önce', m: (n: number) => `${n} dk önce`, h: (n: number) => `${n} sa önce` },
   took: (seconds: number) => `${seconds} sn sürdü`,
   seconds: (ms: number, second: number) => `${(ms / second).toFixed(1).replace('.', ',')} sn`,
   // The status line and the hub card.
@@ -152,7 +152,7 @@ const TR = {
 type Words = typeof TR
 
 const EN: Words = {
-  ago: { s: n => `${n}s ago`, m: n => `${n}m ago`, h: n => `${n}h ago` },
+  ago: { now: 'just now', m: n => `${n}m ago`, h: n => `${n}h ago` },
   took: seconds => `took ${seconds}s`,
   seconds: (ms, second) => `${(ms / second).toFixed(1)} s`,
   testsCount: (passed, total) => `tests ${passed}/${total}`,

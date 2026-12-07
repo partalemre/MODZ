@@ -188,7 +188,8 @@ export const ranNone = (outcome: CheckOutcome): boolean => outcome.status === 'p
 
 export function ago(ms: number): string {
   const { ago: says } = words()
-  if (ms < MINUTE) return says.s(Math.max(0, Math.round(ms / SECOND)))
+  // Seconds would tick on every draw for nothing a person acts on: under a minute is "just now".
+  if (ms < MINUTE) return says.now
   if (ms < HOUR) return says.m(Math.round(ms / MINUTE))
 
   return says.h(Math.round(ms / HOUR))

@@ -118,7 +118,7 @@ test('a run that found no tests says so plainly on every surface, never green', 
   expect(parseTests('Ran 0 tests in 0.000s\n\nFAILED (errors=1)', 1, CTX).status).toBe('fail')
   const badge = { ...EMPTY, tests: none, lint: null, finishedAt: 1000 }
 
-  expect(badgeText(badge, 2000)).toBe('hiç test çalışmadı · 1 sn önce')
+  expect(badgeText(badge, 2000)).toBe('hiç test çalışmadı · az önce')
   expect(bandParts(badge, 2000).pills).toEqual([{ tone: 'amber', label: 'hiç test çalışmadı' }])
   expect(hubOf(badge)).toEqual({ detail: 'hiç test çalışmadı', tone: 'warn' })
   expect(sentence({ badge })).toEqual({ sentence: 'Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı', tone: 'amber' })

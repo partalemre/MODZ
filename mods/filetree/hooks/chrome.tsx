@@ -10,7 +10,7 @@ type Ui = ElementTable<'terminal' | 'desktop'>
 
 const relOrShort = (t: FileTree, id: string): string => (id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith('/') ? t.root.length : t.root.length + 1) : shortPath(id))
 
-export function activityChip(ui: Ui, a: Activity, look: { unicode: boolean; colorOf: (tone: string) => string }) {
+export function activityChip(ui: Ui, a: Activity, look: { unicode: boolean; colorOf: (tone: string) => string | undefined }) {
   const { Box, Text } = ui
   // A running action takes the live accent (orange is the edit role); its own tone is the finished result.
   const state = { failed: 'red', running: 'orange', done: a.tone }

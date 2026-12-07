@@ -1,4 +1,4 @@
-// Draws the modz hero (the film's pixel wordmark and its six crabs) from savvy-progress's own sprites:
+// Draws the modz hero (the film's pixel wordmark and the five creatures of the crew) from savvy-progress's own sprites:
 // docs/img/hero-dark.svg and hero-light.svg for the README, and the scheme-aware intro the page inlines.
 // Run: bun tools/site/hero.ts
 import { CRAB_CSS, crab } from '../../mods/savvy-progress/hooks/crabs'
@@ -14,10 +14,11 @@ const LETTERS: Record<string, string[]> = {
   z: ['.....', '.....', 'XXXXX', '...X.', '..X..', '.X...', 'XXXXX'],
 }
 const CELL = 22, PITCH = 26, GAP_LETTER = 44
+// The whole family, one of each model's creature (savvy-progress species.ts), each at a job of its own.
 const CREW = [
-  { costume: 'heavy', shell: '#E07A9A', eyes: 'dot' }, { costume: 'careful', shell: '#D97757', eyes: 'dot' },
-  { costume: 'light', shell: '#6BB26F', eyes: 'dot' }, { costume: 'medium', shell: '#4FA3C7', eyes: 'dot' },
-  { costume: 'explore', shell: '#7C93B8', eyes: 'dot' }, { costume: 'fable', shell: '#B07CC6', eyes: 'dot' },
+  { kind: 'fable', costume: 'medium', shell: '#D97757' }, { kind: 'mythos', costume: 'explore', shell: '#7C93B8' },
+  { kind: 'opus', costume: 'heavy', shell: '#E07A9A' }, { kind: 'sonnet', costume: 'careful', shell: '#4FA3C7' },
+  { kind: 'haiku', costume: 'light', shell: '#6BB26F' },
 ] as const
 
 function hero(ink: string, isIntro = false): string {
@@ -29,7 +30,7 @@ function hero(ink: string, isIntro = false): string {
     ? `<rect x="${x0 + i * (letterW + GAP_LETTER) + col * PITCH}" y="${y0 + r * PITCH}" width="${CELL}" height="${CELL}" rx="3" fill="${ink}"${isIntro ? ` class="px" style="animation-delay:${(i * 7 + r) * 28 + col * 9}ms"` : ''}/>` : '')))
   const crabScale = 2.2, crabW = 30 * crabScale, step = 92
   const crewX = (width - (CREW.length - 1) * step - crabW) / 2, crewY = y0 + 7 * PITCH + 34
-  const crabs = CREW.map((c, i) => crab(crewX + i * step, crewY, { costume: c.costume, look: { shell: c.shell, eyes: c.eyes, name: '' }, isWalking: true, scale: crabScale }))
+  const crabs = CREW.map((c, i) => crab(crewX + i * step, crewY, { costume: c.costume, look: { shell: c.shell, eyes: 'dot', name: '', kind: c.kind }, isWalking: true, scale: crabScale }))
   const height = crewY + 28 * crabScale + 8
   const intro = isIntro ? '<style>.px{animation:px .32s cubic-bezier(.2,.8,.2,1) both}@keyframes px{from{opacity:0;transform:translateY(-14px)}}.crew{animation:crew .6s 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes crew{from{opacity:0;transform:translateX(-24px)}}@media (prefers-reduced-motion: reduce){.px,.crew{animation:none}}</style>' : ''
   const size = isIntro ? `viewBox="0 0 ${width} ${height}"` : `width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"`

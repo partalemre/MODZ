@@ -1,3 +1,5 @@
+import type { ThemeKey } from 'claude-code'
+
 // Tidemark colors (DESIGN.md §2), the one place this mod keeps hex for Box, Text and Svg.
 
 export type Role = 'read' | 'edit' | 'run' | 'ok' | 'warn' | 'danger' | 'plan' | 'note' | 'neutral'
@@ -88,6 +90,11 @@ export const TONE_ROLE: Record<string, Role> = {
 }
 
 export const roleOfTone = (tone: string | undefined): Role => TONE_ROLE[tone ?? ''] ?? 'edit'
+
+// A role's words on the desktop take the app's own theme key, never a hex (DESIGN.md §0.1, rule A).
+export const ROLE_INK: Record<Role, ThemeKey | undefined> = {
+  read: 'suggestion', edit: 'claude', run: 'permission', ok: 'success', warn: 'warning', danger: 'error', plan: 'merged', note: 'permission', neutral: undefined,
+}
 
 const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85]
 const LIGHT_STEPS = [0, 0.22, 0.4, 0.55]

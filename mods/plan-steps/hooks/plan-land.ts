@@ -1,7 +1,10 @@
+import { crab } from './creatures/crabs'
+import type { Dress } from './plan-crew'
+
 // The Plan page's small world, in the strip's visual language: rolling ground, faint hills and pines behind it, and
-// the session's pixel crab. Copied, cut down, from savvy-progress hooks/strip-land.ts (groundY, curve, pines) and
-// hooks/crabs.ts (crabBody, the everyday outfit), since a mod cannot import another. No sky, sun or weather: the page
-// sits on the app's own panel colour. Everything is placed by its x alone, so one width always draws one land.
+// the session's pixel crab. Cut down from savvy-progress hooks/strip-land.ts (groundY, curve, pines). No sky, sun or
+// weather: the page sits on the app's own panel colour. Everything is placed by its x alone, so one width always
+// draws one land.
 
 export const LAND = { h: 92, base: 66, fadeEnd: 4 } as const
 const STEP = 8
@@ -59,55 +62,12 @@ export function landSvg(width: number): string {
   return `<defs>${fade}${sides}</defs>${back}`
 }
 
-// The crab: 24×18 pixels on a 30×28 grid (savvy-progress crabs.ts), never bare: it wears the everyday outfit there
-// (a red knit beanie, denim dungarees, a mug held up in its claw). One path per colour and group keeps the source
-// small; legs are their own groups so they can step.
-const INK = '#1F1E1D'
-const OUTFIT = {
-  knit: '#F2727F', knitDark: '#C0263A', denim: '#7FB6E8', denimDark: '#2464A0', white: '#F4F3EE', edge: '#B4B2A6',
-  coffee: '#6B3E1F', button: '#E9B949',
-} as const
-type Box = [x: number, y: number, w: number, h: number]
-type Fill = (box: Box, colour: string, group?: string) => void
+// The crab is savvy-progress' own drawing (creatures/crabs.ts, a copy kept by bin/creature-sync): the same creature
+// in the same outfit as in the scene above the prompt. Its legs are their own groups (`la`, `lb`), so the page steps
+// them itself.
 export const CRAB_GRID = { w: 30, feet: 26 } as const
 export type CrabFace = 'awake' | 'happy'
-const HAPPY_EYES: Box[] = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]]
-// The claw is held up, so the mug sits in it.
-const CLAW_Y = 10
 
-// One box per run of a colour in a row.
-function stamp(f: Fill, at: { x: number; y: number; rows: string[]; map: Record<string, string> }): void {
-  at.rows.forEach((row, dy) => {
-    for (const run of row.matchAll(/(.)\1*/g)) {
-      const colour = at.map[run[0][0] ?? '']
-      if (colour) f([at.x + (run.index ?? 0), at.y + dy, run[0].length, 1], colour)
-    }
-  })
-}
-
-function everyday(f: Fill): void {
-  const o = OUTFIT
-  stamp(f, { x: 7, y: 2, rows: ['.......ww.......', '......wwww......', '....mmmmmmmm....', '..mmdmmdmmdmmd..', '.mmdmmdmmdmmdmm.', 'mmdmmdmmdmmdmmdm', 'mmmmmmmmmmmmmmmm', 'cccccccccccccccc', 'eeeeeeeeeeeeeeee'], map: { m: o.knit, d: o.knitDark, w: o.white, c: o.white, e: o.edge } })
-  stamp(f, { x: 7, y: 14, rows: ['.ss..........ss.', '.ss..........ss.', '..ss........ss..', '...dddddddddd...', '...dllttllld...', 'dddddddddddddddd', 'dddddddddddddddd', 'llllllllllllllll'], map: { s: o.denimDark, d: o.denimDark, l: o.denim, t: o.button } })
-  stamp(f, { x: 23, y: 4, rows: ['.kkkk.', 'ekkkke', 'wwwwee', 'wkkw.e', 'wwwwee', 'eeee..'], map: { k: o.coffee, w: o.white, e: o.edge } })
-}
-
-/** A crab with its feet at (0, 0), facing right; `shell` its colour. */
-export function crabSvg(shell: string, face: CrabFace = 'awake'): string {
-  const runs = new Map<string, string>()
-  const f: Fill = ([x, y, w, h], colour, group = 'bd') => {
-    const key = `${group} ${colour}`
-    runs.set(key, `${runs.get(key) ?? ''}M${x} ${y}h${w}v${h}h${-w}z`)
-  }
-  f([7, 10, 16, 12], shell)
-  f([3, 14, 4, 4], shell)
-  f([23, CLAW_Y, 4, 4], shell)
-  const eyes: Box[] = face === 'happy' ? HAPPY_EYES : [[9, 12, 2, 2], [19, 12, 2, 2]]
-  eyes.forEach(box => f(box, INK))
-  everyday(f)
-  for (const x of [7, 17]) f([x, 22, 2, 4], shell, 'la')
-  for (const x of [11, 21]) f([x, 22, 2, 4], shell, 'lb')
-  const group = (name: string) => [...runs].filter(([key]) => key.startsWith(`${name} `)).map(([key, d]) => `<path fill="${key.slice(name.length + 1)}" d="${d}"/>`).join('')
-
-  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${group('bd')}</g><g class="la">${group('la')}</g><g class="lb">${group('lb')}</g></g>`
-}
+/** A crab with its feet at (0, 0), facing right, dressed as `dress` says. */
+export const crabSvg = (dress: Dress, face: CrabFace = 'awake'): string =>
+  crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...(face === 'happy' ? { mood: 'happy' as const } : {}) })

@@ -86,17 +86,12 @@ async function stopAgent($: EngineInterface, id: string): Promise<void> {
 // Every value the panel draws from; each read subscribes the pane to it. The running clock is followed by the
 // minute, never the second: an agent's time moves on each of its steps and at least once a minute, at no redraw a second.
 async function paneData($: EngineInterface): Promise<PaneData> {
-  return paneDataOf({
-    list: await read($, agents),
-    flow: await read($, flow),
-    now: Math.max(await read($, minute), await $.clock.now()),
-    panel: await read($, panel),
-    limit: await read($, limit),
-    types: await read($, types),
-    crab: await read($, crab),
-    chats: await read($, chats),
-    gone: await read($, crewGone),
-  })
+  // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
+  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone] = await Promise.all([
+    read($, agents), read($, flow), read($, minute), $.clock.now(), read($, panel), read($, limit), read($, types), read($, crab), read($, chats), read($, crewGone),
+  ])
+
+  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone })
 }
 
 const draftOf = (draft: Draft | undefined): Draft => draft ?? blankDraft()
@@ -168,8 +163,8 @@ type Room = { isDesktop: boolean; columns: number }
 // unanswered pane shows the app's "Nothing to show yet".
 async function drawnPane($: EngineInterface, ui: Ui, room: Room) {
   const { Box } = ui
-  const home = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true && HomeButton(ui, () => void goHome($))
-  const d = await paneData($)
+  const [hub, d] = await Promise.all([$.state.get({ plugin: 'modz', key: 'isOn' }), paneData($)])
+  const home = hub.value === true && HomeButton(ui, () => void goHome($))
   const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) })
   return <Box flexDirection="column" rowGap={1}>{home}{body}</Box>
 }

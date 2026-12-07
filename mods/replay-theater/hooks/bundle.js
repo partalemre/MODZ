@@ -2535,17 +2535,13 @@ function svgDoc(size, body, extraCss = "") {
 
 const ROW = 32;
 const ROWS_MAX = 8;
-const HEAD_TOP = 78;
-const ASK_LINE = 24;
+const LIST_TOP = 2;
 const DOT_X = 16;
 const NAME_X = 38;
 const COUNT_SIZE = 11.5;
-const NOTE_SIZE$1 = 13;
-const NOTE_LINE = 18;
-const NOTE_LINES_MAX$1 = 3;
-const META_LINE = 17;
-const PILL_H = 24;
-const CSS = `${DOT_CSS}.row-on{fill:var(--track)}.shimmer{animation:sh 1.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}`;
+const CSS = `${DOT_CSS}.row-on{fill:var(--track)}`;
+const SHIMMER_CSS = ".shimmer{animation:sh 1.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}";
+const SHIMMER = { h: 10, share: 0.55 };
 const baseName = (file) => file.split("/").pop() ?? file;
 const folderOf = (file) => file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
 function totals(steps) {
@@ -2588,34 +2584,16 @@ function row(model, k, cy) {
   const label = `<text x="${NAME_X}" y="${cy + 4.5}"><tspan class="${nameCls}">${escape(name)}</tspan>${dim}</text>`;
   return `${stepDot({ cx: DOT_X, cy, n: k + 1, state })}${label}${right.svg}`;
 }
-function headOf(model) {
-  const sum = totals(model.steps);
-  const age = model.age ?? "";
-  const ask = model.ask ?? "";
-  const askLine = ask === "" ? "" : `<text x="0" y="62" class="mid" font-size="12.5" font-style="italic">${escape(fit(`“${ask}”`, model.width, 12.5))}</text>`;
-  const listTop = HEAD_TOP - (ask === "" ? ASK_LINE : 0);
-  const w = words();
-  const facts = [`${w.linesAdded(sum.add)}, ${w.removedCount(sum.del)}`, age].filter(Boolean).join(" · ");
-  return {
-    svg: [
-      `<text x="0" y="20" class="headline hi">${escape(fit(w.editsInFiles(model.steps.length, sum.files), model.width, 17))}</text>`,
-      `<text x="0" y="40" class="label lo">${escape(fit(facts, model.width, 12))}</text>`,
-      askLine
-    ],
-    listTop
-  };
-}
 function overviewSvg(model) {
-  const head = headOf(model);
   const shown = windowOf(model.steps.length, model.index);
-  const centers = Array.from({ length: shown.end - shown.start }, (_, n) => head.listTop + n * ROW + ROW / 2);
+  const centers = Array.from({ length: shown.end - shown.start }, (_, n) => LIST_TOP + n * ROW + ROW / 2);
   const rails = centers.slice(1).map((cy, n) => stepRail(DOT_X, centers[n], cy));
   const rows = centers.map((cy, n) => row(model, shown.start + n, cy));
   const at = model.index - shown.start;
   const tint = at >= 0 && at < centers.length ? `<rect x="0" y="${centers[at] - 15}" width="${model.width}" height="30" rx="8" class="row-on"/>` : "";
-  const more = moreLines(model.steps.length, shown, head.listTop + centers.length * ROW);
-  const height = head.listTop + centers.length * ROW + more.height + 4;
-  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [...head.svg, tint, ...rails, ...rows, more.svg].join(""), CSS), height };
+  const more = moreLines(model.steps.length, shown, LIST_TOP + centers.length * ROW);
+  const height = LIST_TOP + centers.length * ROW + more.height + 4;
+  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [tint, ...rails, ...rows, more.svg].join(""), CSS), height };
 }
 function moreLines(total, shown, top) {
   const w = words();
@@ -2624,47 +2602,11 @@ function moreLines(total, shown, top) {
     return { svg: "", height: 0 };
   return { svg: `<text x="${NAME_X}" y="${top + 14}" class="micro lo">${parts.join(" · ")}</text>`, height: 20 };
 }
-function noteBlock(model, step, top) {
-  if (step.said === undefined && model.explain !== "pending")
-    return { svg: "", height: 0 };
-  if (step.said === undefined) {
-    const bar = `<rect x="12" y="${top + 4}" width="${Math.round(model.width * 0.55)}" height="10" rx="5" fill="var(--track)" class="shimmer"/>`;
-    return { svg: `<rect x="0" y="${top}" width="2.5" height="18" rx="1.25" fill="var(--line2)"/>${bar}`, height: 18 + 12 };
-  }
-  const lines = wrap(step.said, { width: model.width - 14, size: NOTE_SIZE$1, maxLines: NOTE_LINES_MAX$1 });
-  const text = lines.map((line, n) => `<text x="12" y="${top + 13 + n * NOTE_LINE}" class="mid" font-size="${NOTE_SIZE$1}">${escape(line)}</text>`);
-  const height = lines.length * NOTE_LINE;
-  return { svg: `<rect x="0" y="${top}" width="2.5" height="${height}" rx="1.25" fill="var(--line2)"/>${text.join("")}`, height: height + 12 };
-}
-function planPill(model, step, top) {
-  if (step.plan === undefined)
-    return { svg: "", height: 0 };
-  const lead = words().planStep(step.plan.index, step.plan.total);
-  const leadWidth = measure(lead, 11.5) + 4;
-  const title = fit(step.plan.title, model.width - leadWidth - 54, 11.5);
-  const width = Math.min(model.width, 30 + leadWidth + (title === "" ? 0 : measure(` · ${title}`, 11.5) + 6) + 12);
-  const flag = `<path d="M13 ${top + 7}v11M13 ${top + 7.5}h7l-1.6 2.6 1.6 2.6h-7" fill="none" stroke="var(--mid)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-  const label = `<text x="28" y="${top + 16}" font-size="11.5"><tspan class="hi" font-weight="600">${escape(lead)}</tspan>${title === "" ? "" : `<tspan class="mid"> · ${escape(title)}</tspan>`}</text>`;
-  return { svg: `<rect x="0.5" y="${top + 0.5}" width="${width - 1}" height="${PILL_H - 1}" rx="${PILL_H / 2}" fill="var(--track)"/>${flag}${label}`, height: PILL_H + 12 };
+function pendingSvg(width, theme) {
+  const bar = `<rect x="0" y="0" width="${Math.round(width * SHIMMER.share)}" height="${SHIMMER.h}" rx="${SHIMMER.h / 2}" fill="var(--track)" class="shimmer"/>`;
+  return { source: svgDoc({ width, height: SHIMMER.h, theme }, bar, SHIMMER_CSS), height: SHIMMER.h };
 }
 const doingOf = (step) => doneOf(plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang()), lang());
-function detailSvg(model) {
-  const step = model.steps[model.index];
-  const { add, del } = countChanges(step.diff);
-  const meta = [doingOf(step), folderOf(step.file) || words().projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
-  const metaLines = wrap(meta, { width: model.width, size: 12, maxLines: 2 });
-  const head = [
-    `<text x="0" y="22" class="group lo">${escape(words().editNumber(model.index + 1, model.steps.length))}</text>`,
-    `<text x="${model.width}" y="22" text-anchor="end" class="mono micro"><tspan class="f-ok">+${add}</tspan><tspan dx="6" class="f-danger">−${del}</tspan></text>`,
-    `<text x="0" y="46" class="headline hi">${escape(fit(baseName(step.file), model.width, 17))}</text>`,
-    ...metaLines.map((part, n) => `<text x="0" y="${66 + n * META_LINE}" class="label lo">${escape(part)}</text>`)
-  ];
-  const top = 80 + Math.max(0, metaLines.length - 1) * META_LINE;
-  const note = noteBlock(model, step, top);
-  const pill = planPill(model, step, top + note.height);
-  const height = top + note.height + pill.height;
-  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [...head, note.svg, pill.svg].join(""), CSS), height };
-}
 
 function editFacts(steps) {
   const names = [...new Set(steps.map((step) => baseName(step.file)))];
@@ -2680,149 +2622,6 @@ function hubOf(replay) {
 }
 function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
-}
-
-function buttons(ui, model, on) {
-  const { Box, Button } = ui;
-  const isFirst = model.index === 0;
-  const isLast = model.index >= model.steps.length - 1;
-  const w = words();
-  return h(Box, {
-    key: "rt-buttons",
-    flexDirection: "row",
-    columnGap: 2,
-    alignItems: "center"
-  }, h(Button, {
-    key: "rt-prev",
-    variant: "secondary",
-    hotkey: "p",
-    label: w.prev,
-    dimColor: isFirst,
-    onPress: on.onPrev
-  }), isLast ? h(Button, {
-    key: "rt-finish",
-    variant: "primary",
-    hotkey: "n",
-    label: w.finish,
-    autoFocus: true,
-    onPress: on.onFinish
-  }) : h(Button, {
-    key: "rt-next",
-    variant: "primary",
-    hotkey: "n",
-    label: w.next,
-    autoFocus: true,
-    onPress: on.onNext
-  }), h(Button, {
-    key: "rt-turns",
-    variant: "secondary",
-    hotkey: "t",
-    label: w.turns,
-    onPress: on.onTurns
-  }), h(Box, {
-    flexGrow: 1
-  }), h(Button, {
-    key: "rt-close",
-    plain: true,
-    dimColor: true,
-    hotkey: "c",
-    label: w.close,
-    onPress: on.onClose
-  }));
-}
-
-const MAX_DIFF_LINES = 12;
-const CODE_SIZE = 12.5;
-const CHAR = CODE_SIZE * MONO_EM;
-const ROW_H = 20;
-const PAD_Y = 6;
-const SIGN_X = 12;
-const CODE_X = 28;
-const LEGEND_GAP = 18;
-const SWATCH = 11;
-const TAB = "  ";
-const CODE_PAD_RIGHT = 12;
-const LINE_CHARS_MAX = 400;
-const TINT = { "-": "var(--danger-t)", "+": "var(--ok-t)" };
-const WORD = { "-": "var(--danger-l)", "+": "var(--ok-l)" };
-const SIGN = { "-": "−", "+": "+" };
-const SIGN_CLS = { "-": "f-danger", "+": "f-ok" };
-function clipLine(text, maxChars) {
-  const plain = text.replace(/\t/g, TAB);
-  if (plain.length <= maxChars)
-    return { shown: plain, isCut: false };
-  return { shown: `${plain.slice(0, Math.max(1, maxChars - 1))}…`, isCut: true };
-}
-function wordRect(line, y, maxChars) {
-  if (line.span === undefined)
-    return "";
-  const start = Math.min(line.span.start, maxChars);
-  const end = Math.min(line.span.end, maxChars);
-  if (end <= start)
-    return "";
-  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`;
-}
-function diffRow$1(line, y, inner) {
-  if (line.op === "~")
-    return `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`;
-  const { shown } = clipLine(line.t, inner.maxChars);
-  const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === " " ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`;
-  if (line.op === " ")
-    return code;
-  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`;
-  const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`;
-  return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`;
-}
-const SWATCHES = [
-  { label: (w) => w.removed, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="var(--danger-t)" stroke="var(--danger-l)"/>` },
-  { label: (w) => w.added, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="var(--ok-t)" stroke="var(--ok-l)"/>` },
-  {
-    label: (w) => w.changedWord,
-    svg: (x, y) => `<rect x="${x}" y="${y}" width="${SWATCH / 2}" height="${SWATCH}" fill="var(--danger-l)"/><rect x="${x + SWATCH / 2}" y="${y}" width="${SWATCH / 2}" height="${SWATCH}" fill="var(--ok-l)"/>`
-  },
-  { label: (w) => w.unchanged, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="none" stroke="var(--line2)"/>` }
-];
-function legend(width, top) {
-  let x = 0;
-  let y = top;
-  const w = words();
-  const parts = SWATCHES.map((item) => {
-    const label = item.label(w);
-    const itemWidth = SWATCH + 6 + measure(label, 11.5);
-    if (x > 0 && x + itemWidth > width) {
-      x = 0;
-      y += LEGEND_GAP;
-    }
-    const svg = `${item.svg(x, y)}<text x="${x + SWATCH + 6}" y="${y + 9.5}" class="lo" font-size="11.5">${escape(label)}</text>`;
-    x += itemWidth + 16;
-    return svg;
-  });
-  return { svg: parts.join(""), height: y - top + SWATCH };
-}
-const charsOf = (line) => line.op === "~" ? 0 : line.t.replace(/\t/g, TAB).length;
-function noteOf$1(shownCount, hidden) {
-  const w = words();
-  if (shownCount === 0)
-    return `${upper(w.noLineChanges.slice(0, 1))}${w.noLineChanges.slice(1)}.`;
-  return hidden > 0 ? w.moreLines(hidden) : "";
-}
-function diffSvg(model) {
-  const shown = model.lines.slice(0, MAX_DIFF_LINES);
-  const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
-  const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
-  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
-  const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
-  const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT));
-  const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) };
-  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H, inner));
-  const tail = PAD_Y + shown.length * ROW_H + 14;
-  const note = noteOf$1(shown.length, hidden);
-  const noteSvg = note === "" ? "" : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`;
-  const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
-  const key = legend(model.width, boxH + 14);
-  const height = boxH + 14 + key.height + 2;
-  const body = `${box}<g>${rows.join("")}</g>${noteSvg}${key.svg}`;
-  return { source: svgDoc({ width: contentWidth, height, theme: model.theme }, body), height, hidden, contentWidth };
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
@@ -2972,298 +2771,7 @@ function paneMotion() {
   };
 }
 
-const BAND_CHROME_ROWS = 7;
-const MIN_DIFF_ROWS = 3;
-const ROW_BG = { "-": "diffRemoved", "+": "diffAdded" };
-const WORD_BG = { "-": "diffRemovedWord", "+": "diffAddedWord" };
-function glyphOf(k, index) {
-  if (k === index)
-    return { glyph: "●" };
-  return k < index ? { glyph: "✓", color: "subtle" } : { glyph: "○" };
-}
-function stepRow(ui, step, at) {
-  const { Box, Text } = ui;
-  const { add, del } = countChanges(step.diff);
-  const look = glyphOf(at.k, at.index);
-  const isCurrent = at.k === at.index;
-  return h(Box, {
-    key: `rt-row-${at.k}`,
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    color: look.color,
-    bold: isCurrent,
-    dimColor: look.color === undefined && !isCurrent
-  }, look.glyph), h(Box, {
-    flexShrink: 1
-  }, h(Text, {
-    bold: isCurrent,
-    dimColor: at.k < at.index,
-    wrap: "truncate-end"
-  }, `${at.k + 1}. ${baseName(step.file)}`)), folderOf(step.file) !== "" && h(Text, {
-    dimColor: true,
-    wrap: "truncate-start"
-  }, folderOf(step.file)), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    color: "success"
-  }, `+${add}`), h(Text, {
-    color: "error"
-  }, `−${del}`));
-}
-function diffRow(ui, line, key) {
-  const { Text } = ui;
-  if (line.op === "~" || line.op === " ")
-    return h(Text, {
-      key,
-      dimColor: true,
-      wrap: "truncate-end"
-    }, `  ${line.op === "~" ? "⋯" : line.t}`);
-  const sign = line.op === "-" ? "−" : "+";
-  const span = line.span;
-  const parts = span === undefined ? [line.t] : [line.t.slice(0, span.start), line.t.slice(span.start, span.end), line.t.slice(span.end)];
-  return h(Text, {
-    key,
-    backgroundColor: ROW_BG[line.op],
-    wrap: "truncate-end"
-  }, `${sign} ${parts[0]}`, parts.length > 1 && h(Text, {
-    backgroundColor: WORD_BG[line.op]
-  }, parts[1]), parts.length > 1 && parts[2]);
-}
-function contextRows(ui, step, isPending) {
-  const { Text } = ui;
-  const w = words();
-  const rows = [];
-  if (step.said !== undefined)
-    rows.push(h(Text, {
-      key: "rt-said",
-      wrap: "wrap"
-    }, `› ${step.said}`));
-  else if (isPending)
-    rows.push(h(Text, {
-      key: "rt-said",
-      dimColor: true
-    }, `◐ ${w.explaining}`));
-  if (step.plan !== undefined) {
-    rows.push(h(Text, {
-      key: "rt-plan",
-      wrap: "truncate-end"
-    }, h(Text, {
-      bold: true
-    }, `◆ ${w.planStep(step.plan.index, step.plan.total)}`), h(Text, {
-      dimColor: true
-    }, ` · ${step.plan.title}`)));
-  }
-  return rows;
-}
-function header(ui, model) {
-  const { Box, Text } = ui;
-  const sum = totals(model.steps);
-  const ask = model.ask ?? "";
-  return h(Box, {
-    key: "rt-head",
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    bold: true
-  }, words().editsInFiles(model.steps.length, sum.files)), (model.age ?? "") !== "" && h(Text, {
-    dimColor: true
-  }, `· ${model.age}`), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    color: "success"
-  }, `+${sum.add}`), h(Text, {
-    color: "error"
-  }, `−${sum.del}`)), ask !== "" && h(Text, {
-    dimColor: true,
-    italic: true,
-    wrap: "truncate-end"
-  }, `“${ask}”`));
-}
-function terminalView(ui, model, site) {
-  const { Box, Text } = ui;
-  const step = model.steps[model.index];
-  const shown = windowOf(model.steps.length, model.index);
-  const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES;
-  const lines = step.diff.slice(0, maxDiff);
-  const hidden = step.diff.slice(maxDiff).filter((line) => line.op !== "~").length;
-  const w = words();
-  const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
-  return h(Box, {
-    key: "rt-pane",
-    flexDirection: "column",
-    paddingX: 1
-  }, !site.isCompact && header(ui, model), !site.isCompact && model.steps.slice(shown.start, shown.end).map((one, n) => stepRow(ui, one, { k: shown.start + n, index: model.index })), h(Box, {
-    key: "rt-label",
-    marginTop: site.isCompact ? 0 : 1
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, w.editNumber(model.index + 1, model.steps.length))), h(Box, {
-    key: "rt-file",
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    bold: true
-  }, baseName(step.file)), h(Text, {
-    dimColor: true,
-    wrap: "truncate-end"
-  }, meta)), contextRows(ui, step, model.explain === "pending"), h(Box, {
-    key: "rt-diff",
-    flexDirection: "column"
-  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), hidden > 0 && h(Text, {
-    key: "rt-more",
-    dimColor: true
-  }, `  ${w.moreLines(hidden)}`), step.diff.length === 0 && h(Text, {
-    key: "rt-empty",
-    dimColor: true
-  }, `  (${w.noLineChanges})`)), buttons(ui, model, site.on));
-}
-
-const PANE_GUTTER_COLUMNS = 3;
-const SCROLLBAR_ROOM = 12;
-const emptyText = () => `${words().emptyLead}. ${words().emptyRest}`;
-const EMPTY_LEAD_Y = 20;
-const EMPTY_LINE_H = 19;
-const EMPTY_REST_SIZE = 13;
-function altOf(model) {
-  const sum = totals(model.steps);
-  const step = model.steps[model.index];
-  const w = words();
-  return `${w.editsInFiles(model.steps.length, sum.files)}; ${w.nowOn(model.index + 1, step === undefined ? "" : baseName(step.file))}`;
-}
 const motion = paneMotion();
-function stepKey(steps, index) {
-  const step = steps[index];
-  if (step === undefined)
-    return "none";
-  if (step.toolUseId !== undefined)
-    return step.toolUseId;
-  const before = steps.slice(0, index).filter((other) => other.file === step.file).length;
-  return `${step.file}#${before}`;
-}
-function desktopView(ui, model, on) {
-  const { Box, Svg } = ui;
-  const overview = overviewSvg(model);
-  const detail = detailSvg(model);
-  const step = model.steps[model.index];
-  const id = stepKey(model.steps, model.index);
-  const diff = diffSvg({ lines: step?.diff ?? [], width: model.width, theme: model.theme });
-  const isWide = diff.contentWidth > model.width;
-  const diffHeight = isWide ? diff.height + SCROLLBAR_ROOM : diff.height;
-  const { age, ...shown } = model;
-  const overviewPic = motion.pic("rt-overview", { source: overview.source, alt: altOf(model), width: model.width, height: overview.height }, { shows: { ...shown, isAged: (age ?? "") !== "" } });
-  const detailPic = motion.pic(`rt-detail-${id}`, { source: detail.source, alt: step?.said ?? (step === undefined ? "" : step.file), width: model.width, height: detail.height });
-  const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diffHeight });
-  return h(Box, {
-    key: "rt-pane",
-    flexDirection: "column",
-    gap: 1,
-    paddingX: 1,
-    paddingY: 1
-  }, h(Svg, {
-    key: "rt-overview",
-    ...overviewPic
-  }), h(Svg, {
-    key: `rt-detail-${id}`,
-    ...detailPic
-  }), h(Svg, {
-    key: `rt-diff-${id}`,
-    ...diffPic
-  }), buttons(ui, model, on));
-}
-function emptySvg(width, theme) {
-  const w = words();
-  const rest = wrap(w.emptyRest, { width, size: EMPTY_REST_SIZE, maxLines: 2 });
-  const lead = `<text x="0" y="${EMPTY_LEAD_Y}" class="headline hi">${escape(w.emptyLead)}</text>`;
-  const lines = rest.map((part, n) => `<text x="0" y="${EMPTY_LEAD_Y + (n + 1) * EMPTY_LINE_H + 2}" class="mid" font-size="${EMPTY_REST_SIZE}">${escape(part)}</text>`);
-  const height = EMPTY_LEAD_Y + rest.length * EMPTY_LINE_H + 10;
-  const body = `${lead}${lines.join("")}`;
-  return { source: svgDoc({ width, height, theme }, body), height };
-}
-function emptyView(ui, spec) {
-  const { Box, Text, Button, Svg } = ui;
-  const w = words();
-  const close = h(Button, {
-    key: "rt-close",
-    plain: true,
-    dimColor: true,
-    hotkey: "c",
-    label: w.close,
-    onPress: spec.on.onClose
-  });
-  const sessions = h(Button, {
-    key: "rt-sessions",
-    variant: "secondary",
-    hotkey: "s",
-    label: w.pastSessions,
-    onPress: spec.on.onSessions
-  });
-  const actions = h(Box, {
-    flexDirection: "row",
-    columnGap: 2
-  }, sessions, h(Box, {
-    flexGrow: 1
-  }), close);
-  if (spec.surface === "terminal" || !("Svg" in ui)) {
-    return h(Box, {
-      key: "rt-empty",
-      flexDirection: "column",
-      gap: 1,
-      paddingX: 1
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, w.title), h(Text, {
-      bold: true
-    }, w.emptyLead), h(Text, {
-      dimColor: true
-    }, w.emptyRest), actions);
-  }
-  const drawn = emptySvg(spec.width, spec.theme);
-  return h(Box, {
-    key: "rt-empty",
-    flexDirection: "column",
-    gap: 1,
-    paddingX: 1,
-    paddingY: 1
-  }, h(Svg, {
-    key: "rt-empty-svg",
-    ...motion.pic("rt-empty-svg", { source: drawn.source, alt: emptyText(), width: spec.width, height: drawn.height })
-  }), actions);
-}
-const paneWidth = (columns) => widthFor(columns - PANE_GUTTER_COLUMNS, { min: 280, max: 720 });
-function replayView(ui, model, site) {
-  const view = stepsView(ui, model, site);
-  const count = model.byCommands ?? 0;
-  if (count === 0)
-    return view;
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: "rt-with-commands",
-    flexDirection: "column",
-    gap: 1
-  }, h(Box, {
-    key: "rt-commands",
-    paddingX: 1
-  }, h(Text, {
-    color: "warning",
-    wrap: "wrap"
-  }, words().byCommands(count))), view);
-}
-function stepsView(ui, model, site) {
-  const width = paneWidth(site.columns);
-  if (model.steps.length === 0)
-    return emptyView(ui, { surface: site.surface, width, theme: model.theme, on: site.on });
-  const index = Math.max(0, Math.min(model.index, model.steps.length - 1));
-  const full = { ...model, index, width };
-  if (site.surface === "terminal" || site.inBand || !("Svg" in ui)) {
-    return terminalView(ui, full, { isCompact: site.inBand, maxRows: site.maxRows, on: site.on });
-  }
-  return desktopView(ui, full, site.on);
-}
 
 const FIRST_PINNED = 1e9;
 const pins = new Map;
@@ -3419,7 +2927,7 @@ function ActionRow(ui, o) {
 const HOTKEYS = 9;
 const COMPACT_CHROME_ROWS = 4;
 const isDesktop = (ui, site) => site.surface !== "terminal" && !site.isCompact && ("Svg" in ui);
-function noteOf(status, notes) {
+function noteOf$2(status, notes) {
   const w = words();
   if (status === "loading")
     return { lead: notes.loading, rest: "" };
@@ -3436,7 +2944,7 @@ function turnsBody(turns, view) {
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0);
   const facts = [turns.status === "ready" ? w.turnsAndEdits(turns.prompts, edits) : "", turns.isCut ? w.cut : ""].filter(Boolean);
   const head = { width: view.site.width, theme: view.site.theme, title: w.turnsTitle, meta: turns.isCurrent ? w.thisSession : "", quote: turns.title, lines: facts };
-  const note = noteOf(turns.status, { loading: w.reading, empty: { lead: w.noTurnsLead, rest: w.noTurnsRest }, isEmpty: turns.rows.length === 0 });
+  const note = noteOf$2(turns.status, { loading: w.reading, empty: { lead: w.noTurnsLead, rest: w.noTurnsRest }, isEmpty: turns.rows.length === 0 });
   const other = { key: "rt-sessions", label: w.pastSessions, hotkey: "s", onPress: view.site.on.onSessions };
   return { head, note, rows, more: Math.max(0, turns.rows.length - view.shown), other };
 }
@@ -3450,7 +2958,7 @@ function sessionsBody(sessions, view) {
   });
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ""].filter(Boolean);
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: "", lines };
-  const note = noteOf(sessions.status, { loading: w.readingSessions, empty: { lead: w.unavailableLead, rest: "" }, isEmpty: sessions.rows.length === 0 });
+  const note = noteOf$2(sessions.status, { loading: w.readingSessions, empty: { lead: w.unavailableLead, rest: "" }, isEmpty: sessions.rows.length === 0 });
   const other = { key: "rt-this-session", label: w.thisSession, hotkey: "t", onPress: view.site.on.onThisSession };
   return { head, note, rows, more: Math.max(0, sessions.rows.length - view.shown), other };
 }
@@ -3594,6 +3102,491 @@ function sessionsView(ui, sessions, view) {
   return listView(ui, sessionsBody(sessions, view), view.site);
 }
 
+function buttons(ui, model, on) {
+  const { Box, Button } = ui;
+  const isFirst = model.index === 0;
+  const isLast = model.index >= model.steps.length - 1;
+  const w = words();
+  return h(Box, {
+    key: "rt-buttons",
+    flexDirection: "row",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Button, {
+    key: "rt-prev",
+    variant: "secondary",
+    hotkey: "p",
+    label: w.prev,
+    dimColor: isFirst,
+    onPress: on.onPrev
+  }), isLast ? h(Button, {
+    key: "rt-finish",
+    variant: "primary",
+    hotkey: "n",
+    label: w.finish,
+    autoFocus: true,
+    onPress: on.onFinish
+  }) : h(Button, {
+    key: "rt-next",
+    variant: "primary",
+    hotkey: "n",
+    label: w.next,
+    autoFocus: true,
+    onPress: on.onNext
+  }), h(Button, {
+    key: "rt-turns",
+    variant: "secondary",
+    hotkey: "t",
+    label: w.turns,
+    onPress: on.onTurns
+  }), h(Box, {
+    flexGrow: 1
+  }), h(Button, {
+    key: "rt-close",
+    plain: true,
+    dimColor: true,
+    hotkey: "c",
+    label: w.close,
+    onPress: on.onClose
+  }));
+}
+
+const MAX_DIFF_LINES = 12;
+const CODE_SIZE = 12.5;
+const CHAR = CODE_SIZE * MONO_EM;
+const ROW_H = 20;
+const PAD_Y = 6;
+const SIGN_X = 12;
+const CODE_X = 28;
+const LEGEND_GAP = 18;
+const SWATCH = 11;
+const TAB = "  ";
+const CODE_PAD_RIGHT = 12;
+const LINE_CHARS_MAX = 400;
+const TINT = { "-": "var(--danger-t)", "+": "var(--ok-t)" };
+const WORD = { "-": "var(--danger-l)", "+": "var(--ok-l)" };
+const SIGN = { "-": "−", "+": "+" };
+const SIGN_CLS = { "-": "f-danger", "+": "f-ok" };
+function clipLine(text, maxChars) {
+  const plain = text.replace(/\t/g, TAB);
+  if (plain.length <= maxChars)
+    return { shown: plain, isCut: false };
+  return { shown: `${plain.slice(0, Math.max(1, maxChars - 1))}…`, isCut: true };
+}
+function wordRect(line, y, maxChars) {
+  if (line.span === undefined)
+    return "";
+  const start = Math.min(line.span.start, maxChars);
+  const end = Math.min(line.span.end, maxChars);
+  if (end <= start)
+    return "";
+  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`;
+}
+function diffRow$1(line, y, inner) {
+  if (line.op === "~")
+    return `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`;
+  const { shown } = clipLine(line.t, inner.maxChars);
+  const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === " " ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`;
+  if (line.op === " ")
+    return code;
+  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`;
+  const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`;
+  return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`;
+}
+const SWATCHES = [
+  { label: (w) => w.removed, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="var(--danger-t)" stroke="var(--danger-l)"/>` },
+  { label: (w) => w.added, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="var(--ok-t)" stroke="var(--ok-l)"/>` },
+  {
+    label: (w) => w.changedWord,
+    svg: (x, y) => `<rect x="${x}" y="${y}" width="${SWATCH / 2}" height="${SWATCH}" fill="var(--danger-l)"/><rect x="${x + SWATCH / 2}" y="${y}" width="${SWATCH / 2}" height="${SWATCH}" fill="var(--ok-l)"/>`
+  },
+  { label: (w) => w.unchanged, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="none" stroke="var(--line2)"/>` }
+];
+function legend(width, top) {
+  let x = 0;
+  let y = top;
+  const w = words();
+  const parts = SWATCHES.map((item) => {
+    const label = item.label(w);
+    const itemWidth = SWATCH + 6 + measure(label, 11.5);
+    if (x > 0 && x + itemWidth > width) {
+      x = 0;
+      y += LEGEND_GAP;
+    }
+    const svg = `${item.svg(x, y)}<text x="${x + SWATCH + 6}" y="${y + 9.5}" class="lo" font-size="11.5">${escape(label)}</text>`;
+    x += itemWidth + 16;
+    return svg;
+  });
+  return { svg: parts.join(""), height: y - top + SWATCH };
+}
+const charsOf = (line) => line.op === "~" ? 0 : line.t.replace(/\t/g, TAB).length;
+function noteOf$1(shownCount, hidden) {
+  const w = words();
+  if (shownCount === 0)
+    return `${upper(w.noLineChanges.slice(0, 1))}${w.noLineChanges.slice(1)}.`;
+  return hidden > 0 ? w.moreLines(hidden) : "";
+}
+function diffSvg(model) {
+  const shown = model.lines.slice(0, MAX_DIFF_LINES);
+  const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
+  const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
+  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
+  const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
+  const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT));
+  const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) };
+  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H, inner));
+  const tail = PAD_Y + shown.length * ROW_H + 14;
+  const note = noteOf$1(shown.length, hidden);
+  const noteSvg = note === "" ? "" : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`;
+  const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
+  const key = legend(model.width, boxH + 14);
+  const height = boxH + 14 + key.height + 2;
+  const body = `${box}<g>${rows.join("")}</g>${noteSvg}${key.svg}`;
+  return { source: svgDoc({ width: contentWidth, height, theme: model.theme }, body), height, hidden, contentWidth };
+}
+
+function headTree(ui, model) {
+  const { Box, Text } = ui;
+  const w = words();
+  const sum = totals(model.steps);
+  const facts = [`${w.linesAdded(sum.add)}, ${w.removedCount(sum.del)}`, model.age ?? ""].filter(Boolean).join(" · ");
+  const ask = model.ask ?? "";
+  return h(Box, {
+    key: "rt-head",
+    flexDirection: "column"
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, w.editsInFiles(model.steps.length, sum.files)), h(Text, {
+    dimColor: true
+  }, facts), ask === "" ? null : h(Text, {
+    italic: true
+  }, `“${ask}”`));
+}
+function noteOf(ui, model, step) {
+  const { Svg, Text } = ui;
+  if (step.said !== undefined)
+    return h(Text, {
+      key: "rt-said"
+    }, step.said);
+  if (model.explain !== "pending")
+    return null;
+  const bar = pendingSvg(model.width, model.theme);
+  return h(Svg, {
+    key: "rt-pending",
+    ...motion.pic("rt-pending", { source: bar.source, alt: words().explaining, width: model.width, height: bar.height })
+  });
+}
+function stepTree(ui, model, step) {
+  const { Box, Text } = ui;
+  const w = words();
+  const { add, del } = countChanges(step.diff);
+  const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
+  return h(Box, {
+    key: "rt-step",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    columnGap: 2
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold"
+  }, w.editNumber(model.index + 1, model.steps.length)), h(Text, null, h(Text, {
+    color: "success"
+  }, `+${add}`), h(Text, {
+    color: "error"
+  }, `  −${del}`))), h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, baseName(step.file)), h(Text, {
+    dimColor: true
+  }, meta)), noteOf(ui, model, step), step.plan === undefined ? null : h(Text, {
+    key: "rt-plan"
+  }, h(Text, {
+    bold: true
+  }, w.planStep(step.plan.index, step.plan.total)), step.plan.title === "" ? null : h(Text, {
+    dimColor: true
+  }, ` · ${step.plan.title}`)));
+}
+
+const BAND_CHROME_ROWS = 7;
+const MIN_DIFF_ROWS = 3;
+const ROW_BG = { "-": "diffRemoved", "+": "diffAdded" };
+const WORD_BG = { "-": "diffRemovedWord", "+": "diffAddedWord" };
+function glyphOf(k, index) {
+  if (k === index)
+    return { glyph: "●" };
+  return k < index ? { glyph: "✓", color: "subtle" } : { glyph: "○" };
+}
+function stepRow(ui, step, at) {
+  const { Box, Text } = ui;
+  const { add, del } = countChanges(step.diff);
+  const look = glyphOf(at.k, at.index);
+  const isCurrent = at.k === at.index;
+  return h(Box, {
+    key: `rt-row-${at.k}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: look.color,
+    bold: isCurrent,
+    dimColor: look.color === undefined && !isCurrent
+  }, look.glyph), h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    bold: isCurrent,
+    dimColor: at.k < at.index,
+    wrap: "truncate-end"
+  }, `${at.k + 1}. ${baseName(step.file)}`)), folderOf(step.file) !== "" && h(Text, {
+    dimColor: true,
+    wrap: "truncate-start"
+  }, folderOf(step.file)), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    color: "success"
+  }, `+${add}`), h(Text, {
+    color: "error"
+  }, `−${del}`));
+}
+function diffRow(ui, line, key) {
+  const { Text } = ui;
+  if (line.op === "~" || line.op === " ")
+    return h(Text, {
+      key,
+      dimColor: true,
+      wrap: "truncate-end"
+    }, `  ${line.op === "~" ? "⋯" : line.t}`);
+  const sign = line.op === "-" ? "−" : "+";
+  const span = line.span;
+  const parts = span === undefined ? [line.t] : [line.t.slice(0, span.start), line.t.slice(span.start, span.end), line.t.slice(span.end)];
+  return h(Text, {
+    key,
+    backgroundColor: ROW_BG[line.op],
+    wrap: "truncate-end"
+  }, `${sign} ${parts[0]}`, parts.length > 1 && h(Text, {
+    backgroundColor: WORD_BG[line.op]
+  }, parts[1]), parts.length > 1 && parts[2]);
+}
+function contextRows(ui, step, isPending) {
+  const { Text } = ui;
+  const w = words();
+  const rows = [];
+  if (step.said !== undefined)
+    rows.push(h(Text, {
+      key: "rt-said",
+      wrap: "wrap"
+    }, `› ${step.said}`));
+  else if (isPending)
+    rows.push(h(Text, {
+      key: "rt-said",
+      dimColor: true
+    }, `◐ ${w.explaining}`));
+  if (step.plan !== undefined) {
+    rows.push(h(Text, {
+      key: "rt-plan",
+      wrap: "truncate-end"
+    }, h(Text, {
+      bold: true
+    }, `◆ ${w.planStep(step.plan.index, step.plan.total)}`), h(Text, {
+      dimColor: true
+    }, ` · ${step.plan.title}`)));
+  }
+  return rows;
+}
+function header(ui, model) {
+  const { Box, Text } = ui;
+  const sum = totals(model.steps);
+  const ask = model.ask ?? "";
+  return h(Box, {
+    key: "rt-head",
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, words().editsInFiles(model.steps.length, sum.files)), (model.age ?? "") !== "" && h(Text, {
+    dimColor: true
+  }, `· ${model.age}`), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    color: "success"
+  }, `+${sum.add}`), h(Text, {
+    color: "error"
+  }, `−${sum.del}`)), ask !== "" && h(Text, {
+    dimColor: true,
+    italic: true,
+    wrap: "truncate-end"
+  }, `“${ask}”`));
+}
+function terminalView(ui, model, site) {
+  const { Box, Text } = ui;
+  const step = model.steps[model.index];
+  const shown = windowOf(model.steps.length, model.index);
+  const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES;
+  const lines = step.diff.slice(0, maxDiff);
+  const hidden = step.diff.slice(maxDiff).filter((line) => line.op !== "~").length;
+  const w = words();
+  const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
+  return h(Box, {
+    key: "rt-pane",
+    flexDirection: "column",
+    paddingX: 1
+  }, !site.isCompact && header(ui, model), !site.isCompact && model.steps.slice(shown.start, shown.end).map((one, n) => stepRow(ui, one, { k: shown.start + n, index: model.index })), h(Box, {
+    key: "rt-label",
+    marginTop: site.isCompact ? 0 : 1
+  }, h(Text, {
+    bold: true,
+    dimColor: true
+  }, w.editNumber(model.index + 1, model.steps.length))), h(Box, {
+    key: "rt-file",
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, baseName(step.file)), h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, meta)), contextRows(ui, step, model.explain === "pending"), h(Box, {
+    key: "rt-diff",
+    flexDirection: "column"
+  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), hidden > 0 && h(Text, {
+    key: "rt-more",
+    dimColor: true
+  }, `  ${w.moreLines(hidden)}`), step.diff.length === 0 && h(Text, {
+    key: "rt-empty",
+    dimColor: true
+  }, `  (${w.noLineChanges})`)), buttons(ui, model, site.on));
+}
+
+const PANE_GUTTER_COLUMNS = 3;
+const SCROLLBAR_ROOM = 12;
+function altOf(model) {
+  const sum = totals(model.steps);
+  const step = model.steps[model.index];
+  const w = words();
+  return `${w.editsInFiles(model.steps.length, sum.files)}; ${w.nowOn(model.index + 1, step === undefined ? "" : baseName(step.file))}`;
+}
+function stepKey(steps, index) {
+  const step = steps[index];
+  if (step === undefined)
+    return "none";
+  if (step.toolUseId !== undefined)
+    return step.toolUseId;
+  const before = steps.slice(0, index).filter((other) => other.file === step.file).length;
+  return `${step.file}#${before}`;
+}
+function desktopView(ui, model, on) {
+  const { Box, Svg } = ui;
+  const overview = overviewSvg(model);
+  const step = model.steps[model.index];
+  const id = stepKey(model.steps, model.index);
+  const diff = diffSvg({ lines: step.diff, width: model.width, theme: model.theme });
+  const isWide = diff.contentWidth > model.width;
+  const diffHeight = isWide ? diff.height + SCROLLBAR_ROOM : diff.height;
+  const overviewPic = motion.pic("rt-overview", { source: overview.source, alt: altOf(model), width: model.width, height: overview.height });
+  const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diffHeight });
+  return h(Box, {
+    key: "rt-pane",
+    flexDirection: "column",
+    rowGap: 2,
+    paddingX: 1,
+    paddingY: 1
+  }, h(Box, {
+    key: "rt-turn",
+    flexDirection: "column",
+    rowGap: 1
+  }, headTree(ui, model), h(Svg, {
+    key: "rt-overview",
+    ...overviewPic
+  })), h(Box, {
+    key: `rt-edit-${id}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, stepTree(ui, model, step), h(Svg, {
+    key: `rt-diff-${id}`,
+    ...diffPic
+  })), buttons(ui, model, on));
+}
+function emptyView(ui, spec) {
+  const { Box, Text, Button } = ui;
+  const w = words();
+  const isTerminal = spec.surface === "terminal" || !("Svg" in ui);
+  const close = h(Button, {
+    key: "rt-close",
+    plain: true,
+    dimColor: true,
+    hotkey: "c",
+    label: w.close,
+    onPress: spec.on.onClose
+  });
+  const sessions = h(Button, {
+    key: "rt-sessions",
+    variant: "secondary",
+    hotkey: "s",
+    label: w.pastSessions,
+    onPress: spec.on.onSessions
+  });
+  return h(Box, {
+    key: "rt-empty",
+    flexDirection: "column",
+    gap: 1,
+    paddingX: 1,
+    paddingY: isTerminal ? 0 : 1
+  }, isTerminal ? h(Text, {
+    bold: true,
+    dimColor: true
+  }, w.title) : null, h(Box, {
+    flexDirection: "column"
+  }, isTerminal ? h(Text, {
+    bold: true
+  }, w.emptyLead) : h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, w.emptyLead), h(Text, {
+    dimColor: true
+  }, w.emptyRest)), h(Box, {
+    flexDirection: "row",
+    columnGap: 2
+  }, sessions, h(Box, {
+    flexGrow: 1
+  }), close));
+}
+const paneWidth = (columns) => widthFor(columns - PANE_GUTTER_COLUMNS, { min: 280, max: 720 });
+function replayView(ui, model, site) {
+  const view = stepsView(ui, model, site);
+  const count = model.byCommands ?? 0;
+  if (count === 0)
+    return view;
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: "rt-with-commands",
+    flexDirection: "column",
+    gap: 1
+  }, h(Box, {
+    key: "rt-commands",
+    paddingX: 1
+  }, h(Text, {
+    color: "warning",
+    wrap: "wrap"
+  }, words().byCommands(count))), view);
+}
+function stepsView(ui, model, site) {
+  const width = paneWidth(site.columns);
+  if (model.steps.length === 0)
+    return emptyView(ui, { surface: site.surface, on: site.on });
+  const index = Math.max(0, Math.min(model.index, model.steps.length - 1));
+  const full = { ...model, index, width };
+  if (site.surface === "terminal" || site.inBand || !("Svg" in ui)) {
+    return terminalView(ui, full, { isCompact: site.inBand, maxRows: site.maxRows, on: site.on });
+  }
+  return desktopView(ui, full, site.on);
+}
+
 const NO_TURNS = { session: "", status: "loading", title: "", isCurrent: true, isCut: false, prompts: 0, rows: [] };
 function ageOf(replay, now) {
   const age = ageText(replay?.at, now);
@@ -3681,16 +3674,17 @@ function paneIo($) {
   };
 }
 async function drawn($, ui, site) {
-  const snap = {
-    browse: await read($, browseAtom),
-    view: await read($, viewAtom),
-    replay: await read($, replayAtom),
-    past: await read($, pastAtom),
-    index: await read($, indexAtom),
-    sessions: await read($, sessionsAtom),
-    turns: await read($, turnsAtom),
-    now: await $.clock.now()
-  };
+  const [browse, view, replay, past, index, sessions, turns, now] = await Promise.all([
+    read($, browseAtom),
+    read($, viewAtom),
+    read($, replayAtom),
+    read($, pastAtom),
+    read($, indexAtom),
+    read($, sessionsAtom),
+    read($, turnsAtom),
+    $.clock.now()
+  ]);
+  const snap = { browse, view, replay, past, index, sessions, turns, now };
   return bodyView(ui, snap, { site, on: handlersOf(paneIo($), snap.browse) });
 }
 async function refreshTheme($) {
@@ -3807,10 +3801,10 @@ function hookBand(on) {
 function hookPane(on) {
   on("ui.render", { component: "Pane", requestId: PANE_ID }, async ($, e) => {
     const site = { surface: e.surface, columns: e.props.bodyColumns, inBand: false, maxRows: e.props.scroll?.bodyRows ?? PANE_ROWS_MAX };
-    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => $.ui.log("replay-theater: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
-    return pinned(e, withHome(ui, await drawn($, ui, site), isHubOn ? goHome : null));
+    const [hub, body] = await Promise.all([$.state.get({ plugin: "modz", key: "isOn" }), drawn($, ui, site)]);
+    return pinned(e, withHome(ui, body, hub.value === true ? goHome : null));
   });
   on("ui.close", { id: PANE_ID }, async ($, e, next) => {
     await update($, viewAtom, (view) => ({ ...view, isOpen: false, inBand: false }));

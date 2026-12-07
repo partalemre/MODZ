@@ -1,6 +1,6 @@
 import { AMBER, INK, WHITE, WOOD, stamp } from './crab-parts'
 import type { Arm, Fill, Worn } from './crab-parts'
-import type { Eyes } from './identity'
+import type { Eyes } from './looks'
 
 // Which creature an agent is, by the model it runs on, and how big it stands, by how hard it thinks. All five are
 // shore creatures of one family, drawn on the crab's own 30×28 grid with the same middle, face and right claw, so

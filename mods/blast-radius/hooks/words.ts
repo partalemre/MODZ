@@ -9,8 +9,6 @@ import { TR } from './words-tr'
 
 export type Words = {
   eyebrow: string
-  // The band has no title, so it says who is holding the command.
-  holder: string
   showLess: string
   showMore: string
   cancel: { label: string; hotkey: string }

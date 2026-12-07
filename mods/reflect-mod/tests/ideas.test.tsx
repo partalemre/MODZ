@@ -39,6 +39,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(texts).toContain('Seen 2 times in 2 chats')
     expect(texts).toContain('Seen 3 times in 2 chats')
     expect(buttons).toEqual([`idea-save:${RULE}=Save to your instructions file`, `idea-copy:${HOOK}=Copy`])
+    // Words take the app's own ink (rule A): no palette hex on a Text or a Button; saving is the row's grey pill.
+    const pane = await $.ui.mount(paneSite(surface))
+    const inked = (await pane.findAll({ type: 'Text' })).concat(await pane.findAll({ type: 'Button' })).filter((el: any) => /^#/.test(String(el.props.color ?? '')))
+    expect(inked).toEqual([])
+    expect((await pane.find({ key: `idea-save:${RULE}` }))?.props.variant).toBe('secondary')
+    await pane.unmount()
   })
 
   test(`${surface}: with no repeating friction the pane says so, offers Run again, and the model is not called`, async ($, on) => {

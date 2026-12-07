@@ -271,8 +271,7 @@ function onRender(on: On): void {
     }
     const host = hostOf($)
     if (!mem.isLooked) void startPane(host)
-    const s = await sceneOf(host, e.surface === 'desktop')
-    const isHubOn = await host.isHubOn()
+    const [s, isHubOn] = await Promise.all([sceneOf(host, e.surface === 'desktop'), host.isHubOn()])
     const room = { width: Math.max(MIN_WIDTH, e.props.bodyColumns), bodyRows: (e.props.scroll?.bodyRows ?? DEFAULT_ROWS) - (isHubOn ? HOME_ROWS : 0) }
     const act = filesActs(host, s.t)
     if (e.surface === 'desktop') {

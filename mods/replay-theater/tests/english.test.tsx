@@ -1,7 +1,7 @@
 // With no MODZ_LANG the replay speaks English, the film's words, and nothing Turkish-only shows.
 import { expect, test } from 'claude-code/testing'
 
-import { SURFACES, newWorld, paneOf, replayCommand, said, settle, setup, startWithArchive, svgText, texts } from './fixtures'
+import { SURFACES, newWorld, paneOf, replayCommand, said, settle, setup, startWithArchive, shownText, texts } from './fixtures'
 import type { World } from './fixtures'
 
 const OPEN_WAIT_MS = 200
@@ -30,7 +30,7 @@ async function englishTurn($: any, world: World) {
 }
 
 async function everything(site: any): Promise<string> {
-  return [...(await texts(site)), await svgText(site), JSON.stringify(await site.drawn())].join('\n')
+  return [...(await texts(site)), await shownText(site), JSON.stringify(await site.drawn())].join('\n')
 }
 
 for (const surface of SURFACES) {
@@ -85,7 +85,7 @@ test('the desktop pane draws the English totals and legend', async ($: any, on: 
   const opening = $.command.run({ command: 'replay', args: '' })
   await clock.advance(OPEN_WAIT_MS)
   await opening
-  const drawn = await svgText(await $.ui.mount(paneOf('desktop')))
+  const drawn = await shownText(await $.ui.mount(paneOf('desktop')))
 
   expect(drawn).toContain('3 lines added')
   expect(drawn).toContain('1 removed')

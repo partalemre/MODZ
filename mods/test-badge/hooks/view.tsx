@@ -116,7 +116,7 @@ function localPart(ui: Ui, view: PaneView, state: PaneState) {
   const rows = localRowsOf(state)
   const part = { title: says.title, meta: runMeta(view.badge, view.now), isLive: view.badge.isRunning, rows, meter: meterOf(view.badge), note: rows.length === 0 ? says.none : says.when }
 
-  // The age ("12 sn önce") ticks on; only what the run says is a change worth a sweep.
+  // The age ("12 dk önce") ticks on; only what the run says is a change worth a sweep.
   return picture(ui, localPartSvg(frame, part), 'tb-local', { shows: { frame, part: { ...part, meta: view.badge.finishedAt } } })
 }
 

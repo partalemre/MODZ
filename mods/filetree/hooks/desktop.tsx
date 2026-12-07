@@ -9,7 +9,7 @@ import { heroOf, touchedRows } from './now'
 import type { RowsProps } from './rows'
 import { desktopRow, PX_PER_COL } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
-import { mix, paletteOf, roleOfTone, shimmerTones } from './theme'
+import { mix, paletteOf, ROLE_INK, roleOfTone, shimmerTones } from './theme'
 import { drawActions, drawFind, drawMore, type FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
@@ -36,12 +36,12 @@ function gitRowOf(t: FileTree): GitRow | null {
 }
 
 // Saved versions not yet sent to the shared copy, or there and not yet brought in: a sentence, not "↑1".
-function syncNote(ui: Ui, t: FileTree, color: string) {
+function syncNote(ui: Ui, t: FileTree) {
   const b = t.top ? t.branch : null
   if (!b || (b.ahead === 0 && b.behind === 0)) return null
   const said = words()
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : '', b.behind > 0 ? said.notHere(b.behind) : '']
-  return <ui.Text key="ft-sync" color={color} wrap="wrap">{parts.filter(Boolean).join(' · ')}</ui.Text>
+  return <ui.Text key="ft-sync" wrap="wrap">{parts.filter(Boolean).join(' · ')}</ui.Text>
 }
 
 // The note's rows and the gap above it, kept off the tree's room; a narrow pane may wrap it to a second line.
@@ -68,6 +68,11 @@ function legendOf(s: Scene, git: GitRow | null): LegendItem[] {
     ...(git?.changed ? [{ role: 'warn' as const, label: legend.warn }] : []),
   ]
 }
+
+// A saved version the card on top already names by its code (once the turn is over) is not said again in the
+// footer (DESIGN.md §10.5); mid-turn the card moves on to the next step and the footer is where it stays said.
+export const isSaidAbove = (s: Scene): boolean =>
+  !s.turn.isRunning && s.latest?.kind === 'git commit' && s.latest.state === 'done' && s.turn.sha !== '' && s.latest.detail === s.turn.sha
 
 // The pane's drawings on the desktop (kit/moving.ts): reset as the pane opens, so they cascade in each time.
 export const motion = paneMotion()
@@ -110,7 +115,7 @@ export function drawDesktop(ui: Ui, frame: { s: Scene; room: Room; home: JSX.Ele
   const win = treeWindow(s, Math.max(MIN_BODY, room.bodyRows - fixed), { toSpec: r => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null
   if (t.showSize) act.sizes(unsized(t, win.rows))
-  const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: tone => pal.roles[roleOfTone(tone)].fg }) : null
+  const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: tone => ROLE_INK[roleOfTone(tone)] }) : null
   // The full body width, so the cards end where the tree's right column does. A frame needs its box, so the
   // drawing's size goes with it; a narrower slot than the columns promise caps the frame's width, and the
   // drawing's viewBox scales it down inside instead of cutting it.
@@ -121,7 +126,7 @@ export function drawDesktop(ui: Ui, frame: { s: Scene; room: Room; home: JSX.Ele
   return (
     <Box flexDirection="column" gap={1} minHeight={Math.max(1, room.bodyRows)}>
       {home}
-      {svg('ft-hero', hero)}{syncNote(ui, t, pal.mid)}
+      {svg('ft-hero', hero)}{syncNote(ui, t)}
       {drawFind(ui, tools)}
       {touched ? svg('ft-touched', touched) : null}
       <Box flexDirection="column">

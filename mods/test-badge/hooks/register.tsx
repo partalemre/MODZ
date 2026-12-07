@@ -142,21 +142,22 @@ function hookHub(on: On, overrides: Overrides): void {
 
 function hookPane(on: On, overrides: Overrides): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const badge = await read($, badgeAtom)
+    // Side by side: in a busy hooks worker every await waits its turn, and this is the pane's first draw.
+    const [badge, isOn, now, filter, theme, ci, commands] = await Promise.all([
+      read($, badgeAtom), $.state.get({ plugin: 'modz', key: 'isOn' }), $.clock.now(), read($, filterAtom), read($, themeAtom), read($, ciAtom), read($, commandsAtom),
+    ])
     const where = { root: badge.root ?? (await $.session.cwd()), template: overrides.open, surface: e.surface }
-
-    const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
+    const isHubOn = isOn.value === true
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(homeRef, { at })).catch(() => $.ui.log('test-badge: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
     const tree = paneTree(ui, {
-      badge, now: await $.clock.now(), columns: e.props.bodyColumns, filter: await read($, filterAtom),
-      theme: await read($, themeAtom), isRich: e.surface !== 'terminal',
+      badge, now, columns: e.props.bodyColumns, filter, theme, isRich: e.surface !== 'terminal',
       onOpen: failure => openFailure($, failure, where),
       onRerun: () => update($, rerunAtom, count => count + 1),
-      onFilter: filter => update($, filterAtom, () => filter),
-      ci: await read($, ciAtom),
-      commands: await read($, commandsAtom),
+      onFilter: next => update($, filterAtom, () => next),
+      ci,
+      commands,
     })
 
     return pinned(e, withHome(ui, tree, isHubOn ? goHome : null))

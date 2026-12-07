@@ -65,7 +65,9 @@ for (const surface of SURFACES) {
     const tree = await band.drawn()
     const drawn = JSON.stringify(tree)
 
-    for (const text of ['Held by Blast Radius', 'Run anyway', 'Keep my work', '+ 3 more files']) expect(drawn).toContain(text)
+    // The card's head names who holds it ("Held · Blast Radius"); the button row does not say it again.
+    expect(drawn).not.toContain('Held by Blast Radius')
+    for (const text of ['Run anyway', 'Keep my work', '+ 3 more files']) expect(drawn).toContain(text)
     expect(hasTurkish(tree)).toBe(false)
     await band.press({ key: 'cancel' })
     await pass(w)

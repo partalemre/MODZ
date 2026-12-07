@@ -455,7 +455,6 @@ const house$1 = {
 };
 const EN = {
   eyebrow: "Held · Blast Radius",
-  holder: "Held by Blast Radius",
   showLess: "Show less",
   showMore: "Show more",
   cancel: { label: "Keep my work", hotkey: "k" },
@@ -574,7 +573,6 @@ const edit = {
 };
 const TR = {
   eyebrow: "Komut bekletildi",
-  holder: "Blast Radius bekletiyor",
   showLess: "Daha az göster",
   showMore: "Daha fazla göster",
   cancel: { label: "Vazgeç", hotkey: "v" },
@@ -635,9 +633,8 @@ function toggleOf(ui, props) {
 }
 function actions(ui, props, look) {
   const { Box, Button, Text } = ui;
-  const said = words();
   if (props.phase === "striking") {
-    const doing = said.doing(props.view.icon === "trash");
+    const doing = words().doing(props.view.icon === "trash");
     return h(Text, {
       key: "doing",
       color: TERMINAL_KEY.danger
@@ -662,12 +659,7 @@ function actions(ui, props, look) {
     variant: "secondary",
     ...look.hasFocus ? { autoFocus: true } : {},
     onPress: props.onCancel
-  }), h(Box, {
-    key: "holder",
-    marginLeft: 1
-  }, h(Text, {
-    dimColor: true
-  }, said.holder)));
+  }));
 }
 function desktopCard(ui, props) {
   const { Box, Svg } = ui;

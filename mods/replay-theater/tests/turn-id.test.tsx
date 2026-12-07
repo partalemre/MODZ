@@ -1,12 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
-import { newWorld, paneOf, replayCommand, settle, startWithArchive, svgText, texts } from './fixtures'
+import { newWorld, paneOf, replayCommand, settle, startWithArchive, shownText, texts } from './fixtures'
 import { DIR, OLD_ID } from './transcripts'
 
 // A transcript over 48 MB is read from its end, so its turns are numbered from wherever the read began: once it
 // grows, "turn 2" is another turn. "İzle" opens the turn it was pressed on, found by its first edit's id.
 
-const shownIn = async (pane: any): Promise<string> => [...(await texts(pane)), await svgText(pane)].join('\n')
+const shownIn = async (pane: any): Promise<string> => [...(await texts(pane)), await shownText(pane)].join('\n')
 
 test('"İzle" opens the turn it was pressed on after the read moved and the turns were numbered anew', async ($: any, on: any) => {
   const world = newWorld()

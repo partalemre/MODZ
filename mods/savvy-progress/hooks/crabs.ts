@@ -1,9 +1,8 @@
-import type { CrabMood } from '../types'
 import { AMBER, EDGE, FLARE, INK, KILN, IRIS, LAGOON, STEEL, TIDE, WHITE, WOOD, crabBody, stamp } from './crab-parts'
 import type { Box, Costume, Fill, Worn } from './crab-parts'
 import { WORK_COLOR, WORK_COSTUMES, WORK_CSS } from './crabs-work'
-import { lookAt } from './identity'
-import type { Look } from './identity'
+import { lookAt } from './looks'
+import type { Look } from './looks'
 
 // Pixel Clawd from DockCrab (Clawdy): a 24×18 crab on a 30×28 grid, one outfit per job (hooks/trade.ts names them;
 // crabs-work.ts draws the rest). Every outfit is a hat, one thing worn on the body and one thing held, so a crab is
@@ -109,6 +108,10 @@ const COSTUMES: Record<string, Costume> = {
     stamp(f, { x: 7, y: 15, rows: ['bbbbbbbbbbbbbbbb', 'rrrrrrrrrrrrrrrr', '..bb............', '..rr............', '..ww............'], map: { b: '#3E8E7E', r: '#2E6B5F', w: WHITE } })
   },
 }
+
+// The same moods as types/index.d.ts names: the contract file may import nothing, and the copies of this file
+// (bin/creature-sync) none of this mod's types. A mood added there and not here fails tsc where it is drawn.
+export type CrabMood = 'sleeping' | 'working' | 'happy' | 'worried'
 
 // Every crab's face in a mood: shut while it sleeps, arched when happy, lowered with a sweat drop when worried;
 // working keeps its own eyes. The outfit stays on whatever the mood.

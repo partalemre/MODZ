@@ -98,7 +98,6 @@ const house: HouseWords = {
 
 export const EN: Words = {
   eyebrow: 'Held · Blast Radius',
-  holder: 'Held by Blast Radius',
   showLess: 'Show less',
   showMore: 'Show more',
   cancel: { label: 'Keep my work', hotkey: 'k' },

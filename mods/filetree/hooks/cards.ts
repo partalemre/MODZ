@@ -124,17 +124,21 @@ export type Canvas = { look: Look; w: number }
 const leadDot = (hero: Hero): string =>
   `<circle cx="${PAD + ICON / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R}" class="${hero.isLive === true ? 'f-edit breathe' : 'lo'}"/>`
 
-// What Claude is doing, wrapped whole over as many lines as it needs; then where, on its last line when it fits.
+// What Claude is doing, wrapped whole over as many lines as it needs; then where: on its last line when it fits
+// whole, else on a line of its own, so "src/api folder" is not cut to "src/api fold…" (DESIGN.md §10.5); only a
+// line wider than the whole card still ends in "…".
 function nowLine(hero: Hero, w: number): { svg: string; lines: number } {
   const x = PAD + ICON_INDENT
   const width = w - x - PAD
   const rows = titleRows(hero, width)
   const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join('')
+  if (hero.sub.length === 0) return { svg: head, lines: rows.length }
   const lastY = TITLE_Y + (rows.length - 1) * LINE
   const used = measure(rows.at(-1) ?? '', TITLE, true) + 8
-  const room = width - used
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : ''
-  return { svg: head + sub, lines: rows.length }
+  const subW = hero.sub.reduce((sum, p) => sum + measure(p.text, SUB, p.isBold), 0)
+  if (subW <= width - used && width - used >= MIN_SUB) return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length }
+  const sub = `<text x="${x}" y="${lastY + LINE}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`
+  return { svg: head + sub, lines: rows.length + 1 }
 }
 
 export function heroCard(hero: Hero, { git, cost, legend }: { git: GitRow | null; cost: CostRow | null; legend: LegendItem[] }, { look, w }: Canvas): Drawn {

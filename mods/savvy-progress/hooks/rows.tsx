@@ -162,12 +162,17 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
+      {/* Two groups that wrap whole: "Pip · check" and "● running", never a "·" left hanging at a line's end. */}
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
-        {/* A hover on the row answers: the name underlines, its quiet job comes up to plain (rule D). */}
-        <Text bold hover={{ underline: true }}>{lookOf(a).name}</Text>
-        {a.outside || jobWord(a) === '' ? null : <Text dimColor hover={{ dimColor: false }}>{`· ${jobWord(a)} ·`}</Text>}
-        {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
-        {a.outside ? outsideState(ui, a) : <Text {...statusProps(a, stuck)}>{statusWord(a, stuck)}</Text>}
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1} minWidth={0}>
+          {/* A hover on the row answers: the name underlines, its quiet job comes up to plain (rule D). */}
+          <Text bold hover={{ underline: true }}>{lookOf(a).name}</Text>
+          {a.outside || jobWord(a) === '' ? null : <Text dimColor hover={{ dimColor: false }}>{`· ${jobWord(a)}`}</Text>}
+        </Box>
+        <Box flexDirection="row" alignItems="center" columnGap={1}>
+          {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
+          {a.outside ? outsideState(ui, a) : <Text {...statusProps(a, stuck)}>{statusWord(a, stuck)}</Text>}
+        </Box>
       </Box>
       <Box flexShrink={0}>{toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })}</Box>
     </Box>

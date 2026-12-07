@@ -1,5 +1,5 @@
 import { atom, read } from 'claude-code'
-import type { EngineInterface } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 import { showPane } from './band-pane'
 import { restingCrab } from './mood'
@@ -7,7 +7,7 @@ import type { StripIo } from './strip'
 import { NO_TALLY } from './strip-svg'
 import { placeFromText, placeOfZone } from './sun'
 import type { Place } from './sun'
-import { WEATHER_EVERY_MS, weatherOfText, weatherUrl } from './weather'
+import { cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_EVERY_MS, weatherOfText, weatherUrl } from './weather'
 import type { Weather } from './weather'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -19,19 +19,54 @@ const HOME = { plugin: 'savvy-progress', key: 'home' } as const
 const TEAM_SHOWN = { plugin: 'savvy-progress', key: 'teamShown' } as const
 
 const ZONE_TAB = '/usr/share/zoneinfo/zone.tab'
-// The place does not move within a run: looked up once. MODZ_PLACE ("lat,lon") wins over the time zone's city.
+// The place a zone's city was found at by name, kept so it is asked once per machine (weather.ts, geocodeUrl).
+const placeKey = (zone: string): string => `place:${zone}`
+
+// Whether to ask for the weather at all (weather.ts, isWeatherOn); a skins mod that is not loaded answers nothing.
+async function isWeatherAsked($: EngineInterface): Promise<boolean> {
+  let answer: unknown
+  try {
+    answer = (await $.state.get({ plugin: 'skins', key: 'weather' })).value
+  } catch {
+    answer = undefined
+  }
+
+  return isWeatherOn(await $.env.get('MODZ_WEATHER'), answer)
+}
+
+// Only with the weather asked for, since the city's name leaves the machine; a miss is not kept, so a later ask tries again.
+async function placeByName($: EngineInterface, zone: string): Promise<Place | undefined> {
+  const kept = placeFromText(String((await $.store.get(placeKey(zone))) ?? ''))
+  const city = cityOfZone(zone)
+  if (kept !== undefined || city === undefined || !(await isWeatherAsked($))) return kept
+  const found = placeOfGeocode((await $.http.fetch(geocodeUrl(city))).text, zone)
+  if (found !== undefined) await $.store.set(placeKey(zone), `${found.lat},${found.lon}`)
+
+  return found
+}
+
+// The place does not move within a run: looked up once. MODZ_PLACE ("lat,lon") wins over the time zone's city, read
+// from the system's table of zones where there is one (macOS, Linux), else found by name (Windows).
 let placeFound: Promise<Place | undefined> | undefined
-const placeOf = async ($: EngineInterface): Promise<Place | undefined> =>
-  placeFromText(await $.env.get('MODZ_PLACE')) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone)
+async function placeOf($: EngineInterface): Promise<Place | undefined> {
+  const exact = placeFromText(await $.env.get('MODZ_PLACE'))
+  if (exact !== undefined) return exact
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const table = await $.fs.read(ZONE_TAB).catch(() => undefined)
+
+  return (table === undefined ? undefined : placeOfZone(table, zone)) ?? (await placeByName($, zone).catch(() => undefined))
+}
 
 // The weather last heard is drawn at once; a new one is asked for in the background, so no draw waits on the
 // network, and the strip is drawn again when the answer differs.
-let weatherSeen: { at: number; kind: Weather | undefined } = { at: 0, kind: undefined }
+// `at` NEVER: asked at the next look, whatever the clock says.
+const NEVER = Number.NEGATIVE_INFINITY
+let weatherSeen: { at: number; kind: Weather | undefined } = { at: NEVER, kind: undefined }
 async function askWeather($: EngineInterface): Promise<void> {
-  if ((await $.env.get('MODZ_WEATHER')) !== 'on') return
-  const place = await (placeFound ??= placeOf($))
-  if (place === undefined) return
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text)
+  const place = (await isWeatherAsked($)) ? await (placeFound ??= placeOf($)) : undefined
+  // No place yet (the answer came after the first look, or the lookup failed): looked up again at the next ask.
+  if (place === undefined) placeFound = undefined
+  const kind = place === undefined ? undefined : weatherOfText((await $.http.fetch(weatherUrl(place))).text)
   if (kind === weatherSeen.kind) return
   weatherSeen = { ...weatherSeen, kind }
   await $.ui.invalidate('ui.render')
@@ -39,10 +74,23 @@ async function askWeather($: EngineInterface): Promise<void> {
 const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
   if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
     weatherSeen = { ...weatherSeen, at: now }
-    void askWeather($).catch((cause: unknown) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: 'debug' }))
+    // Work a draw starts ends with the draw: a timer asks in a dispatch of its own, which lasts until the answer.
+    $.clock.after(0, () => void askWeather($).catch((cause: unknown) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: 'debug' })))
   }
 
   return weatherSeen.kind
+}
+
+/** The person answered the weather question: asked again at once, the place too, rather than at the next half hour. */
+export function onWeatherAnswer(on: On): void {
+  on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
+    const done = await next(e)
+    weatherSeen = { at: NEVER, kind: weatherSeen.kind }
+    placeFound = undefined
+    await $.ui.invalidate('ui.render')
+
+    return done
+  }).catch(($, e, next) => next(e))
 }
 
 /** The skins mod's `/skin world on`, read across mods: false where that mod is not loaded or its prefs cannot be read. */

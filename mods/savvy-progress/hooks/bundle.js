@@ -3971,6 +3971,29 @@ function weatherOfText(text) {
     return;
   return KINDS.findLast(([from]) => code >= from)?.[1];
 }
+const isWeatherOn = (env, answer) => env === "on" || env === "off" ? env === "on" : answer === "on";
+function cityOfZone(zone) {
+  const parts = zone.split("/");
+  const city = parts.at(-1)?.replaceAll("_", " ").trim();
+  if (parts.length < 2 || parts[0] === "Etc" || city === undefined || !/^[\p{L} .'-]+$/u.test(city))
+    return;
+  return city;
+}
+const geocodeUrl = (city) => `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&format=json`;
+const isLat = (value) => typeof value === "number" && Math.abs(value) <= 90;
+const isLon = (value) => typeof value === "number" && Math.abs(value) <= 180;
+function placeOfGeocode(text, zone) {
+  let results;
+  try {
+    results = JSON.parse(text)?.results;
+  } catch {
+    return;
+  }
+  if (!Array.isArray(results))
+    return;
+  const found = results.find((one) => one?.timezone === zone && isLat(one.latitude) && isLon(one.longitude));
+  return found === undefined ? undefined : { lat: found.latitude, lon: found.longitude };
+}
 
 const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$6 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -3978,16 +4001,46 @@ const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
+const placeKey = (zone) => `place:${zone}`;
+async function isWeatherAsked($) {
+  let answer;
+  try {
+    answer = (await $.state.get({ plugin: "skins", key: "weather" })).value;
+  } catch {
+    answer = undefined;
+  }
+  return isWeatherOn(await $.env.get("MODZ_WEATHER"), answer);
+}
+async function placeByName($, zone) {
+  const kept = placeFromText(String(await $.store.get(placeKey(zone)) ?? ""));
+  const city = cityOfZone(zone);
+  if (kept !== undefined || city === undefined || !await isWeatherAsked($))
+    return kept;
+  const found = placeOfGeocode((await $.http.fetch(geocodeUrl(city))).text, zone);
+  if (found !== undefined)
+    await $.store.set(placeKey(zone), `${found.lat},${found.lon}`);
+  return found;
+}
 let placeFound;
-const placeOf$1 = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
-let weatherSeen = { at: 0, kind: undefined };
+async function placeOf$1($) {
+  const exact = placeFromText(await $.env.get("MODZ_PLACE"));
+  if (exact !== undefined)
+    return exact;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const table = await $.fs.read(ZONE_TAB).catch(() => {
+    return;
+  });
+  return (table === undefined ? undefined : placeOfZone(table, zone)) ?? await placeByName($, zone).catch(() => {
+    return;
+  });
+}
+const NEVER = Number.NEGATIVE_INFINITY;
+let weatherSeen = { at: NEVER, kind: undefined };
 async function askWeather($) {
-  if (await $.env.get("MODZ_WEATHER") !== "on")
-    return;
-  const place = await (placeFound ??= placeOf$1($));
+  const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$1($)) : undefined;
   if (place === undefined)
-    return;
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
+    placeFound = undefined;
+  const kind = place === undefined ? undefined : weatherOfText((await $.http.fetch(weatherUrl(place))).text);
   if (kind === weatherSeen.kind)
     return;
   weatherSeen = { ...weatherSeen, kind };
@@ -3996,10 +4049,19 @@ async function askWeather($) {
 const weatherOf = ($, now) => {
   if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
     weatherSeen = { ...weatherSeen, at: now };
-    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
+    $.clock.after(0, () => void askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" })));
   }
   return weatherSeen.kind;
 };
+function onWeatherAnswer(on) {
+  on("state.set", { plugin: "skins", key: "weather" }, async ($, e, next) => {
+    const done = await next(e);
+    weatherSeen = { at: NEVER, kind: weatherSeen.kind };
+    placeFound = undefined;
+    await $.ui.invalidate("ui.render");
+    return done;
+  }).catch(($, e, next) => next(e));
+}
 async function isWorldAsked($) {
   try {
     const prefs = (await $.state.get({ plugin: "skins", key: "prefs" })).value;
@@ -9052,6 +9114,7 @@ const register = (on, options) => {
   onDispatch(on);
   onBand(on, { isCrabInBand: options.crabInBand === true });
   onBackdrop(on);
+  onWeatherAnswer(on);
   onFoot(on);
   onPresence(on);
   onHubSources(on);

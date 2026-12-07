@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { HomeCrab, SelfChat } from '../types'
+import { forgetTitles, keepTitles, nameSessions, sidebarTitle } from './chat-titles'
 import { hubCardOf, isShowing } from './hub'
 import { homeDress, sharedDressOf } from './home-dress'
 import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
@@ -77,15 +78,29 @@ async function changeAndPublish($: EngineInterface, fn: (prev: SelfChat) => Self
 
 // The others' heartbeats, read back; the gone and the unreadable are pruned for everyone.
 async function scan($: EngineInterface): Promise<void> {
-  const own = keyOf(await $.session.id())
+  const ownId = await $.session.id()
+  const own = keyOf(ownId)
   const entries: [string, unknown][] = []
   for (const key of await $.store.keys()) if (key.startsWith(KEY_PREFIX) && key !== own) entries.push([key, await $.store.get(key)])
   const found = scanOf(entries, own, await $.clock.now())
   for (const key of found.gone) await $.store.delete(key)
+  const ids = found.chats.map(chat => chat.id)
+  keepTitles([ownId, ...ids])
+  await nameSessions($, ids)
+  // The sidebar's name over the first prompt's line the heartbeat carries: an older build's chat is named too.
+  const named = found.chats.map(chat => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }))
   const prev = await read($, chats)
-  if (isSame(found.chats, prev)) return
-  await update($, chats, () => found.chats)
+  if (isSame(named, prev)) return
+  await update($, chats, () => named)
   await syncHub($)
+}
+
+// This chat by its sidebar name too, so the heartbeat carries it; turn.start's first-prompt line only fills a blank.
+async function nameSelf($: EngineInterface): Promise<void> {
+  const id = await $.session.id()
+  await nameSessions($, [id])
+  const title = sidebarTitle(id)
+  if (title !== undefined) await change($, prev => ({ ...prev, title }))
 }
 
 // The hub card says when another chat waits. Written here, not from a state.set hook: a timer's
@@ -106,6 +121,7 @@ async function moveCrab($: EngineInterface, fn: (prev: HomeCrab) => HomeCrab): P
 // One slow beat: say this session is alive, read who else is, let a rested crab nap.
 async function beat($: EngineInterface): Promise<void> {
   try {
+    await nameSelf($)
     await publish($, true)
     await scan($)
     const now = await $.clock.now()
@@ -156,6 +172,7 @@ async function followFolder($: EngineInterface): Promise<void> {
 
 // A reload keeps what the session and the crab were doing; a fresh session starts idle and asleep.
 async function start($: EngineInterface, cwd: string): Promise<void> {
+  forgetTitles()
   try {
     const turns = turnsFrom(await $.store.get(TURNS_KEY))
     await moveCrab($, prev => (prev.mood === 'working' ? { ...prev, turns } : { ...prev, mood: 'sleeping', turns }))

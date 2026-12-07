@@ -536,6 +536,7 @@ function setLang(value) {
   current = langOf(value);
   return current;
 }
+const lang = () => current;
 const pick = (table) => table[current];
 
 const STROKE = 1.75;
@@ -808,6 +809,56 @@ function ButtonRow(draw, o) {
   })));
 }
 
+const ENGINE_TAG = /^<[a-z]+[-_][\w-]*/;
+const NOTICE = /^\[SYSTEM NOTIFICATION\b/i;
+const SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
+const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER = /^Agent "(.+)" (\w+)/;
+const JOB = /^Background command "(.+)" (\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|killed|stopped|errored|crashed|timed)$/;
+const DONE = /^(finished|completed|done)$/;
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+function isMachineText(text) {
+  const start = text.trimStart();
+  return ENGINE_TAG.test(start) || NOTICE.test(start);
+}
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  return DONE.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, helper[1]);
+  const job = summary.match(JOB);
+  if (job === null)
+    return null;
+  const code = summary.match(EXIT)?.[1];
+  const isFailed = FAILED.test(job[2]) || code !== undefined && code !== "0";
+  return say(isFailed ? SAID.jobFailed : SAID.jobDone, lang, job[1]);
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const command = text.match(COMMAND);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = text.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
+}
+
 const EN = {
   eyebrow: "Safeguards flagged this turn",
   headline: "The model stopped on your last request",
@@ -886,7 +937,7 @@ function hookCard(on) {
     const theirs = await next(e);
     const draw = { ui: $.ui.resolve(e), surface: e.surface, isLight: state.isLight };
     const says = words();
-    const quoted = excerpt(flag.request);
+    const quoted = excerpt(turnName(flag.request, lang()));
     const pressed = () => void report($, flag).catch((cause) => $.ui.log(`refusal-card: could not fill the prompt: ${String(cause)}`, { to: "debug" }));
     const card = Card(draw, {
       role: "warn",

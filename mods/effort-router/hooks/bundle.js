@@ -144,7 +144,58 @@ function setLang(value) {
   current = langOf(value);
   return current;
 }
+const lang = () => current;
 const pick = (table) => table[current];
+
+const ENGINE_TAG = /^<[a-z]+[-_][\w-]*/;
+const NOTICE$1 = /^\[SYSTEM NOTIFICATION\b/i;
+const SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
+const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER = /^Agent "(.+)" (\w+)/;
+const JOB = /^Background command "(.+)" (\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|killed|stopped|errored|crashed|timed)$/;
+const DONE$1 = /^(finished|completed|done)$/;
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+function isMachineText(text) {
+  const start = text.trimStart();
+  return ENGINE_TAG.test(start) || NOTICE$1.test(start);
+}
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  return DONE$1.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, helper[1]);
+  const job = summary.match(JOB);
+  if (job === null)
+    return null;
+  const code = summary.match(EXIT)?.[1];
+  const isFailed = FAILED.test(job[2]) || code !== undefined && code !== "0";
+  return say(isFailed ? SAID.jobFailed : SAID.jobDone, lang, job[1]);
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const command = text.match(COMMAND$1);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = text.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
+}
 
 const MIN = 60000;
 const HOUR = 60 * MIN;
@@ -229,7 +280,7 @@ const MASK = "****";
 const redact = (text) => text.replace(ASSIGNMENT, `$1=${MASK}`).replace(LONG_TOKEN, MASK);
 const ELLIPSIS = "…";
 function snippetOf(text) {
-  const line = redact(text.split(`
+  const line = redact(turnName(text, lang()).split(`
 `).find((part) => part.trim() !== "")?.trim() ?? "");
   const chars = [...line];
   if (chars.length <= SNIPPET_MAX)
@@ -1109,7 +1160,7 @@ function rowFacts(ctx, row) {
   const said = words();
   return {
     ago: said.ago(Math.max(0, ctx.now - row.at)),
-    snippet: row.snippet === "" ? said.continuation : row.snippet,
+    snippet: row.snippet === "" ? said.continuation : turnName(row.snippet, lang()),
     cls: row.cls === null ? said.unjudged : said.className[row.cls],
     from: isLowered(row) ? said.lowered(effortText(row.asked)) : "",
     model: row.model === "" ? "—" : shortModel(row.model)
@@ -1346,7 +1397,7 @@ function loweredRow(ui, row) {
 const SECTION_TURNS = 5;
 function turnLine(row) {
   const said = words();
-  const snippet = row.snippet === "" ? said.continuation : row.snippet;
+  const snippet = row.snippet === "" ? said.continuation : turnName(row.snippet, lang());
   const from = isLowered(row) ? ` (${said.lowered(effortText(row.asked))})` : "";
   return `${effortText(row.sent)}${from} · ${shortModel(row.model)} · ${snippet}`;
 }

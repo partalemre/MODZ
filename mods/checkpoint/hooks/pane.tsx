@@ -1,5 +1,7 @@
 import { paneMotion } from './kit/moving'
 import { ActionRow } from './kit/press'
+import { turnName } from './kit/turn-name'
+import { lang } from './lang'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
 import { RAIL_H, RAIL_W, diffstatSvg, headSvg, railSvg } from './pane-svg'
@@ -54,7 +56,7 @@ export const emptyText = (): string => `${words().emptyLead} · ${words().emptyR
 
 /** What the undo goes back to: the turn when it is known, else the prompt's opening words. */
 export const targetOf = (turn: number | null | undefined, label: string, max = LABEL_MAX): string =>
-  turn === null || turn === undefined ? `"${clip(label, max)}"` : words().turn(turn)
+  turn === null || turn === undefined ? `"${clip(turnName(label, lang()), max)}"` : words().turn(turn)
 
 const QUESTION_LABEL_MAX = 40
 
@@ -62,12 +64,13 @@ const QUESTION_LABEL_MAX = 40
 // that turn and every later one.
 export const questionOf = (pending: PendingUndo): string => words().question(targetOf(pending.turn, pending.entry.label, QUESTION_LABEL_MAX))
 
+// A label is named as it is drawn: points saved before turns were named plainly hold the engine's markup.
 export function titleOf(entry: CheckpointEntry, meta: MetaMap): { title: string; label: string } {
   const own = meta[entry.ref] ?? {}
   const prefix = SAFETY_PREFIXES.find(start => entry.label.startsWith(start))
-  if (own.isSafety === true || prefix !== undefined) return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) }
+  if (own.isSafety === true || prefix !== undefined) return { title: words().beforeUndo, label: turnName(entry.label.slice((prefix ?? words().safetyPrefix).length), lang()) }
 
-  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label }
+  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: turnName(entry.label, lang()) }
 }
 
 // What a row says: the prompt leads, since every row's kind ("Turn 12") reads alike; the kind goes dim beneath. A

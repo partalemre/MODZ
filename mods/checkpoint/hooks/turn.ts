@@ -1,4 +1,6 @@
 import { isReadOnly } from './bash'
+import { turnName } from './kit/turn-name'
+import { lang } from './lang'
 import { clip } from './pane'
 import { words } from './words'
 
@@ -12,7 +14,7 @@ const PROMPT_LABEL_MAX = 100
 export const turn = { isArmed: false, label: '', pending: null as Promise<void> | null, number: 0, ref: null as string | null, files: new Set<string>(), tools: new Set<string>() }
 
 export function armTurn(text: string): void {
-  Object.assign(turn, { isArmed: true, label: clip(text.split('\n')[0]?.trim() || words().promptFallback, PROMPT_LABEL_MAX), ref: null })
+  Object.assign(turn, { isArmed: true, label: clip(turnName(text, lang()).split('\n')[0]?.trim() || words().promptFallback, PROMPT_LABEL_MAX), ref: null })
   turn.number += 1
   turn.files.clear()
   turn.tools.clear()

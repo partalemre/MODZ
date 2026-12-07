@@ -615,6 +615,13 @@ function withClearNames(projects) {
   return projects.map((project) => counts.get(project.name) === 1 ? project : { ...project, name: project.root.split(/[\\/]/).slice(-2).join("/") });
 }
 
+const ENGINE_TAG = /^<[a-z]+[-_][\w-]*/;
+const NOTICE = /^\[SYSTEM NOTIFICATION\b/i;
+function isMachineText(text) {
+  const start = text.trimStart();
+  return ENGINE_TAG.test(start) || NOTICE.test(start);
+}
+
 const MAX_PROMPT = 400;
 const MAX_REPLY = 600;
 const LIST_TOOLS = { desk: "mcp__ccd_turn__update_plan", todo: "TodoWrite", create: "TaskCreate", update: "TaskUpdate", wrap: "mcp__ccd_turn__wrap_up" };
@@ -692,7 +699,7 @@ function chatPlanOf(text) {
 const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
 const isOwnPrompt = (text) => {
   const start = text.trimStart();
-  return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted");
+  return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted") && !isMachineText(start);
 };
 function leftOffOf(text, title) {
   const out = { title, prompt: "", reply: "", recap: "", tasks: [], at: "" };

@@ -1,6 +1,8 @@
 // This mod's section of hud-pro's Usage pane, and its lowered-turn notice for the shared line above the prompt.
 // Pure: no `$`.
 import type { EffortMode, TurnRow, UsageSection } from '../types'
+import { lang } from './kit/lang'
+import { turnName } from './kit/turn-name'
 import type { Lowered } from './lowered'
 import { MODES } from './route'
 import { effortText, isLowered, shortModel } from './turns'
@@ -11,7 +13,7 @@ const SECTION_TURNS = 5
 
 function turnLine(row: TurnRow): string {
   const said = words()
-  const snippet = row.snippet === '' ? said.continuation : row.snippet
+  const snippet = row.snippet === '' ? said.continuation : turnName(row.snippet, lang())
   const from = isLowered(row) ? ` (${said.lowered(effortText(row.asked))})` : ''
 
   return `${effortText(row.sent)}${from} · ${shortModel(row.model)} · ${snippet}`

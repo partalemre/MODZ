@@ -1,5 +1,7 @@
 // The turns this mod keeps and the line it gives the hub. Pure.
 import type { EffortMode, HubTone, RouteClass, StepEffort, TurnRow } from '../types'
+import { lang } from './kit/lang'
+import { turnName } from './kit/turn-name'
 import { words } from './words'
 
 // Rows the pane lists, and turns the hub line counts.
@@ -19,7 +21,7 @@ export const redact = (text: string): string => text.replace(ASSIGNMENT, `$1=${M
 const ELLIPSIS = '…'
 
 export function snippetOf(text: string): string {
-  const line = redact(text.split('\n').find(part => part.trim() !== '')?.trim() ?? '')
+  const line = redact(turnName(text, lang()).split('\n').find(part => part.trim() !== '')?.trim() ?? '')
   const chars = [...line]
 
   if (chars.length <= SNIPPET_MAX) return line

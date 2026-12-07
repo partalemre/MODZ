@@ -1,4 +1,5 @@
 import type { LeftOff, TaskItem, TaskStatus } from '../types'
+import { isMachineText } from './kit/turn-name'
 
 // Where a session stopped, from the end of its transcript: the last thing asked, the last thing said, the closing
 // recap when there is one, and its task list as the calls left it.
@@ -93,7 +94,7 @@ export const LIST_TOOL_NAMES: readonly string[] = Object.values(LIST_TOOLS)
 const isOwnPrompt = (text: string): boolean => {
   const start = text.trimStart()
 
-  return start !== '' && !start.startsWith('<') && !start.startsWith('[Request interrupted')
+  return start !== '' && !start.startsWith('<') && !start.startsWith('[Request interrupted') && !isMachineText(start)
 }
 
 // A cut first line and foreign lines are skipped.

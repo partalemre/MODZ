@@ -1,6 +1,6 @@
 import type { AgentRun, Flow, HubCard, HubLive, HubTone, Job, OtherChat, TrackedTask } from '../types'
 import { quietOf, waitingOf } from './chats'
-import { clip, fmtCost } from './format'
+import { clip } from './format'
 import { t } from './i18n'
 import { deriveJob, jobAgents } from './job'
 import type { JobView } from './job'
@@ -73,8 +73,11 @@ const LIVE_LINES = 3
 const LABEL_MAX = 160
 // The least of a courier's task kept after its badge and state.
 const LABEL_MIN = 40
-// A cost under half a cent would read "$0.00": it is left out until there is one to show.
-const COST_MIN = 0.005
+// The hub's line carries whole dollars, from the first one: the card is written again whenever a line's words change,
+// and a cost in cents changed many times a second while helpers worked, so the front page was redrawn under the
+// pointer and its rows flickered (2026-12-07). The Agents page keeps the cents.
+const COST_MIN = 1
+const roundCost = (usd: number): string => `≈$${Math.floor(usd)}`
 
 // A courier's line names its outside worker first, and says so when the worker may be waiting on the person:
 // the hub's value beside a line is too short for either. The state is its short form (what to do about it is the
@@ -103,7 +106,7 @@ export const hubLiveOf = (agents: AgentRun[], isCrewOnly = false): HubLive | und
     // The main loop's line says what it does now, in plain words; an agent's line, the task it was handed.
     label: lineLabel(a),
     since: a.startedAt,
-    ...(a.costUsd >= COST_MIN ? { value: fmtCost(a.costUsd) } : {}),
+    ...(a.costUsd >= COST_MIN ? { value: roundCost(a.costUsd) } : {}),
   }))
   return running.length > LIVE_LINES ? { lines, more: running.length - LIVE_LINES } : { lines }
 }

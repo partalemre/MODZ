@@ -190,6 +190,17 @@ test('a numbered list cut between the skin and the app is left to the app whole'
   expect(linkBlocks('1. [a](https://a.com)\n\nA paragraph.\n\n- [c](https://c.com)')).not.toBeNull()
 })
 
+test('a spaced-out list with a plain item among linked ones is drawn whole by the skin and counts on', () => {
+  const blocks = linkBlocks('Report:\n\n1. Done: [a/b#1](https://github.com/a/b/pull/1)\n\n2. No link here.\n\n3. Docs: [guide](https://docs.a.com/x)') ?? []
+
+  expect(blocks.map(block => block.kind)).toEqual(['markdown', 'rows', 'rows', 'rows'])
+  expect(blocks.flatMap(block => (block.kind === 'rows' ? block.rows.map(row => row.marker) : []))).toEqual(['1.', '2.', '3.'])
+  // The plain item's words are all there.
+  expect(JSON.stringify(blocks)).toContain('No link here.')
+  // A list with no link anywhere is the app's, as ever.
+  expect(linkBlocks('1. One\n\n2. Two')).toBeNull()
+})
+
 test('an item nests only where it reaches its parent\u2019s text', () => {
   const step = rowsOfReply('1. Step [a](https://a.com)\n  - detail') ?? []
   const siblings = rowsOfReply('- [a](https://a.com)\n - b') ?? []

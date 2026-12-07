@@ -5,6 +5,8 @@ import { pick } from './format'
 import { cardSegments, isOwnPrompt } from './messages'
 import { desktopSpinnerRow, footerRow, promptRow, spinnerRow } from './rows'
 import { withBeneath } from './beneath'
+import { linkBlocks } from './link-blocks'
+import { hasColour, linkRows } from './link-rows'
 import { pinned } from './pin'
 import { DEFAULT_COLUMNS } from './view'
 import type { Drawing } from './view'
@@ -30,20 +32,28 @@ export async function userMessageView({ view, e, pass }: Drawing<'UserMessage'>)
   return withBeneath(look, promptRow(look, e.props.text), await pass(e))
 }
 
-// A reply keeps Claude Code's own drawing unless it holds a table to draw.
+// A reply keeps Claude Code's own drawing unless it holds a table to draw, or, on the desktop, a link to colour. The
+// terminal already marks its links and keeps the reply's bullet, so it is left as it is.
 export async function replyView({ view, e, pass }: Drawing<'AssistantMessage'>): Promise<RenderElement> {
   const active = await view.active()
   const segments = active?.prefs.tables === true ? cardSegments(e.props.text) : null
+  // Only the desktop's rules for a link are known (link-rows.tsx); a summary keeps the app's drawing and its mark.
+  const isLinkSite = e.surface === 'desktop' && e.props.isSummary !== true
+  const blocks = active?.prefs.links === true && segments === null && isLinkSite ? linkBlocks(e.props.text) : null
+  const links = blocks !== null && hasColour(blocks) ? blocks : null
 
-  if (active === null || segments === null) {
+  if (active === null || (segments === null && links === null)) {
     return pass(e)
   }
 
   view.drewAt(e.viewport?.columns)
   // Every surface's table names Svg, but the terminal draws it as nothing.
   const look = view.look(active, true)
+  const own = links === null
+    ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg })
+    : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links)
 
-  return withBeneath(look, pinned(e, replyRows(look, { segments, maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg })), await pass(e))
+  return withBeneath(look, pinned(e, own), await pass(e))
 }
 
 // The terminal's spinner gets the skin's word with a shimmer; the desktop's keeps its

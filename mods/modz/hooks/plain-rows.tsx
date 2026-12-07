@@ -8,6 +8,7 @@ import type { Register, RenderElement } from 'claude-code'
 
 import { GLYPH } from './kit/icons'
 import { lang, pick } from './kit/lang'
+import { LINK_INK } from './kit/link-kind'
 import { pinned } from './kit/pin'
 import { KIND_ICON, doneOf, kindOf, plainCall, purposeOf } from './kit/plain'
 import { commandFiles, resultLine } from './plain-detail'
@@ -119,14 +120,15 @@ export function stepMarkdown(step: Step): string {
   return file === undefined || line.includes('](<') ? line : `${line} · ${markdownLink(file)}`
 }
 
-// The terminal draws a link to a file in place, inside the sentence.
+// The terminal draws a link to a file in place, inside the sentence, in the colour every file link wears
+// (kit/link-kind.ts). The desktop's stays markdown, the only way it opens a file, and markdown takes no colour.
 function named(draw: Draw, text: string, step: Step): Array<RenderElement | string> {
-  const { Link } = draw.ui
+  const { Link, Text } = draw.ui
   const file = step.files.length === 1 ? step.files[0] : undefined
   const at = file === undefined || !draw.isText || Link === undefined ? -1 : text.indexOf(file.name)
   if (file === undefined || at < 0) return [text]
 
-  return [text.slice(0, at), <Link key={`file-${at}`} href={hrefOf(file)}>{file.name}</Link>, text.slice(at + file.name.length)]
+  return [text.slice(0, at), <Link key={`file-${at}`} href={hrefOf(file)}><Text color={LINK_INK.file}>{file.name}</Text></Link>, text.slice(at + file.name.length)]
 }
 
 function wordsOf(draw: Draw, step: Step, key: string, hasCard: boolean): RenderElement {

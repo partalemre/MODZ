@@ -116,6 +116,35 @@ Rol renkleri (fg hex; `tint` = fg'nin koyuda %16, açıkta %10 alfası; `line` =
 | warn · Amber | bekleme, maliyet | #E9B949 | #8A6000 | `warning` |
 | danger · Flare | tehlike, hata | #F2727F | #C0263A | `error` |
 
+**Bağlantı renkleri (sahibin isteği, 2026-12-07; kural A ve §1'deki "gökkuşağı yazı yok"un tek istisnası).** Claude'un
+yanıtındaki bir bağlantı gittiği yerin rengini alır; aynı tür hep aynı renktir, böylece renk bir şey söyler
+(`kit/link-kind.ts`, `linkKind`). Yanıtta renk etkin skin'in rol rengidir (`mods/skins/hooks/link-rows.tsx`, `LINK_ROLE`;
+skin zaten açık ya da koyu tonunu taşır): uygulamanın tema anahtarları farklı çıkacağından emin değiliz (`permission` ile
+`suggestion` aynı mavi olabilir), farklı çıkmayan renk de bir şey söylemez. Terminaldeki araç adımı tema anahtarını alır
+(`LINK_INK`), çünkü orada skin paleti yoktur.
+
+| Tür | nereye gider | skin rolü · terminal anahtarı | Tidemark koyu · açık |
+|---|---|---|---|
+| file | dosya (şemasız yol, `file:`) | write · `claude` | #E58A5F · #A94A26 |
+| docs | belge sayfası (docs.*, developer.*, wiki, `/docs/…`, Wikipedia, MDN, npm, PyPI): dosya gibi okunacak şey, onun rengi | write · `claude` | #E58A5F · #A94A26 |
+| change | değişiklik isteği, konu (GitHub/GitLab/Bitbucket/Codeberg) | run · `permission` | #B19CF3 · #6243C4 |
+| code | aynı sitelerde başka kod (depo, commit, dal) | read · `suggestion` | #7FB6E8 · #2464A0 |
+| web | öteki web sayfaları, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6E43 |
+| claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | web · `merged` | #E07BC0 · #A8337F |
+| media | video ya da sosyal medya (YouTube, Vimeo, Twitch, X, Reddit, Instagram, TikTok) | err · `error` | #F2727F · #C0263A |
+| risky | düz `http:`, bilinmeyen şema, bozuk adres | err · `error` | #F2727F · #C0263A |
+
+Tidemark'ta altı ton birbirinden farklıdır ve kendi zemininde (koyu #0E0D12, açık #F4F2EC) en az 4.5:1 okunur (`mods/skins/tests/links.test.ts`
+denetler; başka skin'ler ve kendi yapılan skin'ler denetlenmez).
+Masaüstü `Link`'i yalnız `https:` (ve `http://localhost`) için bağlantı yapar, gerisini düz yazı çizer; dosya, düz `http:`
+ve `mailto:` yalnız `Markdown` içinde açılır, `Markdown` de renk almaz. Bu yüzden böyle bir bağlantı tutan satır markdown
+kalır (dosya yolu tam `file://` adrese çevrilir, açılmaya devam eder) ve rengini almaz: masaüstü yanıtında turuncu ve
+kırmızı bugün görünmez; terminalde araç adımının adını verdiği dosya turuncudur. Yanıt blok blok çizilir
+(`mods/skins/hooks/link-blocks.ts`): renkli bağlantı tutan düz paragraf ve liste satırları skin'in, başlık, alıntı,
+tablo, kod ve diğer her şey uygulamanın markdown'ıdır; ayrı bloklarla aynı çizilemeyen yanıt (başvuru bağlantısı,
+HTML, girintili kod, liste maddesini sürdüren blok) bütünüyle uygulamanın kalır. Bedeli: renkli satırda değişiklik
+isteği bağlantısı uygulamanın durum çipi olmaz, satır içi kodun gölgeli kutusu yoktur. Kapatmak: `/skin links off`.
+
 Dosya rozetleri (yumuşak, tür başına): ts/js Amber, py Tide, md/txt Iris-soluk (#B8AADA · #5A4691), json/csv/yaml Moss,
 pdf Flare, img Orchid, sh/git mid. Etkinlik rengi (okuma/düzenleme) satırda rozetin üstüne geçer.
 

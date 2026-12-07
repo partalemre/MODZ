@@ -14247,9 +14247,8 @@ function terminalTree(ui, view) {
     flexDirection: "row",
     columnGap: 2
   }, h(Text, {
-    color: "claude",
     bold: true
-  }, words.allMods), h(Text, null, headline$1(view.market.mods)), h(Box, {
+  }, headline$1(view.market.mods)), h(Box, {
     flexGrow: 1
   }), health.isBad ? h(Text, {
     color: "error"
@@ -14314,9 +14313,8 @@ function catalogTree(ui, view) {
     return h(Box, {
       flexDirection: "column"
     }, h(Text, {
-      color: "claude",
       bold: true
-    }, words.allMods), h(Text, null, words.emptyTitle), h(Text, {
+    }, words.emptyTitle), h(Text, {
       dimColor: true
     }, words.emptyLine));
   }

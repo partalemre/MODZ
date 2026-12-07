@@ -106,4 +106,6 @@ test('a model reads as its family and version, as every MODZ mod names it; an un
   expect(shortModel('claude-haiku-4-5-20251001')).toBe('Haiku 4.5')
   expect(shortModel('claude-fable-5')).toBe('Fable 5')
   expect(shortModel('gpt-x')).toBe('gpt-x')
+  expect(shortModel('gpt-4')).toBe('gpt-4')
+  expect(shortModel('claude-opus-5-5[1m]')).toBe('Opus 5.5')
 })

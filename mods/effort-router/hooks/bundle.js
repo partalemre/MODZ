@@ -239,11 +239,13 @@ function snippetOf(text) {
   const kept = wordEnd > SNIPPET_MAX / 2 ? head.slice(0, wordEnd) : head;
   return `${kept.trimEnd()}${ELLIPSIS}`;
 }
-const MODEL = /^(?:claude-)?([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/u;
+const MODEL = /^claude-([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/u;
+const CONTEXT_TAG = /\[\w+\]$/u;
 function shortModel(model) {
-  const found = MODEL.exec(model);
+  const id = model.replace(CONTEXT_TAG, "");
+  const found = MODEL.exec(id);
   if (found === null)
-    return model.replace(/^claude-/u, "").replace(/-\d{8}$/u, "");
+    return id.replace(/^claude-/u, "").replace(/-\d{8}$/u, "");
   const family = found[1] ?? "";
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${(found[2] ?? "").replace("-", ".")}`;
 }

@@ -122,8 +122,7 @@ function terminalTree(ui: Ui, view: View) {
   return (
     <Box flexDirection="column" rowGap={1}>
       <Box flexDirection="row" columnGap={2}>
-        <Text color="claude" bold>{words.allMods}</Text>
-        <Text>{headline(view.market.mods)}</Text>
+        <Text bold>{headline(view.market.mods)}</Text>
         <Box flexGrow={1} />
         {health.isBad ? <Text color="error">{health.text}</Text> : <Text dimColor>{health.text}</Text>}
       </Box>
@@ -191,8 +190,7 @@ function catalogTree(ui: Ui, view: View) {
 
     return (
       <Box flexDirection="column">
-        <Text color="claude" bold>{words.allMods}</Text>
-        <Text>{words.emptyTitle}</Text>
+        <Text bold>{words.emptyTitle}</Text>
         <Text dimColor>{words.emptyLine}</Text>
       </Box>
     )

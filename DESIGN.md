@@ -227,8 +227,9 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
-  Arazi, yol ve adım işaretleri kancanın kendi kutularıdır; istemci yalnız yengeçleri ve kartı çizer (bir istemcinin
-  ağacı 100000 karakteri geçemez; en çok beş yardımcı çizilir).
+  Arazi, yol ve adım işaretleri kancanın kendi kutularıdır; istemci yengeçleri, kartı ve her adım işaretinin ortasında
+  küçük bir dokunma noktasını çizer (istemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok 100000 karakterdir;
+  en çok beş yardımcı çizilir, ondan uzun planın işaretleri düz noktadır). Yeni yardımcılar dört geliş biçimini sırayla alır.
   Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez; yeni yardımcı yerine dört yoldan biriyle gelir (şemsiyeyle süzülür, düşüp seker, yay çizerek uçar ya da kenar boyunca zıplar); kişi yukarı kaydırmışsa kenarın altından tırmanır. Sahne, sohbet ne gösterirse göstersin yerinde kalır. Cam gökyüzününkinden açıktır (0.66).
 
 ## 8. Kod kuralları

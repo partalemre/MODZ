@@ -37,13 +37,15 @@ export const FOOT_CELL = { w: 8.4, h: 17 }
 /** The ground's shape is sampled this many points apart. */
 export const FOOT_SAMPLE = 4
 
-// The ground's top lies this far over the box's edge at its lowest point, the path along it; the crabs stand on it.
-const LIFT = { path: 6, ground: 1 }
+// The path runs flat on the box's edge, its turf a point high; the crabs stand on it. A 2-point crab of the whole
+// 26-row grid then tops out at FOOT_CEIL (the owner asked for bigger crabs, 2026-12-07; the room over the box is fixed).
+const LIFT = { path: 0, ground: 1 }
 // The steps run between these insets from the scene's ends; the flag stands past the last.
 export const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
 const GRID = { w: 30, feet: 26 }
-const DOT = 1.4
+// A crab's `size` is the points one pixel of its grid takes (species.ts): whole and half points, so it is crisp.
+const DOT = 1
 const CRAB_PT = GRID.w * DOT
 // Two crabs stand this much of their two half-widths apart.
 const GAP = 1.1
@@ -244,11 +246,16 @@ function spotAt(ref: Local['ref'], room: Room, event: ClientPointerEvent): Spot 
 // A place in cells to a thousandth: a Client's drawn tree may be 100000 characters at most, and a long fraction on
 // each of a box's four sides is a third of a box.
 export const cells = (n: number): number => Math.round(n * 1000) / 1000
+/** A length in points on a half point: on the window's 2x screen every edge then falls on a device pixel. */
+export const half = (n: number): number => Math.round(n * 2) / 2
+const HALF = 0.5
 
 export function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
   const { Box } = ui
 
-  return <Box key={box.key} position="absolute" left={cells(box.x / FOOT_CELL.w)} top={cells(rows - (box.lift + box.h) / FOOT_CELL.h)} width={cells(box.w / FOOT_CELL.w)} height={cells(box.h / FOOT_CELL.h)} backgroundColor={box.c} />
+  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))]
+
+  return <Box key={box.key} position="absolute" left={cells(x / FOOT_CELL.w)} top={cells(rows - (lift + high) / FOOT_CELL.h)} width={cells(wide / FOOT_CELL.w)} height={cells(high / FOOT_CELL.h)} backgroundColor={box.c} />
 }
 
 // What a crab holds, by the stride: up past the body's bob and down with it, so the work shows in its hands.
@@ -271,16 +278,16 @@ function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local
 
 // The session crab's thought while it works: a small pill beside its head, three dots in it, on the side its helpers
 // do not stand on, and never over the crab's own top.
-const PILL = { w: 22, h: 12, drop: 8 }
+const PILL = { w: 29, h: 15, drop: 11, dot: 3, dots: [6.5, 13, 19.5] }
 
 function thought(ui: Ui, rows: number, at: Spot, side: number) {
   const pill = { x: side > 0 ? at.x + at.half : at.x - at.half - PILL.w, lift: Math.min(at.lift + at.tall - PILL.drop, FOOT_CEIL - PILL.h) }
 
   return [
-    ink(ui, rows, { key: 'th1', x: pill.x + 2, lift: pill.lift, w: PILL.w - 4, h: PILL.h, c: 'subtle' }),
-    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2, w: PILL.w, h: PILL.h - 4, c: 'subtle' }),
-    ...[5, 10, 15].map(dx => ink(ui, rows, { key: `th${dx}`, x: pill.x + dx, lift: pill.lift + 5, w: 2, h: 2, c: INK.run })),
-    ink(ui, rows, { key: 'th3', x: side > 0 ? pill.x - 0.5 : pill.x + PILL.w - 2, lift: pill.lift - 3, w: 2.5, h: 2.5, c: 'subtle' }),
+    ink(ui, rows, { key: 'th1', x: pill.x + 2.5, lift: pill.lift, w: PILL.w - 5, h: PILL.h, c: 'subtle' }),
+    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2.5, w: PILL.w, h: PILL.h - 5, c: 'subtle' }),
+    ...PILL.dots.map(dx => ink(ui, rows, { key: `th${dx}`, x: pill.x + dx, lift: pill.lift + 6, w: PILL.dot, h: PILL.dot, c: INK.run })),
+    ink(ui, rows, { key: 'th3', x: side > 0 ? pill.x - 1 : pill.x + PILL.w - 2.5, lift: pill.lift - 4, w: 3, h: 3, c: 'subtle' }),
   ]
 }
 

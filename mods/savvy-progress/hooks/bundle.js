@@ -844,13 +844,12 @@ const crabBody = (f, arm, look) => {
 
 const FAMILIES$2 = ["fable", "mythos", "opus", "sonnet", "haiku"];
 const familyOf = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCase().includes(family));
-const BASE$1 = { fable: 0.9, mythos: 0.9, opus: 0.78, sonnet: 0.71, haiku: 0.64 };
-const BY_EFFORT = { low: -0.05, medium: -0.025, high: 0, xhigh: 0.03, max: 0.06 };
-const PLAIN = 0.8;
-const LEAD_SIZE = 1.1;
+const CELL$2 = { fable: 2, mythos: 2, opus: 1.5, sonnet: 1.5, haiku: 1 };
+const PLAIN = 1.5;
+const LEAD_SIZE = 2;
 const sizeOf$1 = (who) => {
   const family = familyOf(who.model);
-  return family === undefined ? PLAIN : Math.round((BASE$1[family] + (BY_EFFORT[who.effort ?? ""] ?? 0)) * 100) / 100;
+  return family === undefined ? PLAIN : CELL$2[family];
 };
 const toned = (hex, amount) => {
   const to = amount > 0 ? 255 : 0;
@@ -9225,10 +9224,10 @@ function onTranscript(on) {
 const FOOT_ROWS = { rest: 4, tall: 14 };
 const FOOT_CELL = { w: 8.4, h: 17 };
 const FOOT_SAMPLE = 4;
-const LIFT = { path: 6, ground: 1 };
+const LIFT = { path: 0, ground: 1 };
 const INSET = { from: 26, to: 44, flag: 16 };
 const GRID = { w: 30, feet: 26 };
-const DOT = 1.4;
+const DOT = 1;
 const CRAB_PT = GRID.w * DOT;
 const GAP = 1.1;
 const CARD_OVER = 6;
@@ -9264,15 +9263,18 @@ function spots(props, cols) {
   };
 }
 const cells = (n) => Math.round(n * 1000) / 1000;
+const half = (n) => Math.round(n * 2) / 2;
+const HALF = 0.5;
 function ink(ui, rows, box) {
   const { Box } = ui;
+  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))];
   return h(Box, {
     key: box.key,
     position: "absolute",
-    left: cells(box.x / FOOT_CELL.w),
-    top: cells(rows - (box.lift + box.h) / FOOT_CELL.h),
-    width: cells(box.w / FOOT_CELL.w),
-    height: cells(box.h / FOOT_CELL.h),
+    left: cells(x / FOOT_CELL.w),
+    top: cells(rows - (lift + high) / FOOT_CELL.h),
+    width: cells(wide / FOOT_CELL.w),
+    height: cells(high / FOOT_CELL.h),
     backgroundColor: box.c
   });
 }
@@ -9327,7 +9329,7 @@ function merged(rects) {
     return covered(top, part);
   });
 }
-const FOOT_RISE = 0.46;
+const FOOT_RISE = 0;
 const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2);
 const metaOf = (run) => run === undefined ? "" : [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ");
 function plain(lines, who = { name: "", isLive: false }) {
@@ -9382,11 +9384,12 @@ const GLYPH = {
 function glyph(ui, rows, at) {
   const { Box, Text } = ui;
   const { ch, cx, cy } = GLYPH[at.of];
+  const [x, lift] = [half(at.x - cx), half(at.lift - cy)];
   return h(Box, {
     key: at.key,
     position: "absolute",
-    left: cells((at.x - cx) / FOOT_CELL.w),
-    top: cells(rows - (at.lift - cy) / FOOT_CELL.h - 1),
+    left: cells(x / FOOT_CELL.w),
+    top: cells(rows - lift / FOOT_CELL.h - 1),
     width: 2,
     height: 1
   }, h(Text, {
@@ -9394,7 +9397,7 @@ function glyph(ui, rows, at) {
   }, ch));
 }
 const MARKS_FULL_MAX = 12;
-const MARK_UP = 2;
+const MARK_UP = 7;
 function marks(ui, props, room) {
   const lay = layout(props, room.cols);
   const isPlain = props.steps.length > MARKS_FULL_MAX;
@@ -9421,29 +9424,12 @@ function runsOf(props, span, fine) {
   }
   return runs;
 }
-const GLOW = {
-  walked: { lip: 1.3, c: "111,197,147", top: 0.42, deep: 6, steps: 3 },
-  ahead: { lip: 0.8, c: "120,150,135", top: 0.14, deep: 2.5, steps: 1 }
-};
-const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 };
-function lit(ui, rows, run, key) {
-  const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-  const row = glow.deep / glow.steps;
-  return Array.from({ length: glow.steps }, (_, k) => {
-    const lift = run.lift - (k + 1) * row;
-    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })];
-  });
-}
+const TURF = { h: 1, walked: INK.ok, ahead: "rgba(120,150,135,0.55)" };
 function land(ui, props, cols) {
   const rows = FOOT_ROWS.rest;
   const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
   return [
-    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
-    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
-    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
-      const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` });
-    }),
+    ...runsOf(props, span, TURF.h).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift, h: TURF.h, c: run.isWalked ? TURF.walked : TURF.ahead })),
     ...marks(ui, props, { cols, rows })
   ];
 }

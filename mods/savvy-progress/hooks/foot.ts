@@ -75,7 +75,7 @@ export function merged(rects: readonly FootRect[]): FootRect[] {
 
 // The strip's land, lower: here the tallest crab on the highest ground must stay under the conversation's last line
 // (FOOT_CEIL in foot-client.tsx), so the waves rise about six points, not twelve.
-const FOOT_RISE = 0.46
+const FOOT_RISE = 0
 const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2)
 
 // Who a card is about, for its hierarchy: the name the head line starts with, its model and thinking level, its job,

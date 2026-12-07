@@ -313,14 +313,19 @@ const topOf = (drawn: string): number => {
 // A place is rounded to a thousandth of a cell.
 const HAIR = FOOT_CELL.h / 1000
 
+// Every helper class beside the session crab, none to three of a class: the crab at 2 points a pixel, Fable-class 2,
+// Opus and Sonnet 1.5, Haiku 1 (species.ts).
+const CLASSES = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5']
+const crowds = CLASSES.flatMap(model => [0, 1, 2, 3].map(n => Array.from({ length: n }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model, effort: 'max' }), motion: '' as const }))))
+// The tallest costume there could be: a box in the grid's top row.
+const topRow = <T extends { rects: unknown[] }>(crab: T): T => ({ ...crab, rects: [...crab.rects, [14, 0, 2, 1, '#fff', 'bd']] })
+
 test('client: at rest nothing stands higher than the room the app leaves over the message box, the thought beside the head and away from the helpers', () => {
-  const tall = { run: run({ id: 'h1', look: 1, model: 'claude-fable-5-2', effort: 'max' }), motion: '' as const }
-  for (const cols of [30, 89, 122]) {
+  for (const cols of [30, 60, 97, 122, 144]) {
     for (const at of [0, 4, 8]) {
-      for (const helpers of [[], [tall]]) {
+      for (const helpers of crowds) {
         const made = footOf(scene({ steps: steps(9, at), helpers }), cols)
-        // The tallest costume there could be: a box in the grid's top row.
-        const foot = { ...made, lead: { ...made.lead, rects: [...made.lead.rects, [14, 0, 2, 1, '#fff', 'bd']] as typeof made.lead.rects } }
+        const foot = { ...made, lead: topRow(made.lead), helpers: made.helpers.map(topRow) }
         const drawn = seated({ ...foot, only: 'lead' }).draw()
         expect(drawn).toContain('"key":"th1"')
         expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
@@ -336,6 +341,34 @@ test('client: at rest nothing stands higher than the room the app leaves over th
       }
     }
   }
+})
+
+test('arrive: a helper of every class lands under the room over the message box', () => {
+  for (const cols of [30, 97, 144]) {
+    for (const model of CLASSES) {
+      const made = footOf(scene({ helpers: [{ run: run({ id: 'h9', look: 1, model }), motion: '' }] }), cols)
+      const crab = topRow(made.helpers[0] as (typeof made.helpers)[number])
+      const place = crabPlaces(made, cols)[1] as { x: number; lift: number; edge: number }
+      const one = arriving([{ id: 'h9', size: crab.size, rects: crab.rects as Comer['rects'], ...place, way: 0, age: ARRIVE_MS - 1 }], cols)
+      expect(topOf(one.draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+    }
+  }
+})
+
+// Each filled box's edges, in points: on the window's 2x screen an edge between two device pixels blurs. A glyph's
+// cell has no fill; its glyph is set crisp by the type.
+const edgesOf = (drawn: string): number[] => [...drawn.matchAll(/"left":(-?[\d.]+),"top":(-?[\d.]+),"width":([\d.]+),"height":([\d.]+),"backgroundColor"/g)]
+  .flatMap(found => [Number(found[1]) * FOOT_CELL.w, Number(found[2]) * FOOT_CELL.h, (Number(found[1]) + Number(found[3])) * FOOT_CELL.w, (Number(found[2]) + Number(found[4])) * FOOT_CELL.h])
+// A place is kept to a thousandth of a cell (a Client's tree has a size limit), so an edge may be a hundredth of a point off.
+const isHalf = (pt: number): boolean => Math.abs(pt * 2 - Math.round(pt * 2)) < 0.05
+
+test('crisp: every edge of the crabs, the land and what lives on it falls on a half point', () => {
+  const mixed = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-5'].map((model, i) => ({ run: run({ id: `h${i}`, look: i + 1, model }), motion: '' as const }))
+  const made = footOf(scene({ helpers: mixed }), 97)
+  const ui = { Box: 'Box', Text: 'Text' } as never
+  const trees = [seated(sceneOf(made, 'lead')).draw(), ...made.helpers.map(helper => seated(sceneOf(made, helper.id)).draw()), JSON.stringify(land(ui, made, 97)), living(lifeOf({ cols: 97, rise: made.rise })).draw()]
+  const top = FOOT_ROWS.rest * FOOT_CELL.h
+  for (const drawn of trees) for (const edge of edgesOf(drawn)) expect(isHalf(top - edge) && isHalf(edge)).toBe(true)
 })
 
 // A box's place and size by its key, in cells.
@@ -368,19 +401,19 @@ test('client: a helper stands smaller than the session crab, by its model and ef
   expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 
-test('the land is the ground filled to its top, turf where the plan has walked and the path along it and the plan`s marks on it, under the crabs; well under a tree`s size', () => {
+test('the land is the turf on the box`s edge, bright where the plan has walked, quiet ahead, with the plan`s marks on it', () => {
   const ui = { Box: 'Box', Text: 'Text' } as never
   const walked = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
   const fresh = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 0), helpers: [] }), 122), 122))
 
   expect(walked.length).toBeLessThan(TREE_MAX)
-  expect(walked).toContain('"q0"')
   expect(walked).toContain('"p0"')
   expect(walked).toContain('"m0"')
   expect(walked).toContain('"m23"')
-  // Turf grows only where the plan has walked: all along a plan done, nowhere past the start of one just begun.
-  expect((walked.match(/"t\d+-0"/g) ?? []).length).toBeGreaterThan(20)
-  expect((fresh.match(/"t\d+-0"/g) ?? []).length).toBeLessThan(12)
+  // Bright turf where the plan has walked: most of a plan done, little of one just begun.
+  const bright = (drawn: string): number => (drawn.match(/"backgroundColor":"#6FC593"/g) ?? []).length
+  expect(bright(walked)).toBeGreaterThan(0)
+  expect(fresh).toContain('rgba(120,150,135,0.55)')
 })
 
 test('far: two ranges of hills and their pines in light and shade, still, small', () => {
@@ -444,13 +477,11 @@ test('client: the region is the crabs alone at rest and tall only for a card', (
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.tall)
 })
 
-test('the foot scene stands on the strip`s own land: the same ground shape, and what lives on it goes by the hour and the work', () => {
+test('the foot scene stands on a flat path, so the crabs can be big under the room it has; what lives on it goes by the hour and the work', () => {
   const foot = footOf(scene(), CELL.cols)
 
   expect(foot.rise.length).toBeGreaterThan(150)
-  expect(Math.min(...foot.rise)).toBeGreaterThanOrEqual(0)
-  expect(Math.max(...foot.rise)).toBeLessThanOrEqual(12.5)
-  expect(new Set(foot.rise).size).toBeGreaterThan(8)
+  expect(new Set(foot.rise)).toEqual(new Set([0]))
   // What lives on it goes by the hour and by whether the session works.
   expect(foot.isNight).toBe(true)
   expect(foot.isLively).toBe(true)

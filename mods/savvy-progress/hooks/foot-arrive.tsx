@@ -21,7 +21,8 @@ const OVERLAP_MS = 500
 const CELL = { w: 8.4, h: 17 }
 const ROWS = 14
 const GRID = { w: 30, feet: 26 }
-const DOT = 1.4
+// As foot-client.tsx's: a crab's `size` is the points one pixel of its grid takes.
+const DOT = 1
 const FRAME_MS = 16
 const WAYS = ['glide', 'fall', 'balloon', 'hop', 'fly', 'slide', 'cloud', 'pop'] as const
 type Way = (typeof WAYS)[number] | 'rise'
@@ -54,10 +55,15 @@ export const arriveClock = {
   },
 }
 
+const half = (n: number): number => Math.round(n * 2) / 2
+
 function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
   const { Box } = ui
 
-  return <Box key={box.key} position="absolute" left={cells(box.x / CELL.w)} top={cells(rows - (box.lift + box.h) / CELL.h)} width={cells(box.w / CELL.w)} height={cells(box.h / CELL.h)} backgroundColor={box.c} />
+  // Each edge on a half point, as foot-client.tsx's: a comer moves in half-point steps.
+  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(0.5, half(box.w)), Math.max(0.5, half(box.h))]
+
+  return <Box key={box.key} position="absolute" left={cells(x / CELL.w)} top={cells(rows - (lift + high) / CELL.h)} width={cells(wide / CELL.w)} height={cells(high / CELL.h)} backgroundColor={box.c} />
 }
 
 // A disc set in type, placed by where its middle lies in its cell (measured in the app).

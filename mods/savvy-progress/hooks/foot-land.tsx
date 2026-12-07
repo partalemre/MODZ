@@ -1,8 +1,8 @@
-// The scene's still ground for the hook's own tree (hooks/foot-hook.tsx), under every crab: the land filled to its
-// top and lit where the plan has walked, and the plan's marks on its path. Drawn by the hook, not a Client: a Client's
+// The scene's still ground for the hook's own tree (hooks/foot-hook.tsx), under every crab: the turf on the box's
+// edge, lit where the plan has walked, and the plan's marks on its path. Drawn by the hook, not a Client: a Client's
 // tree has a size it may not pass, and this is most of the scene's boxes. The marks are here so the crabs stand over
 // them; the session crab's Client draws an unseen pad over each, so the pointer on a mark still opens its card.
-import { FOOT_CELL, FOOT_ROWS, FOOT_SAMPLE, INK, INSET, cells, ink, layout, pathAt } from './foot-client'
+import { FOOT_CELL, FOOT_ROWS, FOOT_SAMPLE, INK, INSET, cells, half, ink, layout, pathAt } from './foot-client'
 import type { FootProps } from './foot-client'
 
 type Ui = Record<string, any>
@@ -21,9 +21,11 @@ const GLYPH = {
 function glyph(ui: Ui, rows: number, at: Place & { key: string; of: keyof typeof GLYPH; c: string }) {
   const { Box, Text } = ui
   const { ch, cx, cy } = GLYPH[at.of]
+  // The glyph's cell on half points, as every box of the scene.
+  const [x, lift] = [half(at.x - cx), half(at.lift - cy)]
 
   return (
-    <Box key={at.key} position="absolute" left={cells((at.x - cx) / FOOT_CELL.w)} top={cells(rows - (at.lift - cy) / FOOT_CELL.h - 1)} width={2} height={1}>
+    <Box key={at.key} position="absolute" left={cells(x / FOOT_CELL.w)} top={cells(rows - lift / FOOT_CELL.h - 1)} width={2} height={1}>
       <Text color={at.c}>{ch}</Text>
     </Box>
   )
@@ -34,8 +36,8 @@ function glyph(ui: Ui, rows: number, at: Place & { key: string; of: keyof typeof
 const MARKS_FULL_MAX = 12
 
 // The plan's marks along the path: a ticked disc for a step done, a ring for the one under way, a dot for one to come.
-// A disc is wider than the path is high over the box's edge: its middle stands this far over the path, so it stays on the land.
-const MARK_UP = 2
+// A disc is about fourteen points across: its middle stands this far over the flat path, so it sits on the box's edge.
+const MARK_UP = 7
 
 function marks(ui: Ui, props: FootProps, room: { cols: number; rows: number }) {
   const lay = layout(props, room.cols)
@@ -68,44 +70,20 @@ function runsOf(props: FootProps, span: { to: number; walked: number }, fine: nu
   return runs
 }
 
-// The turf under the path where the plan has walked: two bands of green, each this far under the top and this thick.
-// The walked ground is lit from its top edge down: a thin bright lip, then its light sinking into the soil in steps,
-// so the edge reads as grass in light and not as a thick line. Ahead of the plan the same, quieter.
-const GLOW = {
-  walked: { lip: 1.3, c: '111,197,147', top: 0.42, deep: 6, steps: 3 },
-  ahead: { lip: 0.8, c: '120,150,135', top: 0.14, deep: 2.5, steps: 1 },
-} as const
-// The fill and its light follow the ground to a point, the lip to half a point: a stretch of one height is one box.
-const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 }
-
-// The light of one run's top edge sinking into the soil: `glow.steps` rows, each fainter than the one over it.
-function lit(ui: Ui, rows: number, run: { x: number; w: number; lift: number; isWalked: boolean }, key: string) {
-  const glow = run.isWalked ? GLOW.walked : GLOW.ahead
-  const row = glow.deep / glow.steps
-
-  return Array.from({ length: glow.steps }, (_, k) => {
-    const lift = run.lift - (k + 1) * row
-
-    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })]
-  })
-}
+// The turf the crabs stand on, a point high on the box's edge: bright green where the plan has walked, a quiet green
+// ahead of it. The path is flat, so the crabs can be as big as the room over the box allows (2026-12-07).
+const TURF = { h: 1, walked: INK.ok, ahead: 'rgba(120,150,135,0.55)' }
 
 /**
- * The land under the crabs, for the hook's own tree: the ground filled up to its top, lit along its edge where the
- * plan has walked and quieter ahead of it, the plan's marks on it. The far hills behind it are hooks/foot-far.tsx's.
+ * The land under the crabs, for the hook's own tree: the turf along the box's edge, lit where the plan has walked, and
+ * the plan's marks on it. The far hills behind it are hooks/foot-far.tsx's.
  */
 export function land(ui: Ui, props: FootProps, cols: number) {
   const rows = FOOT_ROWS.rest
   const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) }
 
   return [
-    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: 'inverseText' })),
-    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
-    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
-      const glow = run.isWalked ? GLOW.walked : GLOW.ahead
-
-      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` })
-    }),
+    ...runsOf(props, span, TURF.h).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift, h: TURF.h, c: run.isWalked ? TURF.walked : TURF.ahead })),
     ...marks(ui, props, { cols, rows }),
   ]
 }

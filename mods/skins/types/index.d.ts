@@ -61,6 +61,10 @@ export type TurnStats = { tools: number; added: number; removed: number }
 export type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'
 export type HubCard = { pane: string; detail: string; tone: HubTone; at: number }
 
+// What the sky behind the chat is mixed over in the look in use (skins' hooks/sky-ground.ts): the page and the
+// words over it in each scheme, the band's muted ink, the glass the app lays over the picture. Null: Tidemark's.
+export type SkyGround = { dark: { page: string; text: string; dim: string }; light: { page: string; text: string; dim: string }; muted: string; glass: number }
+
 declare module 'claude-code' {
   interface PluginState {
     skins: {
@@ -84,6 +88,7 @@ declare module 'claude-code' {
       shown: { pane: string; at: number }
       // Whether the sky may follow the real weather, the person's one answer (hooks/weather-pref.ts); savvy-progress reads it.
       weather: 'on' | 'off' | 'unasked'
+      ground: SkyGround | null
     }
     // Written by the MODZ hub, which owns both: true while the hub runs, so the settings pane draws its way back;
     // and which pane holds the hub's one panel.

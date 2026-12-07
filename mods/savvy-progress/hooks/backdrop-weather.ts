@@ -1,4 +1,5 @@
-import { isDullOf, WEATHER_INK } from './sky-palette'
+import type { SkyLook } from './sky-look'
+import { isDullOf } from './sky-palette'
 import type { Scheme } from './sky-palette'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
@@ -214,8 +215,8 @@ const LIP_DARK = 0.12
 
 // The weather's inks in one scheme (sky-palette.ts, shared with the panel's village): through the glass a cloud is
 // a pale form with a lit rim and a shaded belly, the deck of a dull sky a grey band with puffs, fog a haze.
-function inks(scheme: Scheme): string {
-  const ink = WEATHER_INK[scheme]
+function inks(scheme: Scheme, look: SkyLook): string {
+  const ink = look.ink[scheme]
   const fill = (cls: string, [color, alpha]: readonly [string, number]): string => `.${cls}{fill:${color};opacity:${alpha}}`
 
   return [fill('b-cloud', ink.cloud), fill('b-ct', ink.rim), fill('b-cb', ink.belly), fill('b-deck', ink.deck), fill('b-wet', ink.deck), fill('b-pale', ink.deck), fill('b-dark', ink.storm),
@@ -223,10 +224,13 @@ function inks(scheme: Scheme): string {
     `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`].join('')
 }
 
-/** The weather's inks, for a light window and, under the media rule, a dark one; and its loops. */
-export const weatherCss = `${inks('light')}.b-lip{fill:#000;opacity:.06}
-@media (prefers-color-scheme: dark){${inks('dark')}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:${LIP_DARK}}}
-.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
+/** The weather's inks in `look`, for a light window and, under the media rule, a dark one. */
+export const weatherInkCss = (look: SkyLook): string => `${inks('light', look)}.b-lip{fill:#000;opacity:.06}
+@media (prefers-color-scheme: dark){${inks('dark', look)}.b-lip{fill:${look.ink.dark.rim[0]};opacity:${LIP_DARK}}}
+`
+
+/** The weather's loops. */
+export const weatherCss = `.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
 @keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
 .b-sway{animation:b-sway ${DECK_SWAY_S}s ease-in-out infinite}@keyframes b-sway{50%{transform:translateX(-140px)}}

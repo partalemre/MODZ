@@ -1,5 +1,5 @@
 // The backdrop's hooks (hooks/backdrop.tsx): a side panel opening (the chat's width changing beside the prompt)
-// leaves the drawing as it is, and the sky it drew is told to the modz panel.
+// leaves the drawing as it is, the sky it drew is told to the modz panel, and a look skins paints repaints it.
 import { expect } from 'claude-code/testing'
 
 import { SKY_SCENE, WORLD_SCENE } from '../hooks/backdrop-scene'
@@ -11,7 +11,14 @@ const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 // A reader stands beside it: a test's own `$` reads no state.
 const SKINS = {
   plugins: [
-    { name: 'skins', register(on: any) { on('command.run', { command: 'world' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'prefs' }, { world: true }); return {} }) } },
+    {
+      name: 'skins',
+      register(on: any) {
+        on('command.run', { command: 'world' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'prefs' }, { world: true }); return {} })
+        // Nord's ground (tests/sky-grounds.ts), written out: a plugin here runs on its own, without this file's imports.
+        on('command.run', { command: 'nord' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'ground' }, {"dark":{"page":"#1e2129","text":"#e5e9f0","dim":"#a0a3a8"},"light":{"page":"#f0f0f0","text":"#1f1f1f","dim":"#565656"},"muted":"#7b88a1","glass":0.68}); return {} })
+      },
+    },
     {
       name: 'reader',
       register(on: any) {
@@ -60,4 +67,13 @@ test('desktop: the backdrop tells the panel the sky it drew', SKINS, async ($: a
   const told = (await valueOf($, clock, 'sky', value => value !== null && value !== undefined)) as Sky
   expect(PHASES).toContain(told.phase)
   expect(told.at).toBeGreaterThanOrEqual(0)
+})
+
+test('desktop: a look skins paints redraws the sky behind the chat in its colours, at once', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  const backdrop = await $.ui.mount(BACKDROP as never)
+  const before = (await backdrop.find({ type: 'Svg' }))?.props?.source as string
+  await $.command.run({ command: 'nord' } as never)
+  const after = (await backdrop.find({ type: 'Svg' }))?.props?.source as string
+  expect(after).not.toBe(before)
 })

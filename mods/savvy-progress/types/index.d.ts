@@ -345,6 +345,10 @@ export type HubLine = { label: string; since?: number; value?: string }
 export type HubLive = { lines: HubLine[]; more?: number }
 export type HubCard = { pane: string; detail: string; tone: HubTone; at: number; live?: HubLive }
 
+// What the sky behind the chat is mixed over in the look in use (skins' hooks/sky-ground.ts): the page and the
+// words over it in each scheme, the band's muted ink, the glass the app lays over the picture. Null: Tidemark's.
+export type SkyGround = { dark: { page: string; text: string; dim: string }; light: { page: string; text: string; dim: string }; muted: string; glass: number }
+
 declare module 'claude-code' {
   interface PluginState {
     'savvy-progress': {
@@ -409,7 +413,8 @@ declare module 'claude-code' {
     // The skins mod's prefs: with `world` on, its look names the world as the backdrop and the strip is drawn open
     // over it (hooks/band.tsx reads it).
     // Its `weather`: the person's answer to the real-weather question (skins' hooks/weather-pref.ts).
-    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked' }
+    // Its `ground`: what the sky behind the chat is mixed over in the look in use (hooks/sky-palette.ts).
+    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked'; ground: SkyGround | null }
     'plan-steps': { tasks: { id: string; subject: string; status: string }[] }
     // Who else works on this project (transceiver's hooks/team.ts); the session strip's teammate chip reads it.
     transceiver: {

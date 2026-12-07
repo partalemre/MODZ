@@ -130,12 +130,13 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   if ((prefs as { world?: unknown } | undefined)?.world !== true) return null
   try {
     // Side by side: under a busy hooks worker every await waits its turn, so reads in a row add up while the pane is blank.
-    const [self, crew, chats, tasks, clock, sky] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'village' })),
-      valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now(), valueOf($.state.get({ plugin: 'savvy-progress', key: 'sky' }))])
+    const [self, crew, chats, tasks, clock, sky, ground] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'village' })),
+      valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now(), valueOf($.state.get({ plugin: 'savvy-progress', key: 'sky' })),
+      valueOf($.state.get({ plugin: 'skins', key: 'ground' }))])
     const kept = { self, crew, chats, tasks }
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS
 
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky) }) // the backdrop's sky; none yet: the hour's own
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky), ground }) // the backdrop's sky in its look's colours; none yet: the hour's own
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: 'debug' })
 

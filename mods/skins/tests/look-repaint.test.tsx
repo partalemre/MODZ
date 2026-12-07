@@ -6,7 +6,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-type Look = { colors?: { dark?: unknown }; backdrop?: { scene?: string } }
+type Look = { colors?: { dark?: unknown }; backdrop?: { scene?: string; glass?: { opacity?: number } } }
 type World = { looks: Look[]; draws: number; redraws: number }
 
 const PANE = {
@@ -151,4 +151,16 @@ test('a colour swatch pressed draws the page once and leaves the app as it is', 
 
   expect(world.draws - draws).toBe(1)
   expect(world.looks.length).toBe(looks)
+})
+
+test('a look whose page is lighter thickens the glass over the sky as it is pressed, so words keep reading', async ($, on) => {
+  const world = stubEngine(on, { skin: 'tidemark', app: true, world: true })
+  await begin($)
+  const ui = await $.ui.mount(PANE)
+  expect(world.looks.at(-1)?.backdrop?.glass?.opacity).toBe(0.66)
+
+  await ui.press({ key: 'skin-tokyo-night' })
+  expect(world.looks.at(-1)?.backdrop?.glass?.opacity).toBe(0.72)
+  await ui.press({ key: 'backdrop-sky' })
+  expect(world.looks.at(-1)?.backdrop?.glass?.opacity).toBe(0.78)
 })

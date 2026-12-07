@@ -1,6 +1,7 @@
 // Whether the sky behind the chat may follow the real weather (savvy-progress draws it). The answer is the
 // person's, given once: kept in this mod's store for every folder and session, never in the per-folder prefs.
-// Absent means never answered; the settings pane then asks, and the first session looked at points at it once.
+// Absent means never answered, which keeps the weather off; the Look page shows it as off until the first press, and
+// the first session looked at points at it once.
 
 export type WeatherAnswer = 'on' | 'off' | 'unasked'
 

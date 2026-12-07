@@ -12,8 +12,8 @@ declare const console: { log: (text: string) => void }
 
 const SITE = { plugin: 'skins', surface: 'desktop', viewport: { columns: 100, rows: 30 } } as const
 
-// The settings pane at the desktop's narrow (≈400 px) and wide (≈600 px) side panel, in columns.
-const PANE_WIDTHS = [['400', 62], ['600', 94]] as const
+// The settings pane at a usual (50 columns) and a narrow (34 columns) side panel.
+const PANE_WIDTHS = [['50', 50], ['34', 34]] as const
 const BASH_MS = 2140
 const EDIT_MS = 380
 const CONTEXT_FULL = 85
@@ -86,6 +86,9 @@ function stubEngine(on: On, theme: Theme) {
   })
 }
 
+const settingsAt = (columns: number) =>
+  ({ ...SITE, component: 'Pane', requestId: 'skins-settings', props: { title: 'Görünüm', isFocused: true, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } }) as const
+
 const runSkin = ($: Engine, args: string) =>
   $.command.run({ command: 'skin', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
 
@@ -102,9 +105,15 @@ async function previewAll($: Engine, theme: Theme) {
   await logTree(`${theme}-tidemark-diff-card`, await $.ui.mount({ ...SITE, component: 'ToolResult', requestId: 'diff', props: result }))
 
   for (const [label, columns] of PANE_WIDTHS) {
-    const pane = { title: 'Görünüm', isFocused: true, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as const
-    await logTree(`${theme}-tidemark-settings-${label}`, await $.ui.mount({ ...SITE, component: 'Pane', requestId: 'skins-settings', props: pane }))
-    await logTree(`${theme}-tidemark-gallery-${label}`, await $.ui.mount({ ...SITE, component: 'Pane', requestId: 'skins-gallery', props: { ...pane, title: 'Galeri' } }))
+    await logTree(`${theme}-tidemark-settings-${label}`, await $.ui.mount(settingsAt(columns)))
+    await logTree(`${theme}-tidemark-gallery-${label}`, await $.ui.mount({ ...settingsAt(columns), requestId: 'skins-gallery' }))
+  }
+  // "Customise" open: its state is the session's, so one press opens it for every width after.
+  const opener = await $.ui.mount(settingsAt(PANE_WIDTHS[0][1]))
+  await opener.press({ key: 'customise' })
+  await opener.unmount()
+  for (const [label, columns] of PANE_WIDTHS) {
+    await logTree(`${theme}-tidemark-settings-${label}-open`, await $.ui.mount(settingsAt(columns)))
   }
 
   await runSkin($, 'band on')

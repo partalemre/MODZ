@@ -12,6 +12,7 @@ declare const console: { log: (text: string) => void }
 const pane = (bodyColumns: number) => ({ plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns } }) as const
 
 const MARKET = '/m/.claude-plugin/marketplace.json'
+const SETTLE_TURNS = 40
 
 // The snapshot with trouble in it: a listed mod whose folder is gone, one the catalog has no notes
 // for, and hud-pro switched off.
@@ -22,12 +23,22 @@ function troubled(): Record<string, string> {
   return { ...MARKET_FILES, [MARKET]: JSON.stringify(market), '/m/mods/transceiver/.claude-plugin/plugin.json': JSON.stringify({ version: '0.1.0', description: 'Two-way radio between sessions' }) }
 }
 
+// What the upkeep pages read: one outside tool waiting for sign-in, two working, one broken; two add-ons nobody uses.
+const UPKEEP_FILES = {
+  '/home/.claude/mcp-needs-auth-cache.json': JSON.stringify({ 'plugin:engineering:slack': { timestamp: 900 } }),
+  '/home/.claude.json': JSON.stringify({ skillUsage: {} }),
+}
+const UPKEEP_BREAKDOWN = {
+  mcpTools: ['github', 'context7', 'plugin:engineering:slack', 'plugin:data:definite'].map(serverName => ({ name: `mcp__${serverName}__x`, serverName, tokens: 9, isLoaded: false })),
+  skills: { skillFrontmatter: [{ name: 'ui', tokens: 2100, source: 'plugin', pluginName: 'unity' }, { name: 'notes', tokens: 640, source: 'userSettings' }] },
+}
+
 type World = { theme: string; lang: string; isTroubled: boolean; isFirstRun: boolean }
 
 function stub(on: any, world: World) {
   const { theme, isTroubled } = world
-  const files = isTroubled ? troubled() : MARKET_FILES
-  mock.env(on, { MODZ_LANG: world.lang, MODZ_THEME: theme })
+  const files: Record<string, string> = { ...(isTroubled ? troubled() : MARKET_FILES), ...UPKEEP_FILES }
+  mock.env(on, { MODZ_LANG: world.lang, MODZ_THEME: theme, HOME: '/home' })
   on('fs.stat', () => ({ value: { kind: 'directory', size: 0, mtimeMs: 0, isLink: false, realPath: '/m/mods/modz' } }))
   on('fs.read', (_: unknown, e: { path: string }) => {
     const text = files[posix(e.path)]
@@ -51,6 +62,8 @@ function stub(on: any, world: World) {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', () => ({ cwd: '/work' }))
   on('command.run', () => ({ text: '' }))
+  on('session.usage', () => ({ value: { context: { breakdown: UPKEEP_BREAKDOWN } } }))
+  on('tool.call', () => ({ result: { matches: [], failed_mcp_servers: [{ name: 'plugin:data:definite', error: 'address not found' }] }, text: '' }))
 }
 
 // Stand-ins for the mods that report to the hub: each writes the card it is handed, as the real mod writes its own.
@@ -111,6 +124,13 @@ const reporters = [
     register(on: any) {
       on('command.run', { command: 'say-usage' }, async ($: any, e: any, next: any) => {
         await $.state.set({ plugin: 'hud-pro', key: 'hub' }, JSON.parse(e.args))
+
+        return next(e)
+      })
+      on('command.run', { command: 'ask-usage' }, async ($: any, e: any, next: any) => {
+        const usage = { gauges: [{ id: 'five_hour', label: '5h', percent: 44, resetsAt: null }, { id: 'seven_day', label: '7d', percent: 17, resetsAt: null }], costUsd: 1.2, context: { tokens: 82_000, window: 200_000 } }
+        await $.state.set({ plugin: 'hud-pro', key: 'usage' }, usage)
+        await $.state.set({ plugin: 'hud-pro', key: 'home' }, { pane: 'usage', at: 2 })
 
         return next(e)
       })
@@ -197,7 +217,9 @@ function idleCards(lang: string): Record<string, unknown> {
   return { 'say-checkpoints': busy['say-checkpoints'], 'say-usage': busy['say-usage'], 'say-skins': busy['say-skins'], 'say-files': { pane: 'files', detail: lang === 'tr' ? 'hepsi kayıtlı' : 'all saved', tone: 'ok', at: 1 } }
 }
 
-type Case = { label: string; columns: number; lang?: string; surface?: 'terminal'; cards?: 'idle' | 'busy' | 'long' | 'all'; isCatalog?: boolean; isTroubled?: boolean; isFirstRun?: boolean; isUpkeepOpen?: boolean }
+// `opens`: the presses that lead from the hub to the page drawn (an upkeep page, the editing hub); `isUsage` asks
+// hud-pro's stand-in for the Usage page the hub draws.
+type Case = { label: string; columns: number; lang?: string; surface?: 'terminal'; cards?: 'idle' | 'busy' | 'long' | 'all'; isCatalog?: boolean; isTroubled?: boolean; isFirstRun?: boolean; isUpkeepOpen?: boolean; opens?: string[]; isUsage?: boolean }
 
 const CASES: Case[] = [
   { label: 'hub-idle', columns: 44, cards: 'idle' },
@@ -214,6 +236,12 @@ const CASES: Case[] = [
   { label: 'hub-upkeep-open', columns: 44, cards: 'idle', isUpkeepOpen: true },
   { label: 'hub-terminal', columns: 70, surface: 'terminal', cards: 'busy' },
   { label: 'hub-first-run', columns: 44, isFirstRun: true },
+  { label: 'hub-editing', columns: 44, cards: 'idle', opens: ['customize'] },
+  { label: 'page-links', columns: 44, opens: ['fold-upkeep', 'open-modz-links'] },
+  { label: 'page-links-narrow-en', columns: 34, lang: 'en', opens: ['fold-upkeep', 'open-modz-links'] },
+  { label: 'page-weight', columns: 44, opens: ['fold-upkeep', 'open-modz-weight'] },
+  { label: 'page-usage', columns: 44, cards: 'idle', isUsage: true },
+  { label: 'page-usage-narrow-en', columns: 34, lang: 'en', cards: 'idle', isUsage: true },
   { label: 'catalog', columns: 50, isCatalog: true },
   { label: 'catalog-trouble', columns: 50, isCatalog: true, isTroubled: true },
 ]
@@ -229,11 +257,21 @@ for (const theme of ['dark', 'light']) {
     test(`preview: ${c.label} (${theme})`, { plugins: reporters }, async ($: any, on: any) => {
       const surface = c.surface ?? 'desktop'
       stub(on, { theme, lang: c.lang ?? 'tr', isTroubled: c.isTroubled === true, isFirstRun: c.isFirstRun === true })
+      // The hub answers a page asked of it on its own clock: a mocked one is moved on below.
+      const clock = c.isUsage === true ? mock.clock(on, { now: Date.now() }) : null
       await $.session.start({ surface, isInteractive: true, cwd: '/work' })
       for (const [command, card] of Object.entries(cardsOf(c))) await $.command.run({ command, args: JSON.stringify(card) })
       const requestId = c.isCatalog === true ? 'modz-mods' : 'modz'
+      if (c.isUsage === true) await $.command.run({ command: 'ask-usage', args: '' })
+      await clock?.advance(1)
+      // The side rows fill, and the hub comes back for a page asked of it, a few engine turns after the ask.
+      for (let turn = 0; turn < SETTLE_TURNS; turn++) await $.command.run({ command: 'wait', args: '' })
       const ui = await $.ui.mount({ ...pane(c.columns), requestId, surface })
       if (c.isUpkeepOpen === true) await ui.press({ key: 'fold-upkeep' })
+      for (const key of c.opens ?? []) {
+        await ui.press({ key })
+        for (let turn = 0; turn < SETTLE_TURNS; turn++) await $.command.run({ command: 'wait', args: '' })
+      }
       // Held to the pane's width, so a row that does not fit shows as it would there.
       console.log(`@@TREE@@${c.label}${theme === 'light' ? '-light' : ''}@@${JSON.stringify({ type: 'Box', props: { width: c.columns, flexDirection: 'column' }, children: [await ui.drawn()] })}`)
     })

@@ -12,7 +12,8 @@ import { GROUPS } from './meta'
 import type { Group } from './meta'
 import type { Theme } from './theme'
 import { catalogWords, placeLine } from './words'
-import { withHome } from './kit/home'
+import { HomeButton } from './kit/home'
+import { modsTitle } from './hub'
 
 // The resolved element table of the surface that draws the pane.
 type Ui = Record<string, any>
@@ -171,8 +172,17 @@ function desktopTree(ui: Ui, view: View) {
   )
 }
 
-// The catalog with its "‹ modz" button on top, which swaps the panel back to the hub.
-export const modzTree = (ui: Ui, view: View) => withHome(ui, catalogTree(ui, view), view.onHome)
+// The catalog under "‹ modz" and its name, as every page of the hub heads itself; the button swaps the panel back.
+export function modzTree(ui: Ui, view: View) {
+  const { Box } = ui
+
+  return (
+    <Box flexDirection="column" rowGap={1}>
+      {HomeButton(ui, view.onHome, modsTitle())}
+      {catalogTree(ui, view)}
+    </Box>
+  )
+}
 
 function catalogTree(ui: Ui, view: View) {
   const { Box, Text } = ui

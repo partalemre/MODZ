@@ -10,9 +10,9 @@ export type PaneWords = { title: string; hint: string }
 // "1 mod" / "3 mods": English counts take an s, Turkish ones never do.
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. Two names, then how many
-// more, fit beside the label in a narrow pane.
-const FOLDED_NAMES = 2
+// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. One name, then how many
+// more: two names ("Modlar · Araç bağlantıları") wrapped under the label in a 34-column pane.
+const FOLDED_NAMES = 1
 const foldedLine = (titles: string[]): string => {
   const rest = titles.length - FOLDED_NAMES
 

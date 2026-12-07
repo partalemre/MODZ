@@ -109,7 +109,7 @@ const lang$1 = () => current$5;
 const pick$4 = (table) => table[current$5];
 
 const count$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const FOLDED_NAMES = 2;
+const FOLDED_NAMES = 1;
 const foldedLine = (titles) => {
   const rest = titles.length - FOLDED_NAMES;
   return `▸ ${titles.slice(0, FOLDED_NAMES).join(" · ")}${rest > 0 ? ` +${rest}` : ""}`;
@@ -361,6 +361,7 @@ function guestEntry(mod, card) {
   const section = SECTIONS.includes(card.section) ? card.section : "work";
   return { pane: card.pane, mod, title: card.title ?? mod, hint: card.hint ?? "", icon, role: "edit", section, badge: card.badge ?? null, isGuest: true };
 }
+const modsTitle = () => paneWords(MODS_PANE).title;
 const TONES$2 = ["idle", "live", "ok", "warn", "bad"];
 const DETAIL_MAX = 200;
 const TITLE_MAX$2 = 32;
@@ -388,7 +389,7 @@ function liveOf$1(value) {
     return;
   return typeof live.more === "number" && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines };
 }
-function cardOf$4(value) {
+function cardOf$3(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const card = value;
@@ -1198,15 +1199,6 @@ function HomeButton(ui, onPress, title) {
     weight: "semibold"
   }, title));
 }
-function withHome(ui, tree, onHome) {
-  if (onHome === null)
-    return tree;
-  const { Box } = ui;
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, HomeButton(ui, onHome), tree);
-}
 
 const IDLE_DAYS = 30;
 const DAY_MS$1 = 24 * 60 * 60 * 1000;
@@ -1244,6 +1236,13 @@ function weightCard(weights, at) {
   return { pane: WEIGHT_PANE, detail, tone: "idle", at };
 }
 
+function headed(ui, tree, o) {
+  const { Box } = ui;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, HomeButton(ui, o.onHome, paneWords(o.pane).title), tree);
+}
 function group(ui, look, lines) {
   const { Box, Text } = ui;
   if (lines.length === 0)
@@ -1277,7 +1276,7 @@ function linksBody(ui, links) {
 function linksTree(ui, view) {
   const { Box, Button, Text } = ui;
   const say = linkWords();
-  return withHome(ui, h(Box, {
+  return headed(ui, h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, h(Text, {
@@ -1290,8 +1289,9 @@ function linksTree(ui, view) {
     key: "links-check",
     label: say.check,
     plain: true,
+    dimColor: true,
     onPress: view.onCheck
-  }))), view.onHome);
+  }))), { pane: LINKS_PANE, onHome: view.onHome });
 }
 const MAX_ITEMS = 30;
 function weightRow(ui, view, item) {
@@ -1356,12 +1356,12 @@ function weightBody(ui, view) {
 }
 function weightTree(ui, view) {
   const { Box, Text } = ui;
-  return withHome(ui, h(Box, {
+  return headed(ui, h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, h(Text, {
     dimColor: true
-  }, weightWords().lead(IDLE_DAYS)), weightBody(ui, view)), view.onHome);
+  }, weightWords().lead(IDLE_DAYS)), weightBody(ui, view)), { pane: WEIGHT_PANE, onHome: view.onHome });
 }
 function updatesBody(ui, view, updates) {
   const { Box, Button, Text } = ui;
@@ -1419,7 +1419,7 @@ function updatesBody(ui, view, updates) {
 function updatesTree(ui, view) {
   const { Box, Button, Text } = ui;
   const say = updateWords();
-  return withHome(ui, h(Box, {
+  return headed(ui, h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, h(Text, {
@@ -1432,8 +1432,9 @@ function updatesTree(ui, view) {
     key: "updates-check",
     label: say.check,
     plain: true,
+    dimColor: true,
     onPress: view.onCheck
-  }))), view.onHome);
+  }))), { pane: UPDATES_PANE, onHome: view.onHome });
 }
 
 const cardsAtom$2 = atom({ plugin: "modz", key: "cards" }, {});
@@ -1606,7 +1607,7 @@ function keepBeat($, cards) {
 function wireCards(on) {
   on("state.set", { key: "hub" }, async ($, e, next) => {
     const done = await next(e);
-    const card = cardOf$4(e.value);
+    const card = cardOf$3(e.value);
     const from = e.plugin;
     if (card === null || from === "modz")
       return done;
@@ -1887,11 +1888,17 @@ const ICON$3 = { box: 16, cell: 2, pitch: 2.5 };
 const ICON_PAD = 2;
 const ICON_PX = ICON$3.box + ICON_PAD * 2;
 const NAME_PX$1 = 28;
+function inkDoc(o) {
+  const cls = `.fg-${o.ink}`;
+  const dark = `{fill:${DARK$5.roles[o.ink].fg}}`;
+  const css = `:root{color-scheme:${SCHEME$3[o.theme]}}${cls}{fill:${LIGHT$6.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
+}
 function hubMarkSvg(theme) {
   const height = Math.round(MARK_ROWS * MARK$3.pitch + MARK_PAD * 2);
   const mark = pixelWord("modz", { x: MARK_PAD, y: MARK_PAD, ...MARK$3, className: "fg-edit" });
   const width = Math.ceil(mark.width + MARK_PAD * 2);
-  return { source: svgDoc$5({ width, height, theme, body: mark.svg }), alt: "modz", width, height };
+  return { source: inkDoc({ width, height, theme, ink: "edit", body: mark.svg }), alt: "modz", width, height };
 }
 const ALARM = { warn: "warn", bad: "danger" };
 function glyphInk(role, card) {
@@ -1905,7 +1912,7 @@ function hubIconSvg(spec) {
   const top = (NAME_PX$1 - ICON$3.box) / 2;
   const tile = `<rect x="${ICON_PAD}" y="${top}" width="${ICON$3.box}" height="${ICON$3.box}" rx="${TILE$1.radius}" class="fg-${ink}" opacity="${TILE$1.opacity}"/>`;
   const body = tile + pixelGlyph(spec.icon, { x: ICON_PAD, y: top, ...ICON$3, className: isLive ? `fg-${ink} breathe` : `fg-${ink}` });
-  return { source: svgDoc$5({ width: ICON_PX, height: NAME_PX$1, theme: spec.theme, body }), alt: "", width: ICON_PX, height: NAME_PX$1 };
+  return { source: inkDoc({ width: ICON_PX, height: NAME_PX$1, theme: spec.theme, ink, body }), alt: "", width: ICON_PX, height: NAME_PX$1 };
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
@@ -2118,11 +2125,11 @@ function listedRow(ui, view, opts) {
   const { row } = opts;
   const pane = row.entry.pane;
   const card = row.card;
-  const hint = row.entry.hint === "" ? null : h(Text, {
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const hint = value !== null || row.entry.hint === "" ? null : h(Text, {
     key: `hint-${pane}`,
     dimColor: true
   }, row.entry.hint);
-  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
   const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
   return rowBox(ui, view, { row, under: [hint, value], controls });
 }
@@ -13036,7 +13043,7 @@ function terminalRow$1(ui, gauge, view) {
     dimColor: true
   }, sparkText(series, 100)));
 }
-function cardOf$3(view, gauges, width) {
+function cardOf$2(view, gauges, width) {
   const forecast = gauges.find((gauge) => gauge.id === CONTEXT)?.forecast ?? "";
   return {
     ...view.card,
@@ -13060,7 +13067,7 @@ function terminalBody(ui, view, gauges) {
   }, summaryText(view, false))), h(Box, {
     flexDirection: "column",
     marginTop: 1
-  }, gauges.map((gauge) => terminalRow$1(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$3(view, gauges)), view.past !== null && pastCard(ui, view.past));
+  }, gauges.map((gauge) => terminalRow$1(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$2(view, gauges)), view.past !== null && pastCard(ui, view.past));
 }
 function body(ui, view, usage) {
   const { Box } = ui;
@@ -13077,7 +13084,7 @@ function body(ui, view, usage) {
   }, h(Svg, {
     key: "hud-tiles",
     ...motion.pic("hud-tiles", drawn, { shows })
-  }), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$3(view, gauges, drawn.width)), view.past !== null && pastCard(ui, { ...view.past, width: drawn.width, svg: Svg }));
+  }), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$2(view, gauges, drawn.width)), view.past !== null && pastCard(ui, { ...view.past, width: drawn.width, svg: Svg }));
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
@@ -13117,45 +13124,65 @@ const CACHE = { plugin: "cache-tax", key: "section" };
 const EFFORT = { plugin: "effort-router", key: "section" };
 const NO_TURN = { requests: 0, input: 0, output: 0, cacheRead: 0 };
 const WEEK = 7;
-async function sectionsOf($, o) {
-  const published = [(await $.state.get(BUDGET)).value, (await $.state.get(CACHE)).value, (await $.state.get(EFFORT)).value];
-  const pace = paceOf({ usage: o.usage, history: o.history, nowMs: o.nowMs });
-  const shares = (await $.state.get(SHARES)).value ?? [];
-  const own = o.usage === null ? [] : [paceSection({ pace, shares, nowMs: o.nowMs })];
-  return [...own, ...published.filter(isSection)];
-}
-async function cardOf$2($, act) {
-  const breakdown = (await $.state.get(BREAKDOWN)).value ?? null;
-  const card = {
-    view: breakdown?.view ?? null,
-    turns: (await $.state.get(CONTEXT_TURNS)).value ?? [],
-    lastCompact: (await $.state.get(LAST_COMPACT)).value ?? null,
-    isCompacting: (await $.state.get(COMPACTING)).value === true,
-    compact: () => act("compact")
+async function kept($) {
+  const [, nowMs, usage, history, turn, breakdown, turns, lastCompact, compacting, live, past, range, shares, focus, budget, cache, effort] = await Promise.all([
+    $.state.get(BEAT$1),
+    $.clock.now(),
+    $.state.get(USAGE),
+    $.state.get(HISTORY),
+    $.state.get(TURN),
+    $.state.get(BREAKDOWN),
+    $.state.get(CONTEXT_TURNS),
+    $.state.get(LAST_COMPACT),
+    $.state.get(COMPACTING),
+    $.state.get(LIVE),
+    $.state.get(PAST),
+    $.state.get(RANGE),
+    $.state.get(SHARES),
+    $.state.get(FOCUS),
+    $.state.get(BUDGET),
+    $.state.get(CACHE),
+    $.state.get(EFFORT)
+  ]);
+  return {
+    nowMs,
+    usage: usage.value ?? null,
+    history: history.value ?? [],
+    turn: turn.value ?? NO_TURN,
+    breakdown: breakdown.value ?? null,
+    turns: turns.value ?? [],
+    lastCompact: lastCompact.value ?? null,
+    isCompacting: compacting.value === true,
+    isLive: live.value === true,
+    past: past.value ?? null,
+    range: range.value ?? WEEK,
+    shares: shares.value ?? [],
+    focus: focus.value ?? null,
+    published: [budget.value, cache.value, effort.value]
   };
-  return { card, compactAt: breakdown?.compactAt ?? null };
+}
+function sectionsOf(k) {
+  const pace = paceOf({ usage: k.usage, history: k.history, nowMs: k.nowMs });
+  const own = k.usage === null ? [] : [paceSection({ pace, shares: k.shares, nowMs: k.nowMs })];
+  return [...own, ...k.published.filter(isSection)];
 }
 async function usagePage($, ui, site, act) {
   setLang(lang$1());
-  await $.state.get(BEAT$1);
-  const nowMs = await $.clock.now();
-  const usage = (await $.state.get(USAGE)).value ?? null;
-  const history = (await $.state.get(HISTORY)).value ?? [];
-  const turn = (await $.state.get(TURN)).value ?? NO_TURN;
-  const { card, compactAt } = await cardOf$2($, act);
+  const k = await kept($);
+  const card = { view: k.breakdown?.view ?? null, turns: k.turns, lastCompact: k.lastCompact, isCompacting: k.isCompacting, compact: () => act("compact") };
   const choose = (range) => act("range", String(range));
   const view = {
-    usage,
-    history,
-    turn: turn.requests > 0 ? turn : (await $.state.get(LAST_TURN)).value ?? null,
+    usage: k.usage,
+    history: k.history,
+    turn: k.turn.requests > 0 ? k.turn : (await $.state.get(LAST_TURN)).value ?? null,
     columns: site.columns,
-    nowMs,
+    nowMs: k.nowMs,
     card,
-    isLive: (await $.state.get(LIVE)).value === true,
-    forecasts: forecastsFrom({ history, turns: card.turns, usage, compactAt }),
-    past: pastViewOf((await $.state.get(PAST)).value ?? null, { range: (await $.state.get(RANGE)).value ?? WEEK, choose }),
-    sections: { sections: await sectionsOf($, { usage, history, nowMs }), press: (section, action) => act("press", JSON.stringify([section, action])) },
-    focus: (await $.state.get(FOCUS)).value ?? null,
+    isLive: k.isLive,
+    forecasts: forecastsFrom({ history: k.history, turns: card.turns, usage: k.usage, compactAt: k.breakdown?.compactAt ?? null }),
+    past: pastViewOf(k.past, { range: k.range, choose }),
+    sections: { sections: sectionsOf(k), press: (section, action) => act("press", JSON.stringify([section, action])) },
+    focus: k.focus,
     ...site.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}
   };
   return paneTree(ui, view);
@@ -13839,7 +13866,13 @@ function desktopTree(ui, view) {
     }, draw(`row-${mod.name}`, [mod, guide], (cue) => rowSvg({ width, theme: view.theme, mod, guide, cue })));
   }))));
 }
-const modzTree = (ui, view) => withHome(ui, catalogTree(ui, view), view.onHome);
+function modzTree(ui, view) {
+  const { Box } = ui;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, HomeButton(ui, view.onHome, modsTitle()), catalogTree(ui, view));
+}
 function catalogTree(ui, view) {
   const { Box, Text } = ui;
   if (view.market.mods.length === 0) {
@@ -15226,6 +15259,11 @@ async function partsOf($) {
   ]);
   return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen };
 }
+async function hubDrawn($, e, toView) {
+  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
+  const [parts, frame] = await Promise.all([partsOf($), frameOf($, { surface: e.surface, columns })]);
+  return pinned(e, hubTree($.ui.resolve(e), toView(parts, frame)));
+}
 function stageHooks(on) {
   on("state.set", { key: "home" }, async ($, e, next) => {
     const done = await next(e);
@@ -15285,14 +15323,12 @@ function paneHooks(on) {
       hubKept.isHeld = true;
       $.clock.after(0, () => void reopenKept($).catch((cause) => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: "debug" })));
     }
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
-    return pinned(e, hubTree($.ui.resolve(e), viewOf(await partsOf($), await frameOf($, { surface: e.surface, columns }))));
+    return hubDrawn($, e, viewOf);
   }).catch(async ($, e, next) => {
     if (next.error.kind === "re-entry")
       return next(e);
     $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: "debug" });
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
-    return pinned(e, hubTree($.ui.resolve(e), plainViewOf(await partsOf($), await frameOf($, { surface: e.surface, columns }))));
+    return hubDrawn($, e, plainViewOf);
   });
   on("ui.render", { component: "Pane", requestId: HOLD_PANE }, async ($, e) => {
     const { Box } = $.ui.resolve(e);
@@ -15304,10 +15340,9 @@ async function catalogPage($, e) {
   const ui = $.ui.resolve(e);
   const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
   const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: "debug" }));
-  const market = await marketOf(diskOf($));
+  const [market, commands, theme] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => []), themeNow($)]);
   keepMarket(market);
-  const commands = await $.command.list().catch(() => []);
-  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
 }
 function footerHooks(on) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {

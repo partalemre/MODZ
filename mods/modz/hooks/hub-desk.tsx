@@ -1,8 +1,8 @@
 // The hub on the desktop. Every word is Text in the app's own font, wrapping to the column and selectable; the
 // pictures are the small wordmark, each row's pixel mark and, with `/skin world on`, the village under the wordmark
 // (village.ts). A row's name is a plain native Button with a label that never changes (a woken engine replays a press
-// only on the same label), its key `open-<pane>`; under it the mod's one-line description, dim, then the mod's own
-// value, whole. The top answers "what is happening now?" (now.ts).
+// only on the same label), its key `open-<pane>`; under it the mod's own value, whole, or while it has none the
+// row's one-line description, dim. The top answers "what is happening now?" (now.ts).
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
 import { FOLDED_SECTION } from './hub'
@@ -64,14 +64,15 @@ function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; co
   )
 }
 
-// A listed row: the description, then the mod's value when it has one.
+// A listed row: the mod's value when it has one, else what the row is for. One line under the name, not two: the
+// value already says what it measures ("5-hour allowance 44% used"), so the description would only repeat the title.
 function listedRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[] | null }) {
   const { Text } = ui
   const { row } = opts
   const pane = row.entry.pane
   const card = row.card
-  const hint = row.entry.hint === '' ? null : <Text key={`hint-${pane}`} dimColor>{row.entry.hint}</Text>
   const value = card === null || card.detail === '' ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
+  const hint = value !== null || row.entry.hint === '' ? null : <Text key={`hint-${pane}`} dimColor>{row.entry.hint}</Text>
   const controls = view.isEditing ? rowControls(ui, view, opts) : undefined
 
   return rowBox(ui, view, { row, under: [hint, value], controls })

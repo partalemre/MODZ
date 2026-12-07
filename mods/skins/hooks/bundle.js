@@ -12,11 +12,14 @@ async function cachedActive(load) {
     cached = { active };
   return active;
 }
-async function forget($, e, next) {
-  const done = await next(e);
+function forgetActive($) {
   writes += 1;
   cached = undefined;
   $.ui.invalidate("ui.render");
+}
+async function forget($, e, next) {
+  const done = await next(e);
+  forgetActive($);
   return done;
 }
 function onActiveCache(on) {
@@ -1852,6 +1855,10 @@ async function paint($, prefs, isAsked) {
   } catch (error) {
     $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });
   }
+}
+async function afterPress($) {
+  forgetActive($);
+  await paint($, await read$1($, prefsAtom$1), true);
 }
 const repaint = async ($) => paint($, await read$1($, prefsAtom$1), false);
 function onAppLook(on) {
@@ -7170,7 +7177,7 @@ function paneOf($, e) {
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
     ports: {
       home: () => goHome($),
-      commit: (state) => void commit(storeOf($), state),
+      commit: (state) => commit(storeOf($), state).then(() => afterPress($)),
       edit: (slot) => void update($, editingAtom, () => slot),
       fold: (isOpen) => void update($, customOpenAtom, () => isOpen),
       toast: (text) => $.ui.toast(text),

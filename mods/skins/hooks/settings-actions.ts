@@ -9,7 +9,7 @@ export type SettingsState = { prefs: Prefs; custom: Record<string, CustomSkin>; 
 
 // The engine's reach the pane's presses need, bound in register.tsx.
 export type SettingsPorts = {
-  commit: (state: DesignState) => void
+  commit: (state: DesignState) => Promise<void>
   edit: (slot: SkinSlot) => void
   toast: (text: string) => void
   gallery: () => void

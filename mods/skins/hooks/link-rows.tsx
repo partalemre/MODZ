@@ -24,7 +24,8 @@ const SCHEME = /^[a-z][a-z0-9+.-]+:/i
 
 const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i
 
-const isFile = (piece: Piece): boolean => piece.href !== undefined && linkKind(piece.href) === 'file'
+// A `#section` link stays as written: it points into the page, not at a file.
+const isFile = (piece: Piece): boolean => piece.href !== undefined && !piece.href.startsWith('#') && linkKind(piece.href) === 'file'
 // A link the desktop draws only inside markdown.
 const isMarkdownOnly = (piece: Piece): boolean => piece.href !== undefined && !LINKABLE.test(piece.href)
 
@@ -41,18 +42,39 @@ export function fileHref(href: string, cwd: string): string {
   return `file://${encodeURI(path)}`
 }
 
+// Code as markdown: a fence longer than any tick run in it, padded where CommonMark would strip a space or a tick.
+function codeMarkdown(text: string): string {
+  const ticks = '`'.repeat((text.match(/`+/g) ?? ['']).reduce((most, run) => Math.max(most, run.length), 0) + 1)
+  const isStripped = text.trim() !== '' && text.startsWith(' ') && text.endsWith(' ')
+  const pad = text.startsWith('`') || text.endsWith('`') || isStripped ? ' ' : ''
+
+  return `${ticks}${pad}${text}${pad}${ticks}`
+}
+
+// `<` and `>` would end the `<…>` around a target.
+const destOf = (href: string): string => href.replace(/</g, '%3C').replace(/>/g, '%3E')
+
 function pieceMarkdown(piece: Piece, cwd: string): string {
-  const ticks = '`'.repeat((piece.text.match(/`+/g) ?? ['']).reduce((most, run) => Math.max(most, run.length), 0) + 1)
-  let text = piece.code === true ? `${ticks}${piece.text.startsWith('`') ? ' ' : ''}${piece.text}${piece.text.endsWith('`') ? ' ' : ''}${ticks}` : piece.text.replace(MARKDOWN_MARKS, '\\$1')
+  let text = piece.code === true ? codeMarkdown(piece.text) : piece.text.replace(MARKDOWN_MARKS, '\\$1')
   if (piece.strike === true) text = `~~${text}~~`
   if (piece.italic === true) text = `*${text}*`
   if (piece.bold === true) text = `**${text}**`
 
-  return piece.href === undefined ? text : `[${text}](<${isFile(piece) ? fileHref(piece.href, cwd) : piece.href}>)`
+  return piece.href === undefined ? text : `[${text}](<${destOf(isFile(piece) ? fileHref(piece.href, cwd) : piece.href)}>)`
 }
 
+// A line that opens like a list item or a quote would become one: its first mark is escaped.
+const BLOCK_START = /^(\s*)([-+]|\d{1,9}(?=[.)]))(?=[.)]?(\s|$))/
+
 /** A drawn line written back as markdown, its file links made whole: what a `Markdown` leaf opens. */
-export const rowMarkdown = (pieces: readonly Piece[], cwd: string): string => pieces.map(piece => pieceMarkdown(piece, cwd)).join('')
+export function rowMarkdown(pieces: readonly Piece[], cwd: string): string {
+  const line = pieces.map(piece => pieceMarkdown(piece, cwd)).join('')
+  const start = BLOCK_START.exec(line)
+  if (start === null) return line
+  const [whole, lead = '', mark = ''] = start
+
+  return /^\d/.test(mark) ? `${whole}\\${line.slice(whole.length)}` : `${lead}\\${mark}${line.slice(whole.length)}`
+}
 
 function pieceView(draw: Drawing, piece: Piece): RenderElement | string {
   const { Link, Text } = draw.ui

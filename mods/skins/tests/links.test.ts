@@ -77,7 +77,7 @@ test('a link run keeps its target; a bare link leaves the full stop out', () => 
 })
 
 test('a line the skin cannot be sure of is given up', () => {
-  for (const line of ['![pic](https://a.dev/p.png)', 'a <span>b</span>', '[x][ref]', '*open never closed', 'see www.a.dev', '[t](https://a.dev "title")', '~one~ tilde']) {
+  for (const line of ['![pic](https://a.dev/p.png)', 'a <span>b</span>', '[x][ref]', '*a *b*', 'see www.a.dev', '[t](https://a.dev "title")', '~one~ tilde']) {
     expect([line, parseInline(line)]).toEqual([line, null])
   }
 })
@@ -161,4 +161,59 @@ test('in Tidemark each kind has its own colour, readable at 4.5:1 or more on the
     expect(new Set(shades).size).toBe(6)
     for (const shade of shades) expect([scheme, shade, contrast(shade, ground) >= MIN_CONTRAST]).toEqual([scheme, shade, true])
   }
+})
+
+// The audit's cases (2026-12-07): each either reads exactly as the app draws it or is left to the app.
+const rowsOfReply = (text: string) => linkBlocks(text)?.flatMap(block => (block.kind === 'rows' ? block.rows : [])) ?? null
+
+test('a mark between a letter and a bracket or a quote is plain text, never emphasis', () => {
+  expect(plainOf(parseInline('Compute 2*(x+1)*3 per [doc](https://a.com)') ?? [])).toBe('Compute 2*(x+1)*3 per doc')
+  expect(plainOf(parseInline('foo**"bar"**baz [a](https://a.com)') ?? [])).toBe('foo**"bar"**baz a')
+  expect((parseInline('a **b** c') ?? []).find(piece => piece.text === 'b')?.bold).toBe(true)
+})
+
+test('a line with an HTML entity or comment is left to the app', () => {
+  for (const line of ['Tom &amp; Jerry [a](https://a.com)', '&copy; [a](https://a.com)', 'x &#123; [a](https://a.com)', 'x &#x1f; [a](https://a.com)', 'x <!-- note --> [a](https://a.com)']) {
+    expect([line, parseInline(line)]).toEqual([line, null])
+  }
+  expect(plainOf(parseInline('salt & pepper [a](https://a.com)') ?? [])).toBe('salt & pepper a')
+})
+
+test('a backslash ends a line only where another line follows', () => {
+  const rows = rowsOfReply('See [a](https://a.com) at C:\\\nnext [b](https://b.com) is C:\\') ?? []
+
+  expect(rows.map(row => plainOf(row.pieces))).toEqual(['See a at C:', 'next b is C:\\'])
+})
+
+test('a numbered list cut between the skin and the app is left to the app whole', () => {
+  expect(linkBlocks('1. [a](https://a.com)\n\n2. # heading\n\n3. [c](https://c.com)')).toBeNull()
+  expect(linkBlocks('1. [a](https://a.com)\n\nA paragraph.\n\n- [c](https://c.com)')).not.toBeNull()
+})
+
+test('an item nests only where it reaches its parent\u2019s text', () => {
+  const step = rowsOfReply('1. Step [a](https://a.com)\n  - detail') ?? []
+  const siblings = rowsOfReply('- [a](https://a.com)\n - b') ?? []
+
+  expect(step.map(row => row.marker)).toEqual(['1.', '•'])
+  expect(siblings.map(row => [row.indent, row.marker])).toEqual([[0, '•'], [1, '•']])
+  expect((rowsOfReply('1. [a](https://a.com)\n   - nested') ?? []).map(row => row.marker)).toEqual(['1.', '◦'])
+})
+
+test('a line written back as markdown keeps its words: no list mark at its start, no broken target', () => {
+  const dash = parseInline('\\- [a](notes.md) and [b](https://b.com)') ?? []
+  const number = parseInline('1\\. [a](notes.md)') ?? []
+
+  expect(rowMarkdown(dash, '/w')).toBe('\\- [a](<file:///w/notes.md>) and [b](<https://b.com>)')
+  expect(rowMarkdown(number, '/w')).toBe('1\\. [a](<file:///w/notes.md>)')
+  expect(rowMarkdown(parseInline('[x](https://a.com/<y>)') ?? [], '/w')).toBe('[x](<https://a.com/%3Cy%3E>)')
+  expect(rowMarkdown(parseInline('[here](#setup)') ?? [], '/w')).toBe('[here](<#setup>)')
+})
+
+test('rarer cases: marks inside code give the line up, a bare address links only after a space or an opener, blank code keeps its spaces', () => {
+  expect(parseInline('`a*b` [x](https://a.com)')).toBeNull()
+  expect(parseInline('`a]b` [x](https://a.com)')).toBeNull()
+  expect(parseInline('say"https://a.com"')?.some(piece => piece.href !== undefined)).toBe(false)
+  expect(parseInline('(https://a.com)')?.find(piece => piece.href !== undefined)?.href).toBe('https://a.com')
+  expect(parseInline('`   ` [x](https://a.com)')?.[0]?.text).toBe('   ')
+  expect(rowMarkdown([{ text: ' a ', code: true }], '/w')).toBe('`  a  `')
 })

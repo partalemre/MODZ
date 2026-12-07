@@ -3644,8 +3644,20 @@ const HTML_TAG = /^<\/?[a-z]/i;
 const BARE = /^https?:\/\/[^\s<]+/;
 const BARE_TAIL = /[?!.,:*_~'"]+$/;
 const ALNUM = /[\p{L}\p{N}]/u;
+const MARK_PUNCT = /[\p{P}\p{S}]/u;
+const ENTITY = /&(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i;
+const BARE_AFTER = new Set(["", "(", "*", "_", "~"]);
 const at = (src, i) => src[i] ?? "";
 const isSpace = (ch) => ch === "" || /\s/.test(ch);
+const isPunct = (ch) => MARK_PUNCT.test(ch);
+const canBareStart = (before) => BARE_AFTER.has(before) || isSpace(before);
+function flanks(mark, before, after) {
+  const isLeft = !isSpace(after) && (!isPunct(after) || isSpace(before) || isPunct(before));
+  const isRight = !isSpace(before) && (!isPunct(before) || isSpace(after) || isPunct(after));
+  if (mark !== "_")
+    return { canOpen: isLeft, canClose: isRight };
+  return { canOpen: isLeft && (!isRight || isPunct(before)), canClose: isRight && (!isLeft || isPunct(after)) };
+}
 function runOf(src, i) {
   let n = 0;
   while (src[i + n] === src[i])
@@ -3664,7 +3676,7 @@ function closeBracket(src, i) {
   }
   return -1;
 }
-function destOf(src, open) {
+function destOf$1(src, open) {
   if (src[open + 1] === "<") {
     const close = src.indexOf(">", open + 2);
     return close > 0 && src[close + 1] === ")" ? { href: src.slice(open + 2, close), end: close + 2 } : null;
@@ -3701,7 +3713,9 @@ function codeAt(src, i, style) {
   if (close < 0)
     return "literal";
   const body = src.slice(i + n, close);
-  const text = body.length > 2 && body.startsWith(" ") && body.endsWith(" ") ? body.slice(1, -1) : body;
+  if (/[*\]]/.test(body))
+    return null;
+  const text = body.trim() !== "" && body.length > 1 && body.startsWith(" ") && body.endsWith(" ") ? body.slice(1, -1) : body;
   return { pieces: [{ ...style, code: true, text }], end: close + n };
 }
 function linkAt(src, i, style) {
@@ -3710,26 +3724,35 @@ function linkAt(src, i, style) {
     return null;
   if (close < 0 || src[close + 1] !== "(")
     return "literal";
-  const dest = destOf(src, close + 1);
+  const dest = destOf$1(src, close + 1);
   if (dest === null || style.href !== undefined)
     return null;
   const label = parseRun(src.slice(i + 1, close), { ...style, href: dest.href });
   return label === null ? null : { pieces: label, end: dest.end };
 }
+function closerOf(src, i, n) {
+  const mark = at(src, i);
+  for (let j = src.indexOf(mark, i + n);j >= 0; j = src.indexOf(mark, j + runOf(src, j))) {
+    const run = runOf(src, j);
+    const { canOpen, canClose } = flanks(mark, at(src, j - 1), at(src, j + run));
+    if (canClose && run === n)
+      return j;
+    if (canClose || canOpen)
+      return null;
+  }
+  return "none";
+}
 function emphasisAt(src, i, style) {
   const mark = at(src, i);
   const n = runOf(src, i);
-  const isIntraword = mark === "_" && ALNUM.test(at(src, i - 1));
-  if (isSpace(at(src, i + n)) || isIntraword)
-    return "literal";
   if (mark === "~" && n !== 2)
     return src.indexOf("~", i + n) < 0 ? "literal" : null;
-  const fence = mark.repeat(n);
-  let close = src.indexOf(fence, i + n);
-  while (close > 0 && (runOf(src, close) !== n || isSpace(at(src, close - 1)) || mark === "_" && ALNUM.test(at(src, close + n)))) {
-    close = src.indexOf(fence, close + runOf(src, close));
-  }
-  if (close < 0 || n > 3)
+  if (!flanks(mark, at(src, i - 1), at(src, i + n)).canOpen)
+    return "literal";
+  const close = n > 3 ? null : closerOf(src, i, n);
+  if (close === "none")
+    return "literal";
+  if (close === null)
     return null;
   const inner = mark === "~" ? { ...style, strike: true } : { ...style, ...n !== 1 ? { bold: true } : {}, ...n !== 2 ? { italic: true } : {} };
   const pieces = parseRun(src.slice(i + n, close), inner);
@@ -3739,7 +3762,7 @@ function angleAt(src, i, style) {
   const auto = AUTOLINK.exec(src.slice(i));
   if (auto !== null && style.href === undefined)
     return { pieces: [{ ...style, href: auto[1], text: auto[1] ?? "" }], end: i + auto[0].length };
-  return HTML_TAG.test(src.slice(i)) || /^<[^\s>]+@[^\s>]+>/.test(src.slice(i)) ? null : "literal";
+  return HTML_TAG.test(src.slice(i)) || /^<[!?]/.test(src.slice(i)) || /^<[^\s>]+@[^\s>]+>/.test(src.slice(i)) ? null : "literal";
 }
 function stepAt(src, i, style) {
   const ch = at(src, i);
@@ -3755,7 +3778,7 @@ function stepAt(src, i, style) {
     return null;
   if (/^www\./i.test(src.slice(i)) && !ALNUM.test(at(src, i - 1)))
     return null;
-  const bare = ch === "h" && !ALNUM.test(at(src, i - 1)) && style.href === undefined ? bareAt(src, i) : null;
+  const bare = ch === "h" && canBareStart(at(src, i - 1)) && style.href === undefined ? bareAt(src, i) : null;
   return bare === null ? "literal" : { pieces: [{ ...style, href: bare, text: bare }], end: i + bare.length };
 }
 function parseRun(src, style) {
@@ -3789,7 +3812,7 @@ function parseRun(src, style) {
   flush();
   return out;
 }
-const parseInline = (line) => parseRun(line, {});
+const parseInline = (line) => ENTITY.test(line) ? null : parseRun(line, {});
 
 const MAX_TEXT = 9000;
 const HINT = /\]\(|<[a-z][a-z0-9+.-]*:|https?:\/\/|www\./i;
@@ -3799,40 +3822,43 @@ const LIST_ITEM = /^( *)([-*+]|(\d{1,9})[.)])( +)(.*)$/;
 const NOT_DRAWN = /^ {0,3}(#{1,6}(\s|$)|>|\||(\*\s*){3,}$|(-\s*){3,}$|(_\s*){3,}$|=+\s*$)|^\s*\|?\s*:?-+:?\s*\|/;
 const RELATIVE_LINK = /\]\(\s*<?(?!(?:https?|file|mailto):)/i;
 const HARD_BREAK = /( {2,}|\\)$/;
+const TRAILING_SPACES = / +$/;
+const MAX_GAP = 4;
 const BULLETS = ["•", "◦", "▪"];
-function markerOf(lists, indent, number) {
-  for (const deeper of [...lists.keys()].filter((at) => at > indent))
-    lists.delete(deeper);
-  const depth = [...lists.keys()].filter((at) => at < indent).length;
-  const before = lists.get(indent);
+function markerOf(reading, item) {
+  let sibling;
+  while ((reading.open.at(-1)?.content ?? -1) > item.indent)
+    sibling = reading.open.pop();
+  const depth = reading.open.length;
+  const delimiter = item.mark.slice(-1);
   let count = null;
-  if (number !== undefined)
-    count = typeof before === "number" ? before + 1 : Number(number);
-  lists.set(indent, count);
+  if (item.number !== undefined)
+    count = typeof sibling?.count === "number" && sibling.delimiter === delimiter ? sibling.count + 1 : Number(item.number);
+  reading.open.push({ content: item.indent + item.mark.length + item.gap, count, delimiter });
   return count === null ? BULLETS[depth % BULLETS.length] ?? "•" : `${count}.`;
 }
-function rowOf(line, reading) {
-  const text = line.replace(HARD_BREAK, "");
+function rowOf(line, reading, isLast) {
+  const text = line.replace(isLast ? TRAILING_SPACES : HARD_BREAK, "");
   const item = LIST_ITEM.exec(text);
   if (item !== null) {
     const [, spaces = "", mark = "", number, gap = "", content = ""] = item;
-    reading.contentIndent = spaces.length + mark.length + gap.length;
-    const pieces = /^\[[ xX]\]( |$)/.test(content) ? null : parseInline(content);
-    return pieces === null ? null : { indent: spaces.length, marker: markerOf(reading.lists, spaces.length, number), pieces };
+    if (gap.length > MAX_GAP || /^\[[ xX]\]( |$)/.test(content))
+      return null;
+    const pieces = parseInline(content);
+    const marker = markerOf(reading, { indent: spaces.length, mark, gap: gap.length, number });
+    return pieces === null ? null : { indent: spaces.length, marker, pieces };
   }
   const pieces = parseInline(text.trimStart());
-  return pieces === null ? null : { indent: reading.contentIndent, marker: "", pieces };
+  return pieces === null ? null : { indent: reading.open.at(-1)?.content ?? 0, marker: "", pieces };
 }
 function rowsOf(block, reading) {
   const lines = block.split(`
 `);
   if (lines.some((line) => NOT_DRAWN.test(line)))
     return null;
-  if (!LIST_ITEM.test(lines[0] ?? "")) {
-    reading.lists.clear();
-    reading.contentIndent = 0;
-  }
-  const rows = lines.map((line) => rowOf(line, reading));
+  if (!LIST_ITEM.test(lines[0] ?? ""))
+    reading.open = [];
+  const rows = lines.map((line, i) => rowOf(line, reading, i === lines.length - 1));
   return rows.every((row) => row !== null) ? rows : null;
 }
 function chunksOf(text) {
@@ -3869,8 +3895,18 @@ function blockOf(chunk, reading) {
   const rows = isOwnRows(chunk) ? rowsOf(chunk, reading) : null;
   if (rows !== null)
     return { kind: "rows", rows };
-  reading.lists.clear();
+  reading.open = [];
   return RELATIVE_LINK.test(chunk) ? null : { kind: "markdown", text: chunk };
+}
+const isListChunk = (chunk) => LIST_ITEM.test(chunk?.split(`
+`)[0] ?? "");
+function isListSplit(chunks, blocks) {
+  return blocks.some((block, i) => {
+    if (block.kind !== "markdown" || !isListChunk(chunks[i]))
+      return false;
+    const neighbours = [i - 1, i + 1].filter((at) => blocks[at]?.kind === "rows" && isListChunk(chunks[at]));
+    return neighbours.length > 0;
+  });
 }
 function joined(blocks) {
   return blocks.reduce((out, block) => {
@@ -3888,9 +3924,9 @@ function linkBlocks(text) {
   const chunks = chunksOf(text);
   if (chunks === null)
     return null;
-  const reading = { lists: new Map, contentIndent: 0 };
+  const reading = { open: [] };
   const blocks = chunks.map((chunk) => blockOf(chunk, reading));
-  if (!blocks.every((block) => block !== null))
+  if (!blocks.every((block) => block !== null) || isListSplit(chunks, blocks))
     return null;
   return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;
 }
@@ -3939,7 +3975,7 @@ const LINK_ROLE = { file: "write", docs: "write", change: "run", code: "read", w
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
 const SCHEME$1 = /^[a-z][a-z0-9+.-]+:/i;
 const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i;
-const isFile = (piece) => piece.href !== undefined && linkKind(piece.href) === "file";
+const isFile = (piece) => piece.href !== undefined && !piece.href.startsWith("#") && linkKind(piece.href) === "file";
 const isMarkdownOnly = (piece) => piece.href !== undefined && !LINKABLE.test(piece.href);
 const isColouredRow = (row) => !row.pieces.some(isMarkdownOnly) && row.pieces.some((piece) => piece.href !== undefined);
 const hasColour = (blocks) => blocks.some((block) => block.kind === "rows" && block.rows.some(isColouredRow));
@@ -3949,18 +3985,32 @@ function fileHref(href, cwd) {
   const path = href.startsWith("/") ? href : `${cwd.replace(/\/$/, "")}/${href.replace(/^\.\//, "")}`;
   return `file://${encodeURI(path)}`;
 }
+function codeMarkdown(text) {
+  const ticks = "`".repeat((text.match(/`+/g) ?? [""]).reduce((most, run) => Math.max(most, run.length), 0) + 1);
+  const isStripped = text.trim() !== "" && text.startsWith(" ") && text.endsWith(" ");
+  const pad = text.startsWith("`") || text.endsWith("`") || isStripped ? " " : "";
+  return `${ticks}${pad}${text}${pad}${ticks}`;
+}
+const destOf = (href) => href.replace(/</g, "%3C").replace(/>/g, "%3E");
 function pieceMarkdown(piece, cwd) {
-  const ticks = "`".repeat((piece.text.match(/`+/g) ?? [""]).reduce((most, run) => Math.max(most, run.length), 0) + 1);
-  let text = piece.code === true ? `${ticks}${piece.text.startsWith("`") ? " " : ""}${piece.text}${piece.text.endsWith("`") ? " " : ""}${ticks}` : piece.text.replace(MARKDOWN_MARKS, "\\$1");
+  let text = piece.code === true ? codeMarkdown(piece.text) : piece.text.replace(MARKDOWN_MARKS, "\\$1");
   if (piece.strike === true)
     text = `~~${text}~~`;
   if (piece.italic === true)
     text = `*${text}*`;
   if (piece.bold === true)
     text = `**${text}**`;
-  return piece.href === undefined ? text : `[${text}](<${isFile(piece) ? fileHref(piece.href, cwd) : piece.href}>)`;
+  return piece.href === undefined ? text : `[${text}](<${destOf(isFile(piece) ? fileHref(piece.href, cwd) : piece.href)}>)`;
 }
-const rowMarkdown = (pieces, cwd) => pieces.map((piece) => pieceMarkdown(piece, cwd)).join("");
+const BLOCK_START = /^(\s*)([-+]|\d{1,9}(?=[.)]))(?=[.)]?(\s|$))/;
+function rowMarkdown(pieces, cwd) {
+  const line = pieces.map((piece) => pieceMarkdown(piece, cwd)).join("");
+  const start = BLOCK_START.exec(line);
+  if (start === null)
+    return line;
+  const [whole, lead = "", mark = ""] = start;
+  return /^\d/.test(mark) ? `${whole}\\${line.slice(whole.length)}` : `${lead}\\${mark}${line.slice(whole.length)}`;
+}
 function pieceView(draw, piece) {
   const { Link, Text } = draw.ui;
   const isPlain = piece.bold !== true && piece.italic !== true && piece.strike !== true && piece.code !== true && piece.href === undefined;

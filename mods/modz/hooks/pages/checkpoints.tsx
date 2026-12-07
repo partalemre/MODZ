@@ -22,9 +22,11 @@ const EMPTY_VIEW: View = { entries: [], status: null, isBusy: false, pending: nu
 export async function checkpointsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // checkpoint's words read its own language value, which only its own session.start sets: the hub's is the same setting.
   setLang(lang())
-  const view = ((await $.state.get(CP_VIEW)).value ?? EMPTY_VIEW) as View
-  const meta = ((await $.state.get(CP_META)).value ?? {}) as Opts['meta']
-  const theme = ((await $.state.get(CP_THEME)).value ?? AUTO) as Opts['look']['theme']
+  // Side by side: in a busy hooks worker every await waits its turn, and this is the page's first draw (DESIGN.md §9).
+  const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()])
+  const view = (viewSet.value ?? EMPTY_VIEW) as View
+  const meta = (metaSet.value ?? {}) as Opts['meta']
+  const theme = (themeSet.value ?? AUTO) as Opts['look']['theme']
   // A press names its checkpoint by ref; checkpoint finds it in what it keeps (hooks/register.tsx).
   const actions: Opts['actions'] = {
     onUndo: entry => act('undo', entry.ref),
@@ -33,5 +35,5 @@ export async function checkpointsPage($: EngineInterface, ui: Ui, site: PageSite
   }
   const look = { theme, columns: site.columns, isRich: site.surface !== 'terminal' }
 
-  return paneTree(ui, view, { now: await $.clock.now(), meta, look, actions }) as RenderElement
+  return paneTree(ui, view, { now, meta, look, actions }) as RenderElement
 }

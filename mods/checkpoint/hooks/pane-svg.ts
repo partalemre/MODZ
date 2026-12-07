@@ -1,4 +1,4 @@
-import { bar, fileBadge, fit, fitStart, line, measure, monogram, rect, runs, svgDoc, text, wrap } from './svg'
+import { bar, fileBadge, fit, fitStart, line, measure, rect, runs, svgDoc, text, wrap } from './svg'
 import type { Font, Ink } from './svg'
 import type { Mode } from './tidemark'
 import type { CheckpointMeta, PendingUndo, UndoFile } from '../types'
@@ -55,8 +55,6 @@ const DOT_X = 8
 const DOT_Y = 15
 export const RAIL_W = 16
 export const RAIL_H = 400
-const CHIP = 16
-const CHIP_GAP = 4
 
 function dotOf(spec: RowSpec): string {
   const { meta } = spec
@@ -79,21 +77,9 @@ function railOf(spec: RowSpec): string {
   return above + below
 }
 
-/** The files count beside the chips, as text: "+3 files". */
-export const filesText = (meta: CheckpointMeta): string => (meta.files === undefined || meta.files === 0 ? '' : words().files(meta.files))
-
 // The row's mark: its dot on the rail; the words beside it are text (pane.tsx).
 export function railSvg(frame: Frame, spec: RowSpec): Drawing {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : '' })
-}
-
-// The tools a turn used, as monogram chips; null when it used none.
-export function chipsSvg(frame: Frame, meta: CheckpointMeta): Drawing | null {
-  const tools = meta.tools ?? []
-  if (tools.length === 0) return null
-  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP
-
-  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(''), alt: words().tools(tools) })
 }
 
 const META: Font = { size: 11, isMono: true }
@@ -149,7 +135,8 @@ export function diffstatSvg(frame: Frame, pending: PendingUndo): Drawing {
   const summary = runs({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: 'moss', weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: 'flare', weight: 650, isMono: true }] })
   const sumW = measure(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP
   const blocks = bar({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: 'moss' }, { value: pending.removed, ink: 'flare' }] })
-  const parts = [words().toRestore(pending.restore), pending.remove > 0 ? words().toDelete(pending.remove) : ''].filter(part => part !== '').join(' · ')
+  // The file count stands beside the card's question ("7 files will change"); here the numbers say what they count.
+  const parts = [words().linesChanged, pending.remove > 0 ? words().toDelete(pending.remove) : ''].filter(part => part !== '').join(' · ')
   const noteX = sumW + STAT_BAR_W + STAT_GAP
   const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width
   const note = text({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: 'lo' })
@@ -161,5 +148,5 @@ export function diffstatSvg(frame: Frame, pending: PendingUndo): Drawing {
   const height = statH + pending.files.length * rowH + more.height
   const listed = [...pending.files.map(file => file.path), ...(more.text === '' ? [] : [more.text])].join(', ')
 
-  return drawing(frame, { height, body: summary + blocks + note + files.join('') + more.svg, alt: `+${pending.added} −${pending.removed} ${words().lines}, ${parts}: ${listed}` })
+  return drawing(frame, { height, body: summary + blocks + note + files.join('') + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` })
 }

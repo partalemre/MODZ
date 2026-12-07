@@ -2,12 +2,12 @@ import { expect, test } from 'claude-code/testing'
 
 import { stepsFor } from '../hooks/record'
 import { setLang } from '../hooks/lang'
-import { SURFACES, bandOf, newWorld, paneOf, plannedTurn, replayCommand, setup, svgText, texts } from './fixtures'
+import { SURFACES, bandOf, newWorld, paneOf, plannedTurn, replayCommand, setup, shownText, texts } from './fixtures'
 
 // No card nobody asked for, what a turn's commands changed said plainly, and an edit shown in its file.
 
 const done = (turnId: string) => ({ answer: 'tamam', durationMs: 1, isAborted: false, turnId, reason: 'answer' })
-const shown = async (pane: any, surface: string) => (surface === 'desktop' ? `${await svgText(pane)}\n${(await texts(pane)).join('\n')}` : (await texts(pane)).join('\n'))
+const shown = async (pane: any, surface: string) => (surface === 'desktop' ? `${await shownText(pane)}\n${(await texts(pane)).join('\n')}` : (await texts(pane)).join('\n'))
 
 for (const surface of SURFACES) {
   test(`${surface}: a turn with edits leaves no card above the prompt`, async ($: any, on: any) => {

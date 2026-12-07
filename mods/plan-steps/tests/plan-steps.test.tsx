@@ -125,7 +125,7 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
       // The first line answers where the plan is; each step's words are text beside its mark.
-      expect(await rowText(pane, 'head')).toBe('Adım 2/4 sürüyorKaynak: görev listesi · 1/4 adım bitti')
+      expect(await rowText(pane, 'head')).toBe('Adım 2/4 sürüyorKaynak: görev listesi')
       expect(await rowText(pane, 'step-tipleri-yaz')).toBe('Tipleri yaz3 dk önce bitti')
       expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıBir yardımcı ajan bu adımda çalışıyor: Testleri yaz3 dk sürüyor2 dosya: parse.test.ts, parse.ts')
       expect(await rowText(pane, 'step-paneli-ciz')).toBe('Paneli çiz')
@@ -168,7 +168,7 @@ for (const surface of SURFACES) {
     await $.command.run({ command: 'steps', args: '' })
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: 2026-10-09-plan-steps.md · görev listesi · 1/3 adım bitti')
+      expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: 2026-10-09-plan-steps.md · görev listesi')
       expect(await rowText(pane, 'step-ayristiriciyi-yaz')).toContain('1/2 madde')
       expect(await rowText(pane, 'step-ayristiriciyi-yaz')).toContain('1 dosya: 2026-10-09-plan-steps.md')
       expect(await rowText(pane, 'step-paneli-ciz')).toBe('Paneli çiz')
@@ -187,7 +187,7 @@ for (const surface of SURFACES) {
     await $.tool.call(todos(list))
     const pane = await $.ui.mount(paneOf(surface, 12))
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toMatch(/^Adım 21\/30 sürüyorKaynak: görev listesi · 20\/30 adım bitti/)
+      expect(await rowText(pane, 'head')).toMatch(/^Adım 21\/30 sürüyorKaynak: görev listesi/)
       expect(await rowText(pane, 'step-more-above')).toMatch(/^Önceki \d+ adım$/)
       expect(await rowText(pane, 'step-more-below')).toMatch(/^\d+ adım daha$/)
       expect(await rowText(pane, 'step-adim-1-isi')).toBeUndefined()
@@ -254,7 +254,7 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
       // One state, said once: the head says it waits, the meta only when it last moved.
-      expect(await rowText(pane, 'head')).toBe('Adım 2/3 bekliyorKaynak: görev listesi · 1/3 adım bitti · son hareket 31 dk önce')
+      expect(await rowText(pane, 'head')).toBe('Adım 2/3 bekliyorKaynak: görev listesi · son hareket 31 dk önce')
       // A quiet plan does not breathe, nobody is said to work on it, and nothing wears the live colour.
       expect(await journeyOf(pane)).not.toContain('class="ring"')
       expect(await journeyOf(pane)).not.toContain('stroke="var(--edit)"')

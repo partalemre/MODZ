@@ -6813,7 +6813,7 @@ function sayOf(a) {
   return lastStepSay(a);
 }
 const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
-function factsOf(a, at) {
+function factsOf$1(a, at) {
   const s = t();
   const cost = costText$2(a);
   const model = a.outside ? outsideWords(a, s)?.spec ?? "" : hasModelName(a) ? modelLine(a) : "";
@@ -6826,7 +6826,7 @@ function factsOf(a, at) {
   return facts;
 }
 const metaOf$4 = (a, at) => {
-  const facts = factsOf(a, at);
+  const facts = factsOf$1(a, at);
   const [first, ...rest] = facts;
   return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
 };
@@ -6837,7 +6837,7 @@ function factsTree(ui, a, ctx) {
       dimColor: true,
       wrap: "truncate-end"
     }, metaOf$4(a, ctx.at));
-  const facts = factsOf(a, ctx.at);
+  const facts = factsOf$1(a, ctx.at);
   const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined;
   return h(Box, {
     key: "facts",
@@ -6877,15 +6877,24 @@ function nameLine(ui, a, ctx, stuck) {
     columnGap: 1,
     flexShrink: 1,
     minWidth: 0
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    minWidth: 0
   }, h(Text, {
     bold: true,
     hover: { underline: true }
   }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
-  }, `· ${jobWord(a)} ·`), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+  }, `· ${jobWord(a)}`)), h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     ...statusProps(a, stuck)
-  }, statusWord(a, stuck))), h(Box, {
+  }, statusWord(a, stuck)))), h(Box, {
     flexShrink: 0
   }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
 }
@@ -7048,17 +7057,28 @@ async function speakHubLang($) {
   })) ?? "en");
 }
 async function agentsPage($, ui, site, act) {
-  await speakHubLang($);
+  const [, list, flow, panel, limit, types, crab, chats, gone, now] = await Promise.all([
+    speakHubLang($),
+    $.state.get(AGENTS),
+    $.state.get(FLOW),
+    $.state.get(PANEL),
+    $.state.get(LIMIT),
+    $.state.get(TYPES),
+    $.state.get(CRAB$1),
+    $.state.get(CHATS),
+    $.state.get(GONE),
+    $.clock.now()
+  ]);
   const kept = {
-    list: (await $.state.get(AGENTS)).value ?? [],
-    flow: (await $.state.get(FLOW)).value ?? null,
-    now: await $.clock.now(),
-    panel: (await $.state.get(PANEL)).value ?? {},
-    limit: (await $.state.get(LIMIT)).value ?? null,
-    types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
-    crab: (await $.state.get(CRAB$1)).value ?? restingCrab(0),
-    chats: (await $.state.get(CHATS)).value ?? [],
-    gone: (await $.state.get(GONE)).value ?? undefined
+    list: list.value ?? [],
+    flow: flow.value ?? null,
+    now,
+    panel: panel.value ?? {},
+    limit: limit.value ?? null,
+    types: types.value ?? BUILTIN_TYPES,
+    crab: crab.value ?? restingCrab(0),
+    chats: chats.value ?? [],
+    gone: gone.value ?? undefined
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
   return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });
@@ -7257,9 +7277,6 @@ function fileBadge$1(spec) {
   const label = upper$1(ext === "" ? "·" : ext.slice(0, 3));
   return rect$1({ x: spec.x, y: spec.y, w: 26, h: 16, rx: 4, fill: "track" }) + text$1({ size: 9.5, weight: 600, isMono: true, x: spec.x + 13, y: spec.y + 11.5, text: label, ink: "lo", anchor: "middle" });
 }
-function monogram(spec) {
-  return rect$1({ x: spec.x, y: spec.y, w: 16, h: 16, rx: 4, fill: "track" }) + text$1({ size: 10, weight: 600, isMono: true, x: spec.x + 8, y: spec.y + 11.5, text: spec.glyph, ink: "lo", anchor: "middle" });
-}
 function bar$2(spec) {
   const radius = spec.height / 2;
   const track = rect$1({ x: spec.x, y: spec.y, w: spec.width, h: spec.height, rx: radius, fill: "track" });
@@ -7289,7 +7306,7 @@ function agoEn(ms) {
 }
 function agoTr(ms) {
   if (ms < MINUTE$2)
-    return `${Math.max(0, Math.round(ms / SECOND$3))} sn önce`;
+    return "az önce";
   if (ms < HOUR$2)
     return `${Math.round(ms / MINUTE$2)} dk önce`;
   if (ms < DAY)
@@ -7301,7 +7318,6 @@ const EN$5 = {
   ago: agoEn,
   hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
-  newest: (ago) => `newest ${ago}`,
   emptyLead: "No restore points yet",
   emptyRest: "one is saved quietly before the first file change",
   turnsSaved: (turns) => `${plural$3(turns, "turn", "turns")} saved`,
@@ -7316,15 +7332,14 @@ const EN$5 = {
   confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
-  files: (count) => `+${plural$3(count, "file", "files")}`,
-  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
+  files: (count) => `worked on ${plural$3(count, "file", "files")}`,
+  did: { $: "ran commands", G: "used the web", A: "used helper agents" },
   undone: "undone",
   willDelete: "will be deleted",
   moreFiles: (count) => `+ ${plural$3(count, "more file", "more files")}`,
   more: (count) => `+ ${count} more`,
-  toRestore: (count) => `${count} to restore`,
   toDelete: (count) => `${count} to delete`,
-  lines: "lines",
+  linesChanged: "lines to add and remove",
   summary: (restore, remove) => [`${plural$3(restore, "file", "files")} will be restored`, remove > 0 ? `${plural$3(remove, "new file", "new files")} will be deleted` : ""].filter(Boolean).join(", ") + ". The current state is saved first.",
   checking: "Checking…",
   undoing: "Undoing…",
@@ -7335,7 +7350,7 @@ const EN$5 = {
   failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
   commitsKept: (count) => `${plural$3(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
-  ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
+  ignoredKept: "Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.",
   restored: (count, target) => `Restored ${plural$3(count, "file", "files")} to before ${target}.`,
   toggled: (isOn) => `restore points ${isOn ? "on" : "off"}`,
   toggleLine: "Quietly saves a restore point before each turn's first file change: on/off",
@@ -7347,7 +7362,6 @@ const TR$5 = {
   ago: agoTr,
   hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
-  newest: (ago) => `en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
   emptyRest: "ilk dosya değişikliğinden önce sessizce alınır",
   turnsSaved: (turns) => `${turns} tur kayıtlı`,
@@ -7362,15 +7376,14 @@ const TR$5 = {
   confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
-  files: (count) => `+${count} dosya`,
-  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
+  files: (count) => `${count} dosyada çalıştı`,
+  did: { $: "komut çalıştırdı", G: "internete baktı", A: "yardımcı ajan kullandı" },
   undone: "geri alındı",
   willDelete: "silinecek",
   moreFiles: (count) => `+${count} dosya daha`,
   more: (count) => `+${count} daha`,
-  toRestore: (count) => `${count} geri yüklenecek`,
   toDelete: (count) => `${count} silinecek`,
-  lines: "satır",
+  linesChanged: "eklenecek ve silinecek satır",
   summary: (restore, remove) => [`${restore} dosya geri yüklenecek`, remove > 0 ? `${remove} yeni dosya silinecek` : ""].filter(Boolean).join(", ") + ". Önce şimdiki hal kaydedilir.",
   checking: "Denetleniyor…",
   undoing: "Geri alınıyor…",
@@ -7381,7 +7394,7 @@ const TR$5 = {
   failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
-  ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
+  ignoredKept: "Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.",
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: (isOn) => `geri dönüş noktaları ${isOn ? "açık" : "kapalı"}`,
   toggleLine: "Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa",
@@ -7420,8 +7433,6 @@ const DOT_X$1 = 8;
 const DOT_Y = 15;
 const RAIL_W = 16;
 const RAIL_H = 400;
-const CHIP = 16;
-const CHIP_GAP = 4;
 function dotOf$1(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
@@ -7438,16 +7449,8 @@ function railOf(spec) {
   const below = spec.isLast ? "" : line$1({ x1: DOT_X$1, y1: DOT_Y + DOT_CLEAR, x2: DOT_X$1, y2: RAIL_H, ink: "line" });
   return above + below;
 }
-const filesText$1 = (meta) => meta.files === undefined || meta.files === 0 ? "" : words$4().files(meta.files);
 function railSvg(frame, spec) {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$1(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
-}
-function chipsSvg(frame, meta) {
-  const tools = meta.tools ?? [];
-  if (tools.length === 0)
-    return null;
-  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
-  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words$4().tools(tools) });
 }
 const META$1 = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
@@ -7488,7 +7491,7 @@ function diffstatSvg(frame, pending) {
   const summary = runs$1({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
   const sumW = measure$4(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP;
   const blocks = bar$2({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
-  const parts = [words$4().toRestore(pending.restore), pending.remove > 0 ? words$4().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
+  const parts = [words$4().linesChanged, pending.remove > 0 ? words$4().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
   const noteX = sumW + STAT_BAR_W + STAT_GAP;
   const isNoteBeside = noteX + measure$4(parts, { size: 11.5 }) <= frame.width;
   const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
@@ -7499,7 +7502,7 @@ function diffstatSvg(frame, pending) {
   const more = moreOf(pending, statH + pending.files.length * rowH);
   const height = statH + pending.files.length * rowH + more.height;
   const listed = [...pending.files.map((file) => file.path), ...more.text === "" ? [] : [more.text]].join(", ");
-  return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${words$4().lines}, ${parts}: ${listed}` });
+  return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${parts}: ${listed}` });
 }
 
 const summaryText$1 = (pending) => words$4().summary(pending.restore, pending.remove);
@@ -7567,7 +7570,7 @@ function rowText$1(ui, view, spec) {
   const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf$2(meta);
-  const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$4().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
+  const facts = [ago$1(spec.opts.now - entry.at), factsOf(meta)].filter((part) => part !== "");
   return h(Box, {
     key: `cp-row-${entry.ref}`,
     flexDirection: "row",
@@ -7646,7 +7649,12 @@ function rowWords(entry, meta) {
   const isBare = label.trim() === "";
   if (isBare || title === words$4().beforeUndo)
     return { lead: title, kind: isBare ? null : label };
-  return { lead: label, kind: title };
+  return { lead: label, kind: title === words$4().saved ? null : title };
+}
+function factsOf(meta) {
+  const said = words$4();
+  const did = (meta.tools ?? []).map((glyph) => said.did[glyph] ?? "");
+  return [meta.files ? said.files(meta.files) : "", ...did].filter((part) => part !== "").join(" · ");
 }
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words$4().headerMeta(view.entries.length, ago$1(now - view.entries[0].at));
 const motion$3 = paneMotion();
@@ -7711,21 +7719,13 @@ function railMark(ui, spec, at) {
   })));
 }
 function factsLine(ui, entry, opts) {
-  const { Box, Text } = ui;
-  const meta = opts.meta[entry.ref] ?? {};
-  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
-  const files = filesText$1(meta);
-  if (chips === null && files === "")
-    return null;
-  return h(Box, {
+  const facts = factsOf(opts.meta[entry.ref] ?? {});
+  return facts === "" ? null : h(ui.Text, {
     key: "facts",
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, chips === null ? null : picture$1(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
     dimColor: true,
-    size: "footnote"
-  }, files));
+    size: "footnote",
+    wrap: "wrap"
+  }, facts);
 }
 function checkpointRow(ui, entry, opts) {
   const space = opts.spec.isLast ? 0 : 1;
@@ -7802,8 +7802,7 @@ function paneTree$2(ui, view, opts) {
   const said = words$4();
   const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
   const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
-  const newest = view.entries[0];
-  const meta = newest !== undefined && turns === count ? said.newest(ago$1(opts.now - newest.at)) : headerMeta(view, opts.now);
+  const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg$1(frame, { label: said.title, meta, ...lead });
   return h(Box, {
     flexDirection: "column",
@@ -7817,16 +7816,17 @@ const CP_THEME = { plugin: "checkpoint", key: "theme" };
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 async function checkpointsPage($, ui, site, act) {
   setLang$3(lang$1());
-  const view = (await $.state.get(CP_VIEW)).value ?? EMPTY_VIEW;
-  const meta = (await $.state.get(CP_META)).value ?? {};
-  const theme = (await $.state.get(CP_THEME)).value ?? AUTO$1;
+  const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()]);
+  const view = viewSet.value ?? EMPTY_VIEW;
+  const meta = metaSet.value ?? {};
+  const theme = themeSet.value ?? AUTO$1;
   const actions = {
     onUndo: (entry) => act("undo", entry.ref),
     onConfirm: () => act("confirm"),
     onCancel: () => act("cancel")
   };
   const look = { theme, columns: site.columns, isRich: site.surface !== "terminal" };
-  return paneTree$2(ui, view, { now: await $.clock.now(), meta, look, actions });
+  return paneTree$2(ui, view, { now, meta, look, actions });
 }
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -7893,6 +7893,17 @@ const TONE_ROLE = {
   red: "danger"
 };
 const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const ROLE_INK = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged",
+  note: "permission",
+  neutral: undefined
+};
 const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
 const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
 const DIM_MIX = 0.55;
@@ -8239,11 +8250,15 @@ function nowLine$1(hero, w) {
   const width = w - x - PAD$6;
   const rows = titleRows(hero, width);
   const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE$2}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(row)}</text>`).join("");
+  if (hero.sub.length === 0)
+    return { svg: head, lines: rows.length };
   const lastY = TITLE_Y + (rows.length - 1) * LINE$2;
   const used = measure$3(rows.at(-1) ?? "", TITLE$2, true) + 8;
-  const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return { svg: head + sub, lines: rows.length };
+  const subW = hero.sub.reduce((sum, p) => sum + measure$3(p.text, SUB, p.isBold), 0);
+  if (subW <= width - used && width - used >= MIN_SUB)
+    return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length };
+  const sub = `<text x="${x}" y="${lastY + LINE$2}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`;
+  return { svg: head + sub, lines: rows.length + 1 };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
@@ -9185,7 +9200,7 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
-function syncNote(ui, t, color) {
+function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
     return null;
@@ -9193,7 +9208,6 @@ function syncNote(ui, t, color) {
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
   return h(ui.Text, {
     key: "ft-sync",
-    color,
     wrap: "wrap"
   }, parts.filter(Boolean).join(" · "));
 }
@@ -9215,6 +9229,7 @@ function legendOf(s, git) {
     ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
   ];
 }
+const isSaidAbove = (s) => !s.turn.isRunning && s.latest?.kind === "git commit" && s.latest.state === "done" && s.turn.sha !== "" && s.latest.detail === s.turn.sha;
 const motion$2 = paneMotion();
 function cardsOf(s, w) {
   const { t, look } = s;
@@ -9245,7 +9260,7 @@ function drawDesktop(ui, frame, act) {
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
   if (t.showSize)
     act.sizes(unsized(t, win.rows));
-  const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => pal.roles[roleOfTone(tone)].fg }) : null;
+  const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => ROLE_INK[roleOfTone(tone)] }) : null;
   const svg = (key, card) => h(Svg, {
     key,
     ...motion$2.pic(key, card.drawn, { shows: card.shows })
@@ -9257,7 +9272,7 @@ function drawDesktop(ui, frame, act) {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -9475,22 +9490,33 @@ const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaud
 const shown = { at: -1, isLoaded: false };
 async function filesPage($, ui, site, act) {
   setLang$2(lang$1());
-  const t = { ...emptyTree(""), ...(await $.state.get(TREE)).value };
+  const [tree, theme, activity, turn, reads, look, feel, staged, now] = await Promise.all([
+    $.state.get(TREE),
+    $.state.get(THEME$1),
+    $.state.get(ACTIVITY),
+    $.state.get(TURN$1),
+    $.state.get(READS),
+    $.state.get(LOOK),
+    $.state.get(FEEL),
+    $.state.get(STAGE$2),
+    $.clock.now()
+  ]);
+  const t = { ...emptyTree(""), ...tree.value };
   const parts = {
-    theme: (await $.state.get(THEME$1)).value,
-    activities: (await $.state.get(ACTIVITY)).value ?? [],
-    turn: { ...NO_TURN$1, ...(await $.state.get(TURN$1)).value },
-    readTotal: (await $.state.get(READS)).value,
-    look: (await $.state.get(LOOK)).value,
-    feel: { ...FEEL_DEFAULT, ...(await $.state.get(FEEL)).value }
+    theme: theme.value,
+    activities: activity.value ?? [],
+    turn: { ...NO_TURN$1, ...turn.value },
+    readTotal: reads.value,
+    look: look.value,
+    feel: { ...FEEL_DEFAULT, ...feel.value }
   };
-  const staged = (await $.state.get(STAGE$2)).value;
-  const at = typeof staged?.at === "number" ? staged.at : -1;
+  const stagedAt = staged.value?.at;
+  const at = typeof stagedAt === "number" ? stagedAt : -1;
   const isLoaded = t.nodes.length > 0;
   if (at !== shown.at || isLoaded !== shown.isLoaded)
     motion$2.reset();
   Object.assign(shown, { at, isLoaded });
-  const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
+  const s = sceneFrom({ ...parts, t, now });
   const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
@@ -10577,7 +10603,11 @@ function metaOf$2(view) {
   const right = view.note !== "" ? view.note : eta === null ? "" : words$2().left(formatDuration(eta));
   const { steps } = view.plan;
   const done = steps.filter((step) => step.status === "completed").length;
-  const count = done > 0 && done < steps.length ? words$2().drawnCount(done, steps.length) : "";
+  const isSeveral = steps.filter((step) => step.status === "in_progress").length > 1;
+  const current = currentIndex(steps, view.tracks);
+  const named = current >= 0 ? current : steps.findIndex((step) => step.status !== "completed");
+  const isSaid = !isSeveral && named === done;
+  const count = done > 0 && done < steps.length && !isSaid ? words$2().drawnCount(done, steps.length) : "";
   return [words$2().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
 function tickedRuns(steps, tracks) {
@@ -11032,12 +11062,16 @@ const PLAN_TRACKS = { plugin: "plan-steps", key: "tracks" };
 const PLAN_HUB = { plugin: "plan-steps", key: "hub" };
 const SAVVY_AGENTS$1 = { plugin: "savvy-progress", key: "agents" };
 async function planPage($, ui, site) {
-  const tasks = (await $.state.get(PLAN_TASKS)).value ?? [];
-  const doc = (await $.state.get(PLAN_DOC)).value ?? null;
-  const tracks = (await $.state.get(PLAN_TRACKS)).value ?? {};
-  const agents = (await $.state.get(SAVVY_AGENTS$1)).value;
-  const now = await $.clock.now();
-  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: "auto", touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside: outsideOfAgents(agents), crew: crewOfAgents(agents) };
+  const [tasks, doc, tracks, agents, card, now] = await Promise.all([
+    $.state.get(PLAN_TASKS),
+    $.state.get(PLAN_DOC),
+    $.state.get(PLAN_TRACKS),
+    $.state.get(SAVVY_AGENTS$1),
+    $.state.get(PLAN_HUB),
+    $.clock.now()
+  ]);
+  const plan = resolvePlan(tasks.value ?? [], doc.value ?? null);
+  const view = { plan, tracks: tracks.value ?? {}, now, theme: "auto", touchedAt: touchedOf(card.value, now), outside: outsideOfAgents(agents.value), crew: crewOfAgents(agents.value) };
   return planPane(ui, view, site);
 }
 
@@ -11054,7 +11088,7 @@ const EMPTY = { tests: null, lint: null, root: null, finishedAt: null, durationM
 
 const plural$1 = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const TR$2 = {
-  ago: { s: (n) => `${n} sn önce`, m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
+  ago: { now: "az önce", m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
   took: (seconds) => `${seconds} sn sürdü`,
   seconds: (ms, second) => `${(ms / second).toFixed(1).replace(".", ",")} sn`,
   testsCount: (passed, total) => `testler ${passed}/${total}`,
@@ -11191,7 +11225,7 @@ Nedenini bul (örneğin gh pr checks ${n} ve gh run view --log-failed ile) ve d�
   }
 };
 const EN$2 = {
-  ago: { s: (n) => `${n}s ago`, m: (n) => `${n}m ago`, h: (n) => `${n}h ago` },
+  ago: { now: "just now", m: (n) => `${n}m ago`, h: (n) => `${n}h ago` },
   took: (seconds) => `took ${seconds}s`,
   seconds: (ms, second) => `${(ms / second).toFixed(1)} s`,
   testsCount: (passed, total) => `tests ${passed}/${total}`,
@@ -11336,7 +11370,7 @@ const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
 function ago(ms) {
   const { ago: says } = words$1();
   if (ms < MINUTE)
-    return says.s(Math.max(0, Math.round(ms / SECOND$1)));
+    return says.now;
   if (ms < HOUR)
     return says.m(Math.round(ms / MINUTE));
   return says.h(Math.round(ms / HOUR));
@@ -12004,18 +12038,24 @@ function unplacedOf(spec) {
   return { title: `${says.checkNames[spec.name]} ${why[outcome.status] ?? says.whyUnread}`, lines: outcome.tail };
 }
 function chipRow(ui, view) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   return h(Box, {
     flexDirection: "row",
     columnGap: 1,
     flexWrap: "wrap"
-  }, chipsOf(view.badge, view.filter).map((chip) => h(Button, {
+  }, chipsOf(view.badge, view.filter).map((chip) => h(Box, {
+    key: `tb-chip-${chip.filter}`,
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
     key: `tb-filter-${chip.filter}`,
-    label: `${chip.label} ${chip.count}`,
+    label: chip.label,
     plain: true,
     dimColor: chip.filter !== view.filter,
     onPress: () => view.onFilter(chip.filter)
-  })));
+  }), h(Text, {
+    dimColor: true
+  }, String(chip.count)))));
 }
 function rerunRow(ui, view) {
   const { Box, Button } = ui;
@@ -12255,19 +12295,20 @@ const CI = { plugin: "test-badge", key: "ci" };
 const COMMANDS = { plugin: "test-badge", key: "commands" };
 async function testsPage($, ui, site, act) {
   setLang$1(lang$1());
-  const badge = (await $.state.get(BADGE)).value ?? EMPTY;
+  const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()]);
+  const badge = badgeSet.value ?? EMPTY;
   const view = {
     badge,
-    now: await $.clock.now(),
+    now,
     columns: site.columns,
-    filter: (await $.state.get(FILTER)).value ?? "all",
-    theme: (await $.state.get(THEME)).value ?? AUTO,
+    filter: filter.value ?? "all",
+    theme: theme.value ?? AUTO,
     isRich: site.surface !== "terminal",
     onOpen: (failure) => act("open", JSON.stringify([failuresOf(badge).indexOf(failure), site.surface])),
     onRerun: () => act("rerun"),
-    onFilter: (filter) => act("filter", filter),
-    ci: (await $.state.get(CI)).value ?? null,
-    commands: (await $.state.get(COMMANDS)).value ?? null
+    onFilter: (next) => act("filter", next),
+    ci: ci.value ?? null,
+    commands: commands.value ?? null
   };
   return paneTree$1(ui, view);
 }
@@ -13579,11 +13620,10 @@ const ACT = { plugin: "modz", key: "act" };
 const HOME_ROWS = 2;
 const DEFAULT_ROWS = 24;
 async function pageTree($, e, o) {
-  await $.state.get(BEAT);
   const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS;
   const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface };
   const act = (action, arg) => void $.state.set(ACT, { page: o.page, action, ...arg === undefined ? {} : { arg }, at: Date.now() }).catch((cause) => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: "debug" }));
-  const page = await pageOf($, { page: o.page, ui: o.ui, site, act });
+  const [, page] = await Promise.all([$.state.get(BEAT), pageOf($, { page: o.page, ui: o.ui, site, act })]);
   const { Box } = o.ui;
   return h(Box, {
     flexDirection: "column",

@@ -49,14 +49,13 @@ const DEFAULT_ROWS = 24
 
 /** The page the stage names, under the way back to the hub. */
 export async function pageTree($: EngineInterface, e: { props: any; viewport?: { rows?: number } }, o: { page: string; ui: Ui; columns: number; surface: string; onHome: () => void }): Promise<RenderElement> {
-  // Read so the hub's beat (cards.ts) moves the page's running times too.
-  await $.state.get(BEAT)
   const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS
   const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface }
   const act: PageAct = (action, arg) =>
     void $.state.set(ACT, { page: o.page, action, ...(arg === undefined ? {} : { arg }), at: Date.now() })
       .catch(cause => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: 'debug' }))
-  const page = await pageOf($, { page: o.page, ui: o.ui, site, act })
+  // The beat is read so the hub's beat (cards.ts) moves the page's running times too; beside the page's own reads.
+  const [, page] = await Promise.all([$.state.get(BEAT), pageOf($, { page: o.page, ui: o.ui, site, act })])
   const { Box } = o.ui
 
   return (

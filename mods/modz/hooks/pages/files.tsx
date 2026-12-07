@@ -43,21 +43,25 @@ type Parts = Parameters<typeof sceneFrom>[0]
 export async function filesPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // filetree's words read their own copy of the language, which only this hub's setting reaches here.
   setFilesLang(lang())
-  const t = { ...emptyTree(''), ...((await $.state.get(TREE)).value as Partial<Parts['t']> | undefined) }
+  // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
+  const [tree, theme, activity, turn, reads, look, feel, staged, now] = await Promise.all([
+    $.state.get(TREE), $.state.get(THEME), $.state.get(ACTIVITY), $.state.get(TURN), $.state.get(READS), $.state.get(LOOK), $.state.get(FEEL), $.state.get(STAGE), $.clock.now(),
+  ])
+  const t = { ...emptyTree(''), ...(tree.value as Partial<Parts['t']> | undefined) }
   const parts = {
-    theme: (await $.state.get(THEME)).value as Parts['theme'],
-    activities: ((await $.state.get(ACTIVITY)).value ?? []) as Parts['activities'],
-    turn: { ...NO_TURN, ...((await $.state.get(TURN)).value as Partial<Parts['turn']> | undefined) },
-    readTotal: (await $.state.get(READS)).value as Parts['readTotal'],
-    look: (await $.state.get(LOOK)).value as Parts['look'],
-    feel: { ...FEEL_DEFAULT, ...((await $.state.get(FEEL)).value as Partial<Parts['feel']> | undefined) },
+    theme: theme.value as Parts['theme'],
+    activities: (activity.value ?? []) as Parts['activities'],
+    turn: { ...NO_TURN, ...(turn.value as Partial<Parts['turn']> | undefined) },
+    readTotal: reads.value as Parts['readTotal'],
+    look: look.value as Parts['look'],
+    feel: { ...FEEL_DEFAULT, ...(feel.value as Partial<Parts['feel']> | undefined) },
   }
-  const staged = (await $.state.get(STAGE)).value as { at?: unknown } | undefined
-  const at = typeof staged?.at === 'number' ? staged.at : -1
+  const stagedAt = (staged.value as { at?: unknown } | undefined)?.at
+  const at = typeof stagedAt === 'number' ? stagedAt : -1
   const isLoaded = t.nodes.length > 0
   if (at !== shown.at || isLoaded !== shown.isLoaded) motion.reset()
   Object.assign(shown, { at, isLoaded })
-  const s = sceneFrom({ ...parts, t, now: await $.clock.now() })
+  const s = sceneFrom({ ...parts, t, now })
   const tool = Object.fromEntries(Object.keys(toolLabels()).map(key => [key, () => act(key)])) as Record<ToolKey, () => void>
   // Sizes are asked for by filetree after each press (filetree/hooks/hubact.ts): a drawing writes nothing.
   const acts: FilesActs = { tool, find: v => act('find', v), jump: v => act('jump', v), sizes: () => undefined }

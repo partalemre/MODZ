@@ -23,8 +23,8 @@ async function rowsOf($: any): Promise<Record<string, string>> {
   return Object.fromEntries(svgs.map((svg: any) => [String(svg.props.alt).split(':')[0], svg.props.source]))
 }
 const openPane = ($: any) => $.command.run({ command: 'test-badge', args: 'details' })
-// Past the 15 s refresh, so the header's age reads on.
-const PAST_TICK_MS = 31_000
+// Past a minute (an age under one reads "just now"), so the header's age reads on.
+const PAST_TICK_MS = 61_000
 // Past a CI poll, so the watch reads the checks again.
 const PAST_POLL_MS = 60_000
 

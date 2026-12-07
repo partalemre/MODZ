@@ -178,13 +178,14 @@ export const register: Register = on => {
       onConfirm: () => confirm($),
       onCancel: () => setView($, { pending: null, status: null }),
     }
-    const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== 'terminal' }
-
-    const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
+    // Side by side: in a busy hooks worker every await waits its turn, and this is the pane's first draw.
+    const [theme, isOn, view, now, meta] = await Promise.all([read($, themeAtom), $.state.get({ plugin: 'modz', key: 'isOn' }), read($, viewAtom), $.clock.now(), read($, metaAtom)])
+    const look = { theme, columns: e.props.bodyColumns, isRich: e.surface !== 'terminal' }
+    const isHubOn = isOn.value === true
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => $.ui.log('checkpoint: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
-    const tree = paneTree(ui, await read($, viewAtom), { now: await $.clock.now(), meta: await read($, metaAtom), look, actions })
+    const tree = paneTree(ui, view, { now, meta, look, actions })
 
     return pinned(e, withHome(ui, tree, isHubOn ? goHome : null))
   })

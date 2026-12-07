@@ -34,12 +34,12 @@ const MANY_DIFF = MANY.flatMap(path => ['M', path]).join('\0') + '\0'
 const WIDTHS = { narrow: 50, wide: 75 }
 const ok = (stdout = '') => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 
-type Spec = { theme: string; isUndone: boolean; columns: number; isEmpty?: boolean; isMany?: boolean; surface?: string }
+type Spec = { theme: string; isUndone: boolean; columns: number; isEmpty?: boolean; isMany?: boolean; surface?: string; lang?: string }
 
 async function open($: any, on: any, spec: Spec) {
   const clock = mock.clock(on)
   await clock.advance(NOW * 1000)
-  mock.env(on, { MODZ_THEME: spec.theme, HOME: '/Users/x' })
+  mock.env(on, { MODZ_THEME: spec.theme, HOME: '/Users/x', ...(spec.lang === undefined ? {} : { MODZ_LANG: spec.lang }) })
   for (const name of ['ui.log', 'ui.toast', 'store.set', 'command.register']) on(name, () => ({ value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('session.cwd', () => ({ value: '/w' }))
@@ -98,6 +98,17 @@ for (const [size, columns] of Object.entries(WIDTHS)) {
       await dump(`${size}-empty-${theme}`, await open($, on, { theme, isUndone: false, columns, isEmpty: true }))
     })
   }
+}
+
+// The hub's narrowest page (34 columns), in Turkish: the words the owner reads, at their longest.
+const NARROW = 34
+for (const theme of ['dark', 'light']) {
+  test(`preview tr ${theme}: timeline after an undo, its confirm card, and the empty pane, at ${NARROW} columns`, async ($: any, on: any) => {
+    const pane = await open($, on, { theme, isUndone: true, columns: NARROW, lang: 'tr', isMany: true })
+    await dump(`tr34-timeline-${theme}`, pane)
+    await pane.press({ key: `cp-undo-${refOf(13)}` })
+    await dump(`tr34-confirm-${theme}`, pane)
+  })
 }
 
 test('preview terminal: timeline, confirm card and after an undo', async ($: any, on: any) => {

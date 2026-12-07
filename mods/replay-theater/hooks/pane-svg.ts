@@ -3,7 +3,7 @@ import { plainCall } from './kit/plain'
 import { doneOf } from './kit/plain-done'
 import { lang } from './lang'
 import type { ReplayExplain, ReplayStep } from '../types'
-import { escape, fit, measure, wrap } from './ui/svg'
+import { escape, fit, measure } from './ui/svg'
 import { DOT_CSS, stepDot, stepRail } from './ui/steps'
 import { svgDoc } from './ui/theme'
 import type { Theme } from './ui/theme'
@@ -15,17 +15,14 @@ export type PaneModel = { steps: ReplayStep[]; index: number; explain: ReplayExp
 
 const ROW = 32
 const ROWS_MAX = 8
-const HEAD_TOP = 78
-const ASK_LINE = 24
+// The list's first row sits this far down, so the live step's tint is not cut at the frame's top.
+const LIST_TOP = 2
 const DOT_X = 16
 const NAME_X = 38
 const COUNT_SIZE = 11.5
-const NOTE_SIZE = 13
-const NOTE_LINE = 18
-const NOTE_LINES_MAX = 3
-const META_LINE = 17
-const PILL_H = 24
-const CSS = `${DOT_CSS}.row-on{fill:var(--track)}.shimmer{animation:sh 1.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}`
+const CSS = `${DOT_CSS}.row-on{fill:var(--track)}`
+const SHIMMER_CSS = '.shimmer{animation:sh 1.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}'
+const SHIMMER = { h: 10, share: 0.55 } as const
 
 export const baseName = (file: string): string => file.split('/').pop() ?? file
 export const folderOf = (file: string): string => (file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '')
@@ -78,40 +75,18 @@ function row(model: PaneModel, k: number, cy: number): string {
   return `${stepDot({ cx: DOT_X, cy, n: k + 1, state })}${label}${right.svg}`
 }
 
-function headOf(model: PaneModel): { svg: string[]; listTop: number } {
-  const sum = totals(model.steps)
-  const age = model.age ?? ''
-  const ask = model.ask ?? ''
-  const askLine = ask === '' ? '' : `<text x="0" y="62" class="mid" font-size="12.5" font-style="italic">${escape(fit(`“${ask}”`, model.width, 12.5))}</text>`
-  const listTop = HEAD_TOP - (ask === '' ? ASK_LINE : 0)
-  const w = words()
-  // The counts are the replay's facts, not a result to celebrate: plain meta, the rows carry the +/− colours.
-  const facts = [`${w.linesAdded(sum.add)}, ${w.removedCount(sum.del)}`, age].filter(Boolean).join(' · ')
-
-  return {
-    svg: [
-      `<text x="0" y="20" class="headline hi">${escape(fit(w.editsInFiles(model.steps.length, sum.files), model.width, 17))}</text>`,
-      `<text x="0" y="40" class="label lo">${escape(fit(facts, model.width, 12))}</text>`,
-      askLine,
-    ],
-    listTop,
-  }
-}
-
-// "4 edits in 4 files", the totals and age, the prompt that started the turn, then every edit as a numbered
-// circle on a rail.
+// Every edit of the turn as a numbered circle on a rail: the words about the turn are native text above it (pane.tsx).
 export function overviewSvg(model: PaneModel): { source: string; height: number } {
-  const head = headOf(model)
   const shown = windowOf(model.steps.length, model.index)
-  const centers = Array.from({ length: shown.end - shown.start }, (_, n) => head.listTop + n * ROW + ROW / 2)
+  const centers = Array.from({ length: shown.end - shown.start }, (_, n) => LIST_TOP + n * ROW + ROW / 2)
   const rails = centers.slice(1).map((cy, n) => stepRail(DOT_X, centers[n] as number, cy))
   const rows = centers.map((cy, n) => row(model, shown.start + n, cy))
   const at = model.index - shown.start
   const tint = at >= 0 && at < centers.length ? `<rect x="0" y="${(centers[at] as number) - 15}" width="${model.width}" height="30" rx="8" class="row-on"/>` : ''
-  const more = moreLines(model.steps.length, shown, head.listTop + centers.length * ROW)
-  const height = head.listTop + centers.length * ROW + more.height + 4
+  const more = moreLines(model.steps.length, shown, LIST_TOP + centers.length * ROW)
+  const height = LIST_TOP + centers.length * ROW + more.height + 4
 
-  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [...head.svg, tint, ...rails, ...rows, more.svg].join(''), CSS), height }
+  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [tint, ...rails, ...rows, more.svg].join(''), CSS), height }
 }
 
 function moreLines(total: number, shown: { start: number; end: number }, top: number): { svg: string; height: number } {
@@ -122,53 +97,12 @@ function moreLines(total: number, shown: { start: number; end: number }, top: nu
   return { svg: `<text x="${NAME_X}" y="${top + 14}" class="micro lo">${parts.join(' · ')}</text>`, height: 20 }
 }
 
-function noteBlock(model: PaneModel, step: ReplayStep, top: number): { svg: string; height: number } {
-  if (step.said === undefined && model.explain !== 'pending') return { svg: '', height: 0 }
-  if (step.said === undefined) {
-    const bar = `<rect x="12" y="${top + 4}" width="${Math.round(model.width * 0.55)}" height="10" rx="5" fill="var(--track)" class="shimmer"/>`
+// While Claude's words on the edit are still coming: the loading bar of DESIGN.md §4, still when motion is reduced.
+export function pendingSvg(width: number, theme: PaneModel['theme']): { source: string; height: number } {
+  const bar = `<rect x="0" y="0" width="${Math.round(width * SHIMMER.share)}" height="${SHIMMER.h}" rx="${SHIMMER.h / 2}" fill="var(--track)" class="shimmer"/>`
 
-    return { svg: `<rect x="0" y="${top}" width="2.5" height="18" rx="1.25" fill="var(--line2)"/>${bar}`, height: 18 + 12 }
-  }
-  const lines = wrap(step.said, { width: model.width - 14, size: NOTE_SIZE, maxLines: NOTE_LINES_MAX })
-  const text = lines.map((line, n) => `<text x="12" y="${top + 13 + n * NOTE_LINE}" class="mid" font-size="${NOTE_SIZE}">${escape(line)}</text>`)
-  const height = lines.length * NOTE_LINE
-
-  return { svg: `<rect x="0" y="${top}" width="2.5" height="${height}" rx="1.25" fill="var(--line2)"/>${text.join('')}`, height: height + 12 }
-}
-
-function planPill(model: PaneModel, step: ReplayStep, top: number): { svg: string; height: number } {
-  if (step.plan === undefined) return { svg: '', height: 0 }
-  const lead = words().planStep(step.plan.index, step.plan.total)
-  const leadWidth = measure(lead, 11.5) + 4
-  const title = fit(step.plan.title, model.width - leadWidth - 54, 11.5)
-  const width = Math.min(model.width, 30 + leadWidth + (title === '' ? 0 : measure(` · ${title}`, 11.5) + 6) + 12)
-  const flag = `<path d="M13 ${top + 7}v11M13 ${top + 7.5}h7l-1.6 2.6 1.6 2.6h-7" fill="none" stroke="var(--mid)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`
-  const label = `<text x="28" y="${top + 16}" font-size="11.5"><tspan class="hi" font-weight="600">${escape(lead)}</tspan>${title === '' ? '' : `<tspan class="mid"> · ${escape(title)}</tspan>`}</text>`
-
-  return { svg: `<rect x="0.5" y="${top + 0.5}" width="${width - 1}" height="${PILL_H - 1}" rx="${PILL_H / 2}" fill="var(--track)"/>${flag}${label}`, height: PILL_H + 12 }
+  return { source: svgDoc({ width, height: SHIMMER.h, theme }, bar, SHIMMER_CSS), height: SHIMMER.h }
 }
 
 // What the step did in plain words, said as done (it is a replay), with the tool's own name kept last for whoever wants it.
 export const doingOf = (step: ReplayStep): string => doneOf(plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang()), lang())
-
-// "Edit 2 / 4", the file, what was done, where it lives and the tool, what the change does and the plan step it served.
-export function detailSvg(model: PaneModel): { source: string; height: number } {
-  const step = model.steps[model.index] as ReplayStep
-  const { add, del } = countChanges(step.diff)
-  // The sentence already names the file and the headline shows it: only its folder is added.
-  const meta = [doingOf(step), folderOf(step.file) || words().projectRoot, step.note, step.tool].filter(Boolean).join(' · ')
-  // A deep path wraps under the name rather than losing its middle.
-  const metaLines = wrap(meta, { width: model.width, size: 12, maxLines: 2 })
-  const head = [
-    `<text x="0" y="22" class="group lo">${escape(words().editNumber(model.index + 1, model.steps.length))}</text>`,
-    `<text x="${model.width}" y="22" text-anchor="end" class="mono micro"><tspan class="f-ok">+${add}</tspan><tspan dx="6" class="f-danger">−${del}</tspan></text>`,
-    `<text x="0" y="46" class="headline hi">${escape(fit(baseName(step.file), model.width, 17))}</text>`,
-    ...metaLines.map((part, n) => `<text x="0" y="${66 + n * META_LINE}" class="label lo">${escape(part)}</text>`),
-  ]
-  const top = 80 + Math.max(0, metaLines.length - 1) * META_LINE
-  const note = noteBlock(model, step, top)
-  const pill = planPill(model, step, top + note.height)
-  const height = top + note.height + pill.height
-
-  return { source: svgDoc({ width: model.width, height, theme: model.theme }, [...head, note.svg, pill.svg].join(''), CSS), height }
-}

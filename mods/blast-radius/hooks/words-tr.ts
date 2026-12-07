@@ -101,7 +101,6 @@ const edit: EditWords = {
 
 export const TR: Words = {
   eyebrow: 'Komut bekletildi',
-  holder: 'Blast Radius bekletiyor',
   showLess: 'Daha az göster',
   showMore: 'Daha fazla göster',
   cancel: { label: 'Vazgeç', hotkey: 'v' },

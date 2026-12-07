@@ -19,7 +19,7 @@ import { hookEdits } from './edits-hook'
 import { withHome } from './home'
 import { HUB_PANE, hubOf, isOpenFor } from './hub'
 import { setLang } from './lang'
-import { motion } from './pane'
+import { motion } from './pane-motion'
 import { LIST_PAGE, PANE_ROWS_MAX } from './pane-io'
 import type { PaneIo } from './pane-io'
 import { pinned } from './pin'
@@ -110,10 +110,11 @@ function paneIo($: EngineInterface): PaneIo {
 
 // What the pane draws, from every value it shows, with its presses.
 async function drawn($: EngineInterface, ui: Record<string, any>, site: Site) {
-  const snap: Snapshot = {
-    browse: await read($, browseAtom), view: await read($, viewAtom), replay: await read($, replayAtom), past: await read($, pastAtom),
-    index: await read($, indexAtom), sessions: await read($, sessionsAtom), turns: await read($, turnsAtom), now: await $.clock.now(),
-  }
+  // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
+  const [browse, view, replay, past, index, sessions, turns, now] = await Promise.all([
+    read($, browseAtom), read($, viewAtom), read($, replayAtom), read($, pastAtom), read($, indexAtom), read($, sessionsAtom), read($, turnsAtom), $.clock.now(),
+  ])
+  const snap: Snapshot = { browse, view, replay, past, index, sessions, turns, now }
 
   return bodyView(ui, snap, { site, on: handlersOf(paneIo($), snap.browse) })
 }
@@ -255,12 +256,12 @@ function hookBand(on: On): void {
 function hookPane(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE_ID }, async ($, e) => {
     const site = { surface: e.surface, columns: e.props.bodyColumns, inBand: false, maxRows: e.props.scroll?.bodyRows ?? PANE_ROWS_MAX }
-    const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => $.ui.log('replay-theater: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
+    const [hub, body] = await Promise.all([$.state.get({ plugin: 'modz', key: 'isOn' }), drawn($, ui, site)])
 
-    return pinned(e, withHome(ui, await drawn($, ui, site), isHubOn ? goHome : null))
+    return pinned(e, withHome(ui, body, hub.value === true ? goHome : null))
   })
 
   // The person closed the pane (Escape, the close mark): keep the view in step.

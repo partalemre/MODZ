@@ -8210,15 +8210,24 @@ function nameLine(ui, a, ctx, stuck) {
     columnGap: 1,
     flexShrink: 1,
     minWidth: 0
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    minWidth: 0
   }, h(Text, {
     bold: true,
     hover: { underline: true }
   }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
-  }, `· ${jobWord(a)} ·`), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+  }, `· ${jobWord(a)}`)), h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     ...statusProps(a, stuck)
-  }, statusWord(a, stuck))), h(Box, {
+  }, statusWord(a, stuck)))), h(Box, {
     flexShrink: 0
   }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
 }
@@ -8449,17 +8458,19 @@ async function stopAgent($, id) {
   }
 }
 async function paneData($) {
-  return paneDataOf({
-    list: await read($, agents$2),
-    flow: await read($, flow$2),
-    now: Math.max(await read($, minute$2), await $.clock.now()),
-    panel: await read($, panel),
-    limit: await read($, limit$1),
-    types: await read($, types$1),
-    crab: await read($, crab$1),
-    chats: await read($, chats$2),
-    gone: await read($, crewGone)
-  });
+  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone] = await Promise.all([
+    read($, agents$2),
+    read($, flow$2),
+    read($, minute$2),
+    $.clock.now(),
+    read($, panel),
+    read($, limit$1),
+    read($, types$1),
+    read($, crab$1),
+    read($, chats$2),
+    read($, crewGone)
+  ]);
+  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone });
 }
 const draftOf = (draft) => draft ?? blankDraft();
 const patchDraft = ($, patch) => update($, panel, (prev) => ({ ...prev, draft: { ...draftOf(prev.draft), ...patch } }));
@@ -8517,8 +8528,8 @@ async function goHome($) {
 }
 async function drawnPane($, ui, room) {
   const { Box } = ui;
-  const home = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true && HomeButton(ui, () => void goHome($));
-  const d = await paneData($);
+  const [hub, d] = await Promise.all([$.state.get({ plugin: "modz", key: "isOn" }), paneData($)]);
+  const home = hub.value === true && HomeButton(ui, () => void goHome($));
   const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) });
   return h(Box, {
     flexDirection: "column",

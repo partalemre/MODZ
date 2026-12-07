@@ -192,11 +192,13 @@ function opening(on: On): void {
 
 // Everything the pane draws; a throw anywhere in it costs the plain list, never the tab.
 async function drawnPane($: EngineInterface, ui: Ui, o: { room: Room; touchedAt: number }) {
-  await read($, tickAtom)
-  const plan = resolvePlan(await read($, tasksAtom), await read($, docAtom))
-  const agents = (await $.state.get({ plugin: 'savvy-progress', key: 'agents' })).value
-  const view = { plan, tracks: await read($, tracksAtom), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents), crew: crewOfAgents(agents) }
-  const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
+  // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw. The tick is
+  // read so its 30-second beat moves the times.
+  const [, tasks, doc, agents, tracks, now, hub] = await Promise.all([
+    read($, tickAtom), read($, tasksAtom), read($, docAtom), $.state.get({ plugin: 'savvy-progress', key: 'agents' }), read($, tracksAtom), $.clock.now(), $.state.get({ plugin: 'modz', key: 'isOn' }),
+  ])
+  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents.value), crew: crewOfAgents(agents.value) }
+  const isHubOn = hub.value === true
   if (!isHubOn) return planPane(ui, view, o.room)
   const { Box } = ui
 

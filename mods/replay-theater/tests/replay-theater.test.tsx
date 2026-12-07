@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { SURFACES, bandOf, newWorld, paneOf, plannedTurn, setup, svgText, texts } from './fixtures'
+import { SURFACES, bandOf, newWorld, paneOf, plannedTurn, setup, shownText, texts } from './fixtures'
 import type { Surface, World } from './fixtures'
 
 const OPEN_WAIT_MS = 200
@@ -15,7 +15,7 @@ async function openFromBand($: any, clock: any, surface: Surface) {
 }
 
 async function shown(pane: any, surface: Surface): Promise<string> {
-  return surface === 'desktop' ? svgText(pane) : (await texts(pane)).join('\n')
+  return surface === 'desktop' ? shownText(pane) : (await texts(pane)).join('\n')
 }
 
 for (const surface of SURFACES) {
@@ -112,7 +112,7 @@ test('a refused edit is not recorded; /replay opens the pane on its empty state,
   expect(world.opened).toEqual(['replay-theater'])
   for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
-    const shown = [...(await texts(pane)), await svgText(pane)].join('\n')
+    const shown = [...(await texts(pane)), await shownText(pane)].join('\n')
     expect(shown).toContain('Henüz düzenleme yok')
   }
 })
@@ -148,5 +148,5 @@ test('the light theme draws light: every drawing follows it', async ($: any, on:
   await oneEdit($, world, {})
   await openFromBand($, clock, 'desktop')
 
-  expect(await svgText(await $.ui.mount(paneOf('desktop')))).toContain('class="t-light"')
+  expect(await shownText(await $.ui.mount(paneOf('desktop')))).toContain('class="t-light"')
 })

@@ -21,12 +21,12 @@ type Ui = Record<string, any>
 
 export async function planPage($: EngineInterface, ui: Ui, site: PageSite): Promise<RenderElement> {
   // plan-steps' own shapes, taken from its functions: its types file would bring its view of every mod's state.
-  const tasks = ((await $.state.get(PLAN_TASKS)).value ?? []) as Parameters<typeof resolvePlan>[0]
-  const doc = ((await $.state.get(PLAN_DOC)).value ?? null) as Parameters<typeof resolvePlan>[1]
-  const tracks = ((await $.state.get(PLAN_TRACKS)).value ?? {}) as Parameters<typeof planPane>[1]['tracks']
-  const agents = (await $.state.get(SAVVY_AGENTS)).value
-  const now = await $.clock.now()
-  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: 'auto' as const, touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside: outsideOfAgents(agents), crew: crewOfAgents(agents) }
+  // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
+  const [tasks, doc, tracks, agents, card, now] = await Promise.all([
+    $.state.get(PLAN_TASKS), $.state.get(PLAN_DOC), $.state.get(PLAN_TRACKS), $.state.get(SAVVY_AGENTS), $.state.get(PLAN_HUB), $.clock.now(),
+  ])
+  const plan = resolvePlan((tasks.value ?? []) as Parameters<typeof resolvePlan>[0], (doc.value ?? null) as Parameters<typeof resolvePlan>[1])
+  const view = { plan, tracks: (tracks.value ?? {}) as Parameters<typeof planPane>[1]['tracks'], now, theme: 'auto' as const, touchedAt: touchedOf(card.value, now), outside: outsideOfAgents(agents.value), crew: crewOfAgents(agents.value) }
 
   return planPane(ui, view, site)
 }

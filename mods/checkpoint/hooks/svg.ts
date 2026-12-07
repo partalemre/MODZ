@@ -140,12 +140,6 @@ export function fileBadge(spec: { x: number; y: number; path: string }): string 
     + text({ size: 9.5, weight: 600, isMono: true, x: spec.x + 13, y: spec.y + 11.5, text: label, ink: 'lo', anchor: 'middle' })
 }
 
-// 16×16 monogram chip for a tool kind (`E` edit, `$` bash), neutral like the file badge.
-export function monogram(spec: { x: number; y: number; glyph: string }): string {
-  return rect({ x: spec.x, y: spec.y, w: 16, h: 16, rx: 4, fill: 'track' })
-    + text({ size: 10, weight: 600, isMono: true, x: spec.x + 8, y: spec.y + 11.5, text: spec.glyph, ink: 'lo', anchor: 'middle' })
-}
-
 // A segmented bar: each part's share of `total`, 2px apart, on the track.
 export function bar(spec: { x: number; y: number; width: number; height: number; total: number; parts: { value: number; ink: Ink }[] }): string {
   const radius = spec.height / 2

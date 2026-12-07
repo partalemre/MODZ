@@ -21,6 +21,7 @@ import { skyOf } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
 import { isWorking } from './crew-state'
+import { homeKind } from './home-dress'
 
 // The session strip above the prompt (desktop): a living scene, the plan's step in words, and a row of facts. The
 // scene shows the plan as a path and the crab at work; the words say where the plan is and the session's numbers,
@@ -224,10 +225,12 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
   const sky = { ...skyOf(facts.now, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
+  const home = homeKind(facts.all)
 
   return {
     width,
     crew: facts.crew.filter(a => a.isMain === true),
+    ...(home === undefined ? {} : { home }),
     mood: facts.mood,
     steps: facts.steps,
     sky,

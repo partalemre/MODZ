@@ -842,8 +842,8 @@ const crabBody = (f, arm, look) => {
   f([21, 22, 2, 4], c, "lb");
 };
 
-const FAMILIES$1 = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const familyOf = (model) => FAMILIES$1.find((family) => (model ?? "").toLowerCase().includes(family));
+const FAMILIES$2 = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const familyOf = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCase().includes(family));
 const BASE$1 = { fable: 0.9, mythos: 0.9, opus: 0.78, sonnet: 0.71, haiku: 0.64 };
 const BY_EFFORT = { low: -0.05, medium: -0.025, high: 0, xhigh: 0.03, max: 0.06 };
 const PLAIN = 0.8;
@@ -942,7 +942,7 @@ function creature(f, arm, look) {
 }
 
 const SHELLS$1 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
-const EYES = ["dot", "tall", "wide", "wink"];
+const EYES$1 = ["dot", "tall", "wide", "wink"];
 const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS$1[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
@@ -954,7 +954,7 @@ const nameAt = (slot) => {
 };
 const lookAt = (slot) => ({
   shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY,
-  eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
+  eyes: EYES$1[Math.floor(slot / SHELLS$1.length) % EYES$1.length] ?? "dot",
   name: nameAt(slot)
 });
 const lookOf$2 = (a) => {
@@ -1402,7 +1402,7 @@ const BREW = {
     cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
   }
 };
-const FAMILIES = {
+const FAMILIES$1 = {
   git: GIT,
   gh: GH,
   npm: PACKAGE,
@@ -2048,7 +2048,7 @@ function callSay(call, lang) {
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
-  const family = own(FAMILIES, name);
+  const family = own(FAMILIES$1, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS, name);
@@ -2385,7 +2385,7 @@ function plainCall(tool, input, lang) {
   ...Object.values(OTHER),
   VERSION,
   ...Object.values(COMMANDS),
-  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.values(FAMILIES$1).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL$1).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
 ];
 
@@ -3106,6 +3106,75 @@ function mainAwake(list, start) {
   return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true, trade: undefined } : a);
 }
 
+const TIER_COLOR = {
+  fable: "#7F77DD",
+  heavy: "#D85A30",
+  careful: "#BA7517",
+  medium: "#378ADD",
+  light: "#1D9E75",
+  other: "#888780"
+};
+const TIER_MODEL = {
+  fable: "Fable · high",
+  heavy: "Opus · xhigh",
+  careful: "Opus · high",
+  medium: "Opus · medium",
+  light: "Opus · low"
+};
+const EFFORT_TIER = {
+  max: "heavy",
+  xhigh: "heavy",
+  high: "careful",
+  medium: "medium",
+  low: "light"
+};
+const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
+const savvyTierOf = (type) => {
+  const bare = type.replace(/^[^:]*:/, "");
+  const tier = bare.replace(/^savvy-/, "").toLowerCase();
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+};
+const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
+const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf(tier) };
+};
+const effortWord = (effort = "") => t().efforts[effort] ?? effort;
+const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
+
+const EYES = ["dot", "tall", "wide", "wink"];
+const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const HEX = /^#[0-9a-f]{6}$/i;
+const COSTUME = /^[a-z-]{1,24}$/;
+const homeKind = (all) => familyOf(all.find((a) => a.isMain === true)?.model);
+const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
+function homeDress(all) {
+  const main = all.find((a) => a.isMain === true);
+  return main === undefined || !isWorking$1(main) ? restingDress(homeKind(all)) : { ...dressOf(main), look: lookOf$2(main) };
+}
+const sharedDressOf = ({ costume, accent, look }) => ({
+  costume,
+  ...accent === undefined ? {} : { accent },
+  shell: (look ?? lookAt(0)).shell,
+  eyes: (look ?? lookAt(0)).eyes,
+  ...look?.kind === undefined ? {} : { kind: look.kind }
+});
+function dressIn(value, name) {
+  if (typeof value !== "object" || value === null)
+    return;
+  const v = value;
+  const eyes = EYES.find((one) => one === v.eyes);
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX.test(v.shell) || eyes === undefined)
+    return;
+  const kind = FAMILIES.find((one) => one === v.kind);
+  const accent = typeof v.accent === "string" && HEX.test(v.accent) ? v.accent : undefined;
+  return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
+}
+
 const SECOND$3 = 1000;
 const MINUTE$3 = 60 * SECOND$3;
 const HEARTBEAT_MS = 30 * SECOND$3;
@@ -3154,7 +3223,8 @@ const beatOf = (self, at, shared = {}) => ({
   since: self.since,
   at,
   ...shared.agents && shared.agents.length > 0 ? { agents: shared.agents } : {},
-  ...shared.plan ? { plan: shared.plan } : {}
+  ...shared.plan ? { plan: shared.plan } : {},
+  ...shared.dress ? { dress: shared.dress } : {}
 });
 const bodyOf = (beat) => ({
   project: beat.project,
@@ -3208,7 +3278,9 @@ function scanOf(entries, own, now) {
     const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$3));
     const agents = agentsIn(value.agents, now);
     const plan = planIn(value.plan);
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {}, ...plan ? { plan } : {} });
+    const worn = dressIn(value.dress, "");
+    const dress = worn === undefined ? undefined : sharedDressOf(worn);
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {}, ...plan ? { plan } : {}, ...dress ? { dress } : {} });
   }
   chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
   return { chats, gone };
@@ -5634,46 +5706,6 @@ function pixelGlyph(name, o) {
   return pixelGrid(PIXEL_GLYPHS[name] ?? FALLBACK, o);
 }
 
-const TIER_COLOR = {
-  fable: "#7F77DD",
-  heavy: "#D85A30",
-  careful: "#BA7517",
-  medium: "#378ADD",
-  light: "#1D9E75",
-  other: "#888780"
-};
-const TIER_MODEL = {
-  fable: "Fable · high",
-  heavy: "Opus · xhigh",
-  careful: "Opus · high",
-  medium: "Opus · medium",
-  light: "Opus · low"
-};
-const EFFORT_TIER = {
-  max: "heavy",
-  xhigh: "heavy",
-  high: "careful",
-  medium: "medium",
-  low: "light"
-};
-const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
-const savvyTierOf = (type) => {
-  const bare = type.replace(/^[^:]*:/, "");
-  const tier = bare.replace(/^savvy-/, "").toLowerCase();
-  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
-};
-const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
-const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
-const dressOf = (a) => {
-  if (a.trade === undefined)
-    return { costume: "other" };
-  const tier = tierOf(a);
-  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf(tier) };
-};
-const effortWord = (effort = "") => t().efforts[effort] ?? effort;
-const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
-
 const CRAB$2 = { w: 36, h: 32 };
 const PULSE = 12;
 const PULSE_CORE = 3;
@@ -6238,7 +6270,7 @@ const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
 const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
 function leadDress(spec) {
   const main = spec.crew.find((a) => a.isMain === true);
-  return main === undefined ? { costume: "other", look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf$2(main) };
+  return main === undefined ? { ...restingDress(spec.home), mood: spec.mood } : { ...dressOf(main), look: lookOf$2(main) };
 }
 function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
@@ -6436,9 +6468,11 @@ async function sceneSpecOf(io, facts, width) {
     return;
   }) };
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
+  const home = homeKind(facts.all);
   return {
     width,
     crew: facts.crew.filter((a) => a.isMain === true),
+    ...home === undefined ? {} : { home },
     mood: facts.mood,
     steps: facts.steps,
     sky,
@@ -8557,7 +8591,8 @@ async function publish($, isBeat) {
   const id = await $.session.id();
   if (id === mine.endedId)
     return;
-  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(await read($, agents$1)), plan: sharedPlanOf(await planNow($)) });
+  const list = await read($, agents$1);
+  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(list), plan: sharedPlanOf(await planNow($)), dress: sharedDressOf(homeDress(list)) });
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)
@@ -9054,7 +9089,7 @@ const INSET = { from: 26, to: 44, flag: 16 };
 const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
 const CRAB_PT = GRID.w * DOT;
-const GAP = 0.86;
+const GAP = 1;
 const CARD_OVER = 4;
 const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
 const crabsOf = (props) => [props.lead, ...props.helpers];

@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HomeCrab, SelfChat } from '../types'
 import { hubCardOf, isShowing } from './hub'
+import { homeDress, sharedDressOf } from './home-dress'
 import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
 import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './mood'
 import type { TurnEnd } from './mood'
@@ -58,7 +59,8 @@ async function publish($: EngineInterface, isBeat: boolean): Promise<void> {
   if (!mine) return
   const id = await $.session.id()
   if (id === mine.endedId) return
-  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(await read($, agents)), plan: sharedPlanOf(await planNow($)) })
+  const list = await read($, agents)
+  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(list), plan: sharedPlanOf(await planNow($)), dress: sharedDressOf(homeDress(list)) })
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent)) return
   if (mine.id && mine.id !== id) await $.store.delete(keyOf(mine.id))
   await $.store.set(keyOf(id), beat)

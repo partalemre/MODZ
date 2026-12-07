@@ -21,7 +21,8 @@ const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 're
 
 test('a session writes its heartbeat under its own key at start: its project, idle, no title yet', async ($, on) => {
   const { world } = await setup($, on)
-  expect(world.store.get(OWN)).toEqual({ project: 'w', title: '', state: 'idle', since: 0, at: 0 })
+  // Its crab's dress goes with it, so the other chats draw it as its own scene does: at rest, the everyday outfit.
+  expect(world.store.get(OWN)).toEqual({ project: 'w', title: '', state: 'idle', since: 0, at: 0, dress: { costume: 'other', shell: '#D97757', eyes: 'dot' } })
 })
 
 test('the first prompt names the chat; a turn makes it working and its end idle again', async ($, on) => {

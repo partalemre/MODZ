@@ -39,7 +39,7 @@ const GRID = { w: 30, feet: 26 }
 const DOT = 1.4
 const CRAB_PT = GRID.w * DOT
 // Two crabs stand this much of their two half-widths apart.
-const GAP = 0.86
+const GAP = 1
 // A card is wide enough that a task's words seldom wrap, and no line of it takes more than two rows: with the name,
 // the job, the task, what it does, its time and its cost it still fits under the region's top.
 const CARD_COLS = 56

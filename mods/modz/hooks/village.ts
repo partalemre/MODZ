@@ -8,7 +8,7 @@ import { planIn, sharedPlanOf } from '../../savvy-progress/hooks/chats'
 import { crab } from '../../savvy-progress/hooks/crabs'
 import type { CrabOptions } from '../../savvy-progress/hooks/crabs'
 import { isWorking } from '../../savvy-progress/hooks/crew-state'
-import { lookAt, lookOf } from '../../savvy-progress/hooks/identity'
+import { dressIn, homeDress, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
 import { groundY, landOf } from '../../savvy-progress/hooks/strip-land'
@@ -75,11 +75,12 @@ function stateOf(self: Obj | null, main: Run | undefined): ChatState {
   return isAtWork ? 'working' : 'idle'
 }
 
-// This chat, dressed as its strip dresses it: its loop's job and look, or the resting crab's (strip-scene `leadDress`).
+// This chat, dressed as its own scene dresses it (savvy-progress' `homeDress`): its work's outfit while its loop
+// works, the everyday one at rest.
 function mainOf(kept: Kept, now: number): VillageChat {
   const self = objOf(kept.self)
   const main = listOf(kept.agents).find(run => run.isMain === true) as Run | undefined
-  const dress = main === undefined ? { costume: 'other', look: lookAt(0) } : { ...dressOf(main), look: lookOf(main) }
+  const dress = homeDress(listOf(kept.agents) as never)
 
   const since = self?.since
   const minutes = typeof since === 'number' ? minutesOf((now - since) / MINUTE_MS) : null
@@ -87,7 +88,8 @@ function mainOf(kept: Kept, now: number): VillageChat {
   return { id: main?.id ?? 'main', title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress }
 }
 
-// Another chat as its heartbeat says it, its plan included (a session older than that field says none).
+// Another chat as its heartbeat says it, its plan and its crab's dress included: the crab is drawn as that chat's own
+// scene draws it. A session older than those fields says none: its crab is the resting one.
 const otherOf = (chat: Obj): VillageChat => ({
   id: textOf(chat.id),
   title: textOf(chat.title) || hubWords().village.otherChat,
@@ -95,7 +97,7 @@ const otherOf = (chat: Obj): VillageChat => ({
   minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
-  dress: { costume: 'other', look: lookOf({ id: textOf(chat.id) }) },
+  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
 })
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */

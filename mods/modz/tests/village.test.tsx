@@ -224,3 +224,19 @@ test("a crab's card says how long its chat has been in that state", PLUGINS, asy
   expect(source).toContain('>Seni bekliyor · 7 dk</tspan>')
   expect(source).toContain('Dinleniyor · 1 sa 15 dk')
 })
+
+test("another chat's crab is drawn as that chat's own scene draws it: the dress its heartbeat says, else the resting crab", PLUGINS, async ($: any, on: any) => {
+  const worn = { costume: 'test', accent: '#E9B949', shell: '#4FA3C7', eyes: 'wide', kind: 'sonnet' }
+  const ui = await hubWith($, on, [other('a', { dress: worn }), other('b'), other('c', { dress: { costume: '<svg>', shell: 'red', eyes: 'dot' } })])
+  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
+
+  // The first other wears its test outfit on its own blue shell, a hermit under its spiral shell.
+  expect(source).toContain('class="c-test')
+  expect(source).toContain('#4FA3C7')
+  expect(source).toContain('<g class="bk">')
+  // One that says no dress, or a malformed one, is the resting crab on the brand's shell, as this chat's own is here:
+  // nothing it wrote is drawn.
+  expect(source.match(/class="c-other/g)?.length).toBe(3)
+  expect(source).not.toContain('<svg>')
+  expect(source).not.toContain('"red"')
+})

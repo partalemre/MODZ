@@ -18,6 +18,7 @@ import type { ParseContext } from './text'
 import { AUTO, themeFrom } from './tidemark'
 import { words } from './words'
 import type { CheckOutcome, CiWatch, SuiteFilter, TestBadge } from '../types'
+import { setLang as setKitLang } from './kit/lang'
 
 // The local checks: when they run (a turn that edited source, then a pause; a press; /test-badge run), where (the
 // edited file's package), with whose yes (consent.ts), and what a run leaves (badge, status line, notice, hub card,
@@ -187,7 +188,10 @@ function schedule($: EngineInterface, overrides: Overrides): void {
 }
 
 async function startSession($: EngineInterface, overrides: Overrides): Promise<void> {
-  setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+  const language = await $.env.get('MODZ_LANG').catch(() => undefined)
+  setLang(language)
+  // The kit's own copy (the hover cards' words, kit/file-peek.ts) reads its own variable.
+  setKitLang(language)
   flags.isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
   flags.status = null
   await learnCommands($, overrides).catch(() => debug($, 'test-badge: could not look for commands'))

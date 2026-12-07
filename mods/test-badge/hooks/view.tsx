@@ -5,6 +5,8 @@ import { fileHeadSvg, localPartSvg, tailHeadSvg, verdictSvg } from './pane-svg'
 import { durationText, failureCount, failureId, groupsOf, runMeta, spanOf, suiteTag } from './summary'
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
+import type { Peek } from './kit/file-peek'
+import { withPreview } from './kit/file-ref'
 import { ActionRow } from './kit/press'
 import { chipRow, rerunRow, textPane, unplacedOf } from './view-text'
 import type { CheckName } from './view-text'
@@ -31,7 +33,15 @@ export type PaneView = {
   ci: CiWatch | null
   // What this project would run; null until it was looked for.
   commands: Commands | null
+  // The failing files' hover cards (kit/file-ref.tsx), by absolute path; absent, the heads draw no card.
+  files?: { peeks: Record<string, Peek>; isCardless: boolean }
 }
+
+/** The absolute paths of the files the failures name: what the page's hover cards are read for. */
+export const failingPaths = (badge: TestBadge): string[] =>
+  [...new Set(failuresOf(badge).flatMap(failure => (failure.file === null ? [] : [absoluteOf(badge, failure.file)])))]
+
+const absoluteOf = (badge: TestBadge, file: string): string => (/^([A-Za-z]:)?\//.test(file) || badge.root === null ? file : `${badge.root}/${file}`)
 
 // Columns a failure row is indented by under its file.
 const ROW_INDENT = 2
@@ -63,9 +73,14 @@ function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failure
   const { Box } = ui
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) })
 
+  const pic = picture(ui, head, `tb-head-${group.file ?? '-'}`)
+  const path = group.file === null ? '' : absoluteOf(view.badge, group.file)
+  const peek = view.files?.peeks[path]
+  // The file's card floats under its head on hover; its failures' buttons open it at the line.
+  const shown = peek && view.files ? withPreview(ui, { key: `tb-peek-${group.file}`, now: view.now, peek, isCardless: view.files.isCardless, children: pic }) : pic
   return (
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
-      {picture(ui, head, `tb-head-${group.file ?? '-'}`)}
+      {shown}
       {group.failures.map(failure => (
         <Box key={`tb-row-${failureId(failure)}`} flexDirection="column" paddingLeft={ROW_INDENT} paddingBottom={1}>
           {failureRow(ui, view, failure)}

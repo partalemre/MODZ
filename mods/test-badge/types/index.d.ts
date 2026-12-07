@@ -95,7 +95,9 @@ declare module 'claude-code' {
     'test-badge': { badge: TestBadge; notice: BadgeNotice | null; isEnabled: boolean; filter: SuiteFilter; theme: BadgeTheme; hub: HubCard; home: { at: number; pane?: string }; shown: { pane: string; at: number }
       ci: CiWatch | null; ciCard: CiCard | null; commands: { test: string[] | null; lint: string[] | null } | null
       // A count a press bumps to ask for a run.
-      rerun: number }
+      rerun: number
+      // The failing files' hover cards (hooks/file-refs.ts), by path.
+      peeks: Record<string, import('../hooks/kit/file-peek').Peek> }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
   }

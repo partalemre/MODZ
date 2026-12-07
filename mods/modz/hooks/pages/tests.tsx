@@ -6,7 +6,9 @@ import { setLang } from '../../../test-badge/hooks/lang'
 import { EMPTY } from '../../../test-badge/hooks/limits'
 import { failuresOf } from '../../../test-badge/hooks/parse'
 import { AUTO } from '../../../test-badge/hooks/tidemark'
-import { paneTree } from '../../../test-badge/hooks/view'
+import { failingPaths, paneTree } from '../../../test-badge/hooks/view'
+import { setLang as setCardLang } from '../../../test-badge/hooks/kit/lang'
+import { pageFileRefs, readFileRefs } from './file-refs'
 import { lang } from '../kit/lang'
 import type { PageAct, PageSite } from './site'
 
@@ -25,7 +27,8 @@ export async function testsPage($: EngineInterface, ui: Ui, site: PageSite, act:
   // test-badge's words read its own language value, which only its own session.start sets: the hub's is the same setting.
   setLang(lang())
   // Side by side: in a busy hooks worker every await waits its turn, and this is the page's first draw (DESIGN.md §9).
-  const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()])
+  setCardLang(lang())
+  const [badgeSet, filter, theme, ci, commands, now, refs] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now(), readFileRefs($)])
   const badge = (badgeSet.value ?? EMPTY) as View['badge']
   // A failure is named by its place in the list test-badge keeps, with the surface its copy fallback needs.
   const view: View = {
@@ -41,6 +44,8 @@ export async function testsPage($: EngineInterface, ui: Ui, site: PageSite, act:
     ci: (ci.value ?? null) as View['ci'],
     commands: (commands.value ?? null) as View['commands'],
   }
+  // The failing files' cards, read by the hub itself (file-refs.ts); their buttons open them at the line.
+  if (site.surface !== 'terminal') view.files = pageFileRefs($, refs, failingPaths(badge))
 
   return paneTree(ui, view) as RenderElement
 }

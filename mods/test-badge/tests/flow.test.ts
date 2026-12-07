@@ -104,6 +104,23 @@ for (const surface of SURFACES) {
     expect(await band.find({ key: 'tb-details' })).toBeUndefined()
   })
 
+  test(`${surface}: a failing file's head floats its first lines on hover on the desktop, not on the terminal`, async ($: any, on: any) => {
+    const world = newWorld()
+    world.existing.push('/w/src/api/user.ts')
+    world.texts['/w/src/api/user.ts'] = 'export function user() {}\n'
+    const clock = await setup($, on, world)
+    await editAndRun($, clock)
+    const pane = await $.ui.mount(paneOf(surface))
+    await clock.advance(1_000)
+    const drawn = JSON.stringify(await pane.drawn())
+    if (surface === 'terminal') {
+      expect(drawn).not.toContain('export function user')
+      return
+    }
+    expect(drawn).toContain('export function user() {}')
+    expect(drawn).toContain('"position":"absolute"')
+  })
+
   test(`${surface}: on a Mac a failure row opens in Antigravity, never Xcode`, async ($: any, on: any) => {
     const world = newWorld()
     world.uname = 'Darwin'

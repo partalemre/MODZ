@@ -3353,6 +3353,7 @@ const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang$4 = (next) => {
   lang = next;
   setLang$5(next);
+  setLang$6(next);
 };
 const plainLang = () => lang === "tr" ? "tr" : "en";
 const langOf$4 = (value) => {
@@ -12707,6 +12708,8 @@ function textPane(ui, view) {
   }, rows.length === 0 ? says.none : says.when), h(Text, null, " "), isFailing(badge) && chipRow(ui, view), isFailing(badge) && failuresText(ui, view), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "tests", outcome: badge.tests }), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "lint", outcome: badge.lint }), isFailing(badge) && h(Text, null, " "), rerunRow(ui, view), h(Text, null, " "), ciPart(ui, view));
 }
 
+const failingPaths = (badge) => [...new Set(failuresOf(badge).flatMap((failure) => failure.file === null ? [] : [absoluteOf(badge, failure.file)]))];
+const absoluteOf = (badge, file) => /^([A-Za-z]:)?\//.test(file) || badge.root === null ? file : `${badge.root}/${file}`;
 const ROW_INDENT = 2;
 const WIDTH$1 = { min: 300, max: 880 };
 function failureRow(ui, view, failure) {
@@ -12751,10 +12754,14 @@ function failureRow(ui, view, failure) {
 function groupTree(ui, view, group) {
   const { Box } = ui;
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
+  const pic = picture(ui, head, `tb-head-${group.file ?? "-"}`);
+  const path = group.file === null ? "" : absoluteOf(view.badge, group.file);
+  const peek = view.files?.peeks[path];
+  const shown = peek && view.files ? withPreview(ui, { key: `tb-peek-${group.file}`, now: view.now, peek, isCardless: view.files.isCardless, children: pic }) : pic;
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
-  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+  }, shown, group.failures.map((failure) => h(Box, {
     key: `tb-row-${failureId(failure)}`,
     flexDirection: "column",
     paddingLeft: ROW_INDENT,
@@ -12816,7 +12823,8 @@ const CI = { plugin: "test-badge", key: "ci" };
 const COMMANDS = { plugin: "test-badge", key: "commands" };
 async function testsPage($, ui, site, act) {
   setLang$1(lang$1());
-  const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()]);
+  setLang$6(lang$1());
+  const [badgeSet, filter, theme, ci, commands, now, refs] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now(), readFileRefs($)]);
   const badge = badgeSet.value ?? EMPTY;
   const view = {
     badge,
@@ -12831,6 +12839,8 @@ async function testsPage($, ui, site, act) {
     ci: ci.value ?? null,
     commands: commands.value ?? null
   };
+  if (site.surface !== "terminal")
+    view.files = pageFileRefs($, refs, failingPaths(badge));
   return paneTree$1(ui, view);
 }
 

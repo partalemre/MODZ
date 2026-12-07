@@ -18,7 +18,8 @@ import { isOffStage, paneOf, shownOf } from './stage'
 import { pinned } from './pin'
 import { AUTO } from './tidemark'
 import { motion } from './pane-pic'
-import { paneTree } from './view'
+import { failingPaths, paneTree } from './view'
+import { failingCards } from './file-refs'
 import { words } from './words'
 import type { CiWatch, Failure, SuiteFilter } from '../types'
 
@@ -161,7 +162,9 @@ function hookPane(on: On, overrides: Overrides): void {
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(homeRef, { at })).catch(() => $.ui.log('test-badge: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
+    const files = e.surface === 'terminal' ? undefined : await failingCards($, failingPaths(badge))
     const tree = paneTree(ui, {
+      ...(files ? { files } : {}),
       badge, now, columns: e.props.bodyColumns, filter, theme, isRich: e.surface !== 'terminal',
       onOpen: failure => openFailure($, failure, where),
       onRerun: () => update($, rerunAtom, count => count + 1),

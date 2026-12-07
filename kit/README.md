@@ -238,6 +238,7 @@ the mod takes the press and the editor rule opens it (the app would show an empt
 | `openAtLine(io, { target, line })` | an outside failing test: `code -g`/`cursor -g` (3 s each), a gone file said first, a hung tool stops it all |
 | `fileLinkProps(text, { cwd, open })` | a Markdown's links to files outside the session as the mod's presses; none inside |
 | `fileRef(ui, { path, key, cwd, onOpen, peek, now })` | the name as a Markdown link and a floating hover card (`position: absolute`, its own `ground`) under it, or above with `isAbove`; the card's foot says where it opens |
+| `cardColumn(ui, props, children)` | a column written bottom-up (`column-reverse`), so a card opening downward is painted over every row under it: use it for each column between a page's root and its names. A name always low on a page may use `isAbove` instead |
 | `withPreview(ui, { key, peek, now, children })` | the same card under anything that already opens |
 | `peekCard(peek, now)`, `isSecretPath`, `firstLines`, `shortMiddle` | the card's words (en/tr); `.env`, keys and credentials are never read |
 | `warmPeeks(cache, io, { paths, now })`, `cachedPeeks` | at most 40 files a page, 4 KB a file (`head -c`), cached by size and age, thumbnails once by `sips -Z 240` |

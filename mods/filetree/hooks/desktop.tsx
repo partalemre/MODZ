@@ -7,7 +7,7 @@ import { changedItems, foundItems, touchedItems } from './desk-items'
 import { fileList, type RefCtx } from './desk-lists'
 import { deskWords } from './desk-words'
 import type { Peek } from './kit/file-peek'
-import { CARD_ROOM } from './kit/file-ref'
+import { CARD_ROOM, cardColumn } from './kit/file-ref'
 import { paneMotion } from './kit/moving'
 import { heroOf, heroText } from './now'
 import { desktopRow, dotOf } from './rowspec'
@@ -119,9 +119,7 @@ function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: Re
   // While a search runs, the rows left out are its own matches: no telling him to search.
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest)
   return [
-    <ui.Box key="ft-rows" flexDirection="column">
-      {win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))}
-    </ui.Box>,
+    cardColumn(ui, { key: 'ft-rows' }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, tree }))),
     rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
   ]
 }
@@ -136,24 +134,21 @@ function foundList(ui: Ui, at: { s: Scene; act: FilesActs; ctx: RefCtx }) {
   // A count below what the tree itself matched (a folder git does not list) never reads "0 files" over a list.
   const total = Math.max(t.found?.total ?? 0, found.length + hidden)
   const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null)
-  return (
-    <Box key="ft-found" flexDirection="column">
-      {fileList(ui, { key: 'found', title, items: found, ...(hidden > 0 ? {} : { empty: w.foundNone }), ctx: at.ctx })}
-      {hidden > 0 && (
-        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-          <Text dimColor wrap="wrap">{w.hiddenFound(grouped(hidden))}</Text>
-          <Button key="find-hidden" plain label={words().tools.hidden} onPress={at.act.tool.hidden} />
-        </Box>
-      )}
-    </Box>
-  )
+  return cardColumn(ui, { key: 'ft-found' }, [
+    fileList(ui, { key: 'found', title, items: found, ...(hidden > 0 ? {} : { empty: w.foundNone }), ctx: at.ctx }),
+    hidden > 0 && (
+      <Box key="ft-found-hidden" flexDirection="row" flexWrap="wrap" columnGap={1}>
+        <Text dimColor wrap="wrap">{w.hiddenFound(grouped(hidden))}</Text>
+        <Button key="find-hidden" plain label={words().tools.hidden} onPress={at.act.tool.hidden} />
+      </Box>
+    ),
+  ])
 }
 
 const grouped = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands)
 
 export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
-  const { Box } = ui
-  const { s, room, home } = frame
+    const { s, room, home } = frame
   const { t } = s
   const w = deskWords()
   const ground = paletteOf(s.look.isLight).sheet
@@ -162,18 +157,14 @@ export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: id => dotOf(rows, id), open: act.open, ground, ...(frame.editor ? { editor: frame.editor } : {}) }
   const find = { onInput: act.find, onSubmit: act.jump }
   // Fixed room at the foot for the tallest card, so a card under the last name is never cut off and nothing moves.
-  return (
-    <Box flexDirection="column" gap={1} paddingBottom={CARD_ROOM}>
-      {home}
-      {statusLines(ui, s)}
-      {fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx })}
-      {fileList(ui, { key: 'changed', title: w.changedTitle, items: changedItems(t), ctx })}
-      {drawFind(ui, { t, act: act.tool, search: find })}
-      {t.query.trim() ? foundList(ui, { s, act, ctx }) : null}
-      <Box key="ft-tree" flexDirection="column">
-        {treeHead(ui, s, act)}
-        {treeRows(ui, s, { act, width: room.width, ctx })}
-      </Box>
-    </Box>
-  )
+  // Written bottom-up, as the lists and the tree are, so every card is painted over what lies under it.
+  return cardColumn(ui, { gap: 1, paddingBottom: CARD_ROOM }, [
+    home,
+    statusLines(ui, s),
+    fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }),
+    fileList(ui, { key: 'changed', title: w.changedTitle, items: changedItems(t), ctx }),
+    drawFind(ui, { t, act: act.tool, search: find }),
+    t.query.trim() ? foundList(ui, { s, act, ctx }) : null,
+    cardColumn(ui, { key: 'ft-tree' }, [treeHead(ui, s, act), ...treeRows(ui, s, { act, width: room.width, ctx })]),
+  ])
 }

@@ -46,7 +46,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
   test(`${surface}: with the hub on "‹ modz" comes first, and pressing it writes this mod's home`, { plugins: [modz], timeoutMs: 20_000 }, async ($, on) => {
     const { clock, ui } = await mount($, on, true)
-    const [first] = await ui.findAll({ type: 'Button' })
+    // The desktop page is written bottom-up (kit/file-ref.tsx cardColumn): its first line is its last Button.
+    const buttons = await ui.findAll({ type: 'Button' })
+    const first = surface === 'desktop' ? buttons.at(-1) : buttons[0]
 
     expect(first?.props.label).toBe('‹ modz')
     await ui.press({ key: 'modz-home' })

@@ -3967,7 +3967,7 @@ function fileName(ui, step, files) {
     }, baseName$1(step.file));
   const path = stepPath(step.file, files.cwd);
   const peek = files.peeks[path];
-  return fileRef(ui, { path, key: "rt-file", cwd: files.cwd, ...files.editor ? { editor: files.editor } : {}, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...peek ? { peek } : {} });
+  return fileRef(ui, { path, key: "rt-file", cwd: files.cwd, ...files.editor ? { editor: files.editor } : {}, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, isAbove: true, ...peek ? { peek } : {} });
 }
 function stepTree(ui, model, at) {
   const { step } = at;

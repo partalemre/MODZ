@@ -132,19 +132,22 @@ def button(props, theme, inner=""):
     # plain no chrome at all, its label at full strength unless dimColor.
     ink = t['dim'] if props.get("dimColor") else t['text']
     if props.get("plain"):
-        style = f"background:transparent;color:{ink};border:1px solid transparent"
+        # A plain one is a text line tall with about 6 px either side (the Files toolbar, 2026-12-07).
+        style = f"background:transparent;color:{ink};border:0;padding:0 6px!important"
     elif variant == "primary":
         style = f"background:{t['primary_bg']};color:{t['primary_fg']};border:1px solid {t['primary_bg']}"
     else:
         style = f"background:{t['button']};color:{ink};border:1px solid {t['button']}"
     key = f"<span style='opacity:.5;margin-left:6px'>{html.escape(hotkey)}</span>" if hotkey else ""
-    return f"<button style='{style};border-radius:8px;padding:6px 14px;font:inherit;font-weight:500'>{label}{key}</button>"
+    pad = "" if props.get("plain") else "padding:6px 14px;"
+    return f"<button style='{style};border-radius:8px;{pad}font:inherit;font-weight:500'>{label}{key}</button>"
 
 
 def md_inline(text):
     """Bold, inline code and links of one markdown line, as the desktop's reply renderer shows them."""
     out = html.escape(text)
-    out = re.sub(r"\[((?:\\.|[^\]\\])*)\]\((?:&lt;)?([^)]*?)(?:&gt;)?\)", r"<a style='color:#8ab4f8'>\1</a>", out)
+    # The desktop draws a Markdown link in the theme's accent, underlined, whatever colour a mod asks (2026-12-07).
+    out = re.sub(r"\[((?:\\.|[^\]\\])*)\]\((?:&lt;)?([^)]*?)(?:&gt;)?\)", r"<a style='color:#D97757;text-decoration:underline'>\1</a>", out)
     out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
     out = re.sub(r"`([^`]+)`", r"<code style='font:12.5px ui-monospace,Menlo;opacity:.85'>\1</code>", out)
     return re.sub(r"\\([\\\[\]<>`*_:.])", r"\1", out)

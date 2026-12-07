@@ -1511,9 +1511,13 @@ const CARD_GAP = 1;
 const CARD_INDENT = 2;
 const CARD_FRAME_ROWS = 6;
 const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
-const ABOVE_FROM = 3;
-const ABOVE_LAST = 2;
-const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
+function cardColumn(ui, props, children) {
+  const written = children.flat().filter(Boolean).reverse();
+  return h(ui.Box, {
+    ...props,
+    flexDirection: "column-reverse"
+  }, written);
+}
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -1662,14 +1666,10 @@ function undoFiles(ui, pending, opts) {
   if (!files || !opts.look.isRich || pending.root === undefined)
     return null;
   const said = words();
-  const { Box } = ui;
-  return h(Box, {
-    key: "cp-files",
-    flexDirection: "column"
-  }, pending.files.map((file, i) => {
+  return cardColumn(ui, { key: "cp-files" }, pending.files.map((file) => {
     const path = `${pending.root}/${file.path}`;
     const facts = [file.path.includes("/") ? file.path.replace(/\/[^/]*$/, "") : "", `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ""].filter(Boolean).join(" · ");
-    return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...files.editor ? { editor: files.editor } : {}, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...files.peeks[path] ? { peek: files.peeks[path] } : {}, ...isCardAbove(i, pending.files.length) ? { isAbove: true } : {}, after: [h(ui.Text, {
+    return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...files.editor ? { editor: files.editor } : {}, onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...files.peeks[path] ? { peek: files.peeks[path] } : {}, after: [h(ui.Text, {
       dimColor: true,
       wrap: "wrap"
     }, facts)] });
@@ -1682,34 +1682,34 @@ function confirmCard(ui, pending, opts) {
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
   const confirm = confirmOf();
   const listed = undoFiles(ui, pending, opts);
-  return h(Box, {
-    flexDirection: "column",
-    borderStyle: "single",
-    borderColor: boxColor("amber"),
-    paddingX: 2,
-    paddingY: 1,
-    rowGap: 1
-  }, picture(ui, head, "cp-card-head"), picture(ui, diffstatSvg(frame, pending, listed !== null), "cp-card-stat"), listed, notesOf(pending).map((note, index) => h(ui.Text, {
-    key: `cp-note-${index}`,
-    dimColor: true,
-    wrap: "wrap"
-  }, note)), h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Button, {
-    key: "cp-confirm",
-    variant: "secondary",
-    hotkey: confirm.hotkey,
-    label: confirm.label,
-    onPress: opts.actions.onConfirm
-  }), h(Button, {
-    key: "cp-cancel",
-    variant: "secondary",
-    hotkey: said.cancel.hotkey,
-    label: said.cancel.label,
-    autoFocus: true,
-    onPress: opts.actions.onCancel
-  })));
+  return cardColumn(ui, { borderStyle: "single", borderColor: boxColor("amber"), paddingX: 2, paddingY: 1, rowGap: 1 }, [
+    picture(ui, head, "cp-card-head"),
+    picture(ui, diffstatSvg(frame, pending, listed !== null), "cp-card-stat"),
+    listed,
+    ...notesOf(pending).map((note, index) => h(ui.Text, {
+      key: `cp-note-${index}`,
+      dimColor: true,
+      wrap: "wrap"
+    }, note)),
+    h(Box, {
+      key: "cp-buttons",
+      flexDirection: "row",
+      columnGap: 1
+    }, h(Button, {
+      key: "cp-confirm",
+      variant: "secondary",
+      hotkey: confirm.hotkey,
+      label: confirm.label,
+      onPress: opts.actions.onConfirm
+    }), h(Button, {
+      key: "cp-cancel",
+      variant: "secondary",
+      hotkey: said.cancel.hotkey,
+      label: said.cancel.label,
+      autoFocus: true,
+      onPress: opts.actions.onCancel
+    }))
+  ]);
 }
 function railMark(ui, spec, at) {
   const { Box, Svg } = ui;
@@ -1805,7 +1805,6 @@ function statusRow(ui, view, actions) {
   }));
 }
 function paneTree(ui, view, opts) {
-  const { Box } = ui;
   if (!opts.look.isRich)
     return textPane(ui, view, opts);
   const frame = { width: svgWidth(opts.look.columns, WIDTH), mode: opts.look.theme.mode };
@@ -1816,11 +1815,12 @@ function paneTree(ui, view, opts) {
   const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg(frame, { label: said.title, meta, ...lead });
   const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0;
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1,
-    paddingBottom: hasCards ? CARD_ROOM : 0
-  }, picture(ui, head, "cp-head", { shows: { lead, turns, count, frame } }), statusRow(ui, view, opts.actions), view.pending !== null && confirmCard(ui, view.pending, opts), view.pending === null && count > 0 && timeline(ui, view, opts));
+  return cardColumn(ui, { rowGap: 1, paddingBottom: hasCards ? CARD_ROOM : 0 }, [
+    picture(ui, head, "cp-head", { shows: { lead, turns, count, frame } }),
+    statusRow(ui, view, opts.actions),
+    view.pending !== null && confirmCard(ui, view.pending, opts),
+    view.pending === null && count > 0 && timeline(ui, view, opts)
+  ]);
 }
 
 const HOME_LABEL = "‹ modz";

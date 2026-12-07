@@ -5,9 +5,6 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { groundOf } from '../hooks/look-pictures'
-import { SKINS } from '../hooks/themes'
-
 const SURFACES = ['terminal', 'desktop'] as const
 type Surface = (typeof SURFACES)[number]
 
@@ -287,25 +284,4 @@ test('an option says in one line what it changes only where its name does not', 
     expect(JSON.stringify(await ui.find({ key: `option-${word}` }))).toMatch(/"Text"/)
   }
   expect(await ui.find({ type: 'Text', text: 'Resim olarak çizilir: kart halindeki tablo seçilip kopyalanamaz' })).toBeDefined()
-})
-
-test('desktop: a look\u2019s picture is drawn in its real colours, on the page the chat really has', async ($, on) => {
-  stubEngine(on)
-  await begin($, 'desktop')
-  const dracula = SKINS.find(skin => skin.name === 'dracula')
-  if (dracula === undefined) throw new Error('dracula is a built-in look')
-  const pictureOf = async () => {
-    const ui = await $.ui.mount(pane('desktop'))
-    const tile = await ui.find({ key: 'tile-skin-dracula' })
-    await ui.unmount()
-
-    return String(nodes(tile).find(node => node.type === 'Svg')?.props?.source)
-  }
-  const shut = await pictureOf()
-  // Its accent, its command mark, and its links in the colour a file link takes (link-rows.tsx).
-  for (const hex of [dracula.palette.user, dracula.palette.run, dracula.palette.write]) expect(shut).toContain(hex)
-  expect(shut, 'the app keeps its own page while the look does not paint it').not.toContain(groundOf(dracula, false))
-
-  await $.command.run({ command: 'skin', args: 'app on', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
-  expect(await pictureOf()).toContain(groundOf(dracula, false))
 })

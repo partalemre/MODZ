@@ -30,6 +30,8 @@ import type { Site, Snapshot } from './screen'
 import { themeOf } from './ui/theme'
 import { words } from './words'
 import type { HubCard } from '../types'
+import { readStepFiles, stepFiles } from './file-refs'
+import { setLang as setKitLang } from './kit/lang'
 
 const pendingAtom = atom({ plugin: 'replay-theater', key: 'pending' } as const, [])
 const replayAtom = atom({ plugin: 'replay-theater', key: 'replay' } as const, null)
@@ -113,14 +115,15 @@ function paneIo($: EngineInterface): PaneIo {
 // What the replay draws, and whether the hub's way back heads it (the band never has one).
 async function drawn($: EngineInterface, ui: Record<string, any>, site: Site) {
   // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
-  const [browse, view, replay, past, index, sessions, turns, now, hub] = await Promise.all([
+  const [browse, view, replay, past, index, sessions, turns, now, hub, cards] = await Promise.all([
     read($, browseAtom), read($, viewAtom), read($, replayAtom), read($, pastAtom), read($, indexAtom), read($, sessionsAtom), read($, turnsAtom), $.clock.now(),
-    $.state.get({ plugin: 'modz', key: 'isOn' }),
+    $.state.get({ plugin: 'modz', key: 'isOn' }), readStepFiles($),
   ])
   const snap: Snapshot = { browse, view, replay, past, index, sessions, turns, now }
   const isHomed = !site.inBand && hub.value === true
 
-  return { body: bodyView(ui, snap, { site: { ...site, isHomed }, on: handlersOf(paneIo($), snap.browse) }), isHomed }
+  const files = site.surface === 'desktop' ? stepFiles($, cards, { file: snap.replay?.steps[snap.index]?.file, now }) : undefined
+  return { body: bodyView(ui, snap, { site: { ...site, isHomed }, on: { ...handlersOf(paneIo($), snap.browse), ...(files ? { files } : {}) } }), isHomed }
 }
 
 async function refreshTheme($: EngineInterface): Promise<void> {
@@ -146,7 +149,10 @@ async function writeHub($: EngineInterface): Promise<void> {
 function hookSession(on: On): void {
   on('session.start', async ($, e, next) => {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+    const language = await $.env.get('MODZ_LANG').catch(() => undefined)
+    setLang(language)
+    // The hover card's words (kit/file-peek.ts) read the kit folder's own copy.
+    setKitLang(language)
     const r = await next(e)
     flags.cwd = e.cwd.replace(/\/$/, '')
     await $.command.register({ name: 'replay', description: words().command, argumentHint: '[turns|sessions]' })

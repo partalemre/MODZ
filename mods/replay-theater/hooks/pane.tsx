@@ -59,7 +59,7 @@ function desktopView(ui: Ui, model: PaneModel, on: PaneHandlers) {
         <Svg key="rt-overview" {...overviewPic} />
       </Box>
       <Box key={`rt-edit-${id}`} flexDirection="column" rowGap={1}>
-        {stepTree(ui, model, step)}
+        {stepTree(ui, model, { step, ...(on.files ? { files: on.files } : {}) })}
         <Svg key={`rt-diff-${id}`} {...diffPic} />
       </Box>
       {buttons(ui, model, on)}

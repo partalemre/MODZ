@@ -6,6 +6,8 @@ import { baseName, doingOf, folderOf, pendingSvg, totals } from './pane-svg'
 import type { PaneModel } from './pane-svg'
 import type { ReplayStep } from '../types'
 import { words } from './words'
+import type { StepFiles } from './buttons'
+import { fileRef } from './kit/file-ref'
 
 // The replay's words on the desktop: native text that wraps to the column and can be selected, never an Svg line cut
 // to "…" (DESIGN.md §10.5). Above the list of edits: what the turn did and what was asked; above the change: which
@@ -46,8 +48,20 @@ function noteOf(ui: Ui, model: PaneModel, step: ReplayStep) {
   return <Svg key="rt-pending" {...motion.pic('rt-pending', { source: bar.source, alt: words().explaining, width: model.width, height: bar.height })} />
 }
 
+/** The edit's file as an absolute path: a step keeps it relative to the session's folder. */
+export const stepPath = (file: string, cwd: string): string => (file.startsWith('/') ? file : `${cwd.replace(/\/$/, '')}/${file}`)
+
+// The file's name: a press that opens it with its hover card where the page gives a way (the desktop), else words.
+function fileName(ui: Ui, step: ReplayStep, files: StepFiles | undefined) {
+  if (files === undefined) return <ui.Text size="heading" weight="semibold">{baseName(step.file)}</ui.Text>
+  const path = stepPath(step.file, files.cwd)
+  const peek = files.peeks[path]
+  return fileRef(ui, { path, key: 'rt-file', onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(peek ? { peek } : {}) })
+}
+
 /** "Edit 2 / 4" with its counts, the file, what was done and where, Claude's line on it and the plan step it served. */
-export function stepTree(ui: Ui, model: PaneModel, step: ReplayStep) {
+export function stepTree(ui: Ui, model: PaneModel, at: { step: ReplayStep; files?: StepFiles }) {
+  const { step } = at
   const { Box, Text } = ui
   const w = words()
   const { add, del } = countChanges(step.diff)
@@ -64,7 +78,7 @@ export function stepTree(ui: Ui, model: PaneModel, step: ReplayStep) {
             <Text color="error">{`  −${del}`}</Text>
           </Text>
         </Box>
-        <Text size="heading" weight="semibold">{baseName(step.file)}</Text>
+        {fileName(ui, step, at.files)}
         <Text dimColor>{meta}</Text>
       </Box>
       {noteOf(ui, model, step)}

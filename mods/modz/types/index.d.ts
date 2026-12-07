@@ -66,7 +66,7 @@ declare module 'claude-code' {
   interface PluginState {
     // `isOn` is true while the hub runs: a mod's pane then draws its "← MODZ" button (kit/home.tsx). `unanswered`
     // names the pane of a row whose mod did not put it up when asked.
-    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
+    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null; peeks: Record<string, import('../hooks/kit/file-peek').Peek> }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village
     // (hooks/village.ts) reads `self` too.

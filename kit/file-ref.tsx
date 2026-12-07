@@ -1,9 +1,11 @@
 // MODZ kit — a file name the person can press and hover (file-peek.ts says what it shows, file-open.ts how it opens).
-// The name is a real `plain` Button whose label never changes; the hover card is a bordered box in the flow right
-// under it, hidden until the pointer rests on the name's keyed Box, when the row grows by it. In the flow, not
-// floating: a floating card was clipped to a chat row and, in a pane, sat on the rows below with no ground of its own
-// (seen in the app, 2026-12-06; mods/modz plain-card.tsx). The hidden box has no key: a hidden keyed box cannot be
-// hovered. Where the card does not draw at all, the name still shows and still opens.
+// The name is a real `plain` Button whose label never changes; the hover card is a bordered box floating over the
+// page (`position: absolute`) under the name, or above it near a list's end, hidden until the pointer rests on the
+// name's keyed Box. Floating, so showing it moves nothing: a card in the flow pushed the page down under the pointer
+// (the owner, 2026-12-07). It paints its own ground, or its words would sit on the rows beneath it (2026-12-06).
+// Pane only: in a chat row a floating card is clipped to the row and an in-flow one makes the chat jump, so a chat
+// row draws the name alone (`isCardless`). The hidden box has no key: a hidden keyed box cannot be hovered. Where the
+// card does not draw at all, the name still shows and still opens.
 //
 //   fileRef(ui, { path, key: 'files-a', onOpen: () => open(path), peek: peeks[path], now })
 //   withPreview(ui, { key: 'row-a', peek, now, children: <Markdown text={…} /> })   // a press it already has
@@ -15,13 +17,22 @@ type Ui = Record<string, any>
 
 // The thumbnail's box on the desktop, in CSS px: small, a glance, not a viewer.
 const THUMB_MAX_PX = 160
+// The card's ground where the caller names none: the theme's inverse-text colour, which is the ground it is drawn on.
+const DEFAULT_GROUND = 'inverseText'
+// Where the card sits: a row under (or over) the name, two cells in, to the pane's right edge.
+const CARD_GAP = 1
+const CARD_INDENT = 2
 
 export type PreviewOpts = {
   key: string
   peek?: Peek
   now: number
-  // Draw no card (a site that refuses hover, the person's switch): the children alone.
+  // Draw no card (a chat row, the person's switch): the children alone.
   isCardless?: boolean
+  // Open the card above the name (a name low in a long list), not under it.
+  isAbove?: boolean
+  // The card's ground: the page's own colour, so the rows beneath do not show through.
+  ground?: string
   children: RenderElement | (RenderElement | null)[]
 }
 
@@ -34,12 +45,15 @@ function thumbView(ui: Ui, peek: Peek): RenderElement | null {
   return <ui.Svg source={source} alt={peek.path.split('/').pop() ?? peek.path} width={width} height={height} />
 }
 
-/** The card's box: hidden until hovered. Path and facts quiet, code lines in the surface's monospace face. */
-export function previewCard(ui: Ui, peek: Peek, now: number): RenderElement {
+export type CardPlace = { isAbove?: boolean; ground?: string }
+
+/** The card's box: hidden until hovered, floating. Path and facts quiet, code lines in the monospace face. */
+export function previewCard(ui: Ui, peek: Peek, at: { now: number } & CardPlace): RenderElement {
   const { Box, Text } = ui
-  const card = peekCard(peek, now)
+  const card = peekCard(peek, at.now)
+  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP }
   return (
-    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+    <Box display="none" hover={{ display: 'flex' }} position="absolute" {...edge} left={CARD_INDENT} right={0} backgroundColor={at.ground ?? DEFAULT_GROUND} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
       <Text dimColor wrap="truncate-middle">{card.path}</Text>
       {card.facts === '' ? null : <Text dimColor wrap="wrap">{card.facts}</Text>}
       {card.lines.map((line, i) => <Text key={`l${i}`} mono wrap="truncate-end">{line === '' ? ' ' : line}</Text>)}
@@ -52,9 +66,10 @@ export function previewCard(ui: Ui, peek: Peek, now: number): RenderElement {
 /** Anything (a row, a markdown link) with a file's hover card under it; the keyed Box is the hover's anchor. */
 export function withPreview(ui: Ui, o: PreviewOpts): RenderElement {
   const { Box } = ui
-  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, o.now)
+  const place = { now: o.now, ...(o.isAbove ? { isAbove: true } : {}), ...(o.ground ? { ground: o.ground } : {}) }
+  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place)
   return (
-    <Box key={o.key} flexDirection="column">
+    <Box key={o.key} flexDirection="column" position="relative">
       {o.children}
       {card}
     </Box>
@@ -74,7 +89,7 @@ export type FileRefOpts = {
   isQuiet?: boolean
   // Words after the name on its line (a date, a count): Text, never part of the press's label.
   after?: (RenderElement | null)[]
-}
+} & CardPlace
 
 export const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || path
 
@@ -83,5 +98,6 @@ export function fileRef(ui: Ui, o: FileRefOpts): RenderElement {
   const { Box, Button } = ui
   const name = <Button key={o.key} plain label={o.label ?? baseName(o.path)} {...(o.isQuiet ? { dimColor: true } : {})} onPress={o.onOpen} />
   const line = o.after?.some(Boolean) ? <Box flexDirection="row" columnGap={1} flexWrap="wrap">{name}{o.after}</Box> : name
-  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...(o.peek ? { peek: o.peek } : {}), ...(o.isCardless ? { isCardless: true } : {}) })
+  const card = { ...(o.peek ? { peek: o.peek } : {}), ...(o.isCardless ? { isCardless: true } : {}), ...(o.isAbove ? { isAbove: true } : {}), ...(o.ground ? { ground: o.ground } : {}) }
+  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card })
 }

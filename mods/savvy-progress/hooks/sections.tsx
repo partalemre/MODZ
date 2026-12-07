@@ -7,6 +7,7 @@ import { headOf } from './pane-data'
 import type { PaneData } from './pane-data'
 import { picture } from './pane-motion'
 import type { Ui } from './rows'
+import type { FileRefs } from './rows'
 
 // The panel's parts around the rows: the head that answers "who is doing what" in one sentence, the attention line,
 // the group labels and the empty state. Every word is native text on both surfaces; the only drawing is the crab.
@@ -26,6 +27,8 @@ export type PaneHandlers = {
   onStop: (id: string) => void
   /** Opens one agent's whole step-by-step log, or folds it back to its latest steps. */
   onLog: (id: string) => void
+  /** Touched files as names that open and preview (kit/file-ref.tsx); absent, as links. */
+  files?: FileRefs
   /** Opens or folds the quiet list of other chats. */
   onChats: () => void
   onNewTask: () => void

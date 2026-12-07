@@ -10,7 +10,8 @@ import { fileRef } from './kit/file-ref'
 type Ui = ElementTable<'desktop'>
 
 // What every file row on the page needs: its card, the clock its age is told by, how it opens.
-export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; open: (path: string) => void }
+// `ground`: the page's colour, painted under a floating card.
+export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; open: (path: string) => void; ground?: string }
 
 // The keys: one list's file is never another list's, so a file in two lists keeps two presses.
 function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): RenderElement {
@@ -24,6 +25,7 @@ function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): Ren
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
+    ...(ctx.ground ? { ground: ctx.ground } : {}),
     ...(ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {}),
     after: [facts === '' ? null : <Text dimColor wrap="wrap">{facts}</Text>],
   })

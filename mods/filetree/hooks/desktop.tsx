@@ -124,7 +124,8 @@ export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   const w = deskWords()
   // The page scrolls as a whole: the panel's wheel is the panel's (register.tsx, ui.scroll).
   mem.isPageScroll = true
-  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open }
+  const ground = paletteOf(s.look.isLight).sheet
+  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground }
   const find = { onInput: act.find, onSubmit: act.jump }
   const found = foundItems(t)
   return (

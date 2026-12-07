@@ -37,6 +37,8 @@ test('desktop: a file Claude read is a press that opens it in Antigravity, its c
   expect(page).toContain("Claude'un bu turda dokundukları")
   expect(page).toContain('export const memory = 1')
   expect(page).toContain('"hover":{"display":"flex"}')
+  // The card floats: showing it moves nothing on the page.
+  expect(page).toMatch(/"display":"none","position":"absolute"|"position":"absolute"[^}]*"display":"none"/)
   // A secret-looking file is listed and opens, but its card shows nothing of it and it is never read.
   expect(await ui.find({ key: `touched:${ROOT}/.env` })).toBeDefined()
   expect(page).toContain('Gizli olabilir, önizleme yok.')

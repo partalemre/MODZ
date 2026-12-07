@@ -8,6 +8,8 @@ import { restingCrab } from '../../../savvy-progress/hooks/mood'
 import { pageHandlers } from '../../../savvy-progress/hooks/page-act'
 import { paneDataOf } from '../../../savvy-progress/hooks/pane-data'
 import { agentsTree, layoutOf } from '../../../savvy-progress/hooks/pane-tree'
+import { touchedPaths } from '../../../savvy-progress/hooks/touched'
+import { pageFileRefs, readFileRefs } from './file-refs'
 import type { PageAct, PageSite } from './site'
 
 // State refs live in each file that reads them: the engine follows literals, not imports.
@@ -31,9 +33,9 @@ async function speakHubLang($: EngineInterface): Promise<void> {
 
 export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
-  const [, list, flow, panel, limit, types, crab, chats, gone, now] = await Promise.all([
+  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs] = await Promise.all([
     speakHubLang($), $.state.get(AGENTS), $.state.get(FLOW), $.state.get(PANEL), $.state.get(LIMIT), $.state.get(TYPES),
-    $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(),
+    $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(), readFileRefs($),
   ])
   const kept: Kept = {
     list: (list.value ?? []) as Kept['list'],
@@ -50,5 +52,8 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
   }
   const isDesktop = site.surface === 'desktop' && 'Svg' in ui
 
-  return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) })
+  const d = paneDataOf(kept)
+  // The open agent's files open by the owner's rule and preview on hover, read by the hub itself (file-refs.ts).
+  const files = isDesktop ? pageFileRefs($, refs, touchedPaths(d)) : undefined
+  return agentsTree(ui, { d, layout: layoutOf(isDesktop, site.columns), on: { ...pageHandlers(act), ...(files ? { files } : {}) } })
 }

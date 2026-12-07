@@ -3944,6 +3944,9 @@ function treeCards(peeks, at) {
 }
 
 const THUMB_MAX_PX = 160;
+const DEFAULT_GROUND = "inverseText";
+const CARD_GAP = 1;
+const CARD_INDENT = 2;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -3958,12 +3961,18 @@ function thumbView(ui, peek) {
     height
   });
 }
-function previewCard(ui, peek, now) {
+function previewCard(ui, peek, at) {
   const { Box, Text } = ui;
-  const card = peekCard(peek, now);
+  const card = peekCard(peek, at.now);
+  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP };
   return h(Box, {
     display: "none",
     hover: { display: "flex" },
+    position: "absolute",
+    ...edge,
+    left: CARD_INDENT,
+    right: 0,
+    backgroundColor: at.ground ?? DEFAULT_GROUND,
     flexDirection: "column",
     borderStyle: "round",
     borderDimColor: true,
@@ -3984,10 +3993,12 @@ function previewCard(ui, peek, now) {
 }
 function withPreview(ui, o) {
   const { Box } = ui;
-  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, o.now);
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
   return h(Box, {
     key: o.key,
-    flexDirection: "column"
+    flexDirection: "column",
+    position: "relative"
   }, o.children, card);
 }
 const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
@@ -4005,7 +4016,8 @@ function fileRef(ui, o) {
     columnGap: 1,
     flexWrap: "wrap"
   }, name, o.after) : name;
-  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
 }
 
 function fileRow(ui, item, at) {
@@ -4019,6 +4031,7 @@ function fileRow(ui, item, at) {
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
+    ...ctx.ground ? { ground: ctx.ground } : {},
     ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
     after: [facts === "" ? null : h(Text, {
       dimColor: true,
@@ -4543,7 +4556,8 @@ function drawDesktop(ui, frame, act) {
   const { t } = s;
   const w = deskWords();
   mem.isPageScroll = true;
-  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open };
+  const ground = paletteOf$1(s.look.isLight).sheet;
+  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground };
   const find = { onInput: act.find, onSubmit: act.jump };
   const found = foundItems(t);
   return h(Box, {

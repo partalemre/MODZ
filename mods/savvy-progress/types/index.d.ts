@@ -345,6 +345,8 @@ export type HubCard = { pane: string; detail: string; tone: HubTone; at: number;
 declare module 'claude-code' {
   interface PluginState {
     'savvy-progress': {
+      // The hover cards of the touched files the Agents page shows (hooks/file-refs.ts), by path.
+      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
       flow: Flow | null
       agents: AgentRun[]
       // The main conversation's transcript path, from the classic start: helpers' records sit beside it (hooks/about.tsx).

@@ -13,10 +13,11 @@ import { plainLang, t } from './i18n'
 import { nowOf } from './now'
 import type { NowView } from './now'
 import { STEP_ICON, stepIconSvg, stepsOf } from './pane-svg'
-import type { RowContext, Ui } from './rows'
+import type { FileRefs, RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
 import { filesShown } from './touched'
 import { isOpen } from './crew-state'
+import { fileRef } from './kit/file-ref'
 
 // The open card's account of the work: what it does this moment, its steps as a timeline (when, what, how it came
 // back), the newest first, and the files it read or changed, as links that open them.
@@ -153,6 +154,23 @@ function fileText(ui: Ui, f: TouchedFile) {
   )
 }
 
+// The desktop's file row: the name a press that opens it by the owner's rule (never Xcode), its card under it, what it
+// did to it after the name; a path is opened only from inside the project or as Claude gave it, both absolute.
+function fileRow(ui: Ui, f: TouchedFile, at: { id: string; refs: FileRefs }) {
+  const counts = [f.edits ? t().fileEdits(f.edits) : '', f.reads ? t().fileReads(f.reads) : ''].filter(Boolean).join(' · ')
+  const where = shortPath(f.path).replace(/[^/]*$/, '').replace(/\/$/, '')
+  const after = [where, counts].filter(Boolean).join(' · ')
+  return fileRef(ui, {
+    path: f.path,
+    key: `file-${at.id}-${f.path}`,
+    onOpen: () => at.refs.open(f.path),
+    now: at.refs.now,
+    isCardless: at.refs.isCardless,
+    ...(at.refs.peeks[f.path] ? { peek: at.refs.peeks[f.path] } : {}),
+    after: [after === '' ? null : <ui.Text dimColor wrap="wrap">{after}</ui.Text>],
+  })
+}
+
 /** The files it read or changed, the changed ones first, as a list of links; none drawn when it touched none. */
 export function filesTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
@@ -162,9 +180,13 @@ export function filesTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const more = all.length - shown.length
   const links = shown.map(f => filesMarkdown([f.path])).filter(Boolean).map(link => `- ${link}`).join('\n')
   const isLinks = ctx.isDesktop && ui.Markdown && links !== ''
+  const refs = ctx.isDesktop && ctx.files ? ctx.files : null
+  let list = shown.map(f => fileText(ui, f))
+  if (refs) list = shown.map(f => fileRow(ui, f, { id: a.id, refs }))
+  else if (isLinks) list = [<ui.Markdown key={`file-links-${a.id}`} text={links} />]
   return (
     <Box key={`files-${a.id}`} flexDirection="column">
-      {isLinks ? <ui.Markdown key={`file-links-${a.id}`} text={links} /> : shown.map(f => fileText(ui, f))}
+      {list}
       {more > 0 && <Text dimColor>{t().moreFiles(more)}</Text>}
     </Box>
   )

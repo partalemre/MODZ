@@ -59,22 +59,45 @@ export async function breakdownView($: EngineInterface): Promise<ContextView | n
 
 // Compacts as /compact does, through the engine's own call. A press's own work is abandoned when the
 // press ends, so a timer starts it in a dispatch of its own that lasts until it ends; the buttons
-// hide until then. A refusal (a turn running) says why in one toast. `then`: more work once it compacted (the
+// hide until then. A refusal says why in one toast; while a turn runs the ask waits for its end. `then`: more work once it compacted (the
 // hub's Usage page reads the window again; this mod's own compact hook does not hear a compaction asked from here).
+const TURN_RUNNING = /a turn is running/i
+let owed: { then: (() => Promise<void>) | undefined } | null = null
+
+// The engine summarizes between turns only: a press while Claude works is kept and done when the turn ends.
+function waitForTurn($: EngineInterface, then?: () => Promise<void>): void {
+  owed = { then }
+  $.ui.toast(words().compactQueued)
+}
+
+async function compactOnce($: EngineInterface, then?: () => Promise<void>): Promise<void> {
+  try {
+    if (await read($, liveAtom)) return waitForTurn($, then)
+    const result = await $.session.compact()
+    forgetBreakdown()
+    const done = compactedOf(result, await $.clock.now())
+    if (done !== null) await update($, lastCompactAtom, () => done)
+    await then?.()
+  } catch (error) {
+    // The engine's own word for the same thing, should this mod's note of the turn be behind.
+    if (TURN_RUNNING.test(reasonOf(error))) waitForTurn($, then)
+    else $.ui.toast(words().compactFailed(reasonOf(error)))
+  } finally {
+    await update($, compactingAtom, () => false)
+  }
+}
+
 export function compactNow($: EngineInterface, then?: () => Promise<void>): void {
   void update($, compactingAtom, () => true)
-  $.clock.after(1, () =>
-    $.session
-      .compact()
-      .then(async result => {
-        forgetBreakdown()
-        const done = compactedOf(result, await $.clock.now())
-        if (done !== null) await update($, lastCompactAtom, () => done)
-        await then?.()
-      })
-      .catch((error: unknown) => $.ui.toast(words().compactFailed(reasonOf(error))))
-      .finally(() => update($, compactingAtom, () => false)),
-  )
+  $.clock.after(1, () => void compactOnce($, then))
+}
+
+/** Summarizes for a press that had to wait for its turn to end; turns-hook.ts calls it at each `turn.complete`. */
+export function compactOwed($: EngineInterface): void {
+  if (owed === null) return
+  const { then } = owed
+  owed = null
+  compactNow($, then)
 }
 
 // The way back to the MODZ hub: written to this mod's own `home` value, which the hub hears. A press

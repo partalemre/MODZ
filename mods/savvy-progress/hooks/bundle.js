@@ -6059,7 +6059,8 @@ async function stripOf(io, ui, site) {
     }, stripText(facts));
   }
   const { Box, Svg } = ui;
-  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$1);
+  const cols = Number.isFinite(site.cols) && site.cols > 0 ? site.cols : DEFAULT_COLS$2;
+  const width = Math.floor(cols * PX_PER_COL$1);
   const spec = await sceneSpecOf(io, facts, width);
   const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) });
   const presses = pressesOf(io, facts);

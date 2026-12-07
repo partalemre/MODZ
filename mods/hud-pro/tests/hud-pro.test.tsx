@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { compact, costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
 import { hubOf, isOwnOpen } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
-import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts } from './stubs'
+import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts, memoryAt } from './stubs'
 
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -141,7 +141,7 @@ for (const surface of SURFACES) {
   })
 
   test(`from 70% context a Sıkıştır button compacts once, hidden while it runs and while working (${surface})`, ALWAYS, async ($, on) => {
-    const clock = stubSession(on, { ...USAGE, context: { window: 200_000, tokens: 168_000, percent: 84 } })
+    const clock = stubSession(on, { ...USAGE, context: memoryAt(168_000, 84) })
     await start($, surface)
 
     const band = await $.ui.mount({ ...BAND, surface })
@@ -185,13 +185,13 @@ async function fullPane($: any, on: any, surface: string) {
   return $.ui.mount({ ...PANE, surface })
 }
 
-test('/hud full on the terminal: each limit with its pace tick, reset, range, sparkline; the last turn under the cost', async ($, on) => {
+test('/hud full on the terminal: each limit with its pace tick, reset, range, sparkline; the last turn under the memory', async ($, on) => {
   const ui = await fullPane($, on, 'terminal')
 
   expect(await ui.find({ type: 'Text', text: 'Kullanım hakkı' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '%64' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '· yenilenme 2sa 0dk · aralık %32–%64' })).toBeDefined()
-  await ui.press({ key: 'fold-cost' })
+  expect(await ui.find({ type: 'Text', text: '· aralık %32–%64' })).toBeDefined()
+  await ui.press({ key: 'fold-hud-memory' })
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k · yazılan 640/ })).toBeDefined()
 })
 
@@ -202,11 +202,11 @@ test('/hud full on the desktop: stat tiles with meters and sparklines', async ($
   expect(svg?.props.alt).toContain('Kullanım hakkı')
   expect(svg?.props.alt).toContain('5 saatlik hak %64')
   expect(svg?.props.alt).toContain('aralık %32–%64')
-  expect(((await ui.find({ type: 'Button', key: 'fold-cost' })) as any)?.props.label).toBe('Maliyet')
+  expect(await ui.find({ type: 'Text', text: 'Maliyet' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '≈$1,23' })).toBeDefined()
   expect(svg?.props.source).toContain('fill-opacity="0.12"')
   expect(svg?.props.width).toBeLessThanOrEqual(80 * 9)
-  await ui.press({ key: 'fold-cost' })
+  await ui.press({ key: 'fold-hud-memory' })
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k/ })).toBeDefined()
 })
 

@@ -109,7 +109,7 @@ for (const surface of SURFACES) {
     expect(await ui.find({ type: 'Text', text: /^Not enough measurements to tell the pace yet: 1 of 3/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /At this pace/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeUndefined()
-    await ui.press({ key: 'fold-pace' })
+    await ui.press({ key: 'fold-hud-pace' })
     expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeDefined()
   })
 
@@ -119,11 +119,11 @@ for (const surface of SURFACES) {
     await measureFive($, clock, [40, 45, 50, 55])
     const ui = await $.ui.mount({ ...PANE, surface })
 
-    const verdict = (await ui.find({ type: 'Text', text: /^At this pace the 5-hour allowance runs out around .+, before it refills \(.+\)$/ })) as any
+    const verdict = (await ui.find({ type: 'Text', text: /^At this pace the 5-hour allowance runs out around .+, before it refills$/ })) as any
     expect(verdict).toBeDefined()
     expect(verdict?.props.color).toBe('warning')
     expect(await ui.find({ type: 'Text', text: '5-hour allowance 55% used · rising 60% an hour' })).toBeUndefined()
-    await ui.press({ key: 'fold-pace' })
+    await ui.press({ key: 'fold-hud-pace' })
     expect(await ui.find({ type: 'Text', text: '5-hour allowance 55% used · rising 60% an hour' })).toBeDefined()
   })
 
@@ -133,7 +133,7 @@ for (const surface of SURFACES) {
     await measureFive($, clock, [30])
     await turn($, 't1')
     const ui = await $.ui.mount({ ...PANE, surface })
-    await ui.press({ key: 'fold-pace' })
+    await ui.press({ key: 'fold-hud-pace' })
 
     expect(await ui.find({ type: 'Text', text: 'Last turn used 14% of the 5-hour allowance' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /your other chats on the account count too/ })).toBeDefined()

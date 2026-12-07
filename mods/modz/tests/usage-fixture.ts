@@ -1,7 +1,5 @@
-// The Usage page's preview data as session-budget, cache-tax and hud-pro make it (a test cannot import another mod's
-// files): the owner's case on 2026-12-07, a weekly brake at 85 percent, a chat ready for 58 more minutes on Fable 5.2,
-// and a 363.1k memory in a 700k window, by category. Made by their own section functions; remake it when their words
-// change.
+// The Usage page's preview data: session-budget's, cache-tax's and hud-pro's own fixtures together, made by
+// tools/usage-fixture/make.ts (each mod's test checks its part). Remake it when their words change.
 export const USAGE_FIXTURE = {
  "tr": {
   "budget": {
@@ -76,12 +74,12 @@ export const USAGE_FIXTURE = {
      "details": [
       "model · Fable 5.2",
       "hazır mı · evet, 58 dk kaldı",
-      "hafıza · 363.098 token",
+      "hafıza · 363,1k token",
       "bedel · baştan okumak $5,81 (hazırken bir tur $0,07)",
-      "hazır tutma · kapalı",
-      "değer mi · 80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin, ama hazır tutma bir seferde en çok 12 tazeleme yapar",
+      "uzun süre hazır tutma (/keepwarm) · kapalı",
+      "değer mi · 80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin, ama uzun süre hazır tutma bir seferde en çok 12 tazeleme yapar",
       "koruma · yalnızca uyarır",
-      "bu sohbet · sohbet 0 kez baştan okundu, $0,00",
+      "baştan okundu · 0 kez, $0,00",
       "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
      ],
      "commands": [
@@ -101,7 +99,7 @@ export const USAGE_FIXTURE = {
    "segments": [
     {
      "label": "Mesajlar",
-     "tokens": 268800,
+     "tokens": 268698,
      "kind": "used"
     },
     {
@@ -126,7 +124,7 @@ export const USAGE_FIXTURE = {
     },
     {
      "label": "Boş",
-     "tokens": 303900,
+     "tokens": 303902,
      "kind": "free"
     },
     {
@@ -135,9 +133,10 @@ export const USAGE_FIXTURE = {
      "kind": "reserve"
     }
    ],
-   "total": 700100,
-   "usedTokens": 363200,
+   "total": 700000,
+   "usedTokens": 363098,
    "window": 700000,
+   "percent": 52,
    "compactAt": 650000
   }
  },
@@ -214,12 +213,12 @@ export const USAGE_FIXTURE = {
      "details": [
       "model · Fable 5.2",
       "kept ready · yes, 58m left",
-      "chat memory · 363,098 tokens",
+      "chat memory · 363.1k tokens",
       "cost · full re-read $5.81 (a turn while ready $0.07)",
-      "keep ready · off",
-      "worth it · up to 80 refreshes cost the same as one full re-read; at one every 50m, that covers ≈2d 18h away, though one stretch of keeping it ready stops after 12",
+      "keep ready for longer (/keepwarm) · off",
+      "worth it · up to 80 refreshes cost the same as one full re-read; at one every 50m, that covers ≈2d 18h away, though one stretch of keeping it ready for longer stops after 12",
       "guard · only warns",
-      "this chat · 0 full re-reads paid, $0.00",
+      "read again in full · 0 times, $0.00",
       "$ are estimates at list prices; on a subscription the share of your usage allowance is what counts."
      ],
      "commands": [
@@ -239,7 +238,7 @@ export const USAGE_FIXTURE = {
    "segments": [
     {
      "label": "Messages",
-     "tokens": 268800,
+     "tokens": 268698,
      "kind": "used"
     },
     {
@@ -264,7 +263,7 @@ export const USAGE_FIXTURE = {
     },
     {
      "label": "Free",
-     "tokens": 303900,
+     "tokens": 303902,
      "kind": "free"
     },
     {
@@ -273,9 +272,10 @@ export const USAGE_FIXTURE = {
      "kind": "reserve"
     }
    ],
-   "total": 700100,
-   "usedTokens": 363200,
+   "total": 700000,
+   "usedTokens": 363098,
    "window": 700000,
+   "percent": 52,
    "compactAt": 650000
   }
  }

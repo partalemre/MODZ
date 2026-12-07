@@ -164,11 +164,13 @@ export function cardText(s: State, now: number): string {
   return lines.join('\n')
 }
 
-/** How often this chat was read again in full and what that came to. */
-export function sessionText(s: State): string {
+/** What this chat's full re-reads came to; one with no price row is counted apart, never totalled as $0.00. */
+export function rereadPaidText(s: State): string {
   const priced = s.misses.filter(m => m.usd != null)
   const paid = fmtUsd(priced.reduce((a, m) => a + (m.usd ?? 0), 0))
-  // A cold write with no price row is counted apart, never totalled as $0.00.
   const unpriced = s.misses.length - priced.length
-  return say().session(s.misses.length, unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid)
+  return unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid
 }
+
+/** How often this chat was read again in full and what that came to. */
+export const sessionText = (s: State): string => say().session(s.misses.length, rereadPaidText(s))

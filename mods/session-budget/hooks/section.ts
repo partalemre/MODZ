@@ -1,4 +1,4 @@
-import { BRAKE_DEFAULT } from './brake'
+import { BRAKE_DEFAULT, MAX_PERCENT } from './brake'
 import { WARN_RATIO, describe, etaMinutes, etaText, ratioOf } from './budget'
 import { rowWords } from './row-words'
 import { words } from './words'
@@ -10,9 +10,8 @@ import type { Budget, UsageRow, UsageSection } from '../types'
 
 export type SectionSpec = { budget: Budget | null; brakeAt: number | null; isWeeklyBrake?: boolean; isEnabled: boolean; nowMs: number }
 
-// "Ask later" offers the brake this many points higher, never past the top a brake can sit at.
+// "Ask later" offers the brake this many points higher, never past the top `/budget brake` accepts.
 const BRAKE_STEP = 5
-const BRAKE_TOP = 95
 
 function toneOf(budget: Budget | null): UsageSection['tone'] {
   if (budget === null) return 'neutral'
@@ -37,7 +36,7 @@ function brakeRow(spec: SectionSpec): UsageRow {
   const base = { id: 'brake', name: say.brake, hint: say.brakeHint(isWeekly) }
   if (spec.brakeAt === null) return { ...base, value: say.off, commands: say.brakeOffCommands(BRAKE_DEFAULT) }
 
-  const later = Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP)
+  const later = Math.min(spec.brakeAt + BRAKE_STEP, MAX_PERCENT)
   // At the top already, "ask later" would offer the same line: only turning it off is left.
   const [askLater, turnOff] = say.brakeOnCommands(later)
   const commands = [...(later > spec.brakeAt && askLater !== undefined ? [askLater] : []), ...(turnOff === undefined ? [] : [turnOff])]

@@ -1,10 +1,10 @@
 import type { RenderElement } from 'claude-code'
 
-import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, resetText, sparkText } from './format'
+import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, sparkText } from './format'
 import { seriesOf } from './history'
 import { contextCard } from './context-card'
 import type { CardView, PaneSvg } from './context-card'
-import { rowTree, verdictTree } from './fold'
+import { detailsFold, rowTree, verdictTree } from './fold'
 import { HomeButton } from './home'
 import { barTree, toneText } from './line'
 import type { Ui } from './line'
@@ -73,12 +73,13 @@ function noteOf(gauge: GaugeView): { note: string; noteTone: Tile['noteTone'] } 
   return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
 }
 
+// The tile says no reset: when each window refills is said once, in full words, under the verdict.
 function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   const series = seriesOf(view.history, gauge.id)
 
   return {
     label: gauge.long,
-    meta: gauge.reset === '' ? '' : resetText(gauge.reset),
+    meta: '',
     value: gaugeValue(gauge),
     ...noteOf(gauge),
     tone: gauge.tone,
@@ -90,40 +91,38 @@ function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   }
 }
 
-// What a tile shows without the clock: a reset's countdown, the pace tick and a pace note move with time alone,
-// and redraw the tiles without the sweep a real change gets.
+// What a tile shows without the clock: the pace tick and a pace note move with time alone, and redraw the tiles
+// without the sweep a real change gets.
 function stillTile(tile: Tile, gauge: GaugeView | undefined) {
-  const isCountdown = gauge !== undefined && gauge.reset !== ''
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast
 
-  return { ...tile, meta: isCountdown ? '' : tile.meta, note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
+  return { ...tile, note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
 }
 
-// A limit window means a subscription: its dollars are list-price arithmetic, not a bill.
-const isSubscriber = (view: PaneView): boolean => view.usage?.gauges.some(gauge => gauge.id !== CONTEXT) === true
+// A 5-hour or weekly allowance means a subscription: its dollars are list-price arithmetic, not a bill. A spend
+// limit (a gateway's) is a bill, so it does not count.
+const PLAN_WINDOWS: readonly string[] = ['five_hour', 'seven_day']
+const isSubscriber = (view: PaneView): boolean => view.usage?.gauges.some(gauge => PLAN_WINDOWS.includes(gauge.id)) === true
 
 const turnText = (turn: HudTurn): string =>
   words().turn({ input: compact(turn.input), output: compact(turn.output), cache: percentText(cachePercent(turn)), requests: turn.requests })
 
-// The cost as one of the view's rows: the figure, what it is, and the last turn's tokens folded under it.
-function costRow(view: PaneView, usd: number): UsageRow {
-  const say = pageWords()
-  const turn = view.turn
+// The cost as one of the view's rows: the figure and what it is.
+const costRow = (view: PaneView, usd: number): UsageRow => ({
+  id: 'cost',
+  name: pageWords().costName,
+  value: costText(usd),
+  hint: isSubscriber(view) ? pageWords().costHintPlan : pageWords().costHintPaid,
+})
 
-  return {
-    id: 'cost',
-    name: say.costName,
-    value: costText(usd),
-    hint: isSubscriber(view) ? say.costHintPlan : say.costHintPaid,
-    details: turn === null || turn.requests === 0 ? [] : [turnText(turn)],
-  }
-}
+// What the last turn read and wrote, folded under the memory, whose reading it is: there whether or not a cost is.
+const memoryDetails = (view: PaneView): string[] => (view.turn === null || view.turn.requests === 0 ? [] : [turnText(view.turn)])
 
 function terminalRow(ui: Ui, gauge: GaugeView, view: PaneView) {
   const { Box, Text } = ui
   const width = Math.max(BAR_MIN, Math.min(BAR_MAX, view.columns - ROW_CHROME))
   const series = seriesOf(view.history, gauge.id)
-  const extras = [gauge.forecast, gauge.reset === '' ? '' : words().resetsIn(gauge.reset), gauge.forecast === '' ? rangeText(series) : ''].filter(part => part !== '')
+  const extras = [gauge.forecast, gauge.forecast === '' ? rangeText(series) : ''].filter(part => part !== '')
 
   return (
     <Box key={`gauge-${gauge.id}`} flexDirection="row" columnGap={1}>
@@ -137,7 +136,9 @@ function terminalRow(ui: Ui, gauge: GaugeView, view: PaneView) {
 }
 
 function cardOf(view: PaneView, gauges: readonly GaugeView[], width?: number): CardView {
-  const forecast = gauges.find(gauge => gauge.id === CONTEXT)?.forecast ?? ''
+  // The turns left are the memory's own estimate: said whether or not the line above the prompt has a meter for it.
+  const turnsLeft = view.forecasts.turnsLeft
+  const forecast = gauges.find(gauge => gauge.id === CONTEXT)?.forecast ?? (turnsLeft === null ? '' : words().turnsLeft(turnsLeft))
 
   return {
     ...view.card,
@@ -179,12 +180,18 @@ function body(ui: Ui, view: PaneView, usage: HudUsage) {
   const folds = view.sections.folds
   const allowance = view.allowance
 
+  // One rhythm: the same gap between every block, none inside one.
   return (
-    <Box flexDirection="column">
-      {metersTree(ui, view, gauges.filter(gauge => gauge.id !== CONTEXT))}
-      {allowance !== null && verdictTree(ui, { id: 'pace', text: allowance.verdict, tone: allowance.tone, details: allowance.details, folds })}
-      {contextCard(ui, cardOf(view, gauges, width))}
-      {usage.costUsd !== null && rowTree(ui, costRow(view, usage.costUsd), folds)}
+    <Box flexDirection="column" rowGap={1}>
+      <Box flexDirection="column">
+        {metersTree(ui, view, gauges.filter(gauge => gauge.id !== CONTEXT))}
+        {allowance !== null && verdictTree(ui, { id: 'hud-pace', text: allowance.verdict, tone: allowance.tone, resets: allowance.resets, details: allowance.details, folds })}
+      </Box>
+      <Box flexDirection="column" rowGap={1}>
+        {contextCard(ui, cardOf(view, gauges, width))}
+        {detailsFold(ui, { id: 'hud-memory', details: memoryDetails(view), folds })}
+      </Box>
+      {usage.costUsd !== null && rowTree(ui, { id: 'hud-cost', row: costRow(view, usage.costUsd), folds })}
       {sectionsTree(ui, restOf(view))}
       {view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg })}
     </Box>
@@ -206,7 +213,7 @@ export function paneTree(ui: Ui, view: PaneView) {
   const isUnread = isUnreadOf(usage)
 
   return (
-    <Box flexDirection="column">
+    <Box flexDirection="column" rowGap={1}>
       {led !== undefined && sectionTree(ui, led, view.sections)}
       {isUnread || usage === null ? <Text dimColor>{words().noReadings}</Text> : body(ui, view, usage)}
       {isUnread && sectionsTree(ui, restOf(view))}

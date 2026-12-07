@@ -109,7 +109,7 @@ test('a row\'s fold is handed to hud-pro, which keeps it; open, its command copi
 
   await $.command.run({ command: 'hp-open', args: '' })
   expect(await ui.find({ type: 'Text', text: '/budget 20%' })).toBeDefined()
-  expect(((await ui.find({ type: 'Button', key: 'fold-budget' })) as any)?.props.label).toBe('Budget')
+  expect(((await ui.find({ type: 'Button', key: 'fold-budget' })) as any)?.props.label).toBe('Ayrıntılar')
   await ui.press({ key: 'copy-budget-0' })
   expect(copied).toEqual(['/budget 20%'])
 })

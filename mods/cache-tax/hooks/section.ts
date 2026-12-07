@@ -4,11 +4,11 @@
 
 import { breakEvenPings, coldUsd, isCold, MAX_PINGS, MAX_PING_OUTPUT, priceOf, untilCold, warmUsd, SOON_MS } from './core'
 import type { State } from './core'
-import { fmtDuration, fmtInt, fmtUsd } from './fmt'
+import { fmtCount, fmtDuration, fmtUsd } from './fmt'
 import { modelName } from './model-switch'
 import { rowWords } from './row-words'
 import { bandWords } from './ui-words'
-import { cardText, heldText, say, sessionText, stateRow } from './words'
+import { cardText, heldText, rereadPaidText, say, stateRow } from './words'
 import type { UsageRow, UsageSection } from '../types'
 
 function toneOf(s: State, now: number): UsageSection['tone'] {
@@ -57,12 +57,12 @@ function detailsOf(s: State, now: number): string[] {
   return [
     `${rowWords().model} · ${s.lastModel === null ? say().noModel : modelName(s.lastModel)}`,
     `${labels.state} · ${stateRow(s, now)}`,
-    `${labels.context} · ${say().context(fmtInt(s.ctx))}`,
+    `${labels.context} · ${say().context(fmtCount(s.ctx))}`,
     `${labels.cost} · ${hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice}`,
     `${rowWords().keepReady} · ${keepText(s, now)}`,
     ...(pings === null ? [] : [`${labels.even} · ${evenText(s, pings)}`]),
     `${labels.guard} · ${guardText(s)}`,
-    `${labels.session} · ${sessionText(s)}`,
+    `${rowWords().rereadLabel} · ${rowWords().rereads(s.misses.length, rereadPaidText(s))}`,
     bandWords().listPrice,
   ]
 }

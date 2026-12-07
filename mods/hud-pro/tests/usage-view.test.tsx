@@ -1,8 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { setLang } from '../hooks/lang'
-import { allowanceOf } from '../hooks/pace-section'
-import { isSection } from '../hooks/sections'
+import { isSection, rowsOf } from '../hooks/sections'
 import { measure } from '../hooks/svg'
 import { pastSvg } from '../hooks/svg-past'
 import { MS_PER_HOUR, PANE, USAGE, start, stubSession } from './stubs'
@@ -11,26 +10,6 @@ import { MS_PER_HOUR, PANE, USAGE, start, stubSession } from './stubs'
 // changes its label, rows another mod publishes with commands to copy, and a history whose labels never run together.
 
 const PX_PER_COLUMN = 9
-const RESET = new Date(94 * MS_PER_HOUR).toISOString()
-const week = (percent: number) => ({ id: 'seven_day', label: 'week', percent, resetsAt: RESET })
-
-test('the verdict says the allowance lasts, or in the warning tone when it runs out first, or that it is used up', () => {
-  setLang('tr')
-  const lasts = allowanceOf({ pace: { gauge: week(10), readings: 9, perHour: 0.1, fullAt: null }, shares: [], nowMs: 0 })
-  expect(lasts?.verdict).toMatch(/^Bu hızla haftalık hak yenilenene kadar yetiyor \(.+\)$/)
-  expect(lasts?.tone).toBe('neutral')
-  const short = allowanceOf({ pace: { gauge: week(80), readings: 9, perHour: 2, fullAt: 10 * MS_PER_HOUR }, shares: [], nowMs: 0 })
-  expect(short?.verdict).toMatch(/^Bu hızla haftalık hak yetmeyecek: yaklaşık .+ biter \(yenilenme .+\)$/)
-  expect(short?.tone).toBe('warn')
-  expect(allowanceOf({ pace: { gauge: week(100), readings: 9, perHour: 2, fullAt: null }, shares: [], nowMs: 0 })).toMatchObject({ tone: 'danger', verdict: expect.stringMatching(/^Haftalık hak doldu; yenilenme /) })
-  setLang('en')
-  expect(allowanceOf({ pace: { gauge: week(10), readings: 9, perHour: 0.1, fullAt: null }, shares: [], nowMs: 0 })?.verdict).toMatch(/^At this pace the weekly allowance lasts until it refills \(/)
-  expect(allowanceOf({ pace: null, shares: [], nowMs: 0 })).toBeNull()
-  // A full window whose reset has passed kept the week before's reading: no red "used up" on it.
-  const refilled = allowanceOf({ pace: { gauge: week(100), readings: 0, perHour: null, fullAt: null }, shares: [], nowMs: 95 * MS_PER_HOUR })
-  expect(refilled?.tone).toBe('neutral')
-  expect(refilled?.verdict).not.toMatch(/used up/)
-})
 
 // The owner's chat: a long-window model (1M) whose chat works in a 700k compaction window, 363.1k of it used.
 const BIG = {
@@ -82,16 +61,16 @@ for (const surface of ['desktop', 'terminal'] as const) {
     stubSession(on, USAGE)
     await start($, surface)
     const ui = await $.ui.mount({ ...PANE, surface })
-    const labelOf = async () => ((await ui.find({ type: 'Button', key: 'fold-pace' })) as any)?.props.label
-    const markOf = async () => (await ui.findAll({ type: 'Text', text: /^[▸▾]$/ })).map((found: any) => found.text)
+    const labelOf = async () => ((await ui.find({ type: 'Button', key: 'fold-hud-pace' })) as any)?.props.label
+    const markOf = async () => (await ui.findAll({ type: 'Text', text: /^[+−]$/ })).map((found: any) => found.text)
 
     expect(await labelOf()).toBe('Ayrıntılar')
-    expect(await markOf()).toEqual(['▸'])
-    await ui.press({ key: 'fold-pace' })
+    expect(await markOf()).toEqual(['+'])
+    await ui.press({ key: 'fold-hud-pace' })
     expect(await labelOf()).toBe('Ayrıntılar')
-    expect(await markOf()).toEqual(['▾'])
-    await ui.press({ key: 'fold-pace' })
-    expect(await markOf()).toEqual(['▸'])
+    expect(await markOf()).toEqual(['−'])
+    await ui.press({ key: 'fold-hud-pace' })
+    expect(await markOf()).toEqual(['+'])
   })
 }
 
@@ -111,11 +90,16 @@ const ROWS_MOD = {
   },
 }
 
-test('a section\'s rows are checked before they are drawn', () => {
+test('a bad row is left out, never the section: with none left its old lines are drawn', () => {
+  const good = ROWS.rows[0]
   expect(isSection(ROWS)).toBe(true)
-  expect(isSection({ ...ROWS, rows: [{ ...ROWS.rows[0], value: 3 }] })).toBe(false)
-  expect(isSection({ ...ROWS, rows: [{ ...ROWS.rows[0], commands: [{ text: '/x' }] }] })).toBe(false)
-  expect(isSection({ ...ROWS, rows: [{ ...ROWS.rows[0], tone: 'loud' }] })).toBe(false)
+  for (const bad of [{ ...good, value: 3 }, { ...good, name: '' }, { ...good, id: ' ' }, { ...good, commands: [{ text: '/x' }] }, { ...good, tone: 'loud' }]) {
+    expect(isSection({ ...ROWS, rows: [bad, { ...good, id: 'brake' }] })).toBe(true)
+    expect(rowsOf({ ...ROWS, rows: [bad, { ...good, id: 'brake' }] } as any).map(row => row.id)).toEqual(['brake'])
+    expect(rowsOf({ ...ROWS, rows: [bad] } as any)).toEqual([])
+  }
+  // An old-shape section, with no rows at all, is drawn as before.
+  expect(isSection({ id: 'effort', title: 'Effort', tone: 'neutral', at: 1, lines: ['Mode: Route'] })).toBe(true)
 })
 
 test('a row says its name, state and use; its fold opens the details and a command with a Copy button', { plugins: [ROWS_MOD] } as any, async ($: any, on: any) => {
@@ -140,9 +124,15 @@ test('a row says its name, state and use; its fold opens the details and a comma
 
 // The figures' texts in the history drawing, with where each starts and how wide it is.
 function textsOf(source: string) {
-  return [...source.matchAll(/<text class="(f-hi num|f-lo)" x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(match => ({
-    x: Number(match[2]), y: Number(match[3]), size: Number(match[4]), text: match[5] ?? '', isMono: match[1] === 'f-hi num',
-  }))
+  // A centred text (a weekday's letter) starts half its width left of its x.
+  return [...source.matchAll(/<text class="(f-hi num|f-lo)" x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"([^>]*)>([^<]*)<\/text>/g)].map(match => {
+    const text = match[6] ?? ''
+    const size = Number(match[4])
+    const isMono = match[1] === 'f-hi num'
+    const isCentred = (match[5] ?? '').includes('text-anchor="middle"')
+
+    return { x: Number(match[2]) - (isCentred ? measure(text, size, isMono) / 2 : 0), y: Number(match[3]), size, text, isMono }
+  })
 }
 
 // The heatmap's day cells, each a square of this many px.
@@ -180,3 +170,32 @@ for (const lang of ['tr', 'en'] as const) {
     }
   }
 }
+
+// Stands for a meter mod whose section has a bad row beside a good one, and a button of its own.
+const MIXED_MOD = {
+  name: 'cache-tax',
+  register(on: any) {
+    const section = {
+      id: 'cache', title: 'Hazır sohbet', tone: 'neutral', at: 1, lines: ['eski satır'],
+      rows: [{ id: 'cache', name: '', value: 'x', hint: 'y' }, { id: 'cache', name: 'Hazır sohbet', value: 'hazır', hint: 'Bir saat hazır tutar.', commands: [{ text: '/keepwarm', says: 'Hazır tut' }] }],
+      actions: [{ id: 'status', label: 'Durumu göster' }],
+    }
+    on('command.run', { command: 'ct-rows' }, async ($: any) => (await $.state.set({ plugin: 'cache-tax', key: 'section' }, section), {}))
+  },
+}
+
+test('terminal: a bad row is left out, the good one drawn, the section\'s button after it, and Copy works', { plugins: [MIXED_MOD] } as any, async ($: any, on: any) => {
+  stubSession(on, USAGE)
+  const copied: unknown[] = []
+  on('ui.copy', (_: any, e: any) => (copied.push(e.text), { value: { isCopied: true } }))
+  await start($, 'terminal')
+  await $.command.run({ command: 'ct-rows', args: '' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  expect(await ui.find({ type: 'Text', text: 'hazır' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^x$/ })).toBeUndefined()
+  expect(((await ui.find({ type: 'Button', key: 'usage-cache-status' })) as any)?.props.label).toBe('Durumu göster')
+  await ui.press({ key: 'fold-cache' })
+  await ui.press({ key: 'copy-cache-0' })
+  expect(copied).toEqual(['/keepwarm'])
+})

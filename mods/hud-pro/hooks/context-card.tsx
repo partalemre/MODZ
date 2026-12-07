@@ -4,7 +4,9 @@ import type { ContextView, Segment } from './breakdown'
 import { compact, CONTEXT, percentText, sparkText, toneOf } from './format'
 import type { Ui } from './line'
 import { memoryOf } from './memory'
+import { pageWords } from './page-words'
 import { motion } from './pane-motion'
+import { terminalColor } from './theme'
 import { contextSvg } from './svg-context'
 import { words } from './words'
 import type { HudCompacted, HudContext } from '../types'
@@ -88,7 +90,8 @@ function legendLines(view: ContextView): string[] {
 function figuresOf(card: CardView) {
   const memory = memoryOf(card)
   if (memory === null) return { meta: '', value: '', tone: 'neutral' as const }
-  const meta = memory.window === null ? `~${compact(memory.tokens)}` : words().estimate(compact(memory.tokens), compact(memory.window))
+  // The same short count every mod uses for it ("363,1k"), with no "~": it is /context's own figure.
+  const meta = memory.window === null ? compact(memory.tokens) : `${compact(memory.tokens)} / ${compact(memory.window)}`
   const percent = memory.percent
 
   return { meta, value: percent === null ? '' : percentText(percent), tone: percent === null ? ('neutral' as const) : toneOf({ id: CONTEXT, percent, pace: null }) }
@@ -105,11 +108,15 @@ function actions(ui: Ui, card: CardView) {
   const { Box, Button, Text } = ui
   const result = compactedText(card.lastCompact)
   if (card.context === null && result === '') return null
+  // Past the point where summarizing pays, the button says why it is worth a press, in the memory's own tone.
+  const tone = figuresOf(card).tone
+  const worth = tone === 'neutral' || card.isCompacting ? null : terminalColor(tone)
 
   return (
-    <Box flexDirection="row" alignItems="center" columnGap={2} marginTop={1}>
+    <Box flexDirection="row" alignItems="center" columnGap={2} flexWrap="wrap">
       {card.context !== null && !card.isCompacting && <Button key="compact-now" label={words().compactNow} onPress={card.compact} />}
       {card.isCompacting && <Text dimColor>{words().compacting}</Text>}
+      {worth !== null && <Text color={worth}>{pageWords().worthSummarizing}</Text>}
       {result !== '' && <Text dimColor>{result}</Text>}
     </Box>
   )
@@ -148,7 +155,7 @@ export function contextCard(ui: Ui, card: CardView) {
   const { Box } = ui
 
   return (
-    <Box key="context-card" flexDirection="column" marginTop={1}>
+    <Box key="context-card" flexDirection="column" rowGap={1}>
       {bodyOf(ui, card)}
       {actions(ui, card)}
     </Box>

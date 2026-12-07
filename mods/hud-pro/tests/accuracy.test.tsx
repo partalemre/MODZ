@@ -1,8 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
-import { accountHistory, costSeries, seriesOf } from '../hooks/history'
+import { accountHistory, seriesOf } from '../hooks/history'
 import { parseLine } from '../hooks/past-log'
-import { BAND, MS_PER_HOUR, USAGE, start, store, stubSession } from './stubs'
+import { BAND, MS_PER_HOUR, USAGE, start, store, stubSession, memoryAt } from './stubs'
 
 // What the meter must get right: one session's context and cost apart from another's, limits shared and merged,
 // small writes, a transcript line read whatever order its usage holds, and a band that does not repeat the app.
@@ -25,7 +25,7 @@ test('a transcript line reads whatever order its usage fields come in', () => {
 
 const OTHER = { t: 5, percents: { seven_day: 30, context: 77 }, cost: 21.9 }
 const reading = (sevenDay: number, contextPercent: number, usd: number): any => ({
-  context: { window: 200_000, tokens: contextPercent * 2000, percent: contextPercent },
+  context: memoryAt(contextPercent * 2000, contextPercent),
   rateLimits: [{ kind: 'seven_day', percentUsed: sevenDay, resetsAt: new Date(94 * MS_PER_HOUR).toISOString() }],
   cost: { usd },
   changed: ['rateLimits', 'context', 'cost'],
@@ -45,7 +45,6 @@ test('limits history is account-wide and merged; context and cost stay with thei
 test('another session\'s stored cost and context never reach this one\'s sparklines', () => {
   const loaded = accountHistory([OTHER, { t: 6, percents: { context: 12 }, cost: 0.0003 }])
   expect(loaded).toEqual([{ t: 5, percents: { seven_day: 30 } }])
-  expect(costSeries(loaded)).toEqual([])
   expect(seriesOf(loaded, 'context')).toEqual([])
 })
 

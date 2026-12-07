@@ -15,6 +15,7 @@ type PageWords = {
   copied: string
   notCopied: string
   cacheRead: (tokens: string) => string
+  worthSummarizing: string
 }
 
 const EN: PageWords = {
@@ -27,6 +28,7 @@ const EN: PageWords = {
   copy: 'Copy',
   copied: 'Copied: paste it into your message box.',
   notCopied: 'Could not copy; select the line and copy it yourself.',
+  worthSummarizing: 'worth summarizing now',
   cacheRead: tokens => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`,
 }
 
@@ -40,6 +42,7 @@ const TR: PageWords = {
   copy: 'Kopyala',
   copied: 'Kopyalandı: mesaj kutuna yapıştır.',
   notCopied: 'Kopyalanamadı; satırı seçip kendin kopyala.',
+  worthSummarizing: 'özetlemek iyi olur',
   cacheRead: tokens => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`,
 }
 

@@ -721,7 +721,6 @@ const TR = {
 const rowWords = () => pick({ en: EN, tr: TR });
 
 const BRAKE_STEP = 5;
-const BRAKE_TOP = 95;
 function toneOf(budget) {
   if (budget === null)
     return "neutral";
@@ -744,7 +743,7 @@ function brakeRow(spec) {
   const base = { id: "brake", name: say.brake, hint: say.brakeHint(isWeekly) };
   if (spec.brakeAt === null)
     return { ...base, value: say.off, commands: say.brakeOffCommands(BRAKE_DEFAULT) };
-  const later = Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP);
+  const later = Math.min(spec.brakeAt + BRAKE_STEP, MAX_PERCENT$1);
   const [askLater, turnOff] = say.brakeOnCommands(later);
   const commands = [...later > spec.brakeAt && askLater !== undefined ? [askLater] : [], ...turnOff === undefined ? [] : [turnOff]];
   return { ...base, value: say.brakeOn(spec.brakeAt), commands };

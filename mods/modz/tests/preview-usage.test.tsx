@@ -1,5 +1,5 @@
 // The hub's Usage page as the owner saw it (weekly allowance at 10 %, a 363.1k memory in a 700k window, $510.87),
-// for bin/preview: at three pane widths, Turkish and English, folds shut and two open. The sections are the ones
+// for bin/preview: at three pane widths, Turkish and English, folds shut and every fold open. The sections are the ones
 // session-budget and cache-tax made (usage-fixture.ts); hud-pro's state is kept by a stand-in, as the hub reads it.
 import { expect, mock } from 'claude-code/testing'
 import { test } from './budget'
@@ -68,12 +68,20 @@ const cacheMod = {
   },
 }
 
+// The app reports about 9 px a column (hud-pro pane.tsx); the renderer lays 8 px a unit. The frame is the pane's
+// real width, so the drawings and the text column share one right edge as they do in the app.
+const PX_PER_COLUMN = 9
+const RENDER_UNIT = 8
 const print = (label: string, cols: number, tree: unknown) => {
-  for (const theme of ['dark', 'light']) console.log(`@@TREE@@${label}-${theme}@@` + JSON.stringify({ type: 'Box', props: { width: cols, flexDirection: 'column' }, children: [tree] }))
+  const width = Math.round((cols * PX_PER_COLUMN) / RENDER_UNIT)
+  for (const theme of ['dark', 'light']) console.log(`@@TREE@@${label}-${theme}@@` + JSON.stringify({ type: 'Box', props: { width, flexDirection: 'column' }, children: [tree] }))
 }
 
+// Every fold the page has, opened at once.
+const ALL_FOLDS = ['hud-pace', 'hud-memory', 'budget', 'budget-brake', 'cache']
+
 for (const lang of ['tr', 'en'] as const) {
-  test(`preview: the Usage page (${lang}), folds shut and the ready chat's open`, { timeoutMs: 40_000, plugins: [hudPro, budgetMod, cacheMod] }, async ($: any, on: any) => {
+  test(`preview: the Usage page (${lang}), folds shut and all open`, { timeoutMs: 40_000, plugins: [hudPro, budgetMod, cacheMod] }, async ($: any, on: any) => {
     stubWorld(on, { hasOwnClock: true, env: lang === 'tr' ? { MODZ_LANG: 'tr' } : {} })
     const clock = mock.clock(on, { now: NOW })
     await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
@@ -88,8 +96,11 @@ for (const lang of ['tr', 'en'] as const) {
       print(`page-usage-${lang}-${cols}`, cols, tree)
       await ui.unmount()
     }
-    await $.command.run({ command: 'hp-open', args: JSON.stringify(['cache', 'pace']) })
-    const ui = await $.ui.mount({ ...pane(50), surface: 'desktop' })
-    print(`page-usage-${lang}-50-open`, 50, await ui.drawn())
+    await $.command.run({ command: 'hp-open', args: JSON.stringify(ALL_FOLDS) })
+    for (const cols of [34, 50, 80]) {
+      const ui = await $.ui.mount({ ...pane(cols), surface: 'desktop' })
+      print(`page-usage-${lang}-${cols}-open`, cols, await ui.drawn())
+      await ui.unmount()
+    }
   })
 }

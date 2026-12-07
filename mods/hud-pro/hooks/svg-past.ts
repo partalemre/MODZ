@@ -2,7 +2,7 @@ import { compact } from './format'
 import { LEVELS } from './past'
 import { escape, groupLabel, measure, svgDoc } from './svg'
 import type { SvgDoc } from './svg'
-import { words } from './words'
+import { weekdays, words } from './words'
 import type { HudCell, HudPast } from '../types'
 
 // The history section on the desktop, on the pane with no box: its label and the range, four figures in two columns (active days, sessions,
@@ -19,6 +19,8 @@ const STAT_COLUMNS = 2
 const CELL = { size: 11, gap: 3, radius: 2 } as const
 const DAYS_PER_WEEK = 7
 const HEAT_GAP = 16
+// The weekday letters under a week's row of days.
+const LETTER = { size: 10, gap: 4, descent: 3 } as const
 const BOTTOM_PAD = 2
 // The shade of each level above none, in ink: the busiest day is full strength.
 const LEVEL_OPACITY = [0, 0.3, 0.5, 0.75, 1] as const
@@ -68,30 +70,52 @@ function cellSvg(cell: HudCell, at: { x: number; y: number }): string {
   return `<rect ${paint} x="${at.x}" y="${at.y}" width="${CELL.size}" height="${CELL.size}" rx="${CELL.radius}"><title>${tip}</title></rect>`
 }
 
-function heatSvg(cells: readonly HudCell[], origin: { x: number; y: number }): string {
-  const first = cells[0]?.weekday ?? 0
+// A heatmap's size and drawing. A week is one row of seven days, each with its weekday's letter under it; a month is
+// a column per week and a row per weekday, Sunday on top.
+type Heat = { w: number; h: number; draw: (origin: { x: number; y: number }) => string }
 
-  return cells
-    .map((cell, index) => {
-      const place = first + index
-      const x = origin.x + Math.floor(place / DAYS_PER_WEEK) * stride
-      const y = origin.y + (place % DAYS_PER_WEEK) * stride
+function weekHeat(cells: readonly HudCell[]): Heat {
+  const letterY = CELL.size + LETTER.gap + LETTER.size
+  const draw = (origin: { x: number; y: number }) =>
+    cells
+      .map((cell, index) => {
+        const x = origin.x + index * stride
+        const letter = (weekdays()[cell.weekday] ?? '').charAt(0)
 
-      return cellSvg(cell, { x, y })
-    })
-    .join('')
+        return `${cellSvg(cell, { x, y: origin.y })}<text class="f-lo" x="${x + CELL.size / 2}" y="${origin.y + letterY}" font-size="${LETTER.size}" text-anchor="middle">${escape(letter)}</text>`
+      })
+      .join('')
+
+  return { w: cells.length * stride - CELL.gap, h: letterY + LETTER.descent, draw }
 }
+
+function monthHeat(cells: readonly HudCell[]): Heat {
+  const first = cells[0]?.weekday ?? 0
+  const draw = (origin: { x: number; y: number }) =>
+    cells
+      .map((cell, index) => {
+        const place = first + index
+        const x = origin.x + Math.floor(place / DAYS_PER_WEEK) * stride
+        const y = origin.y + (place % DAYS_PER_WEEK) * stride
+
+        return cellSvg(cell, { x, y })
+      })
+      .join('')
+
+  return { w: weeksOf(cells) * stride - CELL.gap, h: DAYS_PER_WEEK * stride - CELL.gap, draw }
+}
+
+const heatOf = (cells: readonly HudCell[]): Heat => (cells.length <= DAYS_PER_WEEK ? weekHeat(cells) : monthHeat(cells))
 
 export function pastSvg(spec: PastCardSpec): SvgDoc {
   const { past, width } = spec
   const grid = gridOf(past, width)
   const statsW = grid.columns * grid.w
-  const heatW = weeksOf(past.cells) * stride - CELL.gap
-  const heatH = DAYS_PER_WEEK * stride - CELL.gap
-  const isBeside = PAD + statsW + HEAT_GAP + heatW + PAD <= width
+  const heat = heatOf(past.cells)
+  const isBeside = PAD + statsW + HEAT_GAP + heat.w + PAD <= width
   const statsH = Math.ceil(statsOf(past).length / grid.columns) * STAT.h
-  const heatAt = isBeside ? { x: width - PAD - heatW, y: TOP } : { x: PAD, y: TOP + statsH }
-  const height = (isBeside ? TOP + Math.max(statsH, heatH) : heatAt.y + heatH) + BOTTOM_PAD
+  const heatAt = isBeside ? { x: width - PAD - heat.w, y: TOP } : { x: PAD, y: TOP + statsH }
+  const height = (isBeside ? TOP + Math.max(statsH, heat.h) : heatAt.y + heat.h) + BOTTOM_PAD
   const range = words().lastDays(past.range)
   const head = [
     groupLabel(words().pastTitle, { x: PAD, y: LABEL_Y }),
@@ -99,5 +123,5 @@ export function pastSvg(spec: PastCardSpec): SvgDoc {
   ].join('')
   const alt = [words().pastTitle, range, ...statsOf(past).map(stat => `${stat.label} ${stat.value}`)].join(' · ')
 
-  return svgDoc({ width, height, body: head + statsSvg(past, { top: TOP, grid }) + heatSvg(past.cells, heatAt), alt })
+  return svgDoc({ width, height, body: head + statsSvg(past, { top: TOP, grid }) + heat.draw(heatAt), alt })
 }

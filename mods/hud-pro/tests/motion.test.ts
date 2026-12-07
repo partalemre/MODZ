@@ -36,7 +36,7 @@ test('desktop: the tiles and the context card cascade in as frames and keep thei
   expect((await sources(pane)).every(source => source.includes('class="m-in"'))).toBe(true)
 })
 
-test('the clock: seconds leave both sources as they were, a minute moves the countdown without a sweep', async ($, on) => {
+test('the clock: seconds leave both sources as they were, a minute sweeps nothing (the refill time is text, not drawn)', async ($, on) => {
   const { clock, pane } = await openPane($, on)
   const [tiles, card] = await sources(pane)
 
@@ -46,8 +46,7 @@ test('the clock: seconds leave both sources as they were, a minute moves the cou
 
   await clock.advance(MINUTE_MS)
   const [ticked, kept] = await sources(pane)
-  expect(tiles).toContain('↻ 2sa 0dk')
-  expect(ticked).toContain('↻ 1sa 59dk')
+  expect(tiles).not.toContain('↻')
   expect(ticked).not.toContain('m-sweep')
   expect(kept).toBe(card)
 })

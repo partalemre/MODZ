@@ -29,7 +29,7 @@ const gauge = (id: string) => ({ id, percent: 10, resetsAt: new Date(MS_PER_HOUR
 
 test('the allowance\'s verdict says why there is no pace yet, not always "too few measurements"', () => {
   setLang('tr')
-  const say = (pace: any) => allowanceOf({ pace, shares: [], nowMs: 0 })?.verdict
+  const say = (pace: any) => allowanceOf({ paces: [pace], shares: [], nowMs: 0 })?.verdict
   expect(say({ gauge: gauge('five_hour'), readings: 1, perHour: null, fullAt: null })).toContain('ölçüm az')
   expect(say({ gauge: gauge('five_hour'), readings: 4, perHour: null, fullAt: null })).toContain('dakikayı bulmadı')
   expect(say({ gauge: gauge('seven_day'), readings: 9, perHour: null, fullAt: null })).toContain('Hafta yeni başladı')

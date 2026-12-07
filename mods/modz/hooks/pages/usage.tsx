@@ -6,7 +6,7 @@ import type { EngineInterface, RenderElement } from 'claude-code'
 
 import { forecastsFrom } from '../../../hud-pro/hooks/context'
 import { setLang } from '../../../hud-pro/hooks/lang'
-import { paceOf } from '../../../hud-pro/hooks/pace'
+import { pacesOf } from '../../../hud-pro/hooks/pace'
 import { allowanceOf } from '../../../hud-pro/hooks/pace-section'
 import { paneTree } from '../../../hud-pro/hooks/pane'
 import { pastViewOf } from '../../../hud-pro/hooks/past'
@@ -78,7 +78,7 @@ type Kept = Awaited<ReturnType<typeof kept>>
 // The verdict on the allowance (hud-pro's own), and what the other meter mods published; a value that is not a
 // section is left out.
 const allowanceFrom = (k: Kept): View['allowance'] =>
-  k.usage === null ? null : allowanceOf({ pace: paceOf({ usage: k.usage, history: k.history, nowMs: k.nowMs }), shares: k.shares, nowMs: k.nowMs })
+  k.usage === null ? null : allowanceOf({ paces: pacesOf({ usage: k.usage, history: k.history, nowMs: k.nowMs }), shares: k.shares, nowMs: k.nowMs })
 
 const sectionsOf = (k: Kept): View['sections']['sections'] => k.published.filter(isSection)
 

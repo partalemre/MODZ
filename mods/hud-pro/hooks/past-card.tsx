@@ -68,7 +68,7 @@ export function pastCard(ui: Ui, card: PastCard) {
   const Svg = card.svg
   if (Svg === undefined || card.width === undefined) {
     return (
-      <Box key="past-card" marginTop={1}>
+      <Box key="past-card">
         {terminalCard(ui, card)}
       </Box>
     )
@@ -76,7 +76,7 @@ export function pastCard(ui: Ui, card: PastCard) {
   const spec = { past: card.past, width: card.width }
 
   return (
-    <Box key="past-card" flexDirection="column" marginTop={1}>
+    <Box key="past-card" flexDirection="column">
       <Svg key="hud-past" {...motion.pic('hud-past', pastSvg(spec), { shows: spec })} />
       {cacheLine(ui, card.past)}
       <Box marginTop={1}>{switchOf(ui, card)}</Box>

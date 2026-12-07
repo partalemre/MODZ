@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { startBudget } from '../hooks/budget'
 import { setLang } from '../hooks/lang'
 import { budgetSection } from '../hooks/section'
+import { INPUT, MADE } from './usage-fixture'
 
 // This mod's section of hud-pro's Usage pane, and `/budget` opening that pane at it while hud-pro runs.
 
@@ -63,8 +64,9 @@ test('its rows: the budget and the brake, each a state, a use, and the commands 
     { value: 'kapalı', commands: [{ text: '/budget brake 85' }] },
   ])
   expect(budgetSection({ budget: null, brakeAt: 85, isEnabled: false, nowMs: 0 }).rows).toMatchObject([{ value: 'kapalı', commands: [{ text: '/session-budget on' }] }])
-  // At the top the brake has no later line to offer: only turning it off.
-  expect(budgetSection({ budget: null, brakeAt: 95, isEnabled: true, nowMs: 0 }).rows?.[1]?.commands?.map(command => command.text)).toEqual(['/budget brake off'])
+  // "Ask later" goes as high as /budget brake takes (100); at the top only turning it off is left.
+  expect(budgetSection({ budget: null, brakeAt: 95, isEnabled: true, nowMs: 0 }).rows?.[1]?.commands?.map(command => command.text)).toEqual(['/budget brake 100', '/budget brake off'])
+  expect(budgetSection({ budget: null, brakeAt: 100, isEnabled: true, nowMs: 0 }).rows?.[1]?.commands?.map(command => command.text)).toEqual(['/budget brake off'])
 })
 
 test('switched off, the section says so and how to turn it on', () => {
@@ -91,3 +93,11 @@ test('/budget alone asks hud-pro for its Usage pane only while hud-pro runs, and
   await run($, 'budget')
   expect(JSON.parse(await run($, 'hud-asked'))).toMatchObject({ section: 'budget' })
 })
+
+// The hub's preview data (modz tests/usage-fixture.ts) is made from this; it must still be what the function makes.
+for (const lang of ['tr', 'en'] as const) {
+  test(`the preview fixture is this mod's own section, field by field (${lang})`, () => {
+    setLang(lang)
+    expect(budgetSection(INPUT as any)).toEqual(MADE[lang] as any)
+  })
+}

@@ -62,7 +62,7 @@ const CATEGORY_TR = {
   Messages: "Mesajlar"
 };
 const categoryLabel = (name) => pick({ en: CATEGORY_EN[name] ?? name, tr: CATEGORY_TR[name] ?? name });
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const plural$1 = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const EN$2 = {
   paneTitle: "Usage",
   refilled: "refilled",
@@ -76,12 +76,12 @@ const EN$2 = {
   bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
   bandUsage: "Write one of: /hud band auto | always | alerts",
   hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
-  readings: (count) => plural(count, "reading", "readings"),
+  readings: (count) => plural$1(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
-  ahead: (points) => `${plural(points, "point", "points")} ahead of an even pace`,
+  ahead: (points) => `${plural$1(points, "point", "points")} ahead of an even pace`,
   pace: (percent) => `even pace ${percent}`,
-  turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, "model call", "model calls")}`,
+  turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural$1(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
   resetsAfter: (reset) => `refills in ${reset}`,
   limitFull: (label) => `${label} used up`,
@@ -99,9 +99,9 @@ const EN$2 = {
   estimate: (used, total) => `~${used} / ${total}`,
   fullAt: (time) => `~full at ${time}`,
   fullAtShort: (time) => `~full ${time}`,
-  turnsLeft: (count) => `~${plural(count, "turn", "turns")} left`,
-  turnsShort: (count) => `~${plural(count, "turn", "turns")}`,
-  lastTurns: (count) => `last ${plural(count, "turn", "turns")}`,
+  turnsLeft: (count) => `~${plural$1(count, "turn", "turns")} left`,
+  turnsShort: (count) => `~${plural$1(count, "turn", "turns")}`,
+  lastTurns: (count) => `last ${plural$1(count, "turn", "turns")}`,
   pastTitle: "History",
   activeDays: "active days",
   sessions: "sessions",
@@ -109,7 +109,7 @@ const EN$2 = {
   topModel: "most used",
   rangeLabel: (days) => `${days} days`,
   lastDays: (days) => `last ${days} days`,
-  pastLine: (spec) => [`${spec.active}/${spec.range} active days`, plural(spec.sessions, "session", "sessions"), `${spec.tokens} tokens read and written`, `${spec.cache} kept ready`, spec.model === null ? "" : `mostly ${spec.model}`].filter((part) => part !== "").join(" · "),
+  pastLine: (spec) => [`${spec.active}/${spec.range} active days`, plural$1(spec.sessions, "session", "sessions"), `${spec.tokens} tokens read and written`, `${spec.cache} kept ready`, spec.model === null ? "" : `mostly ${spec.model}`].filter((part) => part !== "").join(" · "),
   dayTokens: (day, tokens) => `${day}: ${tokens} tokens`
 };
 const TR$2 = {
@@ -262,7 +262,7 @@ const FULL_WARN_MS = 60 * 60000;
 const TURNS_KEPT = 12;
 const TURNS_MIN_SAMPLES = 3;
 const TURNS_WARN = 5;
-const TWO_DIGITS = 2;
+const TWO_DIGITS$1 = 2;
 function pointsOf(history, id) {
   return history.flatMap((sample) => {
     const value = sample.percents[id];
@@ -317,10 +317,10 @@ function turnsLeftOf(turns, limit) {
   return Math.max(1, Math.floor((limit - last) / growth));
 }
 const addTurn = (turns, tokens) => [...turns, tokens].slice(-TURNS_KEPT);
-const pad$1 = (value) => String(value).padStart(TWO_DIGITS, "0");
+const pad$2 = (value) => String(value).padStart(TWO_DIGITS$1, "0");
 function clockText(atMs, nowMs) {
   const at = new Date(atMs);
-  const time = `${pad$1(at.getHours())}:${pad$1(at.getMinutes())}`;
+  const time = `${pad$2(at.getHours())}:${pad$2(at.getMinutes())}`;
   if (at.toDateString() === new Date(nowMs).toDateString())
     return time;
   return `${weekdays()[at.getDay()] ?? ""} ${time}`;
@@ -524,6 +524,7 @@ const PANE$1 = "hud-pro";
 const HIDDEN_KEY = "hud-pro.hidden";
 const hiddenAtom$2 = atom({ plugin: "hud-pro", key: "isHidden" }, false);
 const focusAtom$2 = atom({ plugin: "hud-pro", key: "focus" }, null);
+const openAtom$1 = atom({ plugin: "hud-pro", key: "open" }, []);
 const homeRef = { plugin: "hud-pro", key: "home" };
 async function toggle($) {
   await update($, hiddenAtom$2, (isHidden) => !isHidden);
@@ -544,6 +545,8 @@ const SECTION_OF = { "session-budget": "budget", "cache-tax": "cache", "effort-r
 const EFFORT_PANE = "effort";
 async function openPane($, section = null) {
   await update($, focusAtom$2, () => section);
+  if (section !== null)
+    await update($, openAtom$1, (open) => open.includes(section) ? open : [...open, section]);
   const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
   if (Array.isArray(drawn) && drawn.includes(HUB_PANE)) {
     const at = await $.clock.now();
@@ -611,6 +614,13 @@ function onUsageAsks(on) {
 }
 
 const TOP_CATEGORIES = 4;
+const isCount = (value) => value !== undefined && Number.isFinite(value) && value > 0;
+function figuresOf$1(breakdown, sums) {
+  const used = isCount(breakdown.totalTokens) ? breakdown.totalTokens : sums.used;
+  const window = isCount(breakdown.rawMaxTokens) ? breakdown.rawMaxTokens : sums.total;
+  const percent = breakdown.percentage !== undefined && Number.isFinite(breakdown.percentage) ? Math.round(breakdown.percentage) : Math.round(used / window * PERCENT$1);
+  return { usedTokens: used, window, percent };
+}
 const sumOf = (rows) => rows.reduce((sum, row) => sum + row.tokens, 0);
 function tailSegments(categories) {
   const free = sumOf(categories.filter((row) => row.kind === "free"));
@@ -629,8 +639,7 @@ function contextView(breakdown) {
   if (total <= 0)
     return null;
   const threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined;
-  const window = breakdown.rawMaxTokens !== undefined && breakdown.rawMaxTokens > 0 ? breakdown.rawMaxTokens : total;
-  return { segments, total, usedTokens: sumOf(used), window, compactAt: threshold ?? null };
+  return { segments, total, ...figuresOf$1(breakdown, { used: sumOf(used), total }), compactAt: threshold ?? null };
 }
 
 const BREAKDOWN_REFRESH_MS = 20000;
@@ -863,15 +872,12 @@ function weekPaceOf(gauge, nowMs) {
   const fullAt = nowMs + (PERCENT$1 - gauge.percent) / perHour * HOUR_MS;
   return { perHour, fullAt: fullAt < Date.parse(gauge.resetsAt) ? Math.round(fullAt) : null };
 }
-function paceOf(spec) {
-  const gauge = paceWindow(spec.usage);
-  if (gauge === null)
-    return null;
+function paceFor(gauge, spec) {
   if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
     return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
   const readings = recentOf(burn).length;
-  if (gauge.id === SEVEN_DAY)
+  if (gauge.id === SEVEN_DAY && gauge.resetsAt !== null)
     return { gauge, readings, ...weekPaceOf(gauge, spec.nowMs) };
   const slope = burnOf(burn);
   return {
@@ -880,6 +886,15 @@ function paceOf(spec) {
     perHour: slope === null ? null : slope * HOUR_MS,
     fullAt: fullAtOf({ ...burn, percent: gauge.percent, resetsAt: gauge.resetsAt })
   };
+}
+function paceOf(spec) {
+  const gauge = paceWindow(spec.usage);
+  return gauge === null ? null : paceFor(gauge, spec);
+}
+function pacesOf(spec) {
+  const gauges = (spec.usage?.gauges ?? []).filter((gauge) => gauge.id === FIVE_HOUR || gauge.id === SEVEN_DAY);
+  const rank = (gauge) => gauge.id === FIVE_HOUR ? 0 : 1;
+  return [...gauges].sort((a, b) => rank(a) - rank(b)).map((gauge) => paceFor(gauge, spec));
 }
 
 const AREA_OPACITY = 0.12;
@@ -1080,37 +1095,67 @@ function bandRow(ui, input) {
   }));
 }
 
+const plural = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 const EN$1 = {
   rate: (window, percent, rate) => `${window} ${percent} used · rising ${rate} an hour`,
-  lasts: (window, reset) => `At this pace the ${window} lasts until it refills (${reset})`,
-  lastsAlways: (window) => `At this pace the ${window} lasts`,
-  fills: (window, time, reset) => `At this pace the ${window} runs out around ${time}, before it refills (${reset})`,
-  fillsAlways: (window, time) => `At this pace the ${window} runs out around ${time}`,
-  usedUp: (window, reset) => `The ${window} is used up; it refills ${reset}`,
+  lasts: (window) => `At this pace the ${window} lasts until it refills`,
+  allLast: "At this pace both allowances last until they refill",
+  fills: (window, time) => `At this pace the ${window} runs out around ${time}, before it refills`,
+  usedUp: (window) => `The ${window} is used up`,
+  rateOnly: (window, rate) => `The ${window} is rising ${rate} an hour; when it refills is not known`,
+  refilled: (window) => `The ${window} has refilled; its pace shows after a few turns`,
   tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
   tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
   weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
+  refills: (window, when, wait) => `The ${window} refills ${when} · in ${wait}`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: (shares) => `Turns before, newest first: ${shares}`,
+  noShares: (count) => `The last ${plural(count, "turn")} took no share of it`,
   sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
-  noTurns: "How much each turn used shows here once a turn ends."
+  noTurns: "How much each turn used shows here once a turn ends.",
+  today: "today",
+  days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  span: ({ days, hours, minutes }) => [days > 0 ? plural(days, "day") : "", hours > 0 ? plural(hours, "hour") : "", days === 0 && (minutes > 0 || hours === 0) ? plural(minutes, "minute") : ""].filter((part) => part !== "").join(" ")
 };
+const capital = (text) => `${text.charAt(0).toLocaleUpperCase("tr")}${text.slice(1)}`;
 const TR$1 = {
   rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
-  lasts: (window, reset) => `Bu hızla ${window} yenilenene kadar yetiyor (${reset})`,
-  lastsAlways: (window) => `Bu hızla ${window} yetiyor`,
-  fills: (window, time, reset) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} biter (yenilenme ${reset})`,
-  fillsAlways: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} biter`,
-  usedUp: (window, reset) => `${window.charAt(0).toLocaleUpperCase("tr")}${window.slice(1)} doldu; yenilenme ${reset}`,
+  lasts: (window) => `Bu hızla ${window} yenilenene kadar yetiyor`,
+  allLast: "Bu hızla iki hak da yenilenene kadar yetiyor",
+  fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
+  usedUp: (window) => `${capital(window)} doldu`,
+  rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
+  refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
   tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
   weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
+  refills: (window, when, wait) => `${capital(window)} yenilenme: ${when} · ${wait} sonra`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
+  noShares: (count) => `Son ${count} turda kullanım hakkından pay gitmedi`,
   sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
-  noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür."
+  noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
+  today: "bugün",
+  days: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
+  span: ({ days, hours, minutes }) => [days > 0 ? `${days} gün` : "", hours > 0 ? `${hours} saat` : "", days === 0 && (minutes > 0 || hours === 0) ? `${minutes} dakika` : ""].filter((part) => part !== "").join(" ")
 };
 const usageWords = () => pick({ en: EN$1, tr: TR$1 });
+
+const MINUTE_MS$2 = 60000;
+const HOUR_MINUTES = 60;
+const DAY_MINUTES = 1440;
+const TWO_DIGITS = 2;
+const pad$1 = (value) => String(value).padStart(TWO_DIGITS, "0");
+function whenText(atMs, nowMs) {
+  const at = new Date(atMs);
+  const time = `${pad$1(at.getHours())}:${pad$1(at.getMinutes())}`;
+  const day = at.toDateString() === new Date(nowMs).toDateString() ? usageWords().today : usageWords().days[at.getDay()] ?? "";
+  return `${day} ${time}`;
+}
+function waitText(ms) {
+  const total = Math.max(0, Math.round(ms / MINUTE_MS$2));
+  return usageWords().span({ days: Math.floor(total / DAY_MINUTES), hours: Math.floor(total % DAY_MINUTES / HOUR_MINUTES), minutes: total % HOUR_MINUTES });
+}
 
 const MINUTE_MS$1 = 60000;
 const TENTHS = 10;
@@ -1121,47 +1166,67 @@ function rateText(perHour) {
     return percentText(rate);
   return units().percent(Math.round(rate * TENTHS) / TENTHS).replace(".", units().decimalMark);
 }
-function whyNoPace(pace) {
+const resetOf = (pace) => pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
+const isRefilled = (pace, nowMs) => resetOf(pace) <= nowMs;
+function whyNoPace(pace, nowMs) {
   const says = usageWords();
   const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$1;
-  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
+  if (isRefilled(pace, nowMs))
+    return says.refilled(longLabelOf(pace.gauge.id));
+  if (pace.gauge.id === SEVEN_DAY && pace.gauge.resetsAt !== null)
     return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
-  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
+  if (pace.readings < PACE_MIN_SAMPLES)
     return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes);
   return says.tooShort(minutes);
 }
-function verdictOf(pace, nowMs) {
+const riskiest = (paces) => [...paces].sort((a, b) => b.gauge.percent - a.gauge.percent)[0];
+function verdictOf(paces, nowMs) {
   const says = usageWords();
-  const window = longLabelOf(pace.gauge.id);
-  const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
-  const reset = Number.isNaN(resetMs) ? null : clockText(resetMs, nowMs);
-  if (!Number.isNaN(resetMs) && resetMs <= nowMs)
-    return { verdict: whyNoPace(pace), tone: "neutral" };
-  if (pace.gauge.percent >= PERCENT$1)
-    return { verdict: says.usedUp(window, reset ?? "—"), tone: "danger" };
-  if (pace.perHour === null)
-    return { verdict: whyNoPace(pace), tone: "neutral" };
-  if (pace.fullAt === null)
-    return { verdict: reset === null ? says.lastsAlways(window) : says.lasts(window, reset), tone: "neutral" };
-  const time = clockText(pace.fullAt, nowMs);
-  return { verdict: reset === null ? says.fillsAlways(window, time) : says.fills(window, time, reset), tone: "warn" };
+  const live = paces.filter((pace) => !isRefilled(pace, nowMs));
+  const full = live.find((pace) => pace.gauge.percent >= PERCENT$1);
+  if (full !== undefined)
+    return { verdict: says.usedUp(longLabelOf(full.gauge.id)), tone: "danger" };
+  const first = live.filter((pace) => pace.fullAt !== null).sort((a, b) => (a.fullAt ?? 0) - (b.fullAt ?? 0))[0];
+  if (first?.fullAt != null)
+    return { verdict: says.fills(longLabelOf(first.gauge.id), whenText(first.fullAt, nowMs)), tone: "warn" };
+  const blind = live.find((pace) => Number.isNaN(resetOf(pace)) && (pace.perHour ?? 0) > 0);
+  if (blind !== undefined)
+    return { verdict: says.rateOnly(longLabelOf(blind.gauge.id), rateText(blind.perHour ?? 0)), tone: "neutral" };
+  const pace = riskiest(live) ?? paces[0];
+  if (pace === undefined)
+    return null;
+  if (pace.perHour === null || isRefilled(pace, nowMs))
+    return { verdict: whyNoPace(pace, nowMs), tone: "neutral" };
+  const isAll = live.length > 1 && live.every((each) => each.perHour !== null);
+  return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: "neutral" };
+}
+function resetLines(paces, nowMs) {
+  return paces.flatMap((pace) => {
+    const resetMs = resetOf(pace);
+    if (Number.isNaN(resetMs) || resetMs <= nowMs)
+      return [];
+    return [usageWords().refills(longLabelOf(pace.gauge.id), whenText(resetMs, nowMs), waitText(resetMs - nowMs))];
+  });
 }
 function shareLines(pace, shares) {
   const says = usageWords();
   const mine = shares.filter((share) => share.window === pace.gauge.id);
-  const last = mine[mine.length - 1];
-  if (last === undefined)
+  if (mine.length === 0)
     return [says.noTurns];
-  const before = mine.slice(0, -1).reverse().map((share) => percentText(share.share));
-  const head = says.lastTurn(percentText(last.share), longLabelOf(last.window));
-  return [head, ...before.length === 0 ? [] : [says.before(before.join(BEFORE_SEPARATOR))], says.sharesNote];
+  const isSome = (share) => Math.round(share.share) > 0;
+  const last = mine[mine.length - 1];
+  const before = mine.slice(0, -1).reverse().filter(isSome).map((share) => percentText(share.share));
+  const none = mine.filter((share) => !isSome(share)).length;
+  const head = last !== undefined && isSome(last) ? [says.lastTurn(percentText(last.share), longLabelOf(last.window))] : [];
+  return [...head, ...before.length === 0 ? [] : [says.before(before.join(BEFORE_SEPARATOR))], ...none === 0 ? [] : [says.noShares(none)], says.sharesNote];
 }
 function allowanceOf(spec) {
-  const pace = spec.pace;
-  if (pace === null)
+  const verdict = verdictOf(spec.paces, spec.nowMs);
+  const measured = spec.paces[0];
+  if (verdict === null || measured === undefined)
     return null;
-  const rate = pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))];
-  return { ...verdictOf(pace, spec.nowMs), details: [...rate, ...shareLines(pace, spec.shares)] };
+  const rates = spec.paces.flatMap((pace) => pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))]);
+  return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...rates, ...shareLines(measured, spec.shares)] };
 }
 
 const EN = {
@@ -1174,6 +1239,7 @@ const EN = {
   copy: "Copy",
   copied: "Copied: paste it into your message box.",
   notCopied: "Could not copy; select the line and copy it yourself.",
+  worthSummarizing: "worth summarizing now",
   cacheRead: (tokens) => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`
 };
 const TR = {
@@ -1186,6 +1252,7 @@ const TR = {
   copy: "Kopyala",
   copied: "Kopyalandı: mesaj kutuna yapıştır.",
   notCopied: "Kopyalanamadı; satırı seçip kendin kopyala.",
+  worthSummarizing: "özetlemek iyi olur",
   cacheRead: (tokens) => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`
 };
 const pageWords = () => pick({ en: EN, tr: TR });
@@ -1239,9 +1306,17 @@ function memoryOf(spec) {
   const { view, context } = spec;
   if (view !== null) {
     const window = view.window ?? view.total;
-    return { tokens: view.usedTokens, window, percent: Math.round(view.usedTokens / window * PERCENT$1) };
+    return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
   }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };
+}
+function withMemory(usage, view) {
+  const limits = usage.gauges.filter((gauge) => gauge.id !== CONTEXT);
+  const memory = memoryOf({ view, context: usage.context });
+  if (view === null || memory === null || memory.percent === null || memory.window === null)
+    return { ...usage, gauges: limits };
+  const gauge = { id: CONTEXT, label: labelOf(CONTEXT), percent: memory.percent, resetsAt: null };
+  return { ...usage, gauges: [...limits, gauge], context: { tokens: memory.tokens, window: memory.window } };
 }
 
 const PAD$2 = 0;
@@ -1376,7 +1451,7 @@ function figuresOf(card) {
   const memory = memoryOf(card);
   if (memory === null)
     return { meta: "", value: "", tone: "neutral" };
-  const meta = memory.window === null ? `~${compact(memory.tokens)}` : words().estimate(compact(memory.tokens), compact(memory.window));
+  const meta = memory.window === null ? compact(memory.tokens) : `${compact(memory.tokens)} / ${compact(memory.window)}`;
   const percent = memory.percent;
   return { meta, value: percent === null ? "" : percentText(percent), tone: percent === null ? "neutral" : toneOf({ id: CONTEXT, percent, pace: null }) };
 }
@@ -1392,18 +1467,22 @@ function actions(ui, card) {
   const result = compactedText(card.lastCompact);
   if (card.context === null && result === "")
     return null;
+  const tone = figuresOf(card).tone;
+  const worth = tone === "neutral" || card.isCompacting ? null : terminalColor(tone);
   return h(Box, {
     flexDirection: "row",
     alignItems: "center",
     columnGap: 2,
-    marginTop: 1
+    flexWrap: "wrap"
   }, card.context !== null && !card.isCompacting && h(Button, {
     key: "compact-now",
     label: words().compactNow,
     onPress: card.compact
   }), card.isCompacting && h(Text, {
     dimColor: true
-  }, words().compacting), result !== "" && h(Text, {
+  }, words().compacting), worth !== null && h(Text, {
+    color: worth
+  }, pageWords().worthSummarizing), result !== "" && h(Text, {
     dimColor: true
   }, result));
 }
@@ -1446,13 +1525,13 @@ function contextCard(ui, card) {
   return h(Box, {
     key: "context-card",
     flexDirection: "column",
-    marginTop: 1
+    rowGap: 1
   }, bodyOf(ui, card), actions(ui, card));
 }
 
-const OPEN = "▾";
-const SHUT = "▸";
-const ROW_CHROME$1 = 10;
+const OPEN = "−";
+const SHUT = "+";
+const ROW_CHROME$1 = 4;
 const toned = (ui, spec) => {
   const { Text } = ui;
   const color = terminalColor(spec.tone ?? "neutral");
@@ -1468,37 +1547,35 @@ const toned = (ui, spec) => {
 function foldHead(ui, spec) {
   const { Box, Button, Text } = ui;
   const isOpen = spec.folds.open.includes(spec.id);
-  const look = spec.isDim === true ? { plain: true, dimColor: true } : { plain: true };
   return h(Box, {
     key: `fold-row-${spec.id}`,
     flexDirection: "row",
-    columnGap: 1,
     alignItems: "center"
   }, h(Button, {
     key: `fold-${spec.id}`,
-    label: spec.name,
-    ...look,
+    label: pageWords().details,
+    plain: true,
+    dimColor: true,
     onPress: () => spec.folds.fold(spec.id)
   }), h(Text, {
     dimColor: true
   }, isOpen ? OPEN : SHUT));
 }
-function commandsTree(ui, row, folds) {
+function commandsTree(ui, spec) {
   const { Box, Button, Text } = ui;
-  const commands = row.commands ?? [];
+  const commands = spec.row.commands ?? [];
   if (commands.length === 0)
     return null;
   return h(Box, {
-    key: `commands-${row.id}`,
+    key: `commands-${spec.id}`,
     flexDirection: "column",
-    marginTop: 1
+    rowGap: 1
   }, h(Text, {
     dimColor: true,
     wrap: "wrap"
   }, pageWords().toChange), commands.map((command, index) => h(Box, {
-    key: `command-${row.id}-${index}`,
-    flexDirection: "column",
-    marginTop: 1
+    key: `command-${spec.id}-${index}`,
+    flexDirection: "column"
   }, h(Text, {
     dimColor: true,
     wrap: "wrap"
@@ -1507,29 +1584,44 @@ function commandsTree(ui, row, folds) {
     columnGap: 1,
     alignItems: "center"
   }, h(Button, {
-    key: `copy-${row.id}-${index}`,
+    key: `copy-${spec.id}-${index}`,
     label: pageWords().copy,
     variant: "secondary",
-    onPress: (press) => folds.copy(command.text, press)
+    onPress: (press) => spec.folds.copy(command.text, press)
   }), h(Text, null, command.text)))));
 }
-const hasFold = (row) => (row.details ?? []).length > 0 || (row.commands ?? []).length > 0;
-function rowTree(ui, row, folds) {
+function detailsFold(ui, spec) {
   const { Box, Text } = ui;
-  const isOpen = hasFold(row) && folds.open.includes(row.id);
-  const name = hasFold(row) ? foldHead(ui, { id: row.id, name: row.name, folds }) : h(Text, {
+  const hasCommands = (spec.row?.commands ?? []).length > 0;
+  if (spec.details.length === 0 && !hasCommands)
+    return null;
+  const isOpen = spec.folds.open.includes(spec.id);
+  return h(Box, {
+    key: `details-${spec.id}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, foldHead(ui, { id: spec.id, folds: spec.folds }), isOpen && spec.details.length > 0 && h(Box, {
+    flexDirection: "column"
+  }, spec.details.map((line, index) => h(Text, {
+    key: `detail-${spec.id}-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, line))), isOpen && spec.row !== undefined && commandsTree(ui, { id: spec.id, row: spec.row, folds: spec.folds }));
+}
+function rowTree(ui, spec) {
+  const { Box, Text } = ui;
+  const { row, folds } = spec;
+  const name = h(Text, {
     bold: true
   }, row.name);
   const value = toned(ui, { text: row.value, tone: row.tone, bold: true });
   const isBeside = row.name.length + row.value.length + ROW_CHROME$1 <= folds.columns;
   return h(Box, {
-    key: `row-${row.id}`,
-    flexDirection: "column",
-    marginTop: 1
+    key: `row-${spec.id}`,
+    flexDirection: "column"
   }, isBeside ? h(Box, {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
     columnGap: 2
   }, name, value) : h(Box, {
     flexDirection: "column"
@@ -1538,27 +1630,18 @@ function rowTree(ui, row, folds) {
   }, row.note), h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, row.hint), isOpen && (row.details ?? []).length > 0 && h(Box, {
-    key: `details-${row.id}`,
-    flexDirection: "column",
-    marginTop: 1
-  }, (row.details ?? []).map((line, index) => h(Text, {
-    key: `detail-${row.id}-${index}`,
-    dimColor: true,
-    wrap: "wrap"
-  }, line))), isOpen && commandsTree(ui, row, folds));
+  }, row.hint), detailsFold(ui, { id: spec.id, details: row.details ?? [], folds, row }));
 }
 function verdictTree(ui, spec) {
   const { Box, Text } = ui;
-  const isOpen = spec.folds.open.includes(spec.id);
   return h(Box, {
     key: `verdict-${spec.id}`,
     flexDirection: "column"
-  }, toned(ui, { text: spec.text, tone: spec.tone }), spec.details.length > 0 && foldHead(ui, { id: spec.id, name: pageWords().details, folds: spec.folds, isDim: true }), isOpen && spec.details.map((line, index) => h(Text, {
-    key: `detail-${spec.id}-${index}`,
+  }, toned(ui, { text: spec.text, tone: spec.tone }), spec.resets.map((line, index) => h(Text, {
+    key: `reset-${spec.id}-${index}`,
     dimColor: true,
     wrap: "wrap"
-  }, line)));
+  }, line)), detailsFold(ui, { id: spec.id, details: spec.details, folds: spec.folds }));
 }
 
 const HOME_LABEL = "‹ modz";
@@ -1726,6 +1809,7 @@ const STAT_COLUMNS = 2;
 const CELL = { size: 11, gap: 3, radius: 2 };
 const DAYS_PER_WEEK = 7;
 const HEAT_GAP = 16;
+const LETTER = { size: 10, gap: 4, descent: 3 };
 const BOTTOM_PAD = 2;
 const LEVEL_OPACITY = [0, 0.3, 0.5, 0.75, 1];
 const stride = CELL.size + CELL.gap;
@@ -1757,32 +1841,42 @@ function cellSvg(cell, at) {
   const tip = escape(words().dayTokens(cell.day, compact(cell.tokens)));
   return `<rect ${paint} x="${at.x}" y="${at.y}" width="${CELL.size}" height="${CELL.size}" rx="${CELL.radius}"><title>${tip}</title></rect>`;
 }
-function heatSvg(cells, origin) {
+function weekHeat(cells) {
+  const letterY = CELL.size + LETTER.gap + LETTER.size;
+  const draw = (origin) => cells.map((cell, index) => {
+    const x = origin.x + index * stride;
+    const letter = (weekdays()[cell.weekday] ?? "").charAt(0);
+    return `${cellSvg(cell, { x, y: origin.y })}<text class="f-lo" x="${x + CELL.size / 2}" y="${origin.y + letterY}" font-size="${LETTER.size}" text-anchor="middle">${escape(letter)}</text>`;
+  }).join("");
+  return { w: cells.length * stride - CELL.gap, h: letterY + LETTER.descent, draw };
+}
+function monthHeat(cells) {
   const first = cells[0]?.weekday ?? 0;
-  return cells.map((cell, index) => {
+  const draw = (origin) => cells.map((cell, index) => {
     const place = first + index;
     const x = origin.x + Math.floor(place / DAYS_PER_WEEK) * stride;
     const y = origin.y + place % DAYS_PER_WEEK * stride;
     return cellSvg(cell, { x, y });
   }).join("");
+  return { w: weeksOf(cells) * stride - CELL.gap, h: DAYS_PER_WEEK * stride - CELL.gap, draw };
 }
+const heatOf = (cells) => cells.length <= DAYS_PER_WEEK ? weekHeat(cells) : monthHeat(cells);
 function pastSvg(spec) {
   const { past, width } = spec;
   const grid = gridOf(past, width);
   const statsW = grid.columns * grid.w;
-  const heatW = weeksOf(past.cells) * stride - CELL.gap;
-  const heatH = DAYS_PER_WEEK * stride - CELL.gap;
-  const isBeside = PAD + statsW + HEAT_GAP + heatW + PAD <= width;
+  const heat = heatOf(past.cells);
+  const isBeside = PAD + statsW + HEAT_GAP + heat.w + PAD <= width;
   const statsH = Math.ceil(statsOf(past).length / grid.columns) * STAT.h;
-  const heatAt = isBeside ? { x: width - PAD - heatW, y: TOP } : { x: PAD, y: TOP + statsH };
-  const height = (isBeside ? TOP + Math.max(statsH, heatH) : heatAt.y + heatH) + BOTTOM_PAD;
+  const heatAt = isBeside ? { x: width - PAD - heat.w, y: TOP } : { x: PAD, y: TOP + statsH };
+  const height = (isBeside ? TOP + Math.max(statsH, heat.h) : heatAt.y + heat.h) + BOTTOM_PAD;
   const range = words().lastDays(past.range);
   const head = [
     groupLabel(words().pastTitle, { x: PAD, y: LABEL_Y }),
     `<text class="f-lo" x="${width - PAD}" y="${LABEL_Y}" font-size="12" text-anchor="end">${escape(range)}</text>`
   ].join("");
   const alt = [words().pastTitle, range, ...statsOf(past).map((stat) => `${stat.label} ${stat.value}`)].join(" · ");
-  return svgDoc({ width, height, body: head + statsSvg(past, { top: TOP, grid }) + heatSvg(past.cells, heatAt), alt });
+  return svgDoc({ width, height, body: head + statsSvg(past, { top: TOP, grid }) + heat.draw(heatAt), alt });
 }
 
 const LEVEL_GLYPHS = ["·", "░", "▒", "▓", "█"];
@@ -1834,15 +1928,13 @@ function pastCard(ui, card) {
   const Svg = card.svg;
   if (Svg === undefined || card.width === undefined) {
     return h(Box, {
-      key: "past-card",
-      marginTop: 1
+      key: "past-card"
     }, terminalCard(ui, card));
   }
   const spec = { past: card.past, width: card.width };
   return h(Box, {
     key: "past-card",
-    flexDirection: "column",
-    marginTop: 1
+    flexDirection: "column"
   }, h(Svg, {
     key: "hud-past",
     ...motion.pic("hud-past", pastSvg(spec), { shows: spec })
@@ -1858,25 +1950,25 @@ const rankOf = (section) => {
 };
 const TONES = ["neutral", "warn", "danger"];
 const isText = (value) => typeof value === "string";
+const isNamed = (value) => isText(value) && value.trim() !== "";
 const isTexts = (value) => value === undefined || Array.isArray(value) && value.every(isText);
 function isRow(value) {
   if (typeof value !== "object" || value === null)
     return false;
   const row = value;
   const commands = row.commands ?? [];
-  const isCommand = (command) => typeof command === "object" && command !== null && isText(command.text) && isText(command.says);
+  const isCommand = (command) => typeof command === "object" && command !== null && isNamed(command.text) && isText(command.says);
   const hasTone = row.tone === undefined || TONES.includes(row.tone);
-  return [row.id, row.name, row.value, row.hint].every(isText) && hasTone && (row.note === undefined || isText(row.note)) && isTexts(row.details) && Array.isArray(commands) && commands.every(isCommand);
+  return isNamed(row.id) && isNamed(row.name) && isText(row.value) && isText(row.hint) && hasTone && (row.note === undefined || isText(row.note)) && isTexts(row.details) && Array.isArray(commands) && commands.every(isCommand);
 }
+const rowsOf = (section) => Array.isArray(section.rows) ? section.rows.filter(isRow) : [];
 function isSection(value) {
   if (typeof value !== "object" || value === null)
     return false;
   const section = value;
   const actions = section.actions ?? [];
-  const isAction = (action) => typeof action === "object" && action !== null && isText(action.id) && isText(action.label);
-  const rows = section.rows ?? [];
-  const isShaped = Array.isArray(rows) && rows.every(isRow);
-  return isText(section.id) && isText(section.title) && Array.isArray(section.lines) && section.lines.every(isText) && TONES.includes(section.tone) && Array.isArray(actions) && actions.every(isAction) && isShaped;
+  const isAction = (action) => typeof action === "object" && action !== null && isText(action.id) && isNamed(action.label);
+  return isNamed(section.id) && isText(section.title) && Array.isArray(section.lines) && section.lines.every(isText) && TONES.includes(section.tone) && Array.isArray(actions) && actions.every(isAction);
 }
 const ordered = (sections) => [...sections].sort((a, b) => rankOf(a) - rankOf(b));
 function actionsRow(ui, section, press) {
@@ -1887,8 +1979,7 @@ function actionsRow(ui, section, press) {
   return h(Box, {
     key: `usage-${section.id}-actions`,
     flexDirection: "row",
-    columnGap: 1,
-    marginTop: 1
+    columnGap: 1
   }, actions.map((action) => h(Button, {
     key: `usage-${section.id}-${action.id}`,
     label: action.label,
@@ -1896,20 +1987,12 @@ function actionsRow(ui, section, press) {
     onPress: () => press(section.id, action.id)
   })));
 }
-function sectionTree(ui, section, view) {
+const foldIdOf = (section, row) => row.id === section.id ? section.id : `${section.id}-${row.id}`;
+function linesTree(ui, section) {
   const { Box, Text } = ui;
   const color = terminalColor(section.tone);
-  const press = view.press;
-  if (section.rows !== undefined && section.rows.length > 0) {
-    return h(Box, {
-      key: `usage-${section.id}`,
-      flexDirection: "column"
-    }, section.rows.map((row) => rowTree(ui, row, view.folds)));
-  }
   return h(Box, {
-    key: `usage-${section.id}`,
-    flexDirection: "column",
-    marginTop: 1
+    flexDirection: "column"
   }, color === undefined ? h(Text, {
     bold: true
   }, section.title) : h(Text, {
@@ -1919,12 +2002,22 @@ function sectionTree(ui, section, view) {
     key: `usage-${section.id}-${index}`,
     dimColor: section.isEmpty === true || index > 0,
     wrap: "wrap"
-  }, line)), actionsRow(ui, section, press));
+  }, line)));
+}
+function sectionTree(ui, section, view) {
+  const { Box } = ui;
+  const rows = rowsOf(section);
+  return h(Box, {
+    key: `usage-${section.id}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, rows.length === 0 ? linesTree(ui, section) : rows.map((row) => rowTree(ui, { id: foldIdOf(section, row), row, folds: view.folds })), actionsRow(ui, section, view.press));
 }
 function sectionsTree(ui, view) {
   const { Box } = ui;
   return h(Box, {
-    flexDirection: "column"
+    flexDirection: "column",
+    rowGap: 1
   }, ordered(view.sections).map((section) => sectionTree(ui, section, view)));
 }
 
@@ -1938,7 +2031,7 @@ const COLUMN_CHOICES = [4, 2, 1];
 function columnsFor(count, maxWidth) {
   const fits = (cols) => cols * TILE.minW + (cols - 1) * TILE.gap <= maxWidth;
   const cols = Math.min(count, COLUMN_CHOICES.find(fits) ?? 1);
-  const tileW = Math.min(TILE.maxW, (maxWidth - (cols - 1) * TILE.gap) / cols);
+  const tileW = cols === 1 ? maxWidth : Math.min(TILE.maxW, (maxWidth - (cols - 1) * TILE.gap) / cols);
   return { cols, tileW: Math.max(TILE.minW, Math.floor(tileW)) };
 }
 const textAt = (spec) => `<text class="${spec.cls}" x="${spec.x}" y="${spec.y}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${spec.anchor === undefined ? "" : ` text-anchor="${spec.anchor}"`}>${escape(spec.value)}</text>`;
@@ -2015,7 +2108,7 @@ function gaugeTile(gauge, view) {
   const series = seriesOf(view.history, gauge.id);
   return {
     label: gauge.long,
-    meta: gauge.reset === "" ? "" : resetText(gauge.reset),
+    meta: "",
     value: gaugeValue(gauge),
     ...noteOf(gauge),
     tone: gauge.tone,
@@ -2026,28 +2119,24 @@ function gaugeTile(gauge, view) {
   };
 }
 function stillTile(tile, gauge) {
-  const isCountdown = gauge !== undefined && gauge.reset !== "";
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
-  return { ...tile, meta: isCountdown ? "" : tile.meta, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
+  return { ...tile, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
 }
-const isSubscriber = (view) => view.usage?.gauges.some((gauge) => gauge.id !== CONTEXT) === true;
+const PLAN_WINDOWS = ["five_hour", "seven_day"];
+const isSubscriber = (view) => view.usage?.gauges.some((gauge) => PLAN_WINDOWS.includes(gauge.id)) === true;
 const turnText = (turn) => words().turn({ input: compact(turn.input), output: compact(turn.output), cache: percentText(cachePercent(turn)), requests: turn.requests });
-function costRow(view, usd) {
-  const say = pageWords();
-  const turn = view.turn;
-  return {
-    id: "cost",
-    name: say.costName,
-    value: costText(usd),
-    hint: isSubscriber(view) ? say.costHintPlan : say.costHintPaid,
-    details: turn === null || turn.requests === 0 ? [] : [turnText(turn)]
-  };
-}
+const costRow = (view, usd) => ({
+  id: "cost",
+  name: pageWords().costName,
+  value: costText(usd),
+  hint: isSubscriber(view) ? pageWords().costHintPlan : pageWords().costHintPaid
+});
+const memoryDetails = (view) => view.turn === null || view.turn.requests === 0 ? [] : [turnText(view.turn)];
 function terminalRow(ui, gauge, view) {
   const { Box, Text } = ui;
   const width = Math.max(BAR_MIN, Math.min(BAR_MAX, view.columns - ROW_CHROME));
   const series = seriesOf(view.history, gauge.id);
-  const extras = [gauge.forecast, gauge.reset === "" ? "" : words().resetsIn(gauge.reset), gauge.forecast === "" ? rangeText(series) : ""].filter((part) => part !== "");
+  const extras = [gauge.forecast, gauge.forecast === "" ? rangeText(series) : ""].filter((part) => part !== "");
   return h(Box, {
     key: `gauge-${gauge.id}`,
     flexDirection: "row",
@@ -2061,7 +2150,8 @@ function terminalRow(ui, gauge, view) {
   }, sparkText(series, 100)));
 }
 function cardOf(view, gauges, width) {
-  const forecast = gauges.find((gauge) => gauge.id === CONTEXT)?.forecast ?? "";
+  const turnsLeft = view.forecasts.turnsLeft;
+  const forecast = gauges.find((gauge) => gauge.id === CONTEXT)?.forecast ?? (turnsLeft === null ? "" : words().turnsLeft(turnsLeft));
   return {
     ...view.card,
     forecast,
@@ -2104,8 +2194,14 @@ function body(ui, view, usage) {
   const folds = view.sections.folds;
   const allowance = view.allowance;
   return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
     flexDirection: "column"
-  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && verdictTree(ui, { id: "pace", text: allowance.verdict, tone: allowance.tone, details: allowance.details, folds }), contextCard(ui, cardOf(view, gauges, width)), usage.costUsd !== null && rowTree(ui, costRow(view, usage.costUsd), folds), sectionsTree(ui, restOf(view)), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));
+  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && verdictTree(ui, { id: "hud-pace", text: allowance.verdict, tone: allowance.tone, resets: allowance.resets, details: allowance.details, folds })), h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, contextCard(ui, cardOf(view, gauges, width)), detailsFold(ui, { id: "hud-memory", details: memoryDetails(view), folds })), usage.costUsd !== null && rowTree(ui, { id: "hud-cost", row: costRow(view, usage.costUsd), folds }), sectionsTree(ui, restOf(view)), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
@@ -2116,7 +2212,8 @@ function paneTree(ui, view) {
   const led = ledOf(view);
   const isUnread = isUnreadOf(usage);
   return h(Box, {
-    flexDirection: "column"
+    flexDirection: "column",
+    rowGap: 1
   }, led !== undefined && sectionTree(ui, led, view.sections), isUnread || usage === null ? h(Text, {
     dimColor: true
   }, words().noReadings) : body(ui, view, usage), isUnread && sectionsTree(ui, restOf(view)));
@@ -2268,7 +2365,7 @@ async function paneFacts($) {
     $.state.get({ plugin: "effort-router", key: "section" }).then((got) => got.value)
   ]);
   const [shown, shares] = await Promise.all([turn.requests > 0 ? turn : read($, lastTurnAtom$1), isUnreadOf(usage) ? null : read($, sharesAtom$1)]);
-  const allowance = shares === null ? null : allowanceOf({ pace: paceOf({ usage, history, nowMs }), shares, nowMs });
+  const allowance = shares === null ? null : allowanceOf({ paces: pacesOf({ usage, history, nowMs }), shares, nowMs });
   return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, open, allowance, sections: published.filter(isSection) };
 }
 async function pressSection($, section, action) {
@@ -2794,7 +2891,7 @@ async function redrawIfMoved($) {
 async function setup($) {
   await $.state.set({ plugin: "hud-pro", key: "host" }, true);
   resetSlot();
-  const current = toUsage(await $.session.usage());
+  const current = withMemory(toUsage(await $.session.usage()), await breakdownView($));
   await update($, usageAtom, () => current);
   shownGauges = gaugeViews(current, await $.clock.now(), await forecastsOf($, current));
   await writeHub($, current, true);
@@ -2828,7 +2925,7 @@ function onUsage(on) {
   });
   on("session.measure", async ($, e, next) => {
     try {
-      const fresh = toUsage(e);
+      const fresh = withMemory(toUsage(e), await breakdownView($));
       if (!isSame(await read($, usageAtom), fresh))
         await update($, usageAtom, () => fresh);
       await noticeHigh($, fresh);

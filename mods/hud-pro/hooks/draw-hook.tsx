@@ -7,7 +7,7 @@ import type { ContextView } from './breakdown'
 import { PANE } from './command'
 import { compactedOf, forecastsFrom, forgetBreakdown, freshBreakdown, keepBreakdown, keepLast, reasonOf } from './context'
 import type { Forecasts } from './model'
-import { paceOf } from './pace'
+import { pacesOf } from './pace'
 import { allowanceOf } from './pace-section'
 import { pageWords } from './page-words'
 import { isUnreadOf, paneTree, withHome } from './pane'
@@ -42,8 +42,9 @@ async function forecastsOf($: EngineInterface, usage: HudUsage | null): Promise<
   return forecastsFrom({ history: await read($, historyAtom), turns: await read($, contextTurnsAtom), usage })
 }
 
-// The window by category while the pane draws: the local estimate, read again once it is stale.
-async function breakdownView($: EngineInterface): Promise<ContextView | null> {
+// The window by category: the local estimate, read again once it is stale. The pane reads it while it draws, and
+// each reading reads it too, so the memory meter above the prompt says the same figure (memory.ts).
+export async function breakdownView($: EngineInterface): Promise<ContextView | null> {
   const nowMs = await $.clock.now()
   const fresh = freshBreakdown(nowMs)
   if (fresh !== undefined) return fresh
@@ -100,7 +101,7 @@ async function paneFacts($: EngineInterface) {
   ])
   const [shown, shares] = await Promise.all([turn.requests > 0 ? turn : read($, lastTurnAtom), isUnreadOf(usage) ? null : read($, sharesAtom)])
   // Before any reading the pane's own line says readings are coming; a verdict would only repeat it.
-  const allowance = shares === null ? null : allowanceOf({ pace: paceOf({ usage, history, nowMs }), shares, nowMs })
+  const allowance = shares === null ? null : allowanceOf({ paces: pacesOf({ usage, history, nowMs }), shares, nowMs })
 
   return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, open, allowance, sections: published.filter(isSection) as UsageSection[] }
 }

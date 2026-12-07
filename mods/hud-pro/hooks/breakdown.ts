@@ -1,5 +1,6 @@
 import type { ContextCategory } from 'claude-code'
 
+import { PERCENT } from './format'
 import { categoryLabel, words } from './words'
 
 // The context card's bar: the window by category, as /context counts it, in a few named parts.
@@ -16,14 +17,34 @@ export type ContextView = {
   // The bar's whole: every segment together, so each reads as a share of the window.
   total: number
   usedTokens: number
-  // The window the chat works in, as /context and the app's meter name it (`rawMaxTokens`); the bar's whole is its
-  // categories summed, which can stray from it by an estimate's rounding.
+  // The window the chat works in, as /context and the app's meter name it (`rawMaxTokens`), and the share of it used
+  // as /context says it (`percentage`); the bar's whole is its categories summed, which can stray by rounding.
+  // Optional: a view kept in state by an older copy of this mod has neither.
   window?: number
+  percent?: number
   // Where auto-compaction runs, when it is on; the "~N turns" forecast counts up to it.
   compactAt: number | null
 }
 
-type BreakdownLike = { categories: readonly ContextCategory[]; rawMaxTokens?: number; autoCompactThreshold?: number; isAutoCompactEnabled: boolean }
+type BreakdownLike = {
+  categories: readonly ContextCategory[]
+  totalTokens?: number
+  rawMaxTokens?: number
+  percentage?: number
+  autoCompactThreshold?: number
+  isAutoCompactEnabled: boolean
+}
+
+const isCount = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value > 0
+
+// The tokens in use and the window, as /context reads them; the categories' sums where the engine gave none.
+function figuresOf(breakdown: BreakdownLike, sums: { used: number; total: number }) {
+  const used = isCount(breakdown.totalTokens) ? breakdown.totalTokens : sums.used
+  const window = isCount(breakdown.rawMaxTokens) ? breakdown.rawMaxTokens : sums.total
+  const percent = breakdown.percentage !== undefined && Number.isFinite(breakdown.percentage) ? Math.round(breakdown.percentage) : Math.round((used / window) * PERCENT)
+
+  return { usedTokens: used, window, percent }
+}
 
 const sumOf = (rows: readonly { tokens: number }[]): number => rows.reduce((sum, row) => sum + row.tokens, 0)
 
@@ -46,7 +67,6 @@ export function contextView(breakdown: BreakdownLike): ContextView | null {
   if (total <= 0) return null
   const threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined
 
-  const window = breakdown.rawMaxTokens !== undefined && breakdown.rawMaxTokens > 0 ? breakdown.rawMaxTokens : total
 
-  return { segments, total, usedTokens: sumOf(used), window, compactAt: threshold ?? null }
+  return { segments, total, ...figuresOf(breakdown, { used: sumOf(used), total }), compactAt: threshold ?? null }
 }

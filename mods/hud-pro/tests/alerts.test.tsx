@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BAND, MS_PER_HOUR, USAGE, start, stubSession } from './stubs'
+import { BAND, MS_PER_HOUR, USAGE, start, stubSession, memoryAt } from './stubs'
 
 type Drawn = { props: { alt: string } } | undefined
 
@@ -57,7 +57,7 @@ test('band: alerts on the terminal shows the warned window as text and drops the
 })
 
 test('band: alerts leaves Compact to others even when the context is past 70%', { options: { band: 'alerts' } }, async ($, on) => {
-  stubSession(on, { ...USAGE, context: { window: 200_000, tokens: 150_000, percent: 75 } })
+  stubSession(on, { ...USAGE, context: memoryAt(150_000, 75) })
   await start($, 'desktop')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })

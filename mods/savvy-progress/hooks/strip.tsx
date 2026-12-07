@@ -98,7 +98,8 @@ export const withPace = (limits: Runway[], pace: unknown): Runway[] => {
   // A run-out moment after the reset never comes: the allowance refills first (runway.ts drops it the same way).
   const isBeforeReset = (run: Runway): boolean => fullAt === null || run.resetsAt === null || fullAt < run.resetsAt
 
-  return limits.map(run => (run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt } : run))
+  // The Usage mod's null says no end before the reset or no basis yet, so it never says the allowance lasts.
+  return limits.map(run => (run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt, isLasting: false } : run))
 }
 
 async function factsOf(io: StripIo): Promise<Facts> {
@@ -214,8 +215,8 @@ async function stripFacts(io: StripIo): Promise<Facts> {
   return { ...seen, steps: withCrew(seen.steps, seen.crew) }
 }
 
-// The session crab's time and cost for its card, in whole minutes like the rest of the scene.
-const leadOf = (facts: Facts, spec: SceneSpec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost })
+// The session crab's time, cost and allowances for its card, in whole minutes like the rest of the scene.
+const leadOf = (facts: Facts, spec: SceneSpec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost, limits: facts.limits })
 
 // The session's scene at `width` px from the strip's facts, the session crab's time and cost aside.
 async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<SceneSpec> {

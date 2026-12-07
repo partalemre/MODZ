@@ -201,6 +201,8 @@ export type Strings = {
   /** When the allowance starts over. */
   stripResets: (when: string) => string
   stripFull: string
+  /** The session crab's card: when an allowance runs out at the pace so far, or that it lasts until it starts over. */
+  stripPace: { label: string; ends: (allowance: string, when: string) => string; full: (allowance: string) => string; lasts: (allowance: string) => string }
   /** How much of an allowance is used, said with its percent. */
   stripUsed: (percent: number) => string
   /** Helper agents at work, beside the working time. */
@@ -229,6 +231,9 @@ export type Strings = {
   }
   /** The hub card's agents, each number with its verb: "1 ajan çalışıyor · 2 bitti"; `ended` 0 leaves its part out. */
   hubCrew: (running: number, ended: number) => string
+  /** The hub card once the job's helpers are all done: how many ended, and the last one's task. */
+  hubEnded: (n: number) => string
+  hubLast: (task: string) => string
   notDelivered: (reason: string) => string
   pct: (n: number | string) => string
   /** A rough span: "3 dk", "40 sn", "2 sa". */

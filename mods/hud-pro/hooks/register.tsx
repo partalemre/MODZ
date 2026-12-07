@@ -53,11 +53,11 @@ async function record($: EngineInterface, fresh: HudUsage): Promise<void> {
 
 // The MODZ card: written once at the start, then only when what it shows changes.
 async function writeHub($: EngineInterface, usage: HudUsage, isFirst = false): Promise<void> {
-  const fresh = hubOf(usage)
+  const nowMs = await $.clock.now()
+  const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs })
   const current = await read($, hubAtom)
   if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone) return
-  const at = await $.clock.now()
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at }))
+  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at: nowMs }))
 }
 
 async function noticeHigh($: EngineInterface, fresh: HudUsage): Promise<void> {
@@ -138,9 +138,10 @@ function onUsage(on: On) {
     try {
       const fresh = toUsage(e)
       if (!isSame(await read($, usageAtom), fresh)) await update($, usageAtom, () => fresh)
-      await writeHub($, fresh)
       await noticeHigh($, fresh)
       await record($, fresh)
+      // After the reading is kept, so the card's forecast counts it.
+      await writeHub($, fresh)
       await noticeFill($, fresh)
       if (await isPageShown($)) await keepPageBreakdown($)
     } catch {

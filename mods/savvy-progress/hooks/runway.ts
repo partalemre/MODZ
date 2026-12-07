@@ -15,7 +15,8 @@ const MIN_PERCENT = 3
 const FULL = 100
 const TWO_DIGITS = 2
 
-export type Runway = { kind: string; percent: number; resetsAt: number | null; endsAt: number | null }
+// `isLasting`: measured, and the pace so far lasts until the reset; a window too fresh or with no reset known is not.
+export type Runway = { kind: string; percent: number; resetsAt: number | null; endsAt: number | null; isLasting?: boolean }
 
 type Window = { kind: string; percentUsed: number; resetsAt?: string }
 
@@ -31,7 +32,7 @@ export function runwayOf(limit: Window, now: number): Runway | null {
   if (elapsed < span * MIN_ELAPSED || limit.percentUsed < MIN_PERCENT) return { ...base, endsAt: null }
   const endsAt = now + (elapsed * (FULL - limit.percentUsed)) / limit.percentUsed
 
-  return { ...base, endsAt: endsAt < reset ? endsAt : null }
+  return endsAt < reset ? { ...base, endsAt } : { ...base, endsAt: null, isLasting: true }
 }
 
 /** "14:30" for a moment today, "Per 14:30" for another day, in local time. */

@@ -37,8 +37,8 @@ const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/
 const DEFAULT_FILE_MB = 5;
 const limits = { fileMb: DEFAULT_FILE_MB };
 const KB_PER_MB$1 = 1024;
-const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && kill -0 "$(cut -d' ' -f1 "$f")" 2>/dev/null; do sleep 1; done`;
-const GC_WAIT_MS = 600000;
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`;
+const GC_WAIT_MS = 180000;
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
 const RADIX = 36;

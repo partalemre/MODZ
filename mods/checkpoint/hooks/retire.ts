@@ -84,6 +84,9 @@ async function dropStale(run: Run, git: Git, cut: Cut): Promise<{ points: number
 
 // The disk a store gives back once git collects what no point holds any more; 0 when it could not be collected
 // now (a snapshot is under way there, or git failed), and the next drop in that store collects it.
+// shortcut: git dates a packed file by its pack, which every snapshot renews, so a packed store sets the files
+// aside now and gives their space back at its next collection (measured: 8 of 137 MB at once); collect a store
+// that holds a set-aside pack (objects/pack/*.mtimes) older than the grace if that wait ever matters.
 async function collect(run: Run, git: Git, log: RetireOpts['log']): Promise<number> {
   const busy = await run(['sh', '-c', SNAPSHOT_UNDER_WAY, 'sh', git.cwd], { cwd: git.cwd })
   if (busy.exitCode === 0) return 0

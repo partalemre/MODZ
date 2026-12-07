@@ -8,7 +8,7 @@ import { hookHandoff } from './handoff'
 import { HUB_PANE, isOpenFor } from './hub'
 import { EMPTY, OPEN_TIMEOUT_MS } from './limits'
 import { openCandidates, pathOf, placeOf } from './open'
-import { openPath } from './kit/file-open'
+import { openAtLine } from './kit/file-open'
 import { pagePressOf } from './page-act'
 import { failuresOf } from './parse'
 import { overridesOf, type Overrides } from './options'
@@ -53,7 +53,7 @@ async function openFailure($: EngineInterface, failure: Failure, where: { root: 
   const isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
   if (where.template.trim() === '' && !isWindows && (await isMac($))) {
     const io = { os: 'darwin' as const, run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), home: await $.env.get('HOME') }
-    if ((await openPath(io, { target: path, setting: await $.env.get('MODZ_OPEN_WITH') })).ok) return
+    if ((await openAtLine(io, { target: path, line: failure.line ?? 1, setting: await $.env.get('MODZ_OPEN_WITH') })).ok) return
   } else {
     for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
       const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)

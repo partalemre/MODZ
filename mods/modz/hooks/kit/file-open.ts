@@ -1,18 +1,14 @@
 // MODZ kit — how a file the mods show is opened, the one rule every mod uses (fileRef, the Files page, a failing
-// test). The owner's rule: never Xcode. On macOS a file opens in the editor named by MODZ_OPEN_WITH (the "env" of
-// ~/.claude/settings.json), Antigravity when unset; missing that, the first installed of EDITORS; only last the
-// system's default text editor (`open -t`). A web address keeps opening in the browser. Linux and Windows keep the
-// system opener. The engine has no call that opens a file in the Claude app itself, so an editor it is.
+// test). The owner's rule: never Xcode. On macOS (file-open-mac.ts) text and code open in the editor MODZ_OPEN_WITH
+// names (the "env" of ~/.claude/settings.json), else the first of EDITORS that is installed and really opens files;
+// pictures in Preview, sound and video in QuickTime Player. A web address keeps opening in the browser. Linux and
+// Windows keep the system opener. The engine has no call that opens a file in the Claude app itself.
 // Pure: the caller hands in `run` and `stat`; the path reaches every command as one argument, never a shell.
+import { isXcodeName, macArgv, type MacIo, openerKind } from './file-open-mac'
+
 export type OpenOs = 'linux' | 'darwin' | 'win32'
 
 export const DEFAULT_EDITOR = 'Antigravity'
-// Tried in order after the chosen app. TextEdit ships with macOS, so `open -t` is reached almost never.
-export const EDITORS = ['Antigravity', 'Cursor', 'Visual Studio Code', 'Zed', 'TextEdit'] as const
-// Never chosen, even by name: Xcode is what the owner's Mac hands code and markdown to.
-const BANNED = /^xcode(\.app)?$/i
-// TextEdit cannot open a folder; Finder shows one.
-const FILE_ONLY = new Set(['TextEdit'])
 const WEB = /^https?:\/\//i
 const OPEN_MS = 10_000
 
@@ -55,42 +51,18 @@ export function openCommand(os: OpenOs, target: string): OpenCommand {
 /** The app a setting names, cleaned: `Cursor.app` → `Cursor`; empty or Xcode → the default. */
 export function chosenEditor(setting: unknown): string {
   const name = typeof setting === 'string' ? setting.trim().replace(/\.app$/i, '') : ''
-  return name === '' || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name
+  return name === '' || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name
 }
 
-/** The apps to try in order for one path: the chosen one, then the list, without repeats or what cannot open it. */
-export function editorOrder(chosen: string, isDir: boolean): string[] {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i)
-  return isDir ? order.filter(app => !FILE_ONLY.has(app)) : order
-}
-
-/** The macOS command for one path: the first installed editor, else Finder for a folder or the default text editor. */
-export function macArgv(path: string, plan: { chosen: string; isDir: boolean; installed: ReadonlySet<string> }): string[] {
-  const app = editorOrder(plan.chosen, plan.isDir).find(name => plan.installed.has(name))
-  if (app !== undefined) return ['open', '-a', app, '--', path]
-  return plan.isDir ? ['open', '--', path] : ['open', '-t', '--', path]
-}
-
-export type OpenIo = {
+export type OpenIo = MacIo & {
   os: OpenOs
-  run: (argv: string[], init: { timeoutMs: number; env?: Record<string, string> }) => Promise<{ exitCode: number; stderr: string }>
-  stat: (path: string) => Promise<{ kind: string }>
-  home?: string
+  run: (argv: string[], init: { timeoutMs: number; env?: Record<string, string> }) => Promise<{ exitCode: number; stdout?: string; stderr: string }>
 }
 
 // `detail`: the opener's first line of complaint, when it gave one; `exitCode`: how it ended.
 export type Opened = { ok: true } | { ok: false; why: 'missing' | 'relative' | 'failed'; detail?: string; exitCode?: number }
 
-const isThere = (io: OpenIo, path: string): Promise<boolean> => io.stat(path).then(() => true, () => false)
-
-async function installedOf(io: OpenIo, names: readonly string[]): Promise<Set<string>> {
-  // TextEdit and the other apps macOS ships live under /System/Applications.
-  const dirs = ['/Applications', '/System/Applications', ...(io.home ? [`${io.home}/Applications`] : [])]
-  const found = await Promise.all(names.map(async name => ((await Promise.all(dirs.map(dir => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : '')))
-  return new Set(found.filter(Boolean))
-}
-
-/** The command that opens `target` by the rule above, or why it will not: a relative path, a missing file. */
+/** The command that opens `target` by the rule above, or why it will not: a relative path, a missing file, only Xcode. */
 export async function openArgv(io: OpenIo, req: { target: string; setting?: unknown }): Promise<OpenCommand | Opened> {
   const { target } = req
   if (WEB.test(target)) return openCommand(io.os, target)
@@ -98,10 +70,8 @@ export async function openArgv(io: OpenIo, req: { target: string; setting?: unkn
   const stat = await io.stat(target).catch(() => null)
   if (stat === null) return { ok: false, why: 'missing' }
   if (io.os !== 'darwin') return openCommand(io.os, target)
-  const chosen = chosenEditor(req.setting)
-  const isDir = stat.kind === 'dir'
-  const installed = await installedOf(io, editorOrder(chosen, isDir))
-  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } }
+  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === 'dir' })
+  return argv === null ? { ok: false, why: 'failed', detail: 'no editor but Xcode would open it' } : { argv, init: { timeoutMs: OPEN_MS } }
 }
 
 /** Opens `target` (an absolute path or a web address) by the rule; says why when it did not. */
@@ -116,4 +86,22 @@ export async function openPath(io: OpenIo, req: { target: string; setting?: unkn
   } catch (error) {
     return { ok: false, why: 'failed', detail: error instanceof Error ? error.message : String(error) }
   }
+}
+
+// The editors' command-line tools that open a file at a line; `code` is VS Code's or Cursor's own.
+const LINE_CLIS = ['code', 'cursor']
+
+/**
+ * Opens a file at a line where an editor's command-line tool can (a failing test): with no editor named in the
+ * setting, `code -g file:line`, then `cursor -g`; else, or when neither runs, by the rule (openPath), lineless.
+ */
+export async function openAtLine(io: OpenIo, req: { target: string; line: number; setting?: unknown }): Promise<Opened> {
+  const isNamed = typeof req.setting === 'string' && req.setting.trim() !== ''
+  if (io.os === 'darwin' && !isNamed && openerKind(req.target) === 'editor' && req.target.startsWith('/')) {
+    for (const cli of LINE_CLIS) {
+      const run = await io.run([cli, '-g', `${req.target}:${req.line}`], { timeoutMs: OPEN_MS }).catch(() => null)
+      if (run?.exitCode === 0) return { ok: true }
+    }
+  }
+  return openPath(io, req)
 }

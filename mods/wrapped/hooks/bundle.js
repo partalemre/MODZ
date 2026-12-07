@@ -2088,10 +2088,74 @@ function linesOf(view) {
   return { title: t.idle };
 }
 
-const DEFAULT_EDITOR = "Antigravity";
 const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
-const BANNED = /^xcode(\.app)?$/i;
 const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+async function macArgv(io, req) {
+  const { path } = req;
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "picture")
+    return ["open", "-a", "Preview", "--", path];
+  if (kind === "media")
+    return ["open", "-a", "QuickTime Player", "--", path];
+  if (kind === "own")
+    return ["open", "--", path];
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  if (app !== null)
+    return ["open", "-a", app, "--", path];
+  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+}
+
+const DEFAULT_EDITOR = "Antigravity";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -2128,23 +2192,7 @@ function openCommand(os, target) {
 }
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
-}
-function editorOrder(chosen, isDir) {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i);
-  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
-}
-function macArgv(path, plan) {
-  const app = editorOrder(plan.chosen, plan.isDir).find((name) => plan.installed.has(name));
-  if (app !== undefined)
-    return ["open", "-a", app, "--", path];
-  return plan.isDir ? ["open", "--", path] : ["open", "-t", "--", path];
-}
-const isThere = (io, path) => io.stat(path).then(() => true, () => false);
-async function installedOf(io, names) {
-  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
-  const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
-  return new Set(found.filter(Boolean));
+  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 async function openArgv(io, req) {
   const { target } = req;
@@ -2157,10 +2205,8 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const chosen = chosenEditor(req.setting);
-  const isDir = stat.kind === "dir";
-  const installed = await installedOf(io, editorOrder(chosen, isDir));
-  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } };
+  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -2176,6 +2222,12 @@ async function openPath(io, req) {
   } catch (error) {
     return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
   }
+}
+
+async function openVideo($, path) {
+  const io = { os: "darwin", run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p) };
+  if (!(await openPath(io, { target: path })).ok)
+    $.ui.log("wrapped: the video did not open by itself", { to: "debug" });
 }
 
 const HOME_LABEL = "‹ modz";
@@ -2576,10 +2628,7 @@ async function runFilm($, spec) {
     });
     await makeFilm(filmIo($), spec, { dir, out });
     await update($, filmAtom, () => ({ status: "ready", path: out }));
-    const io = { os: "darwin", run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p), home };
-    const opened = await openPath(io, { target: out, setting: await $.env.get("MODZ_OPEN_WITH") });
-    if (!opened.ok)
-      $.ui.log("wrapped: the video did not open by itself", { to: "debug" });
+    await openVideo($, out);
   } catch (error) {
     await update($, filmAtom, () => ({ status: "failed", reason: why(error) }));
   } finally {

@@ -313,8 +313,8 @@ test('the film button draws, encodes, opens the video and removes its frames', F
   const commands = runs.map(run => run[0])
   expect(commands).toContain('sips')
   expect(commands.slice(-4)).toEqual(['base64', 'ffmpeg', 'open', 'rm'])
-  // By the kit's rule: Antigravity, never Xcode or whatever the system hands an mp4 to.
-  expect(runs.at(-2)?.slice(0, 4)).toEqual(['open', '-a', 'Antigravity', '--'])
+  // By the kit's rule: a video goes to QuickTime Player, never Xcode or an editor.
+  expect(runs.at(-2)?.slice(0, 4)).toEqual(['open', '-a', 'QuickTime Player', '--'])
   expect(runs.at(-3)).toContain('/tmp/wrapped-film-2026/score.wav')
   expect(written.has('/tmp/wrapped-film-2026/score.wav.b64')).toBe(true)
   expect(runs.at(-3)).toContain('/home/me/Downloads/wrapped-2026.mp4')

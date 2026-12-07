@@ -12,7 +12,7 @@ import { hubIconSvg, hubMarkSvg } from './hub-draw'
 import { paneMotion } from './kit/moving'
 import { firstRun, isFirstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
-import type { Counts } from './village'
+import type { Counts, VillageRow } from './village'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -187,6 +187,20 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
   )
 }
 
+// One line for each crab of the village: its number in its tag's colour, whose chat it is and what that chat is doing,
+// so the picture never has to be hovered to be read.
+function villageRows(ui: Ui, rows: readonly VillageRow[]) {
+  const { Text } = ui
+
+  return rows.map(row => (
+    <Text key={`village-row-${row.tag}`} maxLines={2}>
+      <Text bold color={row.color}>{`${row.tag} `}</Text>
+      <Text bold>{row.title}</Text>
+      <Text dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{` · ${row.said}`}</Text>
+    </Text>
+  ))
+}
+
 function villageArea(ui: Ui, view: HubView) {
   const { Box, Svg } = ui
   const village = view.village
@@ -195,6 +209,7 @@ function villageArea(ui: Ui, view: HubView) {
   return (
     <Box key="village-area" flexDirection="column">
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
+      {villageRows(ui, village.rows)}
       {villageLine(ui, view, village.counts)}
     </Box>
   )

@@ -21,12 +21,15 @@ import { hubWords } from './words'
 export type ChatState = 'working' | 'waiting' | 'idle'
 /** What a chat's crab wears: this chat's as on its strip, another chat's everyday outfit in its own colours (rule G). */
 export type Dress = Pick<CrabOptions, 'costume' | 'accent' | 'look'>
-/** `step`: the plan's step under way, counted from 1, when the chat has a plan; `minutes`: how long in `state`, when told. */
-export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress }
+/** `step`: the plan's step under way, counted from 1, when the chat has a plan; `minutes`: how long in `state`, when
+ *  told; `helpers`: how many helper agents it has at work. */
+export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress; helpers: number }
 export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[] }
 export type Counts = { chats: number; working: number; waiting: number }
-/** `counts`: what the line under the banner says (`countsOf`). */
-export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null }
+/** One chat's line under the banner: the number its crab carries, in that tag's colour, its name and what it is doing. */
+export type VillageRow = { tag: number; color: string; title: string; said: string; isWaiting: boolean }
+/** `counts`: what the line under the banner says (`countsOf`); `rows`: one line for each crab drawn, none for a chat alone. */
+export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null; rows: VillageRow[] }
 /** savvy-progress' and plan-steps' values as the hub reads them: anything not in their shape is left out. */
 export type Kept = { self: unknown; agents: unknown; chats: unknown; tasks: unknown }
 
@@ -41,6 +44,10 @@ const HIT = { halfW: 16, halfH: 15 }
 // "+N" sits in the sky at the top right, over the crabs' heads.
 const MORE = { size: 11, top: 17, room: 26 }
 const RADIUS = 10
+// Each crab carries a numbered tag over its head, and the line under the banner that says whose it is starts with
+// the same number in the same colour: bright enough for a dark sky, dark enough under the number for a light one.
+const TAGS = ['#E58A5F', '#7FB6E8', '#6FC593', '#B19CF3', '#E9B949', '#E07BC0']
+const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: '#1F1E1D' }
 const STATES: readonly ChatState[] = ['working', 'waiting', 'idle']
 const SCHEME = '<style>:root{color-scheme:light dark}</style>'
 // As the catalog pane measures it (pane.tsx): about 9 px a column; the hub's tree pads one column on each side.
@@ -85,7 +92,9 @@ function mainOf(kept: Kept, now: number): VillageChat {
   const since = self?.since
   const minutes = typeof since === 'number' ? minutesOf((now - since) / MINUTE_MS) : null
 
-  return { id: main?.id ?? 'main', title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress }
+  const helpers = (listOf(kept.agents) as Run[]).filter(run => run.isMain !== true && isWorking(run)).length
+
+  return { id: main?.id ?? 'main', title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers }
 }
 
 // Another chat as its heartbeat says it, its plan and its crab's dress included: the crab is drawn as that chat's own
@@ -98,6 +107,7 @@ const otherOf = (chat: Obj): VillageChat => ({
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
+  helpers: listOf(chat.agents).length,
 })
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */
@@ -137,11 +147,36 @@ const shareOf = (chat: VillageChat): number => (chat.total === 0 ? 0 : chat.done
 const stateLine = (chat: VillageChat): string =>
   chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS)}`
 
+// This chat is called what it is, with its first words beside it when it has any.
+const nameOf = (chat: VillageChat): string => {
+  const words = hubWords().village
+  if (!chat.isMain) return chat.title
+
+  return chat.title === '' ? words.thisChat : words.thisChatNamed(chat.title)
+}
+
+/** A chat's line under the banner: what it is doing and for how long, its step, its helpers at work. */
+export function rowOf(chat: VillageChat, tag: number): VillageRow {
+  const words = hubWords().village
+  const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)]
+  const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : []
+
+  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? '', title: nameOf(chat), said: [stateLine(chat), ...step, ...helpers].join(' · '), isWaiting: chat.state === 'waiting' }
+}
+
+// The numbered tag over a crab's head, in the crab's own coordinates.
+const tagMark = (tag: number): string => {
+  const top = -CRAB.feet - TAG.over - TAG.h
+
+  return `<g transform="translate(${CRAB.w / 2},${top})"><rect x="${-TAG.w / 2}" width="${TAG.w}" height="${TAG.h}" rx="3" fill="${TAGS[(tag - 1) % TAGS.length]}"/><text y="${TAG.h - 2.2}" text-anchor="middle" font-family="${FONT}" font-size="${TAG.size}" font-weight="700" fill="${TAG.ink}">${tag}</text></g>`
+}
+
 // A chat that waits says so first, in the waiting colour: it is what the person can do something about.
 function cardLines(chat: VillageChat): CardLine[] {
   const words = hubWords().village
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }]
-  const head = chat.state === 'waiting' ? [{ text: stateLine(chat), isBold: true, tone: 'f-warn' }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }]
+  const title = nameOf(chat)
+  const head = chat.state === 'waiting' ? [{ text: stateLine(chat), isBold: true, tone: 'f-warn' }, { text: title }] : [{ text: title, isBold: true }, { text: stateLine(chat) }]
 
   return [...head, ...step]
 }
@@ -149,14 +184,16 @@ function cardLines(chat: VillageChat): CardLine[] {
 // A small speech balloon with "!" over a waiting crab's head, in the crab's own coordinates. It holds still: waiting is
 // a state, not work going on (rule D), and the balloon alone, not a pulse, is what draws the eye.
 // Filled in the waiting colour with the "!" cut out in the card's ground, so it reads over light and dark skies alike.
-const WAIT_MARK = `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`
+const waitMark = (lift: number): string => `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3 - lift})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`
 
 type Drawn = { body: string; hover: string }
 
 // One crab standing on the ground at `x`, drawn in the land's coordinates; its hit area and card in the banner's.
-function crabAt(chat: VillageChat, opts: { x: number; key: string; width: number }): Drawn {
+function crabAt(chat: VillageChat, opts: { x: number; key: string; width: number; tag: number }): Drawn {
   const { x, key } = opts
-  const mark = chat.state === 'waiting' ? WAIT_MARK : ''
+  // A tag over the head only where there is more than one crab to tell apart (`tag` 0: none); a balloon goes over it.
+  const tagged = opts.tag > 0 ? tagMark(opts.tag) : ''
+  const mark = tagged + (chat.state === 'waiting' ? waitMark(opts.tag > 0 ? TAG.h + TAG.over : 0) : '')
   const body = crab(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === 'working', scale: CRAB.scale }) + mark
   const foot = groundY(x) + 1
   const target = { x, y: foot - TOP - HIT.halfH, ...HIT }
@@ -170,7 +207,7 @@ const moreText = (more: number, width: number): string =>
 
 function altOf(chats: readonly VillageChat[], more: number): string {
   const words = hubWords().village
-  const said = chats.map(chat => `${chat.title}: ${words.states[chat.state]}`).join(', ')
+  const said = chats.map(chat => `${nameOf(chat)}: ${words.states[chat.state]}`).join(', ')
 
   return [words.alt, said, more > 0 ? `+${more}` : ''].filter(Boolean).join(' · ')
 }
@@ -188,7 +225,8 @@ export function villageSvg(facts: VillageFacts): Banner {
   // With "+N" said, its corner is kept clear: a crab far along (and its balloon) would stand under it.
   const span = { x0: PAD + CRAB.w / 2, x1: width - PAD - CRAB.w / 2 - (more > 0 ? MORE.room : 0) }
   const xs = placesOf(shown.map(shareOf), span)
-  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width }))
+  const isCrowd = shown.length > 1
+  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }))
   const land = landOf(width, skyOf(facts.now, undefined))
   // Others first, this chat last: its crab and its hit area lie on top.
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)]
@@ -198,5 +236,5 @@ export function villageSvg(facts: VillageFacts): Banner {
   // One group holds the crabs and their hit areas: a hovered area lifts its crab (hopCss) only inside a shared group.
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map(one => one.hover).join('')}</g>`
 
-  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) }
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: isCrowd ? shown.map((chat, i) => rowOf(chat, i + 1)) : [] }
 }

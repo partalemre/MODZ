@@ -126,7 +126,7 @@ test("this chat's crab stands as far along as its plan has got; chats with no pl
 
 test("a crab's card names its chat, its state and its step", PLUGINS, async ($: any, on: any) => {
   const source = (await villageOf($, on, { done: 1 }))?.source ?? ''
-  expect(source).toContain('font-weight="600">Köy</tspan>')
+  expect(source).toContain('font-weight="600">Bu sohbet: Köy</tspan>')
   expect(source).toContain('Çalışıyor')
   expect(source).toContain('Adım 2/4: İki')
   expect(source).toContain('font-weight="600">Öteki 0</tspan>')
@@ -239,4 +239,22 @@ test("another chat's crab is drawn as that chat's own scene draws it: the dress 
   expect(source.match(/class="c-other/g)?.length).toBe(3)
   expect(source).not.toContain('<svg>')
   expect(source).not.toContain('"red"')
+})
+
+test('each crab carries a number, and a line under the banner says whose chat it is and what that chat is doing', PLUGINS, async ($: any, on: any) => {
+  const helpers = [{ id: 'x', name: 'Pip', title: 'Testler', minutes: 2, costUsd: 0 }, { id: 'y', name: 'Mako', title: 'Belgeler', minutes: 1, costUsd: 0 }]
+  const ui = await hubWith($, on, [other('a', { state: 'waiting', title: 'Rapor' }), other('b', { title: 'Harita', plan: { done: 1, total: 4, at: 2, step: 'İki' }, agents: helpers })])
+  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
+  const drawn = JSON.stringify(await ui.drawn())
+
+  // The same number over the crab and at the head of its line, in the tag's colour.
+  for (const tag of [1, 2, 3]) {
+    expect(source).toContain(`font-weight="700" fill="#1F1E1D">${tag}</text>`)
+    expect(drawn).toContain(`"children":["${tag} "]`)
+  }
+  for (const word of ['Bu sohbet: Köy', '#E58A5F', 'Rapor', ' · Seni bekliyor', 'Harita', 'Adım 2/4: İki', '2 yardımcı çalışıyor']) expect(drawn).toContain(word)
+  // A chat alone needs no telling apart: no number, no line.
+  const alone = await hubWith($, on, [])
+  expect(JSON.stringify(await alone.drawn())).not.toContain('"children":["1 "]')
+  expect(villageIn(await alone.findAll({ type: 'Svg' }))?.source ?? '').not.toContain('font-weight="700" fill="#1F1E1D">1</text>')
 })

@@ -197,6 +197,8 @@ const HUB = {
     village: {
       alt: "This project's chats",
       thisChat: "This chat",
+      thisChatNamed: (title) => `This chat: ${title}`,
+      helpers: (n) => n === 1 ? "1 helper at work" : `${n} helpers at work`,
       otherChat: "Another chat",
       states: { working: "At work", waiting: "Waiting for you", idle: "Resting" },
       step: (n, m, subject) => `Step ${n}/${m}: ${subject}`,
@@ -248,6 +250,8 @@ const HUB = {
     village: {
       alt: "Bu projenin sohbetleri",
       thisChat: "Bu sohbet",
+      thisChatNamed: (title) => `Bu sohbet: ${title}`,
+      helpers: (n) => `${n} yardımcı çalışıyor`,
       otherChat: "Başka bir sohbet",
       states: { working: "Çalışıyor", waiting: "Seni bekliyor", idle: "Dinleniyor" },
       step: (n, m, subject) => `Adım ${n}/${m}: ${subject}`,
@@ -2234,6 +2238,21 @@ function villageLine(ui, view, counts) {
     onPress: () => view.actions.onOpen(CHATS_PANE)
   }) : null);
 }
+function villageRows(ui, rows) {
+  const { Text } = ui;
+  return rows.map((row) => h(Text, {
+    key: `village-row-${row.tag}`,
+    maxLines: 2
+  }, h(Text, {
+    bold: true,
+    color: row.color
+  }, `${row.tag} `), h(Text, {
+    bold: true
+  }, row.title), h(Text, {
+    dimColor: !row.isWaiting,
+    color: row.isWaiting ? "warning" : undefined
+  }, ` · ${row.said}`)));
+}
 function villageArea(ui, view) {
   const { Box, Svg } = ui;
   const village = view.village;
@@ -2249,7 +2268,7 @@ function villageArea(ui, view) {
     width: village.width,
     height: village.height,
     isInteractive: true
-  }), villageLine(ui, view, village.counts));
+  }), villageRows(ui, village.rows), villageLine(ui, view, village.counts));
 }
 const motion$5 = paneMotion();
 function desktopTree$1(ui, view) {
@@ -5457,9 +5476,9 @@ const TITLE_MAX$1 = 40;
 const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
 const MASK = "•••";
 const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
-const TAG$1 = /<\/?[a-z][\w-]*[^>]*>/gi;
+const TAG$2 = /<\/?[a-z][\w-]*[^>]*>/gi;
 const titleOf$1 = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$1, " ");
+  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$2, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
@@ -6356,9 +6375,9 @@ const timeOf = (at) => {
   const date = new Date(at);
   return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
 };
-const nameOf$1 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const nameOf$2 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
-const linkOf = (path) => `[${nameOf$1(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
+const linkOf = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
 const SECOND$4 = 1000;
@@ -7431,9 +7450,9 @@ const FILE_ROW_H = 24;
 const FILE_ROW_TALL = 38;
 const FILE_NAME = { size: 12.5 };
 const FILE_DIR = { size: 11 };
-const TAG = { size: 11 };
+const TAG$1 = { size: 11 };
 const countsOf$2 = (file) => `+${file.added} −${file.removed}`;
-const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG) + STAT_GAP : 0);
+const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG$1) + STAT_GAP : 0);
 const fileFits = (frame, file) => FILE_X + measure$4(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
 function fileRow(frame, file, at) {
   const countsW = measure$4(countsOf$2(file), META$1);
@@ -7441,7 +7460,7 @@ function fileRow(frame, file, at) {
   const cut = file.path.lastIndexOf("/");
   const name = at.isTall && cut >= 0 ? file.path.slice(cut + 1) : file.path;
   const folder = at.isTall && cut >= 0 ? file.path.slice(0, cut + 1) : "";
-  const tag = file.isRemoved ? text$1({ ...TAG, x: frame.width - countsW - STAT_GAP, y: at.y + 15, text: words$4().willDelete, ink: "flare", anchor: "end" }) : "";
+  const tag = file.isRemoved ? text$1({ ...TAG$1, x: frame.width - countsW - STAT_GAP, y: at.y + 15, text: words$4().willDelete, ink: "flare", anchor: "end" }) : "";
   const under = folder === "" ? "" : text$1({ ...FILE_DIR, x: FILE_X, y: at.y + 30, text: fitStart$1(folder, frame.width - FILE_X, FILE_DIR), ink: "lo" });
   return fileBadge$1({ x: 0, y: at.y + 3, path: file.path }) + text$1({ ...FILE_NAME, x: FILE_X, y: at.y + 15, text: fitStart$1(name, room, FILE_NAME), ink: "hi" }) + under + tag + runs$1({ x: frame.width - countsW, y: at.y + 15, size: META$1.size, parts: [{ text: `+${file.added}`, ink: countInk(file.added, "moss"), isMono: true }, { text: ` −${file.removed}`, ink: countInk(file.removed, "flare"), isMono: true }] });
 }
@@ -10311,7 +10330,7 @@ function peekOf$1(ui, entry, view) {
     key: `peek-${n}`
   }, line)));
 }
-function rowOf(ui, entry, view) {
+function rowOf$1(ui, entry, view) {
   const { Box } = ui;
   const isCurrent = entry.state === "current" && entry.more === undefined;
   return h(Box, {
@@ -10379,7 +10398,7 @@ function deskPlan(ui, view) {
     key: "path",
     flexDirection: "column",
     rowGap: 1
-  }, entries.map((entry) => rowOf(ui, entry, view))));
+  }, entries.map((entry) => rowOf$1(ui, entry, view))));
 }
 
 const GLYPH_CELLS = 2;
@@ -14336,7 +14355,7 @@ function stateOf$1(call) {
 }
 const worst = (states) => states.reduce((top, state) => RANK.indexOf(state) > RANK.indexOf(top) ? state : top, "done");
 const unique = (list) => list.filter((item, i) => list.indexOf(item) === i);
-function nameOf(input, isWhole) {
+function nameOf$1(input, isWhole) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const field = NAMED_BY.find((key) => typeof fields[key] === "string" && fields[key] !== "");
   if (field === undefined)
@@ -14358,7 +14377,7 @@ const toldOf = (call, lang, isWhole) => ({
   kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
-  name: nameOf(call.input, isWhole),
+  name: nameOf$1(call.input, isWhole),
   file: fileOf(call.input),
   state: stateOf$1(call),
   call
@@ -14960,6 +14979,8 @@ const GAP = CRAB.w + 2;
 const HIT = { halfW: 16, halfH: 15 };
 const MORE = { size: 11, top: 17, room: 26 };
 const RADIUS = 10;
+const TAGS = ["#E58A5F", "#7FB6E8", "#6FC593", "#B19CF3", "#E9B949", "#E07BC0"];
+const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: "#1F1E1D" };
 const STATES = ["working", "waiting", "idle"];
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
 const PX_PER_COLUMN = 9;
@@ -14986,7 +15007,8 @@ function mainOf(kept, now) {
   const dress = homeDress(listOf(kept.agents));
   const since = self?.since;
   const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
-  return { id: main?.id ?? "main", title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress };
+  const helpers = listOf(kept.agents).filter((run) => run.isMain !== true && isWorking(run)).length;
+  return { id: main?.id ?? "main", title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers };
 }
 const otherOf = (chat) => ({
   id: textOf(chat.id),
@@ -14995,7 +15017,8 @@ const otherOf = (chat) => ({
   minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
-  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined)
+  dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
+  helpers: listOf(chat.agents).length
 });
 function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
@@ -15020,16 +15043,34 @@ function placesOf(progress, span) {
 }
 const shareOf = (chat) => chat.total === 0 ? 0 : chat.done / chat.total;
 const stateLine = (chat) => chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS$1)}`;
+const nameOf = (chat) => {
+  const words = hubWords().village;
+  if (!chat.isMain)
+    return chat.title;
+  return chat.title === "" ? words.thisChat : words.thisChatNamed(chat.title);
+};
+function rowOf(chat, tag) {
+  const words = hubWords().village;
+  const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)];
+  const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : [];
+  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? "", title: nameOf(chat), said: [stateLine(chat), ...step, ...helpers].join(" · "), isWaiting: chat.state === "waiting" };
+}
+const tagMark = (tag) => {
+  const top = -CRAB.feet - TAG.over - TAG.h;
+  return `<g transform="translate(${CRAB.w / 2},${top})"><rect x="${-TAG.w / 2}" width="${TAG.w}" height="${TAG.h}" rx="3" fill="${TAGS[(tag - 1) % TAGS.length]}"/><text y="${TAG.h - 2.2}" text-anchor="middle" font-family="${FONT$3}" font-size="${TAG.size}" font-weight="700" fill="${TAG.ink}">${tag}</text></g>`;
+};
 function cardLines(chat) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }];
-  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }];
+  const title = nameOf(chat);
+  const head = chat.state === "waiting" ? [{ text: stateLine(chat), isBold: true, tone: "f-warn" }, { text: title }] : [{ text: title, isBold: true }, { text: stateLine(chat) }];
   return [...head, ...step];
 }
-const WAIT_MARK = `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
+const waitMark = (lift) => `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3 - lift})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
 function crabAt(chat, opts) {
   const { x, key } = opts;
-  const mark = chat.state === "waiting" ? WAIT_MARK : "";
+  const tagged = opts.tag > 0 ? tagMark(opts.tag) : "";
+  const mark = tagged + (chat.state === "waiting" ? waitMark(opts.tag > 0 ? TAG.h + TAG.over : 0) : "");
   const body = crab(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === "working", scale: CRAB.scale }) + mark;
   const foot = groundY(x) + 1;
   const target = { x, y: foot - TOP - HIT.halfH, ...HIT };
@@ -15039,7 +15080,7 @@ function crabAt(chat, opts) {
 const moreText = (more, width) => more <= 0 ? "" : `<text class="m" x="${width - PAD}" y="${MORE.top}" text-anchor="end" font-family="${FONT$3}" font-size="${MORE.size}" font-weight="600">+${more}</text>`;
 function altOf(chats, more) {
   const words = hubWords().village;
-  const said = chats.map((chat) => `${chat.title}: ${words.states[chat.state]}`).join(", ");
+  const said = chats.map((chat) => `${nameOf(chat)}: ${words.states[chat.state]}`).join(", ");
   return [words.alt, said, more > 0 ? `+${more}` : ""].filter(Boolean).join(" · ");
 }
 const fitted = (source, width) => source.replace(` width="${width}" height="${BANNER_H}" `, ' width="100%" ');
@@ -15049,14 +15090,15 @@ function villageSvg(facts) {
   const more = facts.chats.length - shown.length;
   const span = { x0: PAD + CRAB.w / 2, x1: width - PAD - CRAB.w / 2 - (more > 0 ? MORE.room : 0) };
   const xs = placesOf(shown.map(shareOf), span);
-  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width }));
+  const isCrowd = shown.length > 1;
+  const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }));
   const land = landOf(width, skyOf(facts.now, undefined));
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)];
   const world = `<g transform="translate(0,${-TOP})">${land.open}${land.back}${order.map((one) => one.body).join("")}${land.front}${land.close}</g>`;
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
-  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) };
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: isCrowd ? shown.map((chat, i) => rowOf(chat, i + 1)) : [] };
 }
 
 const PANE = HUB_PANE;

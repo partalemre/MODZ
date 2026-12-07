@@ -5716,7 +5716,7 @@ const shareNumber = (points) => {
 
 const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
-const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
+const HANDED$1 = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 
 const TIER_COLOR$1 = {
   fable: "#7F77DD",
@@ -5861,7 +5861,7 @@ const MASK = "•••";
 const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
 const TAG$2 = /<\/?[a-z][\w-]*[^>]*>/gi;
 const titleOf$1 = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$2, " ");
+  const said = text.replace(WRAPPED, " ").replace(HANDED$1, "").replace(TAG$2, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
@@ -6669,7 +6669,7 @@ const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
 const SENTENCE_END = /[.!?…](?=\s|$)/g;
 const plainOf = (text) => text.split(`
-`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|(\*\*|__)?\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
 const atWord = (text, max) => {
   if (text.length <= max)
     return text;
@@ -8482,9 +8482,10 @@ function summaryName(summary, lang) {
   const job = summary.match(JOB);
   return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
 }
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 function turnName(text, lang) {
   if (!isMachineText(text))
-    return text;
+    return text.replace(HANDED, "");
   const head = text.slice(0, SCAN_CHARS);
   const command = head.match(COMMAND$1);
   if (command !== null)

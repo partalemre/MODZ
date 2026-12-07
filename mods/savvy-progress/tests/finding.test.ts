@@ -17,6 +17,8 @@ test('a path in the first sentence is said by its file name, so the row never ru
   // An address, a date and a list of words are no paths: they stay as written.
   expect(findingOf('İstek https://github.com/x/MODZ/pull/109 açıldı.')).toBe('İstek https://github.com/x/MODZ/pull/109 açıldı.')
   expect(findingOf('Diller tr/en/ru, tarih 05/12/2026.')).toBe('Diller tr/en/ru, tarih 05/12/2026.')
+  // Seen in the app: a report that opened on a bold numbered item was summed up as "1.".
+  expect(findingOf('## Bulgular\n\n**1. Tasarım belgesi okundu: sade söz kuralı duruyor.**\nGerisi ayrıntı.')).toBe('Tasarım belgesi okundu: sade söz kuralı duruyor.')
 })
 
 test('list marks and quotes go, their words stay', () => {

@@ -3,7 +3,6 @@
 // Claude touches the file and a word for what it is doing. A Client draws only Box and Text (ClientElements has no
 // Svg), so the kind is its short coloured name, not a picture.
 
-import { fileSide } from './kit/file-side'
 import type { FileNode, FileTree, Theme } from '../types'
 import { TONES } from './git'
 import { CHEVRON_CLOSED, CHEVRON_OPEN, fileIcon, GIT_COLOR } from './icons'
@@ -226,8 +225,5 @@ export function desktopRow(ctx: RowCtx, r: Row): RowSpec {
   const label: Seg = isBright || isDim
     ? { t: name, sh: tone, dim: isDim, b: true }
     : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === 'D' && n.kind !== 'dir' }
-  // A file inside the session: its name a link the app opens in Claude (rows.tsx), quiet where the name is quiet. One
-  // outside it (the root moved up) keeps the row's press, which opens it by the editor rule.
-  if (n.kind !== 'dir' && status !== 'D' && fileSide(n.id, { cwd: ctx.cwd ?? '' }) === 'inside') Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {})
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...(role ? { bg: ctx.pal.roles[role].tint } : {}) }
 }

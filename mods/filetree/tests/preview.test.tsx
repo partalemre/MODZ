@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -11,6 +11,8 @@ type Git = { status: string; numstat: string; heads: string[]; committed: string
 const NOW = 1_800_000_000_000
 const DAY = 86_400_000
 // The model requests' sizes and transcript a read-cost preview lines up, and the ids its reads got.
+// The world's clock, moved by a preview before a picture that shows cards.
+const clocks: { now: any } = { now: null }
 const steps = { prompts: [] as number[], messages: [] as unknown[], ids: {} as Record<string, string> }
 
 function world(on: any, opts: { root: string; dirs: Files; git: Git | null; theme: string }) {
@@ -23,7 +25,8 @@ function world(on: any, opts: { root: string; dirs: Files; git: Git | null; them
   // The preview keeps drawing the Turkish interface the owner uses.
   const env: Record<string, string> = { HOME: '/Users/k', MODZ_LANG: 'tr' }
   on('env.get', (_$: any, e: any) => ({ value: env[e.name] }))
-  on('clock.now', () => ({ value: NOW }))
+  // A clock that moves only when a preview moves it: the cards are read in the background a moment after a change.
+  clocks.now = mock.clock(on, { now: NOW })
   // A few lines of each file, so a hover card shows what a person would see.
   on('fs.read', (_$: any, e: any) => ({ value: `// ${String(e.path).split('/').pop()}\nexport function retry(times = 3) {\n  return fetch(url, { retry: times })\n}\n` }))
   on('fs.list', (_$: any, e: any) => {
@@ -70,21 +73,21 @@ function world(on: any, opts: { root: string; dirs: Files; git: Git | null; them
 const SIZES = [['slim', 29], ['narrow', 40], ['wide', 62]] as const
 const paneProps = (bodyColumns: number) => ({ title: 'Dosyalar', isFocused: false, bodyColumns, placement: 'dock', scroll: { offset: 0, bodyRows: 64 }, view: {} }) as any
 
-async function snap(ui: any, label: string) {
-  const tree = (await ui.drawn()) as any
-  const rows = await ui.drawn({ in: 'rows' })
-  // The renderer reads `height` as 8px units; a one-cell row is a text line, so it drops it.
-  const line = (node: any): any => {
+// `reveal`: the row whose hover card the picture shows open, as the pointer resting on it would.
+async function snap(ui: any, label: string, reveal = '') {
+  const open = (node: any, isIn: boolean): any => {
     if (!node || typeof node !== 'object') return node
-    const { height, ...props } = node.props ?? {}
-    return { ...node, props: height === 1 ? props : node.props, children: (node.children ?? []).map(line) }
+    const here = isIn || node.props?.key === `ft-row:${reveal}`
+    const props = here && node.hover?.display === 'flex' ? { ...node.props, display: 'flex' } : node.props
+    return { ...node, props, children: (node.children ?? []).map((child: any) => open(child, here)) }
   }
-  const swap = (node: any): any => {
-    if (!node || typeof node !== 'object') return node
-    if (node.type === 'Client') return line(rows)
-    return { ...node, children: (node.children ?? []).map(swap) }
-  }
-  console.log('@@TREE@@' + label + '@@' + JSON.stringify(swap(tree)))
+  console.log('@@TREE@@' + label + '@@' + JSON.stringify(open(await ui.drawn(), false)))
+}
+
+// Folds or unfolds a folder by its row's link, as a press on it does.
+async function fold(ui: any, id: string) {
+  const link = (await ui.find({ key: `ft-dir:${id}` })) as any
+  await ui.press({ key: `ft-dir:${id}`, link: { href: link?.props.pressableLinks?.[0] ?? '' } })
 }
 
 const turn = (id: string) => ({ text: 'go', turnId: id }) as any
@@ -214,9 +217,10 @@ test('activity reads: a commit is still counted for the turn', { timeoutMs: 30_0
   expect(JSON.stringify(await ui.drawn())).toContain('2 dosyayı yeni sürüm olarak kaydetti')
 })
 
-// Round 3 of the Files page (2026-12-07): a tree row's hover card, a search, a long tree.
+// Round 4 of the Files page (2026-12-07): the tree drawn by the hook, a changed and a touched file with their dots,
+// a hover card shown open, a search, a long tree.
 for (const theme of ['dark', 'light'] as const) {
-  test(`preview ${theme}: round 3, hover card, search and a long tree`, { timeoutMs: 30_000 }, async ($, on) => {
+  test(`preview ${theme}: round 4, dots, a hover card, a search and a long tree`, { timeoutMs: 30_000 }, async ($, on) => {
     const w = weather()
     w.dirs[`${w.root}/src/api`] = Array.from({ length: 48 }, (_, i) => [`endpoint-${String(i).padStart(2, '0')}.js`, 'file', i * DAY] as [string, 'file', number])
     world(on, { ...w, theme })
@@ -227,19 +231,16 @@ for (const theme of ['dark', 'light'] as const) {
     w.git.status = '## main...origin/main\0 M src/index.js\0'
     await $.tool.call({ tool: 'Edit', file_path: `${w.root}/src/index.js`, old_string: 'a', new_string: 'b' } as any)
     await ($ as any).turn.complete(done('t1'))
-    const tree = ((await ui.find({ key: 'rows' })) as any)?.props.props
-    const y = tree.rows.findIndex((row: any) => row.id === `${w.root}/package.json`)
-    await ui.pointer({ type: 'move', x: 4, y, in: 'rows' })
-    await ui.advance(500)
-    await snap(ui, `r3-${theme}-1-hover`)
-    await ui.pointer({ type: 'leave', x: 0, y: 0, in: 'rows' })
+    await clocks.now.advance(1_000)
+    await clocks.now.settle()
+    await snap(ui, `r4-${theme}-1-dots-and-card`, `${w.root}/package.json`)
     await ui.input({ key: 'q', text: 'client', kind: 'change' })
-    await snap(ui, `r3-${theme}-2-search`)
+    await snap(ui, `r4-${theme}-2-search`)
     await ui.input({ key: 'q', text: '', kind: 'change' })
     await ui.press({ key: 'collapse' })
-    for (const dir of ['src', 'src/api']) await ui.post({ press: `${w.root}/${dir}` }, { in: 'rows' })
-    await snap(ui, `r3-${theme}-3-long-tree`)
-    expect(JSON.stringify(await ui.drawn({ in: 'rows' }))).toContain('endpoint-47.js')
+    for (const dir of ['src', 'src/api']) await fold(ui, `${w.root}/${dir}`)
+    await snap(ui, `r4-${theme}-3-long-tree`)
+    expect(JSON.stringify(await ui.drawn())).toContain('endpoint-47')
     await ui.unmount()
   })
 }

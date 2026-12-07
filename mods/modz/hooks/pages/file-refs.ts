@@ -45,8 +45,5 @@ export function pageFileRefs($: EngineInterface, read: RefsRead, paths: readonly
   return { ...read, ...(editor ? { editor } : {}), open: path => void glue.open(ioOf($), path) }
 }
 
-/** A tree row's card the pointer rests on, read now and saved nowhere (filetree/hooks/desk-hover.ts answers it). */
-export const pageHoverPeek = async ($: EngineInterface, path: string): Promise<Peek | undefined> => glue.peekOne(ioOf($), path, await $.clock.now())
-
 /** The editor the rule picks for text, once learned: the cards' foot names it. */
 export const pageEditor = (): string | undefined => glue.editor()

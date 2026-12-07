@@ -6,7 +6,7 @@ import type { Host } from './host'
 import { HUB_PANE } from './hub'
 import { onRows, type RowsMessage, scrollBy } from './keys'
 import { refreshLook } from './look'
-import { saveFeel, sync } from './pane'
+import { foldAt, saveFeel, sync } from './pane'
 import { openFile } from './platform'
 import { jump, search } from './search'
 import { mem } from './session'
@@ -59,6 +59,7 @@ async function runAct(h: Host, act: Act): Promise<void> {
   }
   if (action === 'jump') return jump(h, arg)
   if (action === 'open') return openShown(h, arg)
+  if (action === 'fold') return foldAt(h, arg)
   if (action === 'focus') {
     await sync(h)
     if (await h.look()) await refreshLook(h)

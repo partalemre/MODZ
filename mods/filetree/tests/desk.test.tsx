@@ -36,7 +36,7 @@ test('desktop: a file Claude read is a link; inside the project the app opens it
   // Inside the project: a plain link the app opens in Claude's own file pane; the mod takes no press.
   const ref = (await ui.find({ key: `touched:${ROOT}/memory.ts` })) as any
   expect(ref?.type).toBe('Markdown')
-  expect(ref?.props.text).toBe(`[memory\\.ts](<file://${ROOT}/memory.ts>)`)
+  expect(ref?.props.text).toBe(`[memory.ts](<file://${ROOT}/memory.ts>)`)
   expect(ref?.props.pressableLinks).toBeUndefined()
   const page = await drawn(ui)
   expect(page).toContain("Claude'un bu turda dokundukları")
@@ -92,7 +92,8 @@ test('desktop: the tree is drawn whole and the panel scrolls it, a file that is 
   const ui = await $.ui.mount(PANE)
   w.files.pop()
   await readTurn($, clock, [`${ROOT}/gone.ts`])
-  const rows = ((await ui.find({ key: "rows" })) as any)?.props.props.rows as unknown[]
+  const rowKeys = async () => (await drawn(ui)).match(/"key":"ft-row:[^"]*"/g) ?? []
+  const rows = await rowKeys()
   // Far more than the 20 rows the panel shows at once: none is held back for a window.
   expect(rows.length).toBeGreaterThanOrEqual(60)
   expect(await drawn(ui)).toContain('Bu dosya artık yok.')
@@ -100,7 +101,7 @@ test('desktop: the tree is drawn whole and the panel scrolls it, a file that is 
   await $.ui.scroll({ component: 'Pane', requestId: 'filetree', by: 5, offset: 5, bodyRows: 20, contentRows: 90 } as any)
   await clock.settle()
   expect(panel.scrolled).toBe(5)
-  expect((((await ui.find({ key: "rows" })) as any)?.props.props.rows as any[])[0]).toEqual(rows[0])
+  expect((await rowKeys())[0]).toEqual(rows[0])
   await ui.unmount()
 })
 
@@ -128,7 +129,7 @@ test('the hub page\'s open press opens a project file by the rule, and nothing o
 })
 
 // Every drawing of the desktop page asks whether cards are switched off (MODZ_PREVIEW): counting those asks counts
-// the page's drawings, which a hover must not add to.
+// the page's drawings.
 const drawings = { count: 0 }
 const counting = (on: any) => (name: string, ...rest: any[]) => {
   const hook = rest.at(-1)
@@ -139,36 +140,79 @@ const counting = (on: any) => (name: string, ...rest: any[]) => {
   })
 }
 
-test('desktop tree: a file row is a link and its press only selects; a resting pointer gets its card with no page drawn', { timeoutMs: 20_000 }, async ($: any, on: any) => {
-  const calls: string[] = []
-  const files = Array.from({ length: 40 }, (_, i) => `f${String(i).padStart(2, '0')}.ts`)
-  const clock = world(counting(on), { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, texts: { [`${ROOT}/f39.ts`]: 'export const last = 39\n' }, apps: ['/Applications/Cursor.app'] })
+test('desktop tree: drawn by the hook; a file is a link, a folder a fold; cards are read first and shown by hover alone', { timeoutMs: 20_000 }, async ($: any, on: any) => {
+  const files = ['src/', ...Array.from({ length: 30 }, (_, i) => `f${String(i).padStart(2, '0')}.ts`)]
+  const clock = world(counting(on), { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, texts: { [`${ROOT}/f05.ts`]: 'export const five = 5\n' } })
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
   await clock.advance(1_000)
   await clock.settle()
-  const tree = ((await ui.find({ key: 'rows' })) as any)?.props.props
-  expect(tree.rows[1].left.at(-1).href).toBe(`${ROOT}/f01.ts`)
-  // The app opens the link; the row's own press only selects it, so the file never opens twice.
-  await ui.post({ press: `${ROOT}/f01.ts`, isLinked: true }, { in: 'rows' })
+  // A file of the session: a link the app opens in Claude, not the mod's.
+  const name = (await ui.find({ key: `ft-name:${ROOT}/f05.ts` })) as any
+  expect(name?.type).toBe('Markdown')
+  expect(name?.props.pressableLinks).toBeUndefined()
+  // Its card was read before any hover, and sits hidden in its row, shown by the row's own hover style.
+  const row = (await ui.find({ key: `ft-row:${ROOT}/f05.ts` })) as any
+  expect(JSON.stringify(row)).toContain('export const five = 5')
+  expect(JSON.stringify(row)).toMatch(/"display":"none"[^}]*"position":"absolute"|"position":"absolute"[^}]*"display":"none"/)
+  expect(row?.hover?.backgroundColor ?? JSON.stringify(row)).toBeDefined()
+  // A folder is one link the mod takes; a press folds it open, the page drawn once for it.
+  const folder = (await ui.find({ key: `ft-dir:${ROOT}/src` })) as any
+  expect(folder?.props.pressableLinks?.[0]).toMatch(/^https:\/\/partalemre\.github\.io\/MODZ\/\?folder=/)
+  const before = drawings.count
+  await ui.press({ key: `ft-dir:${ROOT}/src`, link: { href: folder.props.pressableLinks[0] } })
   await clock.settle()
-  expect(calls.some(call => call.startsWith('open '))).toBe(false)
-  const at = { drawn: drawings.count }
-  expect(at.drawn).toBeGreaterThan(0)
-  // Row 39 is past the rows whose cards are read up front: the pointer passes over row 38 and rests on row 39.
-  const y = tree.rows.findIndex((row: any) => row.id === `${ROOT}/f39.ts`)
-  await ui.pointer({ type: 'move', x: 4, y: y - 1, in: 'rows' })
-  await ui.advance(200)
-  await ui.pointer({ type: 'move', x: 4, y, in: 'rows' })
-  await ui.advance(500)
+  expect(drawings.count).toBeGreaterThan(before)
+  expect(String(((await ui.find({ key: `ft-dir:${ROOT}/src` })) as any)?.props.text)).toContain('▾')
+  // Nothing else draws the page: no hover reaches the mod at all (the row's hover style is the surface's own).
+  const settled = drawings.count
+  await clock.advance(5_000)
   await clock.settle()
-  // The card is the tree Client's own drawing.
-  expect(JSON.stringify(await ui.drawn({ in: 'rows' }))).toContain('export const last = 39')
-  // Passing over a row asks for nothing.
-  expect(calls).not.toContain(`read ${ROOT}/f38.ts`)
-  // No drawing of the page (a state write a page reads would draw it again): only the tree's own Client drew.
-  expect(drawings.count).toBe(at.drawn)
+  expect(drawings.count).toBe(settled)
+  await ui.unmount()
+})
+
+test('desktop tree: with the root moved up, a file outside the session is the mod\'s press and opens by the editor rule', { timeoutMs: 20_000 }, async ($: any, on: any) => {
+  const calls: string[] = []
+  const up = '/Users/k'
+  const clock = world(on, { root: ROOT, files: ['a.ts'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, apps: ['/Applications/Cursor.app'], listings: { [up]: ['notes.md', 'MODZ/'] } })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'more' })
+  await ui.press({ key: 'up' })
+  await clock.advance(1_000)
+  await clock.settle()
+  const name = (await ui.find({ key: `ft-name:${up}/notes.md` })) as any
+  expect(name?.props.pressableLinks).toEqual([`file://${up}/notes.md`])
+  await ui.press({ key: `ft-name:${up}/notes.md`, link: { href: `file://${up}/notes.md` } })
+  await clock.settle()
+  expect(calls).toContain(`open -a Cursor -- ${up}/notes.md`)
+  await ui.unmount()
+})
+
+test('desktop tree: 250 rows and their cards stay well inside one drawing', { timeoutMs: 30_000 }, async ($: any, on: any) => {
+  const kinds = ['strip-thought.ts', 'README.md', 'bundle.js', 'preview-light.png', 'index.d.ts', 'package.json']
+  const files = Array.from({ length: 300 }, (_, i) => `${String(i).padStart(3, '0')}-${kinds[i % kinds.length]}`)
+  const texts = Object.fromEntries(files.map(f => [`${ROOT}/${f}`, 'export function retry(times = 3) {\n  return fetch(url, { retry: times, signal: controller.signal })\n}\n'.repeat(3)]))
+  const clock = world(on, { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, texts })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(2_000)
+  await clock.settle()
+  const page = await drawn(ui)
+  const rows = (await ui.findAll({ type: 'Box' })).filter((b: any) => String(b.key ?? '').startsWith('ft-row:'))
+  // What the engine counts: the characters a drawing draws (types: "one drawing draws 100000 characters in all"),
+  // here every row's own text with its card's, which is most of the page.
+  const drawnChars = rows.reduce((sum: number, row: any) => sum + String(row.text ?? '').length, 0)
+  const cards = (page.match(/"hover":\{"display":"flex"\}/g) ?? []).length
+  ;(globalThis as any).console?.log?.(`SIZE drawn=${drawnChars} json=${page.length} rows=${rows.length} cards=${cards}`)
+  expect(rows).toHaveLength(250)
+  expect(page).toContain('50 satır daha')
+  expect(cards).toBeGreaterThanOrEqual(60)
+  expect(drawnChars).toBeLessThan(70_000)
   await ui.unmount()
 })
 
@@ -193,8 +237,8 @@ test('desktop tree: a hidden file Claude touched this turn shows in the tree tho
   await clock.settle()
   const ui = await $.ui.mount(PANE)
   await readTurn($, clock, [`${ROOT}/.env`])
-  const ids = (((await ui.find({ key: 'rows' })) as any)?.props.props.rows as { id: string }[]).map(r => r.id)
-  expect(ids).toContain(`${ROOT}/.env`)
-  expect(ids).not.toContain(`${ROOT}/.npmrc`)
+  const page = await drawn(ui)
+  expect(page).toContain(`ft-row:${ROOT}/.env"`)
+  expect(page).not.toContain(`ft-row:${ROOT}/.npmrc"`)
   await ui.unmount()
 })

@@ -90,6 +90,12 @@ export async function copyPath(h: Host, id: string, how: { isAbsolute: boolean; 
   h.toast(done.isCopied ? words().copied(text) : words().notCopied)
 }
 
+/** Folds or unfolds the folder `id` of the tree (a press on its row's link). */
+export async function foldAt(h: Host, id: string): Promise<void> {
+  const n = (await h.tree()).nodes.find(x => x.id === id && x.kind === 'dir')
+  if (n) await toggle(h, n)
+}
+
 export async function toggle(h: Host, n: FileNode): Promise<void> {
   if (n.kind === 'dir' && !(await h.tree()).expanded.includes(n.id)) await loadDirs(h, [n.id])
   else if (n.kind !== 'dir') {

@@ -2530,7 +2530,7 @@ function unwrap(words) {
 }
 const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const FOUND = new Set(["{}", "+", ";", "\\;"]);
-function realOf(name, args) {
+function realOf$1(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
@@ -2565,7 +2565,7 @@ function callOf(command) {
   const [first, ...args] = words;
   if (first === undefined && out !== "")
     return { name: "echo", args: [], out: unquote(ungroup(out)) };
-  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf$1(first, args), out: unquote(ungroup(out)) };
 }
 
 const SHELL = {
@@ -3179,19 +3179,6 @@ const ROLE_INK = {
   note: "permission",
   neutral: undefined
 };
-const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
-const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
-const DIM_MIX = 0.55;
-function shimmerTones(p, isLight) {
-  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
-  const out = {};
-  for (const [tone, role] of Object.entries(TONE_ROLE)) {
-    const fg = p.roles[role].fg;
-    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
-    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
-  }
-  return out;
-}
 function lightByName(value) {
   const name = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (name.includes("light"))
@@ -3493,6 +3480,11 @@ async function copyPath(h, id, how) {
   const done = await h.copy({ text, ...how.surface ? { surface: how.surface } : {} });
   h.toast(done.isCopied ? words().copied(text) : words().notCopied);
 }
+async function foldAt(h, id) {
+  const n = (await h.tree()).nodes.find((x) => x.id === id && x.kind === "dir");
+  if (n)
+    await toggle(h, n);
+}
 async function toggle(h, n) {
   if (n.kind === "dir" && !(await h.tree()).expanded.includes(n.id))
     await loadDirs(h, [n.id]);
@@ -3567,7 +3559,7 @@ function actionsOf(h, t) {
   return Object.fromEntries(Object.entries(work).map(([key, run]) => [key, () => void run()]));
 }
 function filesActs(h, t) {
-  return { tool: actionsOf(h, t), find: (v) => void search(h, v), jump: (v) => void jump(h, v), sizes: (dirs) => wantSizes(h, dirs), open: (path) => void openFile(h, path) };
+  return { tool: actionsOf(h, t), find: (v) => void search(h, v), jump: (v) => void jump(h, v), sizes: (dirs) => wantSizes(h, dirs), open: (path) => void openFile(h, path), fold: (id) => void foldAt(h, id) };
 }
 
 const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
@@ -3602,6 +3594,194 @@ function footer(ui, s, chip) {
   }, words().selected, relOrShort(s.t, s.t.selected))) : null, h(Box, {
     flexGrow: 1
   }), chip);
+}
+
+const files = (n) => count$1(n, "file", "files");
+const EN = {
+  onBranch: (branch) => `Line of work (branch): ${branch}`,
+  unsaved: (n) => `${files(n)} changed and not saved yet`,
+  allSaved: "everything is saved",
+  noRepo: "This folder has no version history (git), so changes are not tracked.",
+  touchedTitle: "Touched by Claude this turn",
+  touchedNone: "Claude has not touched a file this turn yet.",
+  changedTitle: "Changed since the last saved version",
+  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
+  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
+  foundNone: "No file matches.",
+  treeTitle: "All files",
+  hiddenShown: "hidden files and folders shown",
+  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
+  moreRows: (n) => `${n} more rows: use Find a file`,
+  moreRowsFound: (n) => `${n} more rows`,
+  did: { read: "read", edit: "changed", commit: "saved" },
+  rowChanged: "changed",
+  rowNew: "new",
+  rowGone: "deleted",
+  dirChanged: (n) => `${n} changed`,
+  doing: { read: "reading", edit: "changing", commit: "saving" },
+  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
+  readsSession: (n) => `${n} this session`,
+  tokens: (n) => `${n} tokens`
+};
+const TR = {
+  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
+  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
+  allSaved: "hepsi kayıtlı",
+  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
+  touchedTitle: "Claude'un bu turda dokundukları",
+  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
+  changedTitle: "Son kayıttan beri değişenler",
+  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
+  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
+  foundNone: "Eşleşen dosya yok.",
+  treeTitle: "Tüm dosyalar",
+  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
+  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
+  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
+  moreRowsFound: (n) => `${n} satır daha`,
+  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
+  rowChanged: "değişti",
+  rowNew: "yeni",
+  rowGone: "silindi",
+  dirChanged: (n) => `${n} değişti`,
+  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
+  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
+  readsSession: (n) => `oturumun tamamında ${n}`,
+  tokens: (n) => `${n} token`
+};
+const deskWords = () => pick$1({ en: EN, tr: TR });
+
+const baseName$1 = (id) => id.slice(id.lastIndexOf("/") + 1);
+function relDir(id, root) {
+  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+  const cut = rel.lastIndexOf("/");
+  return cut < 0 ? "" : rel.slice(0, cut);
+}
+const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+const where = (id, root) => {
+  const dir = relDir(id, root);
+  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
+};
+function diffParts(diff) {
+  if (!diff || diff[0] === 0 && diff[1] === 0)
+    return [];
+  return [
+    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
+    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
+  ];
+}
+const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
+function tally(turn) {
+  const w = words();
+  const parts = [
+    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
+    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : w.noTouchYet;
+}
+function liveHero(input, latest) {
+  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
+  const w = words();
+  const [lead = "", tail = ""] = w.liveOne[latest.role];
+  const isMany = same.length > 1;
+  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName$1(latest.id), tail };
+  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
+  return { label: w.now, title, sub };
+}
+function shaParts(input) {
+  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
+  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
+  return [...sha, ...branch];
+}
+const quiet = (label, lead, sub) => ({
+  label,
+  title: { lead, name: "", tail: "" },
+  sub: [{ text: sub, cls: "mid" }]
+});
+function names(touches) {
+  return touches.map((t) => baseName$1(t.id)).join(", ");
+}
+function doneHero(input) {
+  const { turn, root } = input;
+  const w = words();
+  const commits = count(turn, "commit");
+  if (commits || turn.committed) {
+    const n = Math.max(commits, turn.committed);
+    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
+  }
+  const edits = turn.touches.filter((t) => t.role === "edit");
+  const reads = count(turn, "read");
+  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
+  if (edits.length) {
+    const first = edits[0];
+    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
+    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
+  }
+  if (reads) {
+    const sub = [{ text: names(turn.touches), cls: "mid" }];
+    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
+  }
+  return quiet(w.done, w.untouched, w.untouchedSub);
+}
+function runningHero(input) {
+  const { turn } = input;
+  const w = words();
+  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
+  if (latest)
+    return liveHero(input, latest);
+  if (input.isCommitting) {
+    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
+    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
+  }
+  return quiet(w.now, w.thinking, tally(turn));
+}
+function heroOf(input) {
+  const { turn } = input;
+  if (turn.isRunning)
+    return { ...runningHero(input), isLive: true };
+  if (!turn.hasRun)
+    return quiet(words().now, words().waiting, words().waitingSub);
+  return doneHero(input);
+}
+const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
+const subText = (h) => h.sub.map((p) => p.text).join("");
+
+const LIST_MAX = { touched: 20, changed: 30, found: 20 };
+const TREE_CARDS = 60;
+function itemOf(t, id, did) {
+  const diff = t.diff[id];
+  return { id, name: baseName$1(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
+}
+function touchedItems(t, turn) {
+  const rank = { read: 0, edit: 1, commit: 2 };
+  const best = new Map;
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
+  for (const touch of newest) {
+    const was = best.get(touch.id);
+    if (was === undefined || rank[touch.role] > rank[was])
+      best.set(touch.id, touch.role);
+  }
+  const liveId = turn.isRunning ? newest[0]?.id : undefined;
+  const w = deskWords();
+  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
+    const cost = turn.costs?.[id];
+    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText(cost)) } : {} };
+  });
+}
+function changedItems(t) {
+  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
+  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
+  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
+}
+function foundItems(t) {
+  if (!t.query.trim())
+    return [];
+  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
+}
+function peekPaths(t, turn) {
+  const listed = [...touchedItems(t, turn), ...changedItems(t), ...foundItems(t)].map((item) => item.id);
+  const rows = visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, TREE_CARDS).map((r) => r.node.id);
+  return [...new Set([...listed, ...rows])];
 }
 
 const STAGGER_MS = 45;
@@ -3917,12 +4097,10 @@ function fileSide(path, at) {
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
-const LABEL_PUNCT = /[!-/:-@[-`{-~]/g;
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-function fileLink(label, path) {
-  const text = label.replace(/[\r\n]+/g, " ").replace(LABEL_PUNCT, (ch) => `\\${ch}`);
-  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-}
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
@@ -3990,7 +4168,7 @@ function withPreview(ui, o) {
     position: "relative"
   }, o.children, card);
 }
-const baseName$1 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
 const FOOT = {
   en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
   tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
@@ -4004,7 +4182,7 @@ function footOf(path, at) {
 function fileRef(ui, o) {
   const { Box, Markdown } = ui;
   const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
-  const text = fileLink(o.label ?? baseName$1(o.path), o.path);
+  const text = fileLink(o.label ?? baseName(o.path), o.path);
   const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
   const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
   const name = h(Markdown, {
@@ -4022,207 +4200,6 @@ function fileRef(ui, o) {
   const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
   const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
-}
-
-const files = (n) => count$1(n, "file", "files");
-const EN = {
-  onBranch: (branch) => `Line of work (branch): ${branch}`,
-  unsaved: (n) => `${files(n)} changed and not saved yet`,
-  allSaved: "everything is saved",
-  noRepo: "This folder has no version history (git), so changes are not tracked.",
-  touchedTitle: "Touched by Claude this turn",
-  touchedNone: "Claude has not touched a file this turn yet.",
-  changedTitle: "Changed since the last saved version",
-  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
-  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
-  foundNone: "No file matches.",
-  treeTitle: "All files",
-  hiddenShown: "hidden files and folders shown",
-  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
-  moreRows: (n) => `${n} more rows: use Find a file`,
-  moreRowsFound: (n) => `${n} more rows`,
-  did: { read: "read", edit: "changed", commit: "saved" },
-  rowChanged: "changed",
-  rowNew: "new",
-  rowGone: "deleted",
-  dirChanged: (n) => `${n} changed`,
-  doing: { read: "reading", edit: "changing", commit: "saving" },
-  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
-  readsSession: (n) => `${n} this session`,
-  tokens: (n) => `${n} tokens`
-};
-const TR = {
-  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
-  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
-  allSaved: "hepsi kayıtlı",
-  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
-  touchedTitle: "Claude'un bu turda dokundukları",
-  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
-  changedTitle: "Son kayıttan beri değişenler",
-  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
-  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
-  foundNone: "Eşleşen dosya yok.",
-  treeTitle: "Tüm dosyalar",
-  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
-  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
-  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
-  moreRowsFound: (n) => `${n} satır daha`,
-  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
-  rowChanged: "değişti",
-  rowNew: "yeni",
-  rowGone: "silindi",
-  dirChanged: (n) => `${n} değişti`,
-  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
-  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
-  readsSession: (n) => `oturumun tamamında ${n}`,
-  tokens: (n) => `${n} token`
-};
-const deskWords = () => pick$1({ en: EN, tr: TR });
-
-const baseName = (id) => id.slice(id.lastIndexOf("/") + 1);
-function relDir(id, root) {
-  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-  const cut = rel.lastIndexOf("/");
-  return cut < 0 ? "" : rel.slice(0, cut);
-}
-const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-const where = (id, root) => {
-  const dir = relDir(id, root);
-  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
-};
-function diffParts(diff) {
-  if (!diff || diff[0] === 0 && diff[1] === 0)
-    return [];
-  return [
-    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
-    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
-  ];
-}
-const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
-function tally(turn) {
-  const w = words();
-  const parts = [
-    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
-    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : w.noTouchYet;
-}
-function liveHero(input, latest) {
-  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
-  const w = words();
-  const [lead = "", tail = ""] = w.liveOne[latest.role];
-  const isMany = same.length > 1;
-  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName(latest.id), tail };
-  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
-  return { label: w.now, title, sub };
-}
-function shaParts(input) {
-  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
-  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
-  return [...sha, ...branch];
-}
-const quiet = (label, lead, sub) => ({
-  label,
-  title: { lead, name: "", tail: "" },
-  sub: [{ text: sub, cls: "mid" }]
-});
-function names(touches) {
-  return touches.map((t) => baseName(t.id)).join(", ");
-}
-function doneHero(input) {
-  const { turn, root } = input;
-  const w = words();
-  const commits = count(turn, "commit");
-  if (commits || turn.committed) {
-    const n = Math.max(commits, turn.committed);
-    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
-  }
-  const edits = turn.touches.filter((t) => t.role === "edit");
-  const reads = count(turn, "read");
-  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
-  if (edits.length) {
-    const first = edits[0];
-    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
-    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
-  }
-  if (reads) {
-    const sub = [{ text: names(turn.touches), cls: "mid" }];
-    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
-  }
-  return quiet(w.done, w.untouched, w.untouchedSub);
-}
-function runningHero(input) {
-  const { turn } = input;
-  const w = words();
-  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
-  if (latest)
-    return liveHero(input, latest);
-  if (input.isCommitting) {
-    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
-    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
-  }
-  return quiet(w.now, w.thinking, tally(turn));
-}
-function heroOf(input) {
-  const { turn } = input;
-  if (turn.isRunning)
-    return { ...runningHero(input), isLive: true };
-  if (!turn.hasRun)
-    return quiet(words().now, words().waiting, words().waitingSub);
-  return doneHero(input);
-}
-const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
-const subText = (h) => h.sub.map((p) => p.text).join("");
-
-const LIST_MAX = { touched: 20, changed: 30, found: 20 };
-const TREE_CARDS = 20;
-function itemOf(t, id, did) {
-  const diff = t.diff[id];
-  return { id, name: baseName(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
-}
-function touchedItems(t, turn) {
-  const rank = { read: 0, edit: 1, commit: 2 };
-  const best = new Map;
-  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
-  for (const touch of newest) {
-    const was = best.get(touch.id);
-    if (was === undefined || rank[touch.role] > rank[was])
-      best.set(touch.id, touch.role);
-  }
-  const liveId = turn.isRunning ? newest[0]?.id : undefined;
-  const w = deskWords();
-  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
-    const cost = turn.costs?.[id];
-    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText(cost)) } : {} };
-  });
-}
-function changedItems(t) {
-  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
-  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
-  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
-}
-function foundItems(t) {
-  if (!t.query.trim())
-    return [];
-  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
-}
-function peekPaths(t, turn) {
-  const listed = [...touchedItems(t, turn), ...changedItems(t), ...foundItems(t)].map((item) => item.id);
-  const rows = visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, TREE_CARDS).map((r) => r.node.id);
-  return [...new Set([...listed, ...rows])];
-}
-const TREE_CARD_LINES = 5;
-const TREE_CARD_FRAME = 6;
-const TREE_CARD_ROWS = TREE_CARD_LINES + TREE_CARD_FRAME;
-function cardLines(peek, at) {
-  const card = peekCard(peek, at.now);
-  const facts = [card.facts, at.cost ?? ""].filter(Boolean).join(" · ");
-  const foot = footOf(peek.path, { isInside: at.isInside, ...at.editor ? { editor: at.editor } : {} }) ?? "";
-  return [card.path, ...facts ? [facts] : [], ...card.lines.slice(0, TREE_CARD_LINES), ...card.note ? [card.note] : [], ...foot ? [foot] : []];
-}
-function treeCards(peeks, at) {
-  const facts = (id) => ({ now: at.now, cost: at.costOf(id), isInside: at.isInside(id), ...at.editor ? { editor: at.editor } : {} });
-  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines(peeks[id], facts(id))]] : []));
 }
 
 function fileRow(ui, item, at) {
@@ -4582,8 +4559,6 @@ function desktopRow(ctx, r) {
   const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
   const status = statusOf(ctx, n.id);
   const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
-  if (n.kind !== "dir" && status !== "D" && fileSide(n.id, { cwd: ctx.cwd ?? "" }) === "inside")
-    Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {});
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
 
@@ -4644,24 +4619,100 @@ function drawMore(ui, bar) {
   }))));
 }
 
-const last = { props: null, facts: { costOf: () => "", isInside: () => false } };
-function keepRows(props, facts) {
-  Object.assign(last, { props, facts });
-  return props;
+const FOLDER_HREF = "https://partalemre.github.io/MODZ/";
+function tagOf(id) {
+  let hash = 0;
+  for (const ch of id)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return (hash >>> 0).toString(36);
 }
-async function hoverAnswer(id, at) {
-  if (last.props === null || !last.props.rows.some((row) => row.id === id))
-    return {};
-  const peek = await at.read();
-  if (peek === undefined || last.props === null)
-    return {};
-  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines(peek, { now: at.now, cost: last.facts.costOf(id), isInside: last.facts.isInside(id), ...last.facts.editor ? { editor: last.facts.editor } : {} }) } };
-  last.props = props;
-  return { props };
+function segView(ui, seg, key) {
+  const { Box, Text } = ui;
+  const text = h(Text, {
+    color: seg.c,
+    bold: seg.b,
+    strikethrough: seg.s,
+    italic: seg.i,
+    dimColor: seg.dim
+  }, seg.t);
+  return seg.cells === undefined ? h(Box, {
+    key
+  }, text) : h(Box, {
+    key,
+    width: seg.cells,
+    flexShrink: 0
+  }, text);
+}
+function nameView(ui, n, at) {
+  const { Markdown } = ui;
+  const { tree } = at;
+  const dim = at.label.dim || at.label.c === tree.rows.pal.lo ? { dimColor: true } : {};
+  if (n.kind === "dir") {
+    const href = `${FOLDER_HREF}?folder=${tagOf(n.id)}#details`;
+    const text = `[${linkLabel(`${at.arrow} ${at.label.t}`)}](${href})`;
+    return h(Markdown, {
+      key: `ft-dir:${n.id}`,
+      text,
+      ...dim,
+      pressableLinks: [href],
+      onLinkPress: () => tree.fold(n.id)
+    });
+  }
+  const text = fileLink(at.label.t, n.id);
+  if (fileSide(n.id, { cwd: tree.ctx.cwd, ...realOf(tree.ctx, n.id) }) === "inside")
+    return h(Markdown, {
+      key: `ft-name:${n.id}`,
+      text,
+      ...dim
+    });
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  return h(Markdown, {
+    key: `ft-name:${n.id}`,
+    text,
+    ...dim,
+    pressableLinks: [href],
+    onLinkPress: () => tree.ctx.open(n.id)
+  });
+}
+const realOf = (ctx, id) => ctx.peeks[id]?.realPath ? { realPath: ctx.peeks[id]?.realPath } : {};
+function cardOf(ui, n, at) {
+  const { ctx } = at.tree;
+  const peek = ctx.peeks[n.id];
+  if (peek === undefined || ctx.isCardless || n.kind === "dir")
+    return null;
+  const isInside = fileSide(n.id, { cwd: ctx.cwd, ...realOf(ctx, n.id) }) === "inside";
+  const foot = [at.tree.rows.costOf(n.id), footOf(n.id, { isInside, ...ctx.editor ? { editor: ctx.editor } : {} }) ?? ""].filter(Boolean).join(" · ");
+  return previewCard(ui, peek, { now: ctx.now, ...at.isAbove ? { isAbove: true } : {}, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
+}
+function treeRow(ui, spec, at) {
+  const { Box } = ui;
+  const { node, tree } = at;
+  const key = `ft-row:${spec.id || at.index}`;
+  if (node === undefined)
+    return h(Box, {
+      key,
+      flexDirection: "row"
+    }, spec.left.map((seg, i) => segView(ui, seg, `l${i}`)));
+  const label = spec.left.at(-1) ?? { t: node.name };
+  const prefix = spec.left.slice(0, -1);
+  const arrow = node.kind === "dir" ? prefix.at(-1)?.t ?? "" : "";
+  const lead = node.kind === "dir" ? prefix.slice(0, -1) : prefix;
+  const background = spec.bg ?? (node.id === tree.cursor ? tree.activeBg : undefined);
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    position: "relative",
+    ...background ? { backgroundColor: background } : {},
+    hover: { backgroundColor: tree.hoverBg }
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), nameView(ui, node, { label, arrow, tree })), h(Box, {
+    flexGrow: 1
+  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf(ui, node, { tree, isAbove: isCardAbove(at.index, at.count) }));
 }
 
-const TREE_MAX_ROWS = 300;
-const ROWS_BUDGET = 50000;
+const TREE_MAX_ROWS = 250;
 function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
@@ -4756,33 +4807,23 @@ function treeHead(ui, s, act) {
     wrap: "wrap"
   }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
 }
-function fitRows(specs, budget = ROWS_BUDGET) {
-  let used = 0;
-  const kept = specs.findIndex((spec) => (used += JSON.stringify(spec).length + 1) > budget);
-  return kept < 0 ? { specs, cut: 0 } : { specs: specs.slice(0, kept), cut: specs.length - kept };
-}
 function treeRows(ui, s, at) {
   const { act } = at;
-  const { Client, Text } = ui;
+  const { Text } = ui;
   const pal = paletteOf$1(s.look.isLight);
-  const ctx = rowCtx(s, at.width - 1, true);
-  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  const rows = rowCtx(s, at.width, true);
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   if (s.t.showSize)
     act.sizes(unsized(s.t, win.rows));
-  const fitted = fitRows(win.specs);
-  const ids = win.rows.slice(0, fitted.specs.length).map((r) => r.node.id);
-  const facts = { costOf: ctx.costOf, isInside: (id) => fileSide(id, { cwd: s.cwd }) === "inside", ...at.ctx.editor ? { editor: at.ctx.editor } : {} };
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, ...facts });
-  const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless };
-  const rest = mem.view.max + fitted.cut;
+  const nodes = new Map(win.rows.map((r) => [r.node.id, r.node]));
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
+  const rest = mem.view.max;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
-    h(Client, {
-      key: "rows",
-      ...fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {},
-      module: "./rows.tsx",
-      props: keepRows(rows, facts)
-    }),
+    h(ui.Box, {
+      key: "ft-rows",
+      flexDirection: "column"
+    }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))),
     rest > 0 ? h(Text, {
       key: "ft-more-rows",
       dimColor: true,
@@ -4910,217 +4951,6 @@ function ioOf$1($) {
   };
 }
 
-const FRESH_MS = 5000;
-const JPEG_QUALITY = 60;
-const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
-const CACHE_MAX = 400;
-const peekCache = () => ({ entries: new Map, busy: new Set });
-function cachedPeeks(cache, paths) {
-  const out = {};
-  for (const path of paths.slice(0, PEEK_LIMITS.files)) {
-    const hit = cache.entries.get(path);
-    if (hit)
-      out[path] = hit.peek;
-  }
-  return out;
-}
-async function headText(io, path, size) {
-  if (size <= PEEK.wholeMax)
-    return io.read(path);
-  if (io.os === "win32")
-    return null;
-  const out = await io.run(["head", "-c", String(PEEK.headBytes), "--", path]);
-  return out.exitCode === 0 ? out.stdout : null;
-}
-async function textPeek(io, base) {
-  const text = await headText(io, base.path, base.size ?? 0);
-  if (text === null)
-    return { ...base, state: "other" };
-  const head = text.slice(0, PEEK.headBytes);
-  if (looksSecret(head))
-    return { ...base, state: "secret" };
-  if (looksBinary(head))
-    return { ...base, state: "binary" };
-  return { ...base, state: "text", lines: firstLines(head) };
-}
-const PIXELS = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/;
-function thumbName(path, stamp) {
-  let hash = 0;
-  for (const ch of `${path}|${stamp}`)
-    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
-  return `${(hash >>> 0).toString(36)}.jpg`;
-}
-async function imagePeek(io, base, opts) {
-  if (io.os !== "darwin" || !base.path.startsWith("/"))
-    return base;
-  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
-  const px = PIXELS.exec(facts.stdout);
-  const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
-  const peek = { ...base, ...pixels ? { pixels } : {} };
-  if (!opts.isThumbed || !io.thumbDir)
-    return peek;
-  const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
-  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
-  if (made.exitCode !== 0)
-    return peek;
-  const thumb = await io.readBytes(out);
-  return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
-}
-const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
-async function readPeek(io, path, opts) {
-  const stat = await io.stat(path).catch(() => null);
-  const stamp = stampOf(stat);
-  if (stat === null)
-    return { stamp, peek: { path, state: "missing" } };
-  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
-  if (isSecretPath(path))
-    return { stamp, peek: { path, state: "secret", ...real } };
-  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
-  if (stat.realPath !== undefined && isSecretPath(stat.realPath))
-    return { stamp, peek: { ...base, state: "secret" } };
-  if (stat.kind === "dir")
-    return { stamp, peek: { ...base, state: "folder" } };
-  if (stat.kind !== "file" || isKnownBinary(path))
-    return { stamp, peek: { ...base, state: stat.kind === "file" ? "binary" : "other" } };
-  try {
-    if (isImagePath(path))
-      return { stamp, peek: await imagePeek(io, { ...base, state: "image" }, { stamp, isThumbed: opts.isThumbed }) };
-    return { stamp, peek: await textPeek(io, base) };
-  } catch {
-    return { stamp, peek: base };
-  }
-}
-function keep(cache, path, entry) {
-  cache.entries.delete(path);
-  cache.entries.set(path, entry);
-  if (cache.entries.size > CACHE_MAX)
-    cache.entries.delete(cache.entries.keys().next().value ?? "");
-}
-async function warmPeeks(cache, io, req) {
-  const wanted = [...new Set(req.paths)].slice(0, PEEK_LIMITS.files);
-  const due = wanted.filter((path) => !cache.busy.has(path) && req.now - (cache.entries.get(path)?.checkedAt ?? -1 / 0) >= FRESH_MS);
-  let thumbs = wanted.filter((path) => cache.entries.get(path)?.peek.thumb !== undefined).length;
-  let isNew = false;
-  for (let at = 0;at < due.length; at += PEEK_LIMITS.parallel) {
-    const batch = due.slice(at, at + PEEK_LIMITS.parallel);
-    batch.forEach((path) => cache.busy.add(path));
-    const read = await Promise.all(batch.map(async (path) => {
-      const prior = cache.entries.get(path);
-      const stat = await io.stat(path).catch(() => null);
-      const stamp = stampOf(stat);
-      if (prior && prior.stamp === stamp)
-        return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
-      const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
-      const fresh = await readPeek(io, path, { isThumbed });
-      return { path, entry: { ...fresh, checkedAt: req.now }, isChanged: true };
-    }));
-    for (const { path, entry, isChanged } of read) {
-      cache.busy.delete(path);
-      keep(cache, path, entry);
-      isNew ||= isChanged;
-    }
-  }
-  return isNew;
-}
-
-const RUN_MS = 5000;
-const SETTLE_MS = 200;
-const str = (value) => typeof value === "string" ? value : "";
-async function osOf(io) {
-  if (str(await io.env.os()) === "Windows_NT")
-    return "win32";
-  const out = await io.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
-  return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
-}
-async function warmAndSave(state, at) {
-  const { cache, queue } = state;
-  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now });
-  const cards = cachedPeeks(cache, queue.paths);
-  const said = JSON.stringify(cards);
-  if (said === queue.saved)
-    return;
-  queue.saved = said;
-  await at.io.save(cards);
-}
-function fileGlue() {
-  const cache = peekCache();
-  const queue = { isQueued: false, paths: [], now: 0, saved: "" };
-  const once = { os: null, thumbDir: null };
-  const os = (io) => once.os ??= osOf(io);
-  const learned = { editor: undefined, isAsked: false };
-  async function learnEditor(io) {
-    if (await os(io) !== "darwin")
-      return;
-    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
-    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
-  }
-  const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
-  const peekIo = async (io) => {
-    const dir = await thumbDir(io);
-    return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: (argv) => io.run(argv, { timeoutMs: RUN_MS }), ...dir ? { thumbDir: dir } : {} };
-  };
-  return {
-    want(io, paths, now) {
-      if (!learned.isAsked) {
-        learned.isAsked = true;
-        learnEditor(io).catch(() => {
-          return;
-        });
-      }
-      Object.assign(queue, { paths, now });
-      if (queue.isQueued)
-        return;
-      queue.isQueued = true;
-      io.after(SETTLE_MS, () => {
-        queue.isQueued = false;
-        peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
-      });
-    },
-    editor: () => learned.editor,
-    async peekOne(io, path, now) {
-      await warmPeeks(cache, await peekIo(io), { paths: [path], now });
-      return cachedPeeks(cache, [path])[path];
-    },
-    async open(io, path) {
-      const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
-      const done = await openPath(target, { target: path, setting: await io.env.openWith() });
-      if (!done.ok)
-        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
-    }
-  };
-}
-async function makeThumbDir(io) {
-  const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
-  if (tmp === "")
-    return;
-  const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
-  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
-}
-
-const glue = fileGlue();
-function ioOf(h) {
-  return {
-    run: (argv, init) => h.run(argv, init),
-    stat: (path) => h.stat(path, { resolve: true }),
-    read: async (path) => String(await h.read(path)),
-    readBytes: (path) => h.readBytes(path),
-    env: { os: () => h.osEnv(), home: () => h.homeEnv(), tmp: () => h.tmpdir(), openWith: () => h.openWithEnv() },
-    after: (ms, fn) => void h.after(ms, fn),
-    save: (peeks) => h.setPeeks(peeks),
-    say: (text) => h.toast(text),
-    words: { gone: (path) => words().fileGone(path), failed: (path) => words().notOpened(path) }
-  };
-}
-async function wantPeeks(h) {
-  const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()]);
-  if (t.root)
-    glue.want(ioOf(h), peekPaths(t, turn), now);
-}
-async function hoverPeek(h, path) {
-  return glue.peekOne(ioOf(h), path, await h.now());
-}
-const peekEditor = () => glue.editor();
-
 const PAGE = 10;
 const STEPS = new Map([
   ["up", -1],
@@ -5137,9 +4967,7 @@ async function pressed(h, t, data) {
     return;
   if (t.scroll === null)
     await patch(h, () => ({ scroll: mem.view.from }));
-  if (data.isLinked === true && n.kind !== "dir")
-    await toggle(h, n);
-  else if (data.ctrl || data.shift)
+  if (data.ctrl || data.shift)
     await openNode(h, n);
   else
     await press(h, n);
@@ -5185,8 +5013,6 @@ async function onKey(h, t, k) {
     actionsOf(h, t)[TOOL_KEYS[k.key]]();
 }
 async function onRows(h, data, surface) {
-  if (typeof data.hover === "string")
-    return hoverAnswer(data.hover, { read: () => hoverPeek(h, data.hover), now: await h.now() });
   sync(h);
   const t = await h.tree();
   if (typeof data.copy === "string")
@@ -5250,6 +5076,8 @@ async function runAct(h, act) {
     return jump(h, arg);
   if (action === "open")
     return openShown(h, arg);
+  if (action === "fold")
+    return foldAt(h, arg);
   if (action === "focus") {
     await sync(h);
     if (await h.look())
@@ -5612,6 +5440,210 @@ function pinned(site, tree) {
   const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
   return pinNode(tree, ctx);
 }
+
+const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
+const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 };
+const CACHE_MAX = 400;
+const peekCache = () => ({ entries: new Map, busy: new Set });
+function cachedPeeks(cache, paths) {
+  const out = {};
+  for (const path of paths.slice(0, PEEK_LIMITS.files)) {
+    const hit = cache.entries.get(path);
+    if (hit)
+      out[path] = hit.peek;
+  }
+  return out;
+}
+async function headText(io, path, size) {
+  if (size <= PEEK.wholeMax)
+    return io.read(path);
+  if (io.os === "win32")
+    return null;
+  const out = await io.run(["head", "-c", String(PEEK.headBytes), "--", path]);
+  return out.exitCode === 0 ? out.stdout : null;
+}
+async function textPeek(io, base) {
+  const text = await headText(io, base.path, base.size ?? 0);
+  if (text === null)
+    return { ...base, state: "other" };
+  const head = text.slice(0, PEEK.headBytes);
+  if (looksSecret(head))
+    return { ...base, state: "secret" };
+  if (looksBinary(head))
+    return { ...base, state: "binary" };
+  return { ...base, state: "text", lines: firstLines(head) };
+}
+const PIXELS = /pixelWidth: (\d+)[\s\S]*pixelHeight: (\d+)/;
+function thumbName(path, stamp) {
+  let hash = 0;
+  for (const ch of `${path}|${stamp}`)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return `${(hash >>> 0).toString(36)}.jpg`;
+}
+async function imagePeek(io, base, opts) {
+  if (io.os !== "darwin" || !base.path.startsWith("/"))
+    return base;
+  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
+  const px = PIXELS.exec(facts.stdout);
+  const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
+  const peek = { ...base, ...pixels ? { pixels } : {} };
+  if (!opts.isThumbed || !io.thumbDir)
+    return peek;
+  const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
+  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
+  if (made.exitCode !== 0)
+    return peek;
+  const thumb = await io.readBytes(out);
+  return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
+}
+const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
+async function readPeek(io, path, opts) {
+  const stat = await io.stat(path).catch(() => null);
+  const stamp = stampOf(stat);
+  if (stat === null)
+    return { stamp, peek: { path, state: "missing" } };
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
+  if (isSecretPath(path))
+    return { stamp, peek: { path, state: "secret", ...real } };
+  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
+  if (stat.realPath !== undefined && isSecretPath(stat.realPath))
+    return { stamp, peek: { ...base, state: "secret" } };
+  if (stat.kind === "dir")
+    return { stamp, peek: { ...base, state: "folder" } };
+  if (stat.kind !== "file" || isKnownBinary(path))
+    return { stamp, peek: { ...base, state: stat.kind === "file" ? "binary" : "other" } };
+  try {
+    if (isImagePath(path))
+      return { stamp, peek: await imagePeek(io, { ...base, state: "image" }, { stamp, isThumbed: opts.isThumbed }) };
+    return { stamp, peek: await textPeek(io, base) };
+  } catch {
+    return { stamp, peek: base };
+  }
+}
+function keep(cache, path, entry) {
+  cache.entries.delete(path);
+  cache.entries.set(path, entry);
+  if (cache.entries.size > CACHE_MAX)
+    cache.entries.delete(cache.entries.keys().next().value ?? "");
+}
+async function warmPeeks(cache, io, req) {
+  const wanted = [...new Set(req.paths)].slice(0, PEEK_LIMITS.files);
+  const due = wanted.filter((path) => !cache.busy.has(path) && req.now - (cache.entries.get(path)?.checkedAt ?? -1 / 0) >= FRESH_MS);
+  let thumbs = wanted.filter((path) => cache.entries.get(path)?.peek.thumb !== undefined).length;
+  let isNew = false;
+  for (let at = 0;at < due.length; at += PEEK_LIMITS.parallel) {
+    const batch = due.slice(at, at + PEEK_LIMITS.parallel);
+    batch.forEach((path) => cache.busy.add(path));
+    const read = await Promise.all(batch.map(async (path) => {
+      const prior = cache.entries.get(path);
+      const stat = await io.stat(path).catch(() => null);
+      const stamp = stampOf(stat);
+      if (prior && prior.stamp === stamp)
+        return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
+      const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
+      const fresh = await readPeek(io, path, { isThumbed });
+      return { path, entry: { ...fresh, checkedAt: req.now }, isChanged: true };
+    }));
+    for (const { path, entry, isChanged } of read) {
+      cache.busy.delete(path);
+      keep(cache, path, entry);
+      isNew ||= isChanged;
+    }
+  }
+  return isNew;
+}
+
+const RUN_MS = 5000;
+const SETTLE_MS = 200;
+const str = (value) => typeof value === "string" ? value : "";
+async function osOf(io) {
+  if (str(await io.env.os()) === "Windows_NT")
+    return "win32";
+  const out = await io.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
+  return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
+}
+async function warmAndSave(state, at) {
+  const { cache, queue } = state;
+  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now });
+  const cards = cachedPeeks(cache, queue.paths);
+  const said = JSON.stringify(cards);
+  if (said === queue.saved)
+    return;
+  queue.saved = said;
+  await at.io.save(cards);
+}
+function fileGlue() {
+  const cache = peekCache();
+  const queue = { isQueued: false, paths: [], now: 0, saved: "" };
+  const once = { os: null, thumbDir: null };
+  const os = (io) => once.os ??= osOf(io);
+  const learned = { editor: undefined, isAsked: false };
+  async function learnEditor(io) {
+    if (await os(io) !== "darwin")
+      return;
+    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
+    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
+  }
+  const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
+  const peekIo = async (io) => {
+    const dir = await thumbDir(io);
+    return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: (argv) => io.run(argv, { timeoutMs: RUN_MS }), ...dir ? { thumbDir: dir } : {} };
+  };
+  return {
+    want(io, paths, now) {
+      if (!learned.isAsked) {
+        learned.isAsked = true;
+        learnEditor(io).catch(() => {
+          return;
+        });
+      }
+      Object.assign(queue, { paths, now });
+      if (queue.isQueued)
+        return;
+      queue.isQueued = true;
+      io.after(SETTLE_MS, () => {
+        queue.isQueued = false;
+        peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
+      });
+    },
+    editor: () => learned.editor,
+    async open(io, path) {
+      const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
+      const done = await openPath(target, { target: path, setting: await io.env.openWith() });
+      if (!done.ok)
+        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
+    }
+  };
+}
+async function makeThumbDir(io) {
+  const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
+  if (tmp === "")
+    return;
+  const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
+  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
+}
+
+const glue = fileGlue();
+function ioOf(h) {
+  return {
+    run: (argv, init) => h.run(argv, init),
+    stat: (path) => h.stat(path, { resolve: true }),
+    read: async (path) => String(await h.read(path)),
+    readBytes: (path) => h.readBytes(path),
+    env: { os: () => h.osEnv(), home: () => h.homeEnv(), tmp: () => h.tmpdir(), openWith: () => h.openWithEnv() },
+    after: (ms, fn) => void h.after(ms, fn),
+    save: (peeks) => h.setPeeks(peeks),
+    say: (text) => h.toast(text),
+    words: { gone: (path) => words().fileGone(path), failed: (path) => words().notOpened(path) }
+  };
+}
+async function wantPeeks(h) {
+  const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()]);
+  if (t.root)
+    glue.want(ioOf(h), peekPaths(t, turn), now);
+}
+const peekEditor = () => glue.editor();
 
 const THEME_POLL_MS = 2000;
 const MIN_COLUMNS = 110;
@@ -6131,7 +6163,8 @@ function onTurns(on) {
   on("ui.message", async ($, e, next) => {
     if (e.requestId !== PANE || e.element !== "rows" || !e.data || typeof e.data !== "object")
       return next(e);
-    return await onRows(hostOf($), e.data, e.surface) ?? {};
+    await onRows(hostOf($), e.data, e.surface);
+    return {};
   });
 }
 function onClassic(on) {

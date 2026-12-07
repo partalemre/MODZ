@@ -7639,12 +7639,10 @@ function fileSide(path, at) {
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
-const LABEL_PUNCT = /[!-/:-@[-`{-~]/g;
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-function fileLink(label, path) {
-  const text = label.replace(/[\r\n]+/g, " ").replace(LABEL_PUNCT, (ch) => `\\${ch}`);
-  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-}
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
@@ -9069,7 +9067,7 @@ const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDel
 
 const FRESH_MS = 5000;
 const JPEG_QUALITY = 60;
-const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
+const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 };
 const CACHE_MAX = 400;
 const peekCache = () => ({ entries: new Map, busy: new Set });
 function cachedPeeks(cache, paths) {
@@ -9234,10 +9232,6 @@ function fileGlue() {
       });
     },
     editor: () => learned.editor,
-    async peekOne(io, path, now) {
-      await warmPeeks(cache, await peekIo(io), { paths: [path], now });
-      return cachedPeeks(cache, [path])[path];
-    },
     async open(io, path) {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
       const done = await openPath(target, { target: path, setting: await io.env.openWith() });

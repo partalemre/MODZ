@@ -86,11 +86,6 @@ export function fileGlue() {
     },
     /** The editor the rule picks for text, once learned (after the first `want`). */
     editor: (): string | undefined => learned.editor,
-    /** One file's card now, read through the cache and saved nowhere: a hover's answer, which redraws no page. */
-    async peekOne(io: GlueIo, path: string, now: number): Promise<Peek | undefined> {
-      await warmPeeks(cache, await peekIo(io), { paths: [path], now })
-      return cachedPeeks(cache, [path])[path]
-    },
     /** Opens a file by the owner's rule; says so when it is gone or would not open. */
     async open(io: GlueIo, path: string): Promise<void> {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined }

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FileNode } from '../types'
-import { fitRows, isSaidAbove } from '../hooks/desktop'
+import { isSaidAbove } from '../hooks/desktop'
 import { sceneFrom } from '../hooks/scene'
 import { NO_TURN } from '../hooks/turn'
 import { setLang } from '../hooks/lang'
@@ -51,15 +51,4 @@ test('a saved version is said once: by the status line after the turn, by the ac
   } as any)
   expect(isSaidAbove(sceneAt(false))).toBe(true)
   expect(isSaidAbove(sceneAt(true))).toBe(false)
-})
-
-test('a 300-row tree stays inside one drawing: the rows are cut at their budget, the rest counted', () => {
-  const kinds = ['strip-thought.ts', 'README.md', 'bundle.js', 'preview-light.png', 'index.d.ts', 'package.json']
-  const rows = Array.from({ length: 300 }, (_, i) => desktopRow(ctxOf(50), { node: fileAt(`${String(i).padStart(3, '0')}-${kinds[i % kinds.length]}`), depth: i % 4, open: false } as any))
-  const whole = JSON.stringify(rows).length
-  const fitted = fitRows(rows)
-  expect(JSON.stringify(fitted.specs).length).toBeLessThanOrEqual(50_000)
-  expect(fitted.specs.length + fitted.cut).toBe(300)
-  // The whole tree, cards' room included, never reaches the engine's 100000 characters.
-  expect(Math.min(whole, 50_000)).toBeLessThan(100_000)
 })

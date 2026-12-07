@@ -23,8 +23,9 @@ export type PeekCache = { entries: Map<string, Entry>; busy: Set<string> }
 const FRESH_MS = 5_000
 // A thumbnail's JPEG quality (0–100): a glance, kept small enough for a drawing.
 const JPEG_QUALITY = 60
-// How many files one page previews, and how many of them may carry a picture.
-export const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 } as const
+// How many files one page previews (its lists and the first 60 files of its tree: the desktop reads every card before
+// it is hovered, as no hover reaches the mod), how many may carry a picture, and how many are read at once.
+export const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 } as const
 const CACHE_MAX = 400
 
 export const peekCache = (): PeekCache => ({ entries: new Map(), busy: new Set() })

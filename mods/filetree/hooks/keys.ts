@@ -2,14 +2,12 @@ import type { FileNode, FileTree } from '../types'
 import { actionsOf } from './actions'
 import { type Host, patch } from './host'
 import { copyPath, openNode, press, sync, toggle } from './pane'
-import { hoverAnswer } from './desk-hover'
-import { hoverPeek } from './peeks'
 import { mem } from './session'
 import { TOOL_KEYS, type ToolKey } from './toolbar'
 import { visibleRows } from './tree'
 
-// What the rows Client posts: a press, a key, a scrollbar drag, a copy, or the row the pointer came to rest on.
-export type RowsMessage = { press?: unknown; key?: unknown; ctrl?: unknown; shift?: unknown; scrollTo?: unknown; copy?: unknown; hover?: unknown; isLinked?: unknown }
+// What the rows Client posts: a press, a key, a scrollbar drag or a copy.
+export type RowsMessage = { press?: unknown; key?: unknown; ctrl?: unknown; shift?: unknown; scrollTo?: unknown; copy?: unknown }
 type Key = { key: string; ctrl: unknown; shift: unknown; surface?: string }
 
 const PAGE = 10
@@ -28,10 +26,7 @@ async function pressed(h: Host, t: FileTree, data: RowsMessage): Promise<void> {
   const n = t.nodes.find(x => x.id === data.press)
   if (!n) return
   if (t.scroll === null) await patch(h, () => ({ scroll: mem.view.from }))
-  // A file whose name is a link: the app opens it in Claude (a ctrl or shift click on the link too), so the row's own
-  // press only selects it and it never opens twice.
-  if (data.isLinked === true && n.kind !== 'dir') await toggle(h, n)
-  else if (data.ctrl || data.shift) await openNode(h, n)
+  if (data.ctrl || data.shift) await openNode(h, n)
   else await press(h, n)
 }
 
@@ -66,9 +61,7 @@ async function onKey(h: Host, t: FileTree, k: Key): Promise<void> {
   else if (TOOL_KEYS[k.key] && !k.ctrl) actionsOf(h, t)[TOOL_KEYS[k.key] as ToolKey]()
 }
 
-export async function onRows(h: Host, data: RowsMessage, surface?: string): Promise<{ props?: unknown } | void> {
-  // A hover asks only for that file's card, handed back to the tree alone: no listing, no git, no state written.
-  if (typeof data.hover === 'string') return hoverAnswer(data.hover, { read: () => hoverPeek(h, data.hover as string), now: await h.now() })
+export async function onRows(h: Host, data: RowsMessage, surface?: string): Promise<void> {
   void sync(h)
   const t = await h.tree()
   if (typeof data.copy === 'string') return copyPath(h, data.copy, { isAbsolute: Boolean(data.shift), surface })

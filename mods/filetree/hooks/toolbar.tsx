@@ -17,6 +17,8 @@ export type FilesActs = {
   sizes: (dirs: string[]) => void
   // Opens a file by the kit's rule (kit/file-open.ts).
   open: (path: string) => void
+  // Folds or unfolds a folder of the tree (its row's link).
+  fold: (id: string) => void
 }
 export type Toolbar = {
   t: FileTree

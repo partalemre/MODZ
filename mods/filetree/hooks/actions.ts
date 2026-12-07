@@ -9,6 +9,7 @@ import { mem } from './session'
 import { staleSizes, wantSizes } from './sizes'
 import type { FilesActs, ToolKey } from './toolbar'
 import { dirname, dropBelow } from './tree'
+import { foldAt } from './pane'
 
 async function refresh(h: Host): Promise<void> {
   const cur = await h.tree()
@@ -52,5 +53,5 @@ export function actionsOf(h: Host, t: FileTree): Record<ToolKey, () => void> {
 
 // What this mod's own pane hands its drawing (FilesActs, toolbar.tsx).
 export function filesActs(h: Host, t: FileTree): FilesActs {
-  return { tool: actionsOf(h, t), find: v => void search(h, v), jump: v => void jump(h, v), sizes: dirs => wantSizes(h, dirs), open: path => void openFile(h, path) }
+  return { tool: actionsOf(h, t), find: v => void search(h, v), jump: v => void jump(h, v), sizes: dirs => wantSizes(h, dirs), open: path => void openFile(h, path), fold: id => void foldAt(h, id) }
 }

@@ -206,7 +206,8 @@ function onTurns(on: On): void {
   })
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE || e.element !== 'rows' || !e.data || typeof e.data !== 'object') return next(e)
-    return (await onRows(hostOf($), e.data as RowsMessage, e.surface)) ?? {}
+    await onRows(hostOf($), e.data as RowsMessage, e.surface)
+    return {}
   })
 }
 

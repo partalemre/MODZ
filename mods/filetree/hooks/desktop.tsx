@@ -3,32 +3,29 @@ import type { ElementTable } from 'claude-code'
 import type { FileTree } from '../types'
 import { activityChip } from './chrome'
 import { costText, turnCost } from './costtext'
-import { changedItems, foundItems, touchedItems, TREE_CARD_ROWS, treeCards } from './desk-items'
+import { changedItems, foundItems, touchedItems } from './desk-items'
 import { fileList, type RefCtx } from './desk-lists'
 import { deskWords } from './desk-words'
 import type { Peek } from './kit/file-peek'
 import { CARD_ROOM } from './kit/file-ref'
 import { paneMotion } from './kit/moving'
 import { heroOf, heroText } from './now'
-import type { RowSpec, RowsProps } from './rows'
 import { desktopRow, dotOf } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
 import { mem } from './session'
-import { mix, paletteOf, ROLE_INK, roleOfTone, shimmerTones } from './theme'
+import { mix, paletteOf, ROLE_INK, roleOfTone } from './theme'
 import { drawFind, drawMore, type FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
-import { keepRows } from './desk-hover'
-import { fileSide } from './kit/file-side'
+import { treeRow } from './desk-tree'
 
 type Ui = ElementTable<'desktop'>
 
 // The desktop page is as tall as its content and the panel scrolls it as a whole; past this many tree rows the rest
 // is reached through "Find a file", so a huge folder does not make one endless drawing.
-const TREE_MAX_ROWS = 300
-// The rows' share of one drawing's 100000 characters, with room for the rest of the page and its cards: 300 rows
-// of this repo measured 59,765 characters (2026-12-07), so about 250 are drawn and the rest counted.
-const ROWS_BUDGET = 50_000
+// The page stays well inside one drawing's 100000 characters with this many rows and their cards (desk.test.tsx
+// measures it).
+export const TREE_MAX_ROWS = 250
 
 // What the page draws besides the scene: the hover cards' previews and the person's switch for them.
 export type DeskFrame = { s: Scene; room: Room; home: JSX.Element | null; peeks?: Record<string, Peek>; isCardless?: boolean; editor?: string }
@@ -108,33 +105,23 @@ function treeHead(ui: Ui, s: Scene, act: FilesActs) {
   )
 }
 
-// Keeps the rows' data well inside one drawing's 100000 characters: rows past the budget are counted, not drawn.
-export function fitRows(specs: RowSpec[], budget: number = ROWS_BUDGET): { specs: RowSpec[]; cut: number } {
-  let used = 0
-  // Each row and the comma that joins it to the next.
-  const kept = specs.findIndex(spec => (used += JSON.stringify(spec).length + 1) > budget)
-  return kept < 0 ? { specs, cut: 0 } : { specs: specs.slice(0, kept), cut: specs.length - kept }
-}
-
+// The tree drawn by the hook, one keyed row a node (desk-tree.tsx): a file's name a link, a folder's a fold.
 function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: RefCtx }) {
   const { act } = at
-  const { Client, Text } = ui
+  const { Text } = ui
   const pal = paletteOf(s.look.isLight)
-  const ctx = rowCtx(s, at.width - 1, true)
-  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: r => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
+  const rows = rowCtx(s, at.width, true)
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: r => desktopRow(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
   if (s.t.showSize) act.sizes(unsized(s.t, win.rows))
-  const fitted = fitRows(win.specs)
-  const ids = win.rows.slice(0, fitted.specs.length).map(r => r.node.id)
-  const facts = { costOf: ctx.costOf, isInside: (id: string) => fileSide(id, { cwd: s.cwd }) === 'inside', ...(at.ctx.editor ? { editor: at.ctx.editor } : {}) }
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, ...facts })
-  const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless } satisfies RowsProps
-  const rest = mem.view.max + fitted.cut
+  const nodes = new Map(win.rows.map(r => [r.node.id, r.node]))
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor }
+  const rest = mem.view.max
   // While a search runs, the rows left out are its own matches: no telling him to search.
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest)
   return [
-    // A tree shorter than a card gets the card's room under it: the types do not say a Client's region does not clip
-    // what floats out of it, so a card is kept inside the region.
-    <Client key="rows" {...(fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {})} module="./rows.tsx" props={keepRows(rows, facts)} />,
+    <ui.Box key="ft-rows" flexDirection="column">
+      {win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))}
+    </ui.Box>,
     rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
   ]
 }

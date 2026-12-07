@@ -42,8 +42,10 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(new Set(world.opened)).toEqual(new Set(['modz']))
     expect(await ui.find({ key: 'modz-home' })).toBeDefined()
     expect(await ui.find({ key: 'open-files' })).toBeUndefined()
-    // The tree's rows are filetree's Client, drawn from this plugin's copy.
-    expect((await ui.find({ type: 'Client' }))?.props.module).toBe('hooks/rows.tsx')
+    // The terminal's tree rows are filetree's Client, drawn from this plugin's copy; the desktop's are the hook's own
+    // rows, each a keyed Box (filetree desk-tree.tsx).
+    if (surface === 'terminal') expect((await ui.find({ type: 'Client' }))?.props.module).toBe('hooks/rows.tsx')
+    else expect(await ui.find({ key: 'ft-rows' })).toBeDefined()
     expect(JSON.stringify(await ui.drawn())).toContain('a.ts')
 
     // The desktop page refreshes on its own and keeps only the controls the owner uses (filetree desktop.tsx).

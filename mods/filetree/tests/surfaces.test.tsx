@@ -112,14 +112,14 @@ function world(on: any, w: World, ran: Ran) {
 const paneProps = (bodyColumns: number) => ({ title: 'Files', isFocused: false, bodyColumns, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }) as any
 
 async function texts(ui: any): Promise<string> {
-  const rows = JSON.stringify(await ui.drawn({ in: 'rows' }))
+  const rows = JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
   return JSON.stringify(await ui.drawn()) + rows
 }
 
 const STAMP = /\d{1,2} (Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)|\d{2}:\d{2}/
 const NERD = /[\u{e000}-\u{f8ff}\u{f0000}-\u{fffff}]/u
 
-test('macOS Claude Code app: desktop pane draws, selects, opens in Antigravity', { timeoutMs: 20_000 }, async ($, on) => {
+test('macOS Claude Code app: desktop pane draws, its files are links the app opens in Claude', { timeoutMs: 20_000 }, async ($, on) => {
   const ran: Ran = []
   const root = '/Users/k/proj'
   const clock = world(on, {
@@ -135,25 +135,16 @@ test('macOS Claude Code app: desktop pane draws, selects, opens in Antigravity',
   for (const word of ['README.md', 'notes.md', 'src', 'main', '1 kayıt henüz ortak kopyaya (origin/main) gönderilmedi']) expect(shown).toContain(word)
   expect(shown).not.toContain('↑1')
   expect(NERD.test(shown)).toBe(false)
-  await ui.post({ press: `${root}/README.md` }, { in: 'rows' })
-  await clock.settle()
-  // The picked file is the tree's lit row; its facts are in its hover card, not a line at the page's foot.
-  const rowsOf = async () => JSON.stringify(await ui.find({ key: 'rows' }))
-  expect(await rowsOf()).toContain(`"active":"${root}/README.md"`)
-  const sent = await $.prompt.submit({ text: 'what is this?', wait: false } as any)
-  expect(JSON.stringify(sent)).toContain(`${root}/README.md`)
-  // Named once: a later prompt with no new pick does not carry the old selection.
-  const later = await $.prompt.submit({ text: 'and now?', wait: false } as any)
-  expect(JSON.stringify(later)).not.toContain(`${root}/README.md`)
-  await ui.post({ press: `${root}/README.md` }, { in: 'rows' })
-  await clock.settle()
-  // The owner's rule (kit/file-open.ts): the editor, never Xcode or the system default.
-  expect(ran).toContainEqual(['open', '-a', 'Antigravity', '--', `${root}/README.md`])
-  expect(ran.some(a => a[0] === 'setsid' || a[0] === 'gio')).toBe(false)
+  // A file of the session is a link the app opens in Claude's own file pane: the mod takes no press of it.
+  const name = (await ui.find({ key: `ft-name:${root}/README.md` })) as any
+  expect(name?.type).toBe('Markdown')
+  expect(name?.props.pressableLinks).toBeUndefined()
+  expect(ran.some(a => a[0] === 'open' || a[0] === 'setsid' || a[0] === 'gio')).toBe(false)
   await $.tool.call({ tool: 'Bash', command: 'echo hi >> src/a.ts' } as any)
   await clock.settle()
   // Inside a repo git status names the changed files: no marker, no find over the project.
-  expect(await texts(ui)).toContain(shimmer('a.ts', 'orange'))
+  // The file Claude is on is a lit row, its tint under the whole row.
+  expect(((await ui.find({ key: `ft-row:${root}/src/a.ts` })) as any)?.props.backgroundColor).toBeDefined()
   expect(ran.some(a => ['find', 'touch', 'rm'].includes(a[0] ?? ''))).toBe(false)
   await ui.unmount()
 })
@@ -280,10 +271,10 @@ test('macOS app: every header button and the search box work on the desktop surf
   expect(jumped).toContain('"value":""')
   await ui.press({ key: 'collapse' })
   await clock.settle()
-  expect(await texts(ui)).not.toContain(`"id":"${root}/src/a.ts"`)
+  expect(await texts(ui)).not.toContain(`ft-row:${root}/src/a.ts`)
   await ui.press({ key: 'up' })
   await clock.settle()
-  expect(await texts(ui)).toContain('"proj"')
+  expect(await texts(ui)).toContain(`ft-row:${root}`)
   await ui.press({ key: 'cwd' })
   await clock.settle()
   expect(await texts(ui)).toContain('README.md')
@@ -500,9 +491,9 @@ test('opener failures show a toast instead of failing silently', { timeoutMs: 20
   const ran: Ran = []
   const root = '/Users/k/proj'
   const clock = world(on, { os: 'darwin', env: { HOME: '/Users/k' }, cwd: root, top: '', dirs: { [root]: [['a.xyz', 'file']], '/Applications': [['Cursor.app', 'dir']] }, status: '', numstat: '', exits: { open: [1, 'No application knows how to open a.xyz\n'] } }, ran)
-  await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
+  await $.session.start({ cwd: root, surface: 'terminal', isInteractive: true })
   await clock.settle()
-  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'terminal', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await ui.post({ press: `${root}/a.xyz` }, { in: 'rows' })
   await ui.post({ press: `${root}/a.xyz` }, { in: 'rows' })
   await clock.settle()

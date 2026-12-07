@@ -30,7 +30,7 @@ const modz = {
 const hub = async ($: any) => JSON.parse((await $.command.run({ command: 'modz-hub', args: '' } as any)).text)
 
 const props = { title: 'Dosyalar', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as any
-const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }))
+const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
 const SEED = 'P=/Users/k/playground; mkdir -p $P && cd $P && git init -q -b main\ngit add -A && git commit -qm "chore: seed" && bun test | tail -4'
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -134,7 +134,7 @@ test('desktop toolbar: the tree header holds its actions, hidden folders stay hi
   for (const label of ['Klasörleri kapat', 'Gizli dosyalar', 'Diğer seçenekler', 'gizli dosya ve klasörler (.git, .claude…) gösterilmiyor']) expect(shown).toContain(label)
   for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön']) expect(shown).not.toContain(label)
   expect(shown).not.toContain('.env')
-  await ui.post({ key: '.' }, { in: 'rows' })
+  await ui.press({ key: 'hidden' })
   await clock.settle()
   expect(await texts(ui)).toContain('.env')
   expect(await texts(ui)).toContain('gizli dosya ve klasörler gösteriliyor')

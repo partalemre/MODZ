@@ -1,11 +1,9 @@
 // What the desktop Files page lists above the tree, as plain data (desk-lists.tsx draws it): the files Claude
 // touched this turn, the files changed since the last saved version, what "Find a file" matched. Each is a file the
 // person can open and hover. Also which of them get a hover card read (peekPaths) and the tree rows' card lines.
-import { footOf } from './kit/file-ref'
 import type { FileTree, TouchRole, TurnLog } from '../types'
 import { costText } from './costtext'
 import { deskWords } from './desk-words'
-import { peekCard, type Peek } from './kit/file-peek'
 import { baseName, relDir } from './now'
 import { visibleRows } from './tree'
 
@@ -15,7 +13,7 @@ export type FileItem = { id: string; name: string; dir: string; did: string; dif
 // Lists are short by nature; past these the rest is in the tree.
 export const LIST_MAX = { touched: 20, changed: 30, found: 20 } as const
 // The tree's file rows that carry a hover card: the first ones shown.
-const TREE_CARDS = 20
+const TREE_CARDS = 60
 
 function itemOf(t: FileTree, id: string, did: string): FileItem {
   const diff = t.diff[id]
@@ -61,31 +59,3 @@ export function peekPaths(t: FileTree, turn: TurnLog): string[] {
   return [...new Set([...listed, ...rows])]
 }
 
-// A tree row's card is shorter than a list's: it floats over the rows beneath.
-const TREE_CARD_LINES = 5
-// What a tree card holds around its lines: two border rows, then the path, the facts, a note and the foot.
-const TREE_CARD_FRAME = 6
-// A tree card's tallest.
-export const TREE_CARD_ROWS = TREE_CARD_LINES + TREE_CARD_FRAME
-
-/** A tree row's hover card as lines of text, for the rows module, which draws only Text. */
-// `cost`: what Claude's reads of the file put into context ("≈740 token"), said in its card, not on its row.
-// `isInside`: the file is in the session, so the app opens it in Claude; else the editor rule does (kit/file-side.ts).
-export type CardAt = { now: number; cost?: string; isInside: boolean; editor?: string }
-
-export function cardLines(peek: Peek, at: CardAt): string[] {
-  const card = peekCard(peek, at.now)
-  const facts = [card.facts, at.cost ?? ''].filter(Boolean).join(' · ')
-  // Where it opens, said once, at the card's foot.
-  const foot = footOf(peek.path, { isInside: at.isInside, ...(at.editor ? { editor: at.editor } : {}) }) ?? ''
-  return [card.path, ...(facts ? [facts] : []), ...card.lines.slice(0, TREE_CARD_LINES), ...(card.note ? [card.note] : []), ...(foot ? [foot] : [])]
-}
-
-/** The cards of the tree's rows that have one. */
-// What a tree card says about one file beyond its preview: its read cost, its side of the session.
-export type CardFacts = { now: number; costOf: (id: string) => string; isInside: (id: string) => boolean; editor?: string }
-
-export function treeCards(peeks: Record<string, Peek>, at: CardFacts & { ids: readonly string[] }): Record<string, string[]> {
-  const facts = (id: string): CardAt => ({ now: at.now, cost: at.costOf(id), isInside: at.isInside(id), ...(at.editor ? { editor: at.editor } : {}) })
-  return Object.fromEntries(at.ids.flatMap(id => (peeks[id] ? [[id, cardLines(peeks[id], facts(id))]] : [])))
-}

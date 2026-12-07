@@ -8,7 +8,7 @@ import type { World } from './world'
 
 const ROOT = '/Users/k/MODZ'
 const props = { title: 'Files', isFocused: false, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as any
-const drawnText = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }))
+const drawnText = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
 const FILES: Record<string, string> = { 'a.ts': 'a'.repeat(900), 'b.ts': 'b'.repeat(300), 'c.ts': 'c'.repeat(600) }
 
 type Engine = {

@@ -393,7 +393,7 @@ function liveOf$1(value) {
     return;
   return typeof live.more === "number" && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines };
 }
-function cardOf$3(value) {
+function cardOf$4(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const card = value;
@@ -1965,7 +1965,7 @@ function keepBeat($, cards) {
 function wireCards(on) {
   on("state.set", { key: "hub" }, async ($, e, next) => {
     const done = await next(e);
-    const card = cardOf$3(e.value);
+    const card = cardOf$4(e.value);
     const from = e.plugin;
     if (card === null || from === "modz")
       return done;
@@ -4549,7 +4549,7 @@ function unwrap(words) {
 }
 const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 const FOUND = new Set(["{}", "+", ";", "\\;"]);
-function realOf(name, args) {
+function realOf$1(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
@@ -4584,7 +4584,7 @@ function callOf(command) {
   const [first, ...args] = words;
   if (first === undefined && out !== "")
     return { name: "echo", args: [], out: unquote(ungroup(out)) };
-  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf$1(first, args), out: unquote(ungroup(out)) };
 }
 
 const SHELL = {
@@ -6606,12 +6606,10 @@ function fileSide(path, at) {
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
-const LABEL_PUNCT = /[!-/:-@[-`{-~]/g;
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-function fileLink(label, path) {
-  const text = label.replace(/[\r\n]+/g, " ").replace(LABEL_PUNCT, (ch) => `\\${ch}`);
-  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-}
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const SCHEME$2 = /^file:\/\/(localhost)?(?=\/)/i;
@@ -8069,7 +8067,7 @@ const layoutOf = (isDesktop, columns) => {
 
 const FRESH_MS = 5000;
 const JPEG_QUALITY = 60;
-const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
+const PEEK_LIMITS = { files: 120, thumbs: 6, parallel: 4 };
 const CACHE_MAX = 400;
 const peekCache = () => ({ entries: new Map, busy: new Set });
 function cachedPeeks(cache, paths) {
@@ -8234,10 +8232,6 @@ function fileGlue() {
       });
     },
     editor: () => learned.editor,
-    async peekOne(io, path, now) {
-      await warmPeeks(cache, await peekIo(io), { paths: [path], now });
-      return cachedPeeks(cache, [path])[path];
-    },
     async open(io, path) {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
       const done = await openPath(target, { target: path, setting: await io.env.openWith() });
@@ -8310,7 +8304,6 @@ function pageFileRefs($, read, paths) {
   const editor = glue.editor();
   return { ...read, ...editor ? { editor } : {}, open: (path) => void glue.open(ioOf($), path) };
 }
-const pageHoverPeek = async ($, path) => glue.peekOne(ioOf($), path, await $.clock.now());
 const pageEditor = () => glue.editor();
 
 const AGENTS = { plugin: "savvy-progress", key: "agents" };
@@ -9808,19 +9801,6 @@ function foundItems(t) {
     return [];
   return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
 }
-const TREE_CARD_LINES = 5;
-const TREE_CARD_FRAME = 6;
-const TREE_CARD_ROWS = TREE_CARD_LINES + TREE_CARD_FRAME;
-function cardLines$1(peek, at) {
-  const card = peekCard$1(peek, at.now);
-  const facts = [card.facts, at.cost ?? ""].filter(Boolean).join(" · ");
-  const foot = footOf(peek.path, { isInside: at.isInside, ...at.editor ? { editor: at.editor } : {} }) ?? "";
-  return [card.path, ...facts ? [facts] : [], ...card.lines.slice(0, TREE_CARD_LINES), ...card.note ? [card.note] : [], ...foot ? [foot] : []];
-}
-function treeCards(peeks, at) {
-  const facts = (id) => ({ now: at.now, cost: at.costOf(id), isInside: at.isInside(id), ...at.editor ? { editor: at.editor } : {} });
-  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines$1(peeks[id], facts(id))]] : []));
-}
 
 function fileRow(ui, item, at) {
   const { Text } = ui;
@@ -10113,19 +10093,6 @@ const ROLE_INK = {
   note: "permission",
   neutral: undefined
 };
-const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
-const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
-const DIM_MIX = 0.55;
-function shimmerTones(p, isLight) {
-  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
-  const out = {};
-  for (const [tone, role] of Object.entries(TONE_ROLE)) {
-    const fg = p.roles[role].fg;
-    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
-    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
-  }
-  return out;
-}
 
 const ADD_COLOR$1 = "#98c379";
 const DEL_COLOR$1 = "#e06c75";
@@ -10310,8 +10277,6 @@ function desktopRow$1(ctx, r) {
   const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
   const status = statusOf(ctx, n.id);
   const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
-  if (n.kind !== "dir" && status !== "D" && fileSide(n.id, { cwd: ctx.cwd ?? "" }) === "inside")
-    Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {});
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
 
@@ -10458,24 +10423,100 @@ function drawMore(ui, bar) {
   }))));
 }
 
-const last = { props: null, facts: { costOf: () => "", isInside: () => false } };
-function keepRows(props, facts) {
-  Object.assign(last, { props, facts });
-  return props;
+const FOLDER_HREF = "https://partalemre.github.io/MODZ/";
+function tagOf(id) {
+  let hash = 0;
+  for (const ch of id)
+    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
+  return (hash >>> 0).toString(36);
 }
-async function hoverAnswer(id, at) {
-  if (last.props === null || !last.props.rows.some((row) => row.id === id))
-    return {};
-  const peek = await at.read();
-  if (peek === undefined || last.props === null)
-    return {};
-  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines$1(peek, { now: at.now, cost: last.facts.costOf(id), isInside: last.facts.isInside(id), ...last.facts.editor ? { editor: last.facts.editor } : {} }) } };
-  last.props = props;
-  return { props };
+function segView(ui, seg, key) {
+  const { Box, Text } = ui;
+  const text = h(Text, {
+    color: seg.c,
+    bold: seg.b,
+    strikethrough: seg.s,
+    italic: seg.i,
+    dimColor: seg.dim
+  }, seg.t);
+  return seg.cells === undefined ? h(Box, {
+    key
+  }, text) : h(Box, {
+    key,
+    width: seg.cells,
+    flexShrink: 0
+  }, text);
+}
+function nameView(ui, n, at) {
+  const { Markdown } = ui;
+  const { tree } = at;
+  const dim = at.label.dim || at.label.c === tree.rows.pal.lo ? { dimColor: true } : {};
+  if (n.kind === "dir") {
+    const href = `${FOLDER_HREF}?folder=${tagOf(n.id)}#details`;
+    const text = `[${linkLabel(`${at.arrow} ${at.label.t}`)}](${href})`;
+    return h(Markdown, {
+      key: `ft-dir:${n.id}`,
+      text,
+      ...dim,
+      pressableLinks: [href],
+      onLinkPress: () => tree.fold(n.id)
+    });
+  }
+  const text = fileLink(at.label.t, n.id);
+  if (fileSide(n.id, { cwd: tree.ctx.cwd, ...realOf(tree.ctx, n.id) }) === "inside")
+    return h(Markdown, {
+      key: `ft-name:${n.id}`,
+      text,
+      ...dim
+    });
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  return h(Markdown, {
+    key: `ft-name:${n.id}`,
+    text,
+    ...dim,
+    pressableLinks: [href],
+    onLinkPress: () => tree.ctx.open(n.id)
+  });
+}
+const realOf = (ctx, id) => ctx.peeks[id]?.realPath ? { realPath: ctx.peeks[id]?.realPath } : {};
+function cardOf$3(ui, n, at) {
+  const { ctx } = at.tree;
+  const peek = ctx.peeks[n.id];
+  if (peek === undefined || ctx.isCardless || n.kind === "dir")
+    return null;
+  const isInside = fileSide(n.id, { cwd: ctx.cwd, ...realOf(ctx, n.id) }) === "inside";
+  const foot = [at.tree.rows.costOf(n.id), footOf(n.id, { isInside, ...ctx.editor ? { editor: ctx.editor } : {} }) ?? ""].filter(Boolean).join(" · ");
+  return previewCard(ui, peek, { now: ctx.now, ...at.isAbove ? { isAbove: true } : {}, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
+}
+function treeRow(ui, spec, at) {
+  const { Box } = ui;
+  const { node, tree } = at;
+  const key = `ft-row:${spec.id || at.index}`;
+  if (node === undefined)
+    return h(Box, {
+      key,
+      flexDirection: "row"
+    }, spec.left.map((seg, i) => segView(ui, seg, `l${i}`)));
+  const label = spec.left.at(-1) ?? { t: node.name };
+  const prefix = spec.left.slice(0, -1);
+  const arrow = node.kind === "dir" ? prefix.at(-1)?.t ?? "" : "";
+  const lead = node.kind === "dir" ? prefix.slice(0, -1) : prefix;
+  const background = spec.bg ?? (node.id === tree.cursor ? tree.activeBg : undefined);
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    position: "relative",
+    ...background ? { backgroundColor: background } : {},
+    hover: { backgroundColor: tree.hoverBg }
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), nameView(ui, node, { label, arrow, tree })), h(Box, {
+    flexGrow: 1
+  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf$3(ui, node, { tree, isAbove: isCardAbove(at.index, at.count) }));
 }
 
-const TREE_MAX_ROWS = 300;
-const ROWS_BUDGET = 50000;
+const TREE_MAX_ROWS = 250;
 function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
@@ -10566,33 +10607,23 @@ function treeHead(ui, s, act) {
     wrap: "wrap"
   }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
 }
-function fitRows(specs, budget = ROWS_BUDGET) {
-  let used = 0;
-  const kept = specs.findIndex((spec) => (used += JSON.stringify(spec).length + 1) > budget);
-  return kept < 0 ? { specs, cut: 0 } : { specs: specs.slice(0, kept), cut: specs.length - kept };
-}
 function treeRows(ui, s, at) {
   const { act } = at;
-  const { Client, Text } = ui;
+  const { Text } = ui;
   const pal = paletteOf$1(s.look.isLight);
-  const ctx = rowCtx(s, at.width - 1, true);
-  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow$1(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  const rows = rowCtx(s, at.width, true);
+  const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow$1(rows, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   if (s.t.showSize)
     act.sizes(unsized(s.t, win.rows));
-  const fitted = fitRows(win.specs);
-  const ids = win.rows.slice(0, fitted.specs.length).map((r) => r.node.id);
-  const facts = { costOf: ctx.costOf, isInside: (id) => fileSide(id, { cwd: s.cwd }) === "inside", ...at.ctx.editor ? { editor: at.ctx.editor } : {} };
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, ...facts });
-  const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless };
-  const rest = mem.view.max + fitted.cut;
+  const nodes = new Map(win.rows.map((r) => [r.node.id, r.node]));
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
+  const rest = mem.view.max;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
-    h(Client, {
-      key: "rows",
-      ...fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {},
-      module: "./rows.tsx",
-      props: keepRows(rows, facts)
-    }),
+    h(ui.Box, {
+      key: "ft-rows",
+      flexDirection: "column"
+    }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))),
     rest > 0 ? h(Text, {
       key: "ft-more-rows",
       dimColor: true,
@@ -10882,7 +10913,7 @@ async function filesPage($, ui, site, act) {
   const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
-  }, open: (path) => act("open", path) };
+  }, open: (path) => act("open", path), fold: (id) => act("fold", id) };
   const room = { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows };
   const editor = pageEditor();
   const frame = { s, room, home: null, peeks: peeks.value ?? {}, isCardless: isPreviewOff(preview), ...editor ? { editor } : {} };
@@ -10899,9 +10930,6 @@ function wireFilesPage(on) {
   on("ui.message", async ($, e, next) => {
     if (e.requestId !== HUB_PANE || e.element !== "rows" || !await isFilesUp($))
       return next(e);
-    const hover = e.data?.hover;
-    if (typeof hover === "string")
-      return hoverAnswer(hover, { read: () => pageHoverPeek($, hover), now: await $.clock.now() });
     await handOn($, "rows", { data: e.data, surface: e.surface });
     return {};
   });

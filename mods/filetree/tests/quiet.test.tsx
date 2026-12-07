@@ -45,7 +45,7 @@ test('opening the pane lists the tree', { timeoutMs: 20_000 }, async ($: any, on
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props })
   await clock.settle()
 
-  expect(JSON.stringify(await ui.drawn({ in: 'rows' }))).toContain('b.ts')
+  expect(JSON.stringify(await ui.drawn())).toContain('b.ts')
   await ui.unmount()
 })
 
@@ -53,8 +53,8 @@ test('a pick older than two minutes is not named in the prompt', { timeoutMs: 20
   const w = worldOf()
   const clock = world(on, w)
   on('prompt.submit', (_$: any, e: any) => ({ text: e.text, context: e.context }))
-  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
-  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'terminal', component: 'Pane', requestId: 'filetree', props })
   await clock.settle()
   await ui.post({ press: `${ROOT}/a.ts` }, { in: 'rows' })
   await clock.settle()
@@ -68,8 +68,8 @@ test('a pick older than two minutes is not named in the prompt', { timeoutMs: 20
 test('a double click on a folder opens and closes it; the tree keeps its root', { timeoutMs: 20_000 }, async ($: any, on: any) => {
   const w = { ...worldOf(), files: ['src/', 'a.ts'] }
   const clock = world(on, w)
-  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
-  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'terminal', component: 'Pane', requestId: 'filetree', props })
   await clock.settle()
   await ui.post({ press: `${ROOT}/src` }, { in: 'rows' })
   await ui.post({ press: `${ROOT}/src` }, { in: 'rows' })

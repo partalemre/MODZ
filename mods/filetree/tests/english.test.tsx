@@ -9,7 +9,7 @@ const ROOT = '/Users/k/MODZ'
 const ENGLISH = { HOME: '/Users/k' }
 const TURKISH_ONLY = /[çğıöşüİ]/
 const props = { title: 'Files', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } as any
-const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }))
+const texts = async (ui: any) => JSON.stringify(await ui.drawn()) + JSON.stringify(await ui.drawn({ in: 'rows' }).catch(() => ''))
 
 // Stands for the MODZ main panel: it writes open requests and reads the card, as `modz` does.
 const modz = {

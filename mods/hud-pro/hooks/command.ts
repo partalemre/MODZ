@@ -15,6 +15,7 @@ export const HIDDEN_KEY = 'hud-pro.hidden'
 const hiddenAtom = atom({ plugin: 'hud-pro', key: 'isHidden' } as const, false)
 // The section the Usage view leads with: the one a meter mod's command asked for, or none (Limits first).
 const focusAtom = atom({ plugin: 'hud-pro', key: 'focus' } as const, null as string | null)
+const openAtom = atom({ plugin: 'hud-pro', key: 'open' } as const, [] as string[])
 const homeRef = { plugin: 'hud-pro', key: 'home' } as const
 
 async function toggle($: EngineInterface): Promise<{ text: string }> {
@@ -47,6 +48,8 @@ const EFFORT_PANE = 'effort'
 // of the hub's (its open request) the hub would not hear it.
 async function openPane($: EngineInterface, section: string | null = null): Promise<void> {
   await update($, focusAtom, () => section)
+  // The mod asked to be seen: its row leads, its fold open (a row whose id is its section's: sections.tsx foldIdOf).
+  if (section !== null) await update($, openAtom, open => (open.includes(section) ? open : [...open, section]))
   const drawn = (await $.state.get({ plugin: 'modz', key: 'drawn' })).value
   if (Array.isArray(drawn) && drawn.includes(HUB_PANE)) {
     const at = await $.clock.now()

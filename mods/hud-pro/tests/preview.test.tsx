@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { fixedInks } from './inks'
 
-import { BAND, MS_PER_HOUR, PANE, USAGE, start, stubSession, withBreakdown } from './stubs'
+import { BAND, MS_PER_HOUR, PANE, USAGE, start, stubSession, withBreakdown, memoryAt } from './stubs'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -27,7 +27,7 @@ const limits = (five: number, seven: number) => [
 ]
 const usage = (five: number, seven: number, context: number) => ({
   ...USAGE,
-  context: { window: 200_000, tokens: context * 2_000, percent: context },
+  context: memoryAt(context * 2_000, context),
   rateLimits: limits(five, seven),
 })
 
@@ -88,7 +88,7 @@ async function logPane($: any, label: string) {
 
 // A 5-hour window filling within the hour and a context five turns from full: both estimates on the line.
 test('preview line-forecast', { timeoutMs: 20_000 }, async ($, on) => {
-  const live: any = { ...usage(40, 30, 75), context: { window: 200_000, tokens: 150_000, percent: 75 } }
+  const live: any = { ...usage(40, 30, 75), context: memoryAt(150_000, 75) }
   const clock = stubSession(on, live)
   await start($, 'desktop')
   for (const five of [40, 46, 52, 58]) {

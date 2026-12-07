@@ -4,9 +4,9 @@ import type { HudRange } from '../types'
 
 // A press on the Usage page the MODZ hub draws (modz/hooks/pages/usage.tsx) reaches this mod as
 // `{ plugin: 'modz', key: 'act' }` = `{ page: 'usage', action, arg?, at }`. A section's button travels as
-// `press` with `[section, action]` (JSON) and is handed on as the pane's own press is (draw-hook.tsx pressSection).
+// `press` with `[section, action]` (JSON), a fold's id as `fold`, and is handed on as the pane's own press is (draw-hook.tsx pressSection).
 
-export type PagePress = { kind: 'compact' } | { kind: 'range'; range: HudRange } | { kind: 'press'; section: string; action: string }
+export type PagePress = { kind: 'compact' } | { kind: 'range'; range: HudRange } | { kind: 'fold'; id: string } | { kind: 'press'; section: string; action: string }
 
 function sectionPress(arg: unknown): PagePress | null {
   try {
@@ -30,6 +30,8 @@ export function pagePressOf(value: unknown): PagePress | null {
 
     return range === undefined ? null : { kind: 'range', range }
   }
+
+  if (action === 'fold') return typeof arg === 'string' && arg !== '' ? { kind: 'fold', id: arg } : null
 
   return action === 'press' ? sectionPress(arg) : null
 }

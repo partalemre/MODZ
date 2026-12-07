@@ -1,3 +1,6 @@
+// Its rows as hud-pro draws them (hud-pro types/index.d.ts UsageRow): name and state, what it is for, a fold.
+export type UsageCommand = { text: string; says: string }
+export type UsageRow = { id: string; name: string; value: string; hint: string; tone?: 'neutral' | 'warn' | 'danger'; note?: string; details?: string[]; commands?: UsageCommand[] }
 // This mod's section of hud-pro's Usage pane (hud-pro types/index.d.ts): the /cache-tax card's rows.
 export type UsageSection = {
   id: string
@@ -5,6 +8,7 @@ export type UsageSection = {
   lines: string[]
   tone: 'neutral' | 'warn' | 'danger'
   isEmpty?: boolean
+  rows?: UsageRow[]
   at: number
 }
 

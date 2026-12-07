@@ -62,3 +62,54 @@ for (const surface of ['desktop', 'terminal'] as const) {
     ])
   })
 }
+
+// Stands for a meter mod that gives rows, and for hud-pro keeping which folds are open.
+const rowsMod = {
+  name: 'session-budget',
+  register(on: any) {
+    on('command.run', { command: 'sb-rows' }, async ($: any) => {
+      const rows = [{ id: 'budget', name: 'Budget', value: 'none', hint: 'A spending cap on this chat.', commands: [{ text: '/budget 20%', says: 'Set aside 20 points' }] }]
+      await $.state.set({ plugin: 'session-budget', key: 'section' }, { id: 'budget', title: 'Session budget', tone: 'neutral', at: 1, lines: ['old line'], rows })
+
+      return {}
+    })
+  },
+}
+const foldKeeper = {
+  name: 'hud-pro',
+  register(on: any) {
+    const acts: unknown[] = []
+    on('command.run', { command: 'hp-fill' }, async ($: any) => {
+      const usage = { gauges: [{ id: 'seven_day', label: 'week', percent: 10, resetsAt: null }], costUsd: 1.2, context: { tokens: 82_000, window: 200_000 } }
+      await $.state.set({ plugin: 'hud-pro', key: 'usage' }, usage)
+
+      return {}
+    })
+    on('command.run', { command: 'hp-ask' }, async ($: any) => (await $.state.set({ plugin: 'hud-pro', key: 'home' }, { pane: 'usage', at: 2 }), {}))
+    on('command.run', { command: 'hp-open' }, async ($: any) => (await $.state.set({ plugin: 'hud-pro', key: 'open' }, ['budget']), {}))
+    on('state.set', { plugin: 'modz', key: 'act' }, async (_: any, e: any, next: any) => (acts.push(e.value), next(e)))
+    on('command.run', { command: 'hp-acts' }, async () => ({ text: JSON.stringify(acts) }))
+  },
+}
+
+test('a row\'s fold is handed to hud-pro, which keeps it; open, its command copies from the hub', { timeoutMs: 20_000, plugins: [foldKeeper, rowsMod] }, async ($: any, on: any) => {
+  stubWorld(on, { hasOwnClock: true })
+  const clock = mock.clock(on, { now: 60_000 })
+  const copied: unknown[] = []
+  on('ui.copy', (_: any, e: any) => (copied.push(e.text), { value: { isCopied: true } }))
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  for (const command of ['hp-fill', 'sb-rows', 'hp-ask']) await $.command.run({ command, args: '' })
+  await clock.advance(1)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Text', text: 'none' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '/budget 20%' })).toBeUndefined()
+  await ui.press({ key: 'fold-budget' })
+  expect(JSON.parse((await $.command.run({ command: 'hp-acts', args: '' })).text)).toEqual([{ page: 'usage', action: 'fold', arg: 'budget', at: expect.any(Number) }])
+
+  await $.command.run({ command: 'hp-open', args: '' })
+  expect(await ui.find({ type: 'Text', text: '/budget 20%' })).toBeDefined()
+  expect(((await ui.find({ type: 'Button', key: 'fold-budget' })) as any)?.props.label).toBe('Ayrıntılar')
+  await ui.press({ key: 'copy-budget-0' })
+  expect(copied).toEqual(['/budget 20%'])
+})

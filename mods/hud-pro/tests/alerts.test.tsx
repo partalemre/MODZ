@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { BAND, MS_PER_HOUR, USAGE, start, stubSession } from './stubs'
+import { BAND, MS_PER_HOUR, USAGE, start, stubSession, memoryAt } from './stubs'
 
 type Drawn = { props: { alt: string } } | undefined
 
@@ -45,6 +45,19 @@ test('band: alerts on the desktop keeps the 5-hour window that needs a look, wit
   expect(svg?.props.alt).toBe('5 saatlik hak %91, 2sa 0dk sonra yenilenir')
 })
 
+test('band: with the world look on nothing of the meter stands above the message box, even a window that needs a look', { options: { band: 'alerts' } }, async ($, on) => {
+  const rateLimits = [{ kind: 'five_hour', percentUsed: 91, resetsAt: new Date(2 * MS_PER_HOUR).toISOString() }]
+  stubSession(on, { ...USAGE, rateLimits })
+  on('state.get', { plugin: 'skins', key: 'prefs' }, () => ({ value: { value: { world: true }, version: 1 } }))
+  await start($, 'desktop')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Svg' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'theirs' })).toBeDefined()
+})
+
 test('band: alerts on the terminal shows the warned window as text and drops the calm ones', { options: { band: 'alerts' } }, async ($, on) => {
   stubSession(on)
   await start($, 'terminal')
@@ -57,7 +70,7 @@ test('band: alerts on the terminal shows the warned window as text and drops the
 })
 
 test('band: alerts leaves Compact to others even when the context is past 70%', { options: { band: 'alerts' } }, async ($, on) => {
-  stubSession(on, { ...USAGE, context: { window: 200_000, tokens: 150_000, percent: 75 } })
+  stubSession(on, { ...USAGE, context: memoryAt(150_000, 75) })
   await start($, 'desktop')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })

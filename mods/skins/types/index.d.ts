@@ -71,6 +71,8 @@ declare module 'claude-code' {
       turns: Record<string, TurnStats>
       duration: StateFamily<number>
       editing: SkinSlot
+      // Whether the Look page's "Customise" is open on the desktop (hooks/settings.tsx).
+      customOpen: boolean
       usage: UsageSnap
       isLight: boolean
       images: StateFamily<boolean>

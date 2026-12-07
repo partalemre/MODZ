@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, update, memberOf, read as read$1 } from 'claude-code';
+import { atom, read as read$1, update, memberOf } from 'claude-code';
 
 let cached;
 let writes = 0;
@@ -1133,8 +1133,8 @@ function appPainter() {
         await theme.set(look);
         isPainted = true;
       } else if (isPainted) {
-        await theme.clear();
         isPainted = false;
+        await theme.clear();
       }
       return skin === undefined || colors !== undefined;
     }
@@ -1267,14 +1267,11 @@ const pick$1 = (table) => table[current];
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const EN$2 = {
+const EN$3 = {
   command: "Open the look settings (skin), or /skin <name | list | off>",
   usage: (head) => `write it as: /skin ${head} on|off`,
   iconsUsage: "write it as: /skin icons unicode|ascii",
   sceneUsage: (names) => `write it as: /skin scene ${[...names, "off"].join("|")}`,
-  scene: (label) => `Scene: ${label}`,
-  sceneHint: "A small living picture above the message box; press for the next one",
-  sceneOff: "Turn the scene off",
   sceneAlt: (label) => `${label}, a living scene`,
   unknown: (head) => `no look called "${head}". /skin list shows them all`,
   skinOff: "look off",
@@ -1318,54 +1315,17 @@ const EN$2 = {
   compact: "Summarize",
   tools: (n) => count(n, "tool", "tools"),
   samplePrompt: "add rate limiting to the hub api",
-  sampleHeader: ["Route", "Limit", "Window"],
-  minute: "1 min",
-  toggles: { rail: "Line joining the steps", tables: "Tables as cards", links: "Links in colour", shimmer: "Shimmering wait word", band: "Usage line", clip: "Shorten long output", app: "Colour the app", sky: "Sky behind the chat", world: "Sky, land and crabs" },
-  toggleHints: {
-    rail: "In the terminal, a line down the left joins the steps of a reply",
-    tables: "Tables in a reply are drawn as tidy cards",
-    links: "In the desktop app a link takes the colour of where it goes: code, docs, video…",
-    shimmer: "In the terminal, the wait word (like “Thinking”) shimmers while Claude works",
-    band: "Above the message box: how full the chat's memory is and how much of your allowance is used",
-    clip: "A command's long output shows only its first and last lines; a failed one stays whole",
-    app: "The desktop app itself takes this look's colours",
-    sky: "In the desktop app, a sky and land behind the conversation (needs the Agents mod)",
-    world: "Desktop only: the sky and land, each helper agent a crab on the message box's edge; wins over the sky (needs the Agents mod)"
-  },
-  weatherTitle: "Real weather?",
-  weatherAsk: "The sky behind the chat follows the real weather where you are: rain, snow, fog and storms as they come, and the time of day.",
-  weatherSends: "Only your time zone's city, rounded to a town's width, goes to Open-Meteo, a free weather service: no account, nothing else about you.",
-  weatherYes: "Yes, follow the weather",
-  weatherNo: "No, keep it as it is",
-  weatherToggle: "Real weather (Open-Meteo)",
-  weatherHint: "The sky follows the weather of your time zone's city; only that city's name goes to the free weather service",
-  weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin), or /skin weather on|off.",
+  weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin, Customise › Weather), or /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "weather on: the sky follows the real weather" : "weather off: the sky keeps the time of day only",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
   off: "Off",
-  icons: (style) => `Icons: ${style === "ascii" ? "plain letters" : "symbols"}`,
-  iconsHint: "The marks at the start of each step; plain letters suit older terminals",
-  theme: "Theme",
-  skins: (n) => count(n, "look", "looks"),
-  options: "Options",
-  colors: "Colors",
-  colorsHint: "Pick what to paint, then type a colour code",
-  colorExample: "e.g. #E58A5F",
-  color: "Color",
-  slots: { user: "Accent", fg: "Text", muted: "Quiet text", surface: "Table header", zebra: "Striped row", ok: "Done", err: "Failed", warn: "Stopped", read: "Reading", write: "Editing", run: "Commands", search: "Searching", web: "Web", mcp: "Connected service", other: "Other" },
-  paint: "paint",
-  askClaude: "Or ask Claude: ",
-  askExample: "“make a look that feels like a sunset”",
-  openGallery: "Open the gallery"
+  slots: { user: "Accent", fg: "Text", muted: "Quiet text", surface: "Table header", zebra: "Striped row", ok: "Done", err: "Failed", warn: "Stopped", read: "Reading", write: "Editing", run: "Commands", search: "Searching", web: "Web", mcp: "Connected service", other: "Other" }
 };
-const TR$2 = {
+const TR$3 = {
   command: "Görünüm ayarlarını (skin) aç ya da /skin <ad | list | off>",
   usage: (head) => `şöyle yazılır: /skin ${head} on|off`,
   iconsUsage: "şöyle yazılır: /skin icons unicode|ascii",
   sceneUsage: (names) => `şöyle yazılır: /skin scene ${[...names, "off"].join("|")}`,
-  scene: (label) => `Sahne: ${label}`,
-  sceneHint: "Mesaj kutusunun üstünde küçük, canlı bir resim; bas, sıradakine geç",
-  sceneOff: "Sahneyi kapat",
   sceneAlt: (label) => `${label}, canlı bir sahne`,
   unknown: (head) => `"${head}" adında bir görünüm yok. /skin list hepsini gösterir`,
   skinOff: "görünüm kapalı",
@@ -1409,47 +1369,13 @@ const TR$2 = {
   compact: "Özetle",
   tools: (n) => `${n} araç`,
   samplePrompt: "hub api'ye hız sınırı ekle",
-  sampleHeader: ["Yol", "Sınır", "Pencere"],
-  minute: "1 dk",
-  toggles: { rail: "Adımları birleştiren çizgi", tables: "Tablolar kart olarak", links: "Renkli bağlantılar", shimmer: "Işıldayan bekleme sözü", band: "Kullanım satırı", clip: "Uzun çıktıyı kısalt", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Gökyüzü, arazi ve yengeçler" },
-  toggleHints: {
-    rail: "Terminalde bir yanıtın adımlarını soldan bir çizgi birleştirir",
-    tables: "Yanıttaki tablolar düzenli bir kart olarak çizilir",
-    links: "Masaüstünde bağlantı gittiği yerin rengini alır: kod, belge, video…",
-    shimmer: "Terminalde Claude çalışırken bekleme sözü (“Düşünüyor” gibi) ışıldar",
-    band: "Mesaj kutusunun üstünde: sohbet hafızası ne kadar dolu, kullanım hakkının ne kadarı gitti",
-    clip: "Bir komutun uzun çıktısının yalnız ilk ve son satırları görünür; hata veren çıktı tam kalır",
-    app: "Masaüstü uygulamasının kendisi de bu görünümün renklerini alır",
-    sky: "Masaüstünde sohbetin arkasında gökyüzü ve arazi (Ajanlar modu gerekir)",
-    world: "Yalnız masaüstü: gökyüzü ve arazi, her yardımcı ajan mesaj kutusunun kenarında bir yengeç; gökyüzünden önce gelir (Ajanlar modu gerekir)"
-  },
-  weatherTitle: "Gerçek hava?",
-  weatherAsk: "Sohbetin arkasındaki gökyüzü bulunduğun yerin gerçek havasını izler: yağmur, kar, sis ve fırtına geldikçe, bir de günün saati.",
-  weatherSends: "Bilgisayardan yalnızca saat diliminin şehri, bir kasaba genişliğine yuvarlanmış olarak Open-Meteo’ya (ücretsiz bir hava servisi) gider: hesap yok, hakkında başka hiçbir şey yok.",
-  weatherYes: "Evet, havayı izlesin",
-  weatherNo: "Hayır, böyle kalsın",
-  weatherToggle: "Gerçek hava (Open-Meteo)",
-  weatherHint: "Gökyüzü saat diliminin şehrindeki havayı izler; ücretsiz hava servisine yalnız o şehrin adı gider",
-  weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin) ya da /skin weather on|off.",
+  weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin, Özelleştir › Hava) ya da /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "hava açık: gökyüzü gerçek havayı izliyor" : "hava kapalı: gökyüzü yalnızca günün saatini izliyor",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
   off: "Kapalı",
-  icons: (style) => `İkonlar: ${style === "ascii" ? "düz harfler" : "simgeler"}`,
-  iconsHint: "Her adımın başındaki işaretler; düz harfler eski terminallere uyar",
-  theme: "Tema",
-  skins: (n) => `${n} görünüm`,
-  options: "Seçenekler",
-  colors: "Renkler",
-  colorsHint: "Neyi boyayacağını seç, sonra bir renk kodu yaz",
-  colorExample: "örn. #E58A5F",
-  color: "Renk",
-  slots: { user: "Vurgu", fg: "Yazı", muted: "Soluk yazı", surface: "Tablo başlığı", zebra: "Çizgili satır", ok: "Bitti", err: "Hata", warn: "Durduruldu", read: "Okuma", write: "Düzenleme", run: "Komut", search: "Arama", web: "İnternet", mcp: "Bağlı servis", other: "Diğer" },
-  paint: "boya",
-  askClaude: "Ya da Claude'a sor: ",
-  askExample: "“gün batımı gibi hissettiren bir görünüm yap”",
-  openGallery: "Galeriyi aç"
+  slots: { user: "Vurgu", fg: "Yazı", muted: "Soluk yazı", surface: "Tablo başlığı", zebra: "Çizgili satır", ok: "Bitti", err: "Hata", warn: "Durduruldu", read: "Okuma", write: "Düzenleme", run: "Komut", search: "Arama", web: "İnternet", mcp: "Bağlı servis", other: "Diğer" }
 };
-const say$1 = () => pick$1({ en: EN$2, tr: TR$2 });
+const say$1 = () => pick$1({ en: EN$3, tr: TR$3 });
 
 const DEFAULT_PREFS = {
   skin: "tidemark",
@@ -1497,21 +1423,21 @@ function parsePrefs(raw, names) {
 }
 const changed = (prefs, message) => ({ prefs, message, channel: "toast" });
 const refused = (prefs, message) => ({ prefs, message, channel: "row" });
-const onOff = (on) => on ? "on" : "off";
+const onOff$1 = (on) => on ? "on" : "off";
 const listing = (current, names) => [
   ...names.map((name) => `${name === current.skin ? "●" : "○"} ${name}`),
   `${current.skin === "off" ? "●" : "○"} off`,
   [
     `icons ${current.icons}`,
-    `rail ${onOff(current.rail)}`,
-    `tables ${onOff(current.tables)}`,
-    `links ${onOff(current.links)}`,
-    `shimmer ${onOff(current.shimmer)}`,
-    `band ${onOff(current.band)}`,
-    `clip ${onOff(current.clipOutput)}`,
-    `app ${onOff(current.app)}`,
-    `sky ${onOff(current.sky)}`,
-    `world ${onOff(current.world)}`,
+    `rail ${onOff$1(current.rail)}`,
+    `tables ${onOff$1(current.tables)}`,
+    `links ${onOff$1(current.links)}`,
+    `shimmer ${onOff$1(current.shimmer)}`,
+    `band ${onOff$1(current.band)}`,
+    `clip ${onOff$1(current.clipOutput)}`,
+    `app ${onOff$1(current.app)}`,
+    `sky ${onOff$1(current.sky)}`,
+    `world ${onOff$1(current.world)}`,
     `scene ${current.scene}`
   ].join(" · ")
 ].join(`
@@ -1908,6 +1834,44 @@ function withSlot(current, custom, { slot, hex }) {
   const base = made?.base ?? current;
   const skin = buildCustom({ name, base, label: made?.label ?? `My ${current}`, palette: { [slot]: hex } }, custom[name]);
   return typeof skin === "string" ? skin : { name, skin };
+}
+
+const prefsAtom$1 = atom({ plugin: "skins", key: "prefs" }, DEFAULT_PREFS);
+const customAtom$1 = atom({ plugin: "skins", key: "custom" }, {});
+const painter = appPainter();
+async function paint($, prefs, isAsked) {
+  const theme = {
+    set: (look) => $.theme.set(look),
+    clear: () => $.theme.clear()
+  };
+  const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom$1)) : undefined;
+  try {
+    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world });
+    if (!isFit && isAsked)
+      $.ui.toast(say$1().appUnfit(prefs.skin));
+  } catch (error) {
+    $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });
+  }
+}
+const repaint = async ($) => paint($, await read$1($, prefsAtom$1), false);
+function onAppLook(on) {
+  on("state.set", { plugin: "skins", key: "prefs" }, async ($, e, next) => {
+    const done = await next(e);
+    await paint($, e.value, true);
+    return done;
+  });
+  on("session.compact", async ($, e, next) => {
+    const done = await next(e);
+    await repaint($);
+    return done;
+  });
+  on("theme.clear", async ($, e, next) => {
+    const done = await next(e);
+    const prefs = await read$1($, prefsAtom$1);
+    if (prefs.app || prefs.sky || prefs.world)
+      await paint($, prefs, false);
+    return done;
+  });
 }
 
 const DESIGN_TOOL = {
@@ -2440,8 +2404,8 @@ function fitText(text, width, { isMono, size }) {
   }
   return `${chars.join("")}…`;
 }
-const PX_PER_COLUMN = 7.2;
-const cardWidth = (columns, min = 480, max = 1600) => Math.round(Math.min(max, Math.max(min, columns * PX_PER_COLUMN)));
+const PX_PER_COLUMN$1 = 7.2;
+const cardWidth = (columns, min = 480, max = 1600) => Math.round(Math.min(max, Math.max(min, columns * PX_PER_COLUMN$1)));
 const MOTION = [
   ".rise{opacity:0;animation:rise .45s cubic-bezier(.2,.8,.2,1) forwards}",
   ".card{animation:fade .3s ease-out}",
@@ -2452,17 +2416,17 @@ const MOTION = [
 const SETTLED = "<style>.rise,.card,.row,.rule{animation:none!important;opacity:1!important}.rule{stroke-dashoffset:0!important}</style>";
 const settled = (source) => source.replace(/<\/svg>\s*$/, `${SETTLED}</svg>`);
 const riseDelay = (index, stepMs, startMs = 80) => `style="animation-delay:${startMs + index * stepMs}ms"`;
-const RADIUS$1 = 12;
+const RADIUS$2 = 12;
 const CONTROL_SLOT = 84;
 const HEADER_MID = 29;
 function svgCard({ width, height, palette, style = "", body }) {
   const clip = `corners-${width}x${height}`;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<defs><clipPath id="${clip}"><rect width="${width}" height="${height}" rx="${RADIUS$1}"/></clipPath></defs>`,
+    `<defs><clipPath id="${clip}"><rect width="${width}" height="${height}" rx="${RADIUS$2}"/></clipPath></defs>`,
     `<style>text{fill:${palette.fg}}text:not([font-family]){font-family:${FONT}}${MOTION}${style}</style>`,
     `<g class="card"><g clip-path="url(#${clip})">${body}</g>`,
-    `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${RADIUS$1 - 0.5}" fill="none" stroke="${palette.fg}" stroke-opacity=".16"/></g>`,
+    `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${RADIUS$2 - 0.5}" fill="none" stroke="${palette.fg}" stroke-opacity=".16"/></g>`,
     `</svg>`
   ].join("");
 }
@@ -2824,31 +2788,31 @@ const SPIN = [
   ".spin{transform-box:view-box;transform-origin:12px 12px;animation:spin .9s linear infinite}",
   "@keyframes spin{to{transform:rotate(360deg)}}"
 ].join("");
-const svg = (size, style, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><style>${style}</style>${body}</svg>`;
+const svg$1 = (size, style, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><style>${style}</style>${body}</svg>`;
 function toolIcon(kind, color, isRunning) {
   const stroke = `<g fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PATHS[kind]}</g>`;
   if (!isRunning) {
-    return svg(16, "", stroke);
+    return svg$1(16, "", stroke);
   }
   const shrunk = `<g transform="translate(5 5) scale(.58)">${stroke}</g>`;
   const arc = `<circle class="spin" cx="12" cy="12" r="10.5" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="18 48"/>`;
-  return svg(16, SPIN, shrunk + arc);
+  return svg$1(16, SPIN, shrunk + arc);
 }
 const fillOf = (color) => `fill="${color}"`;
-const thinkingIcon = (color) => svg(20, [
+const thinkingIcon = (color) => svg$1(20, [
   ".core,.wave{transform-box:view-box;transform-origin:12px 12px}",
   ".core{animation:breathe 1.6s ease-in-out infinite}",
   ".wave{animation:wave 1.6s ease-out infinite}",
   "@keyframes breathe{0%,100%{transform:scale(.75);opacity:.7}50%{transform:scale(1.05);opacity:1}}",
   "@keyframes wave{from{transform:scale(1);opacity:.55}to{transform:scale(2.7);opacity:0}}"
 ].join(""), `<circle class="wave" cx="12" cy="12" r="4" fill="none" stroke="${color}" stroke-width="1"/><circle class="core" cx="12" cy="12" r="4" ${fillOf(color)}/>`);
-const toolUseIcon = (color) => svg(20, SPIN, `<circle cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-opacity=".18" stroke-width="2"/><circle class="spin" cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 40"/>`);
-const respondingIcon = (color) => svg(20, [
+const toolUseIcon = (color) => svg$1(20, SPIN, `<circle cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-opacity=".18" stroke-width="2"/><circle class="spin" cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 40"/>`);
+const respondingIcon = (color) => svg$1(20, [
   ".bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .9s ease-in-out infinite}",
   ".b2{animation-delay:.15s}.b3{animation-delay:.3s}",
   "@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}"
 ].join(""), [5, 10.5, 16].map((x, i) => `<rect class="bar b${i + 1}" x="${x}" y="5" width="3" height="14" rx="1.5" ${fillOf(color)}/>`).join(""));
-const waitingIcon = (color) => svg(20, [
+const waitingIcon = (color) => svg$1(20, [
   ".dot{transform-box:fill-box;transform-origin:center;animation:hop 1.1s ease-in-out infinite}",
   ".d2{animation-delay:.15s}.d3{animation-delay:.3s}",
   "@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}"
@@ -3000,7 +2964,7 @@ const LINE = 13;
 const FONT_SIZE = 12;
 const SPRITE_SIZE = 15;
 const BASELINE = LINE - 3;
-const RADIUS = 12;
+const RADIUS$1 = 12;
 const EDGE = 200;
 const TAIL = 40;
 const TOP_OUT = 70;
@@ -3089,7 +3053,7 @@ const spriteLayer = (sprite) => `<g fill="${sprite.color}"${sprite.glows === tru
 function build(scene) {
   const seed = Array.from(scene.name).reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const box = `width="${SCENE_WIDTH}" height="${SCENE_HEIGHT}"`;
-  const source = `<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" ${box} viewBox="0 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}">` + `<style>:root{color-scheme:light dark}${KEYFRAMES}</style>` + `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${scene.sky[0]}"/><stop offset="1" stop-color="${scene.sky[1]}"/></linearGradient>` + `<clipPath id="edge"><rect ${box} rx="${RADIUS}"/></clipPath>${GLOW}</defs>` + `<g clip-path="url(#edge)" font-family="${MONO}" font-size="${FONT_SIZE}">` + `<rect ${box} fill="url(#sky)"/>${fieldLayers(scene.field, seed)}` + `<g font-size="${SPRITE_SIZE}" font-weight="700">${scene.sprites.map(spriteLayer).join("")}</g></g></svg>`;
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" ${box} viewBox="0 0 ${SCENE_WIDTH} ${SCENE_HEIGHT}">` + `<style>:root{color-scheme:light dark}${KEYFRAMES}</style>` + `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${scene.sky[0]}"/><stop offset="1" stop-color="${scene.sky[1]}"/></linearGradient>` + `<clipPath id="edge"><rect ${box} rx="${RADIUS$1}"/></clipPath>${GLOW}</defs>` + `<g clip-path="url(#edge)" font-family="${MONO}" font-size="${FONT_SIZE}">` + `<rect ${box} fill="url(#sky)"/>${fieldLayers(scene.field, seed)}` + `<g font-size="${SPRITE_SIZE}" font-weight="700">${scene.sprites.map(spriteLayer).join("")}</g></g></svg>`;
   return { source, width: SCENE_WIDTH, height: SCENE_HEIGHT };
 }
 const built = new Map;
@@ -5123,7 +5087,7 @@ function plainShell(command, lang) {
   return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
-const TR$1 = {
+const TR$2 = {
   alıyor: "aldı",
   arıyor: "aradı",
   ayarlıyor: "ayarladı",
@@ -5191,7 +5155,7 @@ const TR$1 = {
   çalışıyor: "çalıştı",
   çekiyor: "çekti"
 };
-const EN$1 = {
+const EN$2 = {
   asking: "asked",
   bringing: "brought",
   building: "built",
@@ -5271,9 +5235,9 @@ const STATES = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were l
 function pastOfPart(text, lang) {
   const [state, past] = STATES[lang];
   if (lang === "tr")
-    return text.replace(TR_VERB, (word) => TR$1[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$1[word.toLocaleLowerCase("tr")])).replace(state, past);
+    return text.replace(TR_VERB, (word) => TR$2[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$2[word.toLocaleLowerCase("tr")])).replace(state, past);
   return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
-    const past = EN$1[word.toLowerCase()];
+    const past = EN$2[word.toLowerCase()];
     return past === undefined ? all : lead + withCase(word, past);
   });
 }
@@ -5682,7 +5646,7 @@ function groupRow(look, calls) {
   }, node(look, calls), parts));
 }
 
-const EN = {
+const EN$1 = {
   back: "← Looks",
   prompt: "Your message",
   tools: "Tool rows: done, running, failed",
@@ -5703,7 +5667,7 @@ const EN = {
   ask: "Band above a question",
   footer: "Line under each turn (terminal)"
 };
-const TR = {
+const TR$1 = {
   back: "← Görünüm",
   prompt: "Senin mesajın",
   tools: "Araç satırları: bitti, çalışıyor, başarısız",
@@ -5724,9 +5688,9 @@ const TR = {
   ask: "Soru üstü bant",
   footer: "Tur altı satırı (terminal)"
 };
-const galleryWords = () => pick$1({ en: EN, tr: TR });
+const galleryWords = () => pick$1({ en: EN$1, tr: TR$1 });
 
-const done$1 = { isRunning: false, isErrored: false, isInterrupted: false };
+const done = { isRunning: false, isErrored: false, isInterrupted: false };
 const table = () => ({
   kind: "table",
   header: galleryWords().tableHeader,
@@ -5750,11 +5714,11 @@ function rowSections(look) {
     [words.prompt, promptRow(look, say$1().samplePrompt)],
     [
       words.tools,
-      toolRow(look, { call: { tool: "Bash", input: { command: "pnpm test --filter hub" }, ...done$1 }, kind: "run", target: "pnpm test --filter hub", meta: { ms: 2140 } }),
-      toolRow(look, { call: { tool: "Read", input: { file_path: "/work/docs/protocols.md" }, ...done$1, isRunning: true }, kind: "read", target: "docs/protocols.md", meta: {} }),
-      toolRow(look, { call: { tool: "Edit", input: { file_path: "/work/apps/hub/src/server.ts" }, ...done$1, isErrored: true }, kind: "write", target: "apps/hub/src/server.ts", meta: {} })
+      toolRow(look, { call: { tool: "Bash", input: { command: "pnpm test --filter hub" }, ...done }, kind: "run", target: "pnpm test --filter hub", meta: { ms: 2140 } }),
+      toolRow(look, { call: { tool: "Read", input: { file_path: "/work/docs/protocols.md" }, ...done, isRunning: true }, kind: "read", target: "docs/protocols.md", meta: {} }),
+      toolRow(look, { call: { tool: "Edit", input: { file_path: "/work/apps/hub/src/server.ts" }, ...done, isErrored: true }, kind: "write", target: "apps/hub/src/server.ts", meta: {} })
     ],
-    ...look.svg === undefined ? [[words.group, groupRow(look, [{ tool: "Read", input: {}, ...done$1 }, { tool: "Read", input: {}, ...done$1 }, { tool: "Grep", input: {}, ...done$1 }])]] : []
+    ...look.svg === undefined ? [[words.group, groupRow(look, [{ tool: "Read", input: {}, ...done }, { tool: "Read", input: {}, ...done }, { tool: "Grep", input: {}, ...done }])]] : []
   ];
 }
 function terminalSections(look, width) {
@@ -5984,6 +5948,99 @@ function paneMotion() {
   };
 }
 
+const LOOK_PICTURE = { width: 156, height: 60 };
+const BACKDROP_PICTURE = { width: 100, height: 60 };
+const RADIUS = 8;
+const DARK_PAGE = 0.5;
+const LIGHT_PAGE = 0.06;
+const BUBBLE = 0.32;
+const STRONG = 0.85;
+const SOFT = 0.5;
+const UNDERLINE = 0.6;
+const HAIRLINE = 0.22;
+const VEIL = 0.85;
+const BOX_LINE = 0.35;
+const APP = {
+  dark: { ground: "#1f1e1d", fg: "#c3c0b6", muted: "#7d7a72", link: "#d97757" },
+  light: { ground: "#faf9f5", fg: "#3d3d3a", muted: "#8f8c84", link: "#c6613f" }
+};
+const appOf = (isLight) => isLight ? APP.light : APP.dark;
+function groundOf(skin, isLight) {
+  if (isLight)
+    return skin.app?.light["surface-0"] ?? deepen((skin.light ?? toLight(skin.palette)).surface, LIGHT_PAGE);
+  return skin.app?.dark["surface-0"] ?? deepen(skin.palette.surface, DARK_PAGE);
+}
+const bar = (x, y, width, fill, opacity = 1) => `<rect x="${x}" y="${y}" width="${width}" height="3" rx="1.5" fill="${fill}" fill-opacity="${opacity}"/>`;
+const svg = (size, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}">${body}</svg>`;
+const tickPath = (x, y, color, width = 2) => `<path d="M${x} ${y}l3 3 6-6" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+function edge(size, ink, isOn) {
+  const { width, height } = size;
+  if (!isOn)
+    return `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${RADIUS}" fill="none" stroke="${ink.fg}" stroke-opacity="${HAIRLINE}"/>`;
+  return [
+    `<rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="${RADIUS - 1}" fill="none" stroke="${ink.accent}" stroke-width="3"/>`,
+    `<circle cx="14" cy="14" r="8" fill="${ink.accent}"/>`,
+    tickPath(10, 14, ink.ground)
+  ].join("");
+}
+function chat$1(ink, isOn) {
+  const { width, height } = LOOK_PICTURE;
+  return svg(LOOK_PICTURE, [
+    `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${ink.ground}"/>`,
+    `<rect x="${width - 96}" y="6" width="86" height="16" rx="8" fill="${ink.accent}" fill-opacity="${BUBBLE}"/>`,
+    `<rect x="${width - 91}" y="10" width="3" height="8" rx="1.5" fill="${ink.accent}"/>`,
+    bar(width - 83, 12.5, 60, ink.fg, STRONG),
+    `<circle cx="14" cy="31" r="4.5" fill="${ink.run}"/>`,
+    bar(25, 29.5, 58, ink.fg, STRONG),
+    bar(89, 29.5, 30, ink.muted),
+    `<circle cx="14" cy="42" r="4.5" fill="${ink.edit}"/>`,
+    bar(25, 40.5, 46, ink.link),
+    `<rect x="25" y="45" width="46" height="1" fill="${ink.link}" fill-opacity="${UNDERLINE}"/>`,
+    bar(77, 40.5, 36, ink.fg, SOFT),
+    tickPath(9, 52, ink.ok, 2.5),
+    bar(25, 51.5, 34, ink.muted),
+    edge(LOOK_PICTURE, ink, isOn)
+  ].join(""));
+}
+function lookPicture(shot) {
+  const { palette } = shot;
+  const app = appOf(shot.isLight);
+  const ground = shot.isPainted ? shot.ground : app.ground;
+  const link = shot.isLinked ? palette.write : app.link;
+  return chat$1({ ground, fg: palette.fg, muted: palette.muted, accent: palette.user, run: palette.run, edit: palette.write, link, ok: palette.ok }, shot.isOn);
+}
+function offPicture({ isOn, isLight }) {
+  const app = appOf(isLight);
+  return chat$1({ ground: app.ground, fg: app.fg, muted: app.muted, accent: app.fg, run: app.muted, edit: app.muted, link: app.link, ok: app.muted }, isOn);
+}
+const SKY = { dark: ["#2a2340", "#7b5a86"], light: ["#8fc8ec", "#f4e2c6"] };
+const LAND = { dark: ["#2d4434", "#1f3226"], light: ["#7fae6a", "#5e8f4e"] };
+const CRAB = "#e2663f";
+function crab(x, y) {
+  return `<g fill="${CRAB}"><ellipse cx="${x}" cy="${y}" rx="4" ry="2.6"/><circle cx="${x - 5}" cy="${y - 2.5}" r="1.4"/><circle cx="${x + 5}" cy="${y - 2.5}" r="1.4"/></g>`;
+}
+function scenery(kind, scheme) {
+  const { width, height } = BACKDROP_PICTURE;
+  if (kind === "none")
+    return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`;
+  const [top, bottom] = SKY[scheme];
+  const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`;
+  return [
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>`,
+    `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
+    `<path d="M0 40 Q25 30 50 38 T${width} 34 ${foot}" fill="${LAND[scheme][0]}"/>`,
+    `<path d="M0 48 Q30 42 60 47 T${width} 45 ${foot}" fill="${LAND[scheme][1]}"/>`
+  ].join("");
+}
+function backdropPicture(kind, opts) {
+  const scheme = opts.isLight ? "light" : "dark";
+  const app = APP[scheme];
+  const { width } = BACKDROP_PICTURE;
+  const box = `<rect x="12" y="42" width="${width - 24}" height="11" rx="5.5" fill="${app.ground}" fill-opacity="${VEIL}" stroke="${app.fg}" stroke-opacity="${BOX_LINE}"/>`;
+  const crabs = kind === "world" ? `${crab(30, 39)}${crab(66, 39)}` : "";
+  return svg(BACKDROP_PICTURE, `${scenery(kind, scheme)}${box}${crabs}${edge(BACKDROP_PICTURE, { fg: app.fg, accent: opts.accent, ground: app.ground }, opts.isOn)}`);
+}
+
 const HOME_LABEL = "‹ modz";
 function HomeButton(ui, onPress, title) {
   const { Box, Button, Text } = ui;
@@ -6005,252 +6062,450 @@ function HomeButton(ui, onPress, title) {
   }, title));
 }
 
-const slotLabel = (slot) => say$1().slots[slot];
-const SWATCH_SLOTS = ["user", "ok", "err"];
-function swatchesOf(skins) {
-  return Object.fromEntries(skins.map((skin) => [skin.name, SWATCH_SLOTS.map((slot) => skin.palette[slot])]));
-}
-const sample = () => ({
-  kind: "table",
-  header: say$1().sampleHeader,
-  align: ["left", "right", "left"],
-  rows: [
-    ["/chat", "60", say$1().minute],
-    ["/upload", "10", say$1().minute],
-    ["/search", "120", say$1().minute]
-  ]
-});
-const done = { isRunning: false, isErrored: false, isInterrupted: false };
-function preview(look, width) {
-  const { Box } = look.ui;
-  const word = look.skin.done[0] ?? "Done";
+const EN = {
+  presets: "Ready looks",
+  presetsHint: "press its name to apply it at once",
+  inUse: "✓",
+  backdrop: "Background",
+  backdropHint: "Desktop only; the sky needs the Agents mod",
+  backdrops: { none: "Plain", sky: "Sky", world: "With crabs" },
+  backdropAlt: { none: "The chat on a plain page", sky: "The chat with a sky and land behind it", world: "The chat with a sky, land and crabs on the message box" },
+  lookAlt: (name) => `How the chat looks in ${name}`,
+  customise: "Customise",
+  customiseShut: "▸",
+  customiseWhat: "Chat, app, weather and colours, one by one",
+  customiseOpen: "▾",
+  chat: "Chat",
+  app: "App",
+  weather: "Weather",
+  colors: "Colours",
+  terminal: "Terminal",
+  on: "On",
+  off: "Off",
+  names: { links: "Links in colour", tables: "Tables as cards", clip: "Shorten long output", band: "Usage line", scene: "Scene", app: "Colour the app", weather: "Real weather", rail: "Line joining the steps", shimmer: "Shimmering wait word", icons: "Icons" },
+  hints: {
+    links: "A link takes the colour of where it goes: code, docs, video…",
+    tables: "Drawn as a picture: a table card cannot be selected or copied",
+    clip: "Only the first and last lines of a long output; a failed one stays whole",
+    band: "Above the message box: how full the chat's memory is and how much allowance is used",
+    scene: "A small living picture above the message box; press for the next one",
+    app: "The desktop app itself takes this look's colours",
+    weather: "The sky follows the weather of your time zone's city. Only that city's place, rounded to a town's width, leaves the computer, to Open-Meteo: no account, nothing else.",
+    icons: "The marks of the steps and the turn; plain letters suit older terminals"
+  },
+  iconStyles: { unicode: "Symbols", ascii: "Plain letters" },
+  sceneOff: "Turn the scene off",
+  terminalElsewhere: "Two settings matter only in the terminal (the line joining the steps, the shimmering wait word): open this page there with /skin.",
+  colorsHint: "Press a colour, then type its new code",
+  colorNow: (name, hex) => `${name}: ${hex}`,
+  colorChanged: "changed",
+  colorCode: "Colour code",
+  colorExample: "e.g. #E58A5F",
+  paint: "Paint",
+  reset: "Back to default",
+  askClaude: "Or ask Claude: ",
+  askExample: "“make a look that feels like a sunset”",
+  openGallery: "Open the gallery"
+};
+const TR = {
+  presets: "Hazır görünümler",
+  presetsHint: "adına bas, hemen uygulanır",
+  inUse: "✓",
+  backdrop: "Arka plan",
+  backdropHint: "Yalnız masaüstü; gökyüzü için Ajanlar modu gerekir",
+  backdrops: { none: "Sade", sky: "Gökyüzü", world: "Yengeçli" },
+  backdropAlt: { none: "Sade bir sayfada sohbet", sky: "Arkasında gökyüzü ve arazi olan sohbet", world: "Arkasında gökyüzü, arazi ve mesaj kutusunda yengeçler olan sohbet" },
+  lookAlt: (name) => `Sohbetin ${name} görünümündeki hali`,
+  customise: "Özelleştir",
+  customiseShut: "▸",
+  customiseWhat: "Sohbet, uygulama, hava ve renkler, tek tek",
+  customiseOpen: "▾",
+  chat: "Sohbet",
+  app: "Uygulama",
+  weather: "Hava",
+  colors: "Renkler",
+  terminal: "Terminal",
+  on: "Açık",
+  off: "Kapalı",
+  names: { links: "Renkli bağlantılar", tables: "Tablolar kart olarak", clip: "Uzun çıktıyı kısalt", band: "Kullanım satırı", scene: "Sahne", app: "Uygulamayı boya", weather: "Gerçek hava", rail: "Adımları birleştiren çizgi", shimmer: "Işıldayan bekleme sözü", icons: "İkonlar" },
+  hints: {
+    links: "Bağlantı gittiği yerin rengini alır: kod, belge, video…",
+    tables: "Resim olarak çizilir: kart halindeki tablo seçilip kopyalanamaz",
+    clip: "Uzun çıktının yalnız ilk ve son satırları; hata veren çıktı tam kalır",
+    band: "Mesaj kutusunun üstünde: sohbet hafızası ne kadar dolu, kullanım hakkının ne kadarı gitti",
+    scene: "Mesaj kutusunun üstünde küçük, canlı bir resim; bas, sıradakine geç",
+    app: "Masaüstü uygulamasının kendisi de bu görünümün renklerini alır",
+    weather: "Gökyüzü saat diliminin şehrindeki havayı izler. Bilgisayardan yalnız saat diliminin şehrinin yeri (bir kasaba genişliğine yuvarlanmış) Open-Meteo'ya gider: hesap yok, başka bilgi yok.",
+    icons: "Adımların ve turun işaretleri; düz harfler eski terminallere uyar"
+  },
+  iconStyles: { unicode: "Simgeler", ascii: "Düz harfler" },
+  sceneOff: "Sahneyi kapat",
+  terminalElsewhere: "İki ayar yalnız terminalde işe yarar (adımları birleştiren çizgi, ışıldayan bekleme sözü): bu sayfayı orada /skin ile aç.",
+  colorsHint: "Bir renge bas, sonra yeni kodunu yaz",
+  colorNow: (name, hex) => `${name}: ${hex}`,
+  colorChanged: "değiştirildi",
+  colorCode: "Renk kodu",
+  colorExample: "örn. #E58A5F",
+  paint: "Boya",
+  reset: "Varsayılana dön",
+  askClaude: "Ya da Claude'a sor: ",
+  askExample: "“gün batımı gibi hissettiren bir görünüm yap”",
+  openGallery: "Galeriyi aç"
+};
+const pageWords = () => pick$1({ en: EN, tr: TR });
+
+const hotkeyOf = (look, key) => look.surface === "terminal" && key !== undefined ? { hotkey: key } : {};
+function heading(ui, head) {
+  const { Box, Text } = ui;
   return h(Box, {
-    flexDirection: "column",
-    borderStyle: "round",
-    borderColor: look.skin.palette.muted,
-    paddingX: 1
-  }, promptRow(look, say$1().samplePrompt), toolRow(look, { call: { tool: "Bash", input: { command: "pnpm test" }, ...done }, kind: "run", target: "pnpm test", meta: { ms: 2140 } }), toolRow(look, {
-    call: { tool: "Edit", input: { file_path: "/work/src/server.ts" }, ...done },
-    kind: "write",
-    target: "src/server.ts",
-    meta: { ms: 380, added: 18, removed: 3 }
-  }), look.svg === undefined ? groupRow(look, [
-    { tool: "Read", input: {}, ...done },
-    { tool: "Read", input: {}, ...done },
-    { tool: "Grep", input: {}, ...done }
-  ]) : null, tableRows(look, sample(), { maxWidth: Math.max(20, width - 4) }), footerRow(look, { word, durationMs: 41000, stats: { tools: 6, added: 18, removed: 3 } }));
-}
-const OFF = "off";
-const HOTKEYS = 9;
-function section(look, head, body) {
-  const { Box, Text } = look.ui;
-  return h(Box, {
-    key: `section-${head.title}`,
-    flexDirection: "column"
-  }, h(Box, {
+    key: `heading-${head.title}`,
     flexDirection: "row",
+    flexWrap: "wrap",
     columnGap: 2
   }, h(Text, {
     dimColor: true,
     bold: true
   }, head.title), head.hint === undefined ? null : h(Text, {
     dimColor: true
-  }, head.hint)), body);
+  }, head.hint));
 }
-function skinButton(parts, name, i) {
-  const { Box, Button, Text } = parts.ui;
-  const isOn = name === parts.look.prefs.skin;
-  const dots = (parts.model.swatches[name] ?? []).map((hex, k) => h(Text, {
-    key: `dot-${k}`,
-    color: hex
-  }, "●"));
-  const look = { plain: true, dimColor: !isOn };
-  const hotkey = i < HOTKEYS ? { hotkey: String(i + 1) } : {};
-  return h(Box, {
-    key: `skin-swatch-${name}`,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Box, {
-    flexDirection: "row"
-  }, dots), h(Button, {
-    key: `skin-${name}`,
-    label: `${name}${isOn ? " ✓" : ""}`,
-    ...look,
-    ...hotkey,
-    onPress: () => parts.actions.pick(name)
-  }));
-}
-function skinButtons(parts) {
-  const { Box, Button, Text } = parts.ui;
-  const isOff = parts.look.prefs.skin === OFF;
-  return h(Box, {
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, parts.model.names.map((name, i) => skinButton(parts, name, i)), h(Box, {
-    key: "skin-swatch-off",
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Text, {
-    dimColor: true
-  }, "○○○"), h(Button, {
-    key: "skin-off",
-    label: isOff ? `${say$1().off} ✓` : say$1().off,
-    hotkey: "0",
-    plain: true,
-    dimColor: !isOff,
-    onPress: () => parts.actions.pick(OFF)
-  })));
-}
-function option(ui, o, button) {
-  const { Box, Text } = ui;
+function option({ look, ui }, o) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: `option-${o.key}`,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, button, h(Text, {
+    flexDirection: "column"
+  }, h(Box, {
+    key: `row-${o.key}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 2
+  }, h(Button, {
+    key: o.button ?? `toggle-${o.key}`,
+    label: o.name,
+    plain: true,
+    ...hotkeyOf(look, o.hotkey),
+    onPress: o.onPress
+  }), h(Text, {
+    dimColor: !o.isOn
+  }, o.state)), o.hint === undefined ? null : h(Text, {
     dimColor: true
   }, o.hint));
 }
-function optionButtons({ look, ui, model, actions }) {
-  const { Box, Button } = ui;
-  const { prefs } = look;
-  const { toggles, toggleHints } = say$1();
-  const toggle = (word, hotkey, on) => option(ui, { key: word, hint: toggleHints[word] }, h(Button, {
-    key: `toggle-${word}`,
-    label: `${on ? "●" : "○"} ${toggles[word]}`,
-    hotkey,
-    plain: true,
-    dimColor: !on,
-    onPress: () => actions.toggle(word)
-  }));
+function group(parts, title, body) {
+  const { Box } = parts.ui;
   return h(Box, {
+    key: `group-${title}`,
     flexDirection: "column",
-    alignItems: "flex-start",
     rowGap: 1
-  }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("links", "l", prefs.links), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), toggle("world", "d", prefs.world), model.weather === "unasked" ? null : option(ui, { key: "weather", hint: say$1().weatherHint }, h(Button, {
-    key: "toggle-weather",
-    label: `${model.weather === "on" ? "●" : "○"} ${say$1().weatherToggle}`,
-    hotkey: "h",
-    plain: true,
-    dimColor: model.weather !== "on",
-    onPress: () => actions.weather(model.weather !== "on")
-  })), option(ui, { key: "icons", hint: say$1().iconsHint }, h(Button, {
-    key: "icons",
-    label: say$1().icons(prefs.icons),
-    hotkey: "i",
-    plain: true,
-    onPress: () => actions.icons()
-  })), option(ui, { key: "scene", hint: say$1().sceneHint }, h(Button, {
-    key: "scene",
-    label: say$1().scene(sceneNamed(prefs.scene)?.label ?? say$1().off),
-    hotkey: "w",
-    plain: true,
-    dimColor: prefs.scene === "off",
-    onPress: () => actions.scene()
-  })), prefs.scene === "off" ? null : h(Button, {
-    key: "scene-off",
-    label: say$1().sceneOff,
-    plain: true,
-    onPress: () => actions.sceneOff()
-  }));
+  }, heading(parts.ui, { title }), body);
 }
-function weatherQuestion({ look, ui, actions }) {
-  const { Box, Button, Text } = ui;
-  return section(look, { title: say$1().weatherTitle }, h(Box, {
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, h(Text, {
-    key: "weather-ask"
-  }, say$1().weatherAsk), h(Text, {
-    key: "weather-sends",
-    dimColor: true
-  }, say$1().weatherSends), h(Box, {
-    key: "weather-answers",
+const onOff = (isOn) => isOn ? pageWords().on : pageWords().off;
+function toggle(parts, word, o) {
+  const words = pageWords();
+  const isOn = parts.look.prefs[TOGGLES[word]];
+  const hints = words.hints;
+  const hint = o.hasHint === true ? hints[word] : undefined;
+  return option(parts, { key: word, name: words.names[word], state: onOff(isOn), isOn, hint, hotkey: o.hotkey, onPress: () => parts.actions.toggle(word) });
+}
+function chat(parts) {
+  const { look, ui, actions } = parts;
+  const words = pageWords();
+  const scene = look.prefs.scene;
+  return group(parts, words.chat, [
+    toggle(parts, "links", { hotkey: "l", hasHint: true }),
+    toggle(parts, "tables", { hotkey: "t", hasHint: true }),
+    toggle(parts, "clip", { hotkey: "c", hasHint: true }),
+    toggle(parts, "band", { hotkey: "b", hasHint: true }),
+    option(parts, { key: "scene", button: "scene", name: words.names.scene, state: sceneNamed(scene)?.label ?? words.off, isOn: scene !== "off", hint: words.hints.scene, hotkey: "w", onPress: actions.scene }),
+    scene === "off" ? null : h(ui.Button, {
+      key: "scene-off",
+      label: words.sceneOff,
+      plain: true,
+      dimColor: true,
+      onPress: actions.sceneOff
+    }),
+    option(parts, { key: "icons", button: "icons", name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: "i", onPress: actions.icons })
+  ]);
+}
+function weather(parts) {
+  const words = pageWords();
+  const answer = parts.model.weather;
+  const state = onOff(answer === "on");
+  return group(parts, words.weather, [
+    option(parts, { key: "weather", name: words.names.weather, state, isOn: answer === "on", hint: words.hints.weather, hotkey: "h", onPress: () => parts.actions.weather(answer !== "on") })
+  ]);
+}
+function square({ look, ui }, hex) {
+  const { Box, Text } = ui;
+  const fill = h(Text, {
+    backgroundColor: hex
+  }, "  ");
+  return look.surface === "terminal" ? fill : h(Box, {
+    borderStyle: "single",
+    borderColor: "subtle"
+  }, fill);
+}
+function swatches(parts) {
+  const { look, ui, model, actions } = parts;
+  const { Box, Button } = ui;
+  return h(Box, {
+    key: "swatches",
     flexDirection: "row",
     flexWrap: "wrap",
     columnGap: 2,
-    marginTop: 1
-  }, h(Button, {
-    key: "weather-yes",
-    label: say$1().weatherYes,
-    hotkey: "y",
-    variant: "secondary",
-    onPress: () => actions.weather(true)
-  }), h(Button, {
-    key: "weather-no",
-    label: say$1().weatherNo,
-    hotkey: "n",
-    variant: "secondary",
-    onPress: () => actions.weather(false)
+    rowGap: look.surface === "terminal" ? 0 : 1
+  }, SLOTS.map((slot) => h(Box, {
+    key: `swatch-${slot}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center",
+    width: SWATCH_COLUMNS
+  }, square(parts, look.skin.palette[slot]), h(Button, {
+    key: `paint-${slot}`,
+    label: say$1().slots[slot],
+    plain: true,
+    dimColor: slot !== model.editing,
+    onPress: () => actions.edit(slot)
   }))));
 }
-function colorControls({ look, ui, model, actions }) {
-  const { Box, Text, Input, Select } = ui;
+function colors(parts) {
+  const { look, ui, model, actions } = parts;
+  const { Box, Button, Input, Text } = ui;
   const { palette } = look.skin;
+  const words = pageWords();
+  const name = (slot) => say$1().slots[slot];
+  const isChanged = model.changed.includes(model.editing);
+  return group(parts, words.colors, [
+    h(Text, {
+      key: "colors-hint",
+      dimColor: true
+    }, words.colorsHint),
+    swatches(parts),
+    h(Box, {
+      key: "paint-row",
+      flexDirection: "column",
+      alignItems: "flex-start",
+      rowGap: 1
+    }, h(Box, {
+      key: "color-now",
+      flexDirection: "row",
+      columnGap: 1,
+      alignItems: "center"
+    }, square(parts, palette[model.editing]), h(Text, null, words.colorNow(name(model.editing), palette[model.editing])), isChanged ? h(Text, {
+      dimColor: true
+    }, `· ${words.colorChanged}`) : null), h(Input, {
+      key: "hex",
+      label: words.colorCode,
+      placeholder: words.colorExample,
+      value: "",
+      submitLabel: words.paint,
+      onSubmit: (value) => actions.paint(value.trim())
+    }), isChanged ? h(Button, {
+      key: "reset-color",
+      label: words.reset,
+      plain: true,
+      dimColor: true,
+      onPress: actions.reset
+    }) : null),
+    h(Box, {
+      key: "ask",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 2,
+      alignItems: "center"
+    }, h(Text, {
+      dimColor: true
+    }, words.askClaude, h(Text, null, words.askExample)), h(Button, {
+      key: "gallery",
+      label: words.openGallery,
+      plain: true,
+      dimColor: true,
+      ...hotkeyOf(look, "g"),
+      onPress: actions.gallery
+    }))
+  ]);
+}
+const SWATCH_COLUMNS = 18;
+function terminal(parts) {
+  const words = pageWords();
+  const { look, ui } = parts;
+  if (look.surface !== "terminal")
+    return h(ui.Text, {
+      key: "terminal-elsewhere",
+      dimColor: true
+    }, words.terminalElsewhere);
+  return group(parts, words.terminal, [
+    toggle(parts, "rail", { hotkey: "r" }),
+    toggle(parts, "shimmer", { hotkey: "s" })
+  ]);
+}
+function customise(parts) {
+  const { Box } = parts.ui;
+  const words = pageWords();
   return h(Box, {
-    flexDirection: "column"
+    key: "customise-body",
+    flexDirection: "column",
+    rowGap: 2
+  }, chat(parts), group(parts, words.app, [toggle(parts, "app", { hotkey: "a", hasHint: true })]), weather(parts), colors(parts), terminal(parts));
+}
+
+const OFF = "off";
+const HOTKEYS = 9;
+const PX_PER_COLUMN = 7.2;
+const LOOK_COLUMNS = Math.ceil(LOOK_PICTURE.width / PX_PER_COLUMN);
+const BACKDROP_COLUMNS = Math.ceil(BACKDROP_PICTURE.width / PX_PER_COLUMN);
+const GAP = 2;
+const BACKDROPS = ["none", "sky", "world"];
+const BACKDROP_KEYS = { none: "p", sky: "k", world: "d" };
+const perRow = (width, columns) => Math.max(1, Math.floor((width + GAP) / (columns + GAP)));
+const chunk = (items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+function choice({ look, ui }, c) {
+  const { Box, Button, Text } = ui;
+  const Svg = look.svg;
+  const button = h(Button, {
+    key: c.key,
+    label: c.label,
+    ...Svg === undefined ? { plain: true } : { variant: "secondary" },
+    dimColor: !c.isOn,
+    ...hotkeyOf(look, c.hotkey),
+    onPress: c.onPress
+  });
+  if (Svg !== undefined) {
+    return h(Box, {
+      key: `tile-${c.key}`,
+      flexDirection: "column",
+      alignItems: "stretch"
+    }, h(Svg, {
+      source: c.picture.source,
+      alt: c.picture.alt,
+      width: c.picture.width,
+      height: c.picture.height
+    }), button);
+  }
+  return h(Box, {
+    key: `tile-${c.key}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, c.dots, button, c.isOn ? h(Text, null, pageWords().inUse) : null);
+}
+function grid(parts, tiles) {
+  const { Box } = parts.ui;
+  const fits = parts.look.svg === undefined ? 1 : perRow(parts.model.width, tiles.columns);
+  const size = tiles.isWhole === true && fits < tiles.items.length ? 1 : fits;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: parts.look.svg === undefined ? 0 : 1
+  }, chunk(tiles.items, size).map((row, i) => h(Box, {
+    key: `row-${tiles.columns}-${i}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: GAP
+  }, row)));
+}
+const dotsOf = (ui, palette) => palette === undefined ? h(ui.Text, {
+  dimColor: true
+}, "○○○") : h(ui.Box, {
+  flexDirection: "row"
+}, [palette.user, palette.ok, palette.err].map((hex, k) => h(ui.Text, {
+  key: `dot-${k}`,
+  color: hex
+}, "●")));
+function presets(parts) {
+  const { look, model, actions } = parts;
+  const { isLight } = model;
+  const words = pageWords();
+  const isUsed = (name) => look.prefs.skin === name;
+  const tiles = model.looks.map((card, i) => choice(parts, {
+    key: `skin-${card.name}`,
+    label: card.name,
+    isOn: isUsed(card.name),
+    hotkey: i < HOTKEYS ? String(i + 1) : undefined,
+    picture: { source: lookPicture({ palette: card.palette, ground: card.ground, isLinked: look.prefs.links, isPainted: look.prefs.app, isOn: isUsed(card.name), isLight }), alt: words.lookAlt(card.name), ...LOOK_PICTURE },
+    dots: dotsOf(parts.ui, card.palette),
+    onPress: () => actions.pick(card.name)
+  }));
+  const off = choice(parts, {
+    key: "skin-off",
+    label: say$1().off,
+    isOn: isUsed(OFF),
+    hotkey: "0",
+    picture: { source: offPicture({ isOn: isUsed(OFF), isLight }), alt: words.lookAlt(say$1().off), ...LOOK_PICTURE },
+    dots: dotsOf(parts.ui, undefined),
+    onPress: () => actions.pick(OFF)
+  });
+  return grid(parts, { columns: LOOK_COLUMNS, items: [...tiles, off] });
+}
+function chosenBackdrop(prefs) {
+  if (prefs.world)
+    return "world";
+  return prefs.sky ? "sky" : "none";
+}
+function backdrops(parts) {
+  const { look, model, actions } = parts;
+  const words = pageWords();
+  const now = chosenBackdrop(look.prefs);
+  const accent = model.looks.find((card) => card.name === look.prefs.skin)?.palette.user ?? look.skin.palette.user;
+  const tiles = BACKDROPS.map((kind) => choice(parts, {
+    key: `backdrop-${kind}`,
+    label: words.backdrops[kind],
+    isOn: now === kind,
+    hotkey: BACKDROP_KEYS[kind],
+    picture: { source: backdropPicture(kind, { isOn: now === kind, isLight: model.isLight, accent }), alt: words.backdropAlt[kind], ...BACKDROP_PICTURE },
+    onPress: () => actions.backdrop(kind)
+  }));
+  return grid(parts, { columns: BACKDROP_COLUMNS, items: tiles, isWhole: true });
+}
+function foldRow({ ui, model, actions }) {
+  const { Box, Button, Text } = ui;
+  const words = pageWords();
+  return h(Box, {
+    key: "customise-row",
+    flexDirection: "column",
+    alignItems: "flex-start"
   }, h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2
-  }, SLOTS.map((slot) => h(Text, {
-    key: `swatch-${slot}`
-  }, h(Text, {
-    backgroundColor: palette[slot]
-  }, "  "), h(Text, {
-    dimColor: slot !== model.editing,
-    bold: slot === model.editing
-  }, ` ${slotLabel(slot)}`)))), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    rowGap: 1,
-    marginTop: 1
-  }, h(Select, {
-    key: "slot",
-    label: say$1().color,
-    value: model.editing,
-    options: SLOTS.map((slot) => ({ value: slot, label: slotLabel(slot) })),
-    onSelect: (value) => actions.edit(value)
-  }), h(Input, {
-    key: "hex",
-    label: palette[model.editing],
-    placeholder: say$1().colorExample,
-    value: "",
-    submitLabel: say$1().paint,
-    onSubmit: (value) => actions.paint(value.trim())
-  })));
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: "customise",
+    label: words.customise,
+    plain: true,
+    onPress: () => actions.fold(!model.isOpen)
+  }), h(Text, {
+    dimColor: true
+  }, model.isOpen ? words.customiseOpen : words.customiseShut)), model.isOpen ? null : h(Text, {
+    dimColor: true
+  }, words.customiseWhat));
 }
 function settingsPane(parts) {
-  const { look, ui, model, actions, home } = parts;
-  const { Box, Button, Text } = ui;
-  const count = model.names.length;
+  const { ui, home, look, model } = parts;
+  const { Box } = ui;
+  const words = pageWords();
+  const isTerminal = look.surface === "terminal";
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, home === undefined ? null : HomeButton(ui, home, say$1().settingsTitle), model.weather === "unasked" ? weatherQuestion(parts) : null, section(look, { title: say$1().theme, hint: say$1().skins(count) }, skinButtons(parts)), preview(look, model.width), section(look, { title: say$1().options }, optionButtons(parts)), section(look, { title: say$1().colors, hint: say$1().colorsHint }, colorControls(parts)), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    alignItems: "center"
-  }, h(Text, {
-    dimColor: true
-  }, say$1().askClaude, h(Text, null, say$1().askExample)), h(Button, {
-    key: "gallery",
-    label: say$1().openGallery,
-    hotkey: "g",
-    plain: true,
-    onPress: () => actions.gallery()
-  })));
+  }, home === undefined ? null : HomeButton(ui, home, say$1().settingsTitle), h(Box, {
+    key: "presets",
+    flexDirection: "column",
+    rowGap: 1
+  }, heading(ui, { title: words.presets, hint: words.presetsHint }), presets(parts)), h(Box, {
+    key: "backdrop",
+    flexDirection: "column",
+    rowGap: 1
+  }, heading(ui, { title: words.backdrop, hint: words.backdropHint }), backdrops(parts)), isTerminal ? null : foldRow(parts), isTerminal || model.isOpen ? customise(parts) : null);
 }
 
+const BACKDROP_PREFS = { none: { sky: false, world: false }, sky: { sky: true, world: false }, world: { sky: false, world: true } };
 function settingsActions({ prefs, custom, editing }, ports) {
   const state = { prefs, custom };
   return {
     gallery: ports.gallery,
     weather: ports.weather,
+    fold: ports.fold,
+    backdrop: (kind) => ports.commit({ ...state, prefs: { ...prefs, ...BACKDROP_PREFS[kind] } }),
     pick: (name) => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),
     toggle: (word) => ports.commit({ ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
     icons: () => ports.commit({ ...state, prefs: { ...prefs, icons: prefs.icons === "unicode" ? "ascii" : "unicode" } }),
@@ -6264,6 +6519,13 @@ function settingsActions({ prefs, custom, editing }, ports) {
         return;
       }
       ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } });
+    },
+    reset: () => {
+      const made = custom[prefs.skin];
+      if (made === undefined)
+        return;
+      const { [editing]: _dropped, ...palette } = made.palette;
+      ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } });
     }
   };
 }
@@ -6292,9 +6554,9 @@ async function settingsView(host, e) {
   }
   const look = movingLook(lookOf$1({ ui, active: { prefs, custom, skin }, surface: e.surface }), settingsMotion);
   const isLight = await host.isLight();
-  const names = skinNames(custom);
-  const skins = names.flatMap((name) => resolveSkin(name, custom) ?? []).map((one) => forTheme(one, isLight));
-  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins), weather: await host.weather() };
+  const looks = skinNames(custom).flatMap((name) => resolveSkin(name, custom) ?? []).map((one) => ({ name: one.name, palette: forTheme(one, isLight).palette, ground: groundOf(one, isLight) }));
+  const changed = Object.keys(custom[prefs.skin]?.palette ?? {});
+  const model = { looks, editing, width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed };
   const home = await host.isHubOn() ? host.ports.home : undefined;
   return pinned(e, settingsPane({ look, ui, model, home, actions: settingsActions({ prefs, custom, editing }, host.ports) }));
 }
@@ -6702,6 +6964,7 @@ const usageAtom = atom({ plugin: "skins", key: "usage" }, { context: null, limit
 const compactingAtom = atom({ plugin: "skins", key: "compacting" }, false);
 const pinnedAtom = atom({ plugin: "skins", key: "pinned" }, false);
 const hubAtom = atom({ plugin: "skins", key: "hub" }, EMPTY_HUB);
+const customOpenAtom = atom({ plugin: "skins", key: "customOpen" }, false);
 const weatherAtom = atom({ plugin: "skins", key: "weather" }, "unasked");
 function storeOf($) {
   return {
@@ -6789,11 +7052,13 @@ function paneOf($, e) {
     ...storeOf($),
     ui: () => $.ui.resolve(e),
     editing: () => read$1($, editingAtom),
+    isCustomOpen: () => read$1($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
     ports: {
       home: () => goHome($),
       commit: (state) => void commit(storeOf($), state),
       edit: (slot) => void update($, editingAtom, () => slot),
+      fold: (isOpen) => void update($, customOpenAtom, () => isOpen),
       toast: (text) => $.ui.toast(text),
       gallery: () => void openGallery($),
       weather: (isOn) => void answerWeather(storeOf($), isOn).catch((error) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: "debug" }))
@@ -6824,6 +7089,7 @@ function onSession(on, live, loaded) {
     const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema });
     await waitAtMost(design.catch((error) => $.ui.log(`skins: design tool: ${String(error)}`, { to: "debug" })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn));
     await loaded.start(sessionOf($));
+    await repaint($);
     await refreshUsage($);
     await nudgeWeather($);
     live.ticker?.cancel();
@@ -6834,12 +7100,14 @@ function onSession(on, live, loaded) {
   });
   on("classic.SessionStart", { source: ["clear", "resume", "fork"] }, async ($, e, next) => {
     await loaded.start(sessionOf($), typeof e.session_id === "string" && e.session_id !== "" ? e.session_id : undefined);
+    await repaint($);
     return next(e);
   });
 }
 function onTurnStart(on, live, loaded) {
   on("turn.start", async ($, e, next) => {
     await loaded.turn(sessionOf($));
+    await repaint($);
     live.stats = NO_STATS;
     live.isWorking = true;
     const now = await $.clock.now();
@@ -6904,25 +7172,6 @@ function onRenders(on, live) {
   on("ui.render", { component: "TurnDuration" }, ($, e, next) => guarded(next.signal, () => turnDurationView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
   on("ui.render", { component: "AbovePrompt" }, ($, e, next) => guarded(next.signal, () => abovePromptView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
   on("ui.render", { component: "AskUserQuestion" }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
-}
-function onAppLook(on) {
-  const painter = appPainter();
-  on("state.set", { plugin: "skins", key: "prefs" }, async ($, e, next) => {
-    const done = await next(e);
-    const theme = {
-      set: (look) => $.theme.set(look),
-      clear: () => $.theme.clear()
-    };
-    const prefs = e.value;
-    const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom)) : undefined;
-    try {
-      if (!await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world }))
-        $.ui.toast(say$1().appUnfit(prefs.skin));
-    } catch (error) {
-      $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });
-    }
-    return done;
-  });
 }
 const register = (on) => {
   const live = { stats: NO_STATS, isWorking: false };

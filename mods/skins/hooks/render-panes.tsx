@@ -9,7 +9,8 @@ import { forTheme } from './light'
 import { lookOf } from './look'
 import { movingLook } from './moving-look'
 import type { PrefsHost } from './prefs-store'
-import { settingsPane, swatchesOf } from './settings'
+import { groundOf } from './look-pictures'
+import { settingsPane } from './settings'
 import { settingsActions } from './settings-actions'
 import type { SettingsPorts } from './settings-actions'
 import { pinned } from './pin'
@@ -42,6 +43,7 @@ export async function galleryView({ view, e, back }: Omit<Drawing<'Pane'>, 'pass
 export type SettingsHost = PrefsHost & {
   ui(): Elements[RenderSurface]
   editing(): Promise<SkinSlot>
+  isCustomOpen(): Promise<boolean>
   isHubOn(): Promise<boolean>
   ports: SettingsPorts
 }
@@ -61,9 +63,9 @@ export async function settingsView(host: SettingsHost, e: Frozen<RenderInput<'Pa
 
   const look = movingLook(lookOf({ ui, active: { prefs, custom, skin }, surface: e.surface }), settingsMotion)
   const isLight = await host.isLight()
-  const names = skinNames(custom)
-  const skins = names.flatMap(name => resolveSkin(name, custom) ?? []).map(one => forTheme(one, isLight))
-  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins), weather: await host.weather() }
+  const looks = skinNames(custom).flatMap(name => resolveSkin(name, custom) ?? []).map(one => ({ name: one.name, palette: forTheme(one, isLight).palette, ground: groundOf(one, isLight) }))
+  const changed = Object.keys(custom[prefs.skin]?.palette ?? {}) as SkinSlot[]
+  const model = { looks, editing, width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed }
 
   const home = (await host.isHubOn()) ? host.ports.home : undefined
 

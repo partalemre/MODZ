@@ -208,11 +208,15 @@ function desktopTree(ui: Ui, view: View) {
 
 // The catalog under "‹ modz" and its name, as every page of the hub heads itself; the button swaps the panel back.
 export function modzTree(ui: Ui, view: View) {
-  const { Box } = ui
+  const { Box, Text } = ui
 
   return (
     <Box flexDirection="column" rowGap={1}>
       {HomeButton(ui, view.onHome, modsTitle())}
+      {/* One plain line under the title, as the other upkeep pages open; inset like the rows below it. */}
+      <Box {...(view.surface === 'desktop' ? DESKTOP_INSET : {})}>
+        <Text dimColor>{catalogWords().lead}</Text>
+      </Box>
       {catalogTree(ui, view)}
     </Box>
   )

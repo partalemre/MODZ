@@ -93,8 +93,9 @@ export function appPainter(): AppPainter {
         await theme.set(look)
         isPainted = true
       } else if (isPainted) {
-        await theme.clear()
+        // Lowered first: this mod's own `theme.clear` hook (app-hooks.ts) may run beneath the call and paint again.
         isPainted = false
+        await theme.clear()
       }
 
       return skin === undefined || colors !== undefined

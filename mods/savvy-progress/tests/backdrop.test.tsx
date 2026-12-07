@@ -3,7 +3,7 @@
 // and be drawn only where a look names this mod's scene.
 import { expect } from 'claude-code/testing'
 
-import { backdropKey, backdropSvg, farY, SKY_SCENE } from '../hooks/backdrop-scene'
+import { backdropKey, backdropSvg, SKY_SCENE } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { skyOf } from '../hooks/sun'
 import { test, SECOND, mainStart, setup } from './fixtures'
@@ -60,8 +60,12 @@ test('a drawing made again later shows the clouds where they had got to, and ste
   const day: BackdropSpec = { sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' }
   const later = backdropSvg({ ...day, at: 100_000 })
 
-  expect(later).toContain('480s linear -100s infinite')
-  expect(backdropSvg(day)).toContain('480s linear -0s infinite')
+  // Each cloud goes round at its own pace, the lower (nearer) ones faster, each placed on its round by the clock.
+  const rounds = [...later.matchAll(/\.b-c\d\{animation:b-c\d (\d+)s linear -100s infinite\}/g)].map(found => Number(found[1]))
+  expect(rounds).toHaveLength(3)
+  expect(new Set(rounds).size).toBe(3)
+  expect(backdropSvg({ ...day, at: 600_000 })).toContain(`linear -${600 % (rounds[0] ?? 1)}s infinite`)
+  expect(backdropSvg(day)).toContain('s linear -0s infinite')
   expect(backdropKey(day)).toBe(backdropKey({ ...day, at: 100_000 }))
   // Each cloud leaves at the window's right edge and comes back from beyond its left one, in one stroke.
   const steps = [...later.matchAll(/@keyframes b-c\d\{[\d.]+%\{transform:translateX\((\d+)px\);animation-timing-function:steps\(1,end\)\}[\d.]+%\{transform:translateX\((-\d+)px\)\}\}/g)]
@@ -83,19 +87,25 @@ test('snow and rain are drawn in their own inks: a flake is filled, a drop is a 
   expect(snow).toContain('@keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}')
 })
 
-test('the noon sun stays in view in a window twice as wide as it is tall, and never sits in front of the hills', () => {
-  // Such a window shows the lowest 1600 / 2 units of the 1000 tall drawing.
-  const top = 1000 - 1600 / 2
-  const sun = (at: number) => /<circle class="b-sun" cx="(\d+)" cy="(\d+)" r="(\d+)"/.exec(backdropSvg({ sky: { phase: at === 0.5 ? 'day' : 'dusk', at }, mood: 'sleeping' }))?.slice(1).map(Number) ?? []
-  const [, noonY = 0, noonR = 0] = sun(0.5)
+test('the sky moves gently: the light breathes, a rare shooting star by night, a dull sky`s deck sways; at rest each is in its place', () => {
+  const night = backdropSvg({ ...NIGHT, at: 250_000 })
+  const day = backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' })
+  const rain = backdropSvg({ sky: { phase: 'day', at: 0.5, weather: 'rain' }, mood: 'sleeping', at: 250_000 })
 
-  expect(noonY - noonR).toBeGreaterThan(top)
-  // Rising and setting, the whole disc stands on the far ridge at its own place.
-  for (const at of [0, 1]) {
-    const [x = 0, y = 0, r = 0] = sun(at)
-    expect(y + r).toBeLessThan(farY(x))
-    expect(farY(x) - (y + r)).toBeLessThan(10)
-  }
+  expect(day).toContain('<circle class="b-glow"')
+  expect(day).toMatch(/\.b-glow\{animation:b-glow \d+s ease-in-out -0s infinite\}@keyframes b-glow\{50%\{opacity:\.\d+\}\}/)
+  // Placed on its beat by the clock, like every loop here: a drawing made again during a turn carries it on.
+  expect(night).toContain('.b-glow{animation:b-glow 11s ease-in-out -8s infinite}')
+  // The shooting star crosses once a round, placed by the clock, and with no motion it is not there at all.
+  expect(night).toMatch(/<path class="b-meteor" style="animation-delay:-56s"/)
+  expect(night).toMatch(/\.b-meteor\{[^}]*opacity:0;animation:b-meteor 97s linear infinite\}/)
+  expect(day).not.toContain('class="b-meteor"')
+  expect(backdropSvg(HEAVIEST)).not.toContain('class="b-meteor"')
+  // The deck sways on its own round, placed by the clock; at rest it hangs where it is drawn.
+  expect(rain).toMatch(/<g class="b-sway" style="animation-delay:-90s"><g mask=/)
+  expect(rain).toMatch(/@keyframes b-sway\{50%\{transform:translateX\(-\d+px\)\}\}/)
+  // Every one of these loops stops under reduced motion.
+  for (const svg of [night, day, rain]) expect(svg).toContain('@media (prefers-reduced-motion: reduce){*{animation:none!important}}')
 })
 
 test('stars come out at night only, and a dull sky hides them', () => {

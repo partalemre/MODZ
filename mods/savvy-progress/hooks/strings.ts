@@ -201,17 +201,10 @@ export type Strings = {
   stripPlanAt: (at: number, total: number) => string
   stripWeek: string
   stripFive: string
-  /** The forecast: at the pace so far, the allowance is used up by then (before it resets). */
-  stripRunsOut: (when: string) => string
-  /** When the allowance starts over. */
-  stripResets: (when: string) => string
-  stripFull: string
   /** The session crab's card: when an allowance runs out at the pace so far, or that it lasts until it starts over. */
   stripPace: { label: string; ends: (allowance: string, when: string) => string; full: (allowance: string) => string; lasts: (allowance: string) => string }
   /** How much of an allowance is used, said with its percent. */
   stripUsed: (percent: number) => string
-  /** Helper agents at work, beside the working time. */
-  stripHelpers: (n: number) => string
   /** The band's title with several helpers: the first one's task, and how many more tasks there are. */
   andMore: (first: string, n: number) => string
   /** The strip's way to the modz panel: one label whether the panel is open or not. */
@@ -222,15 +215,10 @@ export type Strings = {
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
   /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
   stripCard: { done: string; now: string; next: string; by: string; task: string; where: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
-  /** The teammate chip: someone else on the same project, what they last did, and what they or their AI wrote. */
+  /** The teammate in the scene: whether they work now, and what they or their AI wrote. */
   stripTeam: {
-    fresh: (n: number) => string
     away: (name: string) => string
-    working: string
     isWorking: (name: string) => string
-    worked: (name: string, ago: string) => string
-    on: (branch: string) => string
-    more: (n: number) => string
     wrote: (name: string) => string
     aiWrote: (name: string) => string
   }

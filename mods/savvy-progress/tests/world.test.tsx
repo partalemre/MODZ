@@ -510,7 +510,7 @@ test('the foot scene stands on a flat path, so the crabs can be big under the ro
   // What lives on it goes by the hour and by whether the session works.
   expect(foot.isNight).toBe(true)
   expect(foot.isLively).toBe(true)
-  expect(footOf(scene({ mood: 'idle', sky: { phase: 'day', at: 0.5 } }), CELL.cols)).toMatchObject({ isNight: false, isLively: false })
+  expect(footOf(scene({ mood: 'sleeping', sky: { phase: 'day', at: 0.5 } }), CELL.cols)).toMatchObject({ isNight: false, isLively: false })
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {
@@ -584,19 +584,16 @@ test('desktop: the world a look names is the sky and land alone, kept while noth
   expect((await ui.find({ type: 'Svg' }))?.props?.source).toBe(before)
 })
 
-test('band: with the world on the area over the message box holds nothing of this mod; off, it is as before', SKINS, async ($: any, on: any) => {
+test('band: with the world on or off the area over the message box holds nothing of this mod; the terminal keeps its words', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
-  await askWorld($, true)
-  const empty = await $.ui.mount(DESK)
-  expect((await empty.drawn())?.type).toBe('engine')
-  await empty.unmount()
-  // The terminal keeps its line of words.
+  for (const isOn of [true, false]) {
+    await askWorld($, isOn)
+    const empty = await $.ui.mount({ ...DESK, requestId: `band-${isOn}` })
+    expect((await empty.drawn())?.type).toBe('engine')
+    await empty.unmount()
+  }
   expect(await pageText(await $.ui.mount({ ...BAND, surface: 'terminal' }))).toContain('maliyet')
-  await askWorld($, false)
-  const band = await $.ui.mount(DESK)
-  expect(drawnByKey(await band.drawn(), 'savvy-strip')).toBeDefined()
-  expect(drawnByKey(await band.drawn(), 'savvy-band')).toBeDefined()
 })
 
 const FOOT = { plugin: 'savvy-progress', surface: 'desktop' as const, component: 'BesidePrompt' as const, requestId: 'beside', props: { maxColumns: 2, floatColumns: 97, floatRows: 14, isWorking: true, view: {} } }
@@ -608,22 +605,23 @@ test('world: the scene stands on the message box, a client with the plan and the
   const foot = await $.ui.mount(FOOT as never)
   const clients = (await foot.findAll({ type: 'Client' })) as any[]
   const client = clients.find(one => one.props.props?.only === 'lead')
-  // Under the crabs, what lives on the ground: a module of its own, laid out by how far the plan has walked.
-  // Behind the land the far hills, on it what lives there, then the crew, and over it the helpers on their way in:
-  // each a module of its own.
-  expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
+  // Under the crabs, what grows: the far hills, the trees behind the path (told where the two crabs and the flag
+  // stand, where nothing grows), the grass and flowers by how far the plan has walked; then the land, the crew, and
+  // over it the helpers on their way in: each a module of its own.
+  expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-grove.tsx', 'hooks/foot-grove.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
   // A crab to an instance, the session's last so it is painted over the others: each is told every crab's place and
   // only its own boxes; the session crab's is told every crab's card, as it alone draws the one card.
-  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
-  expect(clients[2].props.props.lead.rects).toEqual([])
-  expect(clients[2].props.props.helpers[0].rects.length).toBeGreaterThan(20)
-  expect(clients[2].props.props.helpers[0].lines).toEqual([])
-  expect(clients[3].props.props.helpers[0].rects).toEqual([])
-  expect(clients[3].props.props.helpers[0].lines.length).toBeGreaterThan(2)
-  expect(clients[1].props.props.walked).toBeGreaterThan(0)
+  expect(clients.slice(4, 6).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  expect(clients[4].props.props.lead.rects).toEqual([])
+  expect(clients[4].props.props.helpers[0].rects.length).toBeGreaterThan(20)
+  expect(clients[4].props.props.helpers[0].lines).toEqual([])
+  expect(clients[5].props.props.helpers[0].rects).toEqual([])
+  expect(clients[5].props.props.helpers[0].lines.length).toBeGreaterThan(2)
+  expect(clients[3].props.props.walked).toBeGreaterThan(0)
+  expect(clients.slice(1, 3).map(one => [one.props.props.depth, one.props.props.clear.length])).toEqual([['m', 3], ['n', 3]])
   // A helper is either on its way in or standing: the two modules are told the same of it.
   const helper = (client.props.props as FootProps).helpers[0]
-  expect(clients[4].props.props.crabs.map((crab: Comer) => crab.id)).toEqual((helper?.landsIn ?? 0) > 0 ? ['a1'] : [])
+  expect(clients[6].props.props.crabs.map((crab: Comer) => crab.id)).toEqual((helper?.landsIn ?? 0) > 0 ? ['a1'] : [])
 
   expect(client.props.module).toBe('hooks/foot-client.tsx')
   // No height of its own: the client's drawing gives it, three rows at rest, so the conversation keeps the pointer.
@@ -636,7 +634,7 @@ test('world: the scene stands on the message box, a client with the plan and the
   await foot.unmount()
   // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
   const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)
-  expect(((await narrow.findAll({ type: 'Client' })) as any[]).map(one => one.props.width)).toEqual([30, 30, 30, 30, 30])
+  expect(((await narrow.findAll({ type: 'Client' })) as any[]).map(one => one.props.width)).toEqual([30, 30, 30, 30, 30, 30, 30])
   await narrow.unmount()
   const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
   expect((await terminal.drawn())?.type).toBe('engine')
@@ -652,7 +650,7 @@ test('world: the engine loads each Client of the scene with the files it imports
   await spawn($, 'Run the tests')
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
-  for (const key of ['savvy-foot-far', 'savvy-foot-life', 'savvy-foot-a1', 'savvy-foot', 'savvy-foot-arrive']) {
+  for (const key of ['savvy-foot-far', 'savvy-foot-grove-m', 'savvy-foot-grove-n', 'savvy-foot-life', 'savvy-foot-a1', 'savvy-foot', 'savvy-foot-arrive']) {
     const inside = JSON.stringify(await foot.drawn({ in: key }))
     expect([key, inside.startsWith('{"type":"Box"')]).toEqual([key, true])
   }

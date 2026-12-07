@@ -46,27 +46,15 @@ test('band in English on the terminal: 5h with reset, 7d, context, cost', async 
   await expectNoTurkish(ui)
 })
 
-test('band in English on the desktop: the pills read the long labels and the session cost', ALWAYS, async ($, on) => {
-  stubSession(on, USAGE, ENGLISH)
-  await start($, 'desktop')
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const svg = await svgOf(ui)
-
-  expect(svg?.props.alt).toBe('5-hour allowance 32%, refills in 2h 0m · weekly allowance 91%, refills in 3d 22h · chat memory 41% · session ≈$1.23')
-  expect(svg?.props.source).toContain('>5-hour allowance<')
-  expect(svg?.props.source).toContain('>session<')
-  await expectNoTurkish(ui)
-})
-
 for (const surface of SURFACES) {
-  test(`the Compact button and a full window read English (${surface})`, ALWAYS, async ($, on) => {
+  // The band is the terminal's: the desktop draws nothing above the message box (accuracy.test.tsx).
+  if (surface === 'terminal') test(`the Compact button and a full window read English (${surface})`, ALWAYS, async ($, on) => {
     stubSession(on, { ...FULL_CONTEXT, rateLimits: [{ ...USAGE.rateLimits[0], percentUsed: 104 }] }, ENGLISH)
     await start($, surface)
     const ui = await $.ui.mount({ ...BAND, surface })
 
     expect((await ui.find({ key: 'compact' }))?.props?.label).toBe('Summarize')
-    if (surface === 'terminal') expect(await ui.find({ type: 'Text', text: 'full' })).toBeDefined()
-    else expect((await svgOf(ui))?.props.alt).toContain('5-hour allowance full, refills in 2h 0m')
+    expect(await ui.find({ type: 'Text', text: 'full' })).toBeDefined()
     await expectNoTurkish(ui)
   })
 

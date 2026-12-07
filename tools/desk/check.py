@@ -1,13 +1,13 @@
 """End-to-end check of the MODZ mods on the desktop engine, the way the Code tab drives them.
 
-A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the strip's "Open panel" button is pressed. Each hub
+A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the footer's "modz panel" button is pressed. Each hub
 row is pressed on a tree drawn before a redraw (what a desktop click is) and must swap the one panel to that mod:
 its pane open, the hub closed, nothing else left as a tab, also when the hub holds the keyboard (a desktop click into its
 body) and when the row is pressed a second time. A client that leaves and comes back finds the same pane. That pane must draw a tree of its own, keep each button's
 press handle across a focus flip, and offer "‹ modz", whose press swaps the panel back to the hub alone. Its Svgs
 (save a pressed row's still image, kit/press.tsx) must be interactive frames that entered as it opened, say their colour scheme and keep their very sources on a
-redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band must draw a tree of its
-own too, and the prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
+redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band above the prompt may stay
+empty (the desktop frames anything there, so the session strip is not drawn there); what it draws keeps its handles. The prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
 a redraw takes the hub away, the next brings it back alone. In the band only this repo's mods are held to the
 pinned-handle rule; another plugin's buttons there are named, not failed. The catalog must list another mod's slash
 commands: the engine itself enumerates them, so the hub keeps no table of its own.
@@ -45,13 +45,13 @@ def own_mods(repo):
     return {json.load(open(path))['name'] for path in manifests if os.path.isfile(path)}
 
 
-def check_band(desk, owners, is_new_home=False):
-    """The band draws a tree, and MODZ's own buttons keep their handles across a focus flip. Other
-    plugins' buttons are theirs to pin: they are named, not failed. In a throwaway home no mod has anything to say
-    above the prompt (no usage, no turn, no notice), so every band hook passes the engine's own tree through."""
+def check_band(desk, owners):
+    """What the band draws keeps MODZ's own buttons' handles across a focus flip. Other plugins' buttons are theirs to
+    pin: they are named, not failed. On the desktop the session strip stands there no more (2026-12-07), so a band
+    that passes the engine's own tree through is the usual answer."""
     first = desk.render('above-prompt', 'AbovePrompt')
     if not isinstance(first, dict) or first.get('type') == 'engine':
-        return (None, ['nothing to say in a new home']) if is_new_home else ('AbovePrompt above-prompt: drew no tree of its own', [])
+        return None, ['nothing drawn above the prompt']
     desk.render('above-prompt', 'AbovePrompt', {'isFocused': False, 'bodyColumns': 80})
     again = desk.render('above-prompt', 'AbovePrompt')
     others = sorted({p['plugin'] for kind in ('Button', 'Input', 'Select') for _, p in walk(first, kind)} - owners)
@@ -286,21 +286,12 @@ def check_footer(desk, engine):
     return None
 
 
-# The strip's way to the panel: a named button (savvy-progress hooks/strip-row.tsx).
-CHIP = 'savvy-panel'
-
-
-def check_start(desk, engine, is_new_home=False):
-    """The hub stays closed at session start, and one press on the strip's "Open panel" button opens it."""
+def check_start(desk, engine):
+    """The hub stays closed at session start, and comes forward for the rows' checks."""
     time.sleep(SETTLE_S)
     if ids(engine):
         return f'start: the panel opened by itself with {ids(engine)}'
-    band = desk.render('above-prompt', 'AbovePrompt')
-    if CHIP not in [key for key, _ in walk(band, 'Button')]:
-        return None if is_new_home and bring_hub(desk, engine) else 'start: the strip drew no "Open panel" button'
-    if not desk.press(CHIP, tree=band).get('handled'):
-        return 'start: the "Open panel" press was dropped'
-    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'start: the "Open panel" press left {ids(engine)}, want the hub'
+    return None if bring_hub(desk, engine) else f'start: the hub did not come forward, the panel holds {ids(engine)}'
 
 
 def check_kept_tab(engine):
@@ -385,7 +376,7 @@ def check(make, owners, skipped=None):
     engine = make()
     desk = Desk(engine)
     failures = []
-    problem = check_start(desk, engine, is_new_home=skipped is not None)
+    problem = check_start(desk, engine)
     print(f'  start {"":<17} {"✘ " + problem if problem else "✔"}')
     failures += [problem] if problem else []
     rows = [key for key, _ in walk(desk.render(HUB), 'Button') if key.startswith('open-') and key != 'open-focus' and key not in (skipped or ())]
@@ -395,7 +386,7 @@ def check(make, owners, skipped=None):
     problem = check_reattach(desk, engine, rows[0])
     print(f'  reattach {"":<14} {"✘ " + problem if problem else "✔"}')
     failures += [problem] if problem else []
-    problem, others = check_band(desk, owners, is_new_home=skipped is not None)
+    problem, others = check_band(desk, owners)
     note = f'  (not ours, not checked: {", ".join(others)})' if others else ''
     print(f'  band {"":<18} {"✘ " + problem if problem else "✔"}{note}')
     failures += [problem] if problem else []

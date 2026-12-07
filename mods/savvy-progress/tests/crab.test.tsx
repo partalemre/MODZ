@@ -1,6 +1,5 @@
 import { expect } from 'claude-code/testing'
 
-import { BAND_H } from '../hooks/band-svg'
 
 import { HEARTBEAT_MS } from '../hooks/chats'
 import { REST_MS, TURNS_KEY, ended, levelOf, rested, restingCrab } from '../hooks/mood'
@@ -89,6 +88,7 @@ for (const surface of SURFACES) {
     for (const d of await ui.findAll({ type: 'Svg' })) expect(d.props.alt).not.toMatch(/^Pip, /)
   })
 
+  if (surface !== 'terminal') continue
   const band = ($: any, requestId = 'band') => $.ui.mount({ ...BAND, requestId, surface, props: { ...BAND.props, isWorking: false } })
   const worried = async ($: any, on: any) => {
     await setup($, on)
@@ -97,11 +97,8 @@ for (const surface of SURFACES) {
     await mainStart($, 'Ship it')
     await mainEnd($, 'error')
   }
-  // The terminal's face, the desktop's sweat drop: only the home crab draws either.
-  // The session strip's scene always shows the session's crab, so only the job row's own drawing is asked.
-  const rowSvgs = async (ui: any) => (await ui.findAll({ type: 'Svg' })).filter((s: any) => s.props.height === BAND_H)
-  const hasHomeCrab = async (ui: any) =>
-    surface === 'terminal' ? (await seen(ui)).includes('(°_°;)') : (await rowSvgs(ui)).some((s: any) => s.props.source.includes('fill="#7FB6E8"'))
+  // The terminal's face: only the home crab draws it. The desktop draws no band (band.test.tsx).
+  const hasHomeCrab = async (ui: any) => (await seen(ui)).includes('(°_°;)')
 
   test(`${surface}: the progress row keeps its own crab unless crabInBand is on`, async ($, on) => {
     await worried($, on)
@@ -112,8 +109,6 @@ for (const surface of SURFACES) {
     await worried($, on)
     const ui = await band($)
     expect(await hasHomeCrab(ui)).toBe(true)
-    // The job's row is one Svg, the home crab in it.
-    expect((await rowSvgs(ui)).length).toBeLessThanOrEqual(1)
     await mainStart($, 'More', 'main-2')
     expect(await hasHomeCrab(await band($, 'band-2'))).toBe(false)
   })

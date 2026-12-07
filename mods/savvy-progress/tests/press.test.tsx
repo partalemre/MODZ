@@ -26,10 +26,11 @@ test('a pane redraw keeps every button’s press handle', async ($: any, on: any
   expect(handlesOf(await pane.drawn())).toEqual(before)
 })
 
+// The desktop draws no band (band.test.tsx): the terminal's buttons are the ones a redraw must keep.
 test('a band redraw keeps every button’s press handle', async ($: any, on: any) => {
   await setup($, on)
   await threeRunning($)
-  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const before = handlesOf(await band.drawn())
   await band.redraw({ ...BAND.props, bodyColumns: BAND.props.bodyColumns + WIDER_BY })
 

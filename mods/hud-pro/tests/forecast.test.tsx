@@ -90,6 +90,7 @@ async function endTurns($: any, usage: any, tokens: readonly number[]) {
 
 const textOf = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn())
 
+// The line above the prompt is the terminal's alone (accuracy.test.tsx); the pane is drawn on both.
 for (const surface of SURFACES) {
   test(`the HUD line names a fill time only within the hour, the pane any before the reset (${surface})`, async ($, on) => {
     setLang('tr')
@@ -97,11 +98,11 @@ for (const surface of SURFACES) {
     await start($, surface)
     await measureFive($, clock, [40, 42.5, 45, 47.5])
     const slow = clockText(at(20 + 105), at(20))
-    expect(await textOf(await $.ui.mount({ ...BAND, surface }))).not.toContain(' biter')
+    expect(await textOf(await $.ui.mount({ ...BAND, surface: 'terminal' }))).not.toContain(' biter')
     expect(await textOf(await $.ui.mount({ ...PANE, surface }))).toContain(`~${slow} civarında tükenir`)
 
     await measureFive($, clock, [52.5, 57.5, 62.5])
-    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-fast', surface }))).toMatch(/~\d\d:\d\d biter/)
+    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-fast', surface: 'terminal' }))).toMatch(/~\d\d:\d\d biter/)
   })
 
   test(`the HUD line names the turns left only from five, the pane always (${surface})`, async ($, on) => {
@@ -112,13 +113,13 @@ for (const surface of SURFACES) {
     await start($, surface)
     await endTurns($, usage, [100_000, 105_000, 110_000])
     await $.session.measure({ ...usage, changed: ['context'] })
-    expect(await textOf(await $.ui.mount({ ...BAND, surface }))).not.toMatch(/~\d+ tur/)
+    expect(await textOf(await $.ui.mount({ ...BAND, surface: 'terminal' }))).not.toMatch(/~\d+ tur/)
     expect(await textOf(await $.ui.mount({ ...PANE, surface }))).toContain('~18 tur kaldı')
 
     await endTurns($, usage, [150_000, 160_000, 170_000])
     await $.session.measure({ ...usage, changed: ['context'] })
     // Six turns from 100k to 170k: 14k a turn, 30k left.
-    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-near', surface }))).toContain('~2 tur')
+    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-near', surface: 'terminal' }))).toContain('~2 tur')
   })
 
   test(`a flat context and too few turns draw no forecast (${surface})`, async ($, on) => {
@@ -229,7 +230,7 @@ for (const surface of SURFACES) {
     await start($, surface)
     await measureFive($, clock, [40, 47.5, 55, 62.5])
     await endTurns($, usage, [100_000, 105_000, 110_000])
-    expect(await textOf(await $.ui.mount({ ...BAND, surface }))).toContain('~full ')
+    expect(await textOf(await $.ui.mount({ ...BAND, surface: 'terminal' }))).toContain('~full ')
 
     const drawn = await textOf(await $.ui.mount({ ...PANE, surface }))
     for (const text of ['Messages', 'Built-in tools', 'Other', 'Free', '~11 turns left', 'last 3 turns', '~full at ', 'Summarize now']) expect(drawn).toContain(text)

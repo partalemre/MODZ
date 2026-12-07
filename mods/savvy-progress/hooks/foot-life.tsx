@@ -1,17 +1,19 @@
-// What lives on the foot scene's ground (hooks/foot-hook.tsx draws it between the land and the crabs): tufts and
-// flowers that lean in the wind, a bush or a stone, the flag at the plan's end, fireflies by night and butterflies by
-// day. Where the plan has walked the growth is green and in flower; ahead of it the ground is bare and grey. It is
+// What lives on the foot scene's ground (hooks/foot-hook.tsx paints it after the trees of foot-grove.tsx and before
+// the land, its marks and every crab): tufts and flowers that lean in the wind, a stone, the flag at the plan's end,
+// fireflies by night and butterflies by day. Nothing grows where a crab stands (`clear`), so none is ever in front of
+// one, and grass stays lower than a crab's legs. Where the plan has walked the growth is green and in flower; ahead of it the ground is bare and grey. It is
 // astir while the session works and breathes slowly while it rests; reduced motion and a window out of sight still it.
 //
 // The scene's paint and sampling come in as this module's own imports, loaded with it (hooks/foot-ink.tsx says why).
 import type { ClientModule, ClientSurface } from 'claude-code'
 
-import { FOOT_CELL as CELL, cells, half, ink as inkIn } from './foot-ink'
+import { FOOT_CELL as CELL, half, ink as inkIn } from './foot-ink'
 import type { InkBox } from './foot-ink'
 import { FOOT_SAMPLE as SAMPLE } from './foot-lay'
+import { meets, seeded as rnd } from './foot-sprite'
 
 /** `rise`: the ground's height as foot-client.tsx samples it; `walked`, `flag`: points along the scene. */
-export type LifeProps = { cols: number; rise: number[]; walked: number; flag: number; marks: number[]; isAllDone: boolean; isNight: boolean; isLively: boolean }
+export type LifeProps = { cols: number; rise: number[]; walked: number; flag: number; marks: number[]; clear?: [number, number][]; isAllDone: boolean; isNight: boolean; isLively: boolean }
 
 // As foot-client.tsx's FOOT_ROWS.rest and its ground's top (the flat path's turf).
 // Every edge falls on a half point, as there (the window is a 2x screen), and everything is drawn about a third bigger
@@ -23,43 +25,24 @@ const TICK_MS = 130
 const REST_EVERY = 9
 // Nothing grows nearer the scene's ends than this.
 const EDGE = 12
-const INK = { grass: '#5FA86A', deep: '#3F8A5A', pink: '#E07BC0', gold: '#E9B949', glow: '#F2DE7A', ok: '#6FC593', run: '#B19CF3', rest: '#3F6B56', restDeep: '#2F5444' }
-// Each glyph with where its middle lies in its cell, in points from the cell's left and bottom (measured in the app).
-const GLYPH = { flower: { ch: '✿', cx: 4.75, cy: 7.25 }, bloom: { ch: '❀', cx: 4.75, cy: 7.25 }, club: { ch: '♣', cx: 4.5, cy: 8.5 }, dot: { ch: '●', cx: 4.5, cy: 8.5 } } as const
+const INK = { grass: '#5FA86A', deep: '#3F8A5A', pink: '#E07BC0', gold: '#E9B949', glow: '#F2DE7A', ok: '#6FC593', run: '#B19CF3', rest: '#3F6B56' }
 
 type Local = { t: number; ref: { props: LifeProps; beat: number } }
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
 type At = { x: number; lift: number }
 
-// The same number each time for a place and a salt, between 0 and 1.
-const rnd = (i: number, salt: number): number => {
-  const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
-
-  return v - Math.floor(v)
-}
 const topAt = (props: LifeProps, x: number): number => TOP + (props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / SAMPLE)))] ?? 0)
 
 // What lives here is drawn in the scene's resting rows.
 const ink = (ui: Ui, box: InkBox) => inkIn(ui, ROWS, box)
 
-function glyph(ui: Ui, at: At & { key: string; of: keyof typeof GLYPH; c: string }) {
-  const { Box, Text } = ui
-  const { ch, cx, cy } = GLYPH[at.of]
-  const [x, lift] = [half(at.x - cx), half(at.lift - cy)]
-
-  return (
-    <Box key={at.key} position="absolute" left={cells(x / CELL.w)} top={cells(ROWS - lift / CELL.h - 1)} width={2} height={1}>
-      <Text color={at.c}>{ch}</Text>
-    </Box>
-  )
-}
-
-// Three blades, each a foot that stands and a tip that leans with the wind.
+// Three blades, each a foot that stands and a tip that leans with the wind; the tallest, at the most, is still lower
+// than a 2-point crab's legs (8 points).
 const BLADES = [
-  { dx: -3, h: 5.5 },
-  { dx: 0, h: 8.5 },
-  { dx: 3, h: 6 },
+  { dx: -3, h: 4 },
+  { dx: 0, h: 6 },
+  { dx: 3, h: 4.5 },
 ] as const
 
 function tuft(ui: Ui, at: At & { key: string; lean: number; size: number; c: string }) {
@@ -69,23 +52,25 @@ function tuft(ui: Ui, at: At & { key: string; lean: number; size: number; c: str
   ])
 }
 
-const STEM = 9.5
+const STEM = 7.5
 // A blade of grass is this many points wide.
 const BLADE_W = 1.5
+// A flower's head: four petals round a heart, each a pixel this many points across.
+const PETAL = 1.5
 
 function flower(ui: Ui, at: At & { key: string; lean: number; of: 'flower' | 'bloom'; isOut: boolean }) {
-  const head = at.isOut ? (at.of === 'flower' ? INK.pink : INK.gold) : 'inactive'
+  const petal = at.isOut ? (at.of === 'flower' ? INK.pink : INK.gold) : 'inactive'
+  const heart = at.isOut ? (at.of === 'flower' ? INK.gold : '#F4F3EE') : INK.rest
+  // The head's middle pixel, on a half point, leaning with the wind.
+  const [x, y] = [half(at.x + at.lean - PETAL / 2), at.lift + STEM + PETAL]
+  const petals = [[0, 1], [-1, 0], [1, 0], [0, -1]] as const
 
   return [
     ink(ui, { key: `${at.key}s`, x: at.x - 0.5, lift: at.lift, w: 1, h: STEM, c: at.isOut ? INK.deep : INK.rest }),
-    glyph(ui, { key: `${at.key}h`, x: at.x + at.lean, lift: at.lift + STEM + 3, of: at.of, c: head }),
+    ...petals.map(([dx, dy], k) => ink(ui, { key: `${at.key}p${k}`, x: x + dx * PETAL, lift: y + dy * PETAL, w: PETAL, h: PETAL, c: petal })),
+    ink(ui, { key: `${at.key}h`, x, lift: y, w: PETAL, h: PETAL, c: heart }),
   ]
 }
-
-const bush = (ui: Ui, at: At & { key: string; isOut: boolean }) => [
-  glyph(ui, { key: `${at.key}a`, x: at.x - 4, lift: at.lift + 5, of: 'club', c: at.isOut ? INK.deep : INK.restDeep }),
-  glyph(ui, { key: `${at.key}b`, x: at.x + 4, lift: at.lift + 6, of: 'club', c: at.isOut ? INK.grass : INK.rest }),
-]
 
 const stone = (ui: Ui, at: At & { key: string }) => [
   ink(ui, { key: `${at.key}a`, x: at.x - 4, lift: at.lift, w: 8, h: 3, c: 'subtle' }),
@@ -93,11 +78,12 @@ const stone = (ui: Ui, at: At & { key: string }) => [
 ]
 
 // Growth comes in patches, a meadow here and a bare stretch there, as it does on a hillside: evenly spaced, the same
-// things read as a row of marks. A patch is mostly grass of several heights, a flower or two, and now and then a tree.
-const PATCH = { every: 112, half: 30, least: 3, most: 6, treeEvery: 3 }
-type Kind = 'tuft' | 'flower' | 'bloom' | 'bush' | 'stone' | 'tree'
+// things read as a row of marks. A patch is mostly grass of several heights and a flower or two; the trees and bushes
+// are foot-grove.tsx's, behind it.
+const PATCH = { every: 96, half: 30, least: 4, most: 7 }
+type Kind = 'tuft' | 'flower' | 'bloom' | 'stone'
 // What a patch's thing is, by a steady number in [0, 1): grass most of all.
-const KIND_UNDER: readonly [under: number, kind: Kind][] = [[0.52, 'tuft'], [0.66, 'flower'], [0.76, 'bloom'], [0.9, 'bush'], [1, 'stone']]
+const KIND_UNDER: readonly [under: number, kind: Kind][] = [[0.6, 'tuft'], [0.76, 'flower'], [0.9, 'bloom'], [1, 'stone']]
 
 function places(wide: number): { x: number; kind: Kind; size: number }[] {
   const patches = Math.max(1, Math.round((wide - EDGE * 2) / PATCH.every))
@@ -108,42 +94,28 @@ function places(wide: number): { x: number; kind: Kind; size: number }[] {
 
     return Array.from({ length: count }, (_, k) => {
       const i = p * 9 + k
-      const kind = k === 0 && p % PATCH.treeEvery === 1 ? 'tree' : (KIND_UNDER.find(([under]) => rnd(i, 2) < under)?.[1] ?? 'tuft')
+      const kind = KIND_UNDER.find(([under]) => rnd(i, 2) < under)?.[1] ?? 'tuft'
 
       // The patch thins toward its edges: most of it stands near its middle.
-      return { x: mid + (rnd(i, 5) - 0.5) * 2 * PATCH.half * (0.35 + 0.65 * rnd(i, 6)), kind, size: 0.75 + rnd(i, 7) * 0.7 }
+      return { x: mid + (rnd(i, 5) - 0.5) * 2 * PATCH.half * (0.35 + 0.65 * rnd(i, 6)), kind, size: 0.8 + rnd(i, 7) * 0.45 }
     })
   }).flat()
 }
 
-const TREE = { trunk: 10.5, wide: 2, bark: '#7A5B45' }
 const MARK_CLEAR = 11
-
-// A small round tree: a trunk and three tufts of leaves that sway a little.
-function tree(ui: Ui, at: At & { key: string; lean: number; isOut: boolean }) {
-  const [dark, bright] = at.isOut ? [INK.deep, INK.grass] : [INK.restDeep, INK.rest]
-  const top = at.lift + TREE.trunk
-
-  return [
-    ink(ui, { key: `${at.key}k`, x: at.x - TREE.wide / 2, lift: at.lift, w: TREE.wide, h: TREE.trunk, c: at.isOut ? TREE.bark : INK.restDeep }),
-    glyph(ui, { key: `${at.key}a`, x: at.x - 4.5 + at.lean * 0.5, lift: top + 2, of: 'dot', c: dark }),
-    glyph(ui, { key: `${at.key}b`, x: at.x + 4.5 + at.lean * 0.5, lift: top + 2, of: 'dot', c: dark }),
-    glyph(ui, { key: `${at.key}c`, x: at.x + at.lean, lift: top + 6.5, of: 'dot', c: bright }),
-  ]
-}
+// How far to each side of its place a thing of the growth reaches, for keeping clear of the crabs.
+const REACH = 6
 
 // What grows along the ground: the same things at the same places each time, leaning with a wind that passes over them.
 function growth(ui: Ui, props: LifeProps, t: number) {
   return places(props.cols * CELL.w).map((place, i) => {
     // A step's mark is left clear: nothing grows over it.
-    if (props.marks.some(mark => Math.abs(mark - place.x) < MARK_CLEAR)) return []
+    if (props.marks.some(mark => Math.abs(mark - place.x) < MARK_CLEAR) || meets(place.x, REACH, props.clear ?? [])) return []
     const at = { key: `g${i}`, x: place.x, lift: topAt(props, place.x) }
     const isOut = place.x < props.walked
     const lean = Math.sin(t * 0.55 - place.x * 0.05) * (isOut ? 0.9 : 0.4)
     if (place.kind === 'flower' || place.kind === 'bloom') return flower(ui, { ...at, lean, of: place.kind, isOut })
-    if (place.kind === 'bush') return bush(ui, { ...at, isOut })
     if (place.kind === 'stone') return stone(ui, at)
-    if (place.kind === 'tree') return tree(ui, { ...at, lean, isOut })
 
     return tuft(ui, { ...at, lean, size: place.size, c: isOut ? INK.grass : INK.rest })
   })

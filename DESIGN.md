@@ -267,23 +267,32 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   öğrendiği hava çakmaz). Her parça `backwards` ile eski resimden başlar ve yeni sabit resimde dinlenir; 16 sn sonra
   çizim geçişsiz yeniden kurulur, pencere yeniden açılınca geçiş tekrar oynamaz. Gerçek hava kişinin bir kez verdiği
   cevaptır (skins'in Görünüm panesi, `/skin weather on|off`; `MODZ_WEATHER` her durumda önce gelir).
+  Güneş ve ay pencerenin kendi pikselinde, sohbetin her düzende görünen sol üst bandında yürür (`backdrop-sky.ts`,
+  `lightPlace`): yan liste ya da sağ panel açılıp kapanınca çizim değişmez, hiçbir şey zıplamaz. Gök yavaşça
+  yaşar: bulutlar derinliğe göre dakikalarca süren turlarla geçer (alçak olan hızlı), ışığın halesi nefes alır, gece
+  arada bir kayan yıldız geçer, donuk gökte tavan salınır; hepsi saate göre yerleşir, azaltılmış harekette durur.
 - **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı gök ve pencerenin dibinde arazi;
   mesaj kutusunun üstünde bant yoktur. Şeridin sahnesi (plan adımları, oturumun yengeci, yardımcılar; kartlar süre
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
-  Beş katman, bu sırayla boyanır. **Uzak hava** yalnız çizen, hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra
-  tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada birkaç çam; renkleri ışık ve gölgedir (yarı saydam ak ve
-  kara), her gökyüzüne oturur. **Arazi** kancanın kendi kutularıdır (`land`): zemin tepesine kadar doludur; kenarı
-  ince bir dudakla aydınlanır ve bu ışık toprağa basamak basamak söner (planın yürüdüğü yerde Moss, ileride sönük),
-  böylece kenar kalın bir çizgi değil ışık almış çim gibi okunur. **Yaşayanlar** yalnız çizen ayrı bir istemcidir
-  (`foot-life.tsx`): bitkiler eşit aralıkla değil öbek öbek durur (ot öbekleri farklı boyda, aralarında çiçek, çalı,
-  taş, yer yer küçük bir ağaç), adım işaretlerinin üstünde hiçbir şey büyümez; planın ucunda bayrak. Yürünen yerde
-  yeşil ve çiçekli, ileride sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Ekip** istemcisi
-  (`foot-client.tsx`): adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor nokta; bekleyen: sönük nokta),
-  yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
+  Katmanlar bu sırayla boyanır; büyüyen her şey her yengecin ve işaretin altındadır. **Uzak hava** yalnız çizen,
+  hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada tohumlu
+  sayıyla dağılmış küçük çam ve yuvarlak ağaç siluetleri (öbek öbek, aralarında çıplak tepe); renkleri ışık ve gölgedir
+  (yarı saydam ak ve kara), her gökyüzüne oturur. **Koru** (`foot-grove.tsx`) hareketsiz bir istemcidir, iki kez
+  çizilir: orta sıra zeminde biraz yukarıda, küçük ve sessiz yeşilde; yakın sıra yolun arka kenarında, büyük ve tam
+  renkte. Ağaç, çalı ve çam piksel çizimdir (yazı işareti değil), sol üstten ışık alır; bir ağaç orta boy yengeçten
+  uzundur ama mesaj kutusunun üstündeki 53 noktayı geçmez, bu yüzden oturumun yengecinden kısadır. Yengeçlerin ve
+  bayrağın durduğu yerde hiçbir şey büyümez. **Yaşayanlar** yalnız çizen ayrı bir istemcidir (`foot-life.tsx`): ot
+  öbekleri (yengecin bacağından alçak), piksel çiçekler ve taşlar eşit aralıkla değil öbek öbek durur, rüzgârla eğilir;
+  adım işaretlerinin ve yengeçlerin yerinde büyümez; planın ucunda bayrak. Yürünen yerde yeşil ve çiçekli, ileride
+  sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Arazi** kancanın kendi kutularıdır (`land`): yolun
+  çimi (planın yürüdüğü yerde Moss, ileride sönük) ve adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor
+  nokta; bekleyen: sönük nokta). **Ekip** istemcisi (`foot-client.tsx`): yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
   her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
   an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
+  Kart açıldığı ilk çizimde tamdır, adım adım girmez: zamanlayıcıyla üç karede girerken sahibi onu "saniyede 5 kare"
+  açılıyor gördü (2026-12-07); işaretçi aynı yengecin üstünde gezerken hiçbir şey yeniden çizilmez.
   **Tür ve boy** (`species.ts`): her ajan modelinin ailesinin canlısıdır (Fable kıskaçları havada yengeç, Mythos
   sırtı kehribar dikenli, Opus koyu bantlı kuyruklu ıstakoz, Sonnet sarmal kabuklu keşiş, Haiku ak kuyruklu
   karides); kıyafet yine işi söyler ve hepsine uyar, ayırt eden parça arkadadır (`bk`) ve çalışırken sallanır.

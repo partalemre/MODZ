@@ -9,17 +9,22 @@ import type { Sky } from './sun'
 // The air of the backdrop (backdrop-scene.ts): the wash of the hour, stars, the sun or the moon, the weather's veil,
 // clouds and what falls; while the sky is changing, the old air too, on its way out (backdrop-change.ts). The wash's
 // colours come from sky-palette.ts, which the modz panel's village shares; where a scene puts its wash and its light
-// is the scene's own (`Frame`): the sky lays both in its picture, the world in the window's own pixels.
+// is the scene's own (`Frame`): the sky lays its wash in its picture, the world in the window's own pixels; both lay
+// the light in the window's own pixels.
 
 export const HORIZON = 868
-// The sun's and the moon's way: up from the left horizon, highest halfway, down to the right one.
-// It rises and sets on the far ridge (the hills are sheer, so a disc behind them would show through), and stays low
-// enough at noon to be in view in a window twice as wide as it is tall, which crops the top of the drawing.
-const ARC = { side: 120, high: 240, clear: 6 }
+// The sun's and the moon's way, in the window's own px from its top left corner: low on the left, highest halfway,
+// low again on the right. The backdrop lies under the whole window, side list and right panel included, and no
+// drawing can know whether they are open; so the way keeps to the part of the chat every layout shows: a window
+// 1100 pt wide with a 280 pt list and a 490 pt panel still shows 280–610 pt, and the biggest disc (30) stays inside
+// it. Measured from the top, it stays in the upper sky: under the title bar (52) at noon, and at its lowest well over
+// the far hills of a 700 pt window (crest 359 pt down) and the message box and its scene at the foot.
+// Opening or closing a panel moves nothing: the drawing stays the same.
+const WAY = { from: 340, to: 560, high: 100, low: 240 }
 // The sun's place moves in steps this coarse, so the drawing is made again a couple of times an hour, not every few minutes.
 export const ARC_STEPS = 24
 
-/** The far range of the sky backdrop, which the sun rises from and sets behind. */
+/** The far range of the sky backdrop's hills. */
 export const farY = (x: number): number => HORIZON - 58 + 34 * Math.sin(x / 330 + 2.4) + 12 * Math.sin(x / 140 + 0.9)
 
 const STARS = 64
@@ -33,6 +38,19 @@ const stars = (): string =>
 
     return `<rect${beat} x="${(20 + rnd(i, 24) * (W - 40)).toFixed(0)}" y="${(16 + rnd(i, 25) * HORIZON * STAR_REACH).toFixed(0)}" width="${size}" height="${size}" opacity="${(0.45 + rnd(i, 28) * 0.5).toFixed(2)}"/>`
   }).join('')
+
+// Now and then a shooting star crosses the upper left sky, where the chat shows in every layout: once a round, for
+// the round's last second and a half. Placed on its round by the clock like the clouds, so a drawing made again (a
+// turn starting) neither fires it nor holds it back. At rest, and with motion reduced, it is not seen.
+const METEOR = { round: 97, x: 560, y: 110 }
+const meteor = (seconds: number): string =>
+  `<path class="b-meteor" style="animation-delay:-${seconds % METEOR.round}s" d="M${METEOR.x} ${METEOR.y}l46-18"/>`
+export const meteorCss = `.b-meteor{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;opacity:0;animation:b-meteor ${METEOR.round}s linear infinite}
+@keyframes b-meteor{0%,98.4%{opacity:0;transform:none}98.9%{opacity:.7}100%{opacity:0;transform:translate(-170px,66px)}}`
+
+// The light's glow breathes on this beat, placed on it by the clock so a drawing made again does not restart it.
+const GLOW_S = 11
+const glowCss = (seconds: number): string => `.b-glow{animation:b-glow ${GLOW_S}s ease-in-out -${seconds % GLOW_S}s infinite}@keyframes b-glow{50%{opacity:.6}}`
 
 export const SUN = { day: '#F5C542', low: '#F08A4B', moon: '#E8E6DA' }
 // The crescent's reach from its middle, as it is drawn, and how far each light's glow reaches.
@@ -51,21 +69,18 @@ export const lookOf = (sky: Sky): readonly [r: number, color: string] => {
   return sky.phase === 'day' ? [22, SUN.day] : [30, SUN.low]
 }
 
-/** Where the sun (by night the moon) stands in the sky backdrop, its middle in viewBox units. */
+/** Where the sun (by night the moon) stands: its middle in the window's px from the top left corner. */
 export function lightPlace(sky: Sky): { x: number; y: number } {
   const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS
-  const [r] = lookOf(sky)
-  const x = Math.round(ARC.side + at * (W - 2 * ARC.side))
-  const low = farY(x) - r - ARC.clear
 
-  return { x, y: Math.round(low - (low - ARC.high) * Math.sin(Math.PI * at)) }
+  return { x: Math.round(WAY.from + at * (WAY.to - WAY.from)), y: Math.round(WAY.low - (WAY.low - WAY.high) * Math.sin(Math.PI * at)) }
 }
 
-/** The sun or the moon in its glow with its middle at (`x`, `y`); `id` names its glow. */
+/** The sun or the moon in its glow with its middle at (`x`, `y`); `id` names its glow, which breathes slowly. */
 export function lightAt(sky: Sky, id: string, at: { x: number; y: number }): string {
   const [r, color] = lookOf(sky)
   const { x, y } = at
-  const glow = (reach: number): string => `${glowDef(id, color)}<circle cx="${x}" cy="${y}" r="${reach}" fill="url(#${id})"/>`
+  const glow = (reach: number): string => `${glowDef(id, color)}<circle class="b-glow" cx="${x}" cy="${y}" r="${reach}" fill="url(#${id})"/>`
   if (sky.phase === 'night') return `${glow(MOON_GLOW)}<path class="b-sun b-moon" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`
 
   return `${glow(r * SUN_GLOW)}<circle class="b-sun" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`
@@ -94,7 +109,8 @@ export const washStops = (name: string, stops: readonly (readonly [offset: numbe
 // In the sky backdrop the top's colour is gone a third of the way down and the horizon's gathers low over the hills.
 const SKY_STOPS = [[0, '0'], [0.3, '0z'], [0.5, '1z'], [0.7, '1q'], [HORIZON / H, '1']] as const
 
-/** Where a scene lays its wash and its light: the sky backdrop in its picture, the world in the window's pixels. */
+/** Where a scene lays its wash: the sky backdrop in its picture, the world in the window's pixels. Both lay the
+ *  light in the window's pixels (`WINDOW_LIGHT`), drawn in the window's own frame, outside any picture. */
 export type Frame = {
   wash(id: string, name: 'b-s' | 'b-w'): string
   light(sky: Sky, id: string): string
@@ -102,10 +118,18 @@ export type Frame = {
   shift(from: Sky, to: Sky): { x: number; y: number }
 }
 
+export const WINDOW_LIGHT: Pick<Frame, 'light' | 'shift'> = {
+  light: (sky, id) => {
+    const { x, y } = lightPlace(sky)
+
+    return `<svg x="${x}" y="${y}" width="1" height="1" overflow="visible">${lightAt(sky, id, { x: 0, y: 0 })}</svg>`
+  },
+  shift: (from, to) => ({ x: lightPlace(to).x - lightPlace(from).x, y: lightPlace(to).y - lightPlace(from).y }),
+}
+
 export const SKY_FRAME: Frame = {
   wash: (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${washStops(name, SKY_STOPS)}</linearGradient><rect width="${W}" height="${H}" fill="url(#${id})"/><rect class="${name}h" width="${W}" height="${H}"/>`,
-  light: (sky, id) => lightAt(sky, id, lightPlace(sky)),
-  shift: (from, to) => ({ x: lightPlace(to).x - lightPlace(from).x, y: lightPlace(to).y - lightPlace(from).y }),
+  ...WINDOW_LIGHT,
 }
 
 // The air of one sky, piece by piece, in the order drawn; `names` keep an old sky's classes and ids apart from the new.
@@ -123,12 +147,12 @@ function airOf(sky: Sky, timing: { seconds: number; names: Names; frame: Frame }
   const drifts = cloudsOf(sky, timing.seconds, timing.names.cloud)
 
   return {
-    css: drifts.css,
+    css: drifts.css + glowCss(timing.seconds),
     light: `<g${isDull ? ' opacity=".35"' : ''}>${timing.frame.light(sky, timing.names.glow)}</g>`,
     pieces: {
-      stars: sky.phase === 'night' && !isDull ? `<g class="b-star">${starField}</g>` : '',
+      stars: sky.phase === 'night' && !isDull ? `<g class="b-star">${starField}${meteor(timing.seconds)}</g>` : '',
       veil: isDull ? `<rect class="b-veil" width="${W}" height="${H}"/>` : '',
-      deck: deckOf(sky.weather),
+      deck: deckOf(sky.weather, timing.seconds),
       drifts: drifts.svg,
       sheet: sheetLightning(sky.weather, timing.names.flash),
       falls: falling(sky.weather),

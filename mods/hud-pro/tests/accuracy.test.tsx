@@ -67,14 +67,16 @@ const CALM: any = {
   ],
 }
 
-test('desktop: the band defaults to alerts, since the app shows the limits itself; /hud band always brings the line back', async ($, on) => {
+test('desktop: nothing stands above the message box, even after /hud band always (the app frames that place as a panel)', async ($, on) => {
   stubSession(on, CALM)
   await start($, 'desktop')
   expect(await (await $.ui.mount({ ...BAND, surface: 'desktop' })).find({ type: 'Svg' })).toBeUndefined()
 
   expect(await $.command.run({ command: 'hud', args: 'band always' } as any)).toMatchObject({ text: expect.stringContaining('always') })
   expect(store.saved['hud-pro.band']).toBe('always')
-  expect(await (await $.ui.mount({ ...BAND, requestId: 'band-2', surface: 'desktop' })).find({ type: 'Svg' })).toBeDefined()
+  const after = await $.ui.mount({ ...BAND, requestId: 'band-2', surface: 'desktop' })
+  expect(await after.find({ type: 'Svg' })).toBeUndefined()
+  expect(await after.find({ type: 'Text', text: 'theirs' })).toBeDefined()
 })
 
 test('terminal: the band keeps the full line by default', async ($, on) => {

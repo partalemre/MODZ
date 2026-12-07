@@ -7,6 +7,7 @@ import type { ArriveProps } from './foot-arrive'
 import { FOOT_ROWS, crabPlaces } from './foot-client'
 import { land, lifeFacts } from './foot-land'
 import type { FootProps } from './foot-client'
+import type { GroveProps } from './foot-grove'
 import type { LifeProps } from './foot-life'
 import { sceneFacts } from './strip'
 
@@ -69,19 +70,25 @@ export function onFoot(on: On): void {
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols)
     const coming = comers(props, cols, await $.clock.now())
     const life: LifeProps = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) }
+    const groves: GroveProps[] = (['m', 'n'] as const).map(depth => ({ cols, clear: life.clear ?? [], depth }))
 
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
-          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; the marks are the land's, under the crabs, and each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. */}
+          {/* Painted in this order: the far hills (a Client that only draws, still), the trees and bushes behind the path (another, still, once for the middle row and once for the near one), the grass, flowers and flag (another that only draws), the land and the plan's marks on it, the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. All that grows is under every crab and mark. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
           </Box>
-          <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
-            {land(ui, props, cols)}
-          </Box>
+          {groves.map(grove => (
+            <Box key={grove.depth} position="absolute" left={0} bottom={0} width={cols}>
+              <Client key={`savvy-foot-grove-${grove.depth}`} module="./foot-grove.tsx" props={grove} width={cols} />
+            </Box>
+          ))}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
+          </Box>
+          <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
+            {land(ui, props, cols)}
           </Box>
           {[...props.helpers, props.lead].map(crab => (
             <Box key={crab.id} position="absolute" left={0} bottom={0} width={cols}>

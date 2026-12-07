@@ -7,6 +7,7 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Prefs } from '../types'
+import { forgetActive } from './active-cache'
 import { type AppTheme, appPainter } from './app-look'
 import { DEFAULT_PREFS } from './command'
 import { resolveSkin } from './custom'
@@ -34,6 +35,17 @@ async function paint($: EngineInterface, prefs: Prefs, isAsked: boolean): Promis
   } catch (error) {
     $.ui.log(`skins: app colours not set: ${String(error)}`, { to: 'debug' })
   }
+}
+
+/**
+ * What this mod's `state.set` hooks do for a write, done by hand after a press in the Görünüm pane: a write made in
+ * a press reaches none of them (measured on 2.1.335, in the test engine: the cached skin was not forgotten and the
+ * app was not painted, so the window changed only at the next turn's start). Where an engine runs them too, the
+ * same look is set twice, which changes nothing on screen.
+ */
+export async function afterPress($: EngineInterface): Promise<void> {
+  forgetActive($)
+  await paint($, await read($, prefsAtom), true)
 }
 
 /** Puts the look back from the prefs as they stand; register.tsx calls it at each turn's start (one hook an event). */

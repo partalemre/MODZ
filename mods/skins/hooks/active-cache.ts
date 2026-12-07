@@ -20,13 +20,18 @@ export async function cachedActive(load: () => Promise<Active | null>): Promise<
   return active
 }
 
+/** Forgets the active skin and draws every row again: one of its values was written. */
+export function forgetActive($: EngineInterface): void {
+  writes += 1
+  cached = undefined
+  $.ui.invalidate('ui.render')
+}
+
 // A write of what the active skin is made of (prefs-store.ts `activeSkin`). Forgotten only once the write landed:
 // a load that starts after it reads the new value.
 async function forget($: EngineInterface, e: any, next: any): Promise<any> {
   const done = await next(e)
-  writes += 1
-  cached = undefined
-  $.ui.invalidate('ui.render')
+  forgetActive($)
   return done
 }
 

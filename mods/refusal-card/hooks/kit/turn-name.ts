@@ -88,8 +88,15 @@ function summaryName(summary: string, lang: Lang): string | null {
 // points page, seen 2026-12-08): the request is the name.
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/
 
+// The app's own notes to Claude, wrapped around a prompt: never the person's words.
+const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/
+
 /** The plain name of a turn: "Helper finished: …", "/skin command", "Automatic turn", or the person's own text. */
 export function turnName(text: string, lang: Lang): string {
+  // A note the app puts before the person's words (the list of linked chats, in a chat started from another) is not
+  // the turn: with it in front the first turn of such a chat was named "Automatic turn" (seen 2026-12-08).
+  const own = text.replace(REMINDER, '')
+  if (own.trim() !== '' && !isMachineText(own)) return own.replace(HANDED, '')
   if (!isMachineText(text)) return text.replace(HANDED, '')
   const head = text.slice(0, SCAN_CHARS)
   const command = head.match(COMMAND)

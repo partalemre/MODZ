@@ -194,17 +194,17 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
 function villageRow(ui: Ui, row: VillageRow, i: number) {
   const { Box, Text } = ui
   const words = hubWords().village
-  const more = row.more > 0 ? [<Text key="more" dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
+  const more = row.more > 0 ? [<Text key={`village-more-${i}`} dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
 
   return (
     <Box key={`village-row-${i}`} flexDirection="column">
-      <Text key="name" maxLines={2}>
+      <Text key={`village-name-${i}`} maxLines={2}>
         {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag} `}</Text> : ''}
         <Text bold>{row.title}</Text>
         {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
       </Text>
-      <Text key="said" maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
-      {row.helpers.map((line, k) => <Text key={`helper-${k}`} maxLines={1} dimColor>{`  ${line}`}</Text>)}
+      <Text key={`village-said-${i}`} maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
+      {row.helpers.map((line, k) => <Text key={`village-helper-${i}-${k}`} maxLines={1} dimColor>{`  ${line}`}</Text>)}
       {more}
     </Box>
   )

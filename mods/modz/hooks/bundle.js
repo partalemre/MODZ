@@ -2253,14 +2253,14 @@ function villageRow(ui, row, i) {
   const { Box, Text } = ui;
   const words = hubWords().village;
   const more = row.more > 0 ? [h(Text, {
-    key: "more",
+    key: `village-more-${i}`,
     dimColor: true
   }, `  ${words.moreHelpers(row.more)}`)] : [];
   return h(Box, {
     key: `village-row-${i}`,
     flexDirection: "column"
   }, h(Text, {
-    key: "name",
+    key: `village-name-${i}`,
     maxLines: 2
   }, row.tag > 0 ? h(Text, {
     bold: true,
@@ -2270,12 +2270,12 @@ function villageRow(ui, row, i) {
   }, row.title), row.isMain ? h(Text, {
     dimColor: true
   }, ` · ${words.thisChatTag}`) : ""), h(Text, {
-    key: "said",
+    key: `village-said-${i}`,
     maxLines: 2,
     dimColor: !row.isWaiting,
     color: row.isWaiting ? "warning" : undefined
   }, row.said), row.helpers.map((line, k) => h(Text, {
-    key: `helper-${k}`,
+    key: `village-helper-${i}-${k}`,
     maxLines: 1,
     dimColor: true
   }, `  ${line}`)), more);
@@ -15558,8 +15558,9 @@ function rowOf(chat, tag) {
   const words = hubWords().village;
   const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)];
   const helpers = chat.helpers.slice(0, ROW_HELPERS_MAX).map((helper) => words.helperLine(helper.name, helper.title));
-  const title = chat.isMain && chat.title === "" ? words.thisChat : chat.title;
-  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? "" : "", title, isMain: chat.isMain, said: [stateLine(chat), ...step].join(" · "), isWaiting: chat.state === "waiting", helpers, more: chat.helpers.length - helpers.length };
+  const isUnnamed = chat.isMain && chat.title === "";
+  const title = isUnnamed ? words.thisChat : chat.title;
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? "" : "", title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(" · "), isWaiting: chat.state === "waiting", helpers, more: chat.helpers.length - helpers.length };
 }
 function rowsOf(shown) {
   const isCrowd = shown.length > 1;

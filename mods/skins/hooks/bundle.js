@@ -1,6 +1,26 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
 import { atom, update, memberOf, read as read$1 } from 'claude-code';
 
+let cached;
+function cachedActive(load) {
+  cached ??= load().catch((cause) => {
+    cached = undefined;
+    throw cause;
+  });
+  return cached;
+}
+async function forget($, e, next) {
+  const done = await next(e);
+  cached = undefined;
+  $.ui.invalidate("ui.render");
+  return done;
+}
+function onActiveCache(on) {
+  on("state.set", { plugin: "skins", key: "prefs" }, forget);
+  on("state.set", { plugin: "skins", key: "custom" }, forget);
+  on("state.set", { plugin: "skins", key: "isLight" }, forget);
+}
+
 const channels = (hex) => [
   parseInt(hex.slice(1, 3), 16),
   parseInt(hex.slice(3, 5), 16),
@@ -1946,6 +1966,21 @@ function runDesign(raw, state) {
       return fail(state, "action must be show, save, apply, delete or settings");
   }
 }
+
+function guarded(signal, draw, cut) {
+  if (signal.aborted)
+    return Promise.resolve(cut());
+  return new Promise((resolve, reject) => {
+    const stop = () => resolve(cut());
+    signal.addEventListener("abort", stop, { once: true });
+    Promise.resolve().then(draw).then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+function emptyOf($, e) {
+  const { Box } = $.ui.resolve(e);
+  return h(Box, null);
+}
+const passOn = ($, e, next) => next(e);
 
 const HUB_PANE = "skins";
 const DETAIL_MAX$1 = 40;
@@ -5953,7 +5988,7 @@ function compact($) {
 function viewOf($, e, live) {
   const copy = (text) => void $.ui.copy({ text, surface: e.surface }).then((result) => $.ui.toast(result.isCopied ? say$1().copied : say$1().notCopied));
   return {
-    active: () => activeSkin(storeOf($)),
+    active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf$1({ ui: $.ui.resolve(e), active, surface: e.surface, ...isCopying ? { copy } : {} }),
     cwd: () => $.session.cwd(),
@@ -6074,17 +6109,17 @@ function onCommands(on, live) {
   on("command.run", { command: "skin" }, ($, e) => runSkin({ ...storeOf($), openSettings: () => openSettings($), openGallery: () => openGallery($), toast: (text) => $.ui.toast(text), columns: () => live.lastColumns }, e.args));
 }
 function onRenders(on, live) {
-  on("ui.render", { component: "Pane", requestId: SETTINGS }, ($, e) => settingsView(paneOf($, e), e));
-  on("ui.render", { component: "Pane", requestId: GALLERY }, ($, e) => galleryView({ view: viewOf($, e, live), e, back: () => void openSettings($) }));
-  on("ui.render", { component: "ToolUse" }, ($, e, next) => toolUseView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "ToolGroup" }, ($, e, next) => toolGroupView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "ToolResult" }, ($, e, next) => toolResultView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "UserMessage" }, ($, e, next) => userMessageView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "AssistantMessage" }, ($, e, next) => replyView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "Spinner" }, ($, e, next) => spinnerView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "TurnDuration" }, ($, e, next) => turnDurationView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "AbovePrompt" }, ($, e, next) => abovePromptView({ view: viewOf($, e, live), e, pass: next }));
-  on("ui.render", { component: "AskUserQuestion" }, ($, e, next) => askView({ view: viewOf($, e, live), e, pass: next }));
+  on("ui.render", { component: "Pane", requestId: SETTINGS }, ($, e, next) => guarded(next.signal, () => settingsView(paneOf($, e), e), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "Pane", requestId: GALLERY }, ($, e, next) => guarded(next.signal, () => galleryView({ view: viewOf($, e, live), e, back: () => void openSettings($) }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "ToolUse" }, ($, e, next) => guarded(next.signal, () => toolUseView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "ToolGroup" }, ($, e, next) => guarded(next.signal, () => toolGroupView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "ToolResult" }, ($, e, next) => guarded(next.signal, () => toolResultView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "UserMessage" }, ($, e, next) => guarded(next.signal, () => userMessageView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "AssistantMessage" }, ($, e, next) => guarded(next.signal, () => replyView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "Spinner" }, ($, e, next) => guarded(next.signal, () => spinnerView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "TurnDuration" }, ($, e, next) => guarded(next.signal, () => turnDurationView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "AbovePrompt" }, ($, e, next) => guarded(next.signal, () => abovePromptView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
+  on("ui.render", { component: "AskUserQuestion" }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
 }
 function onAppLook(on) {
   const painter = appPainter();
@@ -6114,6 +6149,7 @@ const register = (on) => {
   onCommands(on, live);
   onRenders(on, live);
   onAppLook(on);
+  onActiveCache(on);
 };
 
 export { register };

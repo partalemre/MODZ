@@ -1109,14 +1109,15 @@ function glassFor(side, ink, base) {
     glass += GLASS_STEP;
   return Math.round(glass * 100) / 100;
 }
-const sideOf = (anchors, scheme) => ({
-  page: anchors["surface-1"] ?? anchors["surface-0"] ?? FALLBACK[scheme].page,
+const sideOf = (anchors, scheme, page) => ({
+  page: page ?? anchors["surface-1"] ?? anchors["surface-0"] ?? FALLBACK[scheme].page,
   text: anchors["text-primary"] ?? FALLBACK[scheme].text,
   dim: anchors["text-muted"] ?? FALLBACK[scheme].dim
 });
-function skyGroundOf(anchors, muted, base) {
-  const dark = sideOf(anchors.dark, "dark");
-  const light = sideOf(anchors.light, "light");
+function skyGroundOf(anchors, look, base) {
+  const { muted, pages } = look;
+  const dark = sideOf(anchors.dark, "dark", pages.dark);
+  const light = sideOf(anchors.light, "light", pages.light);
   return { dark, light, muted, glass: Math.max(glassFor(dark, "#ffffff", base), glassFor(light, "#000000", base)) };
 }
 
@@ -1155,7 +1156,16 @@ const SKY_SCENE = "modz-sky";
 const SKY_GLASS = { blur: 0, opacity: 0.78 };
 const WORLD_SCENE = "modz-world";
 const WORLD_GLASS = { blur: 0, opacity: 0.66 };
-const groundOfSkin = (skin) => skyGroundOf(anchorsOf(skin), skin.palette.muted, WORLD_GLASS.opacity);
+const SURFACE_1 = { dark: "gray-850", light: "gray-10" };
+const pagesOf = (colors) => {
+  const inputs = colors?.inputs;
+  const page = (scheme) => {
+    const value = inputs?.[scheme]?.[SURFACE_1[scheme]];
+    return typeof value === "string" ? value : undefined;
+  };
+  return { dark: page("dark"), light: page("light") };
+};
+const groundOfSkin = (skin, colors = appColors(skin)) => skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity);
 function backdropOf({ isSky, isWorld, ground }) {
   const thick = (glass) => ({ ...glass, opacity: Math.max(glass.opacity, ground?.glass ?? 0) });
   if (isWorld)
@@ -1890,7 +1900,8 @@ async function paint($, prefs, isAsked) {
     clear: () => $.theme.clear()
   };
   const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom$1)) : undefined;
-  const ground = skin !== undefined && appColors(skin) !== undefined ? groundOfSkin(skin) : null;
+  const colors = skin === undefined ? undefined : appColors(skin);
+  const ground = skin !== undefined && colors !== undefined ? groundOfSkin(skin, colors) : null;
   try {
     if (JSON.stringify(await read$1($, groundAtom)) !== JSON.stringify(ground))
       await update($, groundAtom, () => ground);

@@ -7,8 +7,9 @@ import type { Sky } from './sun'
 // as drawn for Tidemark, whose page has a breath of plum; a look moves it by colour math, never by a table of its
 // own, so a look the person makes gets a fitting sky too. In OKLCH: each ink keeps its lightness, so every hour keeps
 // its steps; the cool inks (the blues and violets of night and the high sky) turn to the look's own hue; and every
-// ink keeps as much colour as the look has, so noir and mono go grey while the warm glow of dawn and dusk keeps a
-// little, enough to tell the hour. All of it is laid over the look's page under its glass.
+// cool ink keeps as much colour as the look has, so noir's and mono's skies go grey; the warm glow of dawn and dusk is
+// the sun's, not the look's, and keeps its colour, so the hour reads in every look. All of it is laid over the look's
+// page under its glass.
 
 const DEGREES = 180 / Math.PI
 const TURN = 360
@@ -48,8 +49,8 @@ const character = (page: string, muted: string): { c: number; h: number } => {
 const HOME = lchOf(PAGE.dark)
 // A look may be a little more colourful than Tidemark, not much: the sky must stay a backdrop.
 const MOST = 1.2
-// The warm inks keep at least this much of their colour, so a grey look's dusk still glows faintly.
-const WARM_KEEP = 0.35
+// The warm inks keep at least all their colour: dawn's and dusk's glow tells the hour in a grey look too.
+const WARM_KEEP = 1
 
 /** How a look moves the inks: the cool inks turn `turn` degrees, the inks keep `keep` of their colour. */
 export type Shift = { turn: number; keep: number }

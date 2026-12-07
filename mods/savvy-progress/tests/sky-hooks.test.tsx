@@ -16,7 +16,7 @@ const SKINS = {
       register(on: any) {
         on('command.run', { command: 'world' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'prefs' }, { world: true }); return {} })
         // Nord's ground (tests/sky-grounds.ts), written out: a plugin here runs on its own, without this file's imports.
-        on('command.run', { command: 'nord' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'ground' }, {"dark":{"page":"#1e2129","text":"#e5e9f0","dim":"#a0a3a8"},"light":{"page":"#f0f0f0","text":"#1f1f1f","dim":"#565656"},"muted":"#7b88a1","glass":0.68}); return {} })
+        on('command.run', { command: 'nord' }, async ($: any) => { await $.state.set({ plugin: 'skins', key: 'ground' }, {"dark":{"page":"#1f222b","text":"#e5e9f0","dim":"#a0a3a8"},"light":{"page":"#f4f4f4","text":"#1f1f1f","dim":"#565656"},"muted":"#7b88a1","glass":0.68}); return {} })
       },
     },
     {

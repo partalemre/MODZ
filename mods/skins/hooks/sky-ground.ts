@@ -45,16 +45,21 @@ export function glassFor(side: GroundSide, ink: string, base: number): number {
   return Math.round(glass * 100) / 100
 }
 
-const sideOf = (anchors: AppGround, scheme: keyof typeof FALLBACK): GroundSide => ({
-  page: anchors['surface-1'] ?? anchors['surface-0'] ?? FALLBACK[scheme].page,
+type Scheme = keyof typeof FALLBACK
+/** The pages the design system resolved for the chat (`surface-1`), where known: a look names only its `surface-0`. */
+export type Pages = Partial<Record<Scheme, string>>
+
+const sideOf = (anchors: AppGround, scheme: Scheme, page: string | undefined): GroundSide => ({
+  page: page ?? anchors['surface-1'] ?? anchors['surface-0'] ?? FALLBACK[scheme].page,
   text: anchors['text-primary'] ?? FALLBACK[scheme].text,
   dim: anchors['text-muted'] ?? FALLBACK[scheme].dim,
 })
 
-/** The ground of a look painted with `anchors`, its band's `muted` ink, and the glass at least `base`. */
-export function skyGroundOf(anchors: { dark: AppGround; light: AppGround }, muted: string, base: number): SkyGround {
-  const dark = sideOf(anchors.dark, 'dark')
-  const light = sideOf(anchors.light, 'light')
+/** The ground of a look painted with `anchors` on `pages`, its band's `muted` ink, and the glass at least `base`. */
+export function skyGroundOf(anchors: { dark: AppGround; light: AppGround }, look: { muted: string; pages: Pages }, base: number): SkyGround {
+  const { muted, pages } = look
+  const dark = sideOf(anchors.dark, 'dark', pages.dark)
+  const light = sideOf(anchors.light, 'light', pages.light)
 
   return { dark, light, muted, glass: Math.max(glassFor(dark, '#ffffff', base), glassFor(light, '#000000', base)) }
 }

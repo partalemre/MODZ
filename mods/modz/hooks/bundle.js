@@ -17383,7 +17383,7 @@ const character = (page, muted) => {
 };
 const HOME = lchOf(PAGE.dark);
 const MOST = 1.2;
-const WARM_KEEP = 0.35;
+const WARM_KEEP = 1;
 function shiftOf(ground) {
   const own = character(ground.dark.page, ground.muted);
   const turn = (own.h - HOME.h + TURN * 1.5) % TURN - TURN / 2;

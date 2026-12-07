@@ -4,7 +4,7 @@ import { expect } from 'claude-code/testing'
 
 import { backdropKey, backdropSvg, worldSvg } from '../hooks/backdrop-scene'
 import { groundIn, lchOf, skyLookOf } from '../hooks/sky-look'
-import { contrast, gapOf, seenOf } from '../hooks/sky-palette'
+import { contrast, gapOf, seenOf, washOf } from '../hooks/sky-palette'
 import type { Phase } from '../hooks/sun'
 import type { Weather } from '../hooks/weather'
 import { test } from './fixtures'
@@ -46,11 +46,11 @@ test('in every look a clear sky tells its hours apart in the dark and stands off
   for (const [name, ground] of Object.entries(GROUNDS)) {
     const look = skyLookOf(ground)
     const seen = (phase: Phase, part: 'top' | 'horizon') => seenOf([look.wash({ phase, at: 0.5 }, 'dark').haze, look.wash({ phase, at: 0.5 }, 'dark')[part]], 'dark', look)
-    const skies = PHASES.map(phase => `${seen(phase, 'top')}${seen(phase, 'horizon')}`)
+    const horizons = PHASES.map(phase => seen(phase, 'horizon'))
     PHASES.forEach((phase, i) => {
       const away = Math.max(gapOf(seen(phase, 'top'), ground.dark.page), gapOf(seen(phase, 'horizon'), ground.dark.page))
       expect(away, `${name} ${phase} off the page`).toBeGreaterThanOrEqual(SEEN_GAP)
-      skies.slice(i + 1).forEach((other, j) => expect(other, `${name} ${phase} vs ${PHASES[i + 1 + j]}`).not.toBe(skies[i]))
+      horizons.slice(i + 1).forEach((other, j) => expect(gapOf(other, horizons[i] ?? ''), `${name} ${phase} vs ${PHASES[i + 1 + j]}`).toBeGreaterThanOrEqual(SEEN_GAP))
     })
     const tops = PHASES.map(phase => lchOf(seen(phase, 'top')).l)
     expect(Math.max(...tops), `${name}: day is the lightest`).toBe(tops[PHASES.indexOf('day')])
@@ -90,4 +90,22 @@ test('a ground read from another mod is used only when it is whole', () => {
   expect(groundIn(null)).toBeUndefined()
   expect(groundIn({ ...GROUNDS.nord, glass: 2 })).toBeUndefined()
   expect(groundIn({ ...GROUNDS.nord, dark: { page: 'red', text: '#ffffff', dim: '#888888' } })).toBeUndefined()
+})
+
+test('a look the person makes with a light page and dim words gets a thinner sky, never words that do not read', () => {
+  const made = { dark: { page: '#3a3f4a', text: '#e8e8e8', dim: '#a8a8a8' }, light: { page: '#d8d8d0', text: '#202020', dim: '#4a4a4a' }, muted: '#9a8f7a', glass: 0.7 }
+  const look = skyLookOf(made)
+  let isThinned = false
+  for (const scheme of SCHEMES) {
+    for (const phase of PHASES) {
+      const wash = look.wash({ phase, at: 0.5 }, scheme)
+      isThinned ||= wash.top[1] < washOf({ phase, at: 0.5 }, scheme).top[1]
+      for (const tints of [[wash.haze, wash.top], [wash.haze, wash.horizon], [wash.haze]]) {
+        const seen = seenOf(tints, scheme, look)
+        expect(contrast(seen, made[scheme].text), `${scheme} ${phase}`).toBeGreaterThanOrEqual(AA)
+        expect(contrast(seen, made[scheme].dim), `dim ${scheme} ${phase}`).toBeGreaterThanOrEqual(DIM_MIN)
+      }
+    }
+  }
+  expect(isThinned).toBe(true)
 })

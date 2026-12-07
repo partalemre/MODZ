@@ -2,7 +2,7 @@ import { deepen, toLight } from './light'
 import { makeColors } from './make-colors.js'
 import type { Palette, Skin } from './skin'
 import { skyGroundOf } from './sky-ground'
-import type { SkyGround } from './sky-ground'
+import type { Pages, SkyGround } from './sky-ground'
 
 // The app's own colours, made from a skin: with `app` on, the desktop and mobile apps paint their page, cards and
 // words to match the transcript (`$.theme.set`). A skin names a band, not a page, so the page is the band deepened.
@@ -60,8 +60,24 @@ export const WORLD_SCENE = 'modz-world'
 // savvy-progress' sky-palette.ts (GLASS) picks the sky's colours for what shows through this: change both together.
 export const WORLD_GLASS = { blur: 0, opacity: 0.66 }
 
-/** What the sky behind the chat is mixed over in this skin's look (sky-ground.ts), told to savvy-progress. */
-export const groundOfSkin = (skin: Skin): SkyGround => skyGroundOf(anchorsOf(skin), skin.palette.muted, WORLD_GLASS.opacity)
+// The chat sits on `surface-1`, which the design system resolves from its grey scale (make-colors.js: gray-850 in
+// the dark, gray-10 in the light), a hair off the `surface-0` a look names.
+const SURFACE_1 = { dark: 'gray-850', light: 'gray-10' } as const
+const pagesOf = (colors: unknown): Pages => {
+  const inputs = (colors as { inputs?: Record<string, Record<string, unknown> | undefined> } | undefined)?.inputs
+  const page = (scheme: keyof typeof SURFACE_1): string | undefined => {
+    const value = inputs?.[scheme]?.[SURFACE_1[scheme]]
+
+    return typeof value === 'string' ? value : undefined
+  }
+
+  return { dark: page('dark'), light: page('light') }
+}
+
+/** What the sky behind the chat is mixed over in this skin's look (sky-ground.ts), told to savvy-progress; `colors`
+ *  are the app colours made for it (`appColors`), whose pages it takes. */
+export const groundOfSkin = (skin: Skin, colors: unknown = appColors(skin)): SkyGround =>
+  skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity)
 
 type Backdrop = { scene: string; glass: typeof SKY_GLASS }
 type Look = { colors?: unknown; backdrop?: Backdrop }

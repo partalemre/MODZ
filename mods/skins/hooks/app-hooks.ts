@@ -31,7 +31,8 @@ async function paint($: EngineInterface, prefs: Prefs, isAsked: boolean): Promis
     clear: () => $.theme.clear(),
   }
   const skin = prefs.app ? resolveSkin(prefs.skin, await read($, customAtom)) : undefined
-  const ground = skin !== undefined && appColors(skin) !== undefined ? groundOfSkin(skin) : null
+  const colors = skin === undefined ? undefined : appColors(skin)
+  const ground = skin !== undefined && colors !== undefined ? groundOfSkin(skin, colors) : null
 
   try {
     // Told before the look is set, so the sky is drawn anew in the look's colours in the same act; written only when

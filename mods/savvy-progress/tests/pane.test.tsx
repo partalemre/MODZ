@@ -207,5 +207,7 @@ test('the costume says the job a helper was started for; its tier is only the ac
   for (const gone of ['light', 'medium']) expect(source).not.toContain(`class="c-${gone}`)
   // The careful tier's amber is on the judge's gavel, and the job is said in words beside each name.
   expect(source).toContain(TIER_COLOR.careful)
-  for (const job of ['arama', 'tasarım', 'kod yazımı', 'inceleme']) expect(await ui.find({ type: 'Text', text: `· ${job} ·` })).toBeDefined()
+  for (const job of ['arama', 'tasarım', 'kod yazımı', 'inceleme']) expect(await ui.find({ type: 'Text', text: `· ${job}` })).toBeDefined()
+  // The job word carries no "·" after it: a narrow row wraps the state under it, never leaving a "·" hanging.
+  expect(await ui.find({ type: 'Text', text: '· inceleme ·' })).toBeUndefined()
 })

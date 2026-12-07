@@ -8091,7 +8091,7 @@ function outsideTree(ui, a, key, isStateSaid = false) {
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GLYPH = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const GLYPH$1 = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
 const statusWord = (a, stuck) => {
   const s = t();
   if (stuck)
@@ -8165,7 +8165,7 @@ function markOf(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
   const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -9218,6 +9218,7 @@ const CRAB_PT = GRID.w * DOT;
 const GAP = 1.1;
 const CARD_OVER = 6;
 const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
+const STEP_SPOT = { down: 6, tall: 12, half: 12 };
 const crabsOf = (props) => [props.lead, ...props.helpers];
 const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
 const pathAt = (props, x) => LIFT.path + riseAt(props, x);
@@ -9243,7 +9244,7 @@ function spots(props, cols) {
     }),
     steps: props.steps.map((step, i) => {
       const x = lay.steps[i] ?? 0;
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, half: 12, over: groundAt(props, x) + over };
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over };
     })
   };
 }
@@ -9259,48 +9260,6 @@ function ink(ui, rows, box) {
     height: cells(box.h / FOOT_CELL.h),
     backgroundColor: box.c
   });
-}
-const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
-function runsOf(props, span, fine) {
-  const runs = [];
-  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
-    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
-    const last = runs.at(-1);
-    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
-      last.w += FOOT_SAMPLE;
-    else
-      runs.push({ x, w: FOOT_SAMPLE, ...next });
-  }
-  return runs;
-}
-const GLOW = {
-  walked: { lip: 1.3, c: "111,197,147", top: 0.42, deep: 6, steps: 3 },
-  ahead: { lip: 0.8, c: "120,150,135", top: 0.14, deep: 2.5, steps: 1 }
-};
-const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 };
-function lit(ui, rows, run, key) {
-  const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-  const row = glow.deep / glow.steps;
-  return Array.from({ length: glow.steps }, (_, k) => {
-    const lift = run.lift - (k + 1) * row;
-    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })];
-  });
-}
-function land(ui, props, cols) {
-  const rows = FOOT_ROWS.rest;
-  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
-  return [
-    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
-    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
-    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
-      const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` });
-    })
-  ];
-}
-function lifeFacts(props, cols) {
-  const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
 }
 function crabPlaces(props, cols) {
   const middle = cols * FOOT_CELL.w / 2;
@@ -9399,6 +9358,84 @@ function footOf(spec, cols) {
 }
 
 const ARRIVE_MS = 2600;
+
+const GLYPH = {
+  disc: { ch: "⬤", cx: 8.75, cy: 7 },
+  tick: { ch: "✓", cx: 4.75, cy: 8.5 },
+  dot: { ch: "●", cx: 4.5, cy: 8.5 }
+};
+function glyph(ui, rows, at) {
+  const { Box, Text } = ui;
+  const { ch, cx, cy } = GLYPH[at.of];
+  return h(Box, {
+    key: at.key,
+    position: "absolute",
+    left: cells((at.x - cx) / FOOT_CELL.w),
+    top: cells(rows - (at.lift - cy) / FOOT_CELL.h - 1),
+    width: 2,
+    height: 1
+  }, h(Text, {
+    color: at.c
+  }, ch));
+}
+const MARKS_FULL_MAX = 12;
+const MARK_UP = 2;
+function marks(ui, props, room) {
+  const lay = layout(props, room.cols);
+  const isPlain = props.steps.length > MARKS_FULL_MAX;
+  return props.steps.flatMap((step, i) => {
+    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) + MARK_UP };
+    const set = (part, of, c) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c });
+    if (step.state === "now")
+      return [set("", "dot", INK.run)];
+    if (step.state === "next")
+      return [set("", "dot", "inactive")];
+    return isPlain ? [set("", "dot", INK.ok)] : [set("", "disc", INK.okDeep), set("t", "tick", INK.ok)];
+  });
+}
+const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
+function runsOf(props, span, fine) {
+  const runs = [];
+  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
+    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
+    const last = runs.at(-1);
+    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
+      last.w += FOOT_SAMPLE;
+    else
+      runs.push({ x, w: FOOT_SAMPLE, ...next });
+  }
+  return runs;
+}
+const GLOW = {
+  walked: { lip: 1.3, c: "111,197,147", top: 0.42, deep: 6, steps: 3 },
+  ahead: { lip: 0.8, c: "120,150,135", top: 0.14, deep: 2.5, steps: 1 }
+};
+const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 };
+function lit(ui, rows, run, key) {
+  const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
+  const row = glow.deep / glow.steps;
+  return Array.from({ length: glow.steps }, (_, k) => {
+    const lift = run.lift - (k + 1) * row;
+    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })];
+  });
+}
+function land(ui, props, cols) {
+  const rows = FOOT_ROWS.rest;
+  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
+  return [
+    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
+    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
+    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
+      const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` });
+    }),
+    ...marks(ui, props, { cols, rows })
+  ];
+}
+function lifeFacts(props, cols) {
+  const lay = layout(props, cols);
+  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+}
 
 const BOX = { max: 122, margin: 8, right: 1.3 };
 const COLS_MIN = 30;

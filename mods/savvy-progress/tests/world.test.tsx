@@ -9,7 +9,8 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces, land } from '../hooks/foot-client'
+import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
+import { land } from '../hooks/foot-land'
 import { seated } from './foot-seat'
 import { sceneOf } from '../hooks/foot-hook'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
@@ -280,10 +281,12 @@ test('client: the fullest scene, every helper standing and a card open, stays we
 
   expect(drawn).toContain('"key":"card"')
   expect(drawn.length).toBeLessThan(TREE_MAX / 2)
-  // The land is not the module's to draw; each step's mark is, so the pointer there is the module's to hear.
+  // The land and the marks on it are not the module's to draw (they lie under the crabs); an unseen pad over each
+  // mark is, so the pointer there is the module's to hear.
   expect(drawn).not.toContain('"key":"p0"')
-  expect(drawn).toContain('"key":"m0"')
-  expect(drawn).toContain('"key":"m23"')
+  expect(drawn).not.toContain('"key":"m0"')
+  expect(drawn).toContain('"key":"hit-s0"')
+  expect(drawn).toContain('"key":"hit-s23"')
   expect(drawn).not.toContain('"key":"helper-with-a-long-id-8-0"')
   // The session crab's instance draws the card of whichever crab the pointer is on; a helper's draws its crab alone.
   for (const helper of foot.helpers) {
@@ -295,7 +298,7 @@ test('client: the fullest scene, every helper standing and a card open, stays we
     expect(own).not.toContain('"key":"hit-')
     expect(own).toContain(`"key":"${helper.id}-0"`)
     expect(own).not.toContain('"key":"lead-0"')
-    expect(own).not.toContain('"key":"m0"')
+    expect(own).not.toContain('"key":"hit-s0"')
     expect(own.length).toBeLessThan(TREE_MAX / 3)
   }
 })
@@ -365,7 +368,7 @@ test('client: a helper stands smaller than the session crab, by its model and ef
   expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 
-test('the land is the ground filled to its top, turf where the plan has walked and the path along it; no mark, well under a tree`s size', () => {
+test('the land is the ground filled to its top, turf where the plan has walked and the path along it and the plan`s marks on it, under the crabs; well under a tree`s size', () => {
   const ui = { Box: 'Box', Text: 'Text' } as never
   const walked = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
   const fresh = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 0), helpers: [] }), 122), 122))
@@ -373,7 +376,8 @@ test('the land is the ground filled to its top, turf where the plan has walked a
   expect(walked.length).toBeLessThan(TREE_MAX)
   expect(walked).toContain('"q0"')
   expect(walked).toContain('"p0"')
-  expect(walked).not.toContain('"m0"')
+  expect(walked).toContain('"m0"')
+  expect(walked).toContain('"m23"')
   // Turf grows only where the plan has walked: all along a plan done, nowhere past the start of one just begun.
   expect((walked.match(/"t\d+-0"/g) ?? []).length).toBeGreaterThan(20)
   expect((fresh.match(/"t\d+-0"/g) ?? []).length).toBeLessThan(12)

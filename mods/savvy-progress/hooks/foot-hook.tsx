@@ -4,7 +4,8 @@ import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
-import { FOOT_ROWS, crabPlaces, land, lifeFacts } from './foot-client'
+import { FOOT_ROWS, crabPlaces } from './foot-client'
+import { land, lifeFacts } from './foot-land'
 import type { FootProps } from './foot-client'
 import type { LifeProps } from './foot-life'
 import { sceneFacts } from './strip'
@@ -72,7 +73,7 @@ export function onFoot(on: On): void {
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
-          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone draws the plan's marks, hears the pointer over every crab and draws the one card, and each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. */}
+          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; the marks are the land's, under the crabs, and each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
           </Box>

@@ -9,6 +9,7 @@ import { footOf } from '../hooks/foot'
 import { FOOT_CELL, FOOT_ROWS, crabPlaces, nearest } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
 import { sceneOf } from '../hooks/foot-hook'
+import { land } from '../hooks/foot-land'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
 import { test, SECOND } from './fixtures'
@@ -154,4 +155,26 @@ test('a card reads as a hierarchy: the name bold, its model quiet after it, the 
   setLang('tr')
   const gone = footOf(scene({ helpers: [{ run: run({ id: 'h1', status: 'done', endedAt: NOW }), motion: 'leave' }] }), COLS)
   expect(gone.helpers[0]?.lines.find(line => line.label === 'Şu an')).toEqual({ label: 'Şu an', text: 'işini bitirdi, ayrılıyor' })
+})
+
+test('the marks lie under the crabs: the land draws them, the session crab`s instance only an unseen pad over each', () => {
+  const foot = footOf(scene(), COLS)
+  const drawn = crew(foot).lead.draw()
+  expect(drawn).not.toContain('"key":"m0"')
+  expect(drawn).toContain('"key":"hit-s0"')
+  expect(JSON.stringify(land({ Box: 'Box', Text: 'Text' } as never, foot, COLS))).toContain('"key":"m0"')
+})
+
+test('a card whose crab leaves while the pointer rests shuts at once, and the region drops back to the crabs` rows', () => {
+  const foot = footOf(scene(), COLS)
+  const { lead } = crew(foot)
+  lead.draw()
+  lead.point(onCrab(foot, 1, FOOT_ROWS.rest))
+  expect(JSON.parse(lead.draw()).props.height).toBe(FOOT_ROWS.tall)
+  const gone = sceneOf({ ...foot, helpers: foot.helpers.slice(1) }, foot.lead.id)
+  lead.draw(gone)
+  lead.tick()
+  const after = lead.draw(gone)
+  expect(after).not.toContain('"key":"card"')
+  expect(JSON.parse(after).props.height).toBe(FOOT_ROWS.rest)
 })

@@ -12,6 +12,7 @@ import { sceneOf } from '../hooks/foot-hook'
 import { land, lifeFacts } from '../hooks/foot-land'
 import { lookAt } from '../hooks/looks'
 import Far from '../hooks/foot-far'
+import Grove from '../hooks/foot-grove'
 import Life from '../hooks/foot-life'
 import type { LifeProps } from '../hooks/foot-life'
 import type { SceneSpec } from '../hooks/strip-scene'
@@ -51,7 +52,9 @@ function layers(helpers: number, opts: { isNight: boolean; hover?: string }) {
   })
   const ground = { type: 'Box', props: { width: COLS, height: FOOT_ROWS.rest, children: land(UI, foot, COLS) } }
 
-  return [Far({ cols: COLS } as never, still() as never), ground, Life(life as never, still() as never), ...crabs].map(tree => JSON.parse(JSON.stringify(tree)))
+  const groves = (['m', 'n'] as const).map(depth => Grove({ cols: COLS, clear: life.clear ?? [], depth } as never, still() as never))
+
+  return [Far({ cols: COLS } as never, still() as never), ...groves, Life(life as never, still() as never), ground, ...crabs].map(tree => JSON.parse(JSON.stringify(tree)))
 }
 
 test('preview: the scene with none to five helpers, by day and night, and with a card open', () => {

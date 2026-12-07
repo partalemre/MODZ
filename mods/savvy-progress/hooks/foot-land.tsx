@@ -4,7 +4,7 @@
 // them; the session crab's Client draws an unseen pad over each, so the pointer on a mark still opens its card.
 import { FOOT_ROWS } from './foot-client'
 import { FOOT_CELL, INK, cells, half, ink } from './foot-ink'
-import { FOOT_SAMPLE, layout, pathAt } from './foot-lay'
+import { FOOT_SAMPLE, layout, pathAt, spots } from './foot-lay'
 import type { FootProps } from './foot-client'
 
 type Ui = Record<string, any>
@@ -90,11 +90,20 @@ export function land(ui: Ui, props: FootProps, cols: number) {
   ]
 }
 
-/** What the life on the ground is laid out by (foot-life.tsx): how far the plan has walked, where the flag stands
- *  and where the steps' marks are, which nothing grows over. */
-export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; marks: number[]; isAllDone: boolean } {
+// The flag's cloth reaches this far right of its pole, in points (foot-life.tsx).
+const FLAG_REACH = 16
+
+/** Where nothing grows, in points along the scene: under each crab, from side to side, and at the flag. */
+export const clearOf = (props: FootProps, cols: number): [number, number][] => [
+  ...spots(props, cols).crabs.map((at): [number, number] => [at.x - at.half, at.x + at.half]),
+  [layout(props, cols).flag, layout(props, cols).flag + FLAG_REACH],
+]
+
+/** What the life on the ground is laid out by (foot-life.tsx): how far the plan has walked, where the flag stands,
+ *  where the steps' marks are, which nothing grows over, and where the crabs stand, where nothing grows either. */
+export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; marks: number[]; clear: [number, number][]; isAllDone: boolean } {
   const lay = layout(props, cols)
 
-  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), clear: clearOf(props, cols), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
 }
 

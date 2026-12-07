@@ -10524,9 +10524,14 @@ function land(ui, props, cols) {
     ...marks(ui, props, { cols, rows })
   ];
 }
+const FLAG_REACH = 16;
+const clearOf = (props, cols) => [
+  ...spots(props, cols).crabs.map((at) => [at.x - at.half, at.x + at.half]),
+  [layout(props, cols).flag, layout(props, cols).flag + FLAG_REACH]
+];
 function lifeFacts(props, cols) {
   const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), clear: clearOf(props, cols), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
 }
 
 const BOX = { max: 122, margin: 8, right: 1.3 };
@@ -10566,6 +10571,7 @@ function onFoot(on) {
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols);
     const coming = comers(props, cols, await $.clock.now());
     const life = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) };
+    const groves = ["m", "n"].map((depth) => ({ cols, clear: life.clear ?? [], depth }));
     return h(Box, {
       width: 0,
       height: 1
@@ -10585,13 +10591,18 @@ function onFoot(on) {
       module: "./foot-far.tsx",
       props: { cols },
       width: cols
-    })), h(Box, {
+    })), groves.map((grove) => h(Box, {
+      key: grove.depth,
       position: "absolute",
       left: 0,
       bottom: 0,
-      width: cols,
-      height: FOOT_ROWS.rest
-    }, land(ui, props, cols)), h(Box, {
+      width: cols
+    }, h(Client, {
+      key: `savvy-foot-grove-${grove.depth}`,
+      module: "./foot-grove.tsx",
+      props: grove,
+      width: cols
+    }))), h(Box, {
       position: "absolute",
       left: 0,
       bottom: 0,
@@ -10601,7 +10612,13 @@ function onFoot(on) {
       module: "./foot-life.tsx",
       props: life,
       width: cols
-    })), [...props.helpers, props.lead].map((crab) => h(Box, {
+    })), h(Box, {
+      position: "absolute",
+      left: 0,
+      bottom: 0,
+      width: cols,
+      height: FOOT_ROWS.rest
+    }, land(ui, props, cols)), [...props.helpers, props.lead].map((crab) => h(Box, {
       key: crab.id,
       position: "absolute",
       left: 0,

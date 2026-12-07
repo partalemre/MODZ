@@ -272,16 +272,19 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
-  Beş katman, bu sırayla boyanır. **Uzak hava** yalnız çizen, hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra
-  tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada birkaç çam; renkleri ışık ve gölgedir (yarı saydam ak ve
-  kara), her gökyüzüne oturur. **Arazi** kancanın kendi kutularıdır (`land`): zemin tepesine kadar doludur; kenarı
-  ince bir dudakla aydınlanır ve bu ışık toprağa basamak basamak söner (planın yürüdüğü yerde Moss, ileride sönük),
-  böylece kenar kalın bir çizgi değil ışık almış çim gibi okunur. **Yaşayanlar** yalnız çizen ayrı bir istemcidir
-  (`foot-life.tsx`): bitkiler eşit aralıkla değil öbek öbek durur (ot öbekleri farklı boyda, aralarında çiçek, çalı,
-  taş, yer yer küçük bir ağaç), adım işaretlerinin üstünde hiçbir şey büyümez; planın ucunda bayrak. Yürünen yerde
-  yeşil ve çiçekli, ileride sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Ekip** istemcisi
-  (`foot-client.tsx`): adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor nokta; bekleyen: sönük nokta),
-  yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
+  Katmanlar bu sırayla boyanır; büyüyen her şey her yengecin ve işaretin altındadır. **Uzak hava** yalnız çizen,
+  hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada tohumlu
+  sayıyla dağılmış küçük çam ve yuvarlak ağaç siluetleri (öbek öbek, aralarında çıplak tepe); renkleri ışık ve gölgedir
+  (yarı saydam ak ve kara), her gökyüzüne oturur. **Koru** (`foot-grove.tsx`) hareketsiz bir istemcidir, iki kez
+  çizilir: orta sıra zeminde biraz yukarıda, küçük ve sessiz yeşilde; yakın sıra yolun arka kenarında, büyük ve tam
+  renkte. Ağaç, çalı ve çam piksel çizimdir (yazı işareti değil), sol üstten ışık alır; bir ağaç orta boy yengeçten
+  uzundur ama mesaj kutusunun üstündeki 53 noktayı geçmez, bu yüzden oturumun yengecinden kısadır. Yengeçlerin ve
+  bayrağın durduğu yerde hiçbir şey büyümez. **Yaşayanlar** yalnız çizen ayrı bir istemcidir (`foot-life.tsx`): ot
+  öbekleri (yengecin bacağından alçak), piksel çiçekler ve taşlar eşit aralıkla değil öbek öbek durur, rüzgârla eğilir;
+  adım işaretlerinin ve yengeçlerin yerinde büyümez; planın ucunda bayrak. Yürünen yerde yeşil ve çiçekli, ileride
+  sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Arazi** kancanın kendi kutularıdır (`land`): yolun
+  çimi (planın yürüdüğü yerde Moss, ileride sönük) ve adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor
+  nokta; bekleyen: sönük nokta). **Ekip** istemcisi (`foot-client.tsx`): yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
   her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
   an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
   Kart açıldığı ilk çizimde tamdır, adım adım girmez: zamanlayıcıyla üç karede girerken sahibi onu "saniyede 5 kare"

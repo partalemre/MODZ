@@ -32,13 +32,14 @@ export const motion = paneMotion()
 /** How a surface colours: the desktop by hex from the palette, the terminal by theme keys and dim text. */
 type Ink = { ui: Ui; p: Palette; isDesktop: boolean }
 
-function tone(ink: Ink, level: Level): { color?: string; dimColor?: boolean } {
-  if (ink.isDesktop) return { color: ink.p[level] }
+// Words take the app's own ink on both surfaces (DESIGN.md §0.1, rule A): a palette hex is one theme's neutral and
+// reads wrong when the app's theme is the other one; only the drawings carry the palette.
+function tone(level: Level): { dimColor?: boolean } {
   return level === 'lo' ? { dimColor: true } : {}
 }
 
 /** The kind label: quiet ink, no colour of its own. */
-const tag = (ink: Ink, label: string): RenderElement => ink.ui.Text({ ...tone(ink, 'lo'), children: [`${label} · `] })
+const tag = (ink: Ink, label: string): RenderElement => ink.ui.Text({ ...tone('lo'), children: [`${label} · `] })
 
 function headOf(view: IdeasView): { headline: string; meta: string } {
   const says = mineWords()
@@ -80,12 +81,13 @@ function action(ink: Ink, c: PaneInput, i: number): RenderElement {
   if (idea.type !== 'rule') {
     const copy = ink.ui.Button({ key: `idea-copy:${idea.text}`, label: says.copy, plain: true, dimColor: true, onPress: press => c.on.copy(i, press.surface) })
     if (c.copied !== idea.text) return copy
-    return ink.ui.Box({ flexDirection: 'row', gap: 1, alignItems: 'center', children: [ink.ui.Text({ ...tone(ink, 'lo'), children: [says.copied] }), copy] })
+    return ink.ui.Box({ flexDirection: 'row', gap: 1, alignItems: 'center', children: [ink.ui.Text({ ...tone('lo'), children: [says.copied] }), copy] })
   }
-  if (state === undefined) return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, plain: true, onPress: () => c.on.save(i) })
+  // A verb that is the row's one action is a grey pill (DESIGN.md §0.6); Copy stays a quiet plain button.
+  if (state === undefined) return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, variant: 'secondary', onPress: () => c.on.save(i) })
   const text = { waiting: says.waiting, known: says.known, saved: says.saved }[state]
-  const check = ink.ui.Text({ color: ink.isDesktop ? ink.p.role.ok.fg : TERMINAL.ok, children: ['✓'] }) // the result itself: the one place Moss stays
-  return ink.ui.Text({ ...tone(ink, 'mid'), children: [check, ` ${text}`] })
+  const check = ink.ui.Text({ color: TERMINAL.ok, children: ['✓'] }) // the result itself: the one place Moss stays
+  return ink.ui.Text({ ...tone('mid'), children: [check, ` ${text}`] })
 }
 
 // The terminal frames each row; the desktop sets rows apart by space (the pane's gap), not boxes.
@@ -99,10 +101,10 @@ function ideaRow(ink: Ink, c: PaneInput, i: number): RenderElement {
   const idea = c.view.ideas[i] as Idea
   const says = mineWords()
   return frame(ink, { key: `idea:${idea.text}`, children: [
-    Text({ wrap: 'wrap', children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone(ink, 'hi'), children: [idea.text] })] }),
-    Text({ wrap: 'wrap', ...tone(ink, 'mid'), children: [idea.why] }),
+    Text({ wrap: 'wrap', children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone('hi'), children: [idea.text] })] }),
+    Text({ wrap: 'wrap', ...tone('mid'), children: [idea.why] }),
     Box({ flexDirection: 'row', gap: 1, flexWrap: 'wrap', alignItems: 'center', children: [
-      Text({ ...tone(ink, 'lo'), children: [says.seen(idea.count, idea.chats)] }), Box({ flexGrow: 1 }), action(ink, c, i),
+      Text({ ...tone('lo'), children: [says.seen(idea.count, idea.chats)] }), Box({ flexGrow: 1 }), action(ink, c, i),
     ] }),
   ] })
 }
@@ -110,8 +112,8 @@ function ideaRow(ink: Ink, c: PaneInput, i: number): RenderElement {
 function candidateRow(ink: Ink, cand: Candidate, i: number): RenderElement {
   const says = mineWords()
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, 'hi'), children: [cand.kind === 'held' ? plainTool(cand.sample) : cand.sample] })] }),
-    ink.ui.Text({ ...tone(ink, 'lo'), children: [says.seen(cand.count, cand.chats)] }),
+    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone('hi'), children: [cand.kind === 'held' ? plainTool(cand.sample) : cand.sample] })] }),
+    ink.ui.Text({ ...tone('lo'), children: [says.seen(cand.count, cand.chats)] }),
   ] })
 }
 
@@ -122,7 +124,7 @@ function body(ink: Ink, c: PaneInput): RenderElement[] {
   if (view.ideas.length > 0) return view.ideas.map((_, i) => ideaRow(ink, c, i))
   const again = (label: string) => ink.ui.Box({ flexDirection: 'row', children: [ink.ui.Button({ key: 'mine-again', label, variant: 'secondary', onPress: c.on.again })] })
   if (view.failure === 'model' && view.candidates.length > 0) {
-    const note = ink.ui.Text({ wrap: 'wrap', ...tone(ink, 'mid'), children: [says.failed] })
+    const note = ink.ui.Text({ wrap: 'wrap', ...tone('mid'), children: [says.failed] })
     return [note, ...view.candidates.map((cand, i) => candidateRow(ink, cand, i)), again(says.tryAgain)]
   }
   return [again(view.failure === 'read' ? says.tryAgain : says.again)]

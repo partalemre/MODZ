@@ -1,4 +1,6 @@
 // Plain string helpers behind the row builders.
+import { pick as pickLang } from './lang'
+import type { Lang } from './lang'
 import { say } from './words'
 
 export const oneLine = (text: string): string =>
@@ -18,23 +20,33 @@ export function shortenPath(path: string, cwd: string): string {
   return full.slice(root.length + 1)
 }
 
+// Units as each language writes them: Turkish puts a space before the unit and a comma in the decimal.
+type Units = { ms: string; s: string; m: string; point: string }
+const UNITS: Readonly<Record<Lang, Units>> = {
+  en: { ms: 'ms', s: 's', m: 'm', point: '.' },
+  tr: { ms: ' ms', s: ' sn', m: ' dk', point: ',' },
+}
+
 export function formatDuration(ms: number): string {
+  const unit = pickLang(UNITS)
   const seconds = Math.round(ms / 1000)
 
   if (seconds < 1) {
-    return '<1s'
+    return `<1${unit.s}`
   }
 
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  return seconds < 60 ? `${seconds}${unit.s}` : `${Math.floor(seconds / 60)}${unit.m} ${seconds % 60}${unit.s}`
 }
 
-// A tool call's own time: `340ms`, `2.1s`, `1m 4s`.
+// A tool call's own time: `340ms`, `2.1s`, `1m 4s` (Turkish `340 ms`, `2,1 sn`, `1 dk 4 sn`).
 export function formatMs(ms: number): string {
+  const unit = pickLang(UNITS)
+
   if (ms < 1000) {
-    return `${Math.round(ms)}ms`
+    return `${Math.round(ms)}${unit.ms}`
   }
 
-  return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : formatDuration(ms)
+  return ms < 60_000 ? `${(ms / 1000).toFixed(1).replace('.', unit.point)}${unit.s}` : formatDuration(ms)
 }
 
 // Lines added and removed, read from an Edit or Write record's patch.

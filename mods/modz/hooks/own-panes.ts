@@ -48,6 +48,12 @@ export const hubKept = { isHeld: false }
 export const closeQuietly = ($: EngineInterface, id: string) =>
   $.ui.close({ id }).catch(cause => $.ui.log(`modz: ${id} could not be closed: ${String(cause)}`, { to: 'debug' }))
 
+// A page that takes the pane starts at its top. The pane keeps its window where the last page left it, so a page
+// opened from a row low on the hub began halfway down, its way back out of sight (seen 2026-12-07). An engine
+// with no `$.ui.scroll`, or one that refuses, leaves the window where it is.
+export const toTop = ($: EngineInterface): Promise<unknown> =>
+  Promise.resolve().then(() => $.ui.scroll({ in: HUB_PANE, to: 'start' })).catch(() => undefined)
+
 // Puts one of the hub's own pages (the hub, its catalog, a side page) in the one pane: the stage names it first, so
 // the pane's first draw is already the right page, then the pane comes up. Nothing else opens, so the panel never
 // lists two panes; a separate pane of the hub's own still up (a tab kept from an older engine) closes.
@@ -59,8 +65,10 @@ export async function show($: EngineInterface, pane: string, isFocused = true): 
   // Written only when it moves: a kept tab is reopened from a timer a draw started, where a write is denied, and
   // there the stage already says the hub (or nothing, which draws the hub).
   const staged = paneOf((await $.state.get(STAGE)).value)
-  if (staged !== pane && !(pane === HUB_PANE && staged === null)) await $.state.set(STAGE, { pane, at: Date.now() })
+  const isMoved = staged !== pane && !(pane === HUB_PANE && staged === null)
+  if (isMoved) await $.state.set(STAGE, { pane, at: Date.now() })
   await $.ui.open(isFocused ? { id: HUB_PANE, title: titleOf(pane), focus: true } : { id: HUB_PANE, title: titleOf(pane) })
+  if (isMoved) await toTop($)
   // A pane that cannot be listed has none to close.
   const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
   for (const own of [MODS_PANE, ...SIDE_PANES]) if (up.has(own)) await closeQuietly($, own)

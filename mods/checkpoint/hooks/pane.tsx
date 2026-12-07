@@ -154,13 +154,14 @@ function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   ])
 }
 
-// A row's mark: its dot on the rail, drawn tall and clipped by the row so the rail reaches the next row.
+// A row's mark: its dot on the rail, drawn tall and clipped by the row so the rail reaches the next row. It never
+// shrinks: beside a long prompt it lost columns, and each row's words then began at a different place.
 function railMark(ui: Ui, spec: RowSpec, at: { ref: string; mode: Frame['mode'] }) {
   const { Box, Svg } = ui
   const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec)
 
   return (
-    <Box key="mark" width={RAIL_COLS}>
+    <Box key="mark" width={RAIL_COLS} flexShrink={0}>
       <Box position="absolute" top={0} bottom={0} left={0} width={RAIL_COLS} overflow="hidden">
         <Svg key="rail" {...motion.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })} />
       </Box>

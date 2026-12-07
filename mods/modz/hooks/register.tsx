@@ -19,7 +19,7 @@ import { EMPTY_LAYOUT, moveUp, setHidden } from './layout'
 import type { HubLayout } from './layout'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { pinned } from './kit/pin'
-import { catalogDrawings, closeQuietly, copy, hubKept, openHub, show, titleOf } from './own-panes'
+import { catalogDrawings, closeQuietly, copy, hubKept, openHub, show, titleOf, toTop } from './own-panes'
 import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
@@ -87,6 +87,7 @@ async function showPage($: EngineInterface, page: string): Promise<void> {
   hubKept.isHeld = true
   await $.state.set(STAGE, { pane: page, at: Date.now() })
   await $.ui.open({ id: PANE, title: titleOf(page), focus: true })
+  await toTop($)
   const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
   for (const own of OWN_PANES) if (own !== PANE && up.has(own)) await closeQuietly($, own)
 }

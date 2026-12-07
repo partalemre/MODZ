@@ -25,6 +25,8 @@ test('a pane redraw keeps every button’s press handle', async ($: any, on: any
 
   expect(Object.keys(before).length).toBeGreaterThan(0)
   expect(handlesOf(await pane.drawn())).toEqual(before)
+  // The rail's mark keeps its columns beside a long prompt, so every row's words start at the same place.
+  for (const mark of await pane.findAll({ key: 'mark' })) expect(mark.props.flexShrink).toBe(0)
   // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
   for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
   await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })

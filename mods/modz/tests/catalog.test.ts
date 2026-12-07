@@ -126,8 +126,8 @@ test('the headline counts against known mods and reports the unknown ones', () =
   const mod = (isEnabled: boolean | null) => ({ isEnabled }) as ModInfo
   setLang('tr')
 
-  expect(headline([mod(true), mod(true), mod(null)])).toBe('3 mod · hepsi açık · 1 bilinmiyor')
-  expect(headline([mod(true), mod(false), mod(null), mod(null)])).toBe('4 mod · 1 açık · 2 bilinmiyor')
+  expect(headline([mod(true), mod(true), mod(null)])).toBe('3 mod · 2 açık · 1 kurulu değil')
+  expect(headline([mod(true), mod(false), mod(null), mod(null)])).toBe('4 mod · 1 açık · 2 kurulu değil')
   expect(headline([mod(null), mod(null)])).toBe('2 mod')
   expect(headline([mod(false)])).toBe('1 mod · 0 açık')
 })

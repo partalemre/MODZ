@@ -1716,7 +1716,8 @@ function railMark(ui, spec, at) {
   const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec);
   return h(Box, {
     key: "mark",
-    width: RAIL_COLS
+    width: RAIL_COLS,
+    flexShrink: 0
   }, h(Box, {
     position: "absolute",
     top: 0,

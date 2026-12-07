@@ -3655,6 +3655,8 @@ const roundCost = (usd) => `≈$${Math.floor(usd)}`;
 const lineLabel = (a) => {
   const task = isMain(a) && a.lastPlain || a.description || a.type;
   const view = outsideWords(a, t());
+  if (view === undefined && isMain(a))
+    return `${t().mainName}: ${clip$2(task, LABEL_MAX)}`;
   if (view === undefined)
     return clip$2(task, LABEL_MAX);
   const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `;

@@ -150,7 +150,7 @@ const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const EN$1 = {
-  title: "Replay",
+  title: "Watch last turn",
   command: 'Replay: step through the file edits of the last turn; "turns" or "sessions" to go back further',
   commandCount: (n) => `Replay: ${count(n, "edit", "edits")}`,
   commandEmpty: "Replay: no edits yet.",
@@ -223,7 +223,7 @@ const EN$1 = {
   explainForm: 'Write only "<number>: <explanation>" lines and nothing else.'
 };
 const TR$1 = {
-  title: "Tekrar",
+  title: "Son turu izle",
   command: 'Tekrar: son turdaki dosya düzenlemelerini adım adım izle; daha gerisi için "turns" ya da "sessions"',
   commandCount: (n) => `Tekrar: ${n} düzenleme`,
   commandEmpty: "Tekrar: henüz düzenleme yok.",
@@ -377,14 +377,15 @@ function isAnswered(result) {
 const EXPLAIN_MODEL = "haiku";
 const MAX_MODEL_STEPS = 20;
 const NOTE_MAX = 90;
+const SAID_MAX = 480;
 const DIFF_PER_STEP = 600;
 const TOKENS_PER_STEP = 40;
-function shortLine(text) {
+function shortLine(text, max = NOTE_MAX) {
   const line = text.split(`
 `).map((part) => part.replace(/^[\s#>*-]+/, "").trim()).find((part) => part !== "") ?? "";
   const plain = line.replace(/[*_`]/g, "");
   const sentence = (plain.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? plain).replace(/[.:;,]+$/, "").trim();
-  return sentence.length > NOTE_MAX ? `${sentence.slice(0, NOTE_MAX - 1).trimEnd()}…` : sentence;
+  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence;
 }
 function isPrompt(message) {
   return message.role === "user" && message.text.trim() !== "" && (message.toolResults ?? []).length === 0;
@@ -398,7 +399,7 @@ function notesFromMessages(messages, ids) {
     if (message.role !== "assistant")
       continue;
     if (message.text.trim() !== "")
-      pending = shortLine(message.text);
+      pending = shortLine(message.text, SAID_MAX);
     for (const use of message.toolUses) {
       if (ids.has(use.tool_use_id) && pending !== "")
         notes.set(use.tool_use_id, pending);
@@ -440,7 +441,7 @@ function parseReply(text, indexes) {
 `)) {
     const found = line.match(/^\s*(\d+)\s*[:.)-]\s*(.+)$/);
     const index = found === null ? undefined : indexes[Number(found[1]) - 1];
-    const note = found === null ? "" : shortLine(found[2]);
+    const note = found === null ? "" : shortLine(found[2], SAID_MAX);
     if (index !== undefined && note !== "")
       notes.set(index, note);
   }
@@ -556,6 +557,88 @@ function currentStep(items) {
   return item === undefined ? null : { index: index + 1, total: items.length, title: item.title };
 }
 
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER$1 = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED$1 = /^(stopped|killed|cancelled|canceled)$/;
+const DONE$1 = /^(finished|completed|done)$/;
+const ENTITIES = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say$1 = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES[code] ?? code);
+const NAMED$1 = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED$1.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED$1.test(verb))
+    return SAID.helperStopped;
+  return DONE$1.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED$1.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER$1);
+  if (helper !== null)
+    return say$1(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say$1(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND$1);
+  if (command !== null)
+    return say$1(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say$1(SAID.automatic, lang);
+}
+
 const MAIN = "";
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const KEPT_TOOLS = new Set([...EDIT_TOOLS, ...PLAN_TOOLS, ...AGENT_TOOLS]);
@@ -567,14 +650,13 @@ const INTERRUPTED = "[Request interrupted";
 const newReader = (agent) => ({ agent, wanted: new Set, lastAt: "", skipped: 0 });
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf$1 = (value) => typeof value === "string" ? value : "";
-const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/;
 const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/;
 function promptText(raw) {
   const text = raw.trim();
   const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
-  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
+  if (hasEngineTag(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;
 }
@@ -705,7 +787,7 @@ function foldSession(events, owners) {
       opened(fold, event.at, shortLine(event.text));
       fold.said.clear();
     } else if (event.kind === "said")
-      fold.said.set(event.agent, shortLine(event.text));
+      fold.said.set(event.agent, shortLine(event.text, SAID_MAX));
     else if (event.kind === "use")
       onUse(fold, event);
   }
@@ -2382,7 +2464,6 @@ const WIDE_EM = 0.82;
 const CAPITAL_EM = 0.64;
 const LOWER_EM = 0.55;
 const MONO_EM = 0.6;
-const PX_PER_COLUMN = 7.6;
 function escape(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -2425,10 +2506,6 @@ function wrap(text, box) {
   if (line !== "")
     lines.push(line);
   return lines.map((part) => fit(part, box.width, box.size));
-}
-function widthFor(columns, range) {
-  const fromCells = Math.floor((columns ?? 0) * PX_PER_COLUMN);
-  return Math.max(range.min, Math.min(range.max, fromCells));
 }
 
 const DOT_RADIUS = 11;
@@ -2883,7 +2960,12 @@ function noteSvg(note) {
   const height = 22 + rest.length * LINE_H;
   return { source: svgDoc({ width: note.width, height, theme: note.theme }, lead + lines.join("")), height, alt: [note.lead, note.rest].filter(Boolean).join(". ") };
 }
-const turnTitle = (row) => row.ask === "" ? words().untitled : `“${row.ask}”`;
+function turnTitle(row) {
+  if (row.ask === "")
+    return words().untitled;
+  const name = turnName(row.ask, lang());
+  return isTurnName(name) ? name : `“${name}”`;
+}
 const turnMeta = (row, now) => [words().turnN(row.n), words().editsAndFiles(row.edits, row.files), ageText(row.at, now)].filter(Boolean).join(" · ");
 function sessionFacts(row) {
   const w = words();
@@ -2947,7 +3029,7 @@ function turnsBody(turns, view) {
   });
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0);
   const facts = [turns.status === "ready" ? w.turnsAndEdits(turns.prompts, edits) : "", turns.isCut ? w.cut : ""].filter(Boolean);
-  const head = { width: view.site.width, theme: view.site.theme, title: w.turnsTitle, meta: turns.isCurrent ? w.thisSession : "", quote: turns.title, lines: facts };
+  const head = { width: view.site.width, theme: view.site.theme, title: w.turnsTitle, meta: turns.isCurrent ? w.thisSession : "", quote: turnName(turns.title, lang()), lines: facts };
   const note = noteOf$2(turns.status, { loading: w.reading, empty: { lead: w.noTurnsLead, rest: w.noTurnsRest }, isEmpty: turns.rows.length === 0 });
   const other = { key: "rt-sessions", label: w.pastSessions, hotkey: "s", onPress: view.site.on.onSessions };
   return { head, note, rows, more: Math.max(0, turns.rows.length - view.shown), other };
@@ -2958,7 +3040,7 @@ function sessionsBody(sessions, view) {
     const hasEdits = row.edits === null || row.edits > 0;
     const button = hasEdits ? { label: w.openSession, onPress: () => view.site.on.onSession(row.id) } : null;
     const meta = [row.isCurrent ? w.thisSession : "", dateText(row.at), sessionFacts(row)].filter(Boolean).join(" · ");
-    return { key: `rt-session-${row.id}`, text: { title: row.title === "" ? w.untitled : row.title, meta }, button };
+    return { key: `rt-session-${row.id}`, text: { title: row.title === "" ? w.untitled : turnName(row.title, lang()), meta }, button };
   });
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ""].filter(Boolean);
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: "", lines };
@@ -3166,36 +3248,61 @@ const LEGEND_GAP = 18;
 const SWATCH = 11;
 const TAB = "  ";
 const CODE_PAD_RIGHT = 12;
-const LINE_CHARS_MAX = 400;
+const WRAP_ROWS_MAX = 4;
 const TINT = { "-": "var(--danger-t)", "+": "var(--ok-t)" };
 const WORD = { "-": "var(--danger-l)", "+": "var(--ok-l)" };
 const SIGN = { "-": "−", "+": "+" };
 const SIGN_CLS = { "-": "f-danger", "+": "f-ok" };
-function clipLine(text, maxChars) {
-  const plain = text.replace(/\t/g, TAB);
-  if (plain.length <= maxChars)
-    return { shown: plain, isCut: false };
-  return { shown: `${plain.slice(0, Math.max(1, maxChars - 1))}…`, isCut: true };
+const isHighHalf = (text, at) => /[\uD800-\uDBFF]/.test(text.charAt(at));
+const whole = (text, end) => end > 0 && end < text.length && isHighHalf(text, end - 1) ? end - 1 : end;
+function rowEnd(plain, at, maxChars) {
+  const cut = whole(plain, Math.min(plain.length, at + maxChars));
+  if (cut >= plain.length)
+    return cut;
+  const space = plain.lastIndexOf(" ", cut - 1);
+  const indent = plain.search(/\S/);
+  return space > at + maxChars / 2 && space > indent ? space + 1 : Math.max(cut, at + 1);
 }
-function wordRect(line, y, maxChars) {
+function piecesOf(text, maxChars) {
+  const plain = text.replace(/\t/g, TAB);
+  const rows = [];
+  let at = 0;
+  while (at < plain.length && rows.length < WRAP_ROWS_MAX) {
+    const end = rowEnd(plain, at, maxChars);
+    rows.push({ text: plain.slice(at, end), from: at });
+    at = end;
+  }
+  const last = rows.at(-1);
+  if (last === undefined)
+    return [{ text: "", from: 0 }];
+  if (at < plain.length)
+    last.text = `${last.text.slice(0, whole(last.text, maxChars - 1))}…`;
+  return rows;
+}
+function wordRect(line, y, row) {
   if (line.span === undefined)
     return "";
-  const start = Math.min(line.span.start, maxChars);
-  const end = Math.min(line.span.end, maxChars);
+  const start = Math.max(0, Math.min(line.span.start - row.from, row.chars));
+  const end = Math.max(0, Math.min(line.span.end - row.from, row.chars));
   if (end <= start)
     return "";
   return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`;
 }
 function diffRow$1(line, y, inner) {
   if (line.op === "~")
-    return `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`;
-  const { shown } = clipLine(line.t, inner.maxChars);
-  const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === " " ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`;
-  if (line.op === " ")
-    return code;
-  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`;
+    return { svg: `<text x="${CODE_X}" y="${y + 14}" class="lo micro">⋯</text>`, rows: 1 };
+  const pieces = piecesOf(line.t, inner.maxChars);
+  const isKept = line.op === " ";
+  const code = pieces.map((piece, k) => {
+    const rowY = y + k * ROW_H;
+    const word = isKept ? "" : wordRect(line, rowY, { from: piece.from, chars: piece.text.length });
+    return `${word}<text x="${CODE_X}" y="${rowY + 14.5}" class="mono ${isKept ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(piece.text)}</text>`;
+  });
+  if (isKept)
+    return { svg: code.join(""), rows: pieces.length };
+  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H * pieces.length}" fill="${TINT[line.op]}"/>`;
   const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`;
-  return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`;
+  return { svg: `${tint}${sign}${code.join("")}`, rows: pieces.length };
 }
 const SWATCHES = [
   { label: (w) => w.removed, svg: (x, y) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="${SWATCH - 1}" height="${SWATCH - 1}" rx="2.5" fill="var(--danger-t)" stroke="var(--danger-l)"/>` },
@@ -3223,7 +3330,6 @@ function legend(width, top) {
   });
   return { svg: parts.join(""), height: y - top + SWATCH };
 }
-const charsOf = (line) => line.op === "~" ? 0 : line.t.replace(/\t/g, TAB).length;
 function noteOf$1(shownCount, hidden) {
   const w = words();
   if (shownCount === 0)
@@ -3234,21 +3340,37 @@ function diffSvg(model) {
   const shown = model.lines.slice(0, MAX_DIFF_LINES);
   const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
-  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
-  const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
-  const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT));
-  const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) };
-  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H, inner));
-  const tail = PAD_Y + shown.length * ROW_H + 14;
+  const width = model.width;
+  const inner = { width, maxChars: Math.max(1, Math.floor((width - CODE_X - CODE_PAD_RIGHT) / CHAR)) };
+  const rows = [];
+  let used = 0;
+  for (const line of shown) {
+    const row = diffRow$1(line, PAD_Y + used * ROW_H, inner);
+    rows.push(row.svg);
+    used += row.rows;
+  }
+  const boxH = PAD_Y * 2 + (used + extra) * ROW_H;
+  const tail = PAD_Y + used * ROW_H + 14;
   const note = noteOf$1(shown.length, hidden);
   const noteSvg = note === "" ? "" : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`;
-  const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
-  const key = legend(model.width, boxH + 14);
+  const box = `<rect x="0.5" y="0.5" width="${width - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
+  const key = legend(width, boxH + 14);
   const height = boxH + 14 + key.height + 2;
   const body = `${box}<g>${rows.join("")}</g>${noteSvg}${key.svg}`;
-  return { source: svgDoc({ width: contentWidth, height, theme: model.theme }, body), height, hidden, contentWidth };
+  return { source: svgDoc({ width, height, theme: model.theme }, body), height, hidden };
 }
 
+function askLine(ui, ask) {
+  const { Text } = ui;
+  if (ask === "")
+    return null;
+  return isTurnName(ask) ? h(Text, {
+    key: "rt-ask"
+  }, ask) : h(Text, {
+    key: "rt-ask",
+    italic: true
+  }, `“${ask}”`);
+}
 function headTree(ui, model) {
   const { Box, Text } = ui;
   const w = words();
@@ -3263,9 +3385,7 @@ function headTree(ui, model) {
     weight: "semibold"
   }, w.editsInFiles(model.steps.length, sum.files)), h(Text, {
     dimColor: true
-  }, facts), ask === "" ? null : h(Text, {
-    italic: true
-  }, `“${ask}”`));
+  }, facts), askLine(ui, ask));
 }
 function noteOf(ui, model, step) {
   const { Svg, Text } = ui;
@@ -3423,9 +3543,9 @@ function header(ui, model) {
     color: "error"
   }, `−${sum.del}`)), ask !== "" && h(Text, {
     dimColor: true,
-    italic: true,
+    italic: !isTurnName(ask),
     wrap: "truncate-end"
-  }, `“${ask}”`));
+  }, isTurnName(ask) ? ask : `“${ask}”`));
 }
 function terminalView(ui, model, site) {
   const { Box, Text } = ui;
@@ -3468,7 +3588,9 @@ function terminalView(ui, model, site) {
 }
 
 const PANE_GUTTER_COLUMNS = 3;
-const SCROLLBAR_ROOM = 12;
+const PANE_PX_PER_COLUMN = 9;
+const BAND_PX_PER_COLUMN = 7.6;
+const PANE_PX = { min: 280, max: 720 };
 function altOf(model) {
   const sum = totals(model.steps);
   const step = model.steps[model.index];
@@ -3490,10 +3612,8 @@ function desktopView(ui, model, on) {
   const step = model.steps[model.index];
   const id = stepKey(model.steps, model.index);
   const diff = diffSvg({ lines: step.diff, width: model.width, theme: model.theme });
-  const isWide = diff.contentWidth > model.width;
-  const diffHeight = isWide ? diff.height + SCROLLBAR_ROOM : diff.height;
   const overviewPic = motion.pic("rt-overview", { source: overview.source, alt: altOf(model), width: model.width, height: overview.height });
-  const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diffHeight });
+  const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diff.height });
   return h(Box, {
     key: "rt-pane",
     flexDirection: "column",
@@ -3541,7 +3661,7 @@ function emptyView(ui, spec) {
     gap: 1,
     paddingX: 1,
     paddingY: isTerminal ? 0 : 1
-  }, isTerminal ? h(Text, {
+  }, isTerminal && spec.isHomed !== true ? h(Text, {
     bold: true,
     dimColor: true
   }, w.title) : null, h(Box, {
@@ -3560,7 +3680,10 @@ function emptyView(ui, spec) {
     flexGrow: 1
   }), close));
 }
-const paneWidth = (columns) => widthFor(columns - PANE_GUTTER_COLUMNS, { min: 280, max: 720 });
+function paneWidth(site) {
+  const perColumn = site.inBand ? BAND_PX_PER_COLUMN : PANE_PX_PER_COLUMN;
+  return Math.max(PANE_PX.min, Math.min(PANE_PX.max, Math.floor((site.columns - PANE_GUTTER_COLUMNS) * perColumn)));
+}
 function replayView(ui, model, site) {
   const view = stepsView(ui, model, site);
   const count = model.byCommands ?? 0;
@@ -3580,9 +3703,9 @@ function replayView(ui, model, site) {
   }, words().byCommands(count))), view);
 }
 function stepsView(ui, model, site) {
-  const width = paneWidth(site.columns);
+  const width = paneWidth(site);
   if (model.steps.length === 0)
-    return emptyView(ui, { surface: site.surface, on: site.on });
+    return emptyView(ui, { surface: site.surface, on: site.on, isHomed: site.isHomed });
   const index = Math.max(0, Math.min(model.index, model.steps.length - 1));
   const full = { ...model, index, width };
   if (site.surface === "terminal" || site.inBand || !("Svg" in ui)) {
@@ -3603,13 +3726,13 @@ function bodyView(ui, snap, view) {
   const { browse, now } = snap;
   const theme = snap.view.theme;
   if (browse.mode !== "replay") {
-    const listSite = { surface: site.surface, width: paneWidth(site.columns), theme, isCompact: site.inBand, maxRows: site.maxRows, on };
+    const listSite = { surface: site.surface, width: paneWidth(site), theme, isCompact: site.inBand, maxRows: site.maxRows, on };
     if (browse.mode === "sessions")
       return sessionsView(ui, snap.sessions, { shown: browse.shown, site: listSite });
     return turnsView(ui, snap.turns ?? NO_TURNS, { shown: browse.shown, now, site: listSite });
   }
   const replay = browse.source === "past" ? snap.past : snap.replay;
-  const model = { steps: replay?.steps ?? [], index: snap.index, explain: replay?.explain ?? "none", theme, ask: replay?.ask ?? "", age: ageOf(replay, now), byCommands: replay?.byCommands ?? 0 };
+  const model = { steps: replay?.steps ?? [], index: snap.index, explain: replay?.explain ?? "none", theme, ask: turnName(replay?.ask ?? "", lang()), age: ageOf(replay, now), byCommands: replay?.byCommands ?? 0 };
   return replayView(ui, model, { ...site, on });
 }
 
@@ -3678,7 +3801,7 @@ function paneIo($) {
   };
 }
 async function drawn($, ui, site) {
-  const [browse, view, replay, past, index, sessions, turns, now] = await Promise.all([
+  const [browse, view, replay, past, index, sessions, turns, now, hub] = await Promise.all([
     read($, browseAtom),
     read($, viewAtom),
     read($, replayAtom),
@@ -3686,10 +3809,12 @@ async function drawn($, ui, site) {
     read($, indexAtom),
     read($, sessionsAtom),
     read($, turnsAtom),
-    $.clock.now()
+    $.clock.now(),
+    $.state.get({ plugin: "modz", key: "isOn" })
   ]);
   const snap = { browse, view, replay, past, index, sessions, turns, now };
-  return bodyView(ui, snap, { site, on: handlersOf(paneIo($), snap.browse) });
+  const isHomed = !site.inBand && hub.value === true;
+  return { body: bodyView(ui, snap, { site: { ...site, isHomed }, on: handlersOf(paneIo($), snap.browse) }), isHomed };
 }
 async function refreshTheme($) {
   try {
@@ -3777,7 +3902,7 @@ function hookRecording(on) {
       await update($, commandsAtom, () => 0);
       return r;
     }
-    const turn = { quote: shortLine(e.answer ?? ""), ask: shortLine(flags.ask), at: await $.clock.now(), ...byCommands > 0 ? { byCommands } : {} };
+    const turn = { quote: shortLine(e.answer ?? ""), ask: shortLine(turnName(flags.ask, lang())), at: await $.clock.now(), ...byCommands > 0 ? { byCommands } : {} };
     await update($, replayAtom, () => ({ id: e.turnId, steps: pending, explain: "none", ...turn }));
     await update($, pendingAtom, () => []);
     await update($, commandsAtom, () => 0);
@@ -3796,7 +3921,7 @@ function hookBand(on) {
     if (!view.isOpen || !view.inBand)
       return theirs;
     const ui = $.ui.resolve(e);
-    const body = await drawn($, ui, { surface: e.surface, columns: e.props.bodyColumns, inBand: true, maxRows: e.props.maxRows });
+    const { body } = await drawn($, ui, { surface: e.surface, columns: e.props.bodyColumns, inBand: true, maxRows: e.props.maxRows });
     return pinned(e, h(ui.Box, {
       flexDirection: "column"
     }, body, theirs));
@@ -3807,8 +3932,8 @@ function hookPane(on) {
     const site = { surface: e.surface, columns: e.props.bodyColumns, inBand: false, maxRows: e.props.scroll?.bodyRows ?? PANE_ROWS_MAX };
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => $.ui.log("replay-theater: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
-    const [hub, body] = await Promise.all([$.state.get({ plugin: "modz", key: "isOn" }), drawn($, ui, site)]);
-    return pinned(e, withHome(ui, body, hub.value === true ? goHome : null));
+    const { body, isHomed } = await drawn($, ui, site);
+    return pinned(e, withHome(ui, body, { onHome: isHomed ? goHome : null, title: words().title }));
   });
   on("ui.close", { id: PANE_ID }, async ($, e, next) => {
     await update($, viewAtom, (view) => ({ ...view, isOpen: false, inBand: false }));

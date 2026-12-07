@@ -276,10 +276,10 @@ function onRender(on: On): void {
     const act = filesActs(host, s.t)
     if (e.surface === 'desktop') {
       const desk = $.ui.resolve(e)
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome()) : null }, act))
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null }, act))
     }
     const ui = $.ui.resolve(e)
-    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome()) : null }, act))
+    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act))
   })
 }
 

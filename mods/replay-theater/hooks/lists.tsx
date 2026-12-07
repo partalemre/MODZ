@@ -5,7 +5,9 @@ import { headSvg, noteSvg, sessionFacts, turnMeta, turnTitle } from './lists-svg
 import type { Drawing, ListHead } from './lists-svg'
 import type { MoveOpts } from './kit/moving'
 import { ActionRow } from './kit/press'
+import { turnName } from './kit/turn-name'
 import type { Ui } from './facts'
+import { lang } from './lang'
 import { motion } from './pane-motion'
 import type { Theme } from './ui/theme'
 import { words } from './words'
@@ -52,7 +54,7 @@ function turnsBody(turns: ReplayTurns, view: { shown: number; now: number; site:
   })
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0)
   const facts = [turns.status === 'ready' ? w.turnsAndEdits(turns.prompts, edits) : '', turns.isCut ? w.cut : ''].filter(Boolean)
-  const head = { width: view.site.width, theme: view.site.theme, title: w.turnsTitle, meta: turns.isCurrent ? w.thisSession : '', quote: turns.title, lines: facts }
+  const head = { width: view.site.width, theme: view.site.theme, title: w.turnsTitle, meta: turns.isCurrent ? w.thisSession : '', quote: turnName(turns.title, lang()), lines: facts }
   const note = noteOf(turns.status, { loading: w.reading, empty: { lead: w.noTurnsLead, rest: w.noTurnsRest }, isEmpty: turns.rows.length === 0 })
   const other = { key: 'rt-sessions', label: w.pastSessions, hotkey: 's', onPress: view.site.on.onSessions }
 
@@ -66,7 +68,7 @@ function sessionsBody(sessions: ReplaySessions, view: { shown: number; site: Lis
     const button = hasEdits ? { label: w.openSession, onPress: () => view.site.on.onSession(row.id) } : null
     const meta = [row.isCurrent ? w.thisSession : '', dateText(row.at), sessionFacts(row)].filter(Boolean).join(' · ')
 
-    return { key: `rt-session-${row.id}`, text: { title: row.title === '' ? w.untitled : row.title, meta }, button }
+    return { key: `rt-session-${row.id}`, text: { title: row.title === '' ? w.untitled : turnName(row.title, lang()), meta }, button }
   })
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ''].filter(Boolean)
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: '', lines }

@@ -4,6 +4,8 @@
 import type { RenderElement, RenderSurface } from 'claude-code'
 
 import type { EffortMode, TurnRow } from '../types'
+import { lang } from './kit/lang'
+import { turnName } from './kit/turn-name'
 import { paneMotion } from './kit/moving'
 import { isTextSurface, PANE_PX_PER_CELL } from './kit/ui'
 import type { DrawCtx, Ui } from './kit/ui'
@@ -44,7 +46,7 @@ function rowFacts(ctx: RowCtx, row: TurnRow) {
 
   return {
     ago: said.ago(Math.max(0, ctx.now - row.at)),
-    snippet: row.snippet === '' ? said.continuation : row.snippet,
+    snippet: row.snippet === '' ? said.continuation : turnName(row.snippet, lang()),
     cls: row.cls === null ? said.unjudged : said.className[row.cls],
     from: isLowered(row) ? said.lowered(effortText(row.asked)) : '',
     model: row.model === '' ? '—' : shortModel(row.model),

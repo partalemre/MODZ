@@ -26,8 +26,9 @@ const crew = {
 
       return next(e)
     })
-    on('command.run', { command: 'agents-as' }, async ($: any, e: any, next: any) => {
-      await $.state.set({ plugin: 'savvy-progress', key: 'agents' }, JSON.parse(e.args))
+    // This chat's helpers and dress as savvy-progress keeps them for the village (its `village` value).
+    on('command.run', { command: 'crew-as' }, async ($: any, e: any, next: any) => {
+      await $.state.set({ plugin: 'savvy-progress', key: 'village' }, JSON.parse(e.args))
 
       return next(e)
     })
@@ -45,7 +46,7 @@ const villageIn = (svgs: any[]) => svgs.find((one: any) => one.props?.isInteract
 const SELF = { id: 's', project: 'work', title: 'Köy', isWorking: true, asks: [], since: 1 }
 const other = (id: string, over: Record<string, unknown> = {}) => ({ id, project: 'work', title: `Öteki ${id}`, state: 'idle', minutes: 1, ...over })
 
-type Facts = { others: unknown[]; self?: unknown; agents?: unknown[]; env?: Record<string, string> }
+type Facts = { others: unknown[]; self?: unknown; crew?: unknown; env?: Record<string, string> }
 
 // The hub after the stand-ins said these facts, mounted for a test to read.
 async function hubWith($: any, on: any, facts: Facts) {
@@ -53,7 +54,7 @@ async function hubWith($: any, on: any, facts: Facts) {
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'world', args: 'on' })
   await $.command.run({ command: 'self-as', args: JSON.stringify(facts.self ?? SELF) })
-  await $.command.run({ command: 'agents-as', args: JSON.stringify(facts.agents ?? []) })
+  await $.command.run({ command: 'crew-as', args: JSON.stringify(facts.crew ?? null) })
   await $.command.run({ command: 'chats-as', args: JSON.stringify(facts.others) })
 
   return $.ui.mount({ ...PANE, surface: 'desktop' })
@@ -102,12 +103,12 @@ test('the rows in English', PLUGINS, async ($: any, on: any) => {
 })
 
 test('a chat alone with helpers at work gets its row, untagged, its helpers under it', PLUGINS, async ($: any, on: any) => {
-  const run = { id: 'h1', type: 'Explore', description: 'Dosyaları tara', model: 'claude-opus-5-5', status: 'running', startedAt: 0, look: 0, contextTokens: 0, contextMax: 0, tokens: 0, costUsd: 0, steps: 0, round: 1, toolCount: 0 }
-  const ui = await hubWith($, on, { others: [], agents: [run] })
+  const crew = { helpers: [{ name: 'Pip', title: 'Dosyaları tara' }], dress: { costume: 'other', shell: '#E58A5F', eyes: '#1F1E1D' } }
+  const ui = await hubWith($, on, { others: [], crew })
   const lines = await rowLines(ui)
 
   expect(lines[0]).toBe('Köy · bu sohbet')
-  expect(lines.at(-1)).toMatch(/^ {2}↳ \S.*: Dosyaları tara$/)
+  expect(lines.at(-1)).toBe('  ↳ Pip: Dosyaları tara')
   expect(villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? '').not.toContain('font-weight="700" fill="#1F1E1D">1</text>')
 })
 

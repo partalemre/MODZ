@@ -52,7 +52,7 @@ test('a helper that starts, works, moves down the chat and ends redraws its own 
   await modelStep($, 'a1')
   await $.tool.call({ tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
   // The main loop's own call: the helpers at work move down to it.
-  await $.tool.call({ tool: 'Read', file_path: '/w/b.ts', tool_use_id: 'tu-main' })
+  await $.tool.call({ tool: 'Read', file_path: '/w/b.ts', tool_use_id: 'tu-main' } as any)
   await finish($, 'a1')
   for (const ui of mounted) await ui.drawn()
 

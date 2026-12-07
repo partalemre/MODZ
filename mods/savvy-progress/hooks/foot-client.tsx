@@ -11,8 +11,9 @@ export type FootLine = { text: string; label?: string; isBold?: boolean }
 export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
-/** `isMoving`: at work, so its legs step; `isNew`: just started, so it drops in; `isLeaving`: just ended. */
-export type FootCrab = { id: string; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean }
+/** `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
+ *  milliseconds from now it stands at its place, 0 once there (until then hooks/foot-arrive.tsx draws it coming). */
+export type FootCrab = { id: string; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number }
 /** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `rise`: the ground's height
  *  over its lowest point, in points, a sample every FOOT_SAMPLE points along the scene. `isNight`, `isLively`: what
  *  lives on the ground goes by them (foot-life.tsx): fireflies or butterflies, astir while the session works. */
@@ -27,10 +28,7 @@ export const FOOT_CELL = { w: 8.4, h: 17 }
 export const FOOT_SAMPLE = 4
 
 // The ground's top lies this far over the box's edge at its lowest point, the path along it; the crabs stand on it.
-const LIFT = { path: 8, ground: 1 }
-const PATH_PT = 2
-// The path's height moves in steps this fine, in points, so a stretch of one height is one box.
-const PATH_STEP = 0.5
+const LIFT = { path: 10, ground: 1 }
 // The steps run between these insets from the scene's ends; the flag stands past the last.
 const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
@@ -46,25 +44,17 @@ const CARD_LINE_ROWS = 2
 const CARD_FRAME = { rows: 2, cols: 4 }
 // A card opens this far over the ground: past a crab's hat, the thought over it and its rise under the pointer.
 const CRAB_OVER = GRID.feet * DOT + 4
-// The surface's frame clock is asked for this often; an arrival is drawn at every frame, a step once in STRIDE frames.
+// The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
 const STRIDE = 9
-// How a new helper comes in, over this many frames: down on a canopy, straight down with a bounce, in on an arc from
-// the side, in hops along the ground, or up from under the box when the person has scrolled up.
-const ARRIVE_FRAMES = 66
-const WAYS = ['glide', 'fall', 'fly', 'hop'] as const
-type Way = (typeof WAYS)[number] | 'rise'
-const FROM = { above: 150, side: 240, under: 52 }
-const NEVER = -100000
 // The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
 const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
 
-// `born`: the frame each crab was first seen at and how it came in; `stride`: which leg pair is up.
-type Local = { hover: string; tick: number; stride: number; born: Record<string, { at: number; way: Way }>; ref: { props: FootProps; cols: number; beat: number } }
-// The three the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched, moves
-// and has nothing under the scene.
-type Covered = { x: number; y: number; columns: number; rows: number; kind: string }
-type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean; beneath?: readonly Covered[] }
+// `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`:
+// when each crab stands at its place, and whether it has been drawn there.
+type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean> } }
+// The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
+type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
 // What a drawing is laid out in: the region's columns and rows now.
 type Room = { cols: number; rows: number }
@@ -75,47 +65,43 @@ type Spot = Place & { key: string; lines: FootLine[]; tall: number; over: number
 
 const crabsOf = (props: FootProps): FootCrab[] => [props.lead, ...props.helpers]
 
-const easeOut = (t: number): number => 1 - (1 - t) ** 3
-const easeIn = (t: number): number => t ** 2
-// A bounce that dies away: `hops` rises of `high` points across `t` from 0 to 1.
-const bounce = (t: number, hops: number, high: number): number => Math.abs(Math.sin(Math.PI * hops * t)) * high * (1 - t)
+// Frames counted by the timer: the time, should the surface's realm give none.
+let frames = 0
+/** The clock a landing goes by, in milliseconds: its own object so that a test can set the time. Where the realm the
+ *  surface runs this in keeps the time of day back, the frames counted stand in for it. */
+export const footClock = {
+  now: (): number => {
+    const at = Date.now()
 
-// Where a crab is on its way in, in points off its place (`dx` along the scene, `dy` over it), `t` from 0 to 1.
-// `edge`: the way to the scene's nearer end, in points, negative to the left: nothing is drawn outside the scene.
-function arriving(way: Way, t: number, edge: number): { dx: number; dy: number } {
-  if (way === 'glide') return { dx: 16 * Math.sin(Math.PI * 3 * t) * (1 - t), dy: FROM.above * (1 - easeOut(t)) }
-  if (way === 'fly') return { dx: Math.sign(edge) * Math.min(FROM.side, Math.abs(edge)) * (1 - easeOut(t)), dy: FROM.above * (1 - easeOut(t)) + 14 * Math.sin(Math.PI * t) }
-  if (way === 'hop') return { dx: edge * (1 - easeOut(t)), dy: bounce(t, 4, 30) }
-  if (way === 'rise') return t < 0.6 ? { dx: 0, dy: -FROM.under + (FROM.under + 14) * easeOut(t / 0.6) } : { dx: 0, dy: 14 * (1 - easeIn((t - 0.6) / 0.4)) }
-
-  return t < 0.5 ? { dx: 0, dy: FROM.above * (1 - easeIn(t / 0.5)) } : { dx: 0, dy: bounce((t - 0.5) / 0.5, 2, 12) }
+    return Number.isFinite(at) && at > 0 ? at : frames * TICK_MS
+  },
 }
 
-const ageOf = (state: Local, id: string): number => state.tick - (state.born[id]?.at ?? NEVER)
-const isArriving = (state: Local, props: FootProps): boolean => crabsOf(props).some(crab => ageOf(state, crab.id) < ARRIVE_FRAMES)
-const rowsOf = (state: Local, props: FootProps): number => (state.hover !== '' || isArriving(state, props) ? FOOT_ROWS.tall : FOOT_ROWS.rest)
-// Each newcomer takes the next way in turn, so two in a row never come in alike; `seen`: the crabs met before it.
-const wayOf = (seen: number): Way => WAYS[seen % WAYS.length] ?? 'fall'
+// Tall only while a card is open: a helper on its way in is hooks/foot-arrive.tsx's to draw.
+const rowsOf = (state: Local): number => (state.hover === '' ? FOOT_ROWS.rest : FOOT_ROWS.tall)
 
-// The first call seats the instance: a helper flagged new comes in, the others are simply there. Later, any helper
-// not seen before comes in.
+// Whether a crab stands at its place yet: one on its way in is drawn here from the moment it lands. `lands`: that
+// moment for each, by this instance's own clock, set when the crab is first seen.
+const isThere = (ref: Local['ref'], crab: FootCrab, now: number): boolean => (ref.lands[crab.id] ?? 0) <= now
+
 function seat(props: FootProps, surface: Surface): Local {
-  const born = Object.fromEntries(crabsOf(props).map((crab, i) => [crab.id, { at: crab.isNew ? 0 : NEVER, way: wayOf(i) }]))
-  const state: Local = { hover: '', tick: 0, stride: 0, born, ref: { props, cols: surface.columns, beat: 0 } }
+  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {} } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     const cur = surface.state
+    frames += 1
     if (cur === undefined || surface.isMotionReduced === true || surface.isWindowFocused === false) return
     cur.ref.beat += 1
-    // An arrival is drawn at every frame; a step only when the legs change, so a working scene redraws a few times a second.
+    const now = footClock.now()
+    // Drawn again when a helper lands, and when the legs change: a working scene redraws a few times a second.
+    const isLanding = crabsOf(cur.ref.props).some(crab => cur.ref.shown[crab.id] !== true && isThere(cur.ref, crab, now))
     const isStep = cur.ref.beat % STRIDE === 0 && crabsOf(cur.ref.props).some(crab => crab.isMoving)
-    if (isArriving(cur, cur.ref.props)) surface.setState({ ...cur, tick: cur.tick + 1, stride: cur.stride + (isStep ? 1 : 0) })
-    else if (isStep) surface.setState({ ...cur, stride: cur.stride + 1 })
+    if (isLanding || isStep) surface.setState({ ...cur, stride: cur.stride + (isStep ? 1 : 0), landed: cur.landed + (isLanding ? 1 : 0) })
   })
   surface.onPointer(event => {
     const cur = surface.state
     if (cur === undefined) return
-    const room = { cols: cur.ref.cols, rows: rowsOf(cur, cur.ref.props) }
+    const room = { cols: cur.ref.cols, rows: rowsOf(cur) }
     const hover = event.type === 'leave' ? '' : (spotAt(cur.ref.props, room, event)?.key ?? '')
     if (hover !== cur.hover) surface.setState({ ...cur, hover })
   })
@@ -238,72 +224,65 @@ function runsOf(props: FootProps, span: { to: number; walked: number }, fine: nu
 }
 
 // The turf under the path where the plan has walked: two bands of green, each this far under the top and this thick.
-const TURF = [
-  { under: 0, h: 2.5, c: '#2F6B48' },
-  { under: 2.5, h: 3, c: '#21503A' },
-] as const
-const GROUND_STEP = 1
-// Ahead of the plan the ground is alive too, only quieter: a thin dark turf and a path half as thick.
-const AHEAD = { turf: 2.5, c: '#1D3A2F', path: 1 } as const
+// The walked ground is lit from its top edge down: a thin bright lip, then its light sinking into the soil in steps,
+// so the edge reads as grass in light and not as a thick line. Ahead of the plan the same, quieter.
+const GLOW = {
+  walked: { lip: 1.3, c: '111,197,147', top: 0.42, deep: 6, steps: 3 },
+  ahead: { lip: 0.8, c: '120,150,135', top: 0.14, deep: 2.5, steps: 1 },
+} as const
+// The fill and its light follow the ground to a point, the lip to half a point: a stretch of one height is one box.
+const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 }
+
+// The light of one run's top edge sinking into the soil: `glow.steps` rows, each fainter than the one over it.
+function lit(ui: Ui, rows: number, run: { x: number; w: number; lift: number; isWalked: boolean }, key: string) {
+  const glow = run.isWalked ? GLOW.walked : GLOW.ahead
+  const row = glow.deep / glow.steps
+
+  return Array.from({ length: glow.steps }, (_, k) => {
+    const lift = run.lift - (k + 1) * row
+
+    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })]
+  })
+}
 
 /**
- * The land, as boxes in a room `FOOT_ROWS.rest` tall: the ground from the box's edge up to its top in the page's own
- * colour (so words the scene stands over do not run through it), turf where the plan has walked, and the path along
- * the top, green as far as it has been walked. The hook draws it under the Clients (foot-hook.tsx): it never moves,
- * and a Client's own tree may be 100000 characters at most.
+ * The land under the crabs, for the hook's own tree: the ground filled up to its top, lit along its edge where the
+ * plan has walked and quieter ahead of it. Still, and drawn by the hook: a Client's tree has a size it may not pass,
+ * and this is most of the scene's boxes. The far hills behind it are hooks/foot-far.tsx's.
  */
 export function land(ui: Ui, props: FootProps, cols: number) {
   const rows = FOOT_ROWS.rest
   const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) }
-  const coarse = runsOf(props, span, GROUND_STEP)
 
   return [
-    ...coarse.map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: 'inverseText' })),
-    ...coarse.flatMap((run, i) => (run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [ink(ui, rows, { key: `u${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - AHEAD.turf), h: Math.min(AHEAD.turf, run.lift), c: AHEAD.c })])),
-    ...runsOf(props, span, PATH_STEP).map((run, i) => {
-      const thick = run.isWalked ? PATH_PT : AHEAD.path
+    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: 'inverseText' })),
+    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
+    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
+      const glow = run.isWalked ? GLOW.walked : GLOW.ahead
 
-      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - thick / 2, h: thick, c: run.isWalked ? INK.ok : 'inactive' })
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` })
     }),
   ]
 }
 
-/** What the life on the ground is laid out by (foot-life.tsx): how far the plan has walked and where the flag stands. */
-export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; isAllDone: boolean } {
+/** What the life on the ground is laid out by (foot-life.tsx): how far the plan has walked, where the flag stands
+ *  and where the steps' marks are, which nothing grows over. */
+export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; marks: number[]; isAllDone: boolean } {
   const lay = layout(props, cols)
 
-  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
+  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
 }
 
-// The canopy a gliding helper hangs from: three rows of cloth and two cords, gone as it lands.
-function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
-  const top = at.lift + GRID.feet * DOT + 16
-
-  return [
-    // The cloth in the scene's own violet, so it shows on a light ground as on a dark one.
-    ink(ui, rows, { key: `${at.key}c1`, x: at.x - 13, lift: top + 6, w: 26, h: 4, c: INK.run }),
-    ink(ui, rows, { key: `${at.key}c2`, x: at.x - 19, lift: top + 2, w: 38, h: 4, c: INK.run }),
-    ink(ui, rows, { key: `${at.key}c3`, x: at.x - 19, lift: top, w: 38, h: 2, c: '#F4F3EE' }),
-    ink(ui, rows, { key: `${at.key}c4`, x: at.x - 17, lift: top - 14, w: 1, h: 14, c: 'inactive' }),
-    ink(ui, rows, { key: `${at.key}c5`, x: at.x + 16, lift: top - 14, w: 1, h: 14, c: 'inactive' }),
-  ]
-}
-
-// One crab's pixels: its legs step while it works, it rises a little under the pointer and comes in its own way when
-// it is new.
-function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; edge: number; state: Local }) {
+// One crab's pixels: its legs step while it works and it rises a little under the pointer.
+function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
   const { state } = at
   const isUp = state.stride % 2 === 0
-  const age = ageOf(state, crab.id)
-  const way = state.born[crab.id]?.way ?? 'fall'
-  const off = age < ARRIVE_FRAMES ? arriving(way, age / ARRIVE_FRAMES, at.edge) : { dx: 0, dy: 0 }
-  const raised = (state.hover === `c:${crab.id}` ? 4 : 0) + off.dy
+  const raised = state.hover === `c:${crab.id}` ? 4 : 0
   const stepOf = (group: string): number => (!crab.isMoving ? 0 : group === 'la' ? (isUp ? 1 : 0) : group === 'lb' ? (isUp ? 0 : 1) : isUp ? 0 : -1)
-  const body = crab.rects.map(([x, y, wide, tall, c, group], i) =>
-    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + off.dx - CRAB_PT / 2 + x * DOT, lift: at.lift + raised + (GRID.feet - y - tall + stepOf(group)) * DOT, w: wide * DOT, h: tall * DOT, c }),
-  )
 
-  return way === 'glide' && age < ARRIVE_FRAMES * 0.94 ? [...canopy(ui, at.rows, { key: crab.id, x: at.x + off.dx, lift: at.lift + raised }), ...body] : body
+  return crab.rects.map(([x, y, wide, tall, c, group], i) =>
+    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x - CRAB_PT / 2 + x * DOT, lift: at.lift + raised + (GRID.feet - y - tall + stepOf(group)) * DOT, w: wide * DOT, h: tall * DOT, c }),
+  )
 }
 
 // The session crab's thought while it works: a small pill over its shoulder, three dots in it.
@@ -350,45 +329,44 @@ function card(ui: Ui, spot: Spot, room: Room) {
   )
 }
 
-// The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
-const LAND_PT = 36
-
-// Whether the person has scrolled up: lines of the conversation lie across the land's band. At the conversation's
-// very foot the app reports only its own empty band, as wide as the scene (seen in the app, 2026-12-07): no words.
-const isScrolledUp = (surface: Surface, room: Room): boolean =>
-  (surface.beneath ?? []).some(shape => shape.kind === 'conversation' && shape.columns < room.cols - 1 && (room.rows - shape.y - shape.rows) * FOOT_CELL.h < LAND_PT)
-
 const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
   const { Box } = ui
   const cols = surface.columns || props.cols
-  const seated = surface.state ?? seat(props, surface)
-  // A helper not seen before is born now: up from under the box when the person has scrolled up, else in its own way
-  // from above. The timer and the pointer read the props and the width from the ref.
-  const born = { ...seated.born }
-  const firstRows = rowsOf(seated, props)
-  for (const crab of crabsOf(props)) born[crab.id] ??= { at: seated.tick, way: isScrolledUp(surface, { cols, rows: firstRows }) ? 'rise' : wayOf(Object.keys(born).length) }
-  const state: Local = { ...seated, born }
-  seated.ref.props = props
-  seated.ref.cols = cols
-  seated.born = born
-  const room = { cols, rows: rowsOf(state, props) }
+  const state = surface.state ?? seat(props, surface)
+  const { ref } = state
+  const now = footClock.now()
+  // The timer and the pointer read the props and the width from the ref. A helper still on its way in is not drawn
+  // here until it lands; with less motion asked for it simply stands there.
+  ref.props = props
+  ref.cols = cols
+  for (const crab of crabsOf(props)) ref.lands[crab.id] ??= surface.isMotionReduced === true ? 0 : now + crab.landsIn
+  const room = { cols, rows: rowsOf(state) }
   const all = spots(props, cols)
   const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
-  const middle = (cols * FOOT_CELL.w) / 2
 
   return (
     <Box width={cols} height={room.rows}>
       {marks(ui, props, room)}
       {crabsOf(props).map((crab, i) => {
         const at = all.crabs[i] ?? { x: 0, lift: 0 }
+        if (!isThere(ref, crab, now)) return null
+        ref.shown[crab.id] = true
 
-        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, edge: at.x < middle ? CRAB_PT / 2 - at.x : middle * 2 - at.x - CRAB_PT / 2, state })
+        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
       })}
       {props.lead.isMoving && all.crabs[0] !== undefined && open === undefined ? thought(ui, room.rows, all.crabs[0]) : null}
       {open === undefined ? null : card(ui, open, room)}
     </Box>
   )
+}
+
+/** Where each crab stands, the session's first, for the helpers on their way in (hooks/foot-arrive.tsx): its place in
+ *  points and `edge`, the way to the scene's nearer end, negative to the left. */
+export function crabPlaces(props: FootProps, cols: number): { x: number; lift: number; edge: number }[] {
+  const middle = (cols * FOOT_CELL.w) / 2
+
+  return spots(props, cols).crabs.map(at => ({ x: at.x, lift: at.lift, edge: at.x < middle ? CRAB_PT / 2 - at.x : middle * 2 - at.x - CRAB_PT / 2 }))
 }
 
 export default Foot

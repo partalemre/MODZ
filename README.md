@@ -10,9 +10,9 @@
 <p align="center">See every move Claude makes: agents, files, plans, tests and risky commands, live, beside the chat.</p>
 
 <p align="center">
-  <a href="https://partalemre.github.io/MODZ/"><img src="docs/img/film-preview.webp" width="760" alt="16 seconds of the modz film: pixels fall into a small crab, the agent, which runs into Claude Code; its tool calls land one by one, the modz panel slides in beside the chat, and the Agents row opens into the Agents pane"></a>
+  <a href="https://partalemre.github.io/MODZ/"><img src="docs/img/film-preview.webp" width="760" alt="16 seconds of the modz film: a toy village of the mods' own crabs under the name MODZ, then real recordings of Claude Code over it: each helper with its job, model and cost, the plan ticking step by step, and a risky git reset held at the village gate"></a>
   <br>
-  <sub><a href="https://partalemre.github.io/MODZ/">Watch the whole film</a> · 73 seconds, with sound · <a href="https://github.com/partalemre/MODZ/releases/latest">download it</a></sub>
+  <sub><a href="https://partalemre.github.io/MODZ/">Watch the whole film</a> · 52 seconds, with sound · <a href="https://partalemre.github.io/MODZ/modz-film.mp4">download it</a></sub>
 </p>
 
 ## Install

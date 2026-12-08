@@ -1,0 +1,29 @@
+{
+  "fps": 30,
+  "bpm": 100,
+  "bar": 2.4,
+  "duration": 51.6,
+  "plate_start": 1.6,
+  "plate_end": 51.6,
+  "beats": {
+    "hook": 0.0,
+    "hit": 4.8,
+    "scene1": 4.8,
+    "scene2": 14.4,
+    "rush": 17.0,
+    "slam": 19.2,
+    "undo": 20.9,
+    "vault": 21.9,
+    "scene3": 24.0,
+    "flags": 25.6,
+    "gauge": 26.6,
+    "bell": 28.8,
+    "scene4": 31.2,
+    "sweep": 33.0,
+    "finale": 38.4,
+    "sign": 41.4,
+    "dive": 42.4,
+    "end": 43.2,
+    "last_note": 50.4
+  }
+}

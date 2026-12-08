@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>MODZ: the village inside your Claude Code</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Fraunces"; src: url("fonts/Fraunces.ttf"); font-weight: 100 900; }
+      @font-face { font-family: "Familjen Grotesk"; src: url("fonts/FamiljenGrotesk.ttf"); font-weight: 400 700; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0e0d12; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Fraunces", serif; color: #fffaf0; }
+      #ground { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #23203a 0%, #14131a 55%, #0e0d12 100%); }
+      #stage { position: absolute; left: 0px; top: -80px; width: 1920px; height: 1350px; }
+      #plate { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #vignette { position: absolute; inset: 0; background: radial-gradient(115% 95% at 50% 48%, rgba(14,13,18,0) 62%, rgba(14,13,18,0.34) 100%); }
+      #flash { position: absolute; inset: 0; background: #fff4dc; opacity: 0; }
+      #dim { position: absolute; inset: 0; background: rgba(14,13,18,0.36); opacity: 0; }
+      #hook { position: absolute; left: 210px; top: 30px; width: 1500px; height: 720px; border-radius: 22px; overflow: hidden; background: #14131a;
+        box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 40px 120px rgba(0,0,0,0.55), 0 0 140px rgba(108,92,220,0.25); }
+      .take { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+      .screen { position: absolute; }
+      .shot { position: relative; width: 100%; overflow: hidden; border-radius: 20px; background: #14131a;
+        box-shadow: 0 0 0 1.5px rgba(255,255,255,0.18), 0 30px 80px rgba(12,10,30,0.55); }
+      .pan { position: absolute; }
+      .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; justify-content: center; }
+      .chip { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px 9px 13px; border-radius: 999px; background: rgba(18,16,26,0.86);
+        font: 600 28px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; color: #f1ece3; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
+      .note { display: inline-flex; align-items: center; padding: 8px 18px 9px; border-radius: 999px; background: #fffaf0; color: #1b1924;
+        font: 600 28px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.005em; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
+      .chip i { display: block; width: 13px; height: 13px; border-radius: 3px; }
+      .cap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+      .plate { display: block; padding: 14px 38px 20px; border-radius: 26px; background: rgba(18,16,26,0.84); font-weight: 560; font-size: 62px; line-height: 1.12;
+        letter-spacing: -0.012em; font-variation-settings: "opsz" 96, "SOFT" 60; box-shadow: 0 14px 44px rgba(12,10,30,0.42); white-space: nowrap; }
+      .w { display: inline-block; }
+      .w.hi { color: #ffd27a; }
+      .title { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+      .logo { position: relative; filter: drop-shadow(0 10px 30px rgba(20,12,40,0.45)); }
+      .tb { position: absolute; display: block; background: #fffaf0; border-radius: 3px; }
+      .sub { display: block; padding: 10px 26px 13px; border-radius: 999px; background: rgba(18,16,26,0.84); font: 600 34px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; }
+      .end { position: absolute; left: 0; right: 0; bottom: 0; height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+        gap: 20px; padding-bottom: 44px; background: linear-gradient(180deg, rgba(14,13,18,0) 0%, rgba(14,13,18,0.8) 46%, rgba(14,13,18,0.96) 72%, rgba(14,13,18,0.97) 100%); }
+      .endline { display: block; font-weight: 560; font-size: 54px; letter-spacing: -0.012em; font-variation-settings: "opsz" 96, "SOFT" 60; }
+      .cmd { display: flex; align-items: center; height: 74px; padding: 0 30px; border-radius: 16px; background: #1c1a24; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.16);
+        font: 500 34px/1 ui-monospace, monospace; color: #ece8e1; }
+      .chev { display: inline-block; margin-right: 16px; color: #ffd27a; }
+      .k { display: inline-block; }
+      .caret { display: inline-block; width: 16px; height: 38px; margin-left: 4px; background: #ffd27a; border-radius: 2px; }
+      .url { display: block; font: 600 30px/1 "Familjen Grotesk", sans-serif; color: #bfb9c4; letter-spacing: 0.01em; }
+      .marquee { position: relative; width: 1500px; height: 44px; overflow: hidden; margin-top: 6px;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%); }
+      .track { position: absolute; left: 0; top: 0; display: flex; gap: 10px; width: 8000px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="51.6" data-width="1920" data-height="1080">
+      <div id="ground"></div>
+      <div id="stage"><video id="plate" src="assets/plates/plate-v2.mp4" data-start="1.6" data-duration="50" data-media-start="0" data-track-index="0" muted playsinline></video></div>
+      <div id="vignette"></div>
+      <div id="dim"></div>
+      <div id="hook"><div class="pan" id="pan-hook" style="left:0px;top:-548.65px;width:1500px;height:1269.23px"><video id="v-hook" class="take" src="assets/footage/take-a.mp4" data-start="0" data-duration="3.1" data-media-start="16" data-track-index="1" muted playsinline></video></div></div>
+      <div id="flash"></div>
+      <div class="screen" id="scr-agents" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-agents" style="left:-1138.37px;top:-450.39px;width:2356.5px;height:1595.17px"><video id="v-agents" class="take" src="assets/footage/take-a2.mp4" data-start="7.3" data-duration="3" data-media-start="25.5" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>savvy-progress</span><span class="chip"><i style="background:#e9b949"></i>effort-router</span><span class="note">each helper's job, model and cost</span></div>
+      </div>
+      <div class="screen" id="scr-steps" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-steps" style="left:-36.92px;top:-686.15px;width:1920px;height:1624.62px"><video id="v-steps" class="take" src="assets/footage/take-a.mp4" data-start="10.6" data-duration="3.5" data-media-start="29.6" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>plan-steps</span><span class="note">the plan ticks as the work lands</span></div>
+      </div>
+      <div class="screen" id="scr-gate" style="left:240px;top:36px;width:1440px">
+        <div class="shot" style="height:700px"><div class="pan" id="pan-gate" style="left:-48px;top:-1330px;width:2496px;height:2112px"><video id="v-gate" class="take" src="assets/footage/take-b2.mp4" data-start="15.3" data-duration="5.55" data-media-start="17.15" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>blast-radius</span><span class="note">asks before anything you cannot undo</span></div>
+      </div>
+      <div class="screen" id="scr-undo" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:560px"><div class="pan" id="pan-undo" style="left:-1337.5px;top:-1025px;width:2600px;height:2200px"><video id="v-undo" class="take" src="assets/footage/take-c.mp4" data-start="20.95" data-duration="1.25" data-media-start="160.8" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>checkpoint</span><span class="note">a restore point every turn</span></div>
+      </div>
+      <div class="screen" id="scr-keys" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-keys" style="left:-48.65px;top:-85.41px;width:1686.49px;height:1427.03px"><video id="v-keys" class="take" src="assets/footage/take-b.mp4" data-start="22.3" data-duration="1.9" data-media-start="24.8" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>secret-guard</span><span class="note">keys never reach the chat</span></div>
+      </div>
+      <div class="screen" id="scr-square" style="left:560px;top:26px;width:800px">
+        <div class="shot" style="height:720px"><div class="pan" id="pan-square" style="left:-784.62px;top:-470.77px;width:1600px;height:1353.85px"><video id="v-square" class="take" src="assets/footage/take-c.mp4" data-start="24.6" data-duration="3.9" data-media-start="42" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#5cc8c2"></i>modz</span><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#e9b949"></i>session-budget</span><span class="note">one panel for all of it</span></div>
+      </div>
+      <div class="screen" id="scr-done" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:560px"><div class="pan" id="pan-done" style="left:-20px;top:-660px;width:2600px;height:1760px"><video id="v-done" class="take" src="assets/footage/take-a2.mp4" data-start="28.9" data-duration="2.1" data-media-start="77.3" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#5cc8c2"></i>done-ping</span><span class="note">tests in sight, a sound at the end</span></div>
+      </div>
+      <div class="screen" id="scr-looks" style="left:560px;top:26px;width:800px">
+        <div class="shot" style="height:720px"><div class="pan" id="pan-looks" style="left:-740.74px;top:-84.44px;width:1540.74px;height:1303.7px"><video id="v-looks" class="take" src="assets/footage/take-d.mp4" data-start="31.9" data-duration="5.7" data-media-start="7.5" data-track-index="1" data-playback-rate="4" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#5cc8c2"></i>skins</span><span class="note">nine looks and a live sky</span></div>
+      </div>
+      <div class="title clip" id="title" data-start="4.7" data-duration="2.6" data-track-index="4" style="top:120px">
+        <div class="logo" style="width:699px;height:182px"><i class="tb" style="left:0px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:26px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:78px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:52px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:52px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:208px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:234px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:260px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:208px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:234px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:260px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:390px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:416px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:442px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:390px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:416px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:442px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:156px;width:23px;height:23px"></i></div>
+        <div class="sub" id="title-sub">24 mods for Claude Code</div>
+      </div>
+      <div class="cap clip" id="cap-0" data-start="0.3" data-duration="2.4" data-track-index="3" style="top:806px"><div class="plate" id="plate-0"><span class="w">Meet</span> <span class="w">the</span> <span class="w hi">village</span> <span class="w">inside</span> <span class="w">your</span> <span class="w">Claude</span> <span class="w">Code.</span></div></div>
+      <div class="cap clip" id="cap-1" data-start="7.5" data-duration="2.8" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-1"><span class="w">Every</span> <span class="w">agent</span> <span class="w">has</span> <span class="w">a</span> <span class="w hi">job.</span></div></div>
+      <div class="cap clip" id="cap-2" data-start="10.6" data-duration="3.5" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-2"><span class="w">Watch</span> <span class="w">each</span> <span class="w">one</span> <span class="w">work,</span> <span class="w hi">step</span> <span class="w hi">by</span> <span class="w hi">step.</span></div></div>
+      <div class="cap clip" id="cap-3" data-start="15.2" data-duration="3.5" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-3"><span class="w">A</span> <span class="w hi">risky</span> <span class="w">command?</span></div></div>
+      <div class="cap clip" id="cap-4" data-start="19.3" data-duration="1.5" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-4"><span class="w hi">Stopped</span> <span class="w">at</span> <span class="w">the</span> <span class="w">gate.</span></div></div>
+      <div class="cap clip" id="cap-5" data-start="20.95" data-duration="0.95" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-5"><span class="w hi">Undo</span> <span class="w">anything.</span></div></div>
+      <div class="cap clip" id="cap-6" data-start="22.3" data-duration="1.7" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-6"><span class="w">Secrets</span> <span class="w hi">stay</span> <span class="w hi">home.</span></div></div>
+      <div class="cap clip" id="cap-7" data-start="24.5" data-duration="4" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-7"><span class="w">Tests,</span> <span class="w">budget,</span> <span class="w">limits:</span> <span class="w hi">all</span> <span class="w hi">on</span> <span class="w hi">the</span> <span class="w hi">square.</span></div></div>
+      <div class="cap clip" id="cap-8" data-start="28.9" data-duration="2.1" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-8"><span class="w">A</span> <span class="w hi">ping</span> <span class="w">when</span> <span class="w">the</span> <span class="w">work</span> <span class="w">is</span> <span class="w">done.</span></div></div>
+      <div class="cap clip" id="cap-9" data-start="31.8" data-duration="3.2" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-9"><span class="w">Your</span> <span class="w">sky.</span> <span class="w hi">Your</span> <span class="w hi">colors.</span></div></div>
+      <div class="cap clip" id="cap-10" data-start="35.3" data-duration="2.8" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-10"><span class="w">Keep</span> <span class="w">the</span> <span class="w">mods</span> <span class="w">you</span> <span class="w">like.</span> <span class="w hi">Skip</span> <span class="w hi">the</span> <span class="w hi">rest.</span></div></div>
+      <div class="cap clip" id="cap-11" data-start="38.9" data-duration="3.6" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-11"><span class="w">Claude</span> <span class="w">Code,</span> <span class="w hi">with</span> <span class="w hi">the</span> <span class="w hi">lights</span> <span class="w hi">on.</span></div></div>
+      <div class="end clip" id="end" data-start="44.6" data-duration="7" data-track-index="4">
+        <div class="endline" id="end-line">24 free, open-source mods for Claude Code</div>
+        <div class="cmd" id="end-cmd"><span class="chev">›</span><span class="k">/</span><span class="k">p</span><span class="k">l</span><span class="k">u</span><span class="k">g</span><span class="k">i</span><span class="k">n</span><span class="k">&nbsp;</span><span class="k">m</span><span class="k">a</span><span class="k">r</span><span class="k">k</span><span class="k">e</span><span class="k">t</span><span class="k">p</span><span class="k">l</span><span class="k">a</span><span class="k">c</span><span class="k">e</span><span class="k">&nbsp;</span><span class="k">a</span><span class="k">d</span><span class="k">d</span><span class="k">&nbsp;</span><span class="k">p</span><span class="k">a</span><span class="k">r</span><span class="k">t</span><span class="k">a</span><span class="k">l</span><span class="k">e</span><span class="k">m</span><span class="k">r</span><span class="k">e</span><span class="k">/</span><span class="k">M</span><span class="k">O</span><span class="k">D</span><span class="k">Z</span><span class="caret" id="end-caret"></span></div>
+        <div class="url" id="end-url">github.com/partalemre/MODZ</div>
+        <div class="marquee" id="end-mods"><div class="track" id="end-track"><span class="chip"><i style="background:#b19cf3"></i>savvy-progress</span><span class="chip"><i style="background:#b19cf3"></i>plan-steps</span><span class="chip"><i style="background:#b19cf3"></i>savvy-flow</span><span class="chip"><i style="background:#b19cf3"></i>filetree</span><span class="chip"><i style="background:#f2727f"></i>blast-radius</span><span class="chip"><i style="background:#f2727f"></i>secret-guard</span><span class="chip"><i style="background:#f2727f"></i>checkpoint</span><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#b19cf3"></i>pr-card</span><span class="chip"><i style="background:#e9b949"></i>hud-pro</span><span class="chip"><i style="background:#e9b949"></i>session-budget</span><span class="chip"><i style="background:#e9b949"></i>cache-tax</span><span class="chip"><i style="background:#e9b949"></i>effort-router</span><span class="chip"><i style="background:#5cc8c2"></i>done-ping</span><span class="chip"><i style="background:#5cc8c2"></i>skins</span><span class="chip"><i style="background:#b19cf3"></i>projects</span><span class="chip"><i style="background:#b19cf3"></i>handoff</span><span class="chip"><i style="background:#5cc8c2"></i>replay-theater</span><span class="chip"><i style="background:#5cc8c2"></i>wrapped</span><span class="chip"><i style="background:#b19cf3"></i>reflect-mod</span><span class="chip"><i style="background:#f2727f"></i>refusal-card</span><span class="chip"><i style="background:#b19cf3"></i>terminal-browser</span><span class="chip"><i style="background:#b19cf3"></i>transceiver</span><span class="chip"><i style="background:#5cc8c2"></i>modz</span><span class="chip"><i style="background:#b19cf3"></i>savvy-progress</span><span class="chip"><i style="background:#b19cf3"></i>plan-steps</span><span class="chip"><i style="background:#b19cf3"></i>savvy-flow</span><span class="chip"><i style="background:#b19cf3"></i>filetree</span><span class="chip"><i style="background:#f2727f"></i>blast-radius</span><span class="chip"><i style="background:#f2727f"></i>secret-guard</span><span class="chip"><i style="background:#f2727f"></i>checkpoint</span><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#b19cf3"></i>pr-card</span><span class="chip"><i style="background:#e9b949"></i>hud-pro</span><span class="chip"><i style="background:#e9b949"></i>session-budget</span><span class="chip"><i style="background:#e9b949"></i>cache-tax</span><span class="chip"><i style="background:#e9b949"></i>effort-router</span><span class="chip"><i style="background:#5cc8c2"></i>done-ping</span><span class="chip"><i style="background:#5cc8c2"></i>skins</span><span class="chip"><i style="background:#b19cf3"></i>projects</span><span class="chip"><i style="background:#b19cf3"></i>handoff</span><span class="chip"><i style="background:#5cc8c2"></i>replay-theater</span><span class="chip"><i style="background:#5cc8c2"></i>wrapped</span><span class="chip"><i style="background:#b19cf3"></i>reflect-mod</span><span class="chip"><i style="background:#f2727f"></i>refusal-card</span><span class="chip"><i style="background:#b19cf3"></i>terminal-browser</span><span class="chip"><i style="background:#b19cf3"></i>transceiver</span><span class="chip"><i style="background:#5cc8c2"></i>modz</span></div></div>
+      </div>
+      <audio id="score" src="assets/audio/score.wav" data-start="0" data-duration="51.6" data-track-index="10" data-volume="0.92"></audio>
+      <audio id="fx-0" src="assets/audio/sfx/ui_pop.wav" data-start="0.2" data-track-index="20" data-volume="0.5"></audio>
+      <audio id="fx-1" src="assets/audio/sfx/whoosh_long.wav" data-start="2" data-track-index="21" data-volume="0.7"></audio>
+      <audio id="fx-2" src="assets/audio/sfx/riser_soft.wav" data-start="2.8" data-track-index="22" data-volume="0.45"></audio>
+      <audio id="fx-3" src="assets/audio/sfx/sparkle_chime.wav" data-start="4.8" data-track-index="23" data-volume="0.5"></audio>
+      <audio id="fx-4" src="assets/audio/sfx/ui_pop.wav" data-start="2.9" data-track-index="24" data-volume="0.35"></audio>
+      <audio id="fx-5" src="assets/audio/sfx/ui_pop.wav" data-start="3.25" data-track-index="25" data-volume="0.35"></audio>
+      <audio id="fx-6" src="assets/audio/sfx/ui_pop.wav" data-start="3.6" data-track-index="26" data-volume="0.35"></audio>
+      <audio id="fx-7" src="assets/audio/sfx/whoosh_short.wav" data-start="7.25" data-track-index="27" data-volume="0.5"></audio>
+      <audio id="fx-8" src="assets/audio/sfx/whoosh_short.wav" data-start="10.55" data-track-index="28" data-volume="0.5"></audio>
+      <audio id="fx-9" src="assets/audio/sfx/whoosh_short.wav" data-start="15.25" data-track-index="29" data-volume="0.5"></audio>
+      <audio id="fx-10" src="assets/audio/sfx/whoosh_short.wav" data-start="20.9" data-track-index="30" data-volume="0.5"></audio>
+      <audio id="fx-11" src="assets/audio/sfx/whoosh_short.wav" data-start="22.25" data-track-index="31" data-volume="0.5"></audio>
+      <audio id="fx-12" src="assets/audio/sfx/whoosh_short.wav" data-start="24.55" data-track-index="32" data-volume="0.5"></audio>
+      <audio id="fx-13" src="assets/audio/sfx/whoosh_short.wav" data-start="28.85" data-track-index="33" data-volume="0.5"></audio>
+      <audio id="fx-14" src="assets/audio/sfx/whoosh_short.wav" data-start="31.85" data-track-index="34" data-volume="0.5"></audio>
+      <audio id="fx-15" src="assets/audio/sfx/card_flick.wav" data-start="7.35" data-track-index="35" data-volume="0.6"></audio>
+      <audio id="fx-16" src="assets/audio/sfx/card_flick.wav" data-start="10.65" data-track-index="36" data-volume="0.6"></audio>
+      <audio id="fx-17" src="assets/audio/sfx/card_flick.wav" data-start="15.35" data-track-index="37" data-volume="0.6"></audio>
+      <audio id="fx-18" src="assets/audio/sfx/card_flick.wav" data-start="21" data-track-index="38" data-volume="0.6"></audio>
+      <audio id="fx-19" src="assets/audio/sfx/card_flick.wav" data-start="22.35" data-track-index="39" data-volume="0.6"></audio>
+      <audio id="fx-20" src="assets/audio/sfx/card_flick.wav" data-start="24.65" data-track-index="40" data-volume="0.6"></audio>
+      <audio id="fx-21" src="assets/audio/sfx/card_flick.wav" data-start="28.95" data-track-index="41" data-volume="0.6"></audio>
+      <audio id="fx-22" src="assets/audio/sfx/card_flick.wav" data-start="31.95" data-track-index="42" data-volume="0.6"></audio>
+      <audio id="fx-23" src="assets/audio/sfx/ui_tick.wav" data-start="11.4" data-track-index="43" data-volume="0.5"></audio>
+      <audio id="fx-24" src="assets/audio/sfx/ui_tick.wav" data-start="13.7" data-track-index="44" data-volume="0.5"></audio>
+      <audio id="fx-25" src="assets/audio/sfx/ui_tick.wav" data-start="30.1" data-track-index="45" data-volume="0.55"></audio>
+      <audio id="fx-26" src="assets/audio/sfx/whoosh_medium.wav" data-start="17" data-track-index="46" data-volume="0.6"></audio>
+      <audio id="fx-27" src="assets/audio/sfx/gate_thunk.wav" data-start="19.18" data-track-index="47" data-volume="1"></audio>
+      <audio id="fx-28" src="assets/audio/sfx/impact_low.wav" data-start="19.2" data-track-index="48" data-volume="0.55"></audio>
+      <audio id="fx-29" src="assets/audio/sfx/whoosh_medium.wav" data-start="20.9" data-track-index="49" data-volume="0.5"></audio>
+      <audio id="fx-30" src="assets/audio/sfx/sparkle_chime.wav" data-start="23.2" data-track-index="50" data-volume="0.45"></audio>
+      <audio id="fx-31" src="assets/audio/sfx/ui_pop.wav" data-start="23.65" data-track-index="51" data-volume="0.6"></audio>
+      <audio id="fx-32" src="assets/audio/sfx/ui_pop.wav" data-start="25.6" data-track-index="52" data-volume="0.6"></audio>
+      <audio id="fx-33" src="assets/audio/sfx/ui_pop.wav" data-start="26" data-track-index="53" data-volume="0.6"></audio>
+      <audio id="fx-34" src="assets/audio/sfx/ui_pop.wav" data-start="26.4" data-track-index="54" data-volume="0.6"></audio>
+      <audio id="fx-35" src="assets/audio/sfx/bell_small.wav" data-start="28.8" data-track-index="55" data-volume="0.7"></audio>
+      <audio id="fx-36" src="assets/audio/sfx/ping_done_chime.wav" data-start="29.05" data-track-index="56" data-volume="0.8"></audio>
+      <audio id="fx-37" src="assets/audio/sfx/whoosh_long.wav" data-start="33" data-track-index="57" data-volume="0.5"></audio>
+      <audio id="fx-38" src="assets/audio/sfx/sparkle_chime.wav" data-start="33.4" data-track-index="58" data-volume="0.4"></audio>
+      <audio id="fx-39" src="assets/audio/sfx/whoosh_medium.wav" data-start="38.1" data-track-index="59" data-volume="0.45"></audio>
+      <audio id="fx-40" src="assets/audio/sfx/sparkle_chime.wav" data-start="41.4" data-track-index="60" data-volume="0.55"></audio>
+      <audio id="fx-41" src="assets/audio/sfx/whoosh_long.wav" data-start="42.7" data-track-index="61" data-volume="0.5"></audio>
+      <audio id="fx-42" src="assets/audio/sfx/ping_done_soft.wav" data-start="47.5" data-track-index="62" data-volume="0.7"></audio>
+      <audio id="bed-0" src="assets/audio/sfx/bed_nature_loop.wav" data-start="3.2" data-duration="8" data-track-index="70" data-volume="0.22"></audio>
+      <audio id="bed-1" src="assets/audio/sfx/bed_nature_loop.wav" data-start="10.8" data-duration="8" data-track-index="71" data-volume="0.22"></audio>
+      <audio id="bed-2" src="assets/audio/sfx/bed_nature_loop.wav" data-start="18.4" data-duration="8" data-track-index="72" data-volume="0.22"></audio>
+      <audio id="bed-3" src="assets/audio/sfx/bed_nature_loop.wav" data-start="26" data-duration="8" data-track-index="73" data-volume="0.22"></audio>
+      <audio id="bed-4" src="assets/audio/sfx/bed_nature_loop.wav" data-start="33.6" data-duration="8" data-track-index="74" data-volume="0.22"></audio>
+      <audio id="bed-5" src="assets/audio/sfx/bed_nature_loop.wav" data-start="41.2" data-duration="2" data-track-index="75" data-volume="0.22"></audio>
+    </div>
+    <script>
+      const D = {"screens":[{"id":"agents","start":7.3,"end":10.3,"moves":[{"at":0.5,"dur":2.3,"ease":"sine.inOut","scale":1,"x":0,"y":-172.21}]},{"id":"steps","start":10.6,"end":14.1,"moves":[{"at":0,"dur":3.5,"ease":"sine.inOut","scale":1.03,"x":-22.29,"y":-35.22}]},{"id":"gate","start":15.3,"end":20.85,"moves":[{"at":3.8499999999999988,"dur":0.35,"ease":"power3.out","scale":0.71,"x":13.71,"y":582.86}]},{"id":"undo","start":20.95,"end":22.2,"moves":[{"at":0,"dur":1.25,"ease":"sine.inOut","scale":1.03,"x":-67.81,"y":-45.67}]},{"id":"keys","start":22.3,"end":24.2,"moves":[{"at":0,"dur":1.8999999999999986,"ease":"sine.inOut","scale":1.03,"x":-22.7,"y":-14.19}]},{"id":"square","start":24.6,"end":28.5,"moves":[{"at":0,"dur":3.8999999999999986,"ease":"sine.inOut","scale":1.03,"x":-41.46,"y":-29.08}]},{"id":"done","start":28.9,"end":31,"moves":[{"at":0,"dur":2.1000000000000014,"ease":"sine.inOut","scale":1.03,"x":-21.7,"y":-32.9}]},{"id":"looks","start":31.9,"end":37.6,"moves":[{"at":0,"dur":5.700000000000003,"ease":"sine.inOut","scale":1.03,"x":-39.93,"y":-15.56}]}],"dims":[[7.3,14.1],[15.3,31],[31.9,37.6]],"caps":[{"start":0.3,"end":2.7},{"start":7.5,"end":10.3},{"start":10.6,"end":14.1},{"start":15.2,"end":18.7},{"start":19.3,"end":20.8},{"start":20.95,"end":21.9},{"start":22.3,"end":24},{"start":24.5,"end":28.5},{"start":28.9,"end":31},{"start":31.8,"end":35},{"start":35.3,"end":38.1},{"start":38.9,"end":42.5}],"hook":{"push":[2.05,2.95],"zoom":3.3,"end":3.1,"lift":-150,"origin":[28.846153846153843,73.03685897435896]},"title":{"start":4.8,"end":7.3,"sub":"24 mods for Claude Code"},"end":{"start":44.6,"typeAt":45.6,"chars":39,"lift":-160,"shift":0},"T":{"hook":0,"hit":4.8,"scene1":4.8,"scene2":14.4,"rush":17,"slam":19.2,"undo":20.9,"vault":21.9,"scene3":24,"flags":25.6,"gauge":26.6,"bell":28.8,"scene4":31.2,"sweep":33,"finale":38.4,"sign":41.4,"dive":42.4,"end":43.2,"last_note":50.4},"DURATION":51.6};
+      const tl = gsap.timeline({ paused: true });
+
+      // The hook: the real window, then a push into the scene on the message box's edge, through a warm flash, into the village.
+      tl.fromTo("#hook", { scale: 0.94 }, { scale: 1, duration: 0.9, ease: "power3.out" }, 0);
+      tl.to("#hook", { scale: D.hook.zoom, y: D.hook.lift, duration: D.hook.push[1] - D.hook.push[0], ease: "power2.in", transformOrigin: D.hook.origin[0] + "% " + D.hook.origin[1] + "%" }, D.hook.push[0]);
+      tl.to("#hook", { opacity: 0, duration: 0.3, ease: "power1.in" }, D.hook.push[1] - 0.3);
+      tl.fromTo("#flash", { opacity: 0 }, { opacity: 0.85, duration: 0.22, ease: "power2.in" }, D.hook.push[1] - 0.28);
+      tl.to("#flash", { opacity: 0, duration: 0.6, ease: "power2.out" }, D.hook.push[1] - 0.04);
+      tl.fromTo("#stage", { scale: 1.12 }, { scale: 1, duration: 1.3, ease: "power3.out", transformOrigin: "50% 62%" }, D.hook.push[1] - 0.2);
+      tl.fromTo("#vignette", { opacity: 0 }, { opacity: 1, duration: 0.4 }, D.hook.push[1] - 0.2);
+
+      // The village's name at the first downbeat: blocks land, then leave.
+      tl.fromTo(".tb", { scale: 0, opacity: 0, y: -40 }, { scale: 1, opacity: 1, y: 0, duration: 0.42, ease: "back.out(2.2)", stagger: { each: 0.006, from: "center" } }, D.title.start - 0.1);
+      tl.fromTo("#title-sub", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, D.title.start + 0.55);
+      tl.to(".tb", { scale: 0, opacity: 0, duration: 0.28, ease: "power2.in", stagger: { each: 0.003, from: "edges" } }, D.title.end - 0.5);
+      tl.to("#title-sub", { opacity: 0, y: -12, duration: 0.25, ease: "power2.in" }, D.title.end - 0.45);
+      tl.fromTo("#stage", { scale: 1.045 }, { scale: 1, duration: 0.9, ease: "power3.out", transformOrigin: "50% 60%", immediateRender: false }, D.title.start);
+
+      // Screens of the real app over the village: the village dims a little, the recording lands, is re-aimed, and leaves.
+      D.dims.forEach(([from, to]) => {
+        tl.to("#dim", { opacity: 1, duration: 0.35, ease: "power2.out" }, from - 0.05);
+        tl.to("#dim", { opacity: 0, duration: 0.35, ease: "power2.in" }, to - 0.3);
+      });
+      D.screens.forEach((c) => {
+        const el = "#scr-" + c.id;
+        tl.fromTo(el, { opacity: 0, scale: 0.86, y: 46 }, { opacity: 1, scale: 1, y: 0, duration: 0.46, ease: "back.out(1.4)" }, c.start);
+        c.moves.forEach((m) => tl.to("#pan-" + c.id, { x: m.x, y: m.y, scale: m.scale, duration: m.dur, ease: m.ease, transformOrigin: "0 0" }, c.start + m.at));
+        tl.fromTo(el + " .chips > *", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.07 }, c.start + 0.22);
+        tl.to(el, { opacity: 0, scale: 0.96, y: -24, duration: 0.28, ease: "power2.in" }, c.end - 0.28);
+      });
+
+      // Words.
+      D.caps.forEach((c, i) => {
+        const plate = "#plate-" + i;
+        tl.fromTo(plate, { opacity: 0, scale: 0.9, y: 16 }, { opacity: 1, scale: 1, y: 0, duration: 0.36, ease: "back.out(1.6)" }, c.start);
+        tl.fromTo(plate + " .w", { opacity: 0, yPercent: 55 }, { opacity: 1, yPercent: 0, duration: 0.4, ease: "power3.out", stagger: 0.05 }, c.start + 0.06);
+        tl.to(plate, { opacity: 0, y: -14, duration: 0.26, ease: "power2.in" }, c.end - 0.26);
+      });
+
+      // The gate drops: the picture takes the hit.
+      tl.fromTo("#stage", { y: 0 }, { y: 16, duration: 0.07, ease: "power4.out", immediateRender: false }, D.T.slam);
+      tl.to("#stage", { y: 0, duration: 0.5, ease: "elastic.out(1.1, 0.35)" }, D.T.slam + 0.07);
+
+      // The end: one line, the command typed out, where to find it, every mod's name passing by.
+      // The last shot slides up so the villagers stand above the closing words instead of behind them.
+      // In the feed cut it slides sideways instead: the village's name stands right of the middle and was cut off.
+      if (D.end.lift || D.end.shift) tl.to("#stage", { x: D.end.shift, y: D.end.lift, duration: 2.4, ease: "power2.inOut" }, D.T.dive);
+      tl.fromTo("#end", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, D.end.start);
+      tl.fromTo("#end-line", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, D.end.start + 0.15);
+      tl.fromTo("#end-cmd", { opacity: 0, y: 20, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.4)" }, D.end.start + 0.5);
+      tl.fromTo("#end-cmd .k", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: 0.042 }, D.end.typeAt);
+      tl.fromTo("#end-caret", { opacity: 1 }, { opacity: 0, duration: 0.01, repeat: 9, yoyo: true, repeatDelay: 0.3 }, D.end.typeAt + D.end.chars * 0.042 + 0.2);
+      tl.fromTo("#end-url", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, D.end.typeAt + D.end.chars * 0.042 + 0.1);
+      tl.fromTo("#end-mods", { opacity: 0 }, { opacity: 1, duration: 0.6 }, D.end.start + 0.9);
+      tl.fromTo("#end-track", { x: 0 }, { x: -1500, duration: D.DURATION - D.end.start - 0.9, ease: "none" }, D.end.start + 0.9);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

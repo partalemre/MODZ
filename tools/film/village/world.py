@@ -101,7 +101,7 @@ def build(scene):
         b = Boxes()
         w, d = R.uniform(10.5, 12.5), R.uniform(8.5, 10.0)
         dy = R.uniform(-1.6, 1.6)
-        b.add(x - w / 2, dy - d / 2, -0.3, w, d, 1.1, R.choice(['#cdbf9f', '#c4b592', '#b9a985']), 'soft', 0.03)
+        b.add(x - w / 2, dy - d / 2, -0.3, w, d, 1.1, R.choice(['#dcc8a0', '#d2bc93', '#c6ae87']), 'soft', 0.03)
         b.build('stone', bevel=0.45, segments=3)
         cap = Boxes()
         cap.add(-w / 2 + 1.2, -d / 2 + 1.2, 0, w - 2.4, d - 2.4, 0.5, '#d6ffb0', 'glow:step')
@@ -146,7 +146,7 @@ def build(scene):
     for i in range(-11, 12):
         for j in range(-2, 9):
             if abs(i) + max(0, j - 5) * 2 < 13 and not (-1 <= j <= 0):
-                sq.add(SQUARE_X + i * 9 - 4.2, j * 9 + 6, -0.25, 8.4, 8.4, 0.9, R.choice(['#d8cfbf', '#cfc6b5', '#c4baa8']), 'soft', 0.03)
+                sq.add(SQUARE_X + i * 9 - 4.2, j * 9 + 6, -0.25, 8.4, 8.4, 0.9, R.choice(['#e0d2ba', '#d6c6ac', '#cab99f']), 'soft', 0.03)
     sq.build('plaza', bevel=0.3)
     P.tower((SQUARE_X - 11, 62, 0), w=11, h=34, clock=True, open_top=True)
     made['bell'] = bell((SQUARE_X, 73, 86))

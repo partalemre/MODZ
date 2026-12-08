@@ -46,15 +46,16 @@ def piecewise(points, t):
 
 # ---------------------------------------------------------------- the day
 
-NIGHT = dict(zenith='#101a4a', horizon='#3d4fa0', ground='#27336c', strength=1.0, sun='#c4d2ff', sun_e=2.8, elev=52, az=-28,
-             fill='#8a9cf0', fill_e=1.2, win=7.0, lamp=9.0, light=1.0, star=7.0)
-DAWN = dict(zenith='#5f84cc', horizon='#ffc49a', ground='#eab59a', strength=0.85, sun='#ffb27a', sun_e=3.0, elev=14, az=62,
-            fill='#9fb0e6', fill_e=0.7, win=2.0, lamp=1.5, light=0.3, star=0.0)
-DAY = dict(zenith='#3d8fe6', horizon='#bfe2fb', ground='#aed6f2', strength=0.9, sun='#fff0d8', sun_e=5.2, elev=48, az=-34,
-           fill='#bcd6ff', fill_e=0.9, win=0.25, lamp=0.0, light=0.0, star=0.0)
-DUSK = dict(zenith='#474c9c', horizon='#ff9a6e', ground='#d98a78', strength=1.15, sun='#ffa468', sun_e=5.0, elev=16, az=-66,
-            fill='#a79be6', fill_e=1.5, win=3.0, lamp=4.0, light=0.5, star=0.6)
-NIGHT2 = dict(NIGHT, strength=1.1, sun_e=3.0, fill_e=1.3)
+# Each look is lit as a whole: a warm key and cool sky in the shadows. The lowest stop shows at the horizon's edge, so it stays sky.
+NIGHT = dict(zenith='#0f1946', horizon='#34489c', ground='#27336c', strength=1.0, sun='#bccbff', sun_e=2.6, elev=52, az=-28,
+             fill='#7f90e6', fill_e=1.1, win=7.0, lamp=9.0, light=1.0, star=7.0)
+DAWN = dict(zenith='#5a7fc8', horizon='#ffc29a', ground='#eab59a', strength=0.85, sun='#ffb174', sun_e=3.2, elev=14, az=62,
+            fill='#93a6e6', fill_e=0.6, win=2.0, lamp=1.5, light=0.3, star=0.0)
+DAY = dict(zenith='#4a8fe0', horizon='#bfe2fb', ground='#b4d8f0', strength=0.9, sun='#ffe9c8', sun_e=5.0, elev=44, az=-34,
+           fill='#a7c4f4', fill_e=0.75, win=0.25, lamp=0.0, light=0.0, star=0.0)
+DUSK = dict(zenith='#3f4797', horizon='#ff9f6c', ground='#d98a78', strength=1.05, sun='#ffa868', sun_e=4.8, elev=16, az=-66,
+            fill='#8f95e8', fill_e=1.4, win=3.0, lamp=4.0, light=0.5, star=0.6)
+NIGHT2 = dict(NIGHT, strength=1.1, sun_e=3.0, fill_e=1.3, light=0.6)
 DAYLIGHT = [(0.0, NIGHT), (T['hit'] - 1.5, NIGHT), (T['hit'] + 0.9, DAWN), (T['scene1'] + 4.4, DAY), (T['scene4'] - 0.6, DAY),
             (T['scene4'] + 3.4, DUSK), (T['finale'] - 0.4, NIGHT2), (60, NIGHT2)]
 LAMP_WATTS = 260000.0

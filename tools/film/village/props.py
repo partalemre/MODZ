@@ -8,19 +8,19 @@ from lib import Boxes, Vox
 
 R = random.Random(11)
 
-GRASS = ['#6dbb4f', '#63b048', '#78c65a', '#5ba843']
+GRASS = ['#7fbd50', '#77b44a', '#87c357', '#71ab46']
 DIRT = ['#9a6b45', '#8a5d3b', '#7d5536']
 STONE = ['#c9c3b6', '#b9b4a8', '#a9a497']
 WOOD = '#b07a45'
 WOOD_D = '#8a5a30'
 WOOD_DD = '#6e4421'
-CREAM = '#f3e8d2'
-CREAM_D = '#e3d3b4'
+CREAM = '#f2e3c7'
+CREAM_D = '#dfcaa6'
 CLAY = '#d97757'
 CLAY_D = '#b85a3e'
-SLATE = '#6384b8'
+SLATE = '#5d7fc0'
 SLATE_D = '#4c6a9c'
-TEAL = '#4db6a0'
+TEAL = '#44ad98'
 TEAL_D = '#36907e'
 PLUM = '#a878c0'
 PLUM_D = '#8559a0'
@@ -28,8 +28,8 @@ GOLD = '#f2c14e'
 GLOW = '#ffd98a'
 WHITE = '#f4f3ee'
 INK = '#2a2733'
-LEAF = ['#6fc27a', '#62b56e', '#7ccc84', '#58a866']
-PINE = ['#3f8f5f', '#37815a', '#2f7450']
+LEAF = ['#63b05f', '#58a356', '#72bd67', '#4f964f']
+PINE = ['#327f57', '#2b714f', '#246345']
 
 
 def terrain(x0, x1, y0, y1, cell=4, river=None):
@@ -42,11 +42,11 @@ def terrain(x0, x1, y0, y1, cell=4, river=None):
             if y > 150:
                 rise = min(5, int((y - 150) / 46) + (1 if math.sin(x * 0.011) + math.sin(x * 0.027 + 2) > 0.7 else 0))
             if river and abs(x - river(y)) < 13:
-                g.put(i, j, -2, '#5fb0dc', 'water')
+                g.put(i, j, -2, '#45afd3', 'water')
                 g.put(i, j, -3, DIRT[1], 'matte')
                 continue
             if river and abs(x - river(y)) < 18:
-                g.put(i, j, -1, '#d9c7a3', 'matte')
+                g.put(i, j, -1, '#e0caa0', 'matte')
                 continue
             for k in range(-1, rise):
                 g.put(i, j, k, DIRT[(i + j + k) % 3] if k < rise - 1 else R.choice(GRASS), 'matte')
@@ -120,7 +120,7 @@ def flowers(loc, n=5, spread=10):
     for _ in range(n):
         x, y = R.uniform(-spread, spread), R.uniform(-spread / 2, spread / 2)
         hgt = R.uniform(2, 4)
-        b.add(x, y, 0, 0.7, 0.7, hgt, '#5fa457', 'matte')
+        b.add(x, y, 0, 0.7, 0.7, hgt, '#679c45', 'matte')
         c = R.choice(['#f2727f', '#f2c14e', '#f4f3ee', '#e07bc0', '#b19cf3'])
         b.add(x - 0.8, y - 0.4, hgt, 2.3, 1.5, 1.6, c, 'toy')
     return b.build('flowers', bevel=0.12, loc=loc)
@@ -131,7 +131,7 @@ def tufts(loc, n=6, spread=12):
     for _ in range(n):
         x, y = R.uniform(-spread, spread), R.uniform(-spread / 2, spread / 2)
         for s in range(3):
-            b.add(x + s * 0.9, y, 0, 0.7, 0.7, R.uniform(1.5, 3.5), R.choice(['#5fa457', '#8fd07c']), 'matte')
+            b.add(x + s * 0.9, y, 0, 0.7, 0.7, R.uniform(1.5, 3.5), R.choice(['#679c45', '#9cc766']), 'matte')
     return b.build('tufts', loc=loc)
 
 

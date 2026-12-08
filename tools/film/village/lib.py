@@ -37,6 +37,7 @@ FINISH = {
     'roof': dict(rough=0.72, coat=0.0),
     'soft': dict(rough=0.7, coat=0.0),
     'toy': dict(rough=0.42, coat=0.25),
+    'shell': dict(rough=0.62, coat=0.0),  # a creature's painted plastic: no coat, so cube edges do not catch the sky
     'gloss': dict(rough=0.2, coat=0.5),
     'metal': dict(rough=0.35, coat=0.0, metallic=0.9),
     'glow': dict(rough=0.5, coat=0.0, emit=1.0),
@@ -209,7 +210,7 @@ class Vox:
                             self.put(x + t, y + c, z + len(rows) - 1 - r, col, f)
         return self
 
-    def build(self, name, bevel=0.14, parent=None, loc=None):
+    def build(self, name, bevel=0.14, parent=None, loc=None, segments=2):
         boxes = Boxes()
         s = self.cell
         near = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
@@ -217,7 +218,7 @@ class Vox:
             if all((i + a, j + b, k + c) in self.cells for a, b, c in near):
                 continue
             boxes.add(i * s, j * s, k * s, s, s, s, color, fin, self.jitter)
-        return boxes.build(name, bevel=bevel * s / 2 if bevel else 0, parent=parent, loc=loc)
+        return boxes.build(name, bevel=bevel * s / 2 if bevel else 0, parent=parent, loc=loc, segments=segments)
 
 
 def empty(name, parent=None, loc=(0, 0, 0)):
@@ -243,6 +244,84 @@ def sprites():
 GROUND_ROW = 26  # the grid row the feet stand on
 MID_X = 15
 HALF = 6.0  # half the body's depth at its thickest
+CORE = (7, 10, 23, 22)  # the middle every outfit is cut for, as the app draws it: x0, y0, x1, y1 (ends excluded)
+CREATURE_JITTER = 0.03  # a toy's paint, not noise: neighbouring voxels differ only just
+# How thick a piece outside the middle may grow (cells each side of its centre), by the group it is drawn in;
+# flat things (a flag, a page, a shield) stay slabs, claws and a hermit's shell get some heft.
+CAP = {'bk': 3, 'bd': 2, 'it': 2, 'pan': 2}
+CAP_FLAT = 1
+
+
+def _rgb255(c):
+    """A sprite colour as (r, g, b) 0-255 and its alpha."""
+    h = c.strip().lower()
+    if h.startswith('rgba'):
+        r, g, b, a = [float(v) for v in h[5:-1].split(',')]
+        return (r, g, b), a
+    h = h.lstrip('#')
+    if len(h) == 3:
+        h = ''.join(ch * 2 for ch in h)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)), 1.0
+
+
+def _paint(stack, keep):
+    """The colour of the topmost entry `keep` accepts, laid over what lies under it when it is see-through."""
+    entries = [c for c, cls in stack if keep(cls)]
+    if not entries:
+        return None
+    rgb, a = _rgb255(entries[-1])
+    for under in reversed(entries[:-1]):
+        if a >= 1:
+            break
+        u, ua = _rgb255(under)
+        rgb = tuple(a * x + (1 - a) * y for x, y in zip(rgb, u))
+        a = a + (1 - a) * ua
+    if a < 1:
+        rgb = tuple(a * x + (1 - a) * 255 for x in rgb)
+    return '#%02x%02x%02x' % tuple(int(round(v)) for v in rgb)
+
+
+def _shade(color, k):
+    r, g, b, a = rgb(color)
+    return (min(1, r * k), min(1, g * k), min(1, b * k), a)
+
+
+def _segments(pixels):
+    """Each pixel's row run: (start, width) of the unbroken stretch of `pixels` it lies in."""
+    runs = {}
+    for px, py in pixels:
+        if (px - 1, py) in pixels:
+            continue
+        w = 1
+        while (px + w, py) in pixels:
+            w += 1
+        for i in range(w):
+            runs[(px + i, py)] = (px, w)
+    return runs
+
+
+def _parts_of(pixels):
+    """The 4-connected pieces of a set of pixels."""
+    left, pieces = set(pixels), []
+    while left:
+        todo, piece = [left.pop()], set()
+        while todo:
+            p = todo.pop()
+            piece.add(p)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (p[0] + dx, p[1] + dy)
+                if q in left:
+                    left.remove(q)
+                    todo.append(q)
+        pieces.append(piece)
+    return pieces
+
+
+def _core_half(px, py):
+    """The middle's depth at a pixel: a rounded box, full in the face, easing off toward every edge."""
+    u = (px + 0.5 - (CORE[0] + CORE[2]) / 2) / ((CORE[2] - CORE[0]) / 2)
+    v = (py + 0.5 - (CORE[1] + CORE[3]) / 2) / ((CORE[3] - CORE[1]) / 2)
+    return max(3, round(HALF * ((1 - abs(u) ** 4) * (1 - abs(v) ** 4)) ** 0.25))
 
 
 def _grid(rects):
@@ -273,48 +352,130 @@ def _edge_distance(pixels):
     return dist
 
 
-def creature(name, sprite, bevel=0.13):
-    """
-    A villager as a small figure: root empty at its feet, facing -Y, with the parts `body`, `back`, `legA`, `legB`
-    and `prop` as children (each its own object, so it can move as the sprite's groups do in the app).
-    """
-    cells = _grid(sprites()[sprite])
-    root = empty(name)
-    body_px = {p for p, stack in cells.items() if stack[-1][1] == 'bd'}
-    dist = _edge_distance(body_px)
-    parts = {'body': Boxes(), 'back': Boxes(), 'legA': Boxes(), 'legB': Boxes(), 'prop': Boxes()}
-    J = 0.035
+def _is(cls):
+    return lambda k: k == cls
 
-    for (px, py), stack in cells.items():
-        color, cls = stack[-1]
-        if color.startswith('rgba'):
+
+def _xz(px, py):
+    return px - MID_X, GROUND_ROW - py - 1
+
+
+def _sculpt_core(v, cells, core, tones):
+    """
+    The middle as a rounded block of cubes: the sprite on its face, each row's edge colour wrapped round the sides
+    and back (so a shirt goes all the way round), eyes and what it wears standing one cube proud.
+    """
+    front = {}
+    runs = _segments(core)
+    top, foot = CORE[1], CORE[3] - 1
+    for (px, py) in core:
+        stack = cells[(px, py)]
+        color = _paint(stack, _is('bd'))
+        start, w = runs[(px, py)]
+        rim = _paint(cells[(start if px < MID_X else start + w - 1, py)], _is('bd'))
+        side = _shade(rim, 0.86 + 0.14 * (foot - py) / (foot - top))
+        drawn = [c.lower() for c, k in stack if k == 'bd']
+        is_eye = color == INK or (len(drawn) > 1 and drawn[-2] == INK)
+        h = _core_half(px, py)
+        x, z = _xz(px, py)
+        for j in range(-h + 1, h):
+            v.put(x, j, z, side, 'shell')
+        v.put(x, -h, z, color, 'shell')
+        front[(px, py)] = -h
+        if is_eye or color not in tones:
+            v.put(x, -h - 1, z, color, 'gloss' if is_eye else 'shell')
+            front[(px, py)] = -h - 1
+    return front
+
+
+def _sculpt_hat(v, cells, hat):
+    """What sits on the head: round in plan, each row as deep as it is wide (a brim a disc, a crown a drum)."""
+    front = {}
+    runs = _segments(hat)
+    for (px, py) in hat:
+        start, w = runs[(px, py)]
+        deep = min(w / 2, HALF + 1)
+        t = (px + 0.5 - start - w / 2) / (w / 2)
+        h = max(1, round(deep * math.sqrt(max(0.0, 1 - t * t))))
+        rim = _paint(cells[(start if px < MID_X else start + w - 1, py)], _is('bd'))
+        x, z = _xz(px, py)
+        for j in range(-h + 1, h):
+            v.put(x, j, z, _shade(rim, 0.95), 'shell')
+        v.put(x, -h, z, _paint(cells[(px, py)], _is('bd')), 'shell')
+        front[(px, py)] = -h
+    return front
+
+
+def _sculpt_piece(v, colors, piece, cap, shift=0):
+    """A claw, a tail, a tool: thick in its middle, thinner at its edge, at most `cap` cubes each side of its centre."""
+    dist = _edge_distance(piece)
+    front = {}
+    for p in piece:
+        h = min(cap, dist[p])
+        x, z = _xz(*p)
+        for j in range(-h + shift, h + shift):
+            v.put(x, j, z, colors[p] if j == -h + shift else _shade(colors[p], 0.92), 'shell')
+        front[p] = -h + shift
+    return front
+
+
+BODY_CLASSES = ('bd', 'bk', 'la', 'lb')
+
+
+def creature(name, sprite, bevel=0.0):
+    """
+    A villager as a small voxel figure: root empty at its feet, facing -Y, with the parts `body`, `back`, `legA`,
+    `legB` and `prop` as children (each its own object, so it can move as the sprite's groups do in the app). The
+    front shows the app's sprite pixel for pixel; the depth is sculpted: a rounded middle, a round hat, claws and
+    tools with heft of their own, and the legs in pairs, front and back.
+    """
+    rects = sprites()[sprite]
+    cells = _grid(rects)
+    root = empty(name)
+    tones = {r[4].lower() for r in rects if r[:4] in ([7, 11, 16, 10], [8, 10, 14, 1], [8, 21, 14, 1])}
+    v = {k: Vox(1, CREATURE_JITTER) for k in ('body', 'back', 'legA', 'legB', 'prop')}
+
+    body_px = {p for p, s in cells.items() if any(k == 'bd' for _, k in s)}
+    core = {p for p in body_px if CORE[0] <= p[0] < CORE[2] and CORE[1] <= p[1] < CORE[3]}
+    front = _sculpt_core(v['body'], cells, core, tones)
+    front.update(_sculpt_hat(v['body'], cells, {p for p in body_px - core if p[1] < CORE[1]}))
+    beside = {p for p in body_px - core if p[1] >= CORE[1]}
+    for piece in _parts_of(beside):
+        front.update(_sculpt_piece(v['body'], {p: _paint(cells[p], _is('bd')) for p in piece}, piece, CAP['bd']))
+
+    back = {p for p, s in cells.items() if any(k == 'bk' for _, k in s)}
+    for piece in _parts_of(back):
+        _sculpt_piece(v['back'], {p: _paint(cells[p], _is('bk')) for p in piece}, piece, CAP['bk'], shift=1)
+
+    for cls, part in (('la', 'legA'), ('lb', 'legB')):
+        for p, s in cells.items():
+            if any(k == cls for _, k in s):
+                x, z = _xz(*p)
+                color = _paint(s, _is(cls))
+                for j in (-4, -3, 2, 3):
+                    v[part].put(x, j, z, color if j in (-4, 2) else _shade(color, 0.9), 'shell')
+
+    # What it carries: a piece that crosses the body is held in front of it, any other stands free beside it.
+    is_prop = lambda k: k not in BODY_CLASSES  # noqa: E731
+    held = {p for p, s in cells.items() if any(is_prop(k) for _, k in s)}
+    for piece in _parts_of(held):
+        colors = {p: _paint(cells[p], is_prop) for p in piece}
+        over = [front[p] for p in piece if p in front]
+        if over:
+            for p in piece:
+                x, z = _xz(*p)
+                v['prop'].put(x, min(over) - 2, z, colors[p], 'shell')
+                v['prop'].put(x, min(over) - 1, z, _shade(colors[p], 0.92), 'shell')
             continue
-        x, z = px - MID_X, GROUND_ROW - py - 1
-        if cls == 'bd':
-            half = min(HALF, 2.5 + 1.75 * (dist.get((px, py), 1) - 1))
-            # A face detail (an eye, a glint) is a thin front plate over what lies under it.
-            under = next((c for c, k in reversed(stack[:-1]) if k == 'bd' and c != color and not c.startswith('rgba')), None)
-            is_detail = under is not None and (color == INK or (len(stack) > 2 and stack[-2][0] == INK))
-            if is_detail:
-                parts['body'].add(x, -half, z, 1, 2 * half, 1, under, 'toy', J)
-                parts['body'].add(x, -half - 0.4, z, 1, 0.6, 1, color, 'gloss')
-            else:
-                parts['body'].add(x, -half, z, 1, 2 * half, 1, color, 'toy', J)
-        elif cls == 'bk':
-            parts['back'].add(x, -1.0, z, 1, 5.0, 1, color, 'toy', J)
-        elif cls in ('la', 'lb'):
-            key = 'legA' if cls == 'la' else 'legB'
-            parts[key].add(x, -3.6, z, 1, 2, 1, color, 'toy', J)
-            parts[key].add(x, 1.6, z, 1, 2, 1, color, 'toy', J)
-        else:
-            over_body = any(k == 'bd' for _, k in stack[:-1])
-            if over_body:
-                parts['prop'].add(x, -HALF - 2.0, z, 1, 2.0, 1, color, 'toy', J)
-            else:
-                parts['prop'].add(x, -1.6, z, 1, 3.2, 1, color, 'toy', J)
-    built = {}
-    for key, boxes in parts.items():
-        built[key] = boxes.build(f'{name}.{key}', bevel=bevel, parent=root)
+        groups = {k for p in piece for _, k in cells[p] if is_prop(k)}
+        _sculpt_piece(v['prop'], colors, piece, max(CAP.get(k, CAP_FLAT) for k in groups))
+
+    built = {key: vox.build(f'{name}.{key}', bevel=bevel, parent=root, segments=1) for key, vox in v.items()}
+    for ob in built.values():
+        # Each cube edge shades as the face it belongs to: a soft edge in silhouette, no bright seam across a body at night.
+        if 'bevel' in ob.modifiers:
+            ob.modifiers['bevel'].harden_normals = True
+    print(f'creature {name}: {sum(len(ob.data.polygons) for ob in built.values()) // 6} cubes')
     return root, built
 
 

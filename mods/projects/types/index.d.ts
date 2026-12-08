@@ -92,3 +92,122 @@ declare module 'claude-code' {
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number } }
   }
 }
+
+// ── The project page: one project's requests and the plans that served them ──
+// Two kinds of fact, kept apart everywhere: `Ask` and what hangs under it is MEASURED from the transcripts; `RequestRow`
+// is STATED (by the working chat, the compile call or the owner). A ticked step never proves a request was met.
+
+// What one main-loop call did while a step was under way, in plain words: a step's sub-step.
+export type SubStep = { at: string; label: string; tool: string }
+
+// A helper (subagent) a chat launched, with what its own transcript measured.
+export type HelperRun = {
+  id: string
+  description: string
+  type: string
+  // The resolved model id; '' when the records do not name it.
+  model: string
+  startedAt: string
+  // First to last line of its transcript; 0 when it left none.
+  ms: number
+  // Fresh input + cache writes + output, as `spent` counts everywhere else in this mod.
+  tokens: number
+  cacheRead: number
+  // List-price equivalent in dollars (the plan is a subscription, so this is a size, not a bill); null when the model has no known price.
+  usd: number | null
+  tools: number
+  isFinished: boolean
+  // Its own step notes or task subjects, oldest first, at most 12.
+  notes: string[]
+}
+
+export type AskStep = {
+  subject: string
+  status: TaskStatus
+  // False when it went from pending to completed without being seen under way (ticked in bulk): its time is unknown.
+  wasSeenUnderWay: boolean
+  // '' when never seen under way.
+  startedAt: string
+  // 0 when unknown.
+  ms: number
+  // Main-loop calls made while it was under way.
+  tools: number
+  // The first 12 of those calls in plain words; `moreSubs` counts the rest.
+  subs: SubStep[]
+  moreSubs: number
+  // Ids of the helpers launched while it was under way (see Ask.helpers).
+  helpers: string[]
+}
+
+// One list of steps a turn built (the desktop plan or the task list).
+export type AskList = { intro: string; steps: AskStep[] }
+
+// One message the owner wrote himself, with what the chat did in answer until his next message.
+export type Ask = {
+  // `${chat}:${first 8 characters of the line's uuid}`
+  id: string
+  chat: string
+  chatTitle: string
+  at: string
+  // His words: text parts only, reminder blocks taken out, at most 2000 characters.
+  text: string
+  images: number
+  // What the turn's plan call said this message was to the chat; '' when the turn made no plan.
+  scope: 'first_task' | 'continuation' | 'new_task' | ''
+  // The ask this one continues (same chat, scope `continuation`); '' when it starts a task.
+  follows: string
+  lists: AskList[]
+  helpers: HelperRun[]
+  // Helpers launched while no step was under way.
+  looseHelpers: string[]
+  tools: number
+  // His message to the last line before his next one.
+  ms: number
+  // The main loop's own spend in the turn, helpers apart.
+  tokens: number
+  usd: number | null
+  // The last text the assistant wrote in the turn, at most 600 characters.
+  reply: string
+  isLive: boolean
+}
+
+export type RequestState = 'open' | 'doing' | 'written' | 'live' | 'seen' | 'dropped'
+export type RequestBy = 'chat' | 'compile' | 'owner'
+
+// A request in compiled form. Stated, never measured.
+export type RequestRow = {
+  // 'R1', 'R2', … within the project; never reused.
+  id: string
+  // One plain line.
+  text: string
+  state: RequestState
+  // What was done for it, one line; '' when nothing is said.
+  note: string
+  // The asks it compiles.
+  asks: string[]
+  // The steps said to serve it: indexes into Ask.lists[list].steps[step].
+  steps: { ask: string; list: number; step: number }[]
+  by: RequestBy
+  at: string
+  changedAt: string
+  // The chat that last changed it; '' for the compile call.
+  chat: string
+  history: { state: RequestState; at: string; by: RequestBy; chat: string }[]
+}
+
+// `<own>/ledger/<key>.json`: the one durable file of a project's requests. Plain JSON so any tool or agent can read it.
+export type Ledger = { version: 1; project: string; nextId: number; requests: RequestRow[] }
+
+// What the project page reads: `<own>/p/<key>.js` runs `window.PROJECT_PAGE = …; window.onProjectPage && window.onProjectPage()`.
+export type ProjectPage = {
+  at: number
+  language: string
+  key: string
+  project: Project
+  // Newest first.
+  asks: Ask[]
+  ledger: Ledger
+  ledgerPath: string
+  // Chats of the project that are not on this disk (cloud chats) cannot be counted; chats on disk that could not be read are counted here.
+  unreadChats: number
+}

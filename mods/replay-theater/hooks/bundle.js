@@ -629,11 +629,23 @@ function summaryName(summary, lang) {
 }
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/;
+const RELAYED = /^\s*(?:Another Claude session sent a message:\s*)?<cross-session-message from="[^\n]*(?:\n|$)/;
+const RELAYED_ENDS = ["<artifact-content-authored-by-others", "</cross-session-message>"];
+function relayedWords(text) {
+  const opening = text.match(RELAYED)?.[0];
+  if (opening === undefined)
+    return null;
+  const body = text.slice(opening.length);
+  const end = Math.min(...RELAYED_ENDS.map((mark) => body.indexOf(mark)).filter((at) => at >= 0), body.length);
+  return body.slice(0, end).trim();
+}
 function turnName(text, lang) {
-  const own = text.replace(REMINDER, "");
+  const unreminded = text.replace(REMINDER, "");
+  const relayed = relayedWords(unreminded);
+  const own = relayed ?? unreminded;
   if (own.trim() !== "" && !isMachineText(own))
     return own.replace(HANDED, "");
-  if (!isMachineText(text))
+  if (relayed === null && !isMachineText(text))
     return text.replace(HANDED, "");
   const head = text.slice(0, SCAN_CHARS);
   const command = head.match(COMMAND$1);

@@ -91,13 +91,32 @@ const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]
 // The app's own notes to Claude, wrapped around a prompt: never the person's words.
 const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/
 
+// A message from another chat arrives wrapped by the app, its opening tag on a line of its own and maybe after the
+// app's own line: the wrapper named the turn on Restore points and Watch last turn (seen 2026-12-08). The rest of the
+// opening line is the tag, so a label kept cut inside it ("from-name=\"Modz tanıtım fi…") has no words of the person.
+const RELAYED = /^\s*(?:Another Claude session sent a message:\s*)?<cross-session-message from="[^\n]*(?:\n|$)/
+// The message's own words end at the app's notice about others' Artifact content or at the closing tag.
+const RELAYED_ENDS = ['<artifact-content-authored-by-others', '</cross-session-message>']
+
+// The words another chat sent, or null when the text is not such a message.
+function relayedWords(text: string): string | null {
+  const opening = text.match(RELAYED)?.[0]
+  if (opening === undefined) return null
+  const body = text.slice(opening.length)
+  const end = Math.min(...RELAYED_ENDS.map(mark => body.indexOf(mark)).filter(at => at >= 0), body.length)
+
+  return body.slice(0, end).trim()
+}
+
 /** The plain name of a turn: "Helper finished: …", "/skin command", "Automatic turn", or the person's own text. */
 export function turnName(text: string, lang: Lang): string {
   // A note the app puts before the person's words (the list of linked chats, in a chat started from another) is not
   // the turn: with it in front the first turn of such a chat was named "Automatic turn" (seen 2026-12-08).
-  const own = text.replace(REMINDER, '')
+  const unreminded = text.replace(REMINDER, '')
+  const relayed = relayedWords(unreminded)
+  const own = relayed ?? unreminded
   if (own.trim() !== '' && !isMachineText(own)) return own.replace(HANDED, '')
-  if (!isMachineText(text)) return text.replace(HANDED, '')
+  if (relayed === null && !isMachineText(text)) return text.replace(HANDED, '')
   const head = text.slice(0, SCAN_CHARS)
   const command = head.match(COMMAND)
   if (command !== null) return say(SAID.command, lang, `/${command[1]}`)

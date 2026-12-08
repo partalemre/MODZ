@@ -1,4 +1,4 @@
-// record <title-substring> <seconds> <out.mp4> [--fps 60]
+// record <title-substring | window id> <seconds> <out.mp4> [--fps 60]
 // Records one on-screen window of the Claude app alone (ScreenCaptureKit window filter, no pointer) to an H.264 mp4
 // at the window's pixel size. SCK only sends a frame when the window changes, so a clock-driven tick writes the
 // latest frame into every slot: the file has a steady fps timeline and real-time duration.
@@ -116,7 +116,7 @@ let content: SCShareableContent
 do { content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) }
 catch { fail("ScreenCaptureKit refused (Screen Recording permission?): \(error.localizedDescription)") }
 let matches = content.windows.filter {
-    $0.owningApplication?.applicationName == "Claude" && $0.windowLayer == 0 && $0.isOnScreen && ($0.title ?? "").contains(needle)
+    $0.owningApplication?.applicationName == "Claude" && $0.windowLayer == 0 && $0.isOnScreen && (($0.title ?? "").contains(needle) || String($0.windowID) == needle)
 }
 guard let window = matches.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
     fail("no on-screen Claude window with title containing \"\(needle)\"")

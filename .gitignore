@@ -15,4 +15,5 @@ tools/film/edit/assets
 tools/film/edit/AGENTS.md
 tools/film/edit/CLAUDE.md
 tools/film/edit/renders/
+tools/film/edit/.hyperframes/artifacts/
 tools/film/edit/node_modules/

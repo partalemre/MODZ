@@ -118,8 +118,8 @@ const html = `<!doctype html>
       .pan { position: absolute; left: 0; top: 0; }
       .chips { display: flex; gap: 10px; margin-top: 14px; justify-content: center; }
       .chip { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px 9px 13px; border-radius: 999px; background: rgba(18,16,26,0.86);
-        font: 600 23px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; color: #f1ece3; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
-      .chip i { display: block; width: 11px; height: 11px; border-radius: 3px; }
+        font: 600 ${F.chipSize}px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; color: #f1ece3; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
+      .chip i { display: block; width: 13px; height: 13px; border-radius: 3px; }
       .cap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
       .plate { display: block; padding: 14px 38px 20px; border-radius: 26px; background: rgba(18,16,26,0.84); font-weight: 560; font-size: ${F.capSize}px; line-height: 1.12;
         letter-spacing: -0.012em; font-variation-settings: "opsz" 96, "SOFT" 60; box-shadow: 0 14px 44px rgba(12,10,30,0.42); white-space: nowrap; }
@@ -161,7 +161,7 @@ const html = `<!doctype html>
       const tl = gsap.timeline({ paused: true });
 
       // The hook: the real window, then a push into the scene on the message box's edge, through a warm flash, into the village.
-      tl.fromTo("#hook", { opacity: 0, scale: 0.93 }, { opacity: 1, scale: 1, duration: 0.55, ease: "power3.out" }, 0.05);
+      tl.fromTo("#hook", { scale: 0.94 }, { scale: 1, duration: 0.9, ease: "power3.out" }, 0);
       tl.to("#hook", { scale: D.hook.zoom, y: D.hook.lift, duration: D.hook.push[1] - D.hook.push[0], ease: "power2.in", transformOrigin: D.hook.origin[0] + "% " + D.hook.origin[1] + "%" }, D.hook.push[0]);
       tl.to("#hook", { opacity: 0, duration: 0.3, ease: "power1.in" }, D.hook.push[1] - 0.3);
       tl.fromTo("#flash", { opacity: 0 }, { opacity: 0.85, duration: 0.22, ease: "power2.in" }, D.hook.push[1] - 0.28);

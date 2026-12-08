@@ -98,8 +98,8 @@ const RELAYED = /^\s*(?:Another Claude session sent a message:\s*)?<cross-sessio
 // The message's own words end at the app's notice about others' Artifact content or at the closing tag.
 const RELAYED_ENDS = ['<artifact-content-authored-by-others', '</cross-session-message>']
 
-// The words another chat sent, or null when the text is not such a message.
-function relayedWords(text: string): string | null {
+/** The words another chat sent, or null when the text is not such a message ('' when it sent none). */
+export function relayedWords(text: string): string | null {
   const opening = text.match(RELAYED)?.[0]
   if (opening === undefined) return null
   const body = text.slice(opening.length)

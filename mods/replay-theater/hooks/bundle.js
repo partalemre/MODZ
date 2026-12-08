@@ -673,6 +673,9 @@ function promptText(raw) {
   const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
+  const relayed = relayedWords(text);
+  if (relayed !== null)
+    return relayed;
   if (hasEngineTag(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;

@@ -5,13 +5,13 @@ import { readFileSync } from 'node:fs'
 const TL = JSON.parse(readFileSync(new URL('../timeline.json', import.meta.url), 'utf8'))
 export const T = TL.beats
 export const DURATION = TL.duration
-export const PLATE = { src: 'assets/plates/plate-v1.mp4', start: TL.plate_start, width: 1920, height: 1350 }
+export const PLATE = { src: 'assets/plates/plate-v2.mp4', start: TL.plate_start, width: 1920, height: 1350 }
 
 // Two frames cut from the same taller plate: `wide` for the site, `tall` for a feed. Screens and words sit in the
 // middle column both share, so one edit serves both.
 export const FORMATS = {
-  wide: { W: 1920, H: 1080, plateTop: -80, screenTop: 36, capBottom: 64, capSize: 62, chipSize: 28, endLift: -160, hookTop: 30, hookCap: 806 },
-  tall: { W: 1080, H: 1350, plateTop: 0, screenTop: 104, capBottom: 150, capSize: 60, chipSize: 30, endLift: 0, hookTop: 236, hookCap: 112 },
+  wide: { W: 1920, H: 1080, plateTop: -80, screenTop: 36, capBottom: 64, capSize: 62, chipSize: 28, endLift: -160, endShift: 0, hookTop: 30, hookCap: 806 },
+  tall: { W: 1080, H: 1350, plateTop: 0, screenTop: 104, capBottom: 150, capSize: 60, chipSize: 30, endLift: 0, endShift: -200, hookTop: 236, hookCap: 112 },
 }
 
 // The real recordings of the app (tools/film/capture), measured in the window's points; the files hold two pixels a point.

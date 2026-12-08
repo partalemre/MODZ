@@ -117,7 +117,7 @@ const DATA = {
   caps: CAPTIONS.map(c => ({ start: c.start, end: c.end })),
   hook: { push: HOOK.push, zoom: HOOK.zoom, end: HOOK.end, lift: name === 'wide' ? -150 : -20,
     origin: [(HOOK.strip[0] * hookAim.scale + hookAim.left) / hookBox[0] * 100, (HOOK.strip[1] * hookAim.scale + hookAim.top) / hookBox[1] * 100] },
-  title: TITLE, end: { start: END.start, typeAt: END.typeAt, chars: END.command.length, lift: F.endLift }, T, DURATION,
+  title: TITLE, end: { start: END.start, typeAt: END.typeAt, chars: END.command.length, lift: F.endLift, shift: F.endShift }, T, DURATION,
 }
 
 const html = `<!doctype html>
@@ -236,7 +236,8 @@ const html = `<!doctype html>
 
       // The end: one line, the command typed out, where to find it, every mod's name passing by.
       // The last shot slides up so the villagers stand above the closing words instead of behind them.
-      if (D.end.lift) tl.to("#stage", { y: D.end.lift, duration: 2.4, ease: "power2.inOut" }, D.T.dive);
+      // In the feed cut it slides sideways instead: the village's name stands right of the middle and was cut off.
+      if (D.end.lift || D.end.shift) tl.to("#stage", { x: D.end.shift, y: D.end.lift, duration: 2.4, ease: "power2.inOut" }, D.T.dive);
       tl.fromTo("#end", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, D.end.start);
       tl.fromTo("#end-line", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, D.end.start + 0.15);
       tl.fromTo("#end-cmd", { opacity: 0, y: 20, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.4)" }, D.end.start + 0.5);

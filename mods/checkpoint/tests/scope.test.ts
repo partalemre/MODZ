@@ -123,3 +123,75 @@ test('read-only Bash is told from writing Bash', () => {
   for (const command of ['ls', 'git log --oneline | head', 'rg foo src', 'cat a.ts > /dev/null', 'find . -name "*.ts"']) expect([command, isReadOnly(command)]).toEqual([command, true])
   for (const command of ['rm a.ts', 'echo x > a.ts', 'sed -i s/a/b/ a.ts', 'npm run gen', 'git checkout -- .', 'find . -delete', 'cat a >> b']) expect([command, isReadOnly(command)]).toEqual([command, false])
 })
+
+const HELPER_COPY = '/w/.claude/worktrees/agent-a1'
+
+test('a helper agent in its own copy of the project takes no restore point; the turn\'s point waits for the chat\'s own write', async ($: any, on: any) => {
+  const fake = newFake()
+  stub(on, fake)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.prompt.submit({ text: 'split the work', ...PROMPT })
+
+  // Inside the helper's own call the engine answers the helper's folder.
+  fake.cwd = HELPER_COPY
+  await $.tool.call({ tool: 'Write', file_path: `${HELPER_COPY}/a.ts`, agentId: 'a1' })
+  expect(commits(fake)).toHaveLength(0)
+
+  fake.cwd = '/w'
+  await $.tool.call({ tool: 'Write', file_path: '/w/b.ts' })
+  expect(commits(fake)).toHaveLength(1)
+  expect(lines(fake).filter(line => line.startsWith('git update-ref'))).toEqual([expect.stringContaining(`git update-ref ${scopeOf('/w', 'sess-1')}`)])
+})
+
+// Stands for the MODZ main panel reading this mod's card.
+const reader = {
+  name: 'modz',
+  register(on: any) {
+    on('command.run', { command: 'modz-hub' }, async ($: any) => ({ text: String((await $.state.get({ plugin: 'checkpoint', key: 'hub' })).value?.detail) }))
+  },
+}
+
+test('the list and the count stay with the chat\'s folder while a helper works in its own copy', { plugins: [reader] }, async ($: any, on: any) => {
+  const mine = `${scopeOf('/w', 'sess-1')}1\tc1\t100\tfix login`
+  const fake = newFake({ refs: mine, opened: [] })
+  stub(on, fake)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  const hub = async () => (await $.command.run({ command: 'modz-hub', args: '' })).text
+  expect(await hub()).toBe('1 geri dönüş noktası')
+
+  // The helper's copy holds two points of its own, and the engine answers its folder while it works.
+  await $.prompt.submit({ text: 'split the work', ...PROMPT })
+  fake.cwd = HELPER_COPY
+  fake.refs = `${scopeOf(HELPER_COPY, 'sess-1')}1\tc8\t300\thelper\n${scopeOf(HELPER_COPY, 'sess-1')}2\tc9\t200\thelper`
+  await $.tool.call({ tool: 'Write', file_path: `${HELPER_COPY}/a.ts`, agentId: 'a1' })
+  expect(await hub()).toBe('1 geri dönüş noktası')
+
+  // The page asks git about the chat's own folder, whatever folder the engine answers now.
+  await $.command.run({ command: 'checkpoints', args: '' })
+  const asked = fake.calls.filter(call => call.argv.includes('for-each-ref')).map(call => call.argv.at(-1))
+  expect(asked.length).toBeGreaterThan(1)
+  expect(asked.every(scope => scope === scopeOf('/w', 'sess-1'))).toBe(true)
+})
+
+test('a helper in a subfolder of the chat\'s own project is still the chat\'s: its write takes the turn\'s point', async ($: any, on: any) => {
+  const fake = newFake()
+  stub(on, fake)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.prompt.submit({ text: 'split the work', ...PROMPT })
+
+  fake.cwd = '/w/packages/app'
+  await $.tool.call({ tool: 'Write', file_path: '/w/packages/app/a.ts', agentId: 'a1' })
+  expect(commits(fake)).toHaveLength(1)
+  expect(lines(fake).some(line => line.startsWith(`git update-ref ${scopeOf('/w', 'sess-1')}`))).toBe(true)
+})
+
+test('a snapshot in this mod\'s own store waits while git collects that store', async () => {
+  const fake = newFake({ isRepo: false })
+  const run = runOf(fake)
+  const repo = (await locate(run, { cwd: '/Users/x/notes', home: '/Users/x', bin: 'git' }))!
+  await snapshot(run, { ...repo, scope: scopeOf('/Users/x/notes', 's') }, { ref: '1', label: 'fix' })
+  const waited = fake.calls.findIndex(call => call.argv[0] === 'sh' && call.argv[2]?.includes('gc.pid') && call.argv[4] === repo.gitDir)
+
+  expect(waited).toBeGreaterThan(-1)
+  expect(waited).toBeLessThan(fake.calls.findIndex(call => call.argv.includes('add')))
+})

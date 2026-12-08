@@ -26,7 +26,7 @@ test('a snapshot goes through a private index and a checkpoint ref, never the re
   expect(add.argv).toContain(':(exclude,literal)assets/video.mp4')
   // Sizes are checked only on what git would add (untracked, not ignored), never by a walk of the whole tree.
   expect(lines(fake)).toContain('git ls-files -o --exclude-standard -z')
-  expect(lines(fake)).toContain('find ./assets/video.mp4 -maxdepth 0 -type f -size +5M -print')
+  expect(lines(fake)).toContain('find ./assets/video.mp4 -maxdepth 0 -type f -size +5120k -print')
   expect(fake.calls.find(call => call.argv[1] === 'write-tree')!.env.GIT_INDEX_FILE).toBe(add.env.GIT_INDEX_FILE)
   // The staging area rides along as a second parent, named by a trailer.
   expect(lines(fake)).toContain('git commit-tree tree1 -p head1 -p commit1 -m fix the bug -m Checkpoint-Head: head1\nCheckpoint-Index: tree1')

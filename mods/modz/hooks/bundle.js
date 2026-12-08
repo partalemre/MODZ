@@ -4969,7 +4969,7 @@ const INLINE = new Set(["-c", "-e", "-"]);
 const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
 const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
-const namedOf$1 = (kind, args) => {
+const namedOf$2 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
   if (kind === "first")
     return clip$3(base(plain[0] ?? ""));
@@ -4990,7 +4990,7 @@ function familySay(family, args, lang) {
     return say$1(SCRIPT, lang, clip$3(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say$1(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+  return say$1(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$2(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
@@ -5025,7 +5025,7 @@ function callSay(call, lang) {
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS$1, name);
   if (entry !== undefined)
-    return say$1(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+    return say$1(entry, lang, entry === SERVICE ? name : namedOf$2(entry[2], call.args));
   if (call.name.includes("/"))
     return say$1(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
   return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$3(name));
@@ -5288,7 +5288,7 @@ const fieldsOf$2 = (input) => typeof input === "object" && input !== null ? inpu
 const clip$2 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const firstLine = (text) => text.split(`
 `)[0]?.trim() ?? "";
-function namedOf(value, as) {
+function namedOf$1(value, as) {
   const text = typeof value === "string" ? firstLine(value) : "";
   if (as === "file")
     return text.split("/").filter(Boolean).at(-1) ?? "";
@@ -5305,11 +5305,11 @@ const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
 function aimOf(fields) {
   const texts = Object.values(fields).filter((value) => typeof value === "string");
   const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
-  const host = namedOf(url, "host").replace(/^www\./, "");
+  const host = namedOf$1(url, "host").replace(/^www\./, "");
   if (host !== "")
     return { open: host };
   const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
-  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+  return typeof ask === "string" ? { ask: namedOf$1(ask, undefined) } : undefined;
 }
 function aimedSay(aim, server, lang) {
   const isBrowser = server === "";
@@ -5345,7 +5345,7 @@ function plainCall(tool, input, lang) {
   if (known === undefined)
     return fill(textOf$3(OTHER.tool, lang), clip$2(tool));
   const [entry, field, as] = known;
-  const named = field === undefined ? "" : namedOf(fields[field], as);
+  const named = field === undefined ? "" : namedOf$1(fields[field], as);
   const template = textOf$3(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$3(OTHER.tool, lang), tool) : fill(template, named);
 }
@@ -7294,7 +7294,7 @@ function shortMiddle(path, max = PEEK.pathCols) {
   const tail = Math.ceil((max - 1) * TAIL_SHARE);
   return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
 }
-function sizeText(bytes) {
+function sizeText$1(bytes) {
   const dec = pick$4({ en: ".", tr: "," });
   const one = (n) => n < 10 ? n.toFixed(1).replace(".", dec) : String(Math.round(n));
   if (bytes < KIB)
@@ -7328,7 +7328,7 @@ function peekCard$1(peek, now) {
   const label = fileType(peek.path).label;
   const kind = peek.state === "folder" ? pick$4(KIND_WORDS.folder) : `${label} ${pick$4(KIND_WORDS[peek.state])}`;
   const pixels = peek.pixels ? `${peek.pixels.width}×${peek.pixels.height}` : "";
-  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
+  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText$1(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
   return { path: shortMiddle(peek.path), facts: peek.state === "missing" ? "" : facts.filter(Boolean).join(" · "), note: noteOf$2(peek), lines: peek.state === "text" ? peek.lines ?? [] : [] };
 }
 function noteOf$2(peek) {
@@ -8483,7 +8483,11 @@ function summaryName(summary, lang) {
   return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
 }
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
+const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/;
 function turnName(text, lang) {
+  const own = text.replace(REMINDER, "");
+  if (own.trim() !== "" && !isMachineText(own))
+    return own.replace(HANDED, "");
   if (!isMachineText(text))
     return text.replace(HANDED, "");
   const head = text.slice(0, SCAN_CHARS);
@@ -8664,6 +8668,14 @@ const MINUTE$3 = 60 * SECOND$3;
 const HOUR$2 = 60 * MINUTE$3;
 const DAY = 24 * HOUR$2;
 const plural$4 = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const KB_PER_MB = 1024;
+const KB_PER_GB = KB_PER_MB * KB_PER_MB;
+function sizeText(kb, comma = ".") {
+  if (kb < KB_PER_MB)
+    return "";
+  return kb < KB_PER_GB ? `${Math.round(kb / KB_PER_MB)} MB` : `${(kb / KB_PER_GB).toFixed(1).replace(".", comma)} GB`;
+}
+const namedOf = (big, more) => [big.names.join(", "), big.count > big.names.length ? more(big.count - big.names.length) : ""].filter(Boolean).join(" ");
 function agoEn(ms) {
   if (ms < MINUTE$3)
     return "just now";
@@ -8720,6 +8732,8 @@ const EN$7 = {
   commitsKept: (count) => `${plural$4(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
   ignoredKept: "Files the project keeps out of its saved versions (such as the secrets file .env) are left as they are.",
+  bigLeft: (big) => `${plural$4(big.count, "new file", "new files")} over ${big.mb} MB ${big.count === 1 ? "was" : "were"} not saved at this point, so the undo leaves ${big.count === 1 ? "it as it is" : "them as they are"}: ${namedOf(big, (count) => `+ ${count} more`)}.`,
+  retired: (done) => [`Dropped ${plural$4(done.points, "restore point", "restore points")} of ${plural$4(done.chats, "chat", "chats")} not used for ${done.days} days`, sizeText(done.kb) === "" ? "" : `${sizeText(done.kb)} of disk space freed`].filter(Boolean).join(" · "),
   restored: (count, target) => `Restored ${plural$4(count, "file", "files")} to before ${target}.`,
   toggled: (isOn) => `restore points ${isOn ? "on" : "off"}`,
   toggleLine: "Quietly saves a restore point before each turn's first file change: on/off",
@@ -8764,6 +8778,8 @@ const TR$7 = {
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
   ignoredKept: "Projenin kayıtlarına almadığı dosyalar (gizli ayar dosyası .env gibi) olduğu gibi kalır.",
+  bigLeft: (big) => `Bu noktada ${big.mb} MB'tan büyük ${big.count} yeni dosya kaydedilmedi, geri alma onlara dokunmaz: ${namedOf(big, (count) => `+${count} daha`)}.`,
+  retired: (done) => [`${done.days} gündür kullanılmayan ${done.chats} sohbetin ${done.points} geri dönüş noktası silindi`, sizeText(done.kb, ",") === "" ? "" : `${sizeText(done.kb, ",")} yer açıldı`].filter(Boolean).join(" · "),
   restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
   toggled: (isOn) => `geri dönüş noktaları ${isOn ? "açık" : "kapalı"}`,
   toggleLine: "Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa",
@@ -9001,7 +9017,7 @@ const changedText = (pending) => words$4().changed(pending.restore + pending.rem
 const confirmOf = () => words$4().confirm;
 function notesOf(pending) {
   const said = words$4();
-  return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
+  return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ""].filter((note) => note !== "");
 }
 const emptyText = () => `${words$4().emptyLead} · ${words$4().emptyRest}`;
 function targetOf(turn, label, max = LABEL_MAX) {
@@ -10993,7 +11009,7 @@ function wireFilesPage(on) {
     return {};
   });
   on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
-    if (e.origin?.kind !== "person" || isPageTaller(e) || !await isFilesUp($))
+    if (e.origin?.kind === "plugin" || isPageTaller(e) || !await isFilesUp($))
       return next(e);
     await handOn($, "scroll", { by: e.by });
     return {};

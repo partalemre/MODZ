@@ -18,7 +18,12 @@ export type CheckpointMeta = {
   isUndone?: boolean
   // The snapshot an undo took of the files just before it.
   isSafety?: boolean
+  // New files left out of this point for their size: an undo to it leaves them as they are.
+  big?: BigLeft
 }
+
+// How many files were over the size limit (`mb`, as it stood then), and the first few by name.
+export type BigLeft = { count: number; names: string[]; mb: number }
 
 export type UndoFile = { path: string; isRemoved: boolean; added: number; removed: number }
 
@@ -39,6 +44,8 @@ export type PendingUndo = {
   isIndexMoved: boolean
   // The repository's folder the files' paths are under, so a file can be opened.
   root?: string
+  // Files the point left out for their size: the undo does not touch them, and the card names them.
+  big?: BigLeft
 }
 
 export type CheckpointStatus = {

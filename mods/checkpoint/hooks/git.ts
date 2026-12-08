@@ -25,7 +25,16 @@ const HEAD_TRAILER = 'Checkpoint-Head'
 const INDEX_TRAILER = 'Checkpoint-Index'
 // A shadow repo has no .gitignore of its own: what a folder's tools rebuild stays out (info/exclude).
 const SHADOW_SKIP = ['node_modules/', '.venv/', 'venv/', '__pycache__/', '.next/', '.nuxt/', 'dist/', 'build/', 'target/', '.gradle/', '.dart_tool/', 'Pods/', '.cache/', '.DS_Store']
-const BIG_FILE = '+5M'
+// A new file larger than this many MB stays out of a snapshot (the plugin option `maxFileMb`).
+export const DEFAULT_FILE_MB = 5
+export const limits = { fileMb: DEFAULT_FILE_MB }
+const KB_PER_MB = 1024
+// While git collects a store (`gc.pid` names the process, and it is a git still running) a snapshot there waits: a
+// file the collection is about to drop could otherwise be named by the new point (retire.ts holds its side: no
+// collection over a snapshot). Measured: 44 s for a 1.7 GB store; past three minutes the snapshot goes ahead.
+// A `gc.pid` older than twelve hours was left by a collection that died (git's own rule for a stale one).
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -n "$(find "$f" -mmin -720 2>/dev/null)" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`
+const GC_WAIT_MS = 180_000
 // macOS: /usr/bin/git is an Xcode shim that fails until the Xcode license is accepted.
 const GIT_BINARIES = ['git', '/Library/Developer/CommandLineTools/usr/bin/git']
 const ARGV_CHUNK = 200
@@ -107,7 +116,7 @@ async function bigFiles(run: Run, repo: Repo, env: Record<string, string>): Prom
   const untracked = listed.stdout.split('\0').filter(path => path !== '')
   const big: string[] = []
   for (const part of chunks(untracked)) {
-    const out = await run(['find', ...part.map(path => `./${path}`), '-maxdepth', '0', '-type', 'f', '-size', BIG_FILE, '-print'], { cwd: repo.root })
+    const out = await run(['find', ...part.map(path => `./${path}`), '-maxdepth', '0', '-type', 'f', '-size', `+${Math.round(limits.fileMb * KB_PER_MB)}k`, '-print'], { cwd: repo.root })
     big.push(...out.stdout.split('\n').filter(line => line !== '').map(line => line.replace(/^\.\//, '')))
   }
 
@@ -117,9 +126,10 @@ async function bigFiles(run: Run, repo: Repo, env: Record<string, string>): Prom
 // Writes the work tree as git sees it (ignores respected, big files left out) to a tree object,
 // through a private index so the repository's own index and branch are never touched. `index` is the
 // staging area as a tree, read from the same copy (null outside a repo, or mid-merge with conflicts).
+// `big` names the files left out for their size, so the undo card can say an undo will not touch them.
 // The private index is this call's own: another chat's snapshot in the same folder removes its own file
 // first, and git writes an empty tree from a missing index, which an undo would read as "remove everything".
-export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; index: string | null }> {
+export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; index: string | null; big: string[] }> {
   const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`
   const env = { GIT_INDEX_FILE: index }
   await run(['rm', '-f', index], { cwd: repo.root })
@@ -128,13 +138,14 @@ export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; i
     const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
     const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
     const big = await bigFiles(run, repo, env)
+    if (repo.isShadow) await run(['sh', '-c', WAIT_FOR_GC, 'sh', repo.gitDir], { cwd: repo.root, timeoutMs: GC_WAIT_MS }).catch(() => null)
     await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
     for (const part of chunks(big)) {
       await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })
     }
     const tree = await gitWith(run, repo, { args: ['write-tree'], init: { env } })
 
-    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null }
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null, big }
   } finally {
     await run(['rm', '-f', index], { cwd: repo.root })
   }
@@ -153,11 +164,12 @@ async function commitOf(run: Run, repo: Repo, spec: { label: string; tree: strin
   return commitTree([spec.tree, ...parents, '-m', spec.label, ...message])
 }
 
-export async function snapshot(run: Run, repo: Scoped, opts: { ref: string; label: string }): Promise<string> {
-  const commit = await commitOf(run, repo, { label: opts.label, ...(await writeTree(run, repo)) })
+export async function snapshot(run: Run, repo: Scoped, opts: { ref: string; label: string }): Promise<{ commit: string; big: string[] }> {
+  const written = await writeTree(run, repo)
+  const commit = await commitOf(run, repo, { label: opts.label, ...written })
   await git(run, repo, ['update-ref', `${repo.scope}${opts.ref}`, commit])
 
-  return commit
+  return { commit, big: written.big }
 }
 
 export async function takenWith(run: Run, repo: Repo, commit: string): Promise<TakenWith> {

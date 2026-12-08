@@ -50,11 +50,11 @@ export const changedText = (pending: PendingUndo): string => words().changed(pen
 // (kit/press.tsx).
 export const confirmOf = (): { label: string; hotkey: string } => words().confirm
 
-// What the card says beside the files: commits left in history, the staging area, ignored files.
+// What the card says beside the files: commits left in history, the staging area, ignored files, files too large to save.
 export function notesOf(pending: PendingUndo): string[] {
   const said = words()
 
-  return [pending.commits > 0 ? said.commitsKept(pending.commits) : '', pending.isIndexMoved ? said.indexBack : '', said.ignoredKept].filter(note => note !== '')
+  return [pending.commits > 0 ? said.commitsKept(pending.commits) : '', pending.isIndexMoved ? said.indexBack : '', said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ''].filter(note => note !== '')
 }
 
 export const emptyText = (): string => `${words().emptyLead} · ${words().emptyRest}`

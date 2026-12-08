@@ -88,7 +88,7 @@ const DATA = {
   cards: CARDS.map(c => ({ id: c.id, start: c.start, end: c.end, tilt: c.tilt, zoom: c.zoom, at: c.at, chips: c.chips.length })),
   caps: CAPTIONS.map(c => ({ start: c.start, end: c.end })),
   hook: { push: HOOK.push, zoom: HOOK.zoom, origin: [HOOK.strip.x / SOURCES[HOOK.source].w * 100, HOOK.strip.y / SOURCES[HOOK.source].h * 100], end: HOOK.end, lift: name === 'wide' ? -150 : -20 },
-  title: TITLE, end: { start: END.start, typeAt: END.typeAt, chars: END.command.length }, T, DURATION,
+  title: TITLE, end: { start: END.start, typeAt: END.typeAt, chars: END.command.length, lift: F.endLift }, T, DURATION,
 }
 
 const html = `<!doctype html>
@@ -130,7 +130,7 @@ const html = `<!doctype html>
       .tb { position: absolute; display: block; background: #fffaf0; border-radius: 3px; }
       .sub { display: block; padding: 10px 26px 13px; border-radius: 999px; background: rgba(18,16,26,0.84); font: 600 34px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; }
       .end { position: absolute; left: 0; right: 0; bottom: 0; height: ${name === 'wide' ? 400 : 520}px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-        gap: 20px; padding-bottom: ${name === 'wide' ? 44 : 90}px; background: linear-gradient(180deg, rgba(14,13,18,0) 0%, rgba(14,13,18,0.78) 46%, rgba(14,13,18,0.92) 100%); }
+        gap: 20px; padding-bottom: ${name === 'wide' ? 44 : 90}px; background: linear-gradient(180deg, rgba(14,13,18,0) 0%, rgba(14,13,18,0.8) 46%, rgba(14,13,18,0.96) 72%, rgba(14,13,18,0.97) 100%); }
       .endline { display: block; font-weight: 560; font-size: ${name === 'wide' ? 54 : 46}px; letter-spacing: -0.012em; font-variation-settings: "opsz" 96, "SOFT" 60; }
       .cmd { display: flex; align-items: center; height: 74px; padding: 0 30px; border-radius: 16px; background: #1c1a24; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.16);
         font: 500 ${name === 'wide' ? 34 : 29}px/1 ui-monospace, monospace; color: #ece8e1; }
@@ -198,6 +198,8 @@ const html = `<!doctype html>
       tl.to("#stage", { y: 0, duration: 0.5, ease: "elastic.out(1.1, 0.35)" }, D.T.slam + 0.07);
 
       // The end: one line, the command typed out, where to find it, every mod's name passing by.
+      // The last shot slides up so the villagers stand above the closing words instead of behind them.
+      if (D.end.lift) tl.to("#stage", { y: D.end.lift, duration: 2.4, ease: "power2.inOut" }, D.T.dive);
       tl.fromTo("#end", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, D.end.start);
       tl.fromTo("#end-line", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, D.end.start + 0.15);
       tl.fromTo("#end-cmd", { opacity: 0, y: 20, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: "back.out(1.4)" }, D.end.start + 0.5);

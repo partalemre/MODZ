@@ -10,8 +10,8 @@ export const PLATE = { src: 'assets/plates/plate-v1.mp4', start: TL.plate_start,
 // Two frames cut from the same taller plate: `wide` for the site, `tall` for a feed. Cards and words sit in the
 // middle column both share, so one edit serves both.
 export const FORMATS = {
-  wide: { W: 1920, H: 1080, plateTop: -80, cardTop: 54, cardW: 980, capBottom: 64, capSize: 62, chipSize: 28, hook: { w: 1150, top: 28 }, hookCap: 964 },
-  tall: { W: 1080, H: 1350, plateTop: 0, cardTop: 96, cardW: 960, capBottom: 150, capSize: 60, chipSize: 30, hook: { w: 1010, top: 250 }, hookCap: 120 },
+  wide: { W: 1920, H: 1080, plateTop: -80, cardTop: 54, cardW: 980, capBottom: 64, capSize: 62, chipSize: 28, endLift: -160, hook: { w: 1150, top: 28 }, hookCap: 964 },
+  tall: { W: 1080, H: 1350, plateTop: 0, cardTop: 96, cardW: 960, capBottom: 150, capSize: 60, chipSize: 30, endLift: 0, hook: { w: 1010, top: 250 }, hookCap: 120 },
 }
 
 // The real recordings of the app (tools/film/capture): a window of 1160 x 900 points at 2x.

@@ -82,13 +82,14 @@ export const DOT = {
 }
 
 // Sound: the score from its first bar, then effects on the picture's own moments.
+// The three ticks sit on the plan's own ticks in the recordings (take a at 30.4 and 32.7 s, take a2 at 78.5 s).
 const fx = (file, at, volume = 0.6) => ({ file: `assets/audio/sfx/${file}.wav`, at, volume })
 export const SCORE = { src: 'assets/audio/score.wav', volume: 0.92 }
 export const SFX = [
   fx('ui_pop', 0.2, 0.5), fx('whoosh_long', 2.0, 0.7), fx('riser_soft', 2.8, 0.45), fx('sparkle_chime', T.hit, 0.5),
   fx('ui_pop', 2.9, 0.35), fx('ui_pop', 3.25, 0.35), fx('ui_pop', 3.6, 0.35),
   ...SCREENS.map(screen => fx('whoosh_short', screen.start - 0.05, 0.5)), ...SCREENS.map(screen => fx('card_flick', screen.start + 0.05, 0.6)),
-  fx('ui_tick', 8.4, 0.5), fx('ui_tick', 9.3, 0.5), fx('whoosh_medium', T.rush, 0.6), fx('gate_thunk', T.slam - 0.02, 1.0), fx('impact_low', T.slam, 0.55),
+  fx('ui_tick', 10.6 + 30.4 - 29.6, 0.5), fx('ui_tick', 10.6 + 32.7 - 29.6, 0.5), fx('ui_tick', 28.9 + 78.5 - 77.3, 0.55), fx('whoosh_medium', T.rush, 0.6), fx('gate_thunk', T.slam - 0.02, 1.0), fx('impact_low', T.slam, 0.55),
   fx('whoosh_medium', T.undo, 0.5), fx('sparkle_chime', T.vault + 1.3, 0.45), fx('ui_pop', T.vault + 1.75, 0.6),
   fx('ui_pop', T.flags, 0.6), fx('ui_pop', T.flags + 0.4, 0.6), fx('ui_pop', T.flags + 0.8, 0.6),
   fx('bell_small', T.bell, 0.7), fx('ping_done_chime', T.bell + 0.25, 0.8), fx('whoosh_long', T.sweep, 0.5), fx('sparkle_chime', T.sweep + 0.4, 0.4),

@@ -199,7 +199,8 @@ def direct_cast(made):
         'writer': Actor(made['writer'], [(0, -78), (fin - 5.6, -78), (fin + 2.6, W.FLAG_X - 146), (60, W.FLAG_X - 146)],
                         -2, act=[(hit + 0.6, fin - 5.6)], cheer=[party], drop=(2.1, 3.6, 140)),
         'guard': Actor(made['guard'], [(0, W.GATE_X - 24), (fin - 3.2, W.GATE_X - 24), (fin + 2.5, W.FLAG_X + 40), (60, W.FLAG_X + 40)], -40,
-                       act=[(T['slam'] - 0.2, T['slam'] + 1.6)], cheer=[party], yaw=0.45),
+                       act=[(T['slam'] - 0.2, T['slam'] + 1.6)], cheer=[party], yaw=0.45,
+                       ys=[(0, -40), (fin - 3.2, -40), (fin + 2.5, 14), (60, 14)]),
         'runner': Actor(made['runner'], [(0, W.GATE_X - 104), (T['rush'], W.GATE_X - 104), (T['slam'], W.GATE_X - 38), (T['undo'], W.GATE_X - 38),
                                          (T['undo'] + 1.0, W.GATE_X - 104), (fin - 3.0, W.GATE_X - 104), (fin + 2.7, W.FLAG_X - 178), (60, W.FLAG_X - 178)],
                         -18, worry=[(T['slam'], T['undo'])], cheer=[party, (T['undo'] + 1.0, T['undo'] + 2.4)],
@@ -358,8 +359,8 @@ def direct_camera(made, scene):
         (T['finale'] - 0.2, (W.PAINT_X + 60, -350, 112), (W.PAINT_X + 100, 60, 30), 38, 4.4),
         (T['finale'] + 3.4, (W.FLAG_X - 80, -390, 150), (W.FLAG_X - 34, 74, 34), 38, 5.0),
         (T['dive'] + 0.2, (W.FLAG_X - 86, -384, 142), (W.FLAG_X - 34, 66, 30), 39, 5.0),
-        (T['dive'] + 2.0, (W.FLAG_X - 60, -250, 15), (W.FLAG_X - 60, 0, 14), 70, 3.2),
-        (TL['plate_end'], (W.FLAG_X - 60, -250, 15), (W.FLAG_X - 60, 0, 14), 70, 3.2),
+        (T['dive'] + 2.0, (W.FLAG_X - 15, -250, 34), (W.FLAG_X - 15, 0, 25), 46, 3.4),
+        (TL['plate_end'], (W.FLAG_X - 15, -262, 36), (W.FLAG_X - 15, 0, 26), 46, 3.4),
     ]
     interp('BEZIER')
     for t, place, look, lens, fstop in shots:

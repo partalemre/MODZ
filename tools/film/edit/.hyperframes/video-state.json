@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "historyId": "2b78a4b9-7e14-48df-a591-18a34ee417fa",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "CLAUDE.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "fonts/FamiljenGrotesk.ttf": {
+      "hash": "2d25fc41321a04561fab20a90fc8bc9ed4d1c0743fe8ba76cc51cd3632138b80",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/2d/2d25fc41321a04561fab20a90fc8bc9ed4d1c0743fe8ba76cc51cd3632138b80"
+    },
+    "fonts/Fraunces.ttf": {
+      "hash": "177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/17/177ff6c0f14e5550a3c624247cd1189611d4eb65d000b14944c63d967958abbb"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/53/53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "c40fd3b841cff9366c2e48603f7659d41a26024437dc2bfcffc1edc1f99abe16",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/c4/c40fd3b841cff9366c2e48603f7659d41a26024437dc2bfcffc1edc1f99abe16"
+    },
+    "meta.json": {
+      "hash": "2f56d09a0eefeb31e12f8557babaae5ecd32a0887c6e33914ab86eea3e543815",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/2f/2f56d09a0eefeb31e12f8557babaae5ecd32a0887c6e33914ab86eea3e543815"
+    },
+    "package.json": {
+      "hash": "58111dc75ca5996c8a84ecf0f32c579755a5322e8a3d74de40343c62054e8d93",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/58/58111dc75ca5996c8a84ecf0f32c579755a5322e8a3d74de40343c62054e8d93"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "c7364506-ec6d-4582-9ed7-caba1cd3f7c3",
+      "completedAt": 1796722095599,
+      "output": "/Users/partalle/Projects/MODZ/.claude/worktrees/film-v5/tools/film/edit/renders/spike.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

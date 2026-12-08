@@ -25,6 +25,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.fps = FPS
 lib.setup_render(scene, res[0], res[1], int(opt('--samples', '32')))
+if opt('--rt') == '0':
+    scene.eevee.use_raytracing = False
 built = world.build(scene)
 import show  # noqa: E402
 show.direct(scene, built, FPS)

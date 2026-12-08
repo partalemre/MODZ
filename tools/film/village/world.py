@@ -81,6 +81,7 @@ def point(loc, color, energy, radius=3.0):
     light.color = color
     light.energy = energy
     light.shadow_soft_size = radius
+    light.use_shadow = False
     ob = bpy.data.objects.new('lampLight', light)
     bpy.context.scene.collection.objects.link(ob)
     ob.location = loc
@@ -189,16 +190,21 @@ def build(scene):
     P.windmill((PAINT_X + 46, 96, 0))
     made['blades'] = P.windmill_blades((PAINT_X + 46, 80.5, 40))
     P.house((PAINT_X + 30, 112, 0), w=20, d=14, h=10, roof=P.PLUM, roof_d=P.PLUM_D)
-    P.house((PAINT_X + 160, 60, 0), w=20, d=14, h=10, roof=P.CLAY, roof_d=P.CLAY_D)
+    P.house((FLAG_X + 118, 66, 0), w=20, d=14, h=10, roof=P.CLAY, roof_d=P.CLAY_D)
     P.round_tree((PAINT_X - 60, 66, 0), 1.1)
     P.lamp((PAINT_X + 70, 22, 0))
     made['lamp_lights'].append(point((PAINT_X + 75, 20, 19), (1.0, 0.78, 0.45), 1.0))
 
     # Station: the flag and the village's name.
     made['flag'] = P.flag((FLAG_X + 14, 6, 0))
-    made['sign'] = P.word_sign((FLAG_X - 56, 176, 14), 'MODZ', cell=6)
+    made['sign'] = P.word_sign((FLAG_X - 56, 176, 46), 'MODZ', cell=6)
+    posts = Boxes()
+    for px in (FLAG_X - 50, FLAG_X + 28, FLAG_X + 106):
+        posts.add(px, 180, 0, 4, 4, 47, P.WOOD_D, 'soft', 0.05)
+    posts.add(FLAG_X - 58, 179, 43, 172, 5, 3, P.WOOD_DD, 'soft', 0.05)
+    posts.build('sign_posts', bevel=0.3)
     P.round_tree((FLAG_X - 90, 70, 0), 1.2)
-    P.round_tree((FLAG_X + 86, 64, 0), 1.0)
+    P.round_tree((FLAG_X + 96, 40, 0), 0.9)
     P.pine((FLAG_X + 60, 110, 0), 1.3)
     P.pine((FLAG_X - 110, 120, 0), 1.2)
     for n in range(22):

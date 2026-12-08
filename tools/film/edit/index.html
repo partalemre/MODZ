@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Fraunces"; src: url("fonts/Fraunces.ttf"); font-weight: 100 900; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0e0d12; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Fraunces", serif; }
+      #plate { position: absolute; left: 0; top: -135px; width: 1920px; height: 1350px; }
+      #card { position: absolute; left: 560px; top: 90px; width: 800px; height: 420px; border-radius: 22px; overflow: hidden;
+        box-shadow: 0 30px 80px rgba(10, 8, 30, 0.45); }
+      #ui { position: absolute; left: 0; top: -140px; width: 800px; height: 622px; }
+      #cap { position: absolute; left: 0; right: 0; bottom: 70px; text-align: center; color: #fff; font-size: 64px; font-weight: 600;
+        text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
+      <video id="plate" src="assets/plates/plate-v1.mp4" data-start="0" data-duration="5" data-media-start="16" data-track-index="0" muted playsinline></video>
+      <div id="card"><video id="ui" src="assets/footage/test-rec.mp4" data-start="0.5" data-duration="4.5" data-media-start="0" data-track-index="1" muted playsinline></video></div>
+      <div id="cap" class="clip" data-start="0" data-duration="5" data-track-index="2">Risky moves stop at the gate.</div>
+      <audio id="score" src="assets/audio/score.wav" data-start="0" data-duration="5" data-media-start="17.6" data-track-index="10" data-volume="1"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#card", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.6)" }, 0.5);
+      tl.fromTo("#ui", { scale: 1 }, { scale: 1.6, duration: 2.5, ease: "power2.inOut", transformOrigin: "30% 80%" }, 1.2);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

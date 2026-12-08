@@ -1,7 +1,7 @@
 // Writes index.html, the composition HyperFrames renders, from edit.mjs.
 // Run: node build.mjs [wide|tall]   then   npx hyperframes render --output renders/modz-<format>.mp4
 import { writeFileSync } from 'node:fs'
-import { BED, CAPTIONS, CARDS, DOT, DURATION, END, FORMATS, HOOK, MODS, PLATE, SCORE, SFX, SOURCES, T, TITLE } from './edit.mjs'
+import { BED, CAPTIONS, DOT, DURATION, END, FORMATS, HOOK, MODS, PLATE, SCORE, SCREENS, SFX, SHAPES, SOURCES, T, TITLE } from './edit.mjs'
 
 const name = process.argv[2] ?? 'wide'
 const F = FORMATS[name]
@@ -17,25 +17,44 @@ const LETTERS = {
   Z: ['XXXXX', '....X', '...X.', '..X..', '.X...', 'X....', 'XXXXX'],
 }
 
-// A recording placed so that `crop` (its own pixels) fills a box `boxW` wide.
-function shot(id, source, crop, boxW, start, end, mediaIn) {
-  const src = SOURCES[source]
-  const [x, y, w] = crop
-  const s = boxW / w
-  const style = `left:${r(-x * s)}px;top:${r(-y * s)}px;width:${r(src.w * s)}px;height:${r(src.h * s)}px`
-  return `<video id="${id}" class="take" src="${src.src}" data-start="${start}" data-duration="${r(end - start)}" data-media-start="${mediaIn}" data-track-index="1" muted playsinline style="${style}"></video>`
+// Where a piece of a recording sits in its box: `scale` film pixels a point, and the box's own offset of the recording.
+function aim(view, box) {
+  const scale = box[0] / view.w
+  return { scale, left: box[0] / 2 - view.at[0] * scale, top: box[1] / 2 - view.at[1] * scale }
+}
+
+// The recording itself, laid out whole inside a `.pan` that the box crops.
+function shot(id, item, view, box) {
+  const src = SOURCES[item.source]
+  const { scale, left, top } = aim(view, box)
+  const rate = item.rate ? ` data-playback-rate="${item.rate}"` : ''
+  return `<div class="pan" id="pan-${id}" style="left:${r(left)}px;top:${r(top)}px;width:${r(src.w * scale)}px;height:${r(src.h * scale)}px"><video id="v-${id}" class="take" src="${src.src}" data-start="${item.start}" data-duration="${r(item.end - item.start)}" data-media-start="${r(item.in)}" data-track-index="1"${rate} muted playsinline></video></div>`
 }
 
 const chip = mod => `<span class="chip"><i style="background:${DOT[mod] ?? '#fff'}"></i>${mod}</span>`
+const viewOf = item => ({ at: item.at, w: item.w, moves: item.moves ?? [], ...(name === 'tall' ? item.tall : {}) })
+const boxOf = item => SHAPES[name][item.shape ?? 'base']
 
-function card(c) {
-  const boxW = Math.round(F.cardW * (c.width ?? 1))
-  const boxH = Math.round(boxW * c.crop[3] / c.crop[2])
-  const left = Math.round((W - boxW) / 2)
-  return `<div class="card" id="card-${c.id}" style="left:${left}px;top:${F.cardTop}px;width:${boxW}px">
-        <div class="shot" style="height:${boxH}px"><div class="pan" id="pan-${c.id}" style="width:${boxW}px;height:${boxH}px">${shot(`v-${c.id}`, c.source, c.crop, boxW, c.start, c.end, c.in)}</div></div>
-        <div class="chips">${c.chips.map(chip).join('')}</div>
+function screen(item) {
+  const box = boxOf(item)
+  const top = name === 'wide' && item.shape === 'column' ? 26 : F.screenTop
+  return `<div class="screen" id="scr-${item.id}" style="left:${(W - box[0]) / 2}px;top:${top}px;width:${box[0]}px">
+        <div class="shot" style="height:${box[1]}px">${shot(item.id, item, viewOf(item), box)}</div>
+        <div class="chips">${item.chips.map(chip).join('')}<span class="note">${esc(item.note)}</span></div>
       </div>`
+}
+
+// What the timeline needs to move a screen's recording: every re-aim as an offset and a zoom of its `.pan`.
+function moved(item) {
+  const box = boxOf(item)
+  const view = viewOf(item)
+  const base = aim(view, box)
+  const drift = [{ at: 0, dur: item.end - item.start, to: view.at, w: view.w / 1.035, ease: 'sine.inOut' }]
+  return (view.moves.length ? view.moves : drift).map(move => {
+    const zoom = view.w / (move.w ?? view.w)
+    return { at: move.at, dur: move.dur, ease: move.ease ?? 'sine.inOut', scale: r(zoom),
+      x: r(box[0] / 2 - base.left - move.to[0] * base.scale * zoom), y: r(box[1] / 2 - base.top - move.to[1] * base.scale * zoom) }
+  })
 }
 
 function caption(c, i) {
@@ -82,12 +101,22 @@ const audio = () => {
   return out.join('\n      ')
 }
 
-const hookW = F.hook.w
-const hookH = Math.round(hookW * SOURCES[HOOK.source].h / SOURCES[HOOK.source].w)
+const hookBox = SHAPES[name].hook
+const hookView = viewOf(HOOK)
+const hookAim = aim(hookView, hookBox)
+// Screens close together share one dimming of the village instead of flickering it.
+const dims = SCREENS.reduce((spans, item) => {
+  const last = spans.at(-1)
+  if (last && item.start - last[1] < 0.6) last[1] = item.end
+  else spans.push([item.start, item.end])
+  return spans
+}, [])
 const DATA = {
-  cards: CARDS.map(c => ({ id: c.id, start: c.start, end: c.end, tilt: c.tilt, zoom: c.zoom, at: c.at, chips: c.chips.length })),
+  screens: SCREENS.map(item => ({ id: item.id, start: item.start, end: item.end, moves: moved(item) })),
+  dims,
   caps: CAPTIONS.map(c => ({ start: c.start, end: c.end })),
-  hook: { push: HOOK.push, zoom: HOOK.zoom, origin: [HOOK.strip.x / SOURCES[HOOK.source].w * 100, HOOK.strip.y / SOURCES[HOOK.source].h * 100], end: HOOK.end, lift: name === 'wide' ? -150 : -20 },
+  hook: { push: HOOK.push, zoom: HOOK.zoom, end: HOOK.end, lift: name === 'wide' ? -150 : -20,
+    origin: [(HOOK.strip[0] * hookAim.scale + hookAim.left) / hookBox[0] * 100, (HOOK.strip[1] * hookAim.scale + hookAim.top) / hookBox[1] * 100] },
   title: TITLE, end: { start: END.start, typeAt: END.typeAt, chars: END.command.length, lift: F.endLift }, T, DURATION,
 }
 
@@ -109,16 +138,19 @@ const html = `<!doctype html>
       #plate { position: absolute; inset: 0; width: 100%; height: 100%; }
       #vignette { position: absolute; inset: 0; background: radial-gradient(115% 95% at 50% 48%, rgba(14,13,18,0) 62%, rgba(14,13,18,0.34) 100%); }
       #flash { position: absolute; inset: 0; background: #fff4dc; opacity: 0; }
-      #hook { position: absolute; left: ${(W - hookW) / 2}px; top: ${F.hook.top}px; width: ${hookW}px; height: ${hookH}px; border-radius: 22px; overflow: hidden;
+      #dim { position: absolute; inset: 0; background: rgba(14,13,18,0.36); opacity: 0; }
+      #hook { position: absolute; left: ${(W - hookBox[0]) / 2}px; top: ${F.hookTop}px; width: ${hookBox[0]}px; height: ${hookBox[1]}px; border-radius: 22px; overflow: hidden; background: #14131a;
         box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 40px 120px rgba(0,0,0,0.55), 0 0 140px rgba(108,92,220,0.25); }
-      .take { position: absolute; display: block; }
-      .card { position: absolute; }
+      .take { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+      .screen { position: absolute; }
       .shot { position: relative; width: 100%; overflow: hidden; border-radius: 20px; background: #14131a;
-        box-shadow: 0 0 0 1.5px rgba(255,255,255,0.16), 0 26px 70px rgba(12,10,30,0.5); }
-      .pan { position: absolute; left: 0; top: 0; }
-      .chips { display: flex; gap: 10px; margin-top: 14px; justify-content: center; }
+        box-shadow: 0 0 0 1.5px rgba(255,255,255,0.18), 0 30px 80px rgba(12,10,30,0.55); }
+      .pan { position: absolute; }
+      .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; justify-content: center; }
       .chip { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px 9px 13px; border-radius: 999px; background: rgba(18,16,26,0.86);
         font: 600 ${F.chipSize}px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; color: #f1ece3; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
+      .note { display: inline-flex; align-items: center; padding: 8px 18px 9px; border-radius: 999px; background: #fffaf0; color: #1b1924;
+        font: 600 ${F.chipSize}px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.005em; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
       .chip i { display: block; width: 13px; height: 13px; border-radius: 3px; }
       .cap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
       .plate { display: block; padding: 14px 38px 20px; border-radius: 26px; background: rgba(18,16,26,0.84); font-weight: 560; font-size: ${F.capSize}px; line-height: 1.12;
@@ -148,9 +180,10 @@ const html = `<!doctype html>
       <div id="ground"></div>
       <div id="stage"><video id="plate" src="${PLATE.src}" data-start="${PLATE.start}" data-duration="${r(DURATION - PLATE.start)}" data-media-start="0" data-track-index="0" muted playsinline></video></div>
       <div id="vignette"></div>
-      <div id="hook"><div class="pan" id="hook-pan" style="width:${hookW}px;height:${hookH}px">${shot('hook-v', HOOK.source, [0, 0, SOURCES[HOOK.source].w, SOURCES[HOOK.source].h], hookW, HOOK.start, HOOK.end, HOOK.in)}</div></div>
+      <div id="dim"></div>
+      <div id="hook">${shot('hook', HOOK, hookView, hookBox)}</div>
       <div id="flash"></div>
-      ${CARDS.map(card).join('\n      ')}
+      ${SCREENS.map(screen).join('\n      ')}
       ${title()}
       ${CAPTIONS.map(caption).join('\n      ')}
       ${endCard()}
@@ -176,13 +209,17 @@ const html = `<!doctype html>
       tl.to("#title-sub", { opacity: 0, y: -12, duration: 0.25, ease: "power2.in" }, D.title.end - 0.45);
       tl.fromTo("#stage", { scale: 1.045 }, { scale: 1, duration: 0.9, ease: "power3.out", transformOrigin: "50% 60%", immediateRender: false }, D.title.start);
 
-      // Cards of the real app over the village.
-      D.cards.forEach((c) => {
-        const el = "#card-" + c.id;
-        tl.fromTo(el, { opacity: 0, scale: 0.84, y: 40, rotation: c.tilt * 3 }, { opacity: 1, scale: 1, y: 0, rotation: c.tilt, duration: 0.5, ease: "back.out(1.5)" }, c.start);
-        tl.fromTo("#pan-" + c.id, { scale: 1 }, { scale: c.zoom, duration: c.end - c.start, ease: "sine.inOut", transformOrigin: c.at[0] * 100 + "% " + c.at[1] * 100 + "%" }, c.start);
-        if (c.chips) tl.fromTo(el + " .chip", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.07 }, c.start + 0.25);
-        tl.to(el, { opacity: 0, scale: 0.95, y: -26, duration: 0.3, ease: "power2.in" }, c.end - 0.3);
+      // Screens of the real app over the village: the village dims a little, the recording lands, is re-aimed, and leaves.
+      D.dims.forEach(([from, to]) => {
+        tl.to("#dim", { opacity: 1, duration: 0.35, ease: "power2.out" }, from - 0.05);
+        tl.to("#dim", { opacity: 0, duration: 0.35, ease: "power2.in" }, to - 0.3);
+      });
+      D.screens.forEach((c) => {
+        const el = "#scr-" + c.id;
+        tl.fromTo(el, { opacity: 0, scale: 0.86, y: 46 }, { opacity: 1, scale: 1, y: 0, duration: 0.46, ease: "back.out(1.4)" }, c.start);
+        c.moves.forEach((m) => tl.to("#pan-" + c.id, { x: m.x, y: m.y, scale: m.scale, duration: m.dur, ease: m.ease, transformOrigin: "0 0" }, c.start + m.at));
+        tl.fromTo(el + " .chips > *", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.07 }, c.start + 0.22);
+        tl.to(el, { opacity: 0, scale: 0.96, y: -24, duration: 0.28, ease: "power2.in" }, c.end - 0.28);
       });
 
       // Words.
@@ -215,4 +252,4 @@ const html = `<!doctype html>
 </html>
 `
 writeFileSync(new URL('./index.html', import.meta.url), html)
-console.log(`index.html written for ${name}: ${W}x${H}, ${DURATION}s, ${CARDS.length} cards, ${CAPTIONS.length} lines, ${SFX.length} effects`)
+console.log(`index.html written for ${name}: ${W}x${H}, ${DURATION}s, ${SCREENS.length} screens, ${CAPTIONS.length} lines, ${SFX.length} effects`)

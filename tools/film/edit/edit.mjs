@@ -7,35 +7,39 @@ export const T = TL.beats
 export const DURATION = TL.duration
 export const PLATE = { src: 'assets/plates/plate-v1.mp4', start: TL.plate_start, width: 1920, height: 1350 }
 
-// Two frames cut from the same taller plate: `wide` for the site, `tall` for a feed. Cards and words sit in the
+// Two frames cut from the same taller plate: `wide` for the site, `tall` for a feed. Screens and words sit in the
 // middle column both share, so one edit serves both.
 export const FORMATS = {
-  wide: { W: 1920, H: 1080, plateTop: -80, cardTop: 54, cardW: 980, capBottom: 64, capSize: 62, chipSize: 28, endLift: -160, hook: { w: 1150, top: 28 }, hookCap: 964 },
-  tall: { W: 1080, H: 1350, plateTop: 0, cardTop: 96, cardW: 960, capBottom: 150, capSize: 60, chipSize: 30, endLift: 0, hook: { w: 1010, top: 250 }, hookCap: 120 },
+  wide: { W: 1920, H: 1080, plateTop: -80, screenTop: 36, capBottom: 64, capSize: 62, chipSize: 28, endLift: -160, hookTop: 30, hookCap: 806 },
+  tall: { W: 1080, H: 1350, plateTop: 0, screenTop: 104, capBottom: 150, capSize: 60, chipSize: 30, endLift: 0, hookTop: 236, hookCap: 112 },
 }
 
-// The real recordings of the app (tools/film/capture): a window of 1160 x 900 points at 2x.
-const TAKE = { w: 2320, h: 1800 }
-export const SOURCES = {
-  work: { src: 'assets/footage/work.mp4', ...TAKE },
-  gate: { src: 'assets/footage/gate.mp4', ...TAKE },
-  keys: { src: 'assets/footage/keys.mp4', ...TAKE },
-  night: { src: 'assets/footage/night.mp4', ...TAKE },
+// The real recordings of the app (tools/film/capture), measured in the window's points; the files hold two pixels a point.
+const take = (name, w) => ({ src: `assets/footage/take-${name}.mp4`, w, h: 880 })
+export const SOURCES = { a: take('a', 1040), a2: take('a2', 1300), b: take('b', 1040), b2: take('b2', 1040), c: take('c', 1040), d: take('d', 1040) }
+
+// The boxes a recording is shown in, [width, height] in film pixels.
+export const SHAPES = {
+  wide: { base: [1200, 640], big: [1440, 700], column: [800, 720], strip: [1200, 560], hook: [1500, 720] },
+  tall: { base: [1000, 700], big: [1040, 760], column: [1000, 800], strip: [1000, 480], hook: [1000, 880] },
 }
 
-// The hook: the whole window, then a push into the little scene on the message box's edge.
-export const HOOK = { source: 'work', in: 0, start: 0, end: 3.1, strip: { x: 1160, y: 1470 }, push: [2.05, 2.95], zoom: 3.3 }
+// The hook: the lower part of the real window at work, then a push into the little scene on the message box's edge.
+export const HOOK = { source: 'a', in: 16, start: 0, end: 3.1, at: [520, 630], w: 1040, tall: { at: [300, 616], w: 600 }, strip: [300, 745], push: [2.05, 2.95], zoom: 3.3 }
 
-// Cards: a piece of a recording shown over the village. `crop` is in the recording's own pixels; `zoom` pushes in
-// toward `at` (0..1 of the crop) while the card is up. `chips` name the mods at work.
-export const CARDS = [
-  { id: 'plan', source: 'work', in: 4, start: 7.3, end: 10.3, crop: [100, 760, 2120, 760], chips: ['plan-steps', 'savvy-progress'], tilt: -1.2, zoom: 1.08, at: [0.3, 0.6] },
-  { id: 'crew', source: 'work', in: 14, start: 10.6, end: 14.1, crop: [100, 420, 2120, 640], chips: ['savvy-flow', 'effort-router', 'filetree'], tilt: 1.0, zoom: 1.1, at: [0.25, 0.5] },
-  { id: 'risk', source: 'gate', in: 1, start: 15.3, end: 18.9, crop: [100, 560, 2120, 300], chips: [], tilt: -0.8, zoom: 1.04, at: [0.3, 0.5] },
-  { id: 'hold', source: 'gate', in: 6, start: 19.26, end: 21.7, crop: [100, 520, 2120, 760], chips: ['blast-radius', 'checkpoint'], tilt: 0.8, zoom: 1.06, at: [0.4, 0.4] },
-  { id: 'keys', source: 'keys', in: 2, start: 22.3, end: 24.0, crop: [1300, 1580, 1020, 160], chips: ['secret-guard'], tilt: -1.0, zoom: 1.0, at: [0.5, 0.5], width: 0.7 },
-  { id: 'tests', source: 'keys', in: 8, start: 24.6, end: 28.5, crop: [100, 560, 2120, 420], chips: ['test-badge', 'session-budget', 'hud-pro', 'cache-tax'], tilt: 0.9, zoom: 1.05, at: [0.2, 0.3] },
-  { id: 'sky', source: 'night', in: 0, start: 31.9, end: 37.6, crop: [0, 0, 2320, 1800], chips: ['skins', 'wrapped', 'projects'], tilt: -1.0, zoom: 1.07, at: [0.5, 0.7], width: 0.62 },
+// Screens: a piece of a recording shown large enough to read. `at` is the middle of the piece and `w` its width in the
+// window's points (the height follows the box); `tall` replaces them in the feed cut. `moves` re-aim the piece while it
+// is up (`at` seconds after it appears). `chips` name the mods at work and `note` says what they do for you.
+export const SCREENS = [
+  { id: 'agents', source: 'a2', in: 25.5, start: 7.3, end: 10.3, at: [959, 425], w: 662, moves: [{ at: 0.5, dur: 2.3, to: [959, 520] }],
+    tall: { at: [925, 470], w: 580, moves: [{ at: 0.5, dur: 2.3, to: [925, 560] }] }, chips: ['savvy-progress', 'effort-router'], note: "each helper's job, model and cost" },
+  { id: 'steps', source: 'a', in: 29.6, start: 10.6, end: 14.1, at: [345, 545], w: 650, tall: { at: [300, 560], w: 560 }, chips: ['plan-steps'], note: 'the plan ticks as the work lands' },
+  { id: 'gate', source: 'b2', in: 21.05 - (T.slam - 15.3), start: 15.3, end: 20.85, shape: 'big', at: [320, 700], w: 600, moves: [{ at: T.slam - 15.3 - 0.05, dur: 0.35, to: [440, 640], w: 840, ease: 'power3.out' }],
+    tall: { at: [260, 704], w: 480, moves: [{ at: T.slam - 15.3 - 0.05, dur: 0.35, to: [370, 620], w: 700, ease: 'power3.out' }] }, chips: ['blast-radius'], note: 'asks before anything you cannot undo' },
+  { id: 'undo', source: 'c', in: 160.8, start: 20.95, end: 22.2, at: [775, 522], w: 480, shape: 'strip', chips: ['checkpoint'], note: 'a restore point every turn' },
+  { id: 'keys', source: 'b', in: 24.8, start: 22.3, end: 24.2, at: [400, 250], w: 740, tall: { at: [300, 250], w: 560 }, chips: ['secret-guard'], note: 'keys never reach the chat' },
+  { id: 'square', source: 'c', in: 42.0, start: 24.6, end: 28.5, at: [770, 540], w: 520, shape: 'column', chips: ['modz', 'test-badge', 'session-budget'], note: 'one panel for all of it' },
+  { id: 'looks', source: 'd', in: 7.5, rate: 4, start: 31.9, end: 37.6, at: [770, 300], w: 540, shape: 'column', chips: ['skins'], note: 'nine looks and a live sky' },
 ]
 
 // Words: `*word*` takes the accent. One line each, short enough to read with the sound off.
@@ -82,7 +86,7 @@ export const SCORE = { src: 'assets/audio/score.wav', volume: 0.92 }
 export const SFX = [
   fx('ui_pop', 0.2, 0.5), fx('whoosh_long', 2.0, 0.7), fx('riser_soft', 2.8, 0.45), fx('sparkle_chime', T.hit, 0.5),
   fx('ui_pop', 2.9, 0.35), fx('ui_pop', 3.25, 0.35), fx('ui_pop', 3.6, 0.35),
-  ...CARDS.map(card => fx('whoosh_short', card.start - 0.05, 0.5)), ...CARDS.map(card => fx('card_flick', card.start + 0.05, 0.6)),
+  ...SCREENS.map(screen => fx('whoosh_short', screen.start - 0.05, 0.5)), ...SCREENS.map(screen => fx('card_flick', screen.start + 0.05, 0.6)),
   fx('ui_tick', 8.4, 0.5), fx('ui_tick', 9.3, 0.5), fx('whoosh_medium', T.rush, 0.6), fx('gate_thunk', T.slam - 0.02, 1.0), fx('impact_low', T.slam, 0.55),
   fx('whoosh_medium', T.undo, 0.5), fx('sparkle_chime', T.vault + 1.3, 0.45), fx('ui_pop', T.vault + 1.75, 0.6),
   fx('ui_pop', T.flags, 0.6), fx('ui_pop', T.flags + 0.4, 0.6), fx('ui_pop', T.flags + 0.8, 0.6),

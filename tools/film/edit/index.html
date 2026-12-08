@@ -16,16 +16,19 @@
       #plate { position: absolute; inset: 0; width: 100%; height: 100%; }
       #vignette { position: absolute; inset: 0; background: radial-gradient(115% 95% at 50% 48%, rgba(14,13,18,0) 62%, rgba(14,13,18,0.34) 100%); }
       #flash { position: absolute; inset: 0; background: #fff4dc; opacity: 0; }
-      #hook { position: absolute; left: 385px; top: 28px; width: 1150px; height: 892px; border-radius: 22px; overflow: hidden;
+      #dim { position: absolute; inset: 0; background: rgba(14,13,18,0.36); opacity: 0; }
+      #hook { position: absolute; left: 210px; top: 30px; width: 1500px; height: 720px; border-radius: 22px; overflow: hidden; background: #14131a;
         box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 40px 120px rgba(0,0,0,0.55), 0 0 140px rgba(108,92,220,0.25); }
-      .take { position: absolute; display: block; }
-      .card { position: absolute; }
+      .take { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+      .screen { position: absolute; }
       .shot { position: relative; width: 100%; overflow: hidden; border-radius: 20px; background: #14131a;
-        box-shadow: 0 0 0 1.5px rgba(255,255,255,0.16), 0 26px 70px rgba(12,10,30,0.5); }
-      .pan { position: absolute; left: 0; top: 0; }
-      .chips { display: flex; gap: 10px; margin-top: 14px; justify-content: center; }
+        box-shadow: 0 0 0 1.5px rgba(255,255,255,0.18), 0 30px 80px rgba(12,10,30,0.55); }
+      .pan { position: absolute; }
+      .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; justify-content: center; }
       .chip { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px 9px 13px; border-radius: 999px; background: rgba(18,16,26,0.86);
         font: 600 28px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.01em; color: #f1ece3; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
+      .note { display: inline-flex; align-items: center; padding: 8px 18px 9px; border-radius: 999px; background: #fffaf0; color: #1b1924;
+        font: 600 28px/1 "Familjen Grotesk", sans-serif; letter-spacing: 0.005em; white-space: nowrap; box-shadow: 0 6px 18px rgba(12,10,30,0.35); }
       .chip i { display: block; width: 13px; height: 13px; border-radius: 3px; }
       .cap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
       .plate { display: block; padding: 14px 38px 20px; border-radius: 26px; background: rgba(18,16,26,0.84); font-weight: 560; font-size: 62px; line-height: 1.12;
@@ -55,41 +58,42 @@
       <div id="ground"></div>
       <div id="stage"><video id="plate" src="assets/plates/plate-v1.mp4" data-start="1.6" data-duration="50" data-media-start="0" data-track-index="0" muted playsinline></video></div>
       <div id="vignette"></div>
-      <div id="hook"><div class="pan" id="hook-pan" style="width:1150px;height:892px"><video id="hook-v" class="take" src="assets/footage/work.mp4" data-start="0" data-duration="3.1" data-media-start="0" data-track-index="1" muted playsinline style="left:0px;top:0px;width:1150px;height:892.24px"></video></div></div>
+      <div id="dim"></div>
+      <div id="hook"><div class="pan" id="pan-hook" style="left:0px;top:-548.65px;width:1500px;height:1269.23px"><video id="v-hook" class="take" src="assets/footage/take-a.mp4" data-start="0" data-duration="3.1" data-media-start="16" data-track-index="1" muted playsinline></video></div></div>
       <div id="flash"></div>
-      <div class="card" id="card-plan" style="left:470px;top:54px;width:980px">
-        <div class="shot" style="height:351px"><div class="pan" id="pan-plan" style="width:980px;height:351px"><video id="v-plan" class="take" src="assets/footage/work.mp4" data-start="7.3" data-duration="3" data-media-start="4" data-track-index="1" muted playsinline style="left:-46.23px;top:-351.32px;width:1072.45px;height:832.08px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>plan-steps</span><span class="chip"><i style="background:#b19cf3"></i>savvy-progress</span></div>
+      <div class="screen" id="scr-agents" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-agents" style="left:-1138.37px;top:-450.39px;width:2356.5px;height:1595.17px"><video id="v-agents" class="take" src="assets/footage/take-a2.mp4" data-start="7.3" data-duration="3" data-media-start="25.5" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>savvy-progress</span><span class="chip"><i style="background:#e9b949"></i>effort-router</span><span class="note">each helper's job, model and cost</span></div>
       </div>
-      <div class="card" id="card-crew" style="left:470px;top:54px;width:980px">
-        <div class="shot" style="height:296px"><div class="pan" id="pan-crew" style="width:980px;height:296px"><video id="v-crew" class="take" src="assets/footage/work.mp4" data-start="10.6" data-duration="3.5" data-media-start="14" data-track-index="1" muted playsinline style="left:-46.23px;top:-194.15px;width:1072.45px;height:832.08px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>savvy-flow</span><span class="chip"><i style="background:#e9b949"></i>effort-router</span><span class="chip"><i style="background:#b19cf3"></i>filetree</span></div>
+      <div class="screen" id="scr-steps" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-steps" style="left:-36.92px;top:-686.15px;width:1920px;height:1624.62px"><video id="v-steps" class="take" src="assets/footage/take-a.mp4" data-start="10.6" data-duration="3.5" data-media-start="29.6" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#b19cf3"></i>plan-steps</span><span class="note">the plan ticks as the work lands</span></div>
       </div>
-      <div class="card" id="card-risk" style="left:470px;top:54px;width:980px">
-        <div class="shot" style="height:139px"><div class="pan" id="pan-risk" style="width:980px;height:139px"><video id="v-risk" class="take" src="assets/footage/gate.mp4" data-start="15.3" data-duration="3.6" data-media-start="1" data-track-index="1" muted playsinline style="left:-46.23px;top:-258.87px;width:1072.45px;height:832.08px"></video></div></div>
-        <div class="chips"></div>
+      <div class="screen" id="scr-gate" style="left:240px;top:36px;width:1440px">
+        <div class="shot" style="height:700px"><div class="pan" id="pan-gate" style="left:-48px;top:-1330px;width:2496px;height:2112px"><video id="v-gate" class="take" src="assets/footage/take-b2.mp4" data-start="15.3" data-duration="5.55" data-media-start="17.15" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>blast-radius</span><span class="note">asks before anything you cannot undo</span></div>
       </div>
-      <div class="card" id="card-hold" style="left:470px;top:54px;width:980px">
-        <div class="shot" style="height:351px"><div class="pan" id="pan-hold" style="width:980px;height:351px"><video id="v-hold" class="take" src="assets/footage/gate.mp4" data-start="19.26" data-duration="2.44" data-media-start="6" data-track-index="1" muted playsinline style="left:-46.23px;top:-240.38px;width:1072.45px;height:832.08px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>blast-radius</span><span class="chip"><i style="background:#f2727f"></i>checkpoint</span></div>
+      <div class="screen" id="scr-undo" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:560px"><div class="pan" id="pan-undo" style="left:-1337.5px;top:-1025px;width:2600px;height:2200px"><video id="v-undo" class="take" src="assets/footage/take-c.mp4" data-start="20.95" data-duration="1.25" data-media-start="160.8" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>checkpoint</span><span class="note">a restore point every turn</span></div>
       </div>
-      <div class="card" id="card-keys" style="left:617px;top:54px;width:686px">
-        <div class="shot" style="height:108px"><div class="pan" id="pan-keys" style="width:686px;height:108px"><video id="v-keys" class="take" src="assets/footage/keys.mp4" data-start="22.3" data-duration="1.7" data-media-start="2" data-track-index="1" muted playsinline style="left:-874.31px;top:-1062.63px;width:1560.31px;height:1210.59px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>secret-guard</span></div>
+      <div class="screen" id="scr-keys" style="left:360px;top:36px;width:1200px">
+        <div class="shot" style="height:640px"><div class="pan" id="pan-keys" style="left:-48.65px;top:-85.41px;width:1686.49px;height:1427.03px"><video id="v-keys" class="take" src="assets/footage/take-b.mp4" data-start="22.3" data-duration="1.9" data-media-start="24.8" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>secret-guard</span><span class="note">keys never reach the chat</span></div>
       </div>
-      <div class="card" id="card-tests" style="left:470px;top:54px;width:980px">
-        <div class="shot" style="height:194px"><div class="pan" id="pan-tests" style="width:980px;height:194px"><video id="v-tests" class="take" src="assets/footage/keys.mp4" data-start="24.6" data-duration="3.9" data-media-start="8" data-track-index="1" muted playsinline style="left:-46.23px;top:-258.87px;width:1072.45px;height:832.08px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#e9b949"></i>session-budget</span><span class="chip"><i style="background:#e9b949"></i>hud-pro</span><span class="chip"><i style="background:#e9b949"></i>cache-tax</span></div>
+      <div class="screen" id="scr-square" style="left:560px;top:26px;width:800px">
+        <div class="shot" style="height:720px"><div class="pan" id="pan-square" style="left:-784.62px;top:-470.77px;width:1600px;height:1353.85px"><video id="v-square" class="take" src="assets/footage/take-c.mp4" data-start="24.6" data-duration="3.9" data-media-start="42" data-track-index="1" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#5cc8c2"></i>modz</span><span class="chip"><i style="background:#f2727f"></i>test-badge</span><span class="chip"><i style="background:#e9b949"></i>session-budget</span><span class="note">one panel for all of it</span></div>
       </div>
-      <div class="card" id="card-sky" style="left:656px;top:54px;width:608px">
-        <div class="shot" style="height:472px"><div class="pan" id="pan-sky" style="width:608px;height:472px"><video id="v-sky" class="take" src="assets/footage/night.mp4" data-start="31.9" data-duration="5.7" data-media-start="0" data-track-index="1" muted playsinline style="left:0px;top:0px;width:608px;height:471.72px"></video></div></div>
-        <div class="chips"><span class="chip"><i style="background:#5cc8c2"></i>skins</span><span class="chip"><i style="background:#5cc8c2"></i>wrapped</span><span class="chip"><i style="background:#b19cf3"></i>projects</span></div>
+      <div class="screen" id="scr-looks" style="left:560px;top:26px;width:800px">
+        <div class="shot" style="height:720px"><div class="pan" id="pan-looks" style="left:-740.74px;top:-84.44px;width:1540.74px;height:1303.7px"><video id="v-looks" class="take" src="assets/footage/take-d.mp4" data-start="31.9" data-duration="5.7" data-media-start="7.5" data-track-index="1" data-playback-rate="4" muted playsinline></video></div></div>
+        <div class="chips"><span class="chip"><i style="background:#5cc8c2"></i>skins</span><span class="note">nine looks and a live sky</span></div>
       </div>
       <div class="title clip" id="title" data-start="4.7" data-duration="2.6" data-track-index="4" style="top:120px">
         <div class="logo" style="width:699px;height:182px"><i class="tb" style="left:0px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:26px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:78px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:52px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:52px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:0px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:104px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:208px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:234px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:260px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:182px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:286px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:208px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:234px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:260px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:390px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:416px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:442px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:468px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:364px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:390px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:416px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:442px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:0px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:26px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:52px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:78px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:104px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:130px;width:23px;height:23px"></i><i class="tb" style="left:546px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:572px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:598px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:624px;top:156px;width:23px;height:23px"></i><i class="tb" style="left:650px;top:156px;width:23px;height:23px"></i></div>
         <div class="sub" id="title-sub">24 mods for Claude Code</div>
       </div>
-      <div class="cap clip" id="cap-0" data-start="0.3" data-duration="2.4" data-track-index="3" style="top:964px"><div class="plate" id="plate-0"><span class="w">Meet</span> <span class="w">the</span> <span class="w hi">village</span> <span class="w">inside</span> <span class="w">your</span> <span class="w">Claude</span> <span class="w">Code.</span></div></div>
+      <div class="cap clip" id="cap-0" data-start="0.3" data-duration="2.4" data-track-index="3" style="top:806px"><div class="plate" id="plate-0"><span class="w">Meet</span> <span class="w">the</span> <span class="w hi">village</span> <span class="w">inside</span> <span class="w">your</span> <span class="w">Claude</span> <span class="w">Code.</span></div></div>
       <div class="cap clip" id="cap-1" data-start="7.5" data-duration="2.8" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-1"><span class="w">Every</span> <span class="w">agent</span> <span class="w">has</span> <span class="w">a</span> <span class="w hi">job.</span></div></div>
       <div class="cap clip" id="cap-2" data-start="10.6" data-duration="3.5" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-2"><span class="w">Watch</span> <span class="w">each</span> <span class="w">one</span> <span class="w">work,</span> <span class="w hi">step</span> <span class="w hi">by</span> <span class="w hi">step.</span></div></div>
       <div class="cap clip" id="cap-3" data-start="15.2" data-duration="3.5" data-track-index="3" style="bottom:64px"><div class="plate" id="plate-3"><span class="w">A</span> <span class="w hi">risky</span> <span class="w">command?</span></div></div>
@@ -118,14 +122,14 @@
       <audio id="fx-7" src="assets/audio/sfx/whoosh_short.wav" data-start="7.25" data-track-index="27" data-volume="0.5"></audio>
       <audio id="fx-8" src="assets/audio/sfx/whoosh_short.wav" data-start="10.55" data-track-index="28" data-volume="0.5"></audio>
       <audio id="fx-9" src="assets/audio/sfx/whoosh_short.wav" data-start="15.25" data-track-index="29" data-volume="0.5"></audio>
-      <audio id="fx-10" src="assets/audio/sfx/whoosh_short.wav" data-start="19.21" data-track-index="30" data-volume="0.5"></audio>
+      <audio id="fx-10" src="assets/audio/sfx/whoosh_short.wav" data-start="20.9" data-track-index="30" data-volume="0.5"></audio>
       <audio id="fx-11" src="assets/audio/sfx/whoosh_short.wav" data-start="22.25" data-track-index="31" data-volume="0.5"></audio>
       <audio id="fx-12" src="assets/audio/sfx/whoosh_short.wav" data-start="24.55" data-track-index="32" data-volume="0.5"></audio>
       <audio id="fx-13" src="assets/audio/sfx/whoosh_short.wav" data-start="31.85" data-track-index="33" data-volume="0.5"></audio>
       <audio id="fx-14" src="assets/audio/sfx/card_flick.wav" data-start="7.35" data-track-index="34" data-volume="0.6"></audio>
       <audio id="fx-15" src="assets/audio/sfx/card_flick.wav" data-start="10.65" data-track-index="35" data-volume="0.6"></audio>
       <audio id="fx-16" src="assets/audio/sfx/card_flick.wav" data-start="15.35" data-track-index="36" data-volume="0.6"></audio>
-      <audio id="fx-17" src="assets/audio/sfx/card_flick.wav" data-start="19.31" data-track-index="37" data-volume="0.6"></audio>
+      <audio id="fx-17" src="assets/audio/sfx/card_flick.wav" data-start="21" data-track-index="37" data-volume="0.6"></audio>
       <audio id="fx-18" src="assets/audio/sfx/card_flick.wav" data-start="22.35" data-track-index="38" data-volume="0.6"></audio>
       <audio id="fx-19" src="assets/audio/sfx/card_flick.wav" data-start="24.65" data-track-index="39" data-volume="0.6"></audio>
       <audio id="fx-20" src="assets/audio/sfx/card_flick.wav" data-start="31.95" data-track-index="40" data-volume="0.6"></audio>
@@ -156,7 +160,7 @@
       <audio id="bed-5" src="assets/audio/sfx/bed_nature_loop.wav" data-start="41.2" data-duration="2" data-track-index="75" data-volume="0.22"></audio>
     </div>
     <script>
-      const D = {"cards":[{"id":"plan","start":7.3,"end":10.3,"tilt":-1.2,"zoom":1.08,"at":[0.3,0.6],"chips":2},{"id":"crew","start":10.6,"end":14.1,"tilt":1,"zoom":1.1,"at":[0.25,0.5],"chips":3},{"id":"risk","start":15.3,"end":18.9,"tilt":-0.8,"zoom":1.04,"at":[0.3,0.5],"chips":0},{"id":"hold","start":19.26,"end":21.7,"tilt":0.8,"zoom":1.06,"at":[0.4,0.4],"chips":2},{"id":"keys","start":22.3,"end":24,"tilt":-1,"zoom":1,"at":[0.5,0.5],"chips":1},{"id":"tests","start":24.6,"end":28.5,"tilt":0.9,"zoom":1.05,"at":[0.2,0.3],"chips":4},{"id":"sky","start":31.9,"end":37.6,"tilt":-1,"zoom":1.07,"at":[0.5,0.7],"chips":3}],"caps":[{"start":0.3,"end":2.7},{"start":7.5,"end":10.3},{"start":10.6,"end":14.1},{"start":15.2,"end":18.7},{"start":19.3,"end":20.8},{"start":20.95,"end":21.9},{"start":22.3,"end":24},{"start":24.5,"end":28.5},{"start":28.9,"end":31},{"start":31.8,"end":35},{"start":35.3,"end":38.1},{"start":38.9,"end":42.5}],"hook":{"push":[2.05,2.95],"zoom":3.3,"origin":[50,81.66666666666667],"end":3.1,"lift":-150},"title":{"start":4.8,"end":7.3,"sub":"24 mods for Claude Code"},"end":{"start":44.6,"typeAt":45.6,"chars":39,"lift":-160},"T":{"hook":0,"hit":4.8,"scene1":4.8,"scene2":14.4,"rush":17,"slam":19.2,"undo":20.9,"vault":21.9,"scene3":24,"flags":25.6,"gauge":26.6,"bell":28.8,"scene4":31.2,"sweep":33,"finale":38.4,"sign":41.4,"dive":42.4,"end":43.2,"last_note":50.4},"DURATION":51.6};
+      const D = {"screens":[{"id":"agents","start":7.3,"end":10.3,"moves":[{"at":0.5,"dur":2.3,"ease":"sine.inOut","scale":1,"x":0,"y":-172.21}]},{"id":"steps","start":10.6,"end":14.1,"moves":[{"at":0,"dur":3.5,"ease":"sine.inOut","scale":1.03,"x":-22.29,"y":-35.22}]},{"id":"gate","start":15.3,"end":20.85,"moves":[{"at":3.8499999999999988,"dur":0.35,"ease":"power3.out","scale":0.71,"x":13.71,"y":582.86}]},{"id":"undo","start":20.95,"end":22.2,"moves":[{"at":0,"dur":1.25,"ease":"sine.inOut","scale":1.03,"x":-67.81,"y":-45.67}]},{"id":"keys","start":22.3,"end":24.2,"moves":[{"at":0,"dur":1.8999999999999986,"ease":"sine.inOut","scale":1.03,"x":-22.7,"y":-14.19}]},{"id":"square","start":24.6,"end":28.5,"moves":[{"at":0,"dur":3.8999999999999986,"ease":"sine.inOut","scale":1.03,"x":-41.46,"y":-29.08}]},{"id":"looks","start":31.9,"end":37.6,"moves":[{"at":0,"dur":5.700000000000003,"ease":"sine.inOut","scale":1.03,"x":-39.93,"y":-15.56}]}],"dims":[[7.3,14.1],[15.3,28.5],[31.9,37.6]],"caps":[{"start":0.3,"end":2.7},{"start":7.5,"end":10.3},{"start":10.6,"end":14.1},{"start":15.2,"end":18.7},{"start":19.3,"end":20.8},{"start":20.95,"end":21.9},{"start":22.3,"end":24},{"start":24.5,"end":28.5},{"start":28.9,"end":31},{"start":31.8,"end":35},{"start":35.3,"end":38.1},{"start":38.9,"end":42.5}],"hook":{"push":[2.05,2.95],"zoom":3.3,"end":3.1,"lift":-150,"origin":[28.846153846153843,73.03685897435896]},"title":{"start":4.8,"end":7.3,"sub":"24 mods for Claude Code"},"end":{"start":44.6,"typeAt":45.6,"chars":39,"lift":-160},"T":{"hook":0,"hit":4.8,"scene1":4.8,"scene2":14.4,"rush":17,"slam":19.2,"undo":20.9,"vault":21.9,"scene3":24,"flags":25.6,"gauge":26.6,"bell":28.8,"scene4":31.2,"sweep":33,"finale":38.4,"sign":41.4,"dive":42.4,"end":43.2,"last_note":50.4},"DURATION":51.6};
       const tl = gsap.timeline({ paused: true });
 
       // The hook: the real window, then a push into the scene on the message box's edge, through a warm flash, into the village.
@@ -175,13 +179,17 @@
       tl.to("#title-sub", { opacity: 0, y: -12, duration: 0.25, ease: "power2.in" }, D.title.end - 0.45);
       tl.fromTo("#stage", { scale: 1.045 }, { scale: 1, duration: 0.9, ease: "power3.out", transformOrigin: "50% 60%", immediateRender: false }, D.title.start);
 
-      // Cards of the real app over the village.
-      D.cards.forEach((c) => {
-        const el = "#card-" + c.id;
-        tl.fromTo(el, { opacity: 0, scale: 0.84, y: 40, rotation: c.tilt * 3 }, { opacity: 1, scale: 1, y: 0, rotation: c.tilt, duration: 0.5, ease: "back.out(1.5)" }, c.start);
-        tl.fromTo("#pan-" + c.id, { scale: 1 }, { scale: c.zoom, duration: c.end - c.start, ease: "sine.inOut", transformOrigin: c.at[0] * 100 + "% " + c.at[1] * 100 + "%" }, c.start);
-        if (c.chips) tl.fromTo(el + " .chip", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.07 }, c.start + 0.25);
-        tl.to(el, { opacity: 0, scale: 0.95, y: -26, duration: 0.3, ease: "power2.in" }, c.end - 0.3);
+      // Screens of the real app over the village: the village dims a little, the recording lands, is re-aimed, and leaves.
+      D.dims.forEach(([from, to]) => {
+        tl.to("#dim", { opacity: 1, duration: 0.35, ease: "power2.out" }, from - 0.05);
+        tl.to("#dim", { opacity: 0, duration: 0.35, ease: "power2.in" }, to - 0.3);
+      });
+      D.screens.forEach((c) => {
+        const el = "#scr-" + c.id;
+        tl.fromTo(el, { opacity: 0, scale: 0.86, y: 46 }, { opacity: 1, scale: 1, y: 0, duration: 0.46, ease: "back.out(1.4)" }, c.start);
+        c.moves.forEach((m) => tl.to("#pan-" + c.id, { x: m.x, y: m.y, scale: m.scale, duration: m.dur, ease: m.ease, transformOrigin: "0 0" }, c.start + m.at));
+        tl.fromTo(el + " .chips > *", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.07 }, c.start + 0.22);
+        tl.to(el, { opacity: 0, scale: 0.96, y: -24, duration: 0.28, ease: "power2.in" }, c.end - 0.28);
       });
 
       // Words.

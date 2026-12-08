@@ -1,7 +1,7 @@
 import { EDIT_TOOLS } from './record'
 import { PLAN_TOOLS } from './plan'
 // The engine's own wrappers (kit/turn-name.ts); a message the person typed may start with `<` too ("<div> is off").
-import { hasEngineTag } from './kit/turn-name'
+import { hasEngineTag, relayedWords } from './kit/turn-name'
 
 // A session transcript (`<session>.jsonl`, one JSON record per line) read back into the few events a replay
 // needs. The file is external input: every field is checked here and a line that does not parse is skipped.
@@ -43,6 +43,9 @@ export function promptText(raw: string): string {
   const text = raw.trim()
   const command = text.match(COMMAND)
   if (command !== null) return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ''].join(' ').trim()
+  // Unwrapped here, before a turn's title is cut to its first line: that line is the wrapper's opening tag.
+  const relayed = relayedWords(text)
+  if (relayed !== null) return relayed
   if (hasEngineTag(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED)) return ''
 
   return text

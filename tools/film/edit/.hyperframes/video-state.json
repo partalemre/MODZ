@@ -1,7 +1,7 @@
 {
   "version": 1,
   "historyId": "2b78a4b9-7e14-48df-a591-18a34ee417fa",
-  "currentRevision": null,
+  "currentRevision": "923be60a-7cca-4da0-9cd5-79730263c3c2",
   "pendingChanges": false,
   "files": {
     "AGENTS.md": {
@@ -25,8 +25,8 @@
       "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/53/53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
     },
     "index.html": {
-      "hash": "c40fd3b841cff9366c2e48603f7659d41a26024437dc2bfcffc1edc1f99abe16",
-      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/c4/c40fd3b841cff9366c2e48603f7659d41a26024437dc2bfcffc1edc1f99abe16"
+      "hash": "8837acb345f3e209ae401279053b679f2d94122e17e47529df00af2fc70b5ae8",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/88/8837acb345f3e209ae401279053b679f2d94122e17e47529df00af2fc70b5ae8"
     },
     "meta.json": {
       "hash": "2f56d09a0eefeb31e12f8557babaae5ecd32a0887c6e33914ab86eea3e543815",
@@ -35,9 +35,41 @@
     "package.json": {
       "hash": "58111dc75ca5996c8a84ecf0f32c579755a5322e8a3d74de40343c62054e8d93",
       "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/58/58111dc75ca5996c8a84ecf0f32c579755a5322e8a3d74de40343c62054e8d93"
+    },
+    "edit.mjs": {
+      "hash": "2293b37b68bc715ff77102c43616289f38b585aea982becb41068965914d58a1",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/22/2293b37b68bc715ff77102c43616289f38b585aea982becb41068965914d58a1"
+    },
+    "build.mjs": {
+      "hash": "486f0ea701c8743e02c42ef3b50a4e742f5f58fae25a44edd6b6b0840e3cc60a",
+      "content": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/48/486f0ea701c8743e02c42ef3b50a4e742f5f58fae25a44edd6b6b0840e3cc60a"
     }
   },
-  "revisions": {},
+  "revisions": {
+    "923be60a-7cca-4da0-9cd5-79730263c3c2": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796722896274,
+      "endedAt": 1796722896281,
+      "files": {
+        "build.mjs": {
+          "before": null,
+          "after": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/48/486f0ea701c8743e02c42ef3b50a4e742f5f58fae25a44edd6b6b0840e3cc60a"
+        },
+        "edit.mjs": {
+          "before": null,
+          "after": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/22/2293b37b68bc715ff77102c43616289f38b585aea982becb41068965914d58a1"
+        },
+        "index.html": {
+          "before": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/c4/c40fd3b841cff9366c2e48603f7659d41a26024437dc2bfcffc1edc1f99abe16",
+          "after": "/Users/partalle/.cache/hyperframes/history/2b78a4b9-7e14-48df-a591-18a34ee417fa/blobs/88/8837acb345f3e209ae401279053b679f2d94122e17e47529df00af2fc70b5ae8"
+        }
+      }
+    }
+  },
   "checks": {
     "latest": null,
     "revisions": {},
@@ -50,13 +82,15 @@
   },
   "renders": {
     "latest": {
-      "id": "c7364506-ec6d-4582-9ed7-caba1cd3f7c3",
-      "completedAt": 1796722095599,
-      "output": "/Users/partalle/Projects/MODZ/.claude/worktrees/film-v5/tools/film/edit/renders/spike.mp4",
+      "id": "7d1c140e-7240-4d09-9d7b-db6cf3cb3645",
+      "completedAt": 1796723219704,
+      "output": "/Users/partalle/Projects/MODZ/.claude/worktrees/film-v5/tools/film/edit/renders/draft1.mp4",
       "status": "completed",
-      "revision": null
+      "revision": "923be60a-7cca-4da0-9cd5-79730263c3c2"
     },
-    "retainedRevisions": []
+    "retainedRevisions": [
+      "923be60a-7cca-4da0-9cd5-79730263c3c2"
+    ]
   },
   "pendingArtifactCleanup": []
 }

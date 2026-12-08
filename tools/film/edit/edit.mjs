@@ -39,6 +39,7 @@ export const SCREENS = [
   { id: 'undo', source: 'c', in: 160.8, start: 20.95, end: 22.2, at: [775, 522], w: 480, shape: 'strip', chips: ['checkpoint'], note: 'a restore point every turn' },
   { id: 'keys', source: 'b', in: 24.8, start: 22.3, end: 24.2, at: [400, 250], w: 740, tall: { at: [300, 250], w: 560 }, chips: ['secret-guard'], note: 'keys never reach the chat' },
   { id: 'square', source: 'c', in: 42.0, start: 24.6, end: 28.5, at: [770, 540], w: 520, shape: 'column', chips: ['modz', 'test-badge', 'session-budget'], note: 'one panel for all of it' },
+  { id: 'done', source: 'a2', in: 77.3, start: 28.9, end: 31.0, at: [310, 470], w: 600, shape: 'strip', tall: { at: [290, 470], w: 560 }, chips: ['test-badge', 'done-ping'], note: 'tests in sight, a sound at the end' },
   { id: 'looks', source: 'd', in: 7.5, rate: 4, start: 31.9, end: 37.6, at: [770, 300], w: 540, shape: 'column', chips: ['skins'], note: 'nine looks and a live sky' },
 ]
 

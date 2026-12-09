@@ -1,7 +1,7 @@
 import type { Event, FileRows } from './asks-awk'
 import { userLineOf } from './asks-lines'
 import type { UserLine } from './asks-lines'
-import { addHelper, addWork, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall } from './asks-plan'
+import { addHelper, addWork, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall, waitForHim } from './asks-plan'
 import type { PlanState, Track, TrackList } from './asks-plan'
 import { plainCall } from './kit/plain'
 import type { Lang } from './kit/lang'
@@ -35,6 +35,8 @@ const current = (walk: Walk): Building | undefined => walk.asks.at(-1)
 function startAsk(walk: Walk, line: UserLine): void {
   const before = current(walk)
   if (before !== undefined) closeAsk(walk, before, true)
+  else endTurn(walk.plan, walk.lastMs)
+  waitForHim(walk.plan)
   const draft: AskDraft = {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`, chat: walk.chat, at: line.at, text: clip(line.text, TEXT_MAX), images: line.images, scope: '', follows: '',
     lists: [], tools: 0, ms: 0, tokens: 0, usd: 0, reply: '', helperUses: [], looseUses: [],
@@ -93,12 +95,19 @@ function onLine(walk: Walk, json: string): void {
   }
 }
 
+// A line the app wrote (a helper's or a job's notice, a scheduled run) starts a turn of its own: the turn before it
+// ended, and the app ticked its list off then, as plan-steps does at every turn end.
+function dropLine(walk: Walk, line: UserLine): void {
+  walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1
+  endTurn(walk.plan, walk.lastMs)
+}
+
 function onEvent(walk: Walk, event: Event): void {
   if (event.kind === 'user') {
     const line = userLineOf(event.json)
     if (line === null) return
     if (line.isHis) startAsk(walk, line)
-    else if (line.isCandidate) walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1
+    else if (line.isCandidate) dropLine(walk, line)
     if (line.at !== '') walk.lastMs = Math.max(walk.lastMs, msOf(line.at))
 
     return
@@ -119,7 +128,7 @@ function stepOf(track: Track, ties: ReadonlyMap<Track, string[]>): AskStep {
 
   return {
     subject: track.subject, status: track.status, wasSeenUnderWay: isSeen, startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : '',
-    ms: isSeen && isDone ? Math.max(0, (track.finishedMs ?? 0) - (track.startedMs ?? 0)) : 0,
+    ms: isSeen && isDone && !track.spansWait ? Math.max(0, (track.finishedMs ?? 0) - (track.startedMs ?? 0)) : 0,
     tools: track.tools, subs: track.subs, moreSubs: track.moreSubs, helpers: ties.get(track) ?? [],
   }
 }

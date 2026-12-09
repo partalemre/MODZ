@@ -9,6 +9,9 @@ export const STATES: readonly RequestState[] = ['open', 'doing', 'written', 'liv
 export const CLOSED: readonly RequestState[] = ['seen', 'dropped']
 const RANK: Record<RequestBy, number> = { compile: 1, chat: 2, owner: 3 }
 const ID = /^R(\d+)$/
+// What one row may hold: its text and note are read back into every later chat of the project, so they stay one line.
+export const TEXT_MAX = 200
+export const NOTE_MAX = 300
 
 export type Entry = {
   id?: string
@@ -25,6 +28,13 @@ export const emptyLedger = (project: string): Ledger => ({ version: 1, project, 
 
 export const isState = (value: unknown): value is RequestState => typeof value === 'string' && (STATES as readonly string[]).includes(value)
 export const isOpenRow = (row: RequestRow): boolean => !CLOSED.includes(row.state)
+
+/** One plain line: line breaks, control and format characters become a space, then cut. */
+export function oneLine(text: string, max: number): string {
+  const flat = text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim()
+
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
+}
 
 // Case, spacing and punctuation apart, two wordings of one request are one row.
 export const normal = (text: string): string => text.toLocaleLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim()
@@ -75,13 +85,14 @@ const union = <T>(a: readonly T[], b: readonly T[]): T[] => {
   return [...a, ...b.filter(one => !seen.has(JSON.stringify(one)))]
 }
 
-// The row an entry speaks of: its id, else the same words. A closed row is not matched by words: asking again for a
-// request already seen or dropped starts a new row rather than being refused and lost.
-function targetOf(ledger: Ledger, entry: Entry): RequestRow | undefined {
+// The row an entry speaks of: its id, else the same words. A chat's words do not match a closed row (asking again
+// for a request already seen or dropped starts a new row rather than being refused and lost); a compile's match every
+// row, so the past never reopens what was closed.
+function targetOf(ledger: Ledger, entry: Entry, by: RequestBy): RequestRow | undefined {
   if (entry.id !== undefined && entry.id !== '') return ledger.requests.find(row => row.id === entry.id)
   const words = normal(entry.text)
 
-  return ledger.requests.find(row => isOpenRow(row) && normal(row.text) === words)
+  return ledger.requests.find(row => (by === 'compile' || isOpenRow(row)) && normal(row.text) === words)
 }
 
 // Why this change may not be made; '' when it may.
@@ -96,7 +107,7 @@ function refusalOf(entry: Entry, ctx: RecordCtx): string {
 function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
   const id = `R${ledger.nextId}`
   const row: RequestRow = {
-    id, text: entry.text.trim(), state: entry.state, note: (entry.note ?? '').trim(), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
+    id, text: oneLine(entry.text, TEXT_MAX), state: entry.state, note: oneLine(entry.note ?? '', NOTE_MAX), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
     by: ctx.by, at: ctx.at, changedAt: ctx.at, chat: ctx.chat, history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
   }
 
@@ -108,7 +119,7 @@ function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
   const history = isMoved ? [...row.history, { state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }] : row.history
 
   return {
-    ...row, text: entry.text.trim() || row.text, state: entry.state, note: entry.note === undefined ? row.note : entry.note.trim(),
+    ...row, text: oneLine(entry.text, TEXT_MAX) || row.text, state: entry.state, note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
     asks: union(row.asks, entry.asks ?? []), steps: union(row.steps, entry.steps ?? []), by: ctx.by, changedAt: ctx.at, chat: ctx.chat, history,
   }
 }
@@ -117,15 +128,12 @@ function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
 export function record(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
   const refused = refusalOf(entry, ctx)
   if (refused !== '') return { ledger, id: entry.id ?? '', refused }
-  const target = targetOf(ledger, entry)
+  const target = targetOf(ledger, entry, ctx.by)
   if (target === undefined) return entry.id ? { ledger, id: entry.id, refused: `no request ${entry.id}` } : created(ledger, entry, ctx)
   const replace = (row: RequestRow) => ({ ...ledger, requests: ledger.requests.map(one => (one.id === target.id ? row : one)) })
-  if (RANK[target.by] > RANK[ctx.by]) {
-    // A compile that meets a row someone stated only adds the messages it found, so they are not sent again.
-    if (ctx.by === 'compile') return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []) }), id: target.id, refused: '' }
-
-    return { ledger, id: target.id, refused: `${target.id} was set by the ${target.by}` }
-  }
+  // A compile that meets a row someone stated, or a closed one, only adds the messages it found, so they are not sent again.
+  if (ctx.by === 'compile' && (RANK[target.by] > RANK.compile || !isOpenRow(target))) return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []) }), id: target.id, refused: '' }
+  if (RANK[target.by] > RANK[ctx.by]) return { ledger, id: target.id, refused: `${target.id} was set by the ${target.by}` }
 
   return { ledger: replace(changed(target, entry, ctx)), id: target.id, refused: '' }
 }

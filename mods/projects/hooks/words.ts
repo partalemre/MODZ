@@ -97,6 +97,7 @@ const EN = {
   compiling: (done: number, total: number) => `Compiling past requests ${done}/${total}…`,
   compileNothing: 'No past message is left without a row.',
   compileNone: 'Nothing new to compile',
+  ledgerBroken: 'The requests file is there but cannot be read (another chat may be writing it). Nothing was sent; try again in a moment.',
   compilePending: (count: number) => `${many(count, 'message', 'messages')} not compiled yet; Compile sends them to haiku: costs tokens on your account.`,
   compileFailed: (failed: number) => `${many(failed, 'part', 'parts')} of the compile got no usable answer; press again to retry.`,
 }
@@ -194,6 +195,7 @@ const TR: Words = {
   compiling: (done, total) => `Geçmiş istekler derleniyor ${done}/${total}…`,
   compileNothing: 'Satırı olmayan eski mesaj kalmadı.',
   compileNone: 'Derlenecek yeni bir şey yok',
+  ledgerBroken: 'İstek dosyası var ama okunamıyor (başka bir sohbet o an yazıyor olabilir). Hiçbir şey gönderilmedi; birazdan yeniden dene.',
   compilePending: count => `${count} mesaj henüz derlenmedi; Derle onları haiku modeline gönderir: hesabından token harcar.`,
   compileFailed: failed => `Derlemenin ${failed} parçası kullanılabilir cevap alamadı; yeniden denemek için tekrar bas.`,
 }

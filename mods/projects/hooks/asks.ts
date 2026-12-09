@@ -18,8 +18,9 @@ type Kept<T> = { stamp: string; digest: T }
 type ChatCache = { version: number; lang: Lang; main: Kept<ChatDigest> | null; helpers: Record<string, Kept<HelperDigest>> }
 export type AsksRead = { asks: Ask[]; unreadChats: number; dropped: Record<string, number>; helpers: number; unmatched: number }
 
-// 2: app-command prompts dropped, pasted text unwrapped, follows for turns with no plan (2026-12-09).
-const VERSION = 2
+// 2: app-command prompts dropped, pasted text unwrapped, follows for turns with no plan. 3: helper answers counted
+// once across a chain, app turns end a turn, steps across a wait unmeasured (2026-12-09).
+const VERSION = 3
 const JSONL = '.jsonl'
 // The engine refuses a write over 4 MiB; a non-ASCII letter takes two bytes (collect.ts FILE_MAX_CHARS).
 const CACHE_MAX_CHARS = 3_500_000
@@ -71,7 +72,7 @@ async function refreshChat(io: AsksIo, chat: Chat, spec: ReadSpec): Promise<{ ca
   const isGone = Object.keys(cache.helpers).some(path => !known.has(path))
   if (!isMainStale && staleHelpers.length === 0 && !isGone) return { cache, isRead: true }
   const read = await readRows(io, [...(isMainStale ? [chat.main.path] : []), ...staleHelpers.map(file => file.path)])
-  const byPath = new Map(read.files.map(rows => [rows.path, rows]))
+  const byPath = new Map(read.map(rows => [rows.path, rows]))
   const helpers: ChatCache['helpers'] = {}
   for (const file of chat.helpers) {
     const rows = byPath.get(file.path)
@@ -88,7 +89,7 @@ async function refreshChat(io: AsksIo, chat: Chat, spec: ReadSpec): Promise<{ ca
 }
 
 function runOf(helper: HelperDigest, file: FileSum | undefined, nowMs: number): HelperRun {
-  const { first, last: _last, meta, ...rest } = helper
+  const { first, last: _last, meta, answers: _answers, ...rest } = helper
   const isFinished = meta.isFinished || file === undefined || !isLiveFile(file, nowMs)
 
   return { ...rest, startedAt: first, isFinished }

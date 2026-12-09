@@ -3,11 +3,12 @@ import type { EngineInterface, On } from 'claude-code'
 
 import { pathsOf } from './collect'
 import type { Io, Paths } from './collect'
-import { asksOfPageScript, compileAll, threadsOf, uncompiledCount } from './compile'
+import { asksOfPageScript, compileAll, itemsFor, uncompiledCount } from './compile'
 import { EstimateFailure, failKindOf } from './fail'
 import { record } from './ledger'
 import type { Entry } from './ledger'
-import { changeLedger, projectRootOf, readLedger } from './ledger-io'
+import { changeLedger, freshLedger, LedgerBroken, projectRootOf, readLedger } from './ledger-io'
+import type { LedgerIo } from './ledger-io'
 import { ledgerPath, pageDataPath } from './page-key'
 import { refreshProjectPage, showProjectPage } from './project-page'
 import { requestsHeld } from './requests-block'
@@ -35,11 +36,25 @@ const REGISTER_WAIT_MS = 1000
 const RUN_MS = 3000
 
 // This chat's project: its ledger file, and what it last saw of it (so a later prompt is told only of a change).
-const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin' }
+const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin', isCompiling: false }
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-function ioOf($: EngineInterface): Io {
+// Asked once by renaming a name that is not there: a missing file is an ordinary refusal, a missing call a TypeError.
+let renames: boolean | null = null
+async function canRename($: EngineInterface, path: string): Promise<boolean> {
+  if (renames !== null) return renames
+  try {
+    await $.fs.rename(`${path}.probe`, `${path}.probe`)
+    renames = true
+  } catch (error) {
+    renames = !(error instanceof TypeError)
+  }
+
+  return renames
+}
+
+function ioOf($: EngineInterface): Io & LedgerIo {
   return {
     list: dir => $.fs.list(dir),
     read: path => $.fs.read(path),
@@ -50,6 +65,14 @@ function ioOf($: EngineInterface): Io {
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
     run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
     now: () => $.clock.now(),
+    // An engine without rename (the CLI before 2.1.335) writes in place; the lock still keeps writers apart.
+    replace: async (path, text) => {
+      if (!(await canRename($, path))) return $.fs.write(path, text)
+      const temp = `${path}.${await $.clock.now()}.tmp`
+      await $.fs.write(temp, text)
+      await $.fs.rename(temp, path)
+    },
+    wait: ms => new Promise<void>(resolve => void $.clock.after(ms, resolve)),
     storeGet: key => $.store.get(key),
     storeSet: (key, value) => $.store.set(key, value),
     complete: async request => {
@@ -113,23 +136,27 @@ async function answer($: EngineInterface, root: string, entry: Entry): Promise<v
   hold($, root, done.ledger)
 }
 
+// One compile at a time, whatever the presses: a second would send the same messages again.
 async function compile($: EngineInterface, root: string): Promise<void> {
   const paths = chat.paths
-  const project = (await snapshotOf($, paths?.own ?? ''))?.projects.find(one => one.root === root)
-  if (paths === null || project === undefined || (await read($, busyAtom)) !== null) return
+  if (paths === null || chat.isCompiling) return
+  chat.isCompiling = true
   const path = ledgerPath(paths.own, root)
   try {
+    const project = (await snapshotOf($, paths.own))?.projects.find(one => one.root === root)
+    if (project === undefined) return
     await update($, busyAtom, () => ({ label: 'compile', done: 0, total: 1 }))
     const { asks } = await refreshProjectPage(ioOf($), { own: paths.own, project, nowMs: await $.clock.now() })
     pageAsks.set(root, asks)
-    const threads = threadsOf(asks, await readLedger(ioOf($), path, root))
-    if (threads.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
+    const items = itemsFor(asks, await freshLedger(ioOf($), path, root))
+    if (items.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
     const onChunk = (done: number, total: number) => update($, busyAtom, () => ({ label: 'compile', done, total })).then(() => undefined)
-    const out = await compileAll(ioOf($), { threads, path, project: root, at: await isoNow($), onChunk })
+    const out = await compileAll(ioOf($), { items, path, project: root, at: await isoNow($), onChunk })
     await update($, errorAtom, () => (out.failed === 0 ? '' : words().compileFailed(out.failed)))
   } catch (error) {
-    await update($, errorAtom, () => words().failed(why(error)))
+    await update($, errorAtom, () => (error instanceof LedgerBroken ? words().ledgerBroken : words().failed(why(error))))
   } finally {
+    chat.isCompiling = false
     await update($, busyAtom, () => null)
     await loadHeld($, root)
   }

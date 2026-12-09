@@ -1,3 +1,4 @@
+import { plainRows } from './asks-plain'
 import { LIST_TOOL_NAMES } from './leftoff'
 import type { ScanIo } from './scan'
 import type { Usage } from './prices'
@@ -56,7 +57,8 @@ export type Event =
   | { kind: 'call'; at: string }
   | { kind: 'time'; at: string }
 
-export type FileRows = { path: string; first: string; last: string; events: Event[] }
+// `isWhole`: the file's closing `E` row came, so it was read to its end; a run cut short leaves it false.
+export type FileRows = { path: string; first: string; last: string; events: Event[]; isWhole: boolean }
 
 const TAB = '\t'
 const SYNTHETIC = '<synthetic>'
@@ -87,12 +89,13 @@ export function parseRows(text: string): FileRows[] {
   let current: FileRows | undefined
   for (const line of text.split('\n')) {
     if (line.startsWith('F\t')) {
-      current = { path: line.slice(2), first: '', last: '', events: [] }
+      current = { path: line.slice(2), first: '', last: '', events: [], isWhole: false }
       files.push(current)
     } else if (line.startsWith('E\t') && current !== undefined) {
       const [, first = '', last = ''] = line.split(TAB)
       current.first = first
       current.last = last
+      current.isWhole = true
     } else if (current !== undefined) {
       const event = eventOf(line)
       if (event !== null) current.events.push(event)
@@ -102,21 +105,47 @@ export function parseRows(text: string): FileRows[] {
   return files
 }
 
-export type AwkResult = { files: FileRows[]; isOk: boolean; said: string }
+type AwkRun = { files: FileRows[]; isOk: boolean; didStart: boolean }
 
-// A stream rejects its first pull when the program cannot start; a file that vanished stops awk, so the caller reads
-// what came back and counts the rest as unread.
-export async function readRows(io: Pick<ScanIo, 'spawn'>, paths: readonly string[]): Promise<AwkResult> {
-  if (paths.length === 0) return { files: [], isOk: true, said: '' }
+// A stream rejects its first pull when the program cannot start.
+async function runAwk(io: Pick<ScanIo, 'spawn'>, paths: readonly string[]): Promise<AwkRun> {
   const out: string[] = []
-  const errors: string[] = []
   try {
     const stream = io.spawn(['awk', ASKS_AWK, ...paths])
-    for await (const chunk of stream) (chunk.stream === 'stdout' ? out : errors).push(chunk.text)
+    for await (const chunk of stream) if (chunk.stream === 'stdout') out.push(chunk.text)
     const { code } = await stream.result
 
-    return { files: parseRows(out.join('')), isOk: code === 0, said: errors.join('').trim() }
-  } catch (error) {
-    return { files: [], isOk: false, said: error instanceof Error ? error.message : String(error) }
+    return { files: parseRows(out.join('')), isOk: code === 0, didStart: true }
+  } catch {
+    return { files: [], isOk: false, didStart: false }
   }
+}
+
+// Without awk each file is read here; the engine reads none over 4 MiB, so a long chat stays unread on such a machine.
+async function readPlain(io: Pick<ScanIo, 'read'>, paths: readonly string[]): Promise<FileRows[]> {
+  const files: FileRows[] = []
+  for (const path of paths) {
+    const text = await io.read(path).catch(() => null)
+    if (text !== null) files.push(...parseRows(plainRows(path, text)))
+  }
+
+  return files
+}
+
+/** Every file of `paths` read to its end; one that could not be (it vanished, awk was cut short) is left out, never
+ * handed back half read. awk stops at the first file it cannot open, so after a failed run each file left is read
+ * alone. */
+export async function readRows(io: Pick<ScanIo, 'spawn' | 'read'>, paths: readonly string[]): Promise<FileRows[]> {
+  if (paths.length === 0) return []
+  const run = await runAwk(io, paths)
+  if (!run.didStart) return readPlain(io, paths)
+  const whole = run.files.filter(rows => rows.isWhole)
+  if (run.isOk) return whole
+  const done = new Set(whole.map(rows => rows.path))
+  for (const path of paths.filter(one => !done.has(one))) {
+    const alone = await runAwk(io, [path])
+    if (alone.isOk) whole.push(...alone.files.filter(rows => rows.isWhole))
+  }
+
+  return whole
 }

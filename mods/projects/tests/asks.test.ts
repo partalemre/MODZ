@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import { parseRows } from '../hooks/asks-awk'
+import { parseRows, readRows } from '../hooks/asks-awk'
+import { plainRows } from '../hooks/asks-plain'
 import type { Event, FileRows } from '../hooks/asks-awk'
 import { digestHelper, foldChildren, metaOf } from '../hooks/asks-helpers'
 import { userLineOf } from '../hooks/asks-lines'
@@ -20,7 +21,7 @@ const call = (s: number, name: string, input: Record<string, unknown>, id = `too
 const said = (s: number, text: string): Event => ({ kind: 'line', json: JSON.stringify({ type: 'assistant', timestamp: at(s), message: { content: [{ type: 'text', text }] } }) })
 const usage = (s: number, id: string, model = 'claude-opus-5-5'): Event =>
   ({ kind: 'usage', at: at(s), id, usage: { model, input: 10, cacheWrite: 100, write1h: 100, cacheRead: 1000, output: 50 } })
-const rowsOf = (events: Event[], path = '/c/projects/p/chat1.jsonl'): FileRows => ({ path, first: at(0), last: at(9999), events })
+const rowsOf = (events: Event[], path = '/c/projects/p/chat1.jsonl'): FileRows => ({ path, first: at(0), last: at(9999), events, isWhole: true })
 const digest = (events: Event[], isLive = false) => digestChat(rowsOf(events), { chat: 'chat1', lang: 'en', isLive })
 const plan = (items: [string, string][], scope?: string) => ({ items: items.map(([content, status]) => ({ content, status })), ...(scope ? { scope } : {}) })
 
@@ -129,7 +130,7 @@ test('a helper\'s transcript gives its spend, notes and model; its own helpers f
   ], '/c/projects/p/chat1/subagents/agent-abc.jsonl')
   const top = digestHelper({ ...rows, first: at(0), last: at(30) }, metaOf('{"toolUseId":"toolu_1","agentType":"Explore","description":"look","finished":true}'))
   expect(top).toMatchObject({ id: 'abc', type: 'Explore', model: 'claude-haiku-4-5', tokens: 160, cacheRead: 1000, tools: 2, notes: ['Look'], ms: 30_000 })
-  const child = { ...top, id: 'kid', tokens: 40, usd: 1, meta: { ...top.meta, parentAgentId: 'abc', toolUseId: 'toolu_in_helper' } }
+  const child = { ...top, id: 'kid', answers: { m2: [40, 0, 1, 0] as [number, number, number, number] }, meta: { ...top.meta, parentAgentId: 'abc', toolUseId: 'toolu_in_helper' } }
   const folded = foldChildren([top, child])
   expect(folded.length).toBe(1)
   expect(folded[0]?.tokens).toBe(200)
@@ -149,4 +150,70 @@ test('a message whose turn made no plan follows the ask before it; a new task or
     his(30, 'Merge both'),
   ])
   expect(out.asks.map(ask => ask.follows)).toEqual(['', out.asks[0]?.id, '', out.asks[2]?.id])
+})
+
+// Real transcript lines, read by the plain reader (ASKS_AWK's twin: the test runner starts no processes).
+const assistantLine = (s: number, id: string, block: Record<string, unknown>): string => JSON.stringify({
+  parentUuid: 'p', isSidechain: true, message: { model: 'claude-opus-5-5', id, type: 'message', role: 'assistant', content: [block], usage: { input_tokens: 10, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000, output_tokens: 50, cache_creation: { ephemeral_1h_input_tokens: 100, ephemeral_5m_input_tokens: 0 } } }, type: 'assistant', timestamp: at(s),
+})
+const helperFile = (path: string, lines: string[]) => parseRows(plainRows(path, lines.join('\n')))[0] as FileRows
+
+test('an answer a helper\'s helper copied from its parent counts once in the chain', () => {
+  const shared = [assistantLine(1, 'msg_shared', { type: 'thinking', thinking: '' }), assistantLine(1, 'msg_shared', { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } })]
+  const parent = digestHelper(helperFile('/c/p/s/subagents/agent-top.jsonl', [...shared, assistantLine(5, 'msg_top', { type: 'text', text: 'ok' })]), metaOf('{"toolUseId":"toolu_a"}'))
+  const child = digestHelper(helperFile('/c/p/s/subagents/agent-kid.jsonl', [...shared, assistantLine(9, 'msg_kid', { type: 'tool_use', id: 't2', name: 'Read', input: {} })]), metaOf('{"toolUseId":"t9","parentAgentId":"top"}'))
+  expect(parent).toMatchObject({ tokens: 320, tools: 1 })
+  expect(child).toMatchObject({ tokens: 320, tools: 2 })
+  const folded = foldChildren([parent, { ...child, first: at(2) }])
+  expect(folded.map(one => [one.id, one.tokens, one.cacheRead, one.tools])).toEqual([['top', 480, 3000, 2]])
+})
+
+test('the plain reader keeps image data out, skips side lines of a main file and reads a usage with no 1h part', () => {
+  const user = JSON.stringify({ type: 'user', uuid: 'u1', timestamp: at(0), origin: { kind: 'human' }, message: { content: [{ type: 'image', source: { type: 'base64', data: 'AAAABBBB' } }, { type: 'text', text: 'look' }] } })
+  const side = JSON.stringify({ type: 'user', isSidechain: true, timestamp: at(1), message: { content: 'x' } })
+  const old = JSON.stringify({ message: { model: 'claude-opus-4-5', id: 'msg_o', content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1, cache_creation_input_tokens: 2, cache_read_input_tokens: 3, output_tokens: 4 } }, type: 'assistant', timestamp: at(2) })
+  const rows = parseRows(plainRows('/c/p/chat.jsonl', [user, side, old].join('\n')))[0]
+  expect(rows?.isWhole).toBe(true)
+  expect(rows?.events.map(event => event.kind)).toEqual(['user', 'usage', 'line'])
+  expect(JSON.stringify(rows?.events[0])).not.toContain('AAAABBBB')
+  expect(rows?.events[1]).toMatchObject({ usage: { write1h: 0, cacheWrite: 2 } })
+})
+
+test('an app turn ends the turn before it: a wrap-up then a notice that moves the plan leaves no list half done', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(2, 'mcp__ccd_turn__wrap_up', {}),
+    system(50, '<task-notification> helper done'),
+    call(51, 'Read', { file_path: '/x' }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => step.status)).toEqual(['completed', 'completed'])
+})
+
+test('a step still under way when he writes again waited for him: its time is unknown, not long', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending'], ['C', 'pending']])),
+    his(3600, 'go on'),
+    call(3601, 'mcp__ccd_turn__update_plan', { advance: true }),
+    call(3661, 'mcp__ccd_turn__update_plan', { advance: true }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => [step.wasSeenUnderWay, step.ms])).toEqual([[true, 0], [true, 60_000], [true, 0]])
+})
+
+type Chunk = { stream: string; text: string }
+const fakeSpawn = (answer: (paths: string[]) => { out: string; code: number } | null) => (argv: readonly string[]) => {
+  const done = answer(argv.slice(2))
+  if (done === null) return { result: Promise.resolve({ code: null }), [Symbol.asyncIterator]: async function* (): AsyncGenerator<Chunk> { throw new Error('awk: not found') } }
+  return { result: Promise.resolve({ code: done.code }), [Symbol.asyncIterator]: async function* (): AsyncGenerator<Chunk> { yield { stream: 'stdout', text: done.out } } }
+}
+
+test('awk cut short hands back no half-read file, and with no awk the files are read here', async () => {
+  const line = JSON.stringify({ type: 'user', uuid: 'u1', timestamp: at(0), origin: { kind: 'human' }, message: { content: 'hi' } })
+  const read = async (path: string) => (path === '/c/a.jsonl' ? line : Promise.reject(new Error('gone')))
+  const cut = { spawn: fakeSpawn(() => ({ out: 'F\t/c/a.jsonl\nU\t{"type":"us', code: 2 })), read }
+  expect(await readRows(cut, ['/c/a.jsonl'])).toEqual([])
+  const none = { spawn: fakeSpawn(() => null), read }
+  const plain = await readRows(none, ['/c/a.jsonl', '/c/gone.jsonl'])
+  expect(plain.map(rows => [rows.path, rows.isWhole, rows.events.length])).toEqual([['/c/a.jsonl', true, 1]])
 })

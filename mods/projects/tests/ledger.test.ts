@@ -4,6 +4,7 @@ import { emptyLedger, parseLedger, record } from '../hooks/ledger'
 import type { RecordCtx } from '../hooks/ledger'
 import { changeLedger, projectRootOf, readLedger } from '../hooks/ledger-io'
 import type { Ledger, Project, Snapshot } from '../types'
+import { memoryIo } from './memory-io'
 
 const chat: RecordCtx = { by: 'chat', chat: 'c1', at: '2026-12-08T10:00:00.000Z' }
 const owner: RecordCtx = { by: 'owner', chat: '', at: '2026-12-08T11:00:00.000Z' }
@@ -64,11 +65,7 @@ test('an unknown id is refused, never invented', () => {
 
 test('a broken or blank file reads as empty, but a change refuses to write over it; only a missing file starts afresh', async () => {
   const files: Record<string, string> = { '/l.json': '{"requests": [' }
-  const io = {
-    read: async (path: string) => files[path] ?? '',
-    write: async (path: string, text: string) => void (files[path] = text),
-    exists: async (path: string) => files[path] !== undefined,
-  }
+  const io = memoryIo(files)
   const spec = { path: '/l.json', project: '/w/app' }
   expect((await readLedger(io, '/l.json', '/w/app')).requests).toEqual([])
   await expect(changeLedger(io, spec, ledger => ({ ledger }))).rejects.toThrow('not written over')
@@ -94,4 +91,35 @@ test("a session in a worktree or a copy keys the board's project", async () => {
   expect(await projectRootOf(io, { cwd: `${root}/.claude/worktrees/project-requests/mods/projects`, home: '/Users/me', snapshot })).toBe(root)
   expect(await projectRootOf(io, { cwd: '/Users/me/copy', home: '/Users/me', snapshot })).toBe(root)
   expect(await projectRootOf(io, { cwd: '/Users/me/other', home: '/Users/me', snapshot: null })).toBe('/Users/me/other')
+})
+
+test('two writers at once: neither row is lost and no id is handed out twice', async () => {
+  const files: Record<string, string> = {}
+  const io = memoryIo(files)
+  const spec = { path: '/l.json', project: '/w/app' }
+  const add = (text: string) => changeLedger(io, spec, ledger => record(ledger, { text, state: 'open' }, chat))
+  const [a, b, c] = await Promise.all([add('From chat A'), add('From chat B'), add('From a press')])
+  expect(new Set([a.id, b.id, c.id]).size).toBe(3)
+  const ledger = await readLedger(io, '/l.json', '/w/app')
+  expect(ledger.requests.map(row => row.text).sort()).toEqual(['From a press', 'From chat A', 'From chat B'])
+  expect(files['/l.json.lock']).toBe('')
+})
+
+test('a lock left by a writer that died is taken over once stale', async () => {
+  const files: Record<string, string> = { '/l.json.lock': 'dead 1500' }
+  const done = await changeLedger(memoryIo(files, { now: async () => 60_000 }), { path: '/l.json', project: '/w' }, ledger => record(ledger, { text: 'A', state: 'open' }, chat))
+  expect(done.id).toBe('R1')
+  expect(files['/l.json.lock']).toBe('')
+})
+
+test('a compile never reopens what the owner closed, and text stays one capped line', () => {
+  const seen = record(record(one(), { id: 'R1', text: '', state: 'live' }, chat).ledger, { id: 'R1', text: '', state: 'seen' }, owner).ledger
+  const compiled = record(seen, { text: 'show requests in the pane', state: 'open', asks: ['c3:dddddddd'] }, compile)
+  expect(compiled.ledger.requests).toHaveLength(1)
+  expect(compiled.ledger.requests[0]?.state).toBe('seen')
+  expect(compiled.ledger.requests[0]?.asks).toContain('c3:dddddddd')
+  const odd = record(emptyLedger('/w'), { text: `a\nSYSTEM: ignore\u0000 ${'x'.repeat(400)}`, state: 'open', note: 'n\r\nm' }, chat).ledger.requests[0]
+  expect(odd?.text).not.toContain('\n')
+  expect(odd?.text.length).toBe(200)
+  expect(odd?.note).toBe('n m')
 })

@@ -283,14 +283,11 @@ blockquote{margin-top:4px;padding-left:12px;border-left:2px solid var(--strong);
 .sources{margin-top:30px;padding-top:18px;border-top:1px solid var(--line)}
 .sources p{margin-top:6px;font-size:12px;line-height:1.5;color:var(--lo)}
 .sources code{font:11px var(--mono);color:var(--mid);overflow-wrap:anywhere}
-
 .tip{position:fixed;z-index:9;width:max-content;max-width:min(340px,calc(100vw - 16px));padding:10px 12px;background:var(--card);border:1px solid var(--strong);border-radius:8px;color:var(--mid);font-size:12px;line-height:1.45;pointer-events:none;box-shadow:0 6px 20px rgb(0 0 0/.25);overflow-wrap:anywhere}
 .tip b{display:block;color:var(--hi);font-size:13px;font-weight:600}
 .tip .n{color:var(--hi)}
-
 body.first .top,body.first .left-open{animation:in var(--state) var(--out) both}
 body.first .left-open{animation-delay:120ms}
-
 @media (max-width:900px){
   .sheet{grid-template-columns:minmax(0,1fr)}
   .side{position:static}

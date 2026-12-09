@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project</title>
+<link rel="stylesheet" href="project.css">
+</head>
+<body class="first">
+<header class="top" id="top"><p class="how" id="status">…</p></header>
+<section class="whole" id="band" aria-labelledby="band-title"></section>
+<main class="sheet">
+  <div class="col">
+    <section class="left-open" id="left-open" aria-labelledby="lo-title"></section>
+    <section class="requests" aria-labelledby="req-title">
+      <h2 id="req-title"></h2>
+      <p class="how" id="req-how"></p>
+      <div class="tools" id="tools">
+        <input type="search" id="query" autocomplete="off">
+        <div class="seg" id="kinds" role="group"></div>
+        <select id="state"></select>
+        <label class="sort"><span id="sort-label"></span><select id="sort"></select></label>
+      </div>
+      <p class="shown" id="shown" aria-live="polite"></p>
+      <div class="list" id="list"></div>
+    </section>
+  </div>
+  <aside class="side">
+    <section id="crew"></section>
+    <section id="sources" class="sources"></section>
+  </aside>
+</main>
+<div class="tip" id="tip" hidden></div>
+<script src="project-words.js"></script>
+<script src="project-model.js"></script>
+<script src="project-trade.js"></script>
+<script src="project-view.js"></script>
+<script src="project-plan.js"></script>
+<script src="project-detail.js"></script>
+<script src="project.js"></script>
+</body>
+</html>

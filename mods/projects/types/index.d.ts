@@ -66,6 +66,8 @@ export type Project = {
   chats: Chat[]
   kinds: AgentKind[]
   runs: AgentRun[]
+  // The project page's file name (page-key.ts), set once its data file is on disk, so the full board can link to it.
+  pageKey?: string
 }
 
 export type Snapshot = { at: number; projects: Project[]; other: { folders: number; tokens: number }; hidden: number }
@@ -154,7 +156,9 @@ export type Ask = {
   images: number
   // What the turn's plan call said this message was to the chat; '' when the turn made no plan.
   scope: 'first_task' | 'continuation' | 'new_task' | ''
-  // The ask this one continues (same chat, scope `continuation`); '' when it starts a task.
+  // The ask this one continues: the chat's ask before it, unless this turn's plan call said `first_task` or `new_task`
+  // (as the app reads a message: it carries on the current task unless told otherwise). '' when it starts a task, and
+  // on a chat's first ask.
   follows: string
   lists: AskList[]
   helpers: HelperRun[]
@@ -185,7 +189,7 @@ export type RequestRow = {
   note: string
   // The asks it compiles.
   asks: string[]
-  // The steps said to serve it: indexes into Ask.lists[list].steps[step].
+  // The steps said to serve it: indexes into Ask.lists[list].steps[step]; `list: -1` means the ask's last list.
   steps: { ask: string; list: number; step: number }[]
   by: RequestBy
   at: string
@@ -196,7 +200,8 @@ export type RequestRow = {
 }
 
 // `<own>/ledger/<key>.json`: the one durable file of a project's requests. Plain JSON so any tool or agent can read it.
-export type Ledger = { version: 1; project: string; nextId: number; requests: RequestRow[] }
+// `skipped`: asks a compile judged to hold no request, left out of the next compile; missing in older files.
+export type Ledger = { version: 1; project: string; nextId: number; requests: RequestRow[]; skipped?: string[] }
 
 // What the project page reads: `<own>/p/<key>.js` runs `window.PROJECT_PAGE = …; window.onProjectPage && window.onProjectPage()`.
 export type ProjectPage = {
@@ -210,4 +215,6 @@ export type ProjectPage = {
   ledgerPath: string
   // Chats of the project that are not on this disk (cloud chats) cannot be counted; chats on disk that could not be read are counted here.
   unreadChats: number
+  // The oldest asks left out so the file stays under the engine's 4 MiB; missing when none were.
+  cutAsks?: number
 }

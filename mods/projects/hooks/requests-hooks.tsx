@@ -1,0 +1,242 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
+
+import { pathsOf } from './collect'
+import type { Io, Paths } from './collect'
+import { asksOfPageScript, compileAll, threadsOf, uncompiledCount } from './compile'
+import { EstimateFailure, failKindOf } from './fail'
+import { record } from './ledger'
+import type { Entry } from './ledger'
+import { changeLedger, projectRootOf, readLedger } from './ledger-io'
+import { ledgerPath, pageDataPath } from './page-key'
+import { refreshProjectPage, showProjectPage } from './project-page'
+import { requestsHeld } from './requests-block'
+import type { RequestActs } from './requests-block'
+import { changedLine, stampOf, startText } from './requests-context'
+import { MESSAGES_LAST, readText, recordAll, REQUESTS_SPEC } from './requests-tool'
+import type { Message } from './requests-tool'
+import { words } from './words'
+import type { Ask, Ledger, Snapshot } from '../types'
+
+// The requests' engine side: the `requests` tool, the context lines a chat gets, and the presses of the pane's
+// requests block. Its own handlers and its own io: `$` never crosses a module.
+
+// The engine reads each module's use of the mod's values from that module's own source.
+const snapshotAtom = atom({ plugin: 'projects', key: 'snapshot' } as const, null)
+const busyAtom = atom({ plugin: 'projects', key: 'busy' } as const, null)
+const errorAtom = atom({ plugin: 'projects', key: 'error' } as const, '')
+
+const TOOL_MATCH = /^mcp__projects__requests$/
+// register.tsx hooks these events too; a second hook on an event needs a matcher, and these admit every one.
+const ANY_SESSION = { isInteractive: [true, false] }
+const ANY_CHAT = { session_id: /^/ }
+// $.tool.register waits up to 8 s for the tool to be listed, never so under an allowlist that leaves it out.
+const REGISTER_WAIT_MS = 1000
+const RUN_MS = 3000
+
+// This chat's project: its ledger file, and what it last saw of it (so a later prompt is told only of a change).
+const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin' }
+
+const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+function ioOf($: EngineInterface): Io {
+  return {
+    list: dir => $.fs.list(dir),
+    read: path => $.fs.read(path),
+    write: (path, text) => $.fs.write(path, text),
+    log: text => $.ui.log(text, { to: 'debug' }),
+    exists: path => $.fs.exists(path),
+    isDir: async path => (await $.fs.stat(path)).kind === 'dir',
+    spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
+    run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
+    now: () => $.clock.now(),
+    storeGet: key => $.store.get(key),
+    storeSet: (key, value) => $.store.set(key, value),
+    complete: async request => {
+      const reply = await $.model.complete({ model: 'haiku', effort: 'low', ...request })
+      if (!reply.isAnswered) throw new EstimateFailure(failKindOf(reply), `model: ${reply.reason}`)
+
+      return reply.text
+    },
+  }
+}
+
+const isoNow = async ($: EngineInterface): Promise<string> => new Date(await $.clock.now()).toISOString()
+
+async function snapshotOf($: EngineInterface, own: string): Promise<Snapshot | null> {
+  const held = await read($, snapshotAtom)
+  if (held !== null) return held
+  const saved = await $.fs.read(`${own}/snapshot.json`).catch(() => '')
+  try {
+    return saved === '' ? null : (JSON.parse(saved) as Snapshot)
+  } catch {
+    return null
+  }
+}
+
+// Keeps the pane's copy and asks it to draw again. What the chat has seen moves only where the chat is told (its
+// start, a prompt, its own tool call), so the owner's answers in the pane reach it at its next prompt.
+function hold($: EngineInterface, root: string, ledger: Ledger): void {
+  requestsHeld.ledgers.set(root, ledger)
+  $.ui.invalidate('ui.render')
+}
+
+function told($: EngineInterface, ledger: Ledger): void {
+  chat.stamp = stampOf(ledger)
+  hold($, chat.root, ledger)
+}
+
+// Each project's asks as its page data last had them: read once, renewed by a compile.
+const pageAsks = new Map<string, readonly Ask[]>()
+
+async function asksOf($: EngineInterface, own: string, root: string): Promise<readonly Ask[] | null> {
+  const known = pageAsks.get(root) ?? asksOfPageScript(await $.fs.read(pageDataPath(own, root)).catch(() => ''))
+  if (known !== null) pageAsks.set(root, known)
+
+  return known
+}
+
+async function loadHeld($: EngineInterface, root: string): Promise<void> {
+  if (chat.paths === null || root === '') return
+  const ledger = await readLedger(ioOf($), ledgerPath(chat.paths.own, root), root)
+  const asks = await asksOf($, chat.paths.own, root)
+  if (asks !== null) requestsHeld.uncompiled.set(root, uncompiledCount(asks, ledger))
+  hold($, root, ledger)
+}
+
+// The owner's own answer from the pane: written as his, never a chat's.
+async function answer($: EngineInterface, root: string, entry: Entry): Promise<void> {
+  if (chat.paths === null) return
+  const spec = { path: ledgerPath(chat.paths.own, root), project: root }
+  const at = await isoNow($)
+  const done = await changeLedger(ioOf($), spec, ledger => record(ledger, entry, { by: 'owner', chat: '', at }))
+  hold($, root, done.ledger)
+}
+
+async function compile($: EngineInterface, root: string): Promise<void> {
+  const paths = chat.paths
+  const project = (await snapshotOf($, paths?.own ?? ''))?.projects.find(one => one.root === root)
+  if (paths === null || project === undefined || (await read($, busyAtom)) !== null) return
+  const path = ledgerPath(paths.own, root)
+  try {
+    await update($, busyAtom, () => ({ label: 'compile', done: 0, total: 1 }))
+    const { asks } = await refreshProjectPage(ioOf($), { own: paths.own, project, nowMs: await $.clock.now() })
+    pageAsks.set(root, asks)
+    const threads = threadsOf(asks, await readLedger(ioOf($), path, root))
+    if (threads.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
+    const onChunk = (done: number, total: number) => update($, busyAtom, () => ({ label: 'compile', done, total })).then(() => undefined)
+    const out = await compileAll(ioOf($), { threads, path, project: root, at: await isoNow($), onChunk })
+    await update($, errorAtom, () => (out.failed === 0 ? '' : words().compileFailed(out.failed)))
+  } catch (error) {
+    await update($, errorAtom, () => words().failed(why(error)))
+  } finally {
+    await update($, busyAtom, () => null)
+    await loadHeld($, root)
+  }
+}
+
+async function openPage($: EngineInterface, root: string): Promise<void> {
+  const paths = chat.paths
+  const project = (await snapshotOf($, paths?.own ?? ''))?.projects.find(one => one.root === root)
+  if (paths === null || project === undefined) return
+  await showProjectPage(ioOf($), { own: paths.own, pluginRoot: $.plugin.root, platform: chat.platform, project, nowMs: await $.clock.now() })
+}
+
+function actsOf($: EngineInterface): RequestActs {
+  const failed = (error: unknown) => update($, errorAtom, () => words().failed(why(error)))
+
+  return {
+    see: (root, id) => void answer($, root, { id, text: '', state: 'seen' }).catch(failed),
+    drop: (root, id) => void answer($, root, { id, text: '', state: 'dropped', note: words().droppedNote }).catch(failed),
+    openPage: root => void openPage($, root).catch(failed),
+    compile: root => void compile($, root),
+  }
+}
+
+async function platformOf($: EngineInterface): Promise<string> {
+  if ((await $.env.get('OS').catch(() => undefined)) === 'Windows_NT') return 'win32'
+  const uname = await $.process.run(['uname', '-s'], { timeoutMs: RUN_MS }).catch(() => ({ stdout: '' }))
+
+  return uname.stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
+}
+
+// Where this chat's project and its ledger are; '' root when the chat runs in no project's folder.
+async function settle($: EngineInterface, e: { transcript_path?: unknown; cwd?: unknown }): Promise<void> {
+  const home = (await $.env.get('HOME').catch(() => undefined)) || (await $.env.get('USERPROFILE').catch(() => undefined)) || ''
+  chat.paths = pathsOf(typeof e.transcript_path === 'string' ? e.transcript_path : '', home)
+  chat.platform = await platformOf($)
+  requestsHeld.acts = actsOf($)
+  const cwd = typeof e.cwd === 'string' && e.cwd !== '' ? e.cwd : await $.session.cwd()
+  if (chat.paths === null) return
+  // A folder that cannot be looked at still names a project: itself.
+  chat.root = await projectRootOf(ioOf($), { cwd, home, snapshot: await snapshotOf($, chat.paths.own) }).catch(() => cwd)
+  chat.path = ledgerPath(chat.paths.own, chat.root)
+}
+
+const withContext = <T extends { additionalContext?: string[] }>(done: T, text: string): T =>
+  text === '' ? done : { ...done, additionalContext: [...(done.additionalContext ?? []), text] }
+
+async function toolCall($: EngineInterface, e: { action?: unknown; requests?: unknown }): Promise<{ result: string } | { deny: string }> {
+  if (chat.path === '') return { deny: 'no project is known for this chat yet' }
+  if (e.action === 'read') {
+    const ledger = await readLedger(ioOf($), chat.path, chat.root)
+    told($, ledger)
+
+    return { result: readText(ledger, chat.path) }
+  }
+  if (e.action !== 'record') return { deny: 'action is "read" or "record"' }
+  const found = await $.session.messages({ last: MESSAGES_LAST })
+  const messages: readonly Message[] = 'deny' in found ? [] : (found as readonly Message[])
+  const at = { chat: await $.session.id(), at: await isoNow($), messages }
+  const done = await changeLedger(ioOf($), { path: chat.path, project: chat.root }, ledger => recordAll(ledger, e, at))
+  told($, done.ledger)
+
+  return { result: done.text }
+}
+
+// register.tsx calls this first, so these hooks stand outermost: each awaits the rest (which reads the language) first.
+export function wireRequests(on: On): void {
+  on('session.start', ANY_SESSION, async ($, e, next) => {
+    const started = await next(e)
+    const listed = $.tool.register(REQUESTS_SPEC).catch((error: unknown) => $.ui.log(`projects: requests tool: ${why(error)}`, { to: 'debug' }))
+    await new Promise<void>(resolve => {
+      const cap = $.clock.after(REGISTER_WAIT_MS, resolve)
+      void listed.then(() => (cap.cancel(), resolve()))
+    })
+
+    return started
+  })
+
+  // The main loop only: a helper's start is not the chat's.
+  on('classic.SessionStart', ANY_CHAT, async ($, e, next) => {
+    const done = await next(e)
+    if (e.agent_id !== undefined) return done
+    await settle($, e)
+    if (chat.path === '') return done
+    const ledger = await readLedger(ioOf($), chat.path, chat.root)
+    told($, ledger)
+
+    return withContext(done, startText(ledger, chat.path))
+  }).catch(($, e, next) => next(e))
+
+  on('classic.UserPromptSubmit', ANY_CHAT, async ($, e, next) => {
+    const done = await next(e)
+    if (e.agent_id !== undefined || chat.path === '') return done
+    const ledger = await readLedger(ioOf($), chat.path, chat.root)
+    const line = changedLine(ledger, chat.stamp)
+    told($, ledger)
+
+    return withContext(done, line)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: TOOL_MATCH }, async ($, e) => toolCall($, e as unknown as { action?: unknown; requests?: unknown }).catch((error: unknown) => ({ deny: why(error) })))
+
+  // A project opened in the pane: its ledger read fresh, then drawn.
+  on('state.set', { plugin: 'projects', key: 'selected' }, async ($, e, next) => {
+    const done = await next(e)
+    requestsHeld.acts = actsOf($)
+    if (typeof e.value === 'string' && e.value !== '') await loadHeld($, e.value)
+
+    return done
+  }).catch(($, e, next) => next(e))
+}

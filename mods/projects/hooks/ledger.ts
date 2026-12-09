@@ -1,0 +1,131 @@
+import type { Ledger, RequestBy, RequestRow, RequestState } from '../types'
+
+// The project's requests as stated by the working chat, the compile call or the owner. Pure: the file side is
+// ledger-io.ts. Who may change a row: the owner over a chat over the compile call, so a compile never rewrites what a
+// chat or the owner said, and only the owner can say he saw a request.
+
+export const STATES: readonly RequestState[] = ['open', 'doing', 'written', 'live', 'seen', 'dropped']
+// States that end a request: such a row is out of every "not finished" list.
+export const CLOSED: readonly RequestState[] = ['seen', 'dropped']
+const RANK: Record<RequestBy, number> = { compile: 1, chat: 2, owner: 3 }
+const ID = /^R(\d+)$/
+
+export type Entry = {
+  id?: string
+  text: string
+  state: RequestState
+  note?: string
+  asks?: readonly string[]
+  steps?: readonly RequestRow['steps'][number][]
+}
+export type RecordCtx = { by: RequestBy; chat: string; at: string }
+export type Recorded = { ledger: Ledger; id: string; refused: string }
+
+export const emptyLedger = (project: string): Ledger => ({ version: 1, project, nextId: 1, requests: [] })
+
+export const isState = (value: unknown): value is RequestState => typeof value === 'string' && (STATES as readonly string[]).includes(value)
+export const isOpenRow = (row: RequestRow): boolean => !CLOSED.includes(row.state)
+
+// Case, spacing and punctuation apart, two wordings of one request are one row.
+export const normal = (text: string): string => text.toLocaleLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim()
+
+const idNumber = (id: string): number => Number(ID.exec(id)?.[1] ?? 0)
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [])
+const text = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+function stepsOf(value: unknown): RequestRow['steps'] {
+  if (!Array.isArray(value)) return []
+
+  return value.filter((one): one is RequestRow['steps'][number] => typeof one?.ask === 'string' && Number.isInteger(one?.list) && Number.isInteger(one?.step))
+}
+
+function rowOf(raw: Record<string, unknown>): RequestRow | null {
+  if (!ID.test(text(raw.id)) || text(raw.text) === '' || !isState(raw.state)) return null
+  const by = raw.by === 'owner' || raw.by === 'compile' ? raw.by : 'chat'
+  const history = Array.isArray(raw.history) ? raw.history.filter(one => isState(one?.state)) : []
+
+  return {
+    id: text(raw.id), text: text(raw.text), state: raw.state, note: text(raw.note), asks: strings(raw.asks), steps: stepsOf(raw.steps),
+    by, at: text(raw.at), changedAt: text(raw.changedAt) || text(raw.at), chat: text(raw.chat), history,
+  }
+}
+
+// Whatever is on disk, as a ledger: a row that cannot be read is left out, never guessed at; `null` when the text is
+// not a ledger at all, so a writer can tell a broken file from an empty one.
+export function parseLedger(raw: string, project: string): Ledger | null {
+  if (raw.trim() === '') return emptyLedger(project)
+  try {
+    const held = JSON.parse(raw) as { nextId?: unknown; requests?: unknown }
+    if (held === null || typeof held !== 'object' || !Array.isArray(held.requests)) return null
+    const requests = held.requests.map(one => (one !== null && typeof one === 'object' ? rowOf(one as Record<string, unknown>) : null)).filter(one => one !== null)
+    const highest = Math.max(0, ...requests.map(row => idNumber(row.id)))
+    const nextId = Math.max(Number.isInteger(held.nextId) ? Number(held.nextId) : 1, highest + 1)
+
+    const skipped = strings((held as { skipped?: unknown }).skipped)
+
+    return { version: 1, project, nextId, requests, ...(skipped.length > 0 ? { skipped } : {}) }
+  } catch {
+    return null
+  }
+}
+
+const union = <T>(a: readonly T[], b: readonly T[]): T[] => {
+  const seen = new Set(a.map(one => JSON.stringify(one)))
+
+  return [...a, ...b.filter(one => !seen.has(JSON.stringify(one)))]
+}
+
+// The row an entry speaks of: its id, else the same words. A closed row is not matched by words: asking again for a
+// request already seen or dropped starts a new row rather than being refused and lost.
+function targetOf(ledger: Ledger, entry: Entry): RequestRow | undefined {
+  if (entry.id !== undefined && entry.id !== '') return ledger.requests.find(row => row.id === entry.id)
+  const words = normal(entry.text)
+
+  return ledger.requests.find(row => isOpenRow(row) && normal(row.text) === words)
+}
+
+// Why this change may not be made; '' when it may.
+function refusalOf(entry: Entry, ctx: RecordCtx): string {
+  if (entry.state === 'seen' && ctx.by !== 'owner') return 'only the owner can mark a request seen'
+  if (entry.state === 'dropped' && (entry.note ?? '').trim() === '') return 'dropped needs a note that says why'
+  if (entry.id === undefined && entry.text.trim() === '') return 'a request needs its text'
+
+  return ''
+}
+
+function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
+  const id = `R${ledger.nextId}`
+  const row: RequestRow = {
+    id, text: entry.text.trim(), state: entry.state, note: (entry.note ?? '').trim(), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
+    by: ctx.by, at: ctx.at, changedAt: ctx.at, chat: ctx.chat, history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
+  }
+
+  return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: '' }
+}
+
+function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
+  const isMoved = row.state !== entry.state
+  const history = isMoved ? [...row.history, { state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }] : row.history
+
+  return {
+    ...row, text: entry.text.trim() || row.text, state: entry.state, note: entry.note === undefined ? row.note : entry.note.trim(),
+    asks: union(row.asks, entry.asks ?? []), steps: union(row.steps, entry.steps ?? []), by: ctx.by, changedAt: ctx.at, chat: ctx.chat, history,
+  }
+}
+
+/** Inserts or updates one row; a change the rules refuse leaves the ledger as it was and says why. */
+export function record(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
+  const refused = refusalOf(entry, ctx)
+  if (refused !== '') return { ledger, id: entry.id ?? '', refused }
+  const target = targetOf(ledger, entry)
+  if (target === undefined) return entry.id ? { ledger, id: entry.id, refused: `no request ${entry.id}` } : created(ledger, entry, ctx)
+  const replace = (row: RequestRow) => ({ ...ledger, requests: ledger.requests.map(one => (one.id === target.id ? row : one)) })
+  if (RANK[target.by] > RANK[ctx.by]) {
+    // A compile that meets a row someone stated only adds the messages it found, so they are not sent again.
+    if (ctx.by === 'compile') return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []) }), id: target.id, refused: '' }
+
+    return { ledger, id: target.id, refused: `${target.id} was set by the ${target.by}` }
+  }
+
+  return { ledger: replace(changed(target, entry, ctx)), id: target.id, refused: '' }
+}

@@ -178,7 +178,7 @@ function agentsHtml(p) {
 function drawDetail() {
   const p = current(), box = $('detail')
   const html = p ? `<h2 class="d-name">${p.isLive ? '<span class="live-dot"></span>' : ''}${esc(p.name)}</h2><p class="d-path">${esc(p.root)}</p>
-    ${progressHtml(p)}${stoppedHtml(p)}${chatsHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}` : ''
+    ${p.pageKey ? `<p><a class="open-chat" href="p/${encodeURIComponent(p.pageKey)}.html">${say().projectPage}</a></p>` : ''}${progressHtml(p)}${stoppedHtml(p)}${chatsHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}` : ''
   if (html === detailHtml) return
   detailHtml = html
   const open = new Set([...box.querySelectorAll('details[open] summary')].map(x => x.dataset.plan)), top = box.scrollTop

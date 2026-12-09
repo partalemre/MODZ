@@ -31,6 +31,8 @@ export const rowWidth = (columns: number): number => Math.max(WIDTH_MIN, Math.mi
 export const busyText = (busy: Busy): string => {
   const say = words()
 
+  if (busy.label === 'compile') return say.compiling(busy.done, busy.total)
+
   return busy.label === 'estimate' ? say.estimating(busy.done, busy.total) : say.scanning
 }
 

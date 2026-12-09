@@ -84,6 +84,21 @@ const EN = {
   chatsPress: 'Press a chat to open it; the arrow shows its steps here.',
   allChats: 'All chats',
   steps: 'Steps',
+  requests: (count: number) => `Requests (${count})`,
+  requestState: { open: 'not started', doing: 'under way', written: 'written, not live', live: 'live, not seen yet', seen: 'seen', dropped: 'dropped' },
+  requestsHow: 'Each state is stated by the chat that did the work, by Compile, or by you; a ticked step never proves a request was met.',
+  noRequests: 'No request recorded yet. A working chat records them; Compile reads the past ones.',
+  sawIt: 'Saw it',
+  dropRequest: 'Drop',
+  droppedNote: 'the owner dropped it in the pane',
+  openRequests: 'Open requests and plans',
+  compileRequests: 'Compile past requests',
+  compileCost: 'Sends your past messages that no row holds yet to haiku: costs tokens on your account.',
+  compiling: (done: number, total: number) => `Compiling past requests ${done}/${total}…`,
+  compileNothing: 'No past message is left without a row.',
+  compileNone: 'Nothing new to compile',
+  compilePending: (count: number) => `${many(count, 'message', 'messages')} not compiled yet; Compile sends them to haiku: costs tokens on your account.`,
+  compileFailed: (failed: number) => `${many(failed, 'part', 'parts')} of the compile got no usable answer; press again to retry.`,
 }
 
 type Words = typeof EN
@@ -166,6 +181,21 @@ const TR: Words = {
   chatsPress: 'Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.',
   allChats: 'Tüm sohbetler',
   steps: 'Adımlar',
+  requests: count => `İstekler (${count})`,
+  requestState: { open: 'başlanmadı', doing: 'sürüyor', written: 'yazıldı, canlıda değil', live: 'canlıda, görülmedi', seen: 'görüldü', dropped: 'vazgeçildi' },
+  requestsHow: 'Her durumu işi yapan sohbet, Derle ya da sen söylersin; işaretlenmiş bir adım isteğin karşılandığını kanıtlamaz.',
+  noRequests: 'Henüz kayıtlı istek yok. Çalışan sohbet kaydeder; Derle eskileri okur.',
+  sawIt: 'Gördüm',
+  dropRequest: 'Vazgeçtim',
+  droppedNote: 'sahibi bölmeden vazgeçti',
+  openRequests: 'İstek ve plan sayfasını aç',
+  compileRequests: 'Geçmiş istekleri derle',
+  compileCost: 'Henüz satırı olmayan eski mesajlarını haiku modeline gönderir: hesabından token harcar.',
+  compiling: (done, total) => `Geçmiş istekler derleniyor ${done}/${total}…`,
+  compileNothing: 'Satırı olmayan eski mesaj kalmadı.',
+  compileNone: 'Derlenecek yeni bir şey yok',
+  compilePending: count => `${count} mesaj henüz derlenmedi; Derle onları haiku modeline gönderir: hesabından token harcar.`,
+  compileFailed: failed => `Derlemenin ${failed} parçası kullanılabilir cevap alamadı; yeniden denemek için tekrar bas.`,
 }
 
 export const words = (): Words => pick({ en: EN, tr: TR })

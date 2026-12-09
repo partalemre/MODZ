@@ -290,3 +290,61 @@ test('a list longer than the pane shows says how many more the full board has', 
 
   expect(JSON.stringify(await pane.drawn())).toContain('3 more projects on the full board')
 })
+
+test("a project's requests show by state, and the owner's two answers write his word to the ledger", async ($: any, on: any) => {
+  const ledger = { version: 1, project: '/w/app', nextId: 3, requests: [
+    { id: 'R1', text: 'Show the requests', state: 'written', note: 'block drawn', asks: [], steps: [], by: 'chat', at: 't1', changedAt: 't1', chat: 'c', history: [] },
+    { id: 'R2', text: 'Old wish', state: 'seen', note: '', asks: [], steps: [], by: 'owner', at: 't0', changedAt: 't0', chat: '', history: [] },
+  ] }
+  const written: Record<string, string> = {}
+  // The ledger's lock waits on the clock for a rival's claim to land: each change moves it on.
+  const LOCK_SETTLE = 1000
+  const clock = mock.clock(on)
+  mock.env(on, {})
+  for (const name of ['command.register', 'ui.log', 'ui.status', 'tool.register']) on(name, () => ({ value: undefined }))
+  on('session.start', () => ({ cwd: '/w/app' }))
+  on('ui.render', () => ({ type: 'engine', ref: 1 }))
+  on('classic.SessionStart', () => ({}))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
+  on('fs.write', (_: any, e: any) => {
+    const path = String(e.path)
+    written[path] = String(e.text)
+
+    return { value: undefined }
+  })
+  on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('.json') && String(e.path).includes('/ledger/') }))
+  on('session.id', () => ({ value: 'chat9' }))
+  on('session.messages', () => ({ value: [{ role: 'user', text: 'add the export button', toolUses: [], uuid: '33333333-cccc' }] }))
+  on('classic.UserPromptSubmit', () => ({}))
+  on('fs.read', (_: any, e: any) => {
+    const path = String(e.path)
+    if (written[path] !== undefined) return { value: written[path] }
+
+    return { value: path.endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : path.includes('/ledger/') ? JSON.stringify(ledger) : '' }
+  })
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w/app' })
+  const started = await $.classic.SessionStart({ transcript_path: '/c/projects/x/s.jsonl', cwd: '/w/app' })
+  expect(JSON.stringify(started)).toContain('R1 · written · Show the requests')
+  const pane = await $.ui.mount(paneOf('desktop'))
+  await pane.press({ key: 'row:/w/app:b' })
+  const drawn = JSON.stringify(await pane.drawn())
+  for (const part of ['Requests (2)', '1 written, not live', '1 seen', 'Show the requests', 'Saw it', 'Drop', 'Open requests and plans', 'Compile past requests', 'haiku']) expect(drawn).toContain(part)
+  expect(drawn).not.toContain('Old wish')
+  await pane.press({ key: 'req:R1:seen' })
+  await clock.advance(LOCK_SETTLE)
+  await pane.drawn()
+  const saved = JSON.parse(written[Object.keys(written).find(path => path.endsWith('.json') && path.includes('/ledger/')) ?? ''] ?? '{}')
+  expect(saved.requests[0]).toMatchObject({ id: 'R1', state: 'seen', by: 'owner' })
+  expect(JSON.stringify(await pane.drawn())).not.toContain('Saw it')
+  // The owner's answer reaches the chat at its next prompt, once.
+  expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).toContain('changed since this chat last looked')
+  expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).not.toContain('changed since')
+  const call = $.tool.call({ tool: 'mcp__projects__requests', tool_use_id: 'r1', action: 'record', requests: [{ text: 'Export button', state: 'doing' }] })
+  await clock.advance(LOCK_SETTLE)
+  const out = await call
+  expect(JSON.stringify(out)).toContain('recorded R3')
+  const after = JSON.parse(Object.entries(written).find(([path]) => path.includes('/ledger/') && path.endsWith('.json'))?.[1] ?? '{}')
+  expect(Object.keys(written).filter(path => path.includes('/ledger/') && path.endsWith('.json'))).toHaveLength(1)
+  expect(after.requests.at(-1)).toMatchObject({ id: 'R3', by: 'chat', chat: 'chat9', asks: [] })
+  expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).not.toContain('changed since')
+})

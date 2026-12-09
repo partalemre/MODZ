@@ -1,6 +1,7 @@
 import { spent } from './build'
 import { chatsBlock } from './chats-block'
 import { agoText, foldText, isFaded, percentText, shortPath, spanText, tokensText } from './format'
+import { requestsBlock } from './requests-block'
 import { headerPic, nextPic, planMeterPic, statsPic } from './svg-detail'
 import { busyText, flush, groupLabel, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -228,6 +229,7 @@ export function detailPane(ui: Ui, view: PaneView, project: Project) {
       {headBlock(ui, view, project)}
       {nextBlock(ui, view, project)}
       {leftOffBlock(ui, view, project)}
+      {requestsBlock(ui, view, project)}
       {chatsBlock(ui, view, project)}
       {plansBlock(ui, view, project)}
       {usageBlock(ui, view, project)}

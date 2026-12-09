@@ -22,6 +22,21 @@ thing large in your browser.
 A project is a git repository (worktrees and inner folders join it), or a folder with plans, above 100k tokens. The
 rest is summed in one line. **Hide from the list** removes a row; the list offers it back.
 
+## Requests
+
+Every request you made in a project, kept in one ordered list with its state, so nothing you asked is lost.
+
+- **Where it lives.** One plain JSON file per project, `<config>/modz-projects/ledger/<name>.json`: any tool or agent
+  can read it, the ones without this mod included. Worktrees, clones and copies share their project's file.
+- **Who says the state.** A state is stated, never measured: the chat that did the work records it with the
+  `requests` tool (`mcp__projects__requests`), **Compile past requests** fills in the past, and you answer in the
+  pane with **Saw it** or **Drop**. Your word stands over a chat's, a chat's over Compile's; only you mark a request
+  seen, and dropping one needs a reason. A ticked plan step never proves a request was met.
+- **What a chat is told.** At its start, the main chat gets a few lines: how many requests are not finished, the
+  newest eight, and the file's path. A later prompt gets one line, only when the list changed since that chat looked.
+- **Cost.** Zero tokens unless you press Compile: it sends your past messages that no row holds yet to `haiku`, 30 at
+  a time. The context lines cost a few dozen to about 250 tokens per chat.
+
 ## Cost and privacy
 
 Zero tokens unless you press Estimate. The first read takes a few minutes on a large history, then only changed files

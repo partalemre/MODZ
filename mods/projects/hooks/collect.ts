@@ -5,8 +5,11 @@ import { fitIds, withIds, withoutCopies, withoutIds } from './copies'
 import type { ChatCache } from './chats'
 import { lang } from './kit/lang'
 import { leftOffOf } from './leftoff'
+import { pageDataPath, pageKey } from './page-key'
 import { ESTIMATE_SYSTEM, estimatePrompt, parseEstimate, percentOf } from './percent'
 import { readPlans } from './plans'
+import { keepProjectFiles } from './project-files'
+import { refreshOpenPages } from './project-page'
 import { resolveRoots } from './roots'
 import { isAgentFile, scanFiles, sessionOf } from './scan'
 import type { ScanIo } from './scan'
@@ -181,6 +184,7 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   const cwds = [...new Set(list.map(file => file.cwd).filter(cwd => cwd !== ''))]
   const started = new Set(list.filter(file => !isAgentFile(file.path)).map(file => file.cwd))
   const roots = await resolveRoots(cwds, started, { io, home: paths.home })
+  keepProjectFiles(list, roots)
   const nowMs = await io.now()
   const grown = growProjects(list, { roots, nowMs })
   const hidden = new Set(await hiddenOf(io))
@@ -193,7 +197,10 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   for (const one of grown.values()) found.push({ grown: one, plans: await readPlans(one.root, io), firstCommit: await firstCommitOf(io, one) })
   for (const { grown: one, plans } of joinCopies(found)) {
     if (isShown(one, { home: paths.home, hidden, hasPlans: plans.length > 0 })) {
-      projects.push(await complete(io, one, { plans, estimates, cache, chats, nowMs }))
+      const project = await complete(io, one, { plans, estimates, cache, chats, nowMs })
+      // A page once opened keeps its data file, so the full board can link to it.
+      const hasPage = await io.exists(pageDataPath(paths.own, project.root)).catch(() => false)
+      projects.push(hasPage ? { ...project, pageKey: pageKey(project.root) } : project)
     } else {
       otherFolders += 1
       otherTokens += spent(one.tokens)
@@ -202,7 +209,11 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   cache.chats = chats
   await saveCache(io, paths.own, { cache, before: [cacheText, idsText] })
 
-  return { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size }
+  const snapshot = { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size }
+  // An open project page follows every read, even one that leaves the board as it was (a live chat's new turn).
+  await refreshOpenPages(io, paths.own, snapshot)
+
+  return snapshot
 }
 
 // The cache is megabytes; most timed reads leave it as it was. One that cannot be written costs only speed: the next

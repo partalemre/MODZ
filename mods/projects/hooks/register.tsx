@@ -14,6 +14,7 @@ import { pinned } from './kit/pin'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
+import { wireRequests } from './requests-hooks'
 import type { PaneActions } from './view'
 import { words } from './words'
 import type { HubCard, Snapshot } from '../types'
@@ -34,7 +35,6 @@ const DEFAULT_COLUMNS = 48
 type Timer = { cancel: () => void }
 const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
 const motion = paneMotion()
-
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 function ioOf($: EngineInterface): Io {
@@ -207,6 +207,7 @@ const goHome = async ($: EngineInterface): Promise<void> => {
 }
 
 export const register: Register = on => {
+  wireRequests(on)
   on('session.start', async ($, e, next) => {
     // /clear ends a session and starts the next in the same engine.
     kept.isEnded = false

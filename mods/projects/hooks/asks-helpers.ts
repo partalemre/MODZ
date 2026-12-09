@@ -1,4 +1,5 @@
 import type { FileRows } from './asks-awk'
+import { answerLine, newClock, openTurn, tick } from './asks-clock'
 import { addUsd, usdOf } from './prices'
 import type { Usage } from './prices'
 import type { HelperRun } from '../types'
@@ -97,11 +98,27 @@ function answersOf(rows: FileRows, notes: string[]): { answers: Record<string, A
   return { answers, usage }
 }
 
+// The helper's working time, by the chat's rule (asks-clock.ts): its turns run from its prompt, or a message sent to
+// it, to its turn-ending answer; waits between resumes and for its own background work count for nothing.
+function workingMs(rows: FileRows): number {
+  const clock = newClock()
+  let ms = 0
+  for (const event of rows.events) {
+    // A line row shares its time with the usage row before it.
+    if (event.kind === 'user' || event.kind === 'line') continue
+    ms += tick(clock, event.at)
+    if (event.kind === 'open') openTurn(clock)
+    else if (event.kind === 'usage') answerLine(clock, event.stop)
+  }
+
+  return ms
+}
+
 /** A helper's transcript rows and meta, summed. */
 export function digestHelper(rows: FileRows, meta: Meta): HelperDigest {
   const notes: string[] = []
   const { answers, usage } = answersOf(rows, notes)
-  const ms = Math.max(0, (Date.parse(rows.last) || 0) - (Date.parse(rows.first) || 0))
+  const ms = workingMs(rows)
 
   return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers }
 }

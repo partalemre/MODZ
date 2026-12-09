@@ -71,8 +71,8 @@ function folderOf$1(path) {
   const agents = parts.lastIndexOf("subagents");
   return parts.slice(0, agents >= 0 ? agents - 1 : -1).join("/");
 }
-const msOf$2 = (iso) => Date.parse(iso) || 0;
-const writtenFirst = (a, b) => msOf$2(a.first) - msOf$2(b.first) || a.path.localeCompare(b.path);
+const msOf$3 = (iso) => Date.parse(iso) || 0;
+const writtenFirst = (a, b) => msOf$3(a.first) - msOf$3(b.first) || a.path.localeCompare(b.path);
 function writers(files) {
   const owner = new Map;
   for (const file of [...files].sort(writtenFirst)) {
@@ -144,7 +144,7 @@ function fitIds(files, max) {
   const ids = Object.fromEntries(Object.values(files).filter((file) => file.ids).map((file) => [file.path, file.ids ?? ""]));
   let excess = JSON.stringify(ids).length - max;
   let dropped = 0;
-  for (const file of Object.values(files).sort((a, b) => msOf$2(a.last) - msOf$2(b.last))) {
+  for (const file of Object.values(files).sort((a, b) => msOf$3(a.last) - msOf$3(b.last))) {
     if (excess <= 0)
       break;
     if (ids[file.path] === undefined)
@@ -481,14 +481,14 @@ const add = (a, b) => ({
   output: a.output + b.output
 });
 const sumOf = (file) => Object.values(file.models).reduce((all, model) => add(all, model), NO_TOKENS);
-const msOf$1 = (iso) => {
+const msOf$2 = (iso) => {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? 0 : ms;
 };
 const HOUR_START = ":00:00.000Z";
-const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf$1(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
+const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf$2(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
 const isWork = (file) => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT;
-const later$1 = (a, b) => msOf$1(a) >= msOf$1(b) ? a : b;
+const later$1 = (a, b) => msOf$2(a) >= msOf$2(b) ? a : b;
 const samePlan = (a, b) => a.path === b.path && a.title === b.title;
 function copyOf(one, all) {
   if (one.grown.isGit || one.plans.length === 0)
@@ -511,8 +511,8 @@ function joinTwo(lead, other) {
   const byModel = { ...a.byModel };
   for (const [model, sum] of Object.entries(b.byModel))
     byModel[model] = add(byModel[model] ?? NO_TOKENS, sum);
-  const runs = [...a.runs, ...b.runs].sort((x, y) => msOf$1(y.last) - msOf$1(x.last));
-  const isNewer = b.newest !== null && (a.newest === null || msOf$1(b.newest.last) > msOf$1(a.newest.last));
+  const runs = [...a.runs, ...b.runs].sort((x, y) => msOf$2(y.last) - msOf$2(x.last));
+  const isNewer = b.newest !== null && (a.newest === null || msOf$2(b.newest.last) > msOf$2(a.newest.last));
   const grown = {
     ...a,
     isLive: a.isLive || b.isLive,
@@ -529,7 +529,7 @@ function joinTwo(lead, other) {
   };
   return { grown, plans: lead.plans.length > 0 ? lead.plans : other.plans, firstCommit: lead.firstCommit };
 }
-const leadsOver = (a, b) => a.grown.isGit === b.grown.isGit ? msOf$1(a.grown.lastAt) >= msOf$1(b.grown.lastAt) : a.grown.isGit;
+const leadsOver = (a, b) => a.grown.isGit === b.grown.isGit ? msOf$2(a.grown.lastAt) >= msOf$2(b.grown.lastAt) : a.grown.isGit;
 function joinCopies(found) {
   const groups = new Map;
   for (const one of found) {
@@ -579,7 +579,7 @@ function kindsOf(runs) {
   const kinds = new Map;
   for (const run of runs) {
     const kind = kinds.get(run.type) ?? { type: run.type, runs: 0, tokens: 0, tools: 0, ms: 0 };
-    kinds.set(run.type, { ...kind, runs: kind.runs + 1, tokens: kind.tokens + run.tokens, tools: kind.tools + run.tools, ms: kind.ms + Math.max(0, msOf$1(run.last) - msOf$1(run.first)) });
+    kinds.set(run.type, { ...kind, runs: kind.runs + 1, tokens: kind.tokens + run.tokens, tools: kind.tools + run.tools, ms: kind.ms + Math.max(0, msOf$2(run.last) - msOf$2(run.first)) });
   }
   return [...kinds.values()].sort((a, b) => b.tokens - a.tokens);
 }
@@ -614,7 +614,7 @@ function growProjects(files, ctx) {
       project.sessions += 1;
       if (isWork(file))
         project.chatFiles.push(file);
-      if (isWork(file) && (project.newest === null || msOf$1(file.last) > msOf$1(project.newest.last)))
+      if (isWork(file) && (project.newest === null || msOf$2(file.last) > msOf$2(project.newest.last)))
         project.newest = file;
     }
   }
@@ -623,7 +623,7 @@ function growProjects(files, ctx) {
     if (project === undefined)
       continue;
     project.kinds = kindsOf(runs);
-    project.runs = [...runs].sort((a, b) => msOf$1(b.last) - msOf$1(a.last)).slice(0, MAX_RUNS$1);
+    project.runs = [...runs].sort((a, b) => msOf$2(b.last) - msOf$2(a.last)).slice(0, MAX_RUNS$1);
   }
   return grown;
 }
@@ -640,7 +640,7 @@ function withLiveNow(snapshot, nowMs) {
   const still = (one) => ({ ...one, isLive: false });
   return { ...snapshot, projects: snapshot.projects.map((project) => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) };
 }
-const byRecent = (a, b) => msOf$1(b.lastAt) - msOf$1(a.lastAt);
+const byRecent = (a, b) => msOf$2(b.lastAt) - msOf$2(a.lastAt);
 const leftOffStamp = (file) => `v2:${file.path}:${file.size}:${file.mtimeMs}`;
 const isLeftOffEmpty = (left) => left.prompt === "" && left.reply === "" && left.recap === "";
 function withClearNames(projects) {
@@ -1098,7 +1098,10 @@ function usageRow(line, at) {
   return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", STOP$1.exec(line)?.[1] ?? ""].join(TAB$1);
 }
 function userRow(line, spec) {
-  if (!spec.isAgent && line.includes('"type":"user"') && !line.includes('"type":"tool_result"'))
+  const isOpen = line.includes('"type":"user"') && !line.includes('"type":"tool_result"');
+  if (spec.isAgent && isOpen && spec.hasStamp)
+    return `O${TAB$1}${spec.at}`;
+  if (!spec.isAgent && isOpen)
     return `U${TAB$1}${line.replace(IMAGE_DATA, '"data":""')}`;
   return !spec.isAgent && spec.hasStamp ? `S${TAB$1}${spec.at}` : null;
 }
@@ -1160,7 +1163,9 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   if (p) { if (first == "") first = t; last = t }
   if (!agent && index($0, "\"isSidechain\":true")) next
   if (!index($0, "\"type\":\"assistant\"")) {
-    if (!agent && index($0, "\"type\":\"user\"") && !index($0, "\"type\":\"tool_result\"")) { gsub(/"data":"[^"]*"/, "\"data\":\"\""); print "U\t" $0 }
+    isOpen = index($0, "\"type\":\"user\"") && !index($0, "\"type\":\"tool_result\"")
+    if (agent && isOpen && p) print "O\t" t
+    else if (!agent && isOpen) { gsub(/"data":"[^"]*"/, "\"data\":\"\""); print "U\t" $0 }
     else if (!agent && p) print "S\t" t
     next
   }
@@ -1203,6 +1208,8 @@ function eventOf(line) {
     return { kind: "line", json: rest };
   if (kind === "K")
     return { kind: "call", at: rest };
+  if (kind === "O")
+    return { kind: "open", at: rest };
   if (kind === "S")
     return { kind: "time", at: rest };
   return kind === "T" ? usageEvent(line.split(TAB)) : null;
@@ -1266,6 +1273,31 @@ async function readRows(io, paths) {
       whole.push(...alone.files.filter((rows) => rows.isWhole));
   }
   return whole;
+}
+
+const STALL_MS = 30 * 60000;
+const newClock = () => ({ lastMs: 0, isRunning: false });
+const msOf$1 = (iso) => Date.parse(iso) || 0;
+function tick(clock, at) {
+  const atMs = msOf$1(at);
+  if (at === "" || atMs <= clock.lastMs)
+    return 0;
+  const gap = clock.isRunning && clock.lastMs > 0 && atMs - clock.lastMs <= STALL_MS ? atMs - clock.lastMs : 0;
+  clock.lastMs = atMs;
+  return gap;
+}
+function openTurn(clock) {
+  clock.isRunning = true;
+}
+const isTurnEnd = (stop) => stop !== "" && stop !== "tool_use";
+function answerLine(clock, stop) {
+  if (!isTurnEnd(stop)) {
+    clock.isRunning = true;
+    return false;
+  }
+  const wasRunning = clock.isRunning;
+  clock.isRunning = false;
+  return wasRunning;
 }
 
 const OPUS_4_5 = [0.5, 10, 25];
@@ -1395,10 +1427,24 @@ function answersOf(rows, notes) {
       answers[id] = [0, 0, 0, count];
   return { answers, usage };
 }
+function workingMs(rows) {
+  const clock = newClock();
+  let ms = 0;
+  for (const event of rows.events) {
+    if (event.kind === "user" || event.kind === "line")
+      continue;
+    ms += tick(clock, event.at);
+    if (event.kind === "open")
+      openTurn(clock);
+    else if (event.kind === "usage")
+      answerLine(clock, event.stop);
+  }
+  return ms;
+}
 function digestHelper(rows, meta) {
   const notes = [];
   const { answers, usage } = answersOf(rows, notes);
-  const ms = Math.max(0, (Date.parse(rows.last) || 0) - (Date.parse(rows.first) || 0));
+  const ms = workingMs(rows);
   return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers };
 }
 function foldChildren(helpers) {
@@ -2719,10 +2765,10 @@ function startAsk(walk, line) {
     helperUses: [],
     looseUses: []
   };
-  walk.asks.push({ draft, atMs: msOf(line.at), usage: new Map, launched: [] });
+  walk.asks.push({ draft, workMs: 0, usage: new Map, launched: [] });
 }
 function closeAsk(walk, ask) {
-  ask.draft.ms = Math.max(0, walk.lastMs - ask.atMs);
+  ask.draft.ms = ask.workMs;
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output;
     ask.draft.usd = addUsd(ask.draft.usd, usdOf(usage));
@@ -2758,7 +2804,7 @@ function onLine(walk, json) {
     return;
   }
   const at = row.timestamp ?? "";
-  passTime(walk, at, false);
+  passTime(walk, at);
   for (const block of Array.isArray(row.message?.content) ? row.message.content : []) {
     if (block.type === "tool_use")
       onCall(walk, block, at);
@@ -2767,32 +2813,34 @@ function onLine(walk, json) {
       ask.draft.reply = clip(plainOf(block.text ?? "").replace(/\s+/g, " ").trim(), REPLY_MAX$1);
   }
 }
-function passTime(walk, at, isOpening) {
-  const atMs = msOf(at);
-  if (at === "" || atMs <= walk.lastMs)
+function passTime(walk, at) {
+  const gap = tick(walk.clock, at);
+  if (gap === 0)
     return;
-  if (!isOpening && walk.lastMs > 0)
-    addWorkTime(walk.plan, atMs - walk.lastMs);
-  walk.lastMs = atMs;
+  addWorkTime(walk.plan, gap);
+  const ask = current(walk);
+  if (ask !== undefined)
+    ask.workMs += gap;
 }
-const isTurnEnd = (stop) => stop !== "" && stop !== "tool_use";
 function onEvent(walk, event) {
   if (event.kind === "user") {
     const line = userLineOf(event.json);
     if (line === null)
       return;
+    passTime(walk, line.at);
     if (line.isHis)
       startAsk(walk, line);
     else if (line.isCandidate)
       walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1;
-    passTime(walk, line.at, line.isCandidate);
+    if (line.isCandidate)
+      openTurn(walk.clock);
     return;
   }
   if (event.kind === "line")
     return onLine(walk, event.json);
-  passTime(walk, event.at, false);
-  if (event.kind === "usage" && isTurnEnd(event.stop))
-    endTurn(walk.plan, walk.lastMs);
+  passTime(walk, event.at);
+  if (event.kind === "usage" && answerLine(walk.clock, event.stop))
+    endTurn(walk.plan, walk.clock.lastMs);
   const ask = current(walk);
   if (event.kind === "usage" && ask !== undefined && (!walk.seen.has(event.id) || ask.usage.has(event.id))) {
     walk.seen.add(event.id);
@@ -2834,7 +2882,7 @@ function fileHelpers(walk, ties) {
   }
 }
 function digestChat(rows, spec) {
-  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, lastMs: 0, dropped: {} };
+  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {} };
   for (const event of rows.events)
     onEvent(walk, event);
   const last = current(walk);
@@ -2849,7 +2897,7 @@ function digestChat(rows, spec) {
   return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped };
 }
 
-const VERSION = 4;
+const VERSION = 6;
 const JSONL = ".jsonl";
 const CACHE_MAX_CHARS = 3500000;
 const memory = new Map;

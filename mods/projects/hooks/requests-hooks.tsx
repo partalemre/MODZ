@@ -115,14 +115,10 @@ function told($: EngineInterface, ledger: Ledger): void {
   hold($, chat.root, ledger)
 }
 
-// Each project's asks as its page data last had them: read once, renewed by a compile.
-const pageAsks = new Map<string, readonly Ask[]>()
-
+// Each project's asks as its page data has them now: read fresh on every look, since the page data is renewed by a
+// compile, the page's own press and the board's timed reads while the page is open.
 async function asksOf($: EngineInterface, own: string, root: string): Promise<readonly Ask[] | null> {
-  const known = pageAsks.get(root) ?? asksOfPageScript(await $.fs.read(pageDataPath(own, root)).catch(() => ''))
-  if (known !== null) pageAsks.set(root, known)
-
-  return known
+  return asksOfPageScript(await $.fs.read(pageDataPath(own, root)).catch(() => ''))
 }
 
 async function loadHeld($: EngineInterface, root: string): Promise<void> {
@@ -153,7 +149,6 @@ async function compile($: EngineInterface, root: string): Promise<void> {
     if (project === undefined) return
     await update($, busyAtom, () => ({ label: 'compile', done: 0, total: 1 }))
     const { asks } = await refreshProjectPage(ioOf($), { own: paths.own, project, nowMs: await $.clock.now() })
-    pageAsks.set(root, asks)
     const items = itemsFor(asks, resolveLinks(await freshLedger(ioOf($), path, root), asks))
     if (items.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
     const onChunk = (done: number, total: number) => update($, busyAtom, () => ({ label: 'compile', done, total })).then(() => undefined)
@@ -206,11 +201,22 @@ async function settle($: EngineInterface, e: { transcript_path?: unknown; cwd?: 
   chat.path = ledgerPath(chat.paths.own, chat.root)
 }
 
+// A chat already running when the mod loaded (a reload, a new build) never heard its SessionStart: it settles on first
+// use instead, from the session's own transcript and folder. True when it settled now.
+async function ensureChat($: EngineInterface, e: { transcript_path?: unknown; cwd?: unknown } = {}): Promise<boolean> {
+  if (chat.path !== '') return false
+  const transcript = typeof e.transcript_path === 'string' && e.transcript_path !== '' ? e.transcript_path : (await $.session.info().catch(() => null))?.transcriptPath
+  await settle($, { transcript_path: transcript, cwd: e.cwd })
+
+  return chat.path !== ''
+}
+
 const withContext = <T extends { additionalContext?: string[] }>(done: T, text: string): T =>
   text === '' ? done : { ...done, additionalContext: [...(done.additionalContext ?? []), text] }
 
 async function toolCall($: EngineInterface, e: { action?: unknown; requests?: unknown }): Promise<{ result: string } | { deny: string }> {
-  if (chat.path === '') return { deny: 'no project is known for this chat yet' }
+  await ensureChat($)
+  if (chat.path === '') return { deny: "this chat's saved conversation cannot be found yet, so its project's request list is unknown; nothing was read or recorded" }
   if (e.action === 'read') {
     const ledger = await readLedger(ioOf($), chat.path, chat.root)
     told($, ledger)
@@ -254,9 +260,12 @@ export function wireRequests(on: On): void {
 
   on('classic.UserPromptSubmit', ANY_CHAT, async ($, e, next) => {
     const done = await next(e)
-    if (e.agent_id !== undefined || chat.path === '') return done
+    if (e.agent_id !== undefined) return done
+    const isNew = await ensureChat($, e)
+    if (chat.path === '') return done
     const ledger = await readLedger(ioOf($), chat.path, chat.root)
-    const line = changedLine(ledger, chat.stamp)
+    // A chat that settled only now never had the start lines: it gets them here, once.
+    const line = isNew ? startText(ledger, chat.path) : changedLine(ledger, chat.stamp)
     told($, ledger)
 
     return withContext(done, line)
@@ -268,6 +277,7 @@ export function wireRequests(on: On): void {
   on('state.set', { plugin: 'projects', key: 'selected' }, async ($, e, next) => {
     const done = await next(e)
     requestsHeld.acts = actsOf($)
+    await ensureChat($)
     if (typeof e.value === 'string' && e.value !== '') await loadHeld($, e.value)
 
     return done

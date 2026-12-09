@@ -12,6 +12,7 @@ import type { Usage } from './prices'
 //                       repeats both; deduped by id later)
 //   A json              an assistant line holding text or a call (in a helper's file, only its list calls)
 //   K at                a helper's call that is not a list call (counted only)
+//   O at                a helper's prompt or a message sent to it: it opens one of its turns
 //   S at                any other line's time (main files only): a turn lasts until its last line
 //   E first last        the file's first and last time
 // JSON never holds a raw tab or newline, so a row is always one line and its JSON can be cut at the first tab.
@@ -27,7 +28,9 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   if (p) { if (first == "") first = t; last = t }
   if (!agent && index($0, "\"isSidechain\":true")) next
   if (!index($0, "\"type\":\"assistant\"")) {
-    if (!agent && index($0, "\"type\":\"user\"") && !index($0, "\"type\":\"tool_result\"")) { gsub(/"data":"[^"]*"/, "\"data\":\"\""); print "U\t" $0 }
+    isOpen = index($0, "\"type\":\"user\"") && !index($0, "\"type\":\"tool_result\"")
+    if (agent && isOpen && p) print "O\t" t
+    else if (!agent && isOpen) { gsub(/"data":"[^"]*"/, "\"data\":\"\""); print "U\t" $0 }
     else if (!agent && p) print "S\t" t
     next
   }
@@ -57,6 +60,7 @@ export type Event =
   | { kind: 'usage'; at: string; id: string; usage: Usage; stop: string }
   | { kind: 'line'; json: string }
   | { kind: 'call'; at: string }
+  | { kind: 'open'; at: string }
   | { kind: 'time'; at: string }
 
 // `isWhole`: the file's closing `E` row came, so it was read to its end; a run cut short leaves it false.
@@ -82,6 +86,7 @@ function eventOf(line: string): Event | null {
   if (kind === 'U') return { kind: 'user', json: rest }
   if (kind === 'A') return { kind: 'line', json: rest }
   if (kind === 'K') return { kind: 'call', at: rest }
+  if (kind === 'O') return { kind: 'open', at: rest }
   if (kind === 'S') return { kind: 'time', at: rest }
 
   return kind === 'T' ? usageEvent(line.split(TAB)) : null

@@ -132,7 +132,7 @@ test('a helper\'s transcript gives its spend, notes and model; its own helpers f
     { kind: 'call', at: at(4) },
   ], '/c/projects/p/chat1/subagents/agent-abc.jsonl')
   const top = digestHelper({ ...rows, first: at(0), last: at(30) }, metaOf('{"toolUseId":"toolu_1","agentType":"Explore","description":"look","finished":true}'))
-  expect(top).toMatchObject({ id: 'abc', type: 'Explore', model: 'claude-haiku-4-5', tokens: 160, cacheRead: 1000, tools: 2, notes: ['Look'], ms: 30_000 })
+  expect(top).toMatchObject({ id: 'abc', type: 'Explore', model: 'claude-haiku-4-5', tokens: 160, cacheRead: 1000, tools: 2, notes: ['Look'], ms: 3000 })
   const child = { ...top, id: 'kid', answers: { m2: [40, 0, 1, 0] as [number, number, number, number] }, meta: { ...top.meta, parentAgentId: 'abc', toolUseId: 'toolu_in_helper' } }
   const folded = foldChildren([top, child])
   expect(folded.length).toBe(1)
@@ -219,8 +219,7 @@ test('a notice written while the turn still runs closes nothing', () => {
     call(6, 'Read', { file_path: '/x' }),
   ]).asks[0]?.lists[0]?.steps
   expect(steps?.map(step => step.status)).toEqual(['completed', 'in_progress'])
-  // The gap that ends at the notice is left out like any turn opener's.
-  expect(steps?.[1]?.ms).toBe(1000)
+  expect(steps?.[1]?.ms).toBe(5000)
 })
 
 test('a step across two turns with three hours between counts only the working time', () => {
@@ -243,7 +242,7 @@ test('his message while the chat still works costs the running step nothing', ()
     his(25, 'also do y'),
     call(40, 'mcp__ccd_turn__update_plan', { advance: true }),
   ]).asks[0]?.lists[0]?.steps
-  expect(steps?.[0]?.ms).toBe(19_000 + 15_000)
+  expect(steps?.[0]?.ms).toBe(39_000)
 })
 
 test('a step ended in a notice turn does not count the idle hours before the notice', () => {
@@ -257,4 +256,40 @@ test('a step ended in a notice turn does not count the idle hours before the not
     end(12 + 5 * 3600 + 9),
   ]).asks[0]?.lists[0]?.steps
   expect(steps?.map(step => [step.status, step.ms])).toEqual([['completed', 11_000 + 8_000], ['completed', 1000]])
+})
+
+const time = (s: number): Event => ({ kind: 'time', at: at(s) })
+const meta = (s: number): Event => ({ kind: 'user', json: JSON.stringify({ type: 'user', uuid: `m${s}`, timestamp: at(s), isMeta: true, message: { content: 'hook output' } }) })
+
+test('lines between a turn end and the next turn (hooks, queue records, meta lines) count for nothing', () => {
+  const out = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(11, 'Agent', { description: 'bg' }, 'toolu_bg'),
+    end(12),
+    time(13), meta(14),
+    time(12 + 4 * 3600),
+    system(12 + 4 * 3600 + 1, '<task-notification> done'),
+    call(12 + 4 * 3600 + 6, 'Read', { file_path: '/x' }),
+    end(12 + 4 * 3600 + 7),
+  ])
+  expect(out.asks[0]?.lists[0]?.steps[0]?.ms).toBe(11_000 + 6_000)
+  expect(out.asks[0]?.ms).toBe(12_000 + 6_000)
+})
+
+test('a helper resumed after two hours counts only its working spans', () => {
+  const rows = parseRows(['F\t/c/p/s/subagents/agent-r.jsonl', `O\t${at(0)}`, `T\t${at(10)}\tm1\tclaude-opus-5-5\t1\t1\t1\t1\t0\ttool_use`, `K\t${at(10)}`,
+    `T\t${at(40)}\tm2\tclaude-opus-5-5\t1\t1\t1\t1\t0\tend_turn`, `O\t${at(40 + 7200)}`, `T\t${at(40 + 7200 + 20)}\tm3\tclaude-opus-5-5\t1\t1\t1\t1\t0\tend_turn`, `E\t${at(0)}\t${at(7260)}`].join('\n'))[0] as FileRows
+  expect(digestHelper(rows, metaOf('{}')).ms).toBe(40_000 + 20_000)
+})
+
+test('a silent gap longer than any call can block (the app asleep) counts for nothing, even inside a turn', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(10, 'Agent', { description: 'bg' }, 'toolu_bg'),
+    time(10 + 11 * 3600),
+    call(10 + 11 * 3600 + 5, 'Read', { file_path: '/x' }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.[0]?.ms).toBe(9000 + 5000)
 })

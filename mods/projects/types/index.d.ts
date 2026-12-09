@@ -110,7 +110,8 @@ export type HelperRun = {
   // The resolved model id; '' when the records do not name it.
   model: string
   startedAt: string
-  // First to last line of its transcript; 0 when it left none.
+  // Its working time: the spans of its own turns, from its prompt or a message sent to it to its turn-ending answer.
+  // Waits between resumes and for its own background work are left out; 0 when it left no transcript.
   ms: number
   // Fresh input + cache writes + output, as `spent` counts everywhere else in this mod.
   tokens: number
@@ -130,7 +131,7 @@ export type AskStep = {
   wasSeenUnderWay: boolean
   // '' when never seen under way.
   startedAt: string
-  // 0 when unknown.
+  // The chat's working time while it was under way (asks-clock.ts: only while a turn runs); 0 when never seen under way.
   ms: number
   // Main-loop calls made while it was under way.
   tools: number
@@ -165,7 +166,7 @@ export type Ask = {
   // Helpers launched while no step was under way.
   looseHelpers: string[]
   tools: number
-  // His message to the last line before his next one.
+  // The chat's working time from his message to his next: only while a turn runs (asks-clock.ts), never the waits.
   ms: number
   // The main loop's own spend in the turn, helpers apart.
   tokens: number

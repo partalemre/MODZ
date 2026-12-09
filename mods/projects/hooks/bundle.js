@@ -5790,12 +5790,8 @@ function told($, ledger) {
   chat.stamp = stampOf(ledger);
   hold($, chat.root, ledger);
 }
-const pageAsks = new Map;
 async function asksOf($, own, root) {
-  const known = pageAsks.get(root) ?? asksOfPageScript(await $.fs.read(pageDataPath(own, root)).catch(() => ""));
-  if (known !== null)
-    pageAsks.set(root, known);
-  return known;
+  return asksOfPageScript(await $.fs.read(pageDataPath(own, root)).catch(() => ""));
 }
 async function loadHeld($, root) {
   if (chat.paths === null || root === "")
@@ -5826,7 +5822,6 @@ async function compile($, root) {
       return;
     await update($, busyAtom$1, () => ({ label: "compile", done: 0, total: 1 }));
     const { asks } = await refreshProjectPage(ioOf$1($), { own: paths.own, project, nowMs: await $.clock.now() });
-    pageAsks.set(root, asks);
     const items = itemsFor(asks, resolveLinks(await freshLedger(ioOf$1($), path, root), asks));
     if (items.length === 0)
       return void await update($, errorAtom$1, () => words().compileNothing);
@@ -5882,10 +5877,18 @@ async function settle($, e) {
   chat.root = await projectRootOf(ioOf$1($), { cwd, home, snapshot: await snapshotOf($, chat.paths.own) }).catch(() => cwd);
   chat.path = ledgerPath(chat.paths.own, chat.root);
 }
+async function ensureChat($, e = {}) {
+  if (chat.path !== "")
+    return false;
+  const transcript = typeof e.transcript_path === "string" && e.transcript_path !== "" ? e.transcript_path : (await $.session.info().catch(() => null))?.transcriptPath;
+  await settle($, { transcript_path: transcript, cwd: e.cwd });
+  return chat.path !== "";
+}
 const withContext = (done, text) => text === "" ? done : { ...done, additionalContext: [...done.additionalContext ?? [], text] };
 async function toolCall($, e) {
+  await ensureChat($);
   if (chat.path === "")
-    return { deny: "no project is known for this chat yet" };
+    return { deny: "this chat's saved conversation cannot be found yet, so its project's request list is unknown; nothing was read or recorded" };
   if (e.action === "read") {
     const ledger = await readLedger(ioOf$1($), chat.path, chat.root);
     told($, ledger);
@@ -5923,10 +5926,13 @@ function wireRequests(on) {
   }).catch(($, e, next) => next(e));
   on("classic.UserPromptSubmit", ANY_CHAT, async ($, e, next) => {
     const done = await next(e);
-    if (e.agent_id !== undefined || chat.path === "")
+    if (e.agent_id !== undefined)
+      return done;
+    const isNew = await ensureChat($, e);
+    if (chat.path === "")
       return done;
     const ledger = await readLedger(ioOf$1($), chat.path, chat.root);
-    const line = changedLine(ledger, chat.stamp);
+    const line = isNew ? startText(ledger, chat.path) : changedLine(ledger, chat.stamp);
     told($, ledger);
     return withContext(done, line);
   }).catch(($, e, next) => next(e));
@@ -5934,6 +5940,7 @@ function wireRequests(on) {
   on("state.set", { plugin: "projects", key: "selected" }, async ($, e, next) => {
     const done = await next(e);
     requestsHeld.acts = actsOf($);
+    await ensureChat($);
     if (typeof e.value === "string" && e.value !== "")
       await loadHeld($, e.value);
     return done;

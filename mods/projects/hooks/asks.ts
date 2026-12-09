@@ -20,8 +20,9 @@ export type AsksRead = { asks: Ask[]; unreadChats: number; dropped: Record<strin
 
 // 2: app-command prompts dropped, pasted text unwrapped, follows for turns with no plan. 3: helper answers counted
 // once across a chain, app turns end a turn, steps across a wait unmeasured. 4: a step's time is the chat's working
-// time, a turn ends at an answer's stop_reason (2026-12-09).
-const VERSION = 4
+// time, a turn ends at an answer's stop_reason. 5: time counts only while a turn runs, for steps, asks and helpers.
+// 6: a silent gap over the stall limit counts for nothing (2026-12-09).
+const VERSION = 6
 const JSONL = '.jsonl'
 // The engine refuses a write over 4 MiB; a non-ASCII letter takes two bytes (collect.ts FILE_MAX_CHARS).
 const CACHE_MAX_CHARS = 3_500_000

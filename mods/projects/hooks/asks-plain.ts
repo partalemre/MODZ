@@ -28,7 +28,9 @@ function usageRow(line: string, at: string): string | null {
 }
 
 function userRow(line: string, spec: { isAgent: boolean; at: string; hasStamp: boolean }): string | null {
-  if (!spec.isAgent && line.includes('"type":"user"') && !line.includes('"type":"tool_result"')) return `U${TAB}${line.replace(IMAGE_DATA, '"data":""')}`
+  const isOpen = line.includes('"type":"user"') && !line.includes('"type":"tool_result"')
+  if (spec.isAgent && isOpen && spec.hasStamp) return `O${TAB}${spec.at}`
+  if (!spec.isAgent && isOpen) return `U${TAB}${line.replace(IMAGE_DATA, '"data":""')}`
 
   return !spec.isAgent && spec.hasStamp ? `S${TAB}${spec.at}` : null
 }

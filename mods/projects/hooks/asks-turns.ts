@@ -1,4 +1,6 @@
 import type { Event, FileRows } from './asks-awk'
+import { answerLine, newClock, openTurn, tick } from './asks-clock'
+import type { Clock } from './asks-clock'
 import { userLineOf } from './asks-lines'
 import type { UserLine } from './asks-lines'
 import { addHelper, addWork, addWorkTime, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall } from './asks-plan'
@@ -25,8 +27,8 @@ export type AskDraft = Omit<Ask, 'chatTitle' | 'helpers' | 'looseHelpers' | 'isL
 export type ChatDigest = { asks: AskDraft[]; dropped: Record<string, number> }
 
 type Block = { type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }
-type Building = { draft: AskDraft; atMs: number; usage: Map<string, Usage>; launched: string[] }
-type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; lastMs: number; dropped: Record<string, number> }
+type Building = { draft: AskDraft; workMs: number; usage: Map<string, Usage>; launched: string[] }
+type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; clock: Clock; dropped: Record<string, number> }
 
 const msOf = (iso: string): number => Date.parse(iso) || 0
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
@@ -39,11 +41,11 @@ function startAsk(walk: Walk, line: UserLine): void {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`, chat: walk.chat, at: line.at, text: clip(line.text, TEXT_MAX), images: line.images, scope: '', follows: '',
     lists: [], tools: 0, ms: 0, tokens: 0, usd: 0, reply: '', helperUses: [], looseUses: [],
   }
-  walk.asks.push({ draft, atMs: msOf(line.at), usage: new Map(), launched: [] })
+  walk.asks.push({ draft, workMs: 0, usage: new Map(), launched: [] })
 }
 
 function closeAsk(walk: Walk, ask: Building): void {
-  ask.draft.ms = Math.max(0, walk.lastMs - ask.atMs)
+  ask.draft.ms = ask.workMs
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output
     ask.draft.usd = addUsd(ask.draft.usd, usdOf(usage))
@@ -83,7 +85,7 @@ function onLine(walk: Walk, json: string): void {
     return
   }
   const at = row.timestamp ?? ''
-  passTime(walk, at, false)
+  passTime(walk, at)
   for (const block of Array.isArray(row.message?.content) ? row.message.content : []) {
     if (block.type === 'tool_use') onCall(walk, block, at)
     const ask = current(walk)
@@ -91,33 +93,30 @@ function onLine(walk: Walk, json: string): void {
   }
 }
 
-// A step's time is the chat's working time: each gap between two lines counts for the steps under way, except a gap
-// that ends at a line opening a turn (his message, a notice, a scheduled run, a host line), which was a wait.
-function passTime(walk: Walk, at: string, isOpening: boolean): void {
-  const atMs = msOf(at)
-  if (at === '' || atMs <= walk.lastMs) return
-  if (!isOpening && walk.lastMs > 0) addWorkTime(walk.plan, atMs - walk.lastMs)
-  walk.lastMs = atMs
+// Every worked gap (asks-clock.ts) counts for the steps under way and for the ask it falls in.
+function passTime(walk: Walk, at: string): void {
+  const gap = tick(walk.clock, at)
+  if (gap === 0) return
+  addWorkTime(walk.plan, gap)
+  const ask = current(walk)
+  if (ask !== undefined) ask.workMs += gap
 }
-
-// A turn ends at an answer that stopped for any reason but to call a tool (`end_turn` nearly always; seen on every
-// assistant line of the transcripts checked 2026-12-09). The app ticks its list off then, as plan-steps does; a line
-// written while the turn still runs (his message, a notice) ends nothing.
-const isTurnEnd = (stop: string): boolean => stop !== '' && stop !== 'tool_use'
 
 function onEvent(walk: Walk, event: Event): void {
   if (event.kind === 'user') {
     const line = userLineOf(event.json)
     if (line === null) return
+    passTime(walk, line.at)
     if (line.isHis) startAsk(walk, line)
     else if (line.isCandidate) walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1
-    passTime(walk, line.at, line.isCandidate)
+    if (line.isCandidate) openTurn(walk.clock)
 
     return
   }
   if (event.kind === 'line') return onLine(walk, event.json)
-  passTime(walk, event.at, false)
-  if (event.kind === 'usage' && isTurnEnd(event.stop)) endTurn(walk.plan, walk.lastMs)
+  passTime(walk, event.at)
+  // The app ticks its list off when a turn ends, as plan-steps does; a line written while it runs ends nothing.
+  if (event.kind === 'usage' && answerLine(walk.clock, event.stop)) endTurn(walk.plan, walk.clock.lastMs)
   const ask = current(walk)
   // An answer is written once per content block; the first block names its turn.
   if (event.kind === 'usage' && ask !== undefined && (!walk.seen.has(event.id) || ask.usage.has(event.id))) {
@@ -157,7 +156,7 @@ function fileHelpers(walk: Walk, ties: ReadonlyMap<Track, string[]>): void {
 
 /** A chat's asks, oldest first. A live chat's last turn ends only when its answer says so, like any other. */
 export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isLive: boolean }): ChatDigest {
-  const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), lastMs: 0, dropped: {} }
+  const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), clock: newClock(), dropped: {} }
   for (const event of rows.events) onEvent(walk, event)
   const last = current(walk)
   if (last !== undefined) closeAsk(walk, last)

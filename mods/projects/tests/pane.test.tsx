@@ -344,7 +344,7 @@ test("a project's requests show by state, and the owner's two answers write his 
   const out = await call
   expect(JSON.stringify(out)).toContain('recorded R3')
   const after = JSON.parse(Object.entries(written).find(([path]) => path.includes('/ledger/') && path.endsWith('.json'))?.[1] ?? '{}')
-  expect(Object.keys(written).filter(path => path.includes('/ledger/') && !path.endsWith('.lock'))).toHaveLength(1)
-  expect(after.requests.at(-1)).toMatchObject({ id: 'R3', by: 'chat', chat: 'chat9', asks: ['chat9:33333333'] })
+  expect(Object.keys(written).filter(path => path.includes('/ledger/') && path.endsWith('.json'))).toHaveLength(1)
+  expect(after.requests.at(-1)).toMatchObject({ id: 'R3', by: 'chat', chat: 'chat9', asks: [] })
   expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).not.toContain('changed since')
 })

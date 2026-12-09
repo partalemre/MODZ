@@ -1,7 +1,7 @@
 import type { Event, FileRows } from './asks-awk'
 import { userLineOf } from './asks-lines'
 import type { UserLine } from './asks-lines'
-import { addHelper, addWork, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall, waitForHim } from './asks-plan'
+import { addHelper, addWork, addWorkTime, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall } from './asks-plan'
 import type { PlanState, Track, TrackList } from './asks-plan'
 import { plainCall } from './kit/plain'
 import type { Lang } from './kit/lang'
@@ -34,9 +34,7 @@ const current = (walk: Walk): Building | undefined => walk.asks.at(-1)
 
 function startAsk(walk: Walk, line: UserLine): void {
   const before = current(walk)
-  if (before !== undefined) closeAsk(walk, before, true)
-  else endTurn(walk.plan, walk.lastMs)
-  waitForHim(walk.plan)
+  if (before !== undefined) closeAsk(walk, before)
   const draft: AskDraft = {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`, chat: walk.chat, at: line.at, text: clip(line.text, TEXT_MAX), images: line.images, scope: '', follows: '',
     lists: [], tools: 0, ms: 0, tokens: 0, usd: 0, reply: '', helperUses: [], looseUses: [],
@@ -44,9 +42,7 @@ function startAsk(walk: Walk, line: UserLine): void {
   walk.asks.push({ draft, atMs: msOf(line.at), usage: new Map(), launched: [] })
 }
 
-// A turn still under way (a live chat's last) is not ticked off: the app does that only when it ends.
-function closeAsk(walk: Walk, ask: Building, isOver: boolean): void {
-  if (isOver) endTurn(walk.plan, walk.lastMs)
+function closeAsk(walk: Walk, ask: Building): void {
   ask.draft.ms = Math.max(0, walk.lastMs - ask.atMs)
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output
@@ -87,7 +83,7 @@ function onLine(walk: Walk, json: string): void {
     return
   }
   const at = row.timestamp ?? ''
-  if (at !== '') walk.lastMs = Math.max(walk.lastMs, msOf(at))
+  passTime(walk, at, false)
   for (const block of Array.isArray(row.message?.content) ? row.message.content : []) {
     if (block.type === 'tool_use') onCall(walk, block, at)
     const ask = current(walk)
@@ -95,25 +91,33 @@ function onLine(walk: Walk, json: string): void {
   }
 }
 
-// A line the app wrote (a helper's or a job's notice, a scheduled run) starts a turn of its own: the turn before it
-// ended, and the app ticked its list off then, as plan-steps does at every turn end.
-function dropLine(walk: Walk, line: UserLine): void {
-  walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1
-  endTurn(walk.plan, walk.lastMs)
+// A step's time is the chat's working time: each gap between two lines counts for the steps under way, except a gap
+// that ends at a line opening a turn (his message, a notice, a scheduled run, a host line), which was a wait.
+function passTime(walk: Walk, at: string, isOpening: boolean): void {
+  const atMs = msOf(at)
+  if (at === '' || atMs <= walk.lastMs) return
+  if (!isOpening && walk.lastMs > 0) addWorkTime(walk.plan, atMs - walk.lastMs)
+  walk.lastMs = atMs
 }
+
+// A turn ends at an answer that stopped for any reason but to call a tool (`end_turn` nearly always; seen on every
+// assistant line of the transcripts checked 2026-12-09). The app ticks its list off then, as plan-steps does; a line
+// written while the turn still runs (his message, a notice) ends nothing.
+const isTurnEnd = (stop: string): boolean => stop !== '' && stop !== 'tool_use'
 
 function onEvent(walk: Walk, event: Event): void {
   if (event.kind === 'user') {
     const line = userLineOf(event.json)
     if (line === null) return
     if (line.isHis) startAsk(walk, line)
-    else if (line.isCandidate) dropLine(walk, line)
-    if (line.at !== '') walk.lastMs = Math.max(walk.lastMs, msOf(line.at))
+    else if (line.isCandidate) walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1
+    passTime(walk, line.at, line.isCandidate)
 
     return
   }
   if (event.kind === 'line') return onLine(walk, event.json)
-  if (event.at !== '') walk.lastMs = Math.max(walk.lastMs, msOf(event.at))
+  passTime(walk, event.at, false)
+  if (event.kind === 'usage' && isTurnEnd(event.stop)) endTurn(walk.plan, walk.lastMs)
   const ask = current(walk)
   // An answer is written once per content block; the first block names its turn.
   if (event.kind === 'usage' && ask !== undefined && (!walk.seen.has(event.id) || ask.usage.has(event.id))) {
@@ -124,11 +128,10 @@ function onEvent(walk: Walk, event: Event): void {
 
 function stepOf(track: Track, ties: ReadonlyMap<Track, string[]>): AskStep {
   const isSeen = track.startedMs !== null
-  const isDone = track.status === 'completed' && track.finishedMs !== null
 
   return {
     subject: track.subject, status: track.status, wasSeenUnderWay: isSeen, startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : '',
-    ms: isSeen && isDone && !track.spansWait ? Math.max(0, (track.finishedMs ?? 0) - (track.startedMs ?? 0)) : 0,
+    ms: isSeen ? track.workMs : 0,
     tools: track.tools, subs: track.subs, moreSubs: track.moreSubs, helpers: ties.get(track) ?? [],
   }
 }
@@ -152,12 +155,12 @@ function fileHelpers(walk: Walk, ties: ReadonlyMap<Track, string[]>): void {
   }
 }
 
-/** A chat's asks, oldest first. A live chat's last turn may still be under way, so its list is not ticked off. */
+/** A chat's asks, oldest first. A live chat's last turn ends only when its answer says so, like any other. */
 export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isLive: boolean }): ChatDigest {
   const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), lastMs: 0, dropped: {} }
   for (const event of rows.events) onEvent(walk, event)
   const last = current(walk)
-  if (last !== undefined) closeAsk(walk, last, !spec.isLive)
+  if (last !== undefined) closeAsk(walk, last)
   fileHelpers(walk, helpersByStep(walk.plan))
   // The app's rule: a message carries on the chat's current task unless its turn said first_task or new_task. The ask
   // before is itself a start or follows one, so the chain reaches the task's start.

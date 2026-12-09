@@ -8,7 +8,8 @@ import type { Usage } from './prices'
 // what the page needs, one tab-separated row per line, the rest dropped before any JSON is parsed. Rows:
 //   F path              a file starts
 //   U json              a user line that is not a tool result, its image data blanked (main files only)
-//   T at id model in cw cr out cw1h   one answer's usage (every content line repeats it; deduped by id later)
+//   T at id model in cw cr out cw1h stop   one answer's usage and why it stopped (every content line of the answer
+//                       repeats both; deduped by id later)
 //   A json              an assistant line holding text or a call (in a helper's file, only its list calls)
 //   K at                a helper's call that is not a list call (counted only)
 //   S at                any other line's time (main files only): a turn lasts until its last line
@@ -37,7 +38,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
     if (match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) {
       split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
       h = grab(rest, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28)
-      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h)
+      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
     }
   }
   isCall = index($0, "\"type\":\"tool_use\"")
@@ -52,7 +53,8 @@ END { if (file != "") print "E\t" first "\t" last }
 /** One transcript line the page reads, in file order. */
 export type Event =
   | { kind: 'user'; json: string }
-  | { kind: 'usage'; at: string; id: string; usage: Usage }
+  // `stop`: the answer's stop_reason (`end_turn`, `tool_use`, …); '' when the line has none.
+  | { kind: 'usage'; at: string; id: string; usage: Usage; stop: string }
   | { kind: 'line'; json: string }
   | { kind: 'call'; at: string }
   | { kind: 'time'; at: string }
@@ -62,13 +64,15 @@ export type FileRows = { path: string; first: string; last: string; events: Even
 
 const TAB = '\t'
 const SYNTHETIC = '<synthetic>'
+const USAGE_COUNTS = 5
 
 function usageEvent(cells: readonly string[]): Event | null {
-  const [, at = '', id = '', model = '', ...counts] = cells
-  if (model === SYNTHETIC || counts.length < 5) return null
+  const [, at = '', id = '', model = '', ...rest] = cells
+  const counts = rest.slice(0, USAGE_COUNTS)
+  if (model === SYNTHETIC || counts.length < USAGE_COUNTS) return null
   const [input, cacheWrite, cacheRead, output, write1h] = counts.map(Number) as [number, number, number, number, number]
 
-  return { kind: 'usage', at, id, usage: { model, input, cacheWrite, write1h, cacheRead, output } }
+  return { kind: 'usage', at, id, usage: { model, input, cacheWrite, write1h, cacheRead, output }, stop: rest[USAGE_COUNTS] ?? '' }
 }
 
 function eventOf(line: string): Event | null {

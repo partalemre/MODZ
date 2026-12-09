@@ -191,6 +191,8 @@ export type RequestRow = {
   asks: string[]
   // The steps said to serve it: indexes into Ask.lists[list].steps[step]; `list: -1` means the ask's last list.
   steps: { ask: string; list: number; step: number }[]
+  // The plan steps the recording chat named for it, as their subjects; ledger-links.ts finds them in the asks.
+  stepNames?: string[]
   by: RequestBy
   at: string
   changedAt: string

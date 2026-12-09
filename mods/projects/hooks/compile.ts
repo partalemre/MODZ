@@ -11,13 +11,16 @@ import type { Ask, Ledger, RequestRow, RequestState } from '../types'
 // kept as skipped. Only when he presses for it; every row lands as the compile call's, which a chat or the owner can
 // correct and which never overrides what they said. Only messages whose text was sent are ever marked handled.
 
-export const COMPILE_CHUNK = 30
-const ASK_MAX = 400
-const ITEM_MAX = 900
+// One call's share: about 6-8 thousand tokens of messages, and few enough items for the model to answer each.
+export const CHUNK_CHARS = 24_000
+export const CHUNK_ITEMS = 40
+// One item: several short messages of a thread together; a message is never cut (the reader caps it at 2000), so a
+// long one is an item alone.
+const ITEM_MAX = 2500
 const REPLY_MAX = 300
 // The rows shown to the model, newest first, each one line.
-const ROWS_SHOWN = 120
-const ROW_TEXT_MAX = 120
+const ROWS_SHOWN = 40
+const ROW_TEXT_MAX = 90
 const COMPILE_TOKENS = 4000
 const COMPILE_TIMEOUT_MS = 90_000
 const COMPILE_STATES: readonly RequestState[] = ['open', 'written', 'live', 'dropped']
@@ -53,7 +56,7 @@ const itemOf = (members: readonly Ask[], parts: readonly string[], continues: st
   id: (members[0] as Ask).id, at: (members[0] as Ask).at, text: parts.join('\n'), reply: escaped(cut(members.at(-1)?.reply ?? '', REPLY_MAX)), ids: members.map(ask => ask.id), continues,
 })
 
-// A thread as items, each within ITEM_MAX: a long thread is split at a message, never cut, so nothing goes unsent.
+// A thread as items, each within ITEM_MAX: a long thread is split at a message, never cut, so every word goes out.
 function itemsOf(thread: readonly Ask[]): Item[] {
   const items: Item[] = []
   let members: Ask[] = []
@@ -64,8 +67,8 @@ function itemsOf(thread: readonly Ask[]): Item[] {
     parts = []
   }
   for (const ask of thread) {
-    const part = escaped(cut(ask.text.trim(), ASK_MAX))
-    if (parts.join('\n').length + part.length + 1 > ITEM_MAX) close()
+    const part = escaped(ask.text.trim())
+    if (parts.length > 0 && parts.join('\n').length + part.length + 1 > ITEM_MAX) close()
     members.push(ask)
     parts.push(part)
   }
@@ -108,9 +111,22 @@ export function asksOfPageScript(script: string): Ask[] | null {
   }
 }
 
-export function chunksOf<T>(list: readonly T[], size = COMPILE_CHUNK): T[][] {
-  const out: T[][] = []
-  for (let at = 0; at < list.length; at += size) out.push(list.slice(at, at + size))
+/** Items in calls of at most CHUNK_CHARS characters and CHUNK_ITEMS items; an item is never split across calls. */
+export function chunksOf(items: readonly Item[]): Item[][] {
+  const out: Item[][] = []
+  let chunk: Item[] = []
+  let chars = 0
+  for (const item of items) {
+    const size = item.text.length + item.reply.length
+    if (chunk.length > 0 && (chars + size > CHUNK_CHARS || chunk.length >= CHUNK_ITEMS)) {
+      out.push(chunk)
+      chunk = []
+      chars = 0
+    }
+    chunk.push(item)
+    chars += size
+  }
+  if (chunk.length > 0) out.push(chunk)
 
   return out
 }

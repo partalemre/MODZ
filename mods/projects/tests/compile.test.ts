@@ -20,14 +20,16 @@ test('messages no row holds and no compile skipped go out as threads, oldest fir
   expect(items[0]?.text).toBe('fix the menu\nEvet, düzelt')
   expect(items[0]?.reply).toBe('reply to Evet, düzelt')
   expect(uncompiledCount(asks, ledger)).toBe(3)
-  expect(chunksOf(Array.from({ length: 61 }, (_, index) => index)).map(chunk => chunk.length)).toEqual([30, 30, 1])
+  expect(chunksOf(Array.from({ length: 61 }, (_, index) => item(`c:${index}`))).map(chunk => chunk.length)).toEqual([40, 21])
+  const big = Array.from({ length: 30 }, (_, index) => ({ ...item(`c:${index}`), text: 'w'.repeat(2000) }))
+  expect(chunksOf(big).map(chunk => chunk.length)).toEqual([12, 12, 6])
 })
 
-test('a long thread is split at messages, each part within 900 characters, every message in exactly one part', () => {
+test('a long thread is split at messages, each part within 2500 characters, every message in exactly one part', () => {
   const chain = Array.from({ length: 14 }, (_, index) => ask(`c:${index}`, `${index} ${'w'.repeat(300)}`, day(index + 1), index === 0 ? '' : `c:${index - 1}`))
   const items = itemsFor(chain, emptyLedger('/w'))
   expect(items.length).toBeGreaterThan(1)
-  for (const one of items) expect(one.text.length).toBeLessThanOrEqual(900)
+  for (const one of items) expect(one.text.length).toBeLessThanOrEqual(2500)
   expect(items.flatMap(one => one.ids)).toEqual(chain.map(one => one.id))
   for (const one of items) for (const id of one.ids) expect(one.text).toContain(`${id.slice(2)} www`)
   expect(items[1]?.continues).toBe(items[0]?.id)
@@ -68,7 +70,7 @@ const compileWith = (files: Record<string, string>, complete: (request: { prompt
 test('a failed chunk is counted and the rest still land, as the compile call', async () => {
   const files: Record<string, string> = {}
   let calls = 0
-  const out = await compileWith(files, async () => (++calls === 1 ? 'no json' : '{"requests": [{"text": "Last one", "state": "open", "asks": ["m1"]}]}'))(Array.from({ length: 31 }, (_, index) => item(`c:${index}`)))
+  const out = await compileWith(files, async () => (++calls === 1 ? 'no json' : '{"requests": [{"text": "Last one", "state": "open", "asks": ["m1"]}]}'))(Array.from({ length: 41 }, (_, index) => item(`c:${index}`)))
   expect(out).toEqual({ rows: 1, failed: 1 })
   const ledger = await readLedger(memoryIo(files), '/l.json', '/w')
   expect(ledger.requests[0]?.by).toBe('compile')
@@ -114,4 +116,21 @@ test('a ledger that is there but cannot be read stops the compile before anythin
   const files: Record<string, string> = { '/l.json': '{"requests": [' }
   await expect(compileWith(files, async () => (calls += 1, '{}'))([item('c:1')])).rejects.toThrow('not written over')
   expect(calls).toBe(0)
+})
+
+test('a long message with many requests goes out whole, its tail included', () => {
+  const long = `${'Eight requests here. '.repeat(90)}THE LAST ONE`
+  const [one] = itemsFor([ask('c:1', long)], emptyLedger('/w'))
+  expect(one?.text.endsWith('THE LAST ONE')).toBe(true)
+  expect(compilePrompt([one as Item], [])).toContain('THE LAST ONE')
+})
+
+test('the model sees at most the 40 newest rows, 90 characters each', () => {
+  let ledger = emptyLedger('/w')
+  for (let index = 1; index <= 50; index += 1) ledger = record(ledger, { text: `Row ${index} ${'y'.repeat(200)}`, state: 'open' }, byChat).ledger
+  const prompt = compilePrompt([item('c:1')], ledger.requests)
+  expect(prompt).not.toContain('R10 ·')
+  expect(prompt).toContain('R11 ·')
+  expect(prompt).toContain('R50 ·')
+  for (const line of prompt.split('\n').filter(one => /^R\d+ ·/.test(one))) expect(line.length).toBeLessThanOrEqual(96)
 })

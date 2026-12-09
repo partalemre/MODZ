@@ -2,6 +2,7 @@ import { readAsks } from './asks'
 import { openProjectPage, writeLauncher } from './board'
 import type { Io } from './collect'
 import { lang } from './kit/lang'
+import { resolveLinks } from './ledger-links'
 import { readLedger } from './ledger-io'
 import { filesFromCache, projectFilesOf } from './project-files'
 import { ledgerPath, pageDataPath, pageKey } from './page-key'
@@ -21,7 +22,7 @@ export async function buildProjectPage(io: Io, spec: { own: string; project: Pro
   const language = lang()
   const read = await readAsks(io, { own, files, nowMs, lang: language })
   const path = ledgerPath(own, project.root)
-  const ledger = await readLedger(io, path, project.root)
+  const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks)
 
   return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats }
 }

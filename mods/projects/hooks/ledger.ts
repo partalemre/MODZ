@@ -20,6 +20,7 @@ export type Entry = {
   note?: string
   asks?: readonly string[]
   steps?: readonly RequestRow['steps'][number][]
+  stepNames?: readonly string[]
 }
 export type RecordCtx = { by: RequestBy; chat: string; at: string }
 export type Recorded = { ledger: Ledger; id: string; refused: string }
@@ -54,9 +55,11 @@ function rowOf(raw: Record<string, unknown>): RequestRow | null {
   const by = raw.by === 'owner' || raw.by === 'compile' ? raw.by : 'chat'
   const history = Array.isArray(raw.history) ? raw.history.filter(one => isState(one?.state)) : []
 
+  const stepNames = strings(raw.stepNames)
+
   return {
     id: text(raw.id), text: text(raw.text), state: raw.state, note: text(raw.note), asks: strings(raw.asks), steps: stepsOf(raw.steps),
-    by, at: text(raw.at), changedAt: text(raw.changedAt) || text(raw.at), chat: text(raw.chat), history,
+    by, at: text(raw.at), changedAt: text(raw.changedAt) || text(raw.at), chat: text(raw.chat), history, ...(stepNames.length > 0 ? { stepNames } : {}),
   }
 }
 
@@ -109,6 +112,7 @@ function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
   const row: RequestRow = {
     id, text: oneLine(entry.text, TEXT_MAX), state: entry.state, note: oneLine(entry.note ?? '', NOTE_MAX), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
     by: ctx.by, at: ctx.at, changedAt: ctx.at, chat: ctx.chat, history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
+    ...((entry.stepNames ?? []).length > 0 ? { stepNames: [...(entry.stepNames ?? [])] } : {}),
   }
 
   return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: '' }
@@ -121,6 +125,7 @@ function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
   return {
     ...row, text: oneLine(entry.text, TEXT_MAX) || row.text, state: entry.state, note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
     asks: union(row.asks, entry.asks ?? []), steps: union(row.steps, entry.steps ?? []), by: ctx.by, changedAt: ctx.at, chat: ctx.chat, history,
+    ...((entry.stepNames ?? []).length > 0 ? { stepNames: union(row.stepNames ?? [], entry.stepNames ?? []) } : {}),
   }
 }
 

@@ -19,8 +19,10 @@ let ids = 0
 const call = (s: number, name: string, input: Record<string, unknown>, id = `toolu_${(ids += 1)}`): Event =>
   ({ kind: 'line', json: JSON.stringify({ type: 'assistant', timestamp: at(s), message: { content: [{ type: 'tool_use', id, name, input }] } }) })
 const said = (s: number, text: string): Event => ({ kind: 'line', json: JSON.stringify({ type: 'assistant', timestamp: at(s), message: { content: [{ type: 'text', text }] } }) })
-const usage = (s: number, id: string, model = 'claude-opus-5-5'): Event =>
-  ({ kind: 'usage', at: at(s), id, usage: { model, input: 10, cacheWrite: 100, write1h: 100, cacheRead: 1000, output: 50 } })
+const usage = (s: number, id: string, model = 'claude-opus-5-5', stop = 'tool_use'): Event =>
+  ({ kind: 'usage', at: at(s), id, usage: { model, input: 10, cacheWrite: 100, write1h: 100, cacheRead: 1000, output: 50 }, stop })
+// The answer that ends a turn: its stop_reason is end_turn.
+const end = (s: number): Event => usage(s, `msg_end_${s}`, 'claude-opus-5-5', 'end_turn')
 const rowsOf = (events: Event[], path = '/c/projects/p/chat1.jsonl'): FileRows => ({ path, first: at(0), last: at(9999), events, isWhole: true })
 const digest = (events: Event[], isLive = false) => digestChat(rowsOf(events), { chat: 'chat1', lang: 'en', isLive })
 const plan = (items: [string, string][], scope?: string) => ({ items: items.map(([content, status]) => ({ content, status })), ...(scope ? { scope } : {}) })
@@ -58,6 +60,7 @@ test('the plan is replayed: advance, done/start and a closing wrap-up; steps mea
     call(70, 'Edit', { file_path: '/a.ts' }),
     call(121, 'mcp__ccd_turn__update_plan', { done: [2], start: 4 }),
     call(181, 'mcp__ccd_turn__wrap_up', { recap: 'done' }),
+    end(182),
     said(182, 'All **done**.'),
   ])
   const ask = out.asks[0]
@@ -73,7 +76,7 @@ test('the plan is replayed: advance, done/start and a closing wrap-up; steps mea
   expect(ask?.ms).toBe(182_000)
 })
 
-test('a live chat\'s last turn is not ticked off by its wrap-up', () => {
+test('a turn that has not ended is not ticked off by its wrap-up', () => {
   const steps = digest([his(0, 'Go'), call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])), call(2, 'mcp__ccd_turn__wrap_up', {})], true).asks[0]?.lists[0]?.steps
   expect(steps?.map(step => step.status)).toEqual(['in_progress', 'pending'])
 })
@@ -179,28 +182,6 @@ test('the plain reader keeps image data out, skips side lines of a main file and
   expect(rows?.events[1]).toMatchObject({ usage: { write1h: 0, cacheWrite: 2 } })
 })
 
-test('an app turn ends the turn before it: a wrap-up then a notice that moves the plan leaves no list half done', () => {
-  const steps = digest([
-    his(0, 'Go'),
-    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
-    call(2, 'mcp__ccd_turn__wrap_up', {}),
-    system(50, '<task-notification> helper done'),
-    call(51, 'Read', { file_path: '/x' }),
-  ]).asks[0]?.lists[0]?.steps
-  expect(steps?.map(step => step.status)).toEqual(['completed', 'completed'])
-})
-
-test('a step still under way when he writes again waited for him: its time is unknown, not long', () => {
-  const steps = digest([
-    his(0, 'Go'),
-    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending'], ['C', 'pending']])),
-    his(3600, 'go on'),
-    call(3601, 'mcp__ccd_turn__update_plan', { advance: true }),
-    call(3661, 'mcp__ccd_turn__update_plan', { advance: true }),
-  ]).asks[0]?.lists[0]?.steps
-  expect(steps?.map(step => [step.wasSeenUnderWay, step.ms])).toEqual([[true, 0], [true, 60_000], [true, 0]])
-})
-
 type Chunk = { stream: string; text: string }
 const fakeSpawn = (answer: (paths: string[]) => { out: string; code: number } | null) => (argv: readonly string[]) => {
   const done = answer(argv.slice(2))
@@ -216,4 +197,64 @@ test('awk cut short hands back no half-read file, and with no awk the files are 
   const none = { spawn: fakeSpawn(() => null), read }
   const plain = await readRows(none, ['/c/a.jsonl', '/c/gone.jsonl'])
   expect(plain.map(rows => [rows.path, rows.isWhole, rows.events.length])).toEqual([['/c/a.jsonl', true, 1]])
+})
+
+test('the turn ends at the answer that says so: a wrap-up then a notice that moves on leaves no list half done', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(2, 'mcp__ccd_turn__wrap_up', {}),
+    end(3),
+    system(50, '<task-notification> helper done'),
+    call(51, 'mcp__ccd_turn__update_plan', { advance: true }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => step.status)).toEqual(['completed', 'completed'])
+})
+
+test('a notice written while the turn still runs closes nothing', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'completed'], ['B', 'in_progress']])),
+    system(5, '<task-notification> helper done'),
+    call(6, 'Read', { file_path: '/x' }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => step.status)).toEqual(['completed', 'in_progress'])
+  // The gap that ends at the notice is left out like any turn opener's.
+  expect(steps?.[1]?.ms).toBe(1000)
+})
+
+test('a step across two turns with three hours between counts only the working time', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(61, 'Read', { file_path: '/x' }),
+    end(62),
+    his(62 + 3 * 3600, 'go on'),
+    call(62 + 3 * 3600 + 30, 'mcp__ccd_turn__update_plan', { advance: true }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => [step.wasSeenUnderWay, step.ms])).toEqual([[true, 61_000 + 30_000], [true, 0]])
+})
+
+test('his message while the chat still works costs the running step nothing', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(20, 'Read', { file_path: '/x' }),
+    his(25, 'also do y'),
+    call(40, 'mcp__ccd_turn__update_plan', { advance: true }),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.[0]?.ms).toBe(19_000 + 15_000)
+})
+
+test('a step ended in a notice turn does not count the idle hours before the notice', () => {
+  const steps = digest([
+    his(0, 'Go'),
+    call(1, 'mcp__ccd_turn__update_plan', plan([['A', 'in_progress'], ['B', 'pending']])),
+    call(11, 'Agent', { description: 'bg' }, 'toolu_bg'),
+    end(12),
+    system(12 + 5 * 3600, '<task-notification> done'),
+    call(12 + 5 * 3600 + 8, 'mcp__ccd_turn__update_plan', { advance: true }),
+    end(12 + 5 * 3600 + 9),
+  ]).asks[0]?.lists[0]?.steps
+  expect(steps?.map(step => [step.status, step.ms])).toEqual([['completed', 11_000 + 8_000], ['completed', 1000]])
 })

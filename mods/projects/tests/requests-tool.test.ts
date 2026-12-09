@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { emptyLedger } from '../hooks/ledger'
-import { anchorsOf, readText, recordAll, REQUESTS_SPEC } from '../hooks/requests-tool'
+import { planSubjects, readText, recordAll, REQUESTS_SPEC } from '../hooks/requests-tool'
 import type { Message } from '../hooks/requests-tool'
 
 const todo = (todos: string[], done = 0) => ({ tool: 'TodoWrite', input: { todos: todos.map((content, index) => ({ content, status: index < done ? 'completed' : 'pending' })) } })
@@ -18,18 +18,20 @@ const messages: Message[] = [
 ]
 const at = { chat: 'chat9', at: '2026-12-08T10:00:00.000Z', messages }
 
-test("the owner's latest message, and the step list filed under the message whose turn built it", () => {
-  expect(anchorsOf('chat9', messages)).toEqual({ ask: 'chat9:22222222', listAsk: 'chat9:11111111', list: 0 })
-  const fresh = [...messages, { role: 'assistant', text: '', toolUses: [todo(['Other', 'Things', 'Here'])], uuid: 'x7' }]
-  expect(anchorsOf('chat9', fresh)).toEqual({ ask: 'chat9:22222222', listAsk: 'chat9:22222222', list: 0 })
+test("the chat's current plan is the last whole list, then the tasks made after it", () => {
+  expect(planSubjects(messages)).toEqual(['Write it', 'Test it'])
+  const desk = { tool: 'mcp__ccd_turn__update_plan', input: { items: [{ content: 'Plan A' }, { content: 'Plan B' }] } }
+  expect(planSubjects([...messages, { role: 'assistant', text: '', toolUses: [desk, { tool: 'mcp__ccd_turn__update_plan', input: { advance: true } }] }])).toEqual(['Plan A', 'Plan B'])
+  expect(planSubjects([...messages, { role: 'assistant', text: '', toolUses: [{ tool: 'TaskCreate', input: { subject: 'Third' } }] }])).toEqual(['Write it', 'Test it', 'Third'])
 })
 
-test('a record call fills the message and the plan steps, and says what it refused', () => {
-  const out = recordAll(emptyLedger('/w'), { requests: [{ text: 'Ledger file', state: 'doing', steps: [2, 0] }, { text: 'Fake seen', state: 'seen' }, { id: 'R7', text: 'x', state: 'open' }] }, at)
+test('a record call keeps only what the chat knows: itself, the time and the named steps; it says what it refused', () => {
+  const out = recordAll(emptyLedger('/w'), { requests: [{ text: 'Ledger file', state: 'doing', steps: [2, 0, 9] }, { text: 'Fake seen', state: 'seen' }, { id: 'R7', text: 'x', state: 'open' }] }, at)
   const row = out.ledger.requests[0]
-  expect(row?.asks).toEqual(['chat9:22222222'])
-  expect(row?.steps).toEqual([{ ask: 'chat9:11111111', list: 0, step: 1 }])
-  expect(row?.by).toBe('chat')
+  expect(row?.asks).toEqual([])
+  expect(row?.steps).toEqual([])
+  expect(row?.stepNames).toEqual(['Test it'])
+  expect(row).toMatchObject({ by: 'chat', chat: 'chat9', at: '2026-12-08T10:00:00.000Z' })
   expect(out.text).toContain('recorded R1')
   expect(out.text).toContain('bad state seen')
   expect(out.text).toContain('no request R7')

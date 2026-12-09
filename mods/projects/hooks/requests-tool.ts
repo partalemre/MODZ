@@ -1,5 +1,4 @@
-import { applyListCall, emptyPlan, endTurn, isListCall } from './asks-plan'
-import { isMachineText } from './kit/turn-name'
+import { DESK_PLAN } from './asks-plan'
 import { isOpenRow, isState, NOTE_MAX, oneLine, record, TEXT_MAX } from './ledger'
 import type { Entry, RecordCtx } from './ledger'
 import type { Ledger, RequestRow, RequestState } from '../types'
@@ -8,8 +7,8 @@ import type { Ledger, RequestRow, RequestState } from '../types'
 // the ones it compiled and their states. Pure: requests-hooks.tsx reads the chat and writes the file.
 
 export const REQUESTS_TOOL = 'mcp__projects__requests'
-// As the transcript reader forms an ask's id (asks-turns.ts).
-const ID_CHARS = 8
+const TODO = 'TodoWrite'
+const TASK_CREATE = 'TaskCreate'
 const READ_ROWS = 30
 const STATES_SAID = 'open (not started), doing (under way), written (done but not live yet), live (live, waiting for the owner to look), dropped (given up; say why in note)'
 
@@ -49,51 +48,25 @@ export const REQUESTS_SPEC = {
 export type Message = { role: string; text: string; toolUses?: readonly { tool: string; input?: Record<string, unknown> }[]; toolResults?: readonly unknown[]; uuid?: string }
 export type ChatAt = { chat: string; at: string; messages: readonly Message[] }
 
-// Enough of the chat's newest messages to reach back past a long turn to the owner's message and the plan call.
+// Enough of the chat's newest messages to reach back to the call that last set its whole plan.
 export const MESSAGES_LAST = 300
 
-// Text the app or another session put in a user message: the transcript reader's list (asks-lines.ts NOT_HIS) and its
-// machine-text test. The rows the engine gives here carry no origin mark, so that test of the reader cannot be mirrored.
-const NOT_HIS = [
-  '[Request interrupted',
-  'This session is being continued from a previous conversation',
-  '<artifact-content-authored-by-others',
-  'Background (from the session that started this one)',
-  'Task (from the session that started this one)',
-  '[Artifact comment',
-  '[Cross-session',
-  'Another Claude session sent a message',
-  '[Image: ',
-]
-const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g
+const subjectsOf = (items: unknown): string[] =>
+  Array.isArray(items) ? items.map(item => (item as { content?: unknown })?.content).filter((one): one is string => typeof one === 'string') : []
 
-// A message the owner typed: not a tool result, not text a hook, the app or another session put in.
-export function isOwnerMessage(message: Message): boolean {
-  const text = message.text.replace(REMINDER, '').trim()
-
-  return message.role === 'user' && (message.toolResults ?? []).length === 0 && text !== '' && !isMachineText(text) && !NOT_HIS.some(start => text.startsWith(start))
-}
-
-const askId = (chat: string, message: Message | undefined): string => (message?.uuid ? `${chat}:${message.uuid.slice(0, ID_CHARS)}` : '')
-
-export type Anchors = { ask: string; listAsk: string; list: number }
-
-/** The owner's latest message, and the chat's current step list as the transcript reader files it: under the message
- * whose turn built it, at its place among that message's lists. The list calls are replayed by the reader's own rules. */
-export function anchorsOf(chat: string, messages: readonly Message[]): Anchors {
-  const owners: string[] = []
-  const plan = emptyPlan()
-  for (const message of messages) {
-    if (isOwnerMessage(message)) {
-      if (owners.length > 0) endTurn(plan, 0)
-      owners.push(askId(chat, message))
-    }
-    for (const use of message.toolUses ?? []) if (isListCall(use.tool)) applyListCall(plan, { name: use.tool, input: use.input ?? {}, owner: owners.length - 1, atMs: 0 })
+/** The chat's current plan as step subjects: the last call that set the whole list, then the tasks created after it.
+ * Only names: which of the owner's messages a list belongs to is the transcript reader's to say (ledger-links.ts). */
+export function planSubjects(messages: readonly Message[]): string[] {
+  let subjects: string[] = []
+  let isDesk = false
+  for (const use of messages.flatMap(message => message.toolUses ?? [])) {
+    const input = use.input ?? {}
+    if (use.tool === TODO) [subjects, isDesk] = [subjectsOf(input.todos), false]
+    else if (use.tool === DESK_PLAN && Array.isArray(input.items)) [subjects, isDesk] = [subjectsOf(input.items), true]
+    else if (use.tool === TASK_CREATE && typeof input.subject === 'string') [subjects, isDesk] = [isDesk ? [input.subject] : [...subjects, input.subject], false]
   }
-  const current = plan.lists.at(-1)
-  const listAsk = current === undefined ? '' : (owners[current.owner] ?? '')
 
-  return { ask: owners.at(-1) ?? '', listAsk, list: current === undefined ? -1 : plan.lists.filter(one => one.owner === current.owner).indexOf(current) }
+  return subjects
 }
 
 const line = (row: RequestRow): string => `${row.id} · ${row.state} · ${oneLine(row.text, TEXT_MAX)}${row.note === '' ? '' : ` (${oneLine(row.note, NOTE_MAX)})`}`
@@ -116,19 +89,18 @@ export function readText(ledger: Ledger, path: string): string {
 
 type Said = { id?: unknown; text?: unknown; state?: unknown; note?: unknown; steps?: unknown }
 
-// One entry as the chat wrote it, with the owner's message and the plan steps filled in, or why it cannot be used.
-function entryOf(said: Said, anchors: Anchors): Entry | string {
+// One entry as the chat wrote it, its plan step numbers turned into their subjects, or why it cannot be used.
+function entryOf(said: Said, plan: readonly string[]): Entry | string {
   if (!isState(said.state) || said.state === 'seen') return `bad state ${String(said.state)}`
   const numbers = Array.isArray(said.steps) ? said.steps.filter((n): n is number => Number.isInteger(n) && n >= 1) : []
-  const steps = anchors.listAsk === '' ? [] : numbers.map(n => ({ ask: anchors.listAsk, list: anchors.list, step: n - 1 }))
+  const stepNames = numbers.map(n => plan[n - 1]).filter((one): one is string => one !== undefined)
 
   return {
     ...(typeof said.id === 'string' && said.id !== '' ? { id: said.id } : {}),
     text: typeof said.text === 'string' ? said.text : '',
     state: said.state,
     ...(typeof said.note === 'string' ? { note: said.note } : {}),
-    asks: anchors.ask === '' ? [] : [anchors.ask],
-    steps,
+    stepNames,
   }
 }
 
@@ -136,13 +108,13 @@ function entryOf(said: Said, anchors: Anchors): Entry | string {
 export function recordAll(ledger: Ledger, input: { requests?: unknown }, at: ChatAt): { ledger: Ledger; text: string } {
   const list = Array.isArray(input.requests) ? (input.requests as Said[]) : []
   if (list.length === 0) return { ledger, text: 'nothing recorded: give requests: [{ text, state }]' }
-  const anchors = anchorsOf(at.chat, at.messages)
+  const plan = planSubjects(at.messages)
   const ctx: RecordCtx = { by: 'chat', chat: at.chat, at: at.at }
   const done: string[] = []
   const refused: string[] = []
   let held = ledger
   for (const said of list) {
-    const entry = entryOf(said, anchors)
+    const entry = entryOf(said, plan)
     if (typeof entry === 'string') {
       refused.push(entry)
       continue

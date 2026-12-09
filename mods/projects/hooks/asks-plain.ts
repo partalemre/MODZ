@@ -11,6 +11,7 @@ const USAGE = '"usage":{"input_tokens":'
 const HEAD = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/
 const COUNTS = /^"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/
 const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/
+const STOP = /"stop_reason":"([a-z_]*)"/
 const IMAGE_DATA = /"data":"[^"]*"/g
 const LIST_NAMES = LIST_TOOL_NAMES.map(name => `"name":"${name}"`)
 
@@ -23,7 +24,7 @@ function usageRow(line: string, at: string): string | null {
   if (counts === null) return null
   const [, input, write, read, output] = counts
 
-  return ['T', at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? '0'].join(TAB)
+  return ['T', at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? '0', STOP.exec(line)?.[1] ?? ''].join(TAB)
 }
 
 function userRow(line: string, spec: { isAgent: boolean; at: string; hasStamp: boolean }): string | null {

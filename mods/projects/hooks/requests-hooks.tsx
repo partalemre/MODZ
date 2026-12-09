@@ -8,6 +8,8 @@ import { EstimateFailure, failKindOf } from './fail'
 import { record } from './ledger'
 import type { Entry } from './ledger'
 import { changeLedger, freshLedger, LedgerBroken, projectRootOf, readLedger } from './ledger-io'
+import { resolveLinks } from './ledger-links'
+import { LedgerBusy } from './ledger-lock'
 import type { LedgerIo } from './ledger-io'
 import { ledgerPath, pageDataPath } from './page-key'
 import { refreshProjectPage, showProjectPage } from './project-page'
@@ -39,6 +41,9 @@ const RUN_MS = 3000
 const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin', isCompiling: false }
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+// What the pane says of a failed change: a busy or unreadable list in plain words, anything else as it came.
+const saidOf = (error: unknown): string =>
+  error instanceof LedgerBusy ? words().ledgerBusy : error instanceof LedgerBroken ? words().ledgerBroken : words().failed(why(error))
 
 // Asked once by renaming a name that is not there: a missing file is an ordinary refusal, a missing call a TypeError.
 let renames: boolean | null = null
@@ -64,6 +69,7 @@ function ioOf($: EngineInterface): Io & LedgerIo {
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
     run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
+    platform: chat.platform,
     now: () => $.clock.now(),
     // An engine without rename (the CLI before 2.1.335) writes in place; the lock still keeps writers apart.
     replace: async (path, text) => {
@@ -123,7 +129,7 @@ async function loadHeld($: EngineInterface, root: string): Promise<void> {
   if (chat.paths === null || root === '') return
   const ledger = await readLedger(ioOf($), ledgerPath(chat.paths.own, root), root)
   const asks = await asksOf($, chat.paths.own, root)
-  if (asks !== null) requestsHeld.uncompiled.set(root, uncompiledCount(asks, ledger))
+  if (asks !== null) requestsHeld.uncompiled.set(root, uncompiledCount(asks, resolveLinks(ledger, asks)))
   hold($, root, ledger)
 }
 
@@ -148,13 +154,13 @@ async function compile($: EngineInterface, root: string): Promise<void> {
     await update($, busyAtom, () => ({ label: 'compile', done: 0, total: 1 }))
     const { asks } = await refreshProjectPage(ioOf($), { own: paths.own, project, nowMs: await $.clock.now() })
     pageAsks.set(root, asks)
-    const items = itemsFor(asks, await freshLedger(ioOf($), path, root))
+    const items = itemsFor(asks, resolveLinks(await freshLedger(ioOf($), path, root), asks))
     if (items.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
     const onChunk = (done: number, total: number) => update($, busyAtom, () => ({ label: 'compile', done, total })).then(() => undefined)
     const out = await compileAll(ioOf($), { items, path, project: root, at: await isoNow($), onChunk })
     await update($, errorAtom, () => (out.failed === 0 ? '' : words().compileFailed(out.failed)))
   } catch (error) {
-    await update($, errorAtom, () => (error instanceof LedgerBroken ? words().ledgerBroken : words().failed(why(error))))
+    await update($, errorAtom, () => saidOf(error))
   } finally {
     chat.isCompiling = false
     await update($, busyAtom, () => null)
@@ -170,7 +176,7 @@ async function openPage($: EngineInterface, root: string): Promise<void> {
 }
 
 function actsOf($: EngineInterface): RequestActs {
-  const failed = (error: unknown) => update($, errorAtom, () => words().failed(why(error)))
+  const failed = (error: unknown) => update($, errorAtom, () => saidOf(error))
 
   return {
     see: (root, id) => void answer($, root, { id, text: '', state: 'seen' }).catch(failed),

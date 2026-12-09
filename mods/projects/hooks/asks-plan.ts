@@ -17,8 +17,8 @@ const MOVE_GRACE_MS = 2 * 60_000
 const SUBS_MAX = 12
 const KEEP_SHARE = 0.5
 
-// `spansWait`: the step was under way while the chat waited for the owner, so its time is not work time and is unknown.
-export type Track = { subject: string; status: TaskStatus; startedMs: number | null; finishedMs: number | null; spansWait: boolean; tools: number; subs: SubStep[]; moreSubs: number }
+// `workMs`: the time the chat worked while it was under way (addWorkTime); `startedMs` is its first start.
+export type Track = { subject: string; status: TaskStatus; startedMs: number | null; workMs: number; tools: number; subs: SubStep[]; moreSubs: number }
 export type TrackList = { owner: number; intro: string; isDesk: boolean; steps: Track[] }
 type Tie = { toolUseId: string; atMs: number; step: Track | null }
 export type PlanState = { lists: TrackList[]; ties: Tie[]; isWrapPending: boolean }
@@ -29,22 +29,12 @@ export const isListCall = (name: string): boolean => LIST_CALLS.has(name)
 export const emptyPlan = (): PlanState => ({ lists: [], ties: [], isWrapPending: false })
 
 const statusOf = (value: unknown): TaskStatus => (value === 'completed' || value === 'in_progress' ? value : 'pending')
-const fresh = (subject: string): Track => ({ subject, status: 'pending', startedMs: null, finishedMs: null, spansWait: false, tools: 0, subs: [], moreSubs: 0 })
+const fresh = (subject: string): Track => ({ subject, status: 'pending', startedMs: null, workMs: 0, tools: 0, subs: [], moreSubs: 0 })
 const currentList = (state: PlanState): TrackList | undefined => state.lists.at(-1)
 
-// plan-steps progress.ts `moved`: a step begun again keeps its first start; one sent back to pending loses it.
+// A step keeps its first start and the work time it gathered, whatever moves it later.
 function move(track: Track, status: TaskStatus, atMs: number): void {
-  if (track.status === status) return
-  if (status === 'in_progress') {
-    if (track.startedMs === null) track.spansWait = false
-    track.startedMs = track.startedMs ?? atMs
-    track.finishedMs = null
-  } else if (status === 'completed') {
-    track.finishedMs = atMs
-  } else {
-    track.startedMs = null
-    track.finishedMs = null
-  }
+  if (status === 'in_progress') track.startedMs = track.startedMs ?? atMs
   track.status = status
 }
 
@@ -167,9 +157,9 @@ export function endTurn(state: PlanState, endMs: number): void {
   state.isWrapPending = false
 }
 
-/** His new message: a step still under way waited for him, and the chat was idle meanwhile, so its time is unknown. */
-export function waitForHim(state: PlanState): void {
-  for (const list of state.lists) for (const step of list.steps) if (step.status === 'in_progress') step.spansWait = true
+/** A gap between two transcript lines in which the chat worked: it counts for every step under way then. */
+export function addWorkTime(state: PlanState, ms: number): void {
+  for (const step of currentList(state)?.steps ?? []) if (step.status === 'in_progress') step.workMs += ms
 }
 
 /** The helper calls tied to each step, by step. */

@@ -95,21 +95,15 @@ test("a session in a worktree or a copy keys the board's project", async () => {
 
 test('two writers at once: neither row is lost and no id is handed out twice', async () => {
   const files: Record<string, string> = {}
-  const io = memoryIo(files)
+  const dirs = new Set<string>()
+  const io = memoryIo(files, {}, dirs)
   const spec = { path: '/l.json', project: '/w/app' }
   const add = (text: string) => changeLedger(io, spec, ledger => record(ledger, { text, state: 'open' }, chat))
   const [a, b, c] = await Promise.all([add('From chat A'), add('From chat B'), add('From a press')])
   expect(new Set([a.id, b.id, c.id]).size).toBe(3)
   const ledger = await readLedger(io, '/l.json', '/w/app')
   expect(ledger.requests.map(row => row.text).sort()).toEqual(['From a press', 'From chat A', 'From chat B'])
-  expect(files['/l.json.lock']).toBe('')
-})
-
-test('a lock left by a writer that died is taken over once stale', async () => {
-  const files: Record<string, string> = { '/l.json.lock': 'dead 1500' }
-  const done = await changeLedger(memoryIo(files, { now: async () => 60_000 }), { path: '/l.json', project: '/w' }, ledger => record(ledger, { text: 'A', state: 'open' }, chat))
-  expect(done.id).toBe('R1')
-  expect(files['/l.json.lock']).toBe('')
+  expect(dirs.size).toBe(0)
 })
 
 test('a compile never reopens what the owner closed, and text stays one capped line', () => {

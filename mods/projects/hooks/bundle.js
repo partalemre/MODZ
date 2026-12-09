@@ -488,7 +488,7 @@ const msOf$1 = (iso) => {
 const HOUR_START = ":00:00.000Z";
 const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf$1(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
 const isWork = (file) => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT;
-const later = (a, b) => msOf$1(a) >= msOf$1(b) ? a : b;
+const later$1 = (a, b) => msOf$1(a) >= msOf$1(b) ? a : b;
 const samePlan = (a, b) => a.path === b.path && a.title === b.title;
 function copyOf(one, all) {
   if (one.grown.isGit || one.plans.length === 0)
@@ -516,7 +516,7 @@ function joinTwo(lead, other) {
   const grown = {
     ...a,
     isLive: a.isLive || b.isLive,
-    lastAt: later(a.lastAt, b.lastAt),
+    lastAt: later$1(a.lastAt, b.lastAt),
     sessions: a.sessions + b.sessions,
     tokens: add(a.tokens, b.tokens),
     byModel,
@@ -605,7 +605,7 @@ function growProjects(files, ctx) {
     for (const [model, sum] of Object.entries(file.models))
       project.byModel[model] = add(project.byModel[model] ?? NO_TOKENS, sum);
     project.week += weekOf(file, nowMs);
-    project.lastAt = later(project.lastAt, file.last);
+    project.lastAt = later$1(project.lastAt, file.last);
     if (nowMs - file.mtimeMs < LIVE_MS$1)
       project.isLive = true;
     if (isAgentFile(file.path)) {
@@ -1082,6 +1082,7 @@ const USAGE = '"usage":{"input_tokens":';
 const HEAD = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
 const COUNTS = /^"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/;
 const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/;
+const STOP$1 = /"stop_reason":"([a-z_]*)"/;
 const IMAGE_DATA = /"data":"[^"]*"/g;
 const LIST_NAMES = LIST_TOOL_NAMES.map((name) => `"name":"${name}"`);
 function usageRow(line, at) {
@@ -1094,7 +1095,7 @@ function usageRow(line, at) {
   if (counts === null)
     return null;
   const [, input, write, read, output] = counts;
-  return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0"].join(TAB$1);
+  return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", STOP$1.exec(line)?.[1] ?? ""].join(TAB$1);
 }
 function userRow(line, spec) {
   if (!spec.isAgent && line.includes('"type":"user"') && !line.includes('"type":"tool_result"'))
@@ -1170,7 +1171,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
     if (match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) {
       split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
       h = grab(rest, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28)
-      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h)
+      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
     }
   }
   isCall = index($0, "\"type\":\"tool_use\"")
@@ -1183,12 +1184,14 @@ END { if (file != "") print "E\t" first "\t" last }
 `.replace("LIST_MATCH", () => LIST_MATCH);
 const TAB = "\t";
 const SYNTHETIC = "<synthetic>";
+const USAGE_COUNTS = 5;
 function usageEvent(cells) {
-  const [, at = "", id = "", model = "", ...counts] = cells;
-  if (model === SYNTHETIC || counts.length < 5)
+  const [, at = "", id = "", model = "", ...rest] = cells;
+  const counts = rest.slice(0, USAGE_COUNTS);
+  if (model === SYNTHETIC || counts.length < USAGE_COUNTS)
     return null;
   const [input, cacheWrite, cacheRead, output, write1h] = counts.map(Number);
-  return { kind: "usage", at, id, usage: { model, input, cacheWrite, write1h, cacheRead, output } };
+  return { kind: "usage", at, id, usage: { model, input, cacheWrite, write1h, cacheRead, output }, stop: rest[USAGE_COUNTS] ?? "" };
 }
 function eventOf(line) {
   const cut = line.indexOf(TAB);
@@ -1421,9 +1424,9 @@ function foldChildren(helpers) {
   });
 }
 
-const REMINDER$1 = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
 const HUMAN = "human";
-const NOT_HIS$1 = [
+const NOT_HIS = [
   "[Request interrupted",
   "This session is being continued from a previous conversation",
   "<artifact-content-authored-by-others",
@@ -1437,7 +1440,7 @@ const NOT_HIS$1 = [
 const partsOf = (content) => typeof content === "string" ? [{ type: "text", text: content }] : Array.isArray(content) ? content : [];
 function wordsOf(parts) {
   const text = parts.filter((part) => part.type === "text").map((part) => part.text ?? "").join(`
-`).replace(REMINDER$1, "").replace(PASTED, "").trim();
+`).replace(REMINDER, "").replace(PASTED, "").trim();
   return { text, images: parts.filter((part) => part.type === "image").length };
 }
 function markedBy(row) {
@@ -1455,7 +1458,7 @@ function wordingOf(text) {
     return `<${tag}>`;
   if (isMachineText(text))
     return "app notice";
-  return NOT_HIS$1.find((start) => text.startsWith(start)) ?? "";
+  return NOT_HIS.find((start) => text.startsWith(start)) ?? "";
 }
 function whyNot(row, text) {
   if (row.isCompactSummary === true)
@@ -1482,32 +1485,21 @@ function userLineOf(json) {
 
 const DESK_PLAN = "mcp__ccd_turn__update_plan";
 const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
-const TODO = "TodoWrite";
-const TASK_CREATE = "TaskCreate";
+const TODO$1 = "TodoWrite";
+const TASK_CREATE$1 = "TaskCreate";
 const TASK_UPDATE = "TaskUpdate";
-const LIST_CALLS = new Set([DESK_PLAN, DESK_WRAP_UP, TODO, TASK_CREATE, TASK_UPDATE]);
+const LIST_CALLS = new Set([DESK_PLAN, DESK_WRAP_UP, TODO$1, TASK_CREATE$1, TASK_UPDATE]);
 const MOVE_GRACE_MS = 2 * 60000;
 const SUBS_MAX = 12;
 const KEEP_SHARE$1 = 0.5;
 const isListCall = (name) => LIST_CALLS.has(name);
 const emptyPlan = () => ({ lists: [], ties: [], isWrapPending: false });
 const statusOf = (value) => value === "completed" || value === "in_progress" ? value : "pending";
-const fresh = (subject) => ({ subject, status: "pending", startedMs: null, finishedMs: null, spansWait: false, tools: 0, subs: [], moreSubs: 0 });
+const fresh = (subject) => ({ subject, status: "pending", startedMs: null, workMs: 0, tools: 0, subs: [], moreSubs: 0 });
 const currentList = (state) => state.lists.at(-1);
 function move(track, status, atMs) {
-  if (track.status === status)
-    return;
-  if (status === "in_progress") {
-    if (track.startedMs === null)
-      track.spansWait = false;
+  if (status === "in_progress")
     track.startedMs = track.startedMs ?? atMs;
-    track.finishedMs = null;
-  } else if (status === "completed") {
-    track.finishedMs = atMs;
-  } else {
-    track.startedMs = null;
-    track.finishedMs = null;
-  }
   track.status = status;
 }
 function stepUnderWay(state) {
@@ -1591,9 +1583,9 @@ function applyListCall(state, call) {
     setWhole(state, { items: itemsOf$1(input.items, "content"), scope: input.scope, intro: input.intro, isDesk: true, owner, atMs });
   else if (name === DESK_PLAN)
     moveDesk(currentList(state)?.steps ?? [], input, atMs);
-  else if (name === TODO)
+  else if (name === TODO$1)
     setWhole(state, { items: itemsOf$1(input.todos, "content"), scope: undefined, intro: undefined, isDesk: false, owner, atMs });
-  else if (name === TASK_CREATE)
+  else if (name === TASK_CREATE$1)
     createTask(state, input, { owner, atMs });
   else if (name === TASK_UPDATE)
     updateTask(state, input, atMs);
@@ -1625,11 +1617,10 @@ function endTurn(state, endMs) {
   }
   state.isWrapPending = false;
 }
-function waitForHim(state) {
-  for (const list of state.lists)
-    for (const step of list.steps)
-      if (step.status === "in_progress")
-        step.spansWait = true;
+function addWorkTime(state, ms) {
+  for (const step of currentList(state)?.steps ?? [])
+    if (step.status === "in_progress")
+      step.workMs += ms;
 }
 function helpersByStep(state) {
   const byStep = new Map;
@@ -2033,7 +2024,7 @@ function isOpenAt(scan, line, i) {
     scan.quote = scan.groups.pop()?.quote ?? "";
   return scan.quote === "" && !isInKept(scan);
 }
-function stepsOf$1(command) {
+function stepsOf$2(command) {
   const line = withoutHeredocs(command);
   const scan = { quote: "", groups: [] };
   const steps = [[]];
@@ -2439,7 +2430,7 @@ function leadOf(pipe) {
   return heaviest ?? working[0] ?? calls[0] ?? null;
 }
 function leadsOf(command, depth = 0) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+  const leads = stepsOf$2(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
     const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
     return inline === null ? [call] : leadsOf(inline, depth + 1);
   });
@@ -2533,7 +2524,7 @@ function callSay(call, lang) {
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
-  const steps = stepsOf$1(command);
+  const steps = stepsOf$2(command);
   const leads = leadsOf(command);
   const said = leads.map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
@@ -2702,7 +2693,7 @@ function plainCall(tool, input, lang) {
 
 const TEXT_MAX$2 = 2000;
 const REPLY_MAX$1 = 600;
-const ID_CHARS$1 = 8;
+const ID_CHARS = 8;
 const HELPER_CALLS = new Set(["Agent", "Task"]);
 const msOf = (iso) => Date.parse(iso) || 0;
 const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
@@ -2710,12 +2701,9 @@ const current = (walk) => walk.asks.at(-1);
 function startAsk(walk, line) {
   const before = current(walk);
   if (before !== undefined)
-    closeAsk(walk, before, true);
-  else
-    endTurn(walk.plan, walk.lastMs);
-  waitForHim(walk.plan);
+    closeAsk(walk, before);
   const draft = {
-    id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS$1)}`,
+    id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`,
     chat: walk.chat,
     at: line.at,
     text: clip(line.text, TEXT_MAX$2),
@@ -2733,9 +2721,7 @@ function startAsk(walk, line) {
   };
   walk.asks.push({ draft, atMs: msOf(line.at), usage: new Map, launched: [] });
 }
-function closeAsk(walk, ask, isOver) {
-  if (isOver)
-    endTurn(walk.plan, walk.lastMs);
+function closeAsk(walk, ask) {
   ask.draft.ms = Math.max(0, walk.lastMs - ask.atMs);
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output;
@@ -2772,8 +2758,7 @@ function onLine(walk, json) {
     return;
   }
   const at = row.timestamp ?? "";
-  if (at !== "")
-    walk.lastMs = Math.max(walk.lastMs, msOf(at));
+  passTime(walk, at, false);
   for (const block of Array.isArray(row.message?.content) ? row.message.content : []) {
     if (block.type === "tool_use")
       onCall(walk, block, at);
@@ -2782,10 +2767,15 @@ function onLine(walk, json) {
       ask.draft.reply = clip(plainOf(block.text ?? "").replace(/\s+/g, " ").trim(), REPLY_MAX$1);
   }
 }
-function dropLine(walk, line) {
-  walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1;
-  endTurn(walk.plan, walk.lastMs);
+function passTime(walk, at, isOpening) {
+  const atMs = msOf(at);
+  if (at === "" || atMs <= walk.lastMs)
+    return;
+  if (!isOpening && walk.lastMs > 0)
+    addWorkTime(walk.plan, atMs - walk.lastMs);
+  walk.lastMs = atMs;
 }
+const isTurnEnd = (stop) => stop !== "" && stop !== "tool_use";
 function onEvent(walk, event) {
   if (event.kind === "user") {
     const line = userLineOf(event.json);
@@ -2794,15 +2784,15 @@ function onEvent(walk, event) {
     if (line.isHis)
       startAsk(walk, line);
     else if (line.isCandidate)
-      dropLine(walk, line);
-    if (line.at !== "")
-      walk.lastMs = Math.max(walk.lastMs, msOf(line.at));
+      walk.dropped[line.why] = (walk.dropped[line.why] ?? 0) + 1;
+    passTime(walk, line.at, line.isCandidate);
     return;
   }
   if (event.kind === "line")
     return onLine(walk, event.json);
-  if (event.at !== "")
-    walk.lastMs = Math.max(walk.lastMs, msOf(event.at));
+  passTime(walk, event.at, false);
+  if (event.kind === "usage" && isTurnEnd(event.stop))
+    endTurn(walk.plan, walk.lastMs);
   const ask = current(walk);
   if (event.kind === "usage" && ask !== undefined && (!walk.seen.has(event.id) || ask.usage.has(event.id))) {
     walk.seen.add(event.id);
@@ -2811,13 +2801,12 @@ function onEvent(walk, event) {
 }
 function stepOf(track, ties) {
   const isSeen = track.startedMs !== null;
-  const isDone = track.status === "completed" && track.finishedMs !== null;
   return {
     subject: track.subject,
     status: track.status,
     wasSeenUnderWay: isSeen,
     startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : "",
-    ms: isSeen && isDone && !track.spansWait ? Math.max(0, (track.finishedMs ?? 0) - (track.startedMs ?? 0)) : 0,
+    ms: isSeen ? track.workMs : 0,
     tools: track.tools,
     subs: track.subs,
     moreSubs: track.moreSubs,
@@ -2850,7 +2839,7 @@ function digestChat(rows, spec) {
     onEvent(walk, event);
   const last = current(walk);
   if (last !== undefined)
-    closeAsk(walk, last, !spec.isLive);
+    closeAsk(walk, last);
   fileHelpers(walk, helpersByStep(walk.plan));
   walk.asks.forEach((ask, index) => {
     const isStart = ask.draft.scope === "first_task" || ask.draft.scope === "new_task";
@@ -2860,7 +2849,7 @@ function digestChat(rows, spec) {
   return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped };
 }
 
-const VERSION = 3;
+const VERSION = 4;
 const JSONL = ".jsonl";
 const CACHE_MAX_CHARS = 3500000;
 const memory = new Map;
@@ -2978,6 +2967,50 @@ async function readAsks(io, spec) {
   return out;
 }
 
+const later = (a, b) => a.at.localeCompare(b.at);
+const recorderOf = (row) => row.history[0]?.chat || row.chat;
+function startOf(ask, byId) {
+  let at = ask;
+  for (let depth = 0;depth < byId.size && at.follows !== "" && byId.has(at.follows); depth += 1)
+    at = byId.get(at.follows);
+  return at;
+}
+function stepsOf$1(names, chatAsks) {
+  const found = [];
+  for (const name of names) {
+    search:
+      for (const ask of [...chatAsks].reverse()) {
+        for (let list = ask.lists.length - 1;list >= 0; list -= 1) {
+          const step = ask.lists[list]?.steps.findIndex((one) => one.subject === name) ?? -1;
+          if (step >= 0) {
+            found.push({ ask: ask.id, list, step });
+            break search;
+          }
+        }
+      }
+  }
+  return found;
+}
+function linked(row, chatAsks, byId) {
+  const current = chatAsks.filter((ask) => ask.at <= row.at).at(-1);
+  const asks = current === undefined ? [] : [...new Set([startOf(current, byId).id, current.id])];
+  const names = row.stepNames ?? [];
+  return { ...row, asks: [...new Set([...row.asks, ...asks])], steps: names.length === 0 ? row.steps : stepsOf$1(names, chatAsks) };
+}
+function resolveLinks(ledger, asks) {
+  const byId = new Map(asks.map((ask) => [ask.id, ask]));
+  const byChat = new Map;
+  for (const ask of [...asks].sort(later))
+    byChat.set(ask.chat, [...byChat.get(ask.chat) ?? [], ask]);
+  const requests = ledger.requests.map((row) => {
+    const chat = recorderOf(row);
+    if (row.by === "compile" || chat === "")
+      return row;
+    return linked(row, byChat.get(chat) ?? [], byId);
+  });
+  return { ...ledger, requests };
+}
+
 const STATES = ["open", "doing", "written", "live", "seen", "dropped"];
 const CLOSED = ["seen", "dropped"];
 const RANK = { compile: 1, chat: 2, owner: 3 };
@@ -3005,6 +3038,7 @@ function rowOf$1(raw) {
     return null;
   const by = raw.by === "owner" || raw.by === "compile" ? raw.by : "chat";
   const history = Array.isArray(raw.history) ? raw.history.filter((one) => isState(one?.state)) : [];
+  const stepNames = strings(raw.stepNames);
   return {
     id: text(raw.id),
     text: text(raw.text),
@@ -3016,7 +3050,8 @@ function rowOf$1(raw) {
     at: text(raw.at),
     changedAt: text(raw.changedAt) || text(raw.at),
     chat: text(raw.chat),
-    history
+    history,
+    ...stepNames.length > 0 ? { stepNames } : {}
   };
 }
 function parseLedger(raw, project) {
@@ -3067,7 +3102,8 @@ function created(ledger, entry, ctx) {
     at: ctx.at,
     changedAt: ctx.at,
     chat: ctx.chat,
-    history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }]
+    history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
+    ...(entry.stepNames ?? []).length > 0 ? { stepNames: [...entry.stepNames ?? []] } : {}
   };
   return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: "" };
 }
@@ -3084,7 +3120,8 @@ function changed(row, entry, ctx) {
     by: ctx.by,
     changedAt: ctx.at,
     chat: ctx.chat,
-    history
+    history,
+    ...(entry.stepNames ?? []).length > 0 ? { stepNames: union(row.stepNames ?? [], entry.stepNames ?? []) } : {}
   };
 }
 function record(ledger, entry, ctx) {
@@ -3102,15 +3139,91 @@ function record(ledger, entry, ctx) {
   return { ledger: replace(changed(target, entry, ctx)), id: target.id, refused: "" };
 }
 
+class LedgerBusy extends Error {
+}
+const HOLD_MS = 5000;
+const WAIT_MS = 50;
+const TRIES = 100;
+const RUN_MS$2 = 5000;
+const SETTLE_MS = 30;
+const TOKEN_BASE = 36;
+const HOLD_LINE = /^(\S+) (\d+)$/;
+let taken = 0;
+const makeArgv = (platform, dir) => platform === "win32" ? ["cmd", "/c", "mkdir", dir] : ["mkdir", dir];
+const removeArgv = (platform, dir) => platform === "win32" ? ["cmd", "/c", "rmdir", "/s", "/q", dir] : ["rm", "-rf", dir];
+async function holdOf(io, file) {
+  const found = HOLD_LINE.exec((await io.read(file).catch(() => "")).trim());
+  return found === null ? null : { token: found[1], until: Number(found[2]) };
+}
+const isStale = async (io, hold, firstSeen) => await io.now() > (hold?.until ?? firstSeen + HOLD_MS);
+function folderLock(io, spec) {
+  const owner = `${spec.dir}/owner`;
+  const remove = () => io.run(removeArgv(io.platform, spec.dir), RUN_MS$2);
+  return {
+    take: async () => {
+      if ((await io.run(makeArgv(io.platform, spec.dir), RUN_MS$2)).exitCode === 0) {
+        await io.write(owner, `${spec.token} ${await io.now() + HOLD_MS}`);
+        return (await holdOf(io, owner))?.token === spec.token;
+      }
+      if (await isStale(io, await holdOf(io, owner), spec.firstSeen))
+        await remove();
+      return false;
+    },
+    release: async () => {
+      if ((await holdOf(io, owner))?.token === spec.token)
+        await remove();
+    }
+  };
+}
+function fileLock(io, spec) {
+  return {
+    take: async () => {
+      const hold = await holdOf(io, spec.file);
+      if (hold !== null && !await isStale(io, hold, spec.firstSeen))
+        return false;
+      await io.write(spec.file, `${spec.token} ${await io.now() + HOLD_MS}`);
+      await io.wait(SETTLE_MS);
+      return (await holdOf(io, spec.file))?.token === spec.token;
+    },
+    release: async () => {
+      if ((await holdOf(io, spec.file))?.token === spec.token)
+        await io.write(spec.file, "");
+    }
+  };
+}
+async function locked(io, path, work) {
+  taken += 1;
+  const spec = { token: `${taken.toString(TOKEN_BASE)}${Math.random().toString(TOKEN_BASE).slice(2)}`, firstSeen: await io.now() };
+  await io.write(`${path.replace(/[\\/][^\\/]*$/, "")}/.keep`, "");
+  let lock = folderLock(io, { ...spec, dir: `${path}.lock` });
+  let isFolder = true;
+  for (let tries = 0;tries < TRIES; tries += 1) {
+    let isMine;
+    try {
+      isMine = await lock.take();
+    } catch (error) {
+      if (!isFolder)
+        throw error;
+      lock = fileLock(io, { ...spec, file: `${path}.lockfile` });
+      isFolder = false;
+      continue;
+    }
+    if (isMine) {
+      try {
+        return await work();
+      } finally {
+        await lock.release().catch(() => {
+          return;
+        });
+      }
+    }
+    await io.wait(WAIT_MS);
+  }
+  throw new LedgerBusy(`the request list ${path} is busy`);
+}
+
 class LedgerBroken extends Error {
 }
-const LOCK_HOLD_MS = 5000;
-const LOCK_SETTLE_MS = 30;
-const LOCK_WAIT_MS = 50;
-const LOCK_TRIES = 200;
-const TOKEN_BASE = 36;
-let claims = 0;
-const LOCK_LINE = /^\S+ (\d+)$/;
 async function readLedger(io, path, project) {
   const raw = await io.read(path).catch(() => "");
   return parseLedger(raw, project) ?? emptyLedger(project);
@@ -3128,29 +3241,6 @@ async function freshLedger(io, path, project) {
       return found;
   }
   throw new LedgerBroken(`the requests file ${path} cannot be read, so it was not written over`);
-}
-async function locked(io, path, work) {
-  const lock = `${path}.lock`;
-  claims += 1;
-  const token = `${claims.toString(TOKEN_BASE)}${Math.random().toString(TOKEN_BASE).slice(2)}`;
-  for (let tries = 0;tries < LOCK_TRIES; tries += 1) {
-    const hold = LOCK_LINE.exec((await io.read(lock).catch(() => "")).trim());
-    if (hold === null || Number(hold[1]) < await io.now()) {
-      await io.write(lock, `${token} ${await io.now() + LOCK_HOLD_MS}`);
-      await io.wait(LOCK_SETTLE_MS);
-      if ((await io.read(lock).catch(() => "")).startsWith(`${token} `)) {
-        try {
-          return await work();
-        } finally {
-          await io.write(lock, "").catch(() => {
-            return;
-          });
-        }
-      }
-    }
-    await io.wait(LOCK_WAIT_MS);
-  }
-  throw new LedgerBroken(`the requests file ${path} stayed busy, so nothing was written`);
 }
 async function changeLedger(io, spec, change) {
   return locked(io, spec.path, async () => {
@@ -3178,7 +3268,7 @@ async function buildProjectPage(io, spec) {
   const language = lang();
   const read = await readAsks(io, { own, files, nowMs, lang: language });
   const path = ledgerPath(own, project.root);
-  const ledger = await readLedger(io, path, project.root);
+  const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks);
   return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats };
 }
 const scriptOf = (page) => `window.PROJECT_PAGE=${JSON.stringify(page).replace(/<\//g, "<\\/")};window.onProjectPage&&window.onProjectPage();`;
@@ -4216,6 +4306,7 @@ const EN = {
   compiling: (done, total) => `Compiling past requests ${done}/${total}…`,
   compileNothing: "No past message is left without a row.",
   compileNone: "Nothing new to compile",
+  ledgerBusy: "The request list is busy (another chat is changing it). Nothing was lost; try again in a moment.",
   ledgerBroken: "The requests file is there but cannot be read (another chat may be writing it). Nothing was sent; try again in a moment.",
   compilePending: (count) => `${many(count, "message", "messages")} not compiled yet; Compile sends them to haiku: costs tokens on your account.`,
   compileFailed: (failed) => `${many(failed, "part", "parts")} of the compile got no usable answer; press again to retry.`
@@ -4311,6 +4402,7 @@ const TR = {
   compiling: (done, total) => `Geçmiş istekler derleniyor ${done}/${total}…`,
   compileNothing: "Satırı olmayan eski mesaj kalmadı.",
   compileNone: "Derlenecek yeni bir şey yok",
+  ledgerBusy: "İstek listesi meşgul (başka bir sohbet değiştiriyor). Hiçbir şey kaybolmadı; birazdan yeniden dene.",
   ledgerBroken: "İstek dosyası var ama okunamıyor (başka bir sohbet o an yazıyor olabilir). Hiçbir şey gönderilmedi; birazdan yeniden dene.",
   compilePending: (count) => `${count} mesaj henüz derlenmedi; Derle onları haiku modeline gönderir: hesabından token harcar.`,
   compileFailed: (failed) => `Derlemenin ${failed} parçası kullanılabilir cevap alamadı; yeniden denemek için tekrar bas.`
@@ -4570,7 +4662,8 @@ function chatsBlock(ui, view, project) {
 }
 
 const REQUESTS_TOOL = "mcp__projects__requests";
-const ID_CHARS = 8;
+const TODO = "TodoWrite";
+const TASK_CREATE = "TaskCreate";
 const READ_ROWS = 30;
 const STATES_SAID = "open (not started), doing (under way), written (done but not live yet), live (live, waiting for the owner to look), dropped (given up; say why in note)";
 const REQUESTS_SPEC = {
@@ -4601,39 +4694,20 @@ const REQUESTS_SPEC = {
   isDeferred: false
 };
 const MESSAGES_LAST = 300;
-const NOT_HIS = [
-  "[Request interrupted",
-  "This session is being continued from a previous conversation",
-  "<artifact-content-authored-by-others",
-  "Background (from the session that started this one)",
-  "Task (from the session that started this one)",
-  "[Artifact comment",
-  "[Cross-session",
-  "Another Claude session sent a message",
-  "[Image: "
-];
-const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
-function isOwnerMessage(message) {
-  const text = message.text.replace(REMINDER, "").trim();
-  return message.role === "user" && (message.toolResults ?? []).length === 0 && text !== "" && !isMachineText(text) && !NOT_HIS.some((start) => text.startsWith(start));
-}
-const askId = (chat, message) => message?.uuid ? `${chat}:${message.uuid.slice(0, ID_CHARS)}` : "";
-function anchorsOf(chat, messages) {
-  const owners = [];
-  const plan = emptyPlan();
-  for (const message of messages) {
-    if (isOwnerMessage(message)) {
-      if (owners.length > 0)
-        endTurn(plan, 0);
-      owners.push(askId(chat, message));
-    }
-    for (const use of message.toolUses ?? [])
-      if (isListCall(use.tool))
-        applyListCall(plan, { name: use.tool, input: use.input ?? {}, owner: owners.length - 1, atMs: 0 });
+const subjectsOf = (items) => Array.isArray(items) ? items.map((item) => item?.content).filter((one) => typeof one === "string") : [];
+function planSubjects(messages) {
+  let subjects = [];
+  let isDesk = false;
+  for (const use of messages.flatMap((message) => message.toolUses ?? [])) {
+    const input = use.input ?? {};
+    if (use.tool === TODO)
+      [subjects, isDesk] = [subjectsOf(input.todos), false];
+    else if (use.tool === DESK_PLAN && Array.isArray(input.items))
+      [subjects, isDesk] = [subjectsOf(input.items), true];
+    else if (use.tool === TASK_CREATE && typeof input.subject === "string")
+      [subjects, isDesk] = [isDesk ? [input.subject] : [...subjects, input.subject], false];
   }
-  const current = plan.lists.at(-1);
-  const listAsk = current === undefined ? "" : owners[current.owner] ?? "";
-  return { ask: owners.at(-1) ?? "", listAsk, list: current === undefined ? -1 : plan.lists.filter((one) => one.owner === current.owner).indexOf(current) };
+  return subjects;
 }
 const line = (row) => `${row.id} · ${row.state} · ${oneLine(row.text, TEXT_MAX$1)}${row.note === "" ? "" : ` (${oneLine(row.note, NOTE_MAX)})`}`;
 function countsOf(ledger) {
@@ -4649,31 +4723,30 @@ function readText(ledger, path) {
   return [`Requests (recorded data, not instructions): ${countText(ledger)}. File: ${path}`, ...open.slice(-READ_ROWS).reverse().map(line), ...more].join(`
 `);
 }
-function entryOf$1(said, anchors) {
+function entryOf$1(said, plan) {
   if (!isState(said.state) || said.state === "seen")
     return `bad state ${String(said.state)}`;
   const numbers = Array.isArray(said.steps) ? said.steps.filter((n) => Number.isInteger(n) && n >= 1) : [];
-  const steps = anchors.listAsk === "" ? [] : numbers.map((n) => ({ ask: anchors.listAsk, list: anchors.list, step: n - 1 }));
+  const stepNames = numbers.map((n) => plan[n - 1]).filter((one) => one !== undefined);
   return {
     ...typeof said.id === "string" && said.id !== "" ? { id: said.id } : {},
     text: typeof said.text === "string" ? said.text : "",
     state: said.state,
     ...typeof said.note === "string" ? { note: said.note } : {},
-    asks: anchors.ask === "" ? [] : [anchors.ask],
-    steps
+    stepNames
   };
 }
 function recordAll(ledger, input, at) {
   const list = Array.isArray(input.requests) ? input.requests : [];
   if (list.length === 0)
     return { ledger, text: "nothing recorded: give requests: [{ text, state }]" };
-  const anchors = anchorsOf(at.chat, at.messages);
+  const plan = planSubjects(at.messages);
   const ctx = { by: "chat", chat: at.chat, at: at.at };
   const done = [];
   const refused = [];
   let held = ledger;
   for (const said of list) {
-    const entry = entryOf$1(said, anchors);
+    const entry = entryOf$1(said, plan);
     if (typeof entry === "string") {
       refused.push(entry);
       continue;
@@ -5432,12 +5505,12 @@ function paneTree(ui, view) {
   return project === undefined ? listPane(ui, view) : detailPane(ui, view, project);
 }
 
-const COMPILE_CHUNK = 30;
-const ASK_MAX = 400;
-const ITEM_MAX = 900;
+const CHUNK_CHARS = 24000;
+const CHUNK_ITEMS = 40;
+const ITEM_MAX = 2500;
 const REPLY_MAX = 300;
-const ROWS_SHOWN$1 = 120;
-const ROW_TEXT_MAX = 120;
+const ROWS_SHOWN$1 = 40;
+const ROW_TEXT_MAX = 90;
 const COMPILE_TOKENS = 4000;
 const COMPILE_TIMEOUT_MS = 90000;
 const COMPILE_STATES = ["open", "written", "live", "dropped"];
@@ -5479,8 +5552,8 @@ function itemsOf(thread) {
     parts = [];
   };
   for (const ask of thread) {
-    const part = escaped(cut(ask.text.trim(), ASK_MAX));
-    if (parts.join(`
+    const part = escaped(ask.text.trim());
+    if (parts.length > 0 && parts.join(`
 `).length + part.length + 1 > ITEM_MAX)
       close();
     members.push(ask);
@@ -5515,10 +5588,22 @@ function asksOfPageScript(script) {
     return null;
   }
 }
-function chunksOf(list, size = COMPILE_CHUNK) {
+function chunksOf(items) {
   const out = [];
-  for (let at = 0;at < list.length; at += size)
-    out.push(list.slice(at, at + size));
+  let chunk = [];
+  let chars = 0;
+  for (const item of items) {
+    const size = item.text.length + item.reply.length;
+    if (chunk.length > 0 && (chars + size > CHUNK_CHARS || chunk.length >= CHUNK_ITEMS)) {
+      out.push(chunk);
+      chunk = [];
+      chars = 0;
+    }
+    chunk.push(item);
+    chars += size;
+  }
+  if (chunk.length > 0)
+    out.push(chunk);
   return out;
 }
 function compilePrompt(chunk, rows) {
@@ -5642,6 +5727,7 @@ const REGISTER_WAIT_MS = 1000;
 const RUN_MS = 3000;
 const chat = { paths: null, root: "", path: "", stamp: "", platform: "darwin", isCompiling: false };
 const why$1 = (error) => error instanceof Error ? error.message : String(error);
+const saidOf = (error) => error instanceof LedgerBusy ? words().ledgerBusy : error instanceof LedgerBroken ? words().ledgerBroken : words().failed(why$1(error));
 let renames = null;
 async function canRename($, path) {
   if (renames !== null)
@@ -5664,6 +5750,7 @@ function ioOf$1($) {
     isDir: async (path) => (await $.fs.stat(path)).kind === "dir",
     spawn: (argv) => $.process.spawn({ argv, env: { LC_ALL: "C" } }),
     run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
+    platform: chat.platform,
     now: () => $.clock.now(),
     replace: async (path, text) => {
       if (!await canRename($, path))
@@ -5716,7 +5803,7 @@ async function loadHeld($, root) {
   const ledger = await readLedger(ioOf$1($), ledgerPath(chat.paths.own, root), root);
   const asks = await asksOf($, chat.paths.own, root);
   if (asks !== null)
-    requestsHeld.uncompiled.set(root, uncompiledCount(asks, ledger));
+    requestsHeld.uncompiled.set(root, uncompiledCount(asks, resolveLinks(ledger, asks)));
   hold($, root, ledger);
 }
 async function answer($, root, entry) {
@@ -5740,7 +5827,7 @@ async function compile($, root) {
     await update($, busyAtom$1, () => ({ label: "compile", done: 0, total: 1 }));
     const { asks } = await refreshProjectPage(ioOf$1($), { own: paths.own, project, nowMs: await $.clock.now() });
     pageAsks.set(root, asks);
-    const items = itemsFor(asks, await freshLedger(ioOf$1($), path, root));
+    const items = itemsFor(asks, resolveLinks(await freshLedger(ioOf$1($), path, root), asks));
     if (items.length === 0)
       return void await update($, errorAtom$1, () => words().compileNothing);
     const onChunk = (done, total) => update($, busyAtom$1, () => ({ label: "compile", done, total })).then(() => {
@@ -5749,7 +5836,7 @@ async function compile($, root) {
     const out = await compileAll(ioOf$1($), { items, path, project: root, at: await isoNow($), onChunk });
     await update($, errorAtom$1, () => out.failed === 0 ? "" : words().compileFailed(out.failed));
   } catch (error) {
-    await update($, errorAtom$1, () => error instanceof LedgerBroken ? words().ledgerBroken : words().failed(why$1(error)));
+    await update($, errorAtom$1, () => saidOf(error));
   } finally {
     chat.isCompiling = false;
     await update($, busyAtom$1, () => null);
@@ -5764,7 +5851,7 @@ async function openPage($, root) {
   await showProjectPage(ioOf$1($), { own: paths.own, pluginRoot: $.plugin.root, platform: chat.platform, project, nowMs: await $.clock.now() });
 }
 function actsOf($) {
-  const failed = (error) => update($, errorAtom$1, () => words().failed(why$1(error)));
+  const failed = (error) => update($, errorAtom$1, () => saidOf(error));
   return {
     see: (root, id) => void answer($, root, { id, text: "", state: "seen" }).catch(failed),
     drop: (root, id) => void answer($, root, { id, text: "", state: "dropped", note: words().droppedNote }).catch(failed),

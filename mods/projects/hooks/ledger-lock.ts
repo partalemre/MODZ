@@ -33,20 +33,22 @@ async function holdOf(io: LockIo, file: string): Promise<Hold | null> {
 }
 
 // A hold that names no end yet (a rival between its mkdir and its token) ages from when this writer first saw it.
-const isStale = async (io: LockIo, hold: Hold | null, firstSeen: number): Promise<boolean> => (await io.now()) > (hold?.until ?? firstSeen + HOLD_MS)
+const isStale = async (io: LockIo, hold: Hold | null, spec: { firstSeen: number; holdMs: number }): Promise<boolean> => (await io.now()) > (hold?.until ?? spec.firstSeen + spec.holdMs)
 
-function folderLock(io: LockIo, spec: { dir: string; token: string; firstSeen: number }): Lock {
+type LockSpec = { token: string; firstSeen: number; holdMs: number }
+
+function folderLock(io: LockIo, spec: LockSpec & { dir: string }): Lock {
   const owner = `${spec.dir}/owner`
   const remove = () => io.run(removeArgv(io.platform, spec.dir), RUN_MS)
 
   return {
     take: async () => {
       if ((await io.run(makeArgv(io.platform, spec.dir), RUN_MS)).exitCode === 0) {
-        await io.write(owner, `${spec.token} ${(await io.now()) + HOLD_MS}`)
+        await io.write(owner, `${spec.token} ${(await io.now()) + spec.holdMs}`)
 
         return (await holdOf(io, owner))?.token === spec.token
       }
-      if (await isStale(io, await holdOf(io, owner), spec.firstSeen)) await remove()
+      if (await isStale(io, await holdOf(io, owner), spec)) await remove()
 
       return false
     },
@@ -58,12 +60,12 @@ function folderLock(io: LockIo, spec: { dir: string; token: string; firstSeen: n
 
 // Fallback where no process can be started (the mod's test environment): a claim written, let settle, and read back.
 // Weaker: a rival slower than SETTLE_MS between its read and its write can also win.
-function fileLock(io: LockIo, spec: { file: string; token: string; firstSeen: number }): Lock {
+function fileLock(io: LockIo, spec: LockSpec & { file: string }): Lock {
   return {
     take: async () => {
       const hold = await holdOf(io, spec.file)
-      if (hold !== null && !(await isStale(io, hold, spec.firstSeen))) return false
-      await io.write(spec.file, `${spec.token} ${(await io.now()) + HOLD_MS}`)
+      if (hold !== null && !(await isStale(io, hold, spec))) return false
+      await io.write(spec.file, `${spec.token} ${(await io.now()) + spec.holdMs}`)
       await io.wait(SETTLE_MS)
 
       return (await holdOf(io, spec.file))?.token === spec.token
@@ -74,12 +76,18 @@ function fileLock(io: LockIo, spec: { file: string; token: string; firstSeen: nu
   }
 }
 
+async function specOf(io: LockIo, path: string, holdMs: number): Promise<LockSpec> {
+  taken += 1
+  const spec = { token: `${taken.toString(TOKEN_BASE)}${Math.random().toString(TOKEN_BASE).slice(2)}`, firstSeen: await io.now(), holdMs }
+  // `$.fs.write` makes the folders a path needs; mkdir does not, so the lock's folder is made first.
+  await io.write(`${path.replace(/[\\/][^\\/]*$/, '')}/.keep`, '')
+
+  return spec
+}
+
 /** Runs `work` while this writer alone holds the lock of `path`; a lock that stays busy throws LedgerBusy. */
 export async function locked<T>(io: LockIo, path: string, work: () => Promise<T>): Promise<T> {
-  taken += 1
-  const spec = { token: `${taken.toString(TOKEN_BASE)}${Math.random().toString(TOKEN_BASE).slice(2)}`, firstSeen: await io.now() }
-  // `$.fs.write` makes the folders a path needs; mkdir does not, so the ledger's folder is made first.
-  await io.write(`${path.replace(/[\\/][^\\/]*$/, '')}/.keep`, '')
+  const spec = await specOf(io, path, HOLD_MS)
   let lock = folderLock(io, { ...spec, dir: `${path}.lock` })
   let isFolder = true
   for (let tries = 0; tries < TRIES; tries += 1) {
@@ -102,4 +110,34 @@ export async function locked<T>(io: LockIo, path: string, work: () => Promise<T>
     await io.wait(WAIT_MS)
   }
   throw new LedgerBusy(`the request list ${path} is busy`)
+}
+
+// A take that found a stale hold removes it and fails; one more try then takes the lock.
+const CLAIM_TRIES = 2
+
+/** Runs `work` only if this writer gets the lock of `path` now, without waiting: null when another holds it. For long
+ * work (a full read of the board, a compile): a hold older than `holdMs` counts as left by a writer that died. */
+export async function claimed<T>(io: LockIo, path: string, holdMs: number, work: () => Promise<T>): Promise<T | null> {
+  const spec = await specOf(io, path, holdMs)
+  let lock = folderLock(io, { ...spec, dir: `${path}.lock` })
+  let isFolder = true
+  for (let tries = 0; tries < CLAIM_TRIES + 1; tries += 1) {
+    let isMine: boolean
+    try {
+      isMine = await lock.take()
+    } catch (error) {
+      if (!isFolder) throw error
+      lock = fileLock(io, { ...spec, file: `${path}.lockfile` })
+      isFolder = false
+      continue
+    }
+    if (!isMine) continue
+    try {
+      return await work()
+    } finally {
+      await lock.release().catch(() => undefined)
+    }
+  }
+
+  return null
 }

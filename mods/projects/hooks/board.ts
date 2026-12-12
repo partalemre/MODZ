@@ -1,7 +1,8 @@
+import { withRequests } from './board-requests'
 import type { Io } from './collect'
 import { lang } from './kit/lang'
 import { pageKey } from './page-key'
-import type { Snapshot } from '../types'
+import type { RequestCounts, Snapshot } from '../types'
 
 // The full board: a plain page on the person's own disk, opened in their browser. No server: the page re-reads
 // `data.js` by a script tag, which a file:// page may do, so it follows every new snapshot by itself.
@@ -12,11 +13,46 @@ const PROJECT_PREFIX = 'project'
 const OPENERS: Record<string, readonly string[]> = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''], linux: ['xdg-open'] }
 
 // `</` could close a script tag in the odd case a prompt holds one; this file is only ever read as a script.
-export const dataScript = (snapshot: Snapshot, language: string): string =>
-  `window.BOARD=${JSON.stringify({ ...snapshot, language }).replace(/<\//g, '<\\/')};window.onBoard&&window.onBoard();`
+const BOARD_START = 'window.BOARD='
+const BOARD_END = ';window.onBoard&&window.onBoard();'
 
-export async function writeData(io: Io, own: string, snapshot: Snapshot): Promise<void> {
-  await io.write(`${own}/data.js`, dataScript(snapshot, lang()))
+export const dataScript = (snapshot: Snapshot, language: string): string =>
+  `${BOARD_START}${JSON.stringify({ ...snapshot, language }).replace(/<\//g, '<\\/')}${BOARD_END}`
+
+export const dataPath = (own: string): string => `${own}/data.js`
+
+// Each project's requests are read from its ledger at every write, whatever the snapshot held.
+export async function writeData(io: Pick<Io, 'read' | 'write'>, own: string, snapshot: Snapshot): Promise<void> {
+  await io.write(dataPath(own), dataScript(await withRequests(io, own, snapshot), lang()))
+}
+
+/** The board as `data.js` holds it; null when there is none or it cannot be read. */
+export function boardOfScript(script: string): Snapshot | null {
+  const start = script.indexOf(BOARD_START)
+  const end = script.lastIndexOf(BOARD_END)
+  if (start < 0 || end < start) return null
+  try {
+    const { language: _language, ...board } = JSON.parse(script.slice(start + BOARD_START.length, end)) as Snapshot & { language?: string }
+
+    return Array.isArray(board.projects) ? board : null
+  } catch {
+    return null
+  }
+}
+
+/** The board on disk with one project's requests put in; false when there is no board or no such project on it. */
+export async function patchRequests(io: Pick<Io, 'read' | 'write'>, own: string, spec: { root: string; requests: RequestCounts | undefined }): Promise<boolean> {
+  const board = boardOfScript(await io.read(dataPath(own)).catch(() => ''))
+  if (board === null || !board.projects.some(project => project.root === spec.root)) return false
+  const projects = board.projects.map(project => {
+    if (project.root !== spec.root) return project
+    const { requests: _old, ...rest } = project
+
+    return spec.requests === undefined ? rest : { ...rest, requests: spec.requests }
+  })
+  await io.write(dataPath(own), dataScript({ ...board, projects }, lang()))
+
+  return true
 }
 
 // Hands the link to the system, which passes it to the desktop app.
@@ -25,10 +61,38 @@ export async function openLink(io: Io, spec: { link: string; platform: string })
   await io.run([...opener, spec.link], OPEN_MS)
 }
 
+const pageNames = async (io: Pick<Io, 'list'>, pluginRoot: string): Promise<string[]> => {
+  const projectFiles = (await io.list(`${pluginRoot}/page`)).filter(entry => entry.kind === 'file' && entry.name.startsWith(PROJECT_PREFIX)).map(entry => entry.name)
+
+  return [...PAGE_FILES, ...projectFiles]
+}
+
 // The board's files and every `page/project*` file of the project page, copied beside the data they read.
 async function copyPages(io: Io, spec: { own: string; pluginRoot: string }): Promise<void> {
-  const projectFiles = (await io.list(`${spec.pluginRoot}/page`)).filter(entry => entry.kind === 'file' && entry.name.startsWith(PROJECT_PREFIX)).map(entry => entry.name)
-  for (const name of [...PAGE_FILES, ...projectFiles]) await io.write(`${spec.own}/${name}`, await io.read(`${spec.pluginRoot}/page/${name}`))
+  for (const name of await pageNames(io, spec.pluginRoot)) await io.write(`${spec.own}/${name}`, await io.read(`${spec.pluginRoot}/page/${name}`))
+}
+
+let isSynced = false
+
+/** Once per process, before its first write: each page file the plugin holds and the owner's folder holds otherwise,
+ * copied over, so a new page design reaches the pages he keeps open without a press. Returns how many it copied. */
+export async function syncPages(io: Pick<Io, 'list' | 'read' | 'write'>, spec: { own: string; pluginRoot: string }): Promise<number> {
+  if (isSynced || spec.pluginRoot === '') return 0
+  isSynced = true
+  let copied = 0
+  for (const name of await pageNames(io, spec.pluginRoot)) {
+    const text = await io.read(`${spec.pluginRoot}/page/${name}`)
+    if ((await io.read(`${spec.own}/${name}`).catch(() => '')) === text) continue
+    await io.write(`${spec.own}/${name}`, text)
+    copied += 1
+  }
+
+  return copied
+}
+
+/** For tests: the next syncPages copies again. */
+export const resetPageSync = (): void => {
+  isSynced = false
 }
 
 export async function openBoard(io: Io, spec: { own: string; pluginRoot: string; platform: string }): Promise<void> {

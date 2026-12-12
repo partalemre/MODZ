@@ -68,6 +68,10 @@ export type Project = {
   runs: AgentRun[]
   // The project page's file name (page-key.ts), set once its data file is on disk, so the full board can link to it.
   pageKey?: string
+  // The ledger's counts (missing when it has no rows) and the main line's newest commits (missing when git failed);
+  // see "Board: requests and changes" below.
+  requests?: RequestCounts
+  log?: LogRow[]
 }
 
 export type Snapshot = { at: number; projects: Project[]; other: { folders: number; tokens: number }; hidden: number }
@@ -194,6 +198,8 @@ export type RequestRow = {
   steps: { ask: string; list: number; step: number }[]
   // The plan steps the recording chat named for it, as their subjects; ledger-links.ts finds them in the asks.
   stepNames?: string[]
+  // The part of the product it is about, 1-3 words, one line of at most 40 characters; missing when none was said.
+  topic?: string
   by: RequestBy
   at: string
   changedAt: string
@@ -221,3 +227,26 @@ export type ProjectPage = {
   // The oldest asks left out so the file stays under the engine's 4 MiB; missing when none were.
   cutAsks?: number
 }
+
+// ── Board: requests and changes ──
+// What the board holds of each project's ledger and its main line, so it can stand in for git: what was asked, how
+// much is done, what is next, what landed.
+
+export type RequestCounts = {
+  open: number
+  doing: number
+  written: number
+  live: number
+  seen: number
+  dropped: number
+  // The first rows still to do, in this order: doing, then written, then open; oldest first within each; at most 5.
+  next: { id: string; text: string; state: RequestState }[]
+  // The newest rows that are live or seen, newest first; at most 3.
+  done: { id: string; text: string; state: RequestState; at: string }[]
+  // The newest change of any row; '' when the ledger has no rows.
+  changedAt: string
+}
+
+// One commit of the main line (`git log --first-parent`), newest first. A pull request's merge commit shows the PR's
+// title and number; any other commit its subject and `pr: null`. `at` is the commit time in milliseconds.
+export type LogRow = { at: number; subject: string; pr: number | null }

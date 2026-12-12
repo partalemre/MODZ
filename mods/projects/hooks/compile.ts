@@ -32,7 +32,8 @@ export const COMPILE_SYSTEM = [
   '<rows> are the requests already listed. When messages are about one of them, answer with that row\'s "id" and no new text, never a twin of it.',
   'An <m> with a "continues" label is the next part of that message\'s thread. Fold several messages about one thing into one request; leave out messages that ask for nothing (thanks, questions about state, "go on").',
   'State: "open" unless the reply text shows it was done; "written" when the reply says it was built but not released; "live" when the reply says it is released or merged; "dropped" only when the owner gave it up, with the reason in note.',
-  'Answer with one JSON object and nothing else: {"requests": [{"id": an existing row\'s id or omitted, "text": one plain line in the owner\'s language, "state": one of open|written|live|dropped, "note": what the reply says was done or "", "asks": [the message labels, such as "m3"]}]}.',
+  'Topic: the part of the product a request is about, 1-3 words in the owner\'s language (such as "Project page", "Look", "Film"); reuse a topic shown in <rows> in [brackets] when one fits.',
+  'Answer with one JSON object and nothing else: {"requests": [{"id": an existing row\'s id or omitted, "text": one plain line in the owner\'s language, "state": one of open|written|live|dropped, "note": what the reply says was done or "", "topic": its topic, "asks": [the message labels, such as "m3"]}]}.',
 ].join('\n')
 
 const cut = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
@@ -134,7 +135,7 @@ export function chunksOf(items: readonly Item[]): Item[][] {
 // Each item by a short label: the model copies `m3` back far more surely than a 45-character id.
 export function compilePrompt(chunk: readonly Item[], rows: readonly RequestRow[]): string {
   const labels = new Map(chunk.map((item, index) => [item.id, `m${index + 1}`]))
-  const listed = rows.slice(-ROWS_SHOWN).map(row => `${row.id} · ${escaped(oneLine(row.text, ROW_TEXT_MAX))}`)
+  const listed = rows.slice(-ROWS_SHOWN).map(row => `${row.id} · ${row.topic === undefined ? '' : `[${escaped(row.topic)}] `}${escaped(oneLine(row.text, ROW_TEXT_MAX))}`)
   const items = chunk.map((item, index) => {
     const continues = labels.get(item.continues)
 
@@ -144,7 +145,7 @@ export function compilePrompt(chunk: readonly Item[], rows: readonly RequestRow[
   return ['<rows>', ...listed, '</rows>', '<messages>', ...items, '</messages>'].join('\n')
 }
 
-type Said = { id?: unknown; text?: unknown; state?: unknown; note?: unknown; asks?: unknown }
+type Said = { id?: unknown; text?: unknown; state?: unknown; note?: unknown; topic?: unknown; asks?: unknown }
 const labelsOf = (said: Said): string[] => (Array.isArray(said.asks) ? said.asks.map(String) : [])
 
 // A row with a state compile may not give, an id not listed, or no message of this chunk behind it, is left out, never
@@ -156,7 +157,9 @@ function entryOf(said: Said, known: { labels: ReadonlyMap<string, readonly strin
   const asks = labelsOf(said).flatMap(label => known.labels.get(label) ?? [])
   if ((text === '' && id === '') || (said.id !== undefined && id === '') || state === undefined || asks.length === 0) return null
 
-  return { ...(id === '' ? {} : { id }), text, state, note: typeof said.note === 'string' ? said.note.trim() : '', asks: [...new Set(asks)] }
+  const topic = typeof said.topic === 'string' ? said.topic.trim() : ''
+
+  return { ...(id === '' ? {} : { id }), text, state, note: typeof said.note === 'string' ? said.note.trim() : '', ...(topic === '' ? {} : { topic }), asks: [...new Set(asks)] }
 }
 
 export type Compiled = { entries: Entry[]; skipped: string[] }
@@ -182,7 +185,8 @@ export function parseCompiled(reply: string, chunk: readonly Item[], rows: reado
 }
 
 export type CompileIo = LedgerIo & Pick<Io, 'complete'>
-export type CompileSpec = { items: readonly Item[]; path: string; project: string; at: string; onChunk: (done: number, total: number) => Promise<void> }
+// `maxChunks`: at most this many calls, the oldest items first; the rest wait for the next compile.
+export type CompileSpec = { items: readonly Item[]; path: string; project: string; at: string; onChunk: (done: number, total: number) => Promise<void>; maxChunks?: number }
 
 // Rows the ledger took (one it refused, a drop with no reason say, is not counted), and the skipped messages kept so
 // the next compile does not send and pay for them again.
@@ -201,14 +205,16 @@ function landAll(ledger: Ledger, compiled: Compiled, at: string): { ledger: Ledg
 
 /** Runs every chunk; one that fails is counted and the rest go on. */
 export async function compileAll(io: CompileIo, spec: CompileSpec): Promise<{ rows: number; failed: number }> {
-  const chunks = chunksOf(spec.items)
+  const chunks = chunksOf(spec.items).slice(0, spec.maxChunks ?? Infinity)
   let rows = 0
   let failed = 0
   for (const [index, chunk] of chunks.entries()) {
     await spec.onChunk(index, chunks.length)
     // Read strictly: a ledger that is there but cannot be read stops the compile rather than counting as empty.
     const { requests } = await freshLedger(io, spec.path, spec.project)
-    const reply = await io.complete({ system: COMPILE_SYSTEM, prompt: compilePrompt(chunk, requests), maxTokens: COMPILE_TOKENS, timeoutMs: COMPILE_TIMEOUT_MS }).catch(() => null)
+    // A call that throws at once (an engine with no model call) fails the chunk as a rejected one does.
+    const ask = { system: COMPILE_SYSTEM, prompt: compilePrompt(chunk, requests), maxTokens: COMPILE_TOKENS, timeoutMs: COMPILE_TIMEOUT_MS }
+    const reply = await Promise.resolve().then(() => io.complete(ask)).catch(() => null)
     const compiled = reply === null ? null : parseCompiled(reply, chunk, requests)
     if (compiled === null) {
       failed += 1

@@ -387,7 +387,7 @@ test('at most five requests wait for his look in the pane; the rest are counted 
   expect(seen.map((b: any) => b.props.key)).toEqual(['req:R7:seen', 'req:R6:seen', 'req:R5:seen', 'req:R4:seen', 'req:R3:seen'])
   expect(seen.every((b: any) => b.props.label === 'Saw it')).toBe(true)
   const drawn = JSON.stringify(await pane.drawn())
-  expect(drawn).toContain('2 more on the project page')
+  expect(drawn).toContain('2 more wait behind these; each Saw it brings the next one up')
   expect(drawn).not.toContain('Done thing 1"')
   expect(drawn).toContain('Missing thing 6')
   expect(drawn).not.toContain('Missing thing 7')

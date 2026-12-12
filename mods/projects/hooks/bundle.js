@@ -8,9 +8,9 @@ const ID = /^R(\d+)$/;
 const TEXT_MAX$4 = 200;
 const NOTE_MAX = 300;
 const TOPIC_MAX = 40;
-const NEXT_SHOWN = 5;
+const NEXT_SHOWN$1 = 5;
 const DONE_SHOWN = 3;
-const NEXT_ORDER = ["doing", "written", "open"];
+const NEXT_ORDER$1 = ["doing", "written", "open"];
 const DONE_STATES$1 = ["live", "seen"];
 const emptyLedger = (project) => ({ version: 1, project, nextId: 1, requests: [] });
 const isState = (value) => typeof value === "string" && STATES.includes(value);
@@ -148,7 +148,7 @@ function requestCounts(ledger) {
   const counts = { ...NO_COUNTS };
   for (const row of rows)
     counts[row.state] += 1;
-  const next = NEXT_ORDER.flatMap((state) => rows.filter((row) => row.state === state)).slice(0, NEXT_SHOWN).map(({ id, text, state }) => ({ id, text, state }));
+  const next = NEXT_ORDER$1.flatMap((state) => rows.filter((row) => row.state === state)).slice(0, NEXT_SHOWN$1).map(({ id, text, state }) => ({ id, text, state }));
   const done = rows.filter((row) => DONE_STATES$1.includes(row.state)).sort((a, b) => b.changedAt.localeCompare(a.changedAt)).slice(0, DONE_SHOWN);
   const changedAt = rows.reduce((newest, row) => row.changedAt > newest ? row.changedAt : newest, "");
   return { ...counts, next, done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })), changedAt };
@@ -1221,13 +1221,6 @@ async function readChats(io, files, ctx) {
 }
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
-function chatTotals(chats) {
-  const lists = chats.flatMap((chat) => [...chat.earlier, chat.tasks]);
-  const steps = lists.flat();
-  const done = steps.filter((step) => step.status === "completed").length;
-  return { chats: chats.length, withSteps: chats.filter((chat) => chat.tasks.length > 0).length, steps: steps.length, done, open: steps.length - done };
-}
-const openSteps = (chats) => chats.flatMap((chat) => chat.tasks.filter((task) => task.status !== "completed").map((task) => ({ chat, subject: task.subject, isUnderWay: chat.isLive && task.status === "in_progress" })));
 
 const BUSY = new Set(["overloaded", "server_error"]);
 const LIMIT = new Set(["rate_limit", "billing_error"]);
@@ -4292,7 +4285,7 @@ const COMMITS_SHOWN = 15;
 const ESTIMATE_TOKENS = 400;
 const ESTIMATE_TIMEOUT_MS = 45000;
 const RUN_MS$1 = 8000;
-const LOG_SHOWN = 40;
+const LOG_SHOWN$1 = 40;
 const FIELD = "\x1F";
 const RECORD = "\x1E";
 const LOG_FORMAT = "--format=%ct%x1f%s%x1f%b%x1e";
@@ -4332,7 +4325,7 @@ async function readFacts(io, root) {
   const firstCommit = (await git("rev-list", "--max-parents=0", "HEAD")).trim().split(`
 `).at(-1) ?? "";
   const commits = Number((await git("rev-list", "--count", "HEAD")).trim()) || 0;
-  const log = logRowsOf(await git("log", "--first-parent", `-${LOG_SHOWN}`, LOG_FORMAT, await mainLineOf(io, root), "--"));
+  const log = logRowsOf(await git("log", "--first-parent", `-${LOG_SHOWN$1}`, LOG_FORMAT, await mainLineOf(io, root), "--"));
   return { branch: (await git("branch", "--show-current")).trim(), head, subject: subject.join("\t"), commitAt: Number(at) * 1000, commits, firstCommit, log };
 }
 async function mainLineOf(io, root) {
@@ -4507,7 +4500,7 @@ const CHUNK_CHARS = 24000;
 const CHUNK_ITEMS = 40;
 const ITEM_MAX = 2500;
 const REPLY_MAX = 300;
-const ROWS_SHOWN$2 = 40;
+const ROWS_SHOWN$1 = 40;
 const ROW_TEXT_MAX = 90;
 const COMPILE_TOKENS = 4000;
 const COMPILE_TIMEOUT_MS = 90000;
@@ -4607,7 +4600,7 @@ function chunksOf(items) {
 }
 function compilePrompt(chunk, rows) {
   const labels = new Map(chunk.map((item, index) => [item.id, `m${index + 1}`]));
-  const listed = rows.slice(-ROWS_SHOWN$2).map((row) => `${row.id} · ${row.topic === undefined ? "" : `[${escaped(row.topic)}] `}${escaped(oneLine$1(row.text, ROW_TEXT_MAX))}`);
+  const listed = rows.slice(-ROWS_SHOWN$1).map((row) => `${row.id} · ${row.topic === undefined ? "" : `[${escaped(row.topic)}] `}${escaped(oneLine$1(row.text, ROW_TEXT_MAX))}`);
   const items = chunk.map((item, index) => {
     const continues = labels.get(item.continues);
     return `<m label="m${index + 1}" at="${item.at}"${continues === undefined ? "" : ` continues="${continues}"`}>
@@ -5342,6 +5335,7 @@ const WEIGHT_SPAN = 300;
 const UNKNOWN_EM = 0.6;
 const WIDE_EM = 1;
 const FIRST_WIDE = 11904;
+const MONO_EM = 0.6;
 const TRACKING = [
   [10.5, 0.0146],
   [13, 0],
@@ -5375,6 +5369,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   const advance = chars.reduce((sum, char) => sum + charEm(char, boldness), 0);
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
+const monoWidth = (text, size) => [...text].length * size * MONO_EM;
 function fitText(text, max, measure) {
   if (Number.isNaN(max) || measure(text) <= max)
     return text;
@@ -5382,25 +5377,6 @@ function fitText(text, max, measure) {
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
     chars.pop();
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
-}
-function wrapText(text, o) {
-  const { max, measure } = o;
-  const maxLines = Math.max(1, o.maxLines);
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines = [];
-  let line = "";
-  for (const [i, word] of words.entries()) {
-    const next = line ? `${line} ${word}` : word;
-    if (measure(next) <= max || !line) {
-      line = next;
-      continue;
-    }
-    if (lines.length === maxLines - 1)
-      return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(fitText(line, max, measure));
-    line = word;
-  }
-  return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
@@ -5516,6 +5492,7 @@ const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
 const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
+const mono = (size) => (text) => monoWidth(text, size);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME = ":root{color-scheme:light dark}";
 function toPic(part) {
@@ -5564,15 +5541,34 @@ const eyebrow = (o) => toPic(eyebrowPart(o));
 const isTextSurface = (ui, surface) => surface === "terminal" || !("Svg" in ui);
 
 const many = (n, one, other) => `${n} ${n === 1 ? one : other}`;
+const TR_ONES = ["", "'i", "'si", "'ü", "'ü", "'i", "'sı", "'si", "'i", "'u"];
+const TR_TENS = ["", "'u", "'si", "'u", "'ı", "'si", "'ı", "'i", "'i", "'ı"];
+const TEN = 10;
+const HUNDRED = 100;
+const THOUSAND = 1000;
+function trOf(n) {
+  const whole = Math.abs(Math.round(n));
+  if (whole === 0)
+    return "0'ı";
+  if (whole % TEN)
+    return `${n}${TR_ONES[whole % TEN]}`;
+  if (whole % HUNDRED)
+    return `${n}${TR_TENS[whole / TEN % TEN]}`;
+  return `${n}${whole % THOUSAND ? "'ü" : "'i"}`;
+}
+const BACK_VOWELS = "ıu";
+function trIn(n) {
+  const of = trOf(n);
+  return `${of}${BACK_VOWELS.includes(of.at(-1) ?? "") ? "nda" : "nde"}`;
+}
 const EN = {
   title: "Projects",
-  command: "Every project: percent done, plans, where it stopped, usage, helper agents",
+  command: "Every project: what you asked, how much is done, what is next",
   hubTitle: "Projects",
-  hubHint: "Percent, plans, usage and helper agents of every project",
+  hubHint: "What you asked in each project, how much is done, what is next",
   hubDetail: (count, live) => `${many(count, "project", "projects")}${live > 0 ? ` · ${live} live` : ""}`,
-  openBoard: "Open full board",
-  estimateAll: "Estimate the missing percents",
-  estimateCost: (count) => `${many(count, "percent", "percents")} · ${many(count, "model call", "model calls")}`,
+  listHead: (count, live) => `${many(count, "project", "projects")}${live > 0 ? `, ${live} being worked on now` : ""}`,
+  openBoard: "Open the full page",
   estimatedAgo: (when) => `estimated ${when}`,
   estimate: "Estimate",
   estimateAgain: "Estimate again",
@@ -5583,9 +5579,35 @@ const EN = {
   alsoAt: (root) => `Also at ${root}`,
   empty: "No project with version history (git) or a plan yet.",
   live: "live",
+  liveNow: "being worked on now",
   ago: { now: "just now", min: (n) => `${n} min ago`, hour: (n) => `${n} h ago`, day: (n) => `${n} d ago` },
   agoShort: { now: "now", min: (n) => `${n} min`, hour: (n) => `${n} h`, day: (n) => `${n} d` },
   span: { second: (n) => `${n} s`, min: (n) => `${n} min`, hour: (n) => `${n} h` },
+  rowNext: (text) => `Next: ${text}`,
+  allDone: "All done",
+  rowAlt: (done, total) => `${done} of ${total} requests done`,
+  answer: (total, done) => `${done} of ${total} requests are done.`,
+  answerAll: (total) => `All ${total} requests are done.`,
+  answerNone: (total) => `${total} requests, none done yet.`,
+  answerOne: (isDone) => isDone ? "One request, and it is done." : "One request, not done yet.",
+  answerDropped: (dropped) => `All ${dropped} requests were dropped.`,
+  rest: { doing: (n) => `${n} under way`, written: (n) => `${n} built, not released`, open: (n) => `${n} missing` },
+  restDropped: (n) => `${n} dropped`,
+  group: { done: "Done", doing: "Under way", written: "Built, not released", open: "Missing" },
+  noList: "No request list has been made for this project yet.",
+  noListHow: "Compile past requests has a small model (haiku) read your old messages in this project and make the list. It costs tokens on your account.",
+  openPage: "Open the project page",
+  waiting: "Waiting for your look",
+  waitingHow: "Said to be done. Press Saw it once you have looked.",
+  moreOnPage: (n) => `${n} more on the project page`,
+  nextTitle: "Next",
+  moreN: (n) => `${n} more`,
+  log: "Latest changes",
+  latestChats: "Latest chats",
+  untitled: "Untitled chat",
+  detailFold: "Details",
+  guessTitle: "Guessed percent",
+  guessHow: "This number does not come from the request list: a model looked at the project and guessed.",
   none: "No number yet",
   noneHow: "No ticked plan to count. Press Estimate: a small model call reads the README, plans and saved versions.",
   basisEstimate: (when, basis) => `Claude's estimate, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -5595,10 +5617,7 @@ const EN = {
   leftOff: "Where it stopped",
   fullText: "Full text",
   lastAsked: "Last asked",
-  lastSaid: "Last said",
   taskList: (done, total) => `Last task list ${done}/${total}`,
-  next: "Next",
-  done: "Done so far",
   branch: (branch, dirty) => `on ${branch}${dirty > 0 ? `, ${dirty} not saved yet` : ""}`,
   lastCommit: "Last saved version",
   plans: (count) => `Plans (${count})`,
@@ -5607,49 +5626,25 @@ const EN = {
   unmarked: (steps) => `${many(steps, "step", "steps")}, not ticked`,
   usage: "Usage and helper agents",
   agentRuns: "Helper agent runs",
-  moreDetails: "Details",
   spent: "Spent",
   output: "Written",
   week: "Last 7 days",
   cacheReads: "Reused (cache)",
   sessions: "Sessions",
-  agents: "Helper agents",
   noAgents: "No helper agent ran in this project.",
   agentLine: (runs, tokens, time) => `${many(runs, "run", "runs")} · ${tokens} · ${time}`,
   recent: "Latest runs",
   hide: "Hide from the list",
   showHidden: "Show hidden",
   hiddenCount: (count) => `${count} hidden`,
-  moreRows: (count) => `${many(count, "more project", "more projects")} on the full board`,
+  moreRows: (count) => `${many(count, "more project", "more projects")} on the full page`,
   other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens} tokens: no version history or plan`,
-  mapHint: "Hover a column for details",
-  mapAlt: "Each column is a project; the fill is its percent.",
-  noPercentShort: "no number",
   failed: (why) => `Read failed: ${why}`,
   noEstimate: (names) => `Could not estimate: ${names}. Try again later.`,
   why: { busy: "Claude is busy", limit: "usage limit reached", timeout: "took too long", network: "no connection", refused: "sign-in refused", empty: "no usable answer", unknown: "an unknown problem" },
-  chats: (count) => `Chats (${count})`,
-  chatsSum: (chats, done, steps) => `${many(chats, "chat", "chats")} · ${done} of ${many(steps, "step", "steps")} done`,
-  chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
-  noChats: "No chat in this project did work yet.",
-  openSteps: (count) => `Still open across chats (${count})`,
-  allOpen: "All of them",
-  underWay: "under way",
-  leftOpen: "left open",
-  earlierList: "Earlier list",
-  noSteps: "no step list",
-  untitled: "Untitled chat",
-  chatsPress: "Press a chat to open it; the arrow shows its steps here.",
-  allChats: "All chats",
-  steps: "Steps",
-  requests: (count) => `Requests (${count})`,
-  requestState: { open: "not started", doing: "under way", written: "written, not live", live: "live, not seen yet", seen: "seen", dropped: "dropped" },
-  requestsHow: "Each state is stated by the chat that did the work, by Compile, or by you; a ticked step never proves a request was met.",
-  noRequests: "No request recorded yet. A working chat records them; Compile reads the past ones.",
   sawIt: "Saw it",
   dropRequest: "Drop",
   droppedNote: "the owner dropped it in the pane",
-  openRequests: "Open requests and plans",
   compileRequests: "Compile past requests",
   compileCost: "Sends your past messages that no row holds yet to haiku: costs tokens on your account.",
   compiling: (done, total) => `Compiling past requests ${done}/${total}…`,
@@ -5662,13 +5657,12 @@ const EN = {
 };
 const TR = {
   title: "Projeler",
-  command: "Tüm projeler: yüzde, plan, kalınan yer, kullanım, yardımcı ajan",
+  command: "Tüm projeler: ne istedin, ne kadarı yapıldı, sırada ne var",
   hubTitle: "Projeler",
-  hubHint: "Her projenin yüzdesi, planları, kullanımı ve yardımcı ajanları",
+  hubHint: "Her projede ne istedin, ne kadarı yapıldı, sırada ne var",
   hubDetail: (count, live) => `${count} proje${live > 0 ? ` · ${live} canlı` : ""}`,
-  openBoard: "Büyük ekranı aç",
-  estimateAll: "Eksik yüzdeleri hesapla",
-  estimateCost: (count) => `${count} yüzde · ${count} model çağrısı`,
+  listHead: (count, live) => `${count} proje${live > 0 ? `, ${live === 1 ? "birinde" : trIn(live)} şu an çalışılıyor` : ""}`,
+  openBoard: "Tam sayfayı aç",
   estimatedAgo: (when) => `${when} hesaplandı`,
   estimate: "Hesapla",
   estimateAgain: "Yeniden hesapla",
@@ -5679,9 +5673,35 @@ const TR = {
   alsoAt: (root) => `Ayrıca: ${root}`,
   empty: "Henüz sürüm geçmişi (git) ya da planı olan proje yok.",
   live: "canlı",
+  liveNow: "şu an çalışılıyor",
   ago: { now: "az önce", min: (n) => `${n} dk önce`, hour: (n) => `${n} sa önce`, day: (n) => `${n} gün önce` },
   agoShort: { now: "şimdi", min: (n) => `${n} dk`, hour: (n) => `${n} sa`, day: (n) => `${n} gün` },
   span: { second: (n) => `${n} sn`, min: (n) => `${n} dk`, hour: (n) => `${n} sa` },
+  rowNext: (text) => `Sırada: ${text}`,
+  allDone: "Hepsi yapıldı",
+  rowAlt: (done, total) => `${total} isteğin ${trOf(done)} yapıldı`,
+  answer: (total, done) => `${total} isteğin ${trOf(done)} yapıldı.`,
+  answerAll: (total) => `${total} isteğin hepsi yapıldı.`,
+  answerNone: (total) => `${total} istek var, henüz yapılan yok.`,
+  answerOne: (isDone) => isDone ? "Tek istek var, o da yapıldı." : "Tek istek var, henüz yapılmadı.",
+  answerDropped: (dropped) => `${dropped} isteğin hepsinden vazgeçildi.`,
+  rest: { doing: (n) => `${n} sürüyor`, written: (n) => `${n} yazıldı, yayında değil`, open: (n) => `${n} eksik` },
+  restDropped: (n) => `${n} vazgeçildi`,
+  group: { done: "Yapıldı", doing: "Sürüyor", written: "Yazıldı, yayında değil", open: "Eksik" },
+  noList: "İstek listesi henüz çıkarılmadı.",
+  noListHow: "Geçmiş istekleri derle düğmesi bu projedeki eski mesajlarını küçük bir modele (haiku) okutup listeyi çıkarır. Hesabından token harcar.",
+  openPage: "Proje sayfasını aç",
+  waiting: "Bakmanı bekleyenler",
+  waitingHow: "Yapıldı dendi. Baktıktan sonra Gördüm'e bas.",
+  moreOnPage: (n) => `${n} tane daha, proje sayfasında`,
+  nextTitle: "Sırada",
+  moreN: (n) => `${n} tane daha`,
+  log: "Son değişiklikler",
+  latestChats: "Son sohbetler",
+  untitled: "Adsız sohbet",
+  detailFold: "Ayrıntı",
+  guessTitle: "Tahmini yüzde",
+  guessHow: "Bu sayı istek listesinden gelmez: bir model projeye bakıp tahmin etti.",
   none: "Henüz sayı yok",
   noneHow: "Sayılacak işaretli plan yok. Hesapla düğmesi küçük bir model çağrısıyla README, plan ve kayıtları (commit) okur.",
   basisEstimate: (when, basis) => `Claude'un tahmini, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -5691,10 +5711,7 @@ const TR = {
   leftOff: "Nerede kalındı",
   fullText: "Tamamı",
   lastAsked: "Son istek",
-  lastSaid: "Son cevap",
   taskList: (done, total) => `Son görev listesi ${done}/${total}`,
-  next: "Sırada",
-  done: "Şimdiye kadar",
   branch: (branch, dirty) => `${branch} çalışma dalında${dirty > 0 ? `, ${dirty} kaydedilmemiş değişiklik` : ""}`,
   lastCommit: "Son kayıt",
   plans: (count) => `Planlar (${count})`,
@@ -5703,49 +5720,25 @@ const TR = {
   unmarked: (steps) => `${steps} adım, işaretsiz`,
   usage: "Kullanım ve yardımcı ajanlar",
   agentRuns: "Yardımcı ajan işi",
-  moreDetails: "Ayrıntılar",
   spent: "Harcanan",
   output: "Yazılan",
   week: "Son 7 gün",
   cacheReads: "Yeniden kullanılan (önbellek)",
   sessions: "Oturum",
-  agents: "Yardımcı ajanlar",
   noAgents: "Bu projede yardımcı ajan çalışmadı.",
   agentLine: (runs, tokens, time) => `${runs} çalışma · ${tokens} · ${time}`,
   recent: "Son çalışmalar",
   hide: "Listeden çıkar",
   showHidden: "Gizlileri göster",
   hiddenCount: (count) => `${count} gizli`,
-  moreRows: (count) => `${count} proje daha büyük ekranda`,
+  moreRows: (count) => `${count} proje daha tam sayfada`,
   other: (folders, tokens) => `${folders} başka klasör, ${tokens} token: sürüm geçmişi ya da plan yok`,
-  mapHint: "Ayrıntı için bir sütunun üstüne gel",
-  mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
-  noPercentShort: "sayı yok",
   failed: (why) => `Okunamadı: ${why}`,
   noEstimate: (names) => `Yüzde hesaplanamadı: ${names}. Biraz sonra yeniden dene.`,
   why: { busy: "Claude şu an çok yoğun", limit: "kullanım sınırı doldu", timeout: "cevap çok gecikti", network: "bağlantı yok", refused: "hesap girişi reddedildi", empty: "kullanılabilir cevap gelmedi", unknown: "bilinmeyen bir sorun" },
-  chats: (count) => `Sohbetler (${count})`,
-  chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
-  chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
-  noChats: "Bu projede iş yapılan bir sohbet henüz yok.",
-  openSteps: (count) => `Sohbetlerde açık kalan adımlar (${count})`,
-  allOpen: "Tamamı",
-  underWay: "sürüyor",
-  leftOpen: "açık kaldı",
-  earlierList: "Önceki liste",
-  noSteps: "adım listesi yok",
-  untitled: "Adsız sohbet",
-  chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
-  allChats: "Tüm sohbetler",
-  steps: "Adımlar",
-  requests: (count) => `İstekler (${count})`,
-  requestState: { open: "başlanmadı", doing: "sürüyor", written: "yazıldı, canlıda değil", live: "canlıda, görülmedi", seen: "görüldü", dropped: "vazgeçildi" },
-  requestsHow: "Her durumu işi yapan sohbet, Derle ya da sen söylersin; işaretlenmiş bir adım isteğin karşılandığını kanıtlamaz.",
-  noRequests: "Henüz kayıtlı istek yok. Çalışan sohbet kaydeder; Derle eskileri okur.",
   sawIt: "Gördüm",
   dropRequest: "Vazgeçtim",
   droppedNote: "sahibi bölmeden vazgeçti",
-  openRequests: "İstek ve plan sayfasını aç",
   compileRequests: "Geçmiş istekleri derle",
   compileCost: "Henüz satırı olmayan eski mesajlarını haiku modeline gönderir: hesabından token harcar.",
   compiling: (done, total) => `Geçmiş istekler derleniyor ${done}/${total}…`,
@@ -5758,6 +5751,17 @@ const TR = {
 };
 const words = () => pick({ en: EN, tr: TR });
 
+const SEGMENTS = ["done", "doing", "written", "open"];
+function tallyOf(requests) {
+  if (requests === undefined)
+    return null;
+  const done = requests.live + requests.seen;
+  const counted = done + requests.doing + requests.written + requests.open;
+  if (counted + requests.dropped === 0)
+    return null;
+  return { done, doing: requests.doing, written: requests.written, open: requests.open, dropped: requests.dropped, counted };
+}
+const isAllDone = (tally) => tally.counted > 0 && tally.done === tally.counted;
 const K = 1000;
 const M = 1e6;
 const MIN_MS = 60000;
@@ -5832,6 +5836,22 @@ function fitPath(path, max, measure) {
   }
   return fitText(path, max, measure);
 }
+function answerText(tally) {
+  const say = words();
+  if (tally.counted === 0)
+    return say.answerDropped(tally.dropped);
+  if (tally.counted === 1)
+    return say.answerOne(tally.done === 1);
+  if (tally.done === tally.counted)
+    return say.answerAll(tally.counted);
+  return tally.done === 0 ? say.answerNone(tally.counted) : say.answer(tally.counted, tally.done);
+}
+function restText(tally) {
+  const say = words();
+  const todo = ["doing", "written", "open"].filter((state) => tally[state] > 0).map((state) => say.rest[state](tally[state]));
+  const dropped = tally.dropped > 0 && tally.counted > 0 ? [say.restDropped(tally.dropped)] : [];
+  return [...todo, ...dropped].join(" · ");
+}
 const FOLD_SLACK = 1.15;
 function foldText(text, chars) {
   if (text.length <= chars * FOLD_SLACK)
@@ -5869,17 +5889,12 @@ const groupLabel = (ui, view, text) => {
     ...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))
   });
 };
-
-const CHATS_SHOWN = 6;
-const OPEN_SHOWN = 8;
-const FOLD$1 = { chats: "chats", open: "chats-open" };
-const chatKey = (chat) => `chat:${chat.id}`;
-const mark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
-const titleOf = (chat) => chat.title || words().untitled;
-const fold = (ui, view, spec) => {
+const FOLD = { story: "story", plans: "plans", details: "details" };
+const foldButton = (ui, view, spec) => {
   const { Box, Button, Text } = ui;
   const isOpen = view.unfolded.includes(spec.name);
-  return flush(ui, `fold:${spec.name}:row`, h(Box, {
+  return h(Box, {
+    key: `fold:${spec.name}:row`,
     flexDirection: "row",
     columnGap: 1,
     alignItems: "center"
@@ -5891,123 +5906,823 @@ const fold = (ui, view, spec) => {
     onPress: () => view.acts.toggleFold(spec.name)
   }), h(Text, {
     dimColor: true
-  }, isOpen ? "▾" : "▸")));
+  }, isOpen ? "▾" : "▸"));
 };
-const stepLines = (ui, key, tasks) => {
-  const { Text } = ui;
-  return tasks.map((task, index) => h(Text, {
-    key: `${key}:${index}`,
-    dimColor: task.status === "completed"
-  }, mark(task.status), " ", task.subject));
-};
+
+const CHATS_SHOWN = 4;
 function chatRow(ui, view, chat) {
   const { Box, Button, Text } = ui;
   const say = words();
-  const key = chatKey(chat);
-  const isOpen = view.openPlan === key;
-  const done = chat.tasks.filter((task) => task.status === "completed").length;
-  const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps;
-  const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs);
+  const key = `chat:${chat.id}`;
   return h(Box, {
     key,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, h(Box, {
-    key: `${key}:row`,
     flexDirection: "row",
-    gap: 1,
+    columnGap: 1,
     alignItems: "center"
+  }, h(Box, {
+    key: "title",
+    flexDirection: "row",
+    flexShrink: 1,
+    minWidth: 0
   }, h(Button, {
     key: `${key}:b`,
-    label: titleOf(chat),
+    label: chat.title || say.untitled,
     plain: true,
     onPress: () => view.acts.openChat(chat.id)
-  }), h(Text, {
-    key: `${key}:meta`,
+  })), chat.isLive ? h(Text, {
+    key: "when",
+    color: "claude"
+  }, say.liveNow) : h(Text, {
+    key: "when",
     dimColor: true
-  }, `${count} · ${age}`), h(Button, {
-    key: `${key}:steps`,
-    label: say.steps,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.acts.togglePlan(key)
-  }), h(Text, {
-    key: `${key}:arrow`,
-    dimColor: true
-  }, isOpen ? "▾" : "▸")), isOpen ? chat.earlier.map((list, index) => h(Box, {
-    key: `${key}:e${index}`,
-    flexDirection: "column"
-  }, h(Text, {
-    key: "label",
-    dimColor: true
-  }, say.earlierList), stepLines(ui, `${key}:e${index}`, list))) : null, isOpen ? stepLines(ui, `${key}:now`, chat.tasks) : null, isOpen && chat.recap !== "" ? h(Text, {
-    key: `${key}:recap`,
-    dimColor: true
-  }, chat.recap) : null);
-}
-function openBlock(ui, view, chats) {
-  const { Box, Text } = ui;
-  const say = words();
-  const open = openSteps(chats);
-  if (open.length === 0)
-    return null;
-  const isAll = view.unfolded.includes(FOLD$1.open);
-  const shown = isAll ? open : open.slice(0, OPEN_SHOWN);
-  return h(Box, {
-    key: "open",
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, h(Text, {
-    key: "label",
-    bold: true
-  }, say.openSteps(open.length)), shown.map((step, index) => h(Text, {
-    key: `o${index}`,
-    color: step.isUnderWay ? "claude" : undefined
-  }, step.isUnderWay ? "●" : "○", " ", step.subject, " ", h(Text, {
-    dimColor: true
-  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, label: say.allOpen }) : null);
+  }, agoText(Date.parse(chat.last) || 0, view.nowMs)));
 }
 function chatsBlock(ui, view, project) {
-  const { Box, Text } = ui;
-  const say = words();
-  const chats = project.chats ?? [];
-  const totals = chatTotals(chats);
-  const isAll = view.unfolded.includes(FOLD$1.chats);
-  const shown = isAll ? chats : chats.slice(0, CHATS_SHOWN);
-  const body = chats.length === 0 ? [h(Text, {
-    key: "none",
-    dimColor: true
-  }, say.noChats)] : [
-    h(Box, {
-      key: "sum",
-      flexDirection: "column"
-    }, h(Text, {
-      key: "line"
-    }, say.chatsSum(totals.chats, totals.done, totals.steps)), h(Text, {
-      key: "how",
-      dimColor: true
-    }, say.chatsHow), h(Text, {
-      key: "press",
-      dimColor: true
-    }, say.chatsPress)),
-    openBlock(ui, view, chats),
-    h(Box, {
-      key: "rows",
-      flexDirection: "column",
-      alignItems: "flex-start"
-    }, shown.map((chat) => chatRow(ui, view, chat))),
-    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, label: say.allChats }) : null
-  ];
+  const { Box } = ui;
+  const chats = (project.chats ?? []).slice(0, CHATS_SHOWN);
+  if (chats.length === 0)
+    return null;
   return h(Box, {
     key: "chats",
     flexDirection: "column",
     gap: 1
-  }, groupLabel(ui, view, say.chats(chats.length)), h(Box, {
+  }, groupLabel(ui, view, words().latestChats), h(Box, {
+    key: "body",
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, chats.map((chat) => chatRow(ui, view, chat))));
+}
+
+const ROW_H = 28;
+const TEXT_Y = 18;
+const DOT_R = 3;
+const RING_W = 1.25;
+const MID_Y = 14;
+const BAND_W = 64;
+const BAND_H$1 = 4;
+const COUNT_GAP = 8;
+const COUNT_W = mono(12)("9999/9999");
+const SEGMENT_GAP = 1.5;
+const SEGMENT_MIN = 2;
+const SEGMENT_PAINT = { done: "ok", doing: "edit", written: "run", open: "warn" };
+const stoppedAt = (project) => {
+  const left = project.leftOff;
+  return left?.recap || project.estimate?.next || left?.title || left?.prompt || project.git?.subject || "";
+};
+function meterOf(ratio, spec) {
+  const { x, y, width, height, paint } = spec;
+  const radius = height / 2;
+  const track = rectEl({ x, y, width, height, radius, paint: "track" });
+  return ratio <= 0 ? track : track + rectEl({ x, y, width: Math.max(height, width * ratio), height, radius, paint });
+}
+function widthsOf(parts, room, total) {
+  const widths = parts.map((part) => Math.max(SEGMENT_MIN, room * part.count / total));
+  const over = widths.reduce((sum, width) => sum + width, 0) - room;
+  const widest = widths.indexOf(Math.max(...widths));
+  if (over > 0 && widest >= 0)
+    widths[widest] = Math.max(SEGMENT_MIN, (widths[widest] ?? 0) - over);
+  return widths;
+}
+function bandOf(tally, spec) {
+  const parts = SEGMENTS.map((segment) => ({ segment, count: tally[segment] })).filter((part) => part.count > 0);
+  if (parts.length === 0)
+    return rectEl({ ...spec, radius: spec.height / 2, paint: "track" });
+  const widths = widthsOf(parts, spec.width - SEGMENT_GAP * (parts.length - 1), tally.counted);
+  const radius = Math.min(2, spec.height / 2);
+  let x = spec.x;
+  return parts.map((part, index) => {
+    const box = { x, y: spec.y, width: widths[index] ?? 0, height: spec.height, radius };
+    x += box.width + SEGMENT_GAP;
+    if (part.segment !== "open")
+      return rectEl({ ...box, paint: SEGMENT_PAINT[part.segment] });
+    return rectEl({ ...box, paint: "warn-tint" }) + outlineEl({ ...box, paint: "warn" });
+  }).join("");
+}
+function dotOf(project) {
+  const at = `cx="${DOT_R}" cy="${MID_Y}"`;
+  const tally = tallyOf(project.requests);
+  if (project.isLive)
+    return `<circle ${at} r="${DOT_R}" class="f-edit breathe"/>`;
+  if (tally === null)
+    return `<circle ${at} r="${num(DOT_R - RING_W / 2)}" fill="none" class="s-lo" stroke-width="${RING_W}"/>`;
+  return `<circle ${at} r="${DOT_R}" class="${isAllDone(tally) ? "f-ok" : "f-lo"}"/>`;
+}
+function dotPic(project) {
+  return toPic({ body: dotOf(project), width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().liveNow : "" });
+}
+function progressPic(project, nowMs) {
+  const say = words();
+  const tally = tallyOf(project.requests);
+  const width = COUNT_W + COUNT_GAP + BAND_W;
+  if (tally === null) {
+    const age = agoShortText(Date.parse(project.lastAt) || 0, nowMs);
+    return toPic({ body: textEl({ x: width, y: TEXT_Y, text: age, size: 12, paint: "lo", anchor: "end" }), width, height: ROW_H, alt: age });
+  }
+  const count = `${tally.done}/${tally.counted}`;
+  const body = [
+    textEl({ x: COUNT_W, y: TEXT_Y, text: count, size: 12, weight: 500, paint: isAllDone(tally) ? "ok" : "hi", anchor: "end", isMono: true }),
+    bandOf(tally, { x: COUNT_W + COUNT_GAP, y: MID_Y - BAND_H$1 / 2, width: BAND_W, height: BAND_H$1 })
+  ].join("");
+  return toPic({ body, width, height: ROW_H, alt: say.rowAlt(tally.done, tally.counted) });
+}
+
+const NAME_Y = 16;
+const PATH_Y = 35;
+const HEAD_H = 42;
+const LIVE_R = 3;
+const LIVE_GAP = 12;
+const SEP = " · ";
+function headerPic(project, spec) {
+  const { width, path } = spec;
+  const say = words();
+  const left = project.isLive ? LIVE_GAP : 0;
+  const liveW = project.isLive ? sans(12)(`${say.liveNow}${SEP}`) : 0;
+  const body = [
+    project.isLive ? `<circle cx="${LIVE_R}" cy="${NAME_Y - 5}" r="${LIVE_R}" class="f-edit breathe"/>` : "",
+    textEl({ x: left, y: NAME_Y, text: fitText(project.name, width - left, sans(16, 600)), size: 16, weight: 600, paint: "hi" }),
+    project.isLive ? textEl({ x: 0, y: PATH_Y, text: `${say.liveNow}${SEP}`, size: 12, paint: "edit" }) : "",
+    textEl({ x: liveW, y: PATH_Y, text: fitPath(path, width - liveW, sans(12)), size: 12, paint: "lo" })
+  ].join("");
+  return toPic({ body, width, height: HEAD_H, alt: `${project.name}${project.isLive ? `, ${say.liveNow}` : ""}, ${path}` });
+}
+const BAND_PIC_H = 12;
+const BAND_H = 8;
+function bandPic(tally, width) {
+  const say = words();
+  const alt = SEGMENTS.filter((segment) => tally[segment] > 0).map((segment) => `${say.group[segment]} ${tally[segment]}`).join(", ");
+  return toPic({ body: bandOf(tally, { x: 0, y: (BAND_PIC_H - BAND_H) / 2, width, height: BAND_H }), width, height: BAND_PIC_H, alt });
+}
+const MARK_W = 10;
+const MARK_H = 20;
+const MARK = 8;
+const MARK_Y = 6;
+const STATE_SEGMENT = { live: "done", seen: "done", doing: "doing", written: "written", open: "open" };
+function markPic(state) {
+  const segment = STATE_SEGMENT[state];
+  const box = { x: 0, y: MARK_Y, width: MARK, height: MARK, radius: 2 };
+  const body = segment === undefined ? outlineEl({ ...box, paint: "lo" }) : segment === "open" ? rectEl({ ...box, paint: "warn-tint" }) + outlineEl({ ...box, paint: "warn" }) : rectEl({ ...box, paint: SEGMENT_PAINT[segment] });
+  return toPic({ body, width: MARK_W, height: MARK_H, alt: segment === undefined ? "" : words().group[segment] });
+}
+const PLAN_H = 28;
+const PLAN_Y = 18;
+const PLAN_METER_W = 36;
+const PLAN_METER_H = 4;
+function planMeterPic(plan) {
+  const body = meterOf(plan.done / Math.max(1, plan.total), { x: 0, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" });
+  return toPic({ body, width: PLAN_METER_W, height: PLAN_H, alt: `${plan.done}/${plan.total}` });
+}
+const STAT_H = 40;
+const STAT_LABEL_Y = 12;
+const STAT_VALUE_Y = 33;
+const STAT_SIZE = 15;
+function statsPic(stats, width) {
+  const cell = width / Math.max(1, stats.length);
+  const body = stats.map((stat, index) => [
+    textEl({ x: index * cell, y: STAT_LABEL_Y, text: fitText(stat.label, cell - 8, sans(12)), size: 12, paint: "lo" }),
+    textEl({ x: index * cell, y: STAT_VALUE_Y, text: stat.value, size: STAT_SIZE, weight: 600, paint: "hi", isMono: true })
+  ].join("")).join("");
+  return toPic({ body, width, height: STAT_H, alt: stats.map((stat) => `${stat.label} ${stat.value}`).join(", ") });
+}
+
+const requestsHeld = { ledgers: new Map, uncompiled: new Map, acts: null };
+const WAITING_SHOWN = 5;
+const NEXT_SHOWN = 6;
+const TEXT_ROWS = 3;
+const NEXT_ORDER = ["doing", "written", "open"];
+const TEXT_MARK = {
+  live: { glyph: "■", color: "success" },
+  doing: { glyph: "■", color: "claude" },
+  written: { glyph: "■", color: "permission" },
+  open: { glyph: "□", color: "warning" }
+};
+function ledgerOf(project) {
+  const ledger = requestsHeld.ledgers.get(project.root);
+  return ledger === undefined || ledger.requests.length === 0 ? null : ledger;
+}
+function tallyFor(project) {
+  const ledger = ledgerOf(project);
+  return tallyOf(ledger === null ? project.requests : requestCounts(ledger));
+}
+function requestRow(ui, view, spec) {
+  const { Box, Svg, Text } = ui;
+  const { row } = spec;
+  const key = `req:${row.id}`;
+  const mark = TEXT_MARK[row.state];
+  const lead = view.isText ? h(Text, {
+    key: "mark",
+    color: mark?.color,
+    dimColor: mark === undefined
+  }, mark?.glyph ?? "·") : h(Svg, {
+    key: "mark",
+    ...view.motion.pic(`mark:${row.state}`, markPic(row.state))
+  });
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, lead, h(Box, {
+    key: "words",
+    flexDirection: "row",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    maxLines: TEXT_ROWS
+  }, row.text)), spec.button);
+}
+const section$1 = (ui, view, spec, children) => {
+  const { Box } = ui;
+  return h(Box, {
+    key: spec.key,
+    flexDirection: "column",
+    gap: 1
+  }, groupLabel(ui, view, spec.title), h(Box, {
+    key: "body",
+    flexDirection: "column",
+    alignItems: "stretch"
+  }, children));
+};
+function compileControl(ui, view, root) {
+  const { acts } = requestsHeld;
+  const { Box, Button, Text } = ui;
+  const say = words();
+  if (acts === null)
+    return null;
+  const left = requestsHeld.uncompiled.get(root);
+  const button = left === 0 ? h(Text, {
+    key: "req-none",
+    dimColor: true
+  }, say.compileNone) : flush(ui, "req-compile-row", h(Button, {
+    key: "req-compile",
+    label: say.compileRequests,
+    variant: "secondary",
+    onPress: () => acts.compile(root)
+  }));
+  return h(Box, {
+    key: "req-compile-box",
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, view.busy === null ? button : h(Text, {
+    key: "req-busy",
+    dimColor: true
+  }, busyText(view.busy)), left === undefined || left === 0 ? null : h(Text, {
+    key: "req-cost",
+    dimColor: true
+  }, say.compilePending(left)));
+}
+function answerBlock(ui, view, project) {
+  const { Box, Svg, Text } = ui;
+  const say = words();
+  const tally = tallyFor(project);
+  if (tally === null) {
+    return h(Box, {
+      key: "answer",
+      flexDirection: "column",
+      gap: 1,
+      alignItems: "flex-start"
+    }, h(Text, {
+      key: "sentence",
+      bold: true
+    }, say.noList), h(Text, {
+      key: "how",
+      dimColor: true
+    }, say.noListHow), compileControl(ui, view, project.root));
+  }
+  const rest = restText(tally);
+  const width = rowWidth(view.columns);
+  return h(Box, {
+    key: "answer",
+    flexDirection: "column",
+    gap: 1
+  }, h(Box, {
+    key: "words",
+    flexDirection: "column"
+  }, h(Text, {
+    key: "sentence",
+    bold: true
+  }, answerText(tally)), rest === "" ? null : h(Text, {
+    key: "rest",
+    dimColor: true
+  }, rest)), view.isText || tally.counted === 0 ? null : h(Svg, {
+    key: "band",
+    ...view.motion.pic(`band:${project.root}`, bandPic(tally, width))
+  }));
+}
+function pageButton(ui, root) {
+  const { Button } = ui;
+  const { acts } = requestsHeld;
+  if (acts === null)
+    return null;
+  return flush(ui, "req-page-row", h(Button, {
+    key: "req-page",
+    label: words().openPage,
+    variant: "secondary",
+    onPress: () => acts.openPage(root)
+  }));
+}
+function waitingBlock(ui, view, project) {
+  const { Button, Text } = ui;
+  const say = words();
+  const { acts } = requestsHeld;
+  const live = (ledgerOf(project)?.requests ?? []).filter((row) => row.state === "live").sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+  if (live.length === 0 || acts === null)
+    return null;
+  const rows = live.slice(0, WAITING_SHOWN).map((row) => requestRow(ui, view, {
+    row,
+    button: h(Button, {
+      key: `req:${row.id}:seen`,
+      label: say.sawIt,
+      variant: "secondary",
+      onPress: () => acts.see(project.root, row.id)
+    })
+  }));
+  const more = live.length > WAITING_SHOWN ? h(Text, {
+    key: "more",
+    dimColor: true
+  }, say.moreOnPage(live.length - WAITING_SHOWN)) : null;
+  return section$1(ui, view, { key: "waiting", title: say.waiting }, [h(Text, {
+    key: "how",
+    dimColor: true
+  }, say.waitingHow), ...rows, more]);
+}
+function nextBlock(ui, view, project) {
+  const { Button, Text } = ui;
+  const say = words();
+  const { acts } = requestsHeld;
+  const ledger = ledgerOf(project);
+  const rows = ledger === null ? project.requests?.next ?? [] : NEXT_ORDER.flatMap((state) => ledger.requests.filter((row) => row.state === state));
+  if (rows.length === 0)
+    return null;
+  const shown = rows.slice(0, NEXT_SHOWN).map((row) => requestRow(ui, view, {
+    row,
+    button: acts === null || ledger === null ? null : h(Button, {
+      key: `req:${row.id}:drop`,
+      label: say.dropRequest,
+      plain: true,
+      dimColor: true,
+      onPress: () => acts.drop(project.root, row.id)
+    })
+  }));
+  const total = ledger === null ? (project.requests?.doing ?? 0) + (project.requests?.written ?? 0) + (project.requests?.open ?? 0) : rows.length;
+  const more = total > shown.length ? h(Text, {
+    key: "more",
+    dimColor: true
+  }, say.moreN(total - shown.length)) : null;
+  return section$1(ui, view, { key: "next", title: say.nextTitle }, [...shown, more]);
+}
+
+const MAX_RUNS = 8;
+const PLANS_SHOWN = 5;
+const STORY_LINES = 4;
+const CHARS_PER_COLUMN = 1.2;
+const section = (ui, view, spec, children) => {
+  const { Box } = ui;
+  return h(Box, {
+    key: spec.key,
+    flexDirection: "column",
+    gap: 1
+  }, groupLabel(ui, view, spec.title), h(Box, {
     key: "body",
     flexDirection: "column",
     gap: 1,
     alignItems: "flex-start"
-  }, body));
+  }, children));
+};
+const taskMark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
+function leftOffBlock(ui, view, project) {
+  const { Box, Text } = ui;
+  const say = words();
+  const left = project.leftOff;
+  const tasks = left?.tasks ?? [];
+  const done = tasks.filter((task) => task.status === "completed").length;
+  const isOpen = view.unfolded.includes(FOLD.story);
+  const line = Math.round(view.columns * CHARS_PER_COLUMN);
+  const story = foldText(left?.recap || left?.reply || "", line * STORY_LINES);
+  const asked = foldText(left?.prompt ?? "", line);
+  const running = tasks.filter((task) => task.status === "in_progress");
+  const canFold = story.isCut || asked.isCut || running.length < tasks.length;
+  const age = project.isLive ? say.liveNow : agoText(Date.parse(project.lastAt) || 0, view.nowMs);
+  const shownTasks = isOpen ? tasks : running;
+  return section(ui, view, { key: "left", title: say.leftOff }, [
+    h(Text, {
+      key: "when",
+      dimColor: true
+    }, age, project.git === null ? "" : ` · ${say.branch(project.git.branch, project.git.dirty)}`),
+    story.text === "" ? null : h(Text, {
+      key: "story"
+    }, isOpen ? left?.recap || left?.reply : story.text),
+    h(Box, {
+      key: "traces",
+      flexDirection: "column"
+    }, asked.text === "" ? null : h(Text, {
+      key: "asked",
+      dimColor: true
+    }, say.lastAsked, ": ", isOpen ? left?.prompt : asked.text), project.git === null ? null : h(Text, {
+      key: "commit",
+      dimColor: true
+    }, say.lastCommit, ": ", project.git.subject), tasks.length === 0 ? null : h(Text, {
+      key: "tasks",
+      dimColor: true
+    }, say.taskList(done, tasks.length)), shownTasks.map((task, index) => h(Text, {
+      key: `task${index}`,
+      dimColor: task.status !== "in_progress"
+    }, taskMark(task.status), " ", task.subject))),
+    canFold ? foldButton(ui, view, { name: FOLD.story, label: say.fullText }) : null
+  ]);
+}
+function planRow(ui, view, plan) {
+  const { Box, Button, Svg, Text } = ui;
+  const say = words();
+  const isOpen = view.openPlan === plan.path;
+  const press = () => view.acts.togglePlan(plan.path);
+  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : say.unmarked(plan.total);
+  const meter = view.isText || plan.done === 0 ? null : h(Svg, {
+    key: `${plan.path}:m`,
+    ...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))
+  });
+  return h(Box, {
+    key: plan.path,
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Box, {
+    key: `${plan.path}:row`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸"), h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, h(Button, {
+    key: `${plan.path}:b`,
+    label: plan.title,
+    plain: true,
+    onPress: press
+  })), meter, h(Text, {
+    dimColor: true
+  }, count)), isOpen ? plan.steps.map((step, index) => h(Text, {
+    key: `${plan.path}:${index}`,
+    dimColor: step.isDone
+  }, plan.done > 0 ? step.isDone ? "✓ " : "○ " : "· ", step.title)) : null);
+}
+function plansBlock(ui, view, project) {
+  const { Box, Text } = ui;
+  const say = words();
+  const { plans } = project;
+  if (plans.length === 0)
+    return section(ui, view, { key: "plans", title: say.plans(0) }, h(Text, {
+      key: "none",
+      dimColor: true
+    }, say.noPlans));
+  const isAll = view.unfolded.includes(FOLD.plans);
+  const shown = isAll ? plans : plans.slice(0, PLANS_SHOWN);
+  return section(ui, view, { key: "plans", title: say.plans(plans.length) }, [
+    h(Box, {
+      key: "rows",
+      flexDirection: "column",
+      alignItems: "flex-start"
+    }, shown.map((plan) => planRow(ui, view, plan))),
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, label: say.allPlans }) : null
+  ]);
+}
+function estimateControl(ui, view, project) {
+  const { Button, Text } = ui;
+  const say = words();
+  if (view.busy !== null)
+    return h(Text, {
+      key: "busy",
+      dimColor: true
+    }, busyText(view.busy));
+  const press = () => view.acts.estimateOne(project.root);
+  if (project.percent.value === null)
+    return flush(ui, "one-row", h(Button, {
+      key: "one",
+      label: say.estimate,
+      variant: "secondary",
+      onPress: press
+    }));
+  return flush(ui, "one-row", h(Button, {
+    key: "one-again",
+    label: say.estimateAgain,
+    plain: true,
+    dimColor: true,
+    onPress: press
+  }));
+}
+function guessBlock(ui, view, project) {
+  const { Text } = ui;
+  const say = words();
+  const { percent } = project;
+  const basis = percent.kind === "estimate" ? say.basisEstimate(agoText(percent.at, view.nowMs), percent.basis) : percent.kind === "ticks" ? say.basisTicks(percent.basis) : say.noneHow;
+  return section(ui, view, { key: "guess", title: say.guessTitle }, [
+    h(Text, {
+      key: "number"
+    }, percent.value === null ? say.none : percentText(percent)),
+    h(Text, {
+      key: "basis",
+      dimColor: true
+    }, basis),
+    percent.kind === "estimate" ? h(Text, {
+      key: "how",
+      dimColor: true
+    }, say.guessHow) : null,
+    isFaded(percent, view.nowMs) ? h(Text, {
+      key: "stale",
+      color: "warning"
+    }, percent.isStale ? say.basisStale : say.basisOld) : null,
+    estimateControl(ui, view, project)
+  ]);
+}
+function usageBlock(ui, view, project) {
+  const { Box, Svg, Text } = ui;
+  const say = words();
+  const stats = [
+    { label: say.spent, value: tokensText(spent(project.tokens)) },
+    { label: say.week, value: tokensText(project.week) },
+    { label: say.sessions, value: String(project.sessions) },
+    { label: say.agentRuns, value: String(project.kinds.reduce((sum, kind) => sum + kind.runs, 0)) }
+  ];
+  const models = Object.entries(project.byModel).sort((a, b) => spent(b[1]) - spent(a[1]));
+  const line = (label, value) => h(Text, {
+    key: label
+  }, h(Text, {
+    dimColor: true
+  }, label, ": "), value);
+  return section(ui, view, { key: "usage", title: say.usage }, [
+    view.isText ? h(Text, {
+      key: "stats"
+    }, stats.map((stat) => `${stat.label} ${stat.value}`).join(" · ")) : h(Svg, {
+      key: "stats",
+      ...view.motion.pic(`stats:${project.root}`, statsPic(stats, rowWidth(view.columns)))
+    }),
+    h(Box, {
+      key: "tokens",
+      flexDirection: "column"
+    }, line(say.output, tokensText(project.tokens.output)), line(say.cacheReads, tokensText(project.tokens.cacheRead)), models.map(([model, sum]) => line(model, tokensText(spent(sum))))),
+    project.kinds.length === 0 ? h(Text, {
+      key: "none",
+      dimColor: true
+    }, say.noAgents) : h(Box, {
+      key: "kinds",
+      flexDirection: "column"
+    }, project.kinds.map((kind) => h(Text, {
+      key: kind.type
+    }, kind.type, " ", h(Text, {
+      dimColor: true
+    }, say.agentLine(kind.runs, tokensText(kind.tokens), spanText(kind.ms)))))),
+    project.runs.length === 0 ? null : h(Box, {
+      key: "runs",
+      flexDirection: "column"
+    }, h(Text, {
+      dimColor: true
+    }, say.recent), project.runs.slice(0, MAX_RUNS).map((run, index) => h(Text, {
+      key: `r${index}`,
+      color: run.isLive ? "claude" : undefined,
+      dimColor: !run.isLive
+    }, run.isLive ? "● " : "", run.description || run.type, " · ", tokensText(run.tokens))))
+  ]);
+}
+function moreBlock(ui, view, project) {
+  const { Box, Button, Text } = ui;
+  const say = words();
+  const hasList = tallyFor(project) !== null;
+  return h(Box, {
+    key: "more",
+    flexDirection: "column",
+    gap: 3,
+    alignItems: "stretch"
+  }, leftOffBlock(ui, view, project), plansBlock(ui, view, project), guessBlock(ui, view, project), usageBlock(ui, view, project), hasList ? compileControl(ui, view, project.root) : null, (project.also ?? []).map((root) => h(Text, {
+    key: `also:${root}`,
+    dimColor: true
+  }, say.alsoAt(shortPath(root, view.homeDir)))), flush(ui, "hide-row", h(Button, {
+    key: "hide",
+    label: say.hide,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.hide(project.root)
+  })));
+}
+
+const LOG_SHOWN = 5;
+function headBlock(ui, view, project) {
+  const { Box, Svg, Text } = ui;
+  const path = shortPath(project.root, view.homeDir);
+  if (!view.isText)
+    return h(Svg, {
+      key: "head",
+      ...view.motion.pic(`head:${project.root}`, headerPic(project, { width: rowWidth(view.columns), path }))
+    });
+  return h(Box, {
+    key: "head",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, project.name, project.isLive ? h(Text, {
+    color: "claude"
+  }, ` · ${words().liveNow}`) : ""), h(Text, {
+    dimColor: true
+  }, path));
+}
+function logBlock(ui, view, project) {
+  const { Box, Text } = ui;
+  const log = project.log ?? [];
+  if (log.length === 0)
+    return null;
+  return h(Box, {
+    key: "log",
+    flexDirection: "column",
+    gap: 1
+  }, groupLabel(ui, view, words().log), h(Box, {
+    key: "body",
+    flexDirection: "column"
+  }, log.slice(0, LOG_SHOWN).map((row, index) => h(Text, {
+    key: `l${index}`,
+    maxLines: 2
+  }, h(Text, {
+    dimColor: true
+  }, agoText(row.at, view.nowMs), " · "), row.subject))));
+}
+function detailPane(ui, view, project) {
+  const { Box, Text, Button } = ui;
+  const say = words();
+  const isOpen = view.unfolded.includes(FOLD.details);
+  return h(Box, {
+    flexDirection: "column",
+    gap: 3,
+    alignItems: "stretch"
+  }, view.error === "" ? null : h(Text, {
+    key: "err",
+    color: "error"
+  }, view.error), h(Box, {
+    key: "top",
+    flexDirection: "column",
+    gap: 1
+  }, flush(ui, "back-row", h(Button, {
+    key: "back",
+    label: say.back,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.select("")
+  })), headBlock(ui, view, project)), answerBlock(ui, view, project), pageButton(ui, project.root), waitingBlock(ui, view, project), nextBlock(ui, view, project), logBlock(ui, view, project), chatsBlock(ui, view, project), h(Box, {
+    key: "fold",
+    flexDirection: "column",
+    gap: 2
+  }, foldButton(ui, view, { name: FOLD.details, label: say.detailFold }), isOpen ? moreBlock(ui, view, project) : null));
+}
+
+const MAX_ROWS = 40;
+function listHead(ui, view) {
+  const { Box, Button, Text } = ui;
+  const say = words();
+  const projects = view.snapshot?.projects ?? [];
+  const live = projects.filter((project) => project.isLive).length;
+  const text = view.busy?.label === "estimate" ? busyText(view.busy) : say.listHead(projects.length, live);
+  return h(Box, {
+    flexDirection: "column",
+    gap: 1,
+    key: "head"
+  }, h(Box, {
+    key: "line",
+    flexDirection: "column"
+  }, view.home, h(Text, null, text)), flush(ui, "board-row", h(Button, {
+    key: "board",
+    label: say.openBoard,
+    variant: "secondary",
+    onPress: view.acts.openBoard
+  })));
+}
+function rowLine$1(project, nowMs) {
+  const say = words();
+  const next = project.requests?.next[0];
+  if (next !== undefined)
+    return say.rowNext(next.text);
+  const tally = tallyOf(project.requests);
+  if (tally !== null && isAllDone(tally))
+    return say.allDone;
+  const stopped = stoppedAt(project);
+  if (stopped === "")
+    return "";
+  const when = project.isLive ? say.liveNow : agoText(Date.parse(project.lastAt) || 0, nowMs);
+  return `${when} · ${stopped}`;
+}
+function factsText(project, nowMs) {
+  const tally = tallyOf(project.requests);
+  if (tally === null)
+    return project.isLive ? words().liveNow : agoText(Date.parse(project.lastAt) || 0, nowMs);
+  return words().rowAlt(tally.done, tally.counted);
+}
+const LINE_ROWS = 2;
+function rowOf(ui, view, project) {
+  const { Svg, Button, Box, Text } = ui;
+  const key = `row:${project.root}`;
+  const press = () => view.acts.select(project.root);
+  const line = rowLine$1(project, view.nowMs);
+  const quiet = line === "" ? null : h(Text, {
+    key: "line",
+    dimColor: true,
+    maxLines: LINE_ROWS
+  }, line);
+  if (view.isText) {
+    return h(Box, {
+      key,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1
+    }, h(Button, {
+      key: `${key}:b`,
+      label: project.name,
+      plain: true,
+      onPress: press
+    }), h(Text, {
+      key: "facts",
+      dimColor: true
+    }, factsText(project, view.nowMs))), quiet);
+  }
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Svg, {
+    key: `${key}:dot`,
+    ...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)
+  }), h(Box, {
+    flexDirection: "row",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Button, {
+    key: `${key}:b`,
+    label: project.name,
+    plain: true,
+    onPress: press
+  })), h(Svg, {
+    key: `${key}:s`,
+    ...budgeted(view.motion.pic(`${key}:s`, progressPic(project, view.nowMs)), project)
+  })), quiet);
+}
+function budgeted(pic, project) {
+  if (project.isLive)
+    return pic;
+  const { isInteractive: _frame, ...still } = pic;
+  return still;
+}
+function listPane(ui, view) {
+  const { Box, Text, Button } = ui;
+  const say = words();
+  const snapshot = view.snapshot;
+  if (snapshot === null) {
+    return h(Box, {
+      flexDirection: "column",
+      gap: 1
+    }, view.home, h(Text, null, say.scanning), h(Text, {
+      dimColor: true
+    }, view.error === "" ? say.scanningFirst : view.error));
+  }
+  const projects = snapshot.projects;
+  return h(Box, {
+    flexDirection: "column",
+    gap: 1
+  }, listHead(ui, view), view.error === "" ? null : h(Text, {
+    key: "err",
+    color: "error"
+  }, view.error), projects.length === 0 ? h(Text, {
+    key: "none",
+    dimColor: true
+  }, say.empty) : null, h(Box, {
+    key: "rows",
+    flexDirection: "column",
+    gap: 1
+  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project))), projects.length > MAX_ROWS ? h(Text, {
+    key: "more",
+    dimColor: true
+  }, say.moreRows(projects.length - MAX_ROWS)) : null, snapshot.other.folders > 0 ? h(Text, {
+    key: "other",
+    dimColor: true
+  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? h(Box, {
+    key: "shown-row",
+    flexDirection: "row",
+    gap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: "shown",
+    label: say.showHidden,
+    plain: true,
+    dimColor: true,
+    onPress: view.acts.showHidden
+  }), h(Text, {
+    key: "shown-count",
+    dimColor: true
+  }, say.hiddenCount(snapshot.hidden))) : null);
+}
+function paneTree(ui, view) {
+  const project = view.snapshot?.projects.find((one) => one.root === view.selected);
+  return project === undefined ? listPane(ui, view) : detailPane(ui, view, project);
 }
 
 const REQUESTS_TOOL = "mcp__projects__requests";
@@ -6112,749 +6827,6 @@ function recordAll(ledger, input, at) {
   }
   const parts = [`recorded ${done.join(", ") || "nothing"}`, refused.length === 0 ? "" : `refused: ${refused.join("; ")}`, `now ${countText(held)}`];
   return { ledger: held, text: parts.filter(Boolean).join(". ") };
-}
-
-const requestsHeld = { ledgers: new Map, uncompiled: new Map, acts: null };
-const ROWS_SHOWN$1 = 6;
-const ORDER = ["open", "doing", "written", "live", "seen", "dropped"];
-function countLine(ledger) {
-  const counts = countsOf(ledger);
-  const say = words().requestState;
-  return ORDER.filter((state) => (counts[state] ?? 0) > 0).map((state) => `${counts[state]} ${say[state]}`).join(" · ");
-}
-function rowBox(ui, row, spec) {
-  const { root, acts } = spec;
-  const { Box, Button, Text } = ui;
-  const say = words();
-  const key = `req:${row.id}`;
-  return h(Box, {
-    key,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, h(Text, {
-    key: "text"
-  }, row.id, " · ", row.text, " ", h(Text, {
-    dimColor: true
-  }, "· ", say.requestState[row.state])), row.note === "" ? null : h(Text, {
-    key: "note",
-    dimColor: true
-  }, row.note), acts === null ? null : h(Box, {
-    key: "answers",
-    flexDirection: "row",
-    gap: 1
-  }, h(Button, {
-    key: `${key}:seen`,
-    label: say.sawIt,
-    plain: true,
-    dimColor: true,
-    onPress: () => acts.see(root, row.id)
-  }), h(Button, {
-    key: `${key}:drop`,
-    label: say.dropRequest,
-    plain: true,
-    dimColor: true,
-    onPress: () => acts.drop(root, row.id)
-  })));
-}
-function controls(ui, view, root) {
-  const { acts } = requestsHeld;
-  const { Box, Button, Text } = ui;
-  const say = words();
-  if (acts === null)
-    return null;
-  const left = requestsHeld.uncompiled.get(root);
-  const button = left === 0 ? h(Text, {
-    key: "req-none",
-    dimColor: true
-  }, say.compileNone) : flush(ui, "req-compile-row", h(Button, {
-    key: "req-compile",
-    label: say.compileRequests,
-    plain: true,
-    dimColor: true,
-    onPress: () => acts.compile(root)
-  }));
-  const compile = view.busy === null ? button : h(Text, {
-    key: "req-busy",
-    dimColor: true
-  }, busyText(view.busy));
-  return h(Box, {
-    key: "req-controls",
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, flush(ui, "req-page-row", h(Button, {
-    key: "req-page",
-    label: say.openRequests,
-    plain: true,
-    onPress: () => acts.openPage(root)
-  })), compile, left === 0 ? null : h(Text, {
-    key: "req-cost",
-    dimColor: true
-  }, left === undefined ? say.compileCost : say.compilePending(left)));
-}
-function requestsBlock(ui, view, project) {
-  const { Box, Text } = ui;
-  const say = words();
-  const held = requestsHeld;
-  const ledger = held.ledgers.get(project.root) ?? null;
-  const rows = ledger?.requests ?? [];
-  const open = rows.filter(isOpenRow).slice(-ROWS_SHOWN$1).reverse();
-  const body = ledger === null || rows.length === 0 ? [h(Text, {
-    key: "none",
-    dimColor: true
-  }, say.noRequests)] : [
-    h(Box, {
-      key: "sum",
-      flexDirection: "column"
-    }, h(Text, {
-      key: "line"
-    }, countLine(ledger)), h(Text, {
-      key: "how",
-      dimColor: true
-    }, say.requestsHow)),
-    h(Box, {
-      key: "rows",
-      flexDirection: "column",
-      gap: 1,
-      alignItems: "flex-start"
-    }, open.map((row) => rowBox(ui, row, { root: project.root, acts: held.acts })))
-  ];
-  return h(Box, {
-    key: "requests",
-    flexDirection: "column",
-    gap: 1
-  }, groupLabel(ui, view, say.requests(rows.length)), h(Box, {
-    key: "body",
-    flexDirection: "column",
-    gap: 1,
-    alignItems: "flex-start"
-  }, [...body, controls(ui, view, project.root)]));
-}
-
-const ROW_H = 28;
-const NAME_Y$1 = 18;
-const DOT_R = 3;
-const RING_W = 1.25;
-const PERCENT_W = 40;
-const METER_W = 40;
-const METER_H = 4;
-const METER_MID = 14;
-const COLUMN_GAP = 12;
-const WIDE_ROW = 480;
-const FULL = 100;
-const paintOf = (project) => {
-  if (project.isLive)
-    return "edit";
-  if (project.percent.value === FULL)
-    return "ok";
-  return "lo";
-};
-const stoppedAt = (project) => {
-  const left = project.leftOff;
-  return left?.recap || project.estimate?.next || left?.title || left?.prompt || project.git?.subject || "";
-};
-function barOf(project, spec) {
-  const { value } = project.percent;
-  if (value === null)
-    return `<line x1="0" x2="${num(spec.width)}" y1="${spec.y + 1}" y2="${spec.y + 1}" class="s-line" stroke-width="1" stroke-dasharray="3 4"/>`;
-  const track = rectEl({ x: 0, y: spec.y, width: spec.width, height: spec.height, radius: 1, paint: "track" });
-  return track + rectEl({ x: 0, y: spec.y, width: Math.max(spec.height, spec.width * value / FULL), height: spec.height, radius: 1, paint: paintOf(project) });
-}
-function meterOf(ratio, spec) {
-  const { x, y, width, height, paint } = spec;
-  const radius = height / 2;
-  const track = rectEl({ x, y, width, height, radius, paint: "track" });
-  return ratio <= 0 ? track : track + rectEl({ x, y, width: Math.max(height, width * ratio), height, radius, paint });
-}
-function rowMeter(project, x) {
-  const { value } = project.percent;
-  const y = METER_MID - METER_H / 2;
-  if (value === null)
-    return `<line x1="${x}" x2="${x + METER_W}" y1="${METER_MID}" y2="${METER_MID}" class="s-line" stroke-width="1" stroke-dasharray="3 4"/>`;
-  return meterOf(value / FULL, { x, y, width: METER_W, height: METER_H, paint: paintOf(project) });
-}
-function dotOf(project) {
-  const at = `cx="${DOT_R}" cy="${METER_MID}"`;
-  if (project.isLive)
-    return `<circle ${at} r="${DOT_R}" class="f-edit breathe"/>`;
-  if (project.percent.value === FULL)
-    return `<circle ${at} r="${DOT_R}" class="f-ok"/>`;
-  if (project.percent.value === null)
-    return `<circle ${at} r="${DOT_R - RING_W / 2}" fill="none" class="s-lo" stroke-width="${RING_W}"/>`;
-  return `<circle ${at} r="${DOT_R}" class="f-lo"/>`;
-}
-function dotPic(project) {
-  const body = dotOf(project);
-  return toPic({ body, width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().live : "" });
-}
-function factsPic(project, spec) {
-  const { nowMs } = spec;
-  const say = words();
-  const age = project.isLive ? say.live : agoShortText(Date.parse(project.lastAt) || 0, nowMs);
-  const meta = spec.isWide ? `${tokensText(spent(project.tokens))} · ${age}` : age;
-  const shown = percentText(project.percent);
-  const metaW = sans(12)(meta);
-  const width = metaW + COLUMN_GAP + METER_W + PERCENT_W;
-  const meterX = metaW + COLUMN_GAP;
-  const body = [
-    textEl({ x: metaW, y: NAME_Y$1, text: meta, size: 12, paint: "lo", anchor: "end" }),
-    rowMeter(project, meterX),
-    textEl({ x: width, y: NAME_Y$1, text: shown, size: 12, weight: 500, paint: project.percent.value === null || isFaded(project.percent, nowMs) ? "lo" : "hi", anchor: "end", isMono: true })
-  ].join("");
-  const judged = project.percent.kind === "estimate" && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : "";
-  return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` });
-}
-const MAP_H = 84;
-const COL_TOP = 40;
-const COL_H = 40;
-const MAX_COLS = 24;
-const COL_GAP = 4;
-const MAX_COL_W = 44;
-function mapPic(projects, width) {
-  const say = words();
-  const shown = projects.slice(0, MAX_COLS);
-  const colW = Math.min(MAX_COL_W, Math.max(6, (width - COL_GAP * (shown.length - 1)) / Math.max(1, shown.length)));
-  const columns = shown.map((project, index) => {
-    const x = index * (colW + COL_GAP);
-    const value = project.percent.value;
-    const fillH = value === null ? 0 : Math.max(2, COL_H * value / FULL);
-    const caption = fitText(`${project.name} · ${percentText(project.percent)} · ${tokensText(spent(project.tokens))}`, width, sans(13, 560));
-    const detail = fitText(stoppedAt(project), width, sans(12));
-    const ghost = value === null ? `<rect x="${num(x + 0.5)}" y="${COL_TOP + 0.5}" width="${num(colW - 1)}" height="${COL_H - 1}" rx="2" fill="none" class="s-line" stroke-dasharray="2 3"/>` : rectEl({ x, y: COL_TOP, width: colW, height: COL_H, radius: 2, paint: "track" });
-    const fill = value === null ? "" : rectEl({ x, y: COL_TOP + COL_H - fillH, width: colW, height: fillH, radius: 2, paint: paintOf(project) });
-    return [
-      '<g class="c">',
-      `<rect x="${num(x - COL_GAP / 2)}" y="0" width="${num(colW + COL_GAP)}" height="${MAP_H}" fill="transparent"/>`,
-      ghost,
-      fill,
-      `<g class="t"><text x="0" y="14" class="a">${escapeXml(caption)}</text><text x="0" y="30" class="b">${escapeXml(detail)}</text></g>`,
-      "</g>"
-    ].join("");
-  });
-  const style = `<style>.t{opacity:0;pointer-events:none}.c:hover .t{opacity:1}.c:hover>rect:nth-child(3){opacity:.75}svg:has(.c:hover) .d{opacity:0}.a{font:560 13px -apple-system,system-ui;fill:var(--hi)}.b{font:12px -apple-system,system-ui;fill:var(--mid)}</style>`;
-  const hint = textEl({ x: 0, y: 14, text: say.mapHint, size: 12, paint: "lo", className: "d" });
-  const marks = `<g opacity="0">${textEl({ x: 0, y: 0, text: " ", size: 1, paint: "hi" })}${textEl({ x: 0, y: 0, text: " ", size: 1, paint: "mid" })}</g>`;
-  return toPic({ body: `${style}${marks}${hint}${columns.join("")}`, width, height: MAP_H, alt: say.mapAlt });
-}
-
-const NAME_Y = 16;
-const PATH_Y = 35;
-const NUMBER_Y = 72;
-const HEAD_H = 80;
-const BAR_H = 6;
-const BAR_MID_Y = 64;
-const NUMBER_GAP = 12;
-const LIVE_R = 3;
-const LIVE_GAP = 12;
-function headerPic(project, spec) {
-  const { width, path } = spec;
-  const { value, isStale } = project.percent;
-  const shown = percentText(project.percent);
-  const left = project.isLive ? LIVE_GAP : 0;
-  const numberW = sans(TYPE.display.size, TYPE.display.weight)(shown) + NUMBER_GAP;
-  const body = [
-    project.isLive ? `<circle cx="${LIVE_R}" cy="${NAME_Y - 5}" r="${LIVE_R}" class="f-edit breathe"/>` : "",
-    textEl({ x: left, y: NAME_Y, text: fitText(project.name, width - left, sans(16, 600)), size: 16, weight: 600, paint: "hi" }),
-    textEl({ x: 0, y: PATH_Y, text: fitPath(path, width, sans(12)), size: 12, paint: "lo" }),
-    textEl({ x: 0, y: NUMBER_Y, text: shown, size: TYPE.display.size, weight: TYPE.display.weight, paint: value === null ? "lo" : isStale ? "mid" : "hi" }),
-    `<g transform="translate(${numberW} 0)">${barOf(project, { y: BAR_MID_Y - BAR_H / 2, width: width - numberW, height: BAR_H })}</g>`
-  ].join("");
-  return toPic({ body, width, height: HEAD_H, alt: `${project.name}${project.isLive ? `, ${words().live}` : ""}, ${path}, ${value === null ? words().none : shown}` });
-}
-const CARD_PAD = 12;
-const CARD_RADIUS = 10;
-const NEXT_LABEL_Y = 22;
-const NEXT_TOP = 32;
-const NEXT_LINE = 18;
-const NEXT_LINES = 4;
-const NEXT_SIZE = 13;
-const NEXT_WEIGHT = 500;
-function nextPic(text, width) {
-  const lines = wrapText(text, { max: width - CARD_PAD * 2, maxLines: NEXT_LINES, measure: sans(NEXT_SIZE, NEXT_WEIGHT) });
-  const height = NEXT_TOP + lines.length * NEXT_LINE + CARD_PAD;
-  const box = { x: 0, y: 0, width, height, radius: CARD_RADIUS };
-  const body = [
-    rectEl({ ...box, paint: "card" }),
-    outlineEl({ ...box, paint: "line" }),
-    textEl({ x: CARD_PAD, y: NEXT_LABEL_Y, text: words().next, ...TYPE.eyebrow, paint: "lo" }),
-    ...lines.map((line, index) => textEl({ x: CARD_PAD, y: baseline(NEXT_TOP + index * NEXT_LINE, NEXT_LINE, NEXT_SIZE), text: line, size: NEXT_SIZE, weight: NEXT_WEIGHT, paint: "hi" }))
-  ].join("");
-  return toPic({ body, width, height, alt: `${words().next}: ${text}` });
-}
-const PLAN_H = 28;
-const PLAN_Y = 18;
-const PLAN_METER_W = 36;
-const PLAN_METER_H = 4;
-function planMeterPic(plan) {
-  const body = meterOf(plan.done / Math.max(1, plan.total), { x: 0, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" });
-  return toPic({ body, width: PLAN_METER_W, height: PLAN_H, alt: `${plan.done}/${plan.total}` });
-}
-const STAT_H = 40;
-const STAT_LABEL_Y = 12;
-const STAT_VALUE_Y = 33;
-const STAT_SIZE = 15;
-function statsPic(stats, width) {
-  const cell = width / Math.max(1, stats.length);
-  const body = stats.map((stat, index) => [
-    textEl({ x: index * cell, y: STAT_LABEL_Y, text: fitText(stat.label, cell - 8, sans(12)), size: 12, paint: "lo" }),
-    textEl({ x: index * cell, y: STAT_VALUE_Y, text: stat.value, size: STAT_SIZE, weight: 600, paint: "hi", isMono: true })
-  ].join("")).join("");
-  return toPic({ body, width, height: STAT_H, alt: stats.map((stat) => `${stat.label} ${stat.value}`).join(", ") });
-}
-
-const MAX_RUNS = 8;
-const PLANS_SHOWN = 5;
-const STORY_LINES = 4;
-const CHARS_PER_COLUMN = 1.2;
-const FOLD = { story: "story", plans: "plans", details: "details" };
-const foldButton = (ui, view, spec) => {
-  const { Box, Button, Text } = ui;
-  const isOpen = view.unfolded.includes(spec.name);
-  return h(Box, {
-    key: `fold:${spec.name}:row`,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Button, {
-    key: `fold:${spec.name}`,
-    label: spec.label,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.acts.toggleFold(spec.name)
-  }), h(Text, {
-    dimColor: true
-  }, isOpen ? "▾" : "▸"));
-};
-const section = (ui, view, spec, children) => {
-  const { Box } = ui;
-  return h(Box, {
-    key: spec.key,
-    flexDirection: "column",
-    gap: 1
-  }, groupLabel(ui, view, spec.title), h(Box, {
-    key: "body",
-    flexDirection: "column",
-    gap: 1,
-    alignItems: "flex-start"
-  }, children));
-};
-function estimateControl(ui, view, project) {
-  const { Button, Text } = ui;
-  const say = words();
-  if (view.busy !== null)
-    return h(Text, {
-      key: "busy",
-      dimColor: true
-    }, busyText(view.busy));
-  const press = () => view.acts.estimateOne(project.root);
-  if (project.percent.value === null)
-    return h(Button, {
-      key: "one",
-      label: say.estimate,
-      variant: "secondary",
-      onPress: press
-    });
-  return flush(ui, "one-row", h(Button, {
-    key: "one-again",
-    label: say.estimateAgain,
-    plain: true,
-    dimColor: true,
-    onPress: press
-  }));
-}
-function headBlock(ui, view, project) {
-  const { Box, Text, Svg } = ui;
-  const say = words();
-  const { percent } = project;
-  const path = shortPath(project.root, view.homeDir);
-  const basis = percent.kind === "estimate" ? say.basisEstimate(agoText(percent.at, view.nowMs), percent.basis) : percent.kind === "ticks" ? say.basisTicks(percent.basis) : say.noneHow;
-  const head = view.isText ? h(Box, {
-    key: "head",
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true
-  }, project.name, project.isLive ? ` · ${say.live}` : ""), h(Text, {
-    dimColor: true
-  }, path), h(Text, {
-    bold: true
-  }, percent.value === null ? say.none : percentText(percent))) : h(Svg, {
-    key: "head",
-    ...view.motion.pic(`head:${project.root}`, headerPic(project, { width: rowWidth(view.columns), path }))
-  });
-  return h(Box, {
-    key: "top",
-    flexDirection: "column",
-    gap: 1,
-    alignItems: "flex-start"
-  }, head, (project.also ?? []).map((root) => h(Text, {
-    key: `also:${root}`,
-    dimColor: true
-  }, say.alsoAt(shortPath(root, view.homeDir)))), h(Text, {
-    key: "basis",
-    dimColor: true
-  }, basis), isFaded(percent, view.nowMs) ? h(Text, {
-    key: "stale",
-    color: "warning"
-  }, percent.isStale ? say.basisStale : say.basisOld) : null, estimateControl(ui, view, project));
-}
-const nextOf = (project) => {
-  const tasks = project.leftOff?.tasks ?? [];
-  return project.estimate?.next || (tasks.find((task) => task.status === "in_progress") ?? tasks.find((task) => task.status === "pending"))?.subject || "";
-};
-function nextBlock(ui, view, project) {
-  const { Svg, Text } = ui;
-  const next = nextOf(project);
-  if (next === "")
-    return null;
-  if (view.isText)
-    return h(Text, {
-      key: "next"
-    }, h(Text, {
-      bold: true
-    }, words().next, ": "), next);
-  return h(Svg, {
-    key: "next",
-    ...view.motion.pic(`next:${project.root}`, nextPic(next, rowWidth(view.columns)))
-  });
-}
-const taskMark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
-function leftOffBlock(ui, view, project) {
-  const { Box, Text } = ui;
-  const say = words();
-  const left = project.leftOff;
-  const tasks = left?.tasks ?? [];
-  const done = tasks.filter((task) => task.status === "completed").length;
-  const isOpen = view.unfolded.includes(FOLD.story);
-  const line = Math.round(view.columns * CHARS_PER_COLUMN);
-  const story = foldText(left?.recap || left?.reply || "", line * STORY_LINES);
-  const asked = foldText(left?.prompt ?? "", line);
-  const running = tasks.filter((task) => task.status === "in_progress");
-  const canFold = story.isCut || asked.isCut || running.length < tasks.length;
-  const age = project.isLive ? say.live : agoText(Date.parse(project.lastAt) || 0, view.nowMs);
-  const shownTasks = isOpen ? tasks : running;
-  return section(ui, view, { key: "left", title: say.leftOff }, [
-    h(Text, {
-      key: "when",
-      dimColor: true
-    }, age, project.git === null ? "" : ` · ${say.branch(project.git.branch, project.git.dirty)}`),
-    story.text === "" ? null : h(Text, {
-      key: "story"
-    }, isOpen ? left?.recap || left?.reply : story.text),
-    h(Box, {
-      key: "traces",
-      flexDirection: "column"
-    }, asked.text === "" ? null : h(Text, {
-      key: "asked",
-      dimColor: true
-    }, say.lastAsked, ": ", isOpen ? left?.prompt : asked.text), project.git === null ? null : h(Text, {
-      key: "commit",
-      dimColor: true
-    }, say.lastCommit, ": ", project.git.subject), tasks.length === 0 ? null : h(Text, {
-      key: "tasks",
-      dimColor: true
-    }, say.taskList(done, tasks.length)), shownTasks.map((task, index) => h(Text, {
-      key: `task${index}`,
-      dimColor: task.status !== "in_progress"
-    }, taskMark(task.status), " ", task.subject))),
-    canFold ? foldButton(ui, view, { name: FOLD.story, label: say.fullText }) : null
-  ]);
-}
-function planRow(ui, view, plan) {
-  const { Box, Button, Svg, Text } = ui;
-  const say = words();
-  const isOpen = view.openPlan === plan.path;
-  const press = () => view.acts.togglePlan(plan.path);
-  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : say.unmarked(plan.total);
-  const meter = view.isText || plan.done === 0 ? null : h(Svg, {
-    key: `${plan.path}:m`,
-    ...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))
-  });
-  const row = view.isText ? flush(ui, `${plan.path}:row`, h(Button, {
-    key: `${plan.path}:b`,
-    label: `${isOpen ? "▾" : "▸"} ${plan.title} (${count})`,
-    plain: true,
-    onPress: press
-  })) : h(Box, {
-    key: `${plan.path}:row`,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Text, {
-    dimColor: true
-  }, isOpen ? "▾" : "▸"), h(Box, {
-    flexDirection: "row",
-    flexShrink: 1
-  }, h(Button, {
-    key: `${plan.path}:b`,
-    label: plan.title,
-    plain: true,
-    onPress: press
-  })), meter, h(Text, {
-    dimColor: true
-  }, count));
-  return h(Box, {
-    key: plan.path,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, row, isOpen ? plan.steps.map((step, index) => h(Text, {
-    key: `${plan.path}:${index}`,
-    dimColor: step.isDone
-  }, plan.done > 0 ? step.isDone ? "✓ " : "○ " : "· ", step.title)) : null);
-}
-function plansBlock(ui, view, project) {
-  const { Box, Text } = ui;
-  const say = words();
-  const { plans } = project;
-  if (plans.length === 0)
-    return section(ui, view, { key: "plans", title: say.plans(0) }, h(Text, {
-      key: "none",
-      dimColor: true
-    }, say.noPlans));
-  const isAll = view.unfolded.includes(FOLD.plans);
-  const shown = isAll ? plans : plans.slice(0, PLANS_SHOWN);
-  return section(ui, view, { key: "plans", title: say.plans(plans.length) }, [
-    h(Box, {
-      key: "rows",
-      flexDirection: "column",
-      alignItems: "flex-start"
-    }, shown.map((plan) => planRow(ui, view, plan))),
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, label: say.allPlans }) : null
-  ]);
-}
-function detailsBlock(ui, project) {
-  const { Box, Text } = ui;
-  const say = words();
-  const models = Object.entries(project.byModel).sort((a, b) => spent(b[1]) - spent(a[1]));
-  const line = (label, value) => h(Text, {
-    key: label
-  }, h(Text, {
-    dimColor: true
-  }, label, ": "), value);
-  return h(Box, {
-    key: "details",
-    flexDirection: "column",
-    gap: 1
-  }, h(Box, {
-    key: "tokens",
-    flexDirection: "column"
-  }, line(say.output, tokensText(project.tokens.output)), line(say.cacheReads, tokensText(project.tokens.cacheRead)), models.map(([model, sum]) => line(model, tokensText(spent(sum))))), project.kinds.length === 0 ? h(Text, {
-    key: "none",
-    dimColor: true
-  }, say.noAgents) : h(Box, {
-    key: "kinds",
-    flexDirection: "column"
-  }, project.kinds.map((kind) => h(Text, {
-    key: kind.type
-  }, kind.type, " ", h(Text, {
-    dimColor: true
-  }, say.agentLine(kind.runs, tokensText(kind.tokens), spanText(kind.ms)))))), project.runs.length === 0 ? null : h(Box, {
-    key: "runs",
-    flexDirection: "column"
-  }, h(Text, {
-    dimColor: true
-  }, say.recent), project.runs.slice(0, MAX_RUNS).map((run, index) => h(Text, {
-    key: `r${index}`,
-    color: run.isLive ? "claude" : undefined,
-    dimColor: !run.isLive
-  }, run.isLive ? "● " : "", run.description || run.type, " · ", tokensText(run.tokens)))));
-}
-function usageBlock(ui, view, project) {
-  const { Svg, Text } = ui;
-  const say = words();
-  const stats = [
-    { label: say.spent, value: tokensText(spent(project.tokens)) },
-    { label: say.week, value: tokensText(project.week) },
-    { label: say.sessions, value: String(project.sessions) },
-    { label: say.agentRuns, value: String(project.kinds.reduce((sum, kind) => sum + kind.runs, 0)) }
-  ];
-  return section(ui, view, { key: "usage", title: say.usage }, [
-    view.isText ? h(Text, {
-      key: "stats"
-    }, stats.map((stat) => `${stat.label} ${stat.value}`).join(" · ")) : h(Svg, {
-      key: "stats",
-      ...view.motion.pic(`stats:${project.root}`, statsPic(stats, rowWidth(view.columns)))
-    }),
-    view.unfolded.includes(FOLD.details) ? detailsBlock(ui, project) : null,
-    foldButton(ui, view, { name: FOLD.details, label: say.moreDetails })
-  ]);
-}
-function detailPane(ui, view, project) {
-  const { Box, Text, Button } = ui;
-  const say = words();
-  return h(Box, {
-    flexDirection: "column",
-    gap: 3,
-    alignItems: "flex-start"
-  }, view.error === "" ? null : h(Text, {
-    key: "err",
-    color: "error"
-  }, view.error), flush(ui, "back-row", h(Button, {
-    key: "back",
-    label: say.back,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.acts.select("")
-  })), headBlock(ui, view, project), nextBlock(ui, view, project), leftOffBlock(ui, view, project), requestsBlock(ui, view, project), chatsBlock(ui, view, project), plansBlock(ui, view, project), usageBlock(ui, view, project), flush(ui, "hide-row", h(Button, {
-    key: "hide",
-    label: say.hide,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.acts.hide(project.root)
-  })));
-}
-
-const MAX_ROWS = 40;
-function headLine(ui, view, text) {
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: "line",
-    flexDirection: "column"
-  }, view.home, h(Text, {
-    dimColor: true
-  }, text));
-}
-function listHead(ui, view) {
-  const { Box, Button, Text } = ui;
-  const say = words();
-  const projects = view.snapshot?.projects ?? [];
-  const live = projects.filter((project) => project.isLive).length;
-  const text = view.busy?.label === "estimate" ? busyText(view.busy) : say.hubDetail(projects.length, live);
-  return h(Box, {
-    flexDirection: "column",
-    gap: 1,
-    key: "head"
-  }, headLine(ui, view, text), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center"
-  }, view.missing > 0 && view.busy === null ? h(Button, {
-    key: "estimate",
-    label: say.estimateAll,
-    plain: true,
-    onPress: view.acts.estimate
-  }) : null, view.missing > 0 && view.busy === null ? h(Text, {
-    key: "estimate-cost",
-    dimColor: true
-  }, say.estimateCost(view.missing)) : null, h(Button, {
-    key: "board",
-    label: say.openBoard,
-    plain: true,
-    onPress: view.acts.openBoard
-  })));
-}
-function rowOf(ui, view, project, width) {
-  const { Svg, Button, Box, Text } = ui;
-  const key = `row:${project.root}`;
-  const press = () => view.acts.select(project.root);
-  if (view.isText) {
-    return h(Box, {
-      key,
-      flexDirection: "column"
-    }, h(Button, {
-      key: `${key}:b`,
-      label: `${percentText(project.percent).padStart(5)}  ${project.name}`,
-      plain: true,
-      onPress: press
-    }), h(Text, {
-      dimColor: true
-    }, `       ${tokensText(spent(project.tokens))} · ${stoppedAt(project).slice(0, 60)}`));
-  }
-  return h(Box, {
-    key,
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Svg, {
-    key: `${key}:dot`,
-    ...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)
-  }), h(Box, {
-    flexDirection: "row",
-    flexGrow: 1,
-    flexShrink: 1
-  }, h(Button, {
-    key: `${key}:b`,
-    label: project.name,
-    plain: true,
-    onPress: press
-  })), h(Svg, {
-    key: `${key}:s`,
-    ...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)
-  })), stoppedLine(ui, project, view.nowMs));
-}
-const STOPPED_ROWS = 2;
-function stoppedLine(ui, project, nowMs) {
-  const { Text } = ui;
-  const stopped = stoppedAt(project);
-  if (stopped === "")
-    return null;
-  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs);
-  return h(Text, {
-    key: "stopped",
-    dimColor: true,
-    maxLines: STOPPED_ROWS
-  }, `${when} · ${stopped}`);
-}
-function budgeted(pic, project) {
-  if (project.isLive)
-    return pic;
-  const { isInteractive: _frame, ...still } = pic;
-  return still;
-}
-function listPane(ui, view) {
-  const { Box, Text, Svg, Button } = ui;
-  const say = words();
-  const width = rowWidth(view.columns);
-  const snapshot = view.snapshot;
-  if (snapshot === null) {
-    return h(Box, {
-      flexDirection: "column",
-      gap: 1
-    }, view.home, h(Text, null, say.scanning), h(Text, {
-      dimColor: true
-    }, view.error === "" ? say.scanningFirst : view.error));
-  }
-  const projects = snapshot.projects;
-  return h(Box, {
-    flexDirection: "column",
-    gap: 1
-  }, listHead(ui, view), view.error === "" ? null : h(Text, {
-    key: "err",
-    color: "error"
-  }, view.error), projects.length === 0 ? h(Text, {
-    key: "none",
-    dimColor: true
-  }, say.empty) : null, !view.isText && projects.length > 1 ? h(Svg, {
-    key: "map",
-    ...view.motion.pic("map", mapPic(projects, width))
-  }) : null, h(Box, {
-    key: "rows",
-    flexDirection: "column"
-  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), projects.length > MAX_ROWS ? h(Text, {
-    key: "more",
-    dimColor: true
-  }, say.moreRows(projects.length - MAX_ROWS)) : null, snapshot.other.folders > 0 ? h(Text, {
-    key: "other",
-    dimColor: true
-  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? h(Box, {
-    key: "shown-row",
-    flexDirection: "row",
-    gap: 1,
-    alignItems: "center"
-  }, h(Button, {
-    key: "shown",
-    label: say.showHidden,
-    plain: true,
-    dimColor: true,
-    onPress: view.acts.showHidden
-  }), h(Text, {
-    key: "shown-count",
-    dimColor: true
-  }, say.hiddenCount(snapshot.hidden))) : null);
-}
-function paneTree(ui, view) {
-  const project = view.snapshot?.projects.find((one) => one.root === view.selected);
-  return project === undefined ? listPane(ui, view) : detailPane(ui, view, project);
 }
 
 const ROWS_SHOWN = 8;
@@ -7061,7 +7033,8 @@ function actsOf($) {
     see: (root, id) => void answer($, root, { id, text: "", state: "seen" }).catch(failed),
     drop: (root, id) => void answer($, root, { id, text: "", state: "dropped", note: words().droppedNote }).catch(failed),
     openPage: (root) => void openPage($, root).catch(failed),
-    compile: (root) => void compile($, root)
+    compile: (root) => void compile($, root),
+    load: (root) => void ensureChat($).then(() => loadHeld($, root)).catch(failed)
   };
 }
 async function platformOf($) {
@@ -7317,6 +7290,8 @@ function actionsOf($, snapshot) {
   return {
     select: (root) => {
       update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root));
+      if (root !== "")
+        requestsHeld.acts?.load(root);
     },
     togglePlan: (path) => void update($, openPlanAtom, (open) => open === path ? "" : path),
     openChat: (id) => {

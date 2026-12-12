@@ -65,6 +65,7 @@ test('the board groups projects by how lately they were worked on and sums only 
   expect(BV.list(board, new Set(), bw, at).map((b: any) => b.key)).toEqual(['h:week', '/w/a', 'h:month', '/w/b', 'h:older', '/w/c'])
   const sum = clean(BV.summary(board, bw, at))
   expect(sum).toContain('3 proje. Birinde şu an çalışılıyor.')
+  expect([2, 3, 6, 9, 10].map(n => bw.summary(12, n).split('. ')[1])).toEqual(["2'sinde şu an çalışılıyor.", "3'ünde şu an çalışılıyor.", "6'sında şu an çalışılıyor.", "9'unda şu an çalışılıyor.", "10'unda şu an çalışılıyor."])
   expect(sum).toContain("10 isteğin 6'sı yapıldı, 4 tanesi eksik ya da sürüyor")
 })
 

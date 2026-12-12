@@ -10,10 +10,13 @@ function boardTrOf(n) {
   return `${n}${whole % 1000 ? "'ü" : "'i"}`
 }
 
+// "6'sında", "2'sinde": the place ending follows the last vowel of the one before it.
+const boardTrIn = n => { const of = boardTrOf(n); return `${of}${/[ıua]$/.test(of) ? 'nda' : 'nde'}` }
+
 globalThis.BOARD_WORDS = {
   tr: {
     locale: 'tr-TR', title: 'Projeler',
-    summary: (n, live) => `${n} proje. ${live ? `${live === 1 ? 'Birinde' : `${boardTrOf(live)}nde`} şu an çalışılıyor.` : 'Şu an çalışılan yok.'}`,
+    summary: (n, live) => `${n} proje. ${live ? `${live === 1 ? 'Birinde' : boardTrIn(live)} şu an çalışılıyor.` : 'Şu an çalışılan yok.'}`,
     allAsked: (total, done, open) => `Listesi çıkarılmış projelerde ${total} isteğin ${boardTrOf(done)} yapıldı${open ? `, ${open} tanesi eksik ya da sürüyor` : ''}.`,
     readAgo: ago => `Veri ${ago} okundu`,
     week: 'Bu hafta çalışılanlar', month: 'Bu ay', older: 'Daha eski',

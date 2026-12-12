@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { boardOfScript, dataScript, resetPageSync, syncPages } from '../hooks/board'
-import { autoCompile, BOARD_STALE_MS, COMPILE_EVERY_MS, COMPILE_QUIET_MS, compileGate, compileStampPath, freshFiles, fullRead, refreshOne, wanted } from '../hooks/fresh'
+import { autoCompile, BOARD_STALE_MS, COMPILE_EVERY_MS, COMPILE_QUIET_MS, PAGES_PER_READ, compileGate, compileStampPath, freshFiles, fullRead, otherPages, refreshOne, wanted } from '../hooks/fresh'
 import type { FreshCtx, FreshIo } from '../hooks/fresh'
 import { emptyLedger, record } from '../hooks/ledger'
 import { claimed } from '../hooks/ledger-lock'
@@ -231,4 +231,20 @@ test('a turn\'s end does all of it in order, and asks made while it runs are run
   expect(world.boards).toHaveLength(1)
   expect(boardOfScript(world.files[`${OWN}/data.js`] ?? '')?.at).toBe(DAY0)
   expect(world.counts).toHaveLength(2)
+})
+
+test('after a full read the other projects get a page too: a few a read, the stale and missing ones, never this chat\'s', async () => {
+  const world = worldOf()
+  const roots = ['/w/a', '/w/b', '/w/c', '/w/d', '/w/e']
+  const lastAt = new Date(DAY0 - MINUTE).toISOString()
+  const snapshot: Snapshot = { at: DAY0, projects: [project(ROOT), ...roots.map(root => ({ ...project(root), lastAt }))], other: { folders: 0, tokens: 0 }, hidden: 0 }
+  // /w/a already has a page newer than its last work; the rest have none.
+  const io = ioOf(world, { [`${OWN}/p`]: [{ name: pageDataPath(OWN, '/w/a').split('/').pop() as string, kind: 'file', size: 1, mtimeMs: DAY0 }] })
+  const out = await otherPages(io, ctxOf(world), snapshot)
+  const made = out.projects.filter(one => one.pageKey !== undefined).map(one => one.root)
+  expect(made).toEqual(['/w/b', '/w/c', '/w/d'])
+  expect(made.length).toBe(PAGES_PER_READ)
+  for (const root of made) expect(world.files[pageDataPath(OWN, root)]).toContain('window.PROJECT_PAGE=')
+  expect(world.files[pageDataPath(OWN, ROOT)]).toBeUndefined()
+  expect(world.files[pageDataPath(OWN, '/w/a')]).toBeUndefined()
 })

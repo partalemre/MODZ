@@ -7,8 +7,8 @@ import { freshLedger, readLedger } from './ledger-io'
 import type { LedgerIo } from './ledger-io'
 import { resolveLinks } from './ledger-links'
 import { claimed, locked } from './ledger-lock'
-import { ledgerPath } from './page-key'
-import { filesOf, refreshProjectPage } from './project-page'
+import { ledgerPath, pageDataPath, pageKey } from './page-key'
+import { buildProjectPage, filesOf, refreshProjectPage, writeProjectPage } from './project-page'
 import { isAgentFile, sessionOf } from './scan'
 import type { Ask, FileSum, ProjectPage, RequestCounts, Snapshot } from '../types'
 
@@ -27,6 +27,8 @@ export const COMPILE_QUIET_MS = 30 * 60_000
 export const COMPILE_EVERY_MS = 60 * 60_000
 const COMPILE_HOLD_MS = 10 * 60_000
 export const COMPILE_CHUNKS = 2
+// A project's first page reads every chat it ever had, so a full read makes only this many pages for other projects.
+export const PAGES_PER_READ = 3
 const JSONL = '.jsonl'
 
 export type FreshIo = Io & LedgerIo
@@ -107,6 +109,27 @@ const boardLocked = <T>(io: FreshIo, own: string, work: () => Promise<T>): Promi
 /** The pane's compile press under the same lock across processes as one on its own; null when another holds it. */
 export const compileLocked = <T>(io: FreshIo, path: string, work: () => Promise<T>): Promise<T | null> => claimed(io, `${path}.compile`, COMPILE_HOLD_MS, work)
 
+/** After a full read, the projects that have no page yet, or one older than their last work, get one: the most lately
+ * worked on first, PAGES_PER_READ a read, never this chat's own (refreshOne writes that). Returns the snapshot with
+ * the new pages named, so the board links to them at once. */
+export async function otherPages(io: FreshIo, ctx: FreshCtx, snapshot: Snapshot): Promise<Snapshot> {
+  const { own } = ctx.paths
+  const written = new Map((await io.list(`${own}/p`).catch(() => [])).map(entry => [entry.name, entry.mtimeMs]))
+  const made = new Set<string>()
+  for (const project of snapshot.projects) {
+    if (made.size >= PAGES_PER_READ) break
+    const pageAt = written.get(`${pageKey(project.root)}.js`) ?? 0
+    if (project.root === ctx.root || pageAt >= (Date.parse(project.lastAt) || 0)) continue
+    const built = await buildProjectPage(io, { own, project, files: await filesOf(io, own, project), nowMs: await io.now() })
+      .then(page => writeProjectPage(io, own, page).then(() => true))
+      .catch((error: unknown) => (io.log?.(`projects: no page for ${project.name} (${why(error)})`), false))
+    if (built) made.add(project.root)
+  }
+  if (made.size === 0) return snapshot
+
+  return { ...snapshot, projects: snapshot.projects.map(project => (made.has(project.root) ? { ...project, pageKey: pageKey(project.root) } : project)) }
+}
+
 /** The whole board read again and written, when it is older than BOARD_STALE_MS and no other process is at it (asked
  * again once the lock is held); null when it was not. */
 export async function fullRead(io: FreshIo, ctx: FreshCtx): Promise<Snapshot | null> {
@@ -118,7 +141,7 @@ export async function fullRead(io: FreshIo, ctx: FreshCtx): Promise<Snapshot | n
     const done = await claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
       if (!(await isStale())) return null
       await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
-      const snapshot = await collect(io, ctx.paths, () => undefined)
+      const snapshot = await otherPages(io, ctx, await collect(io, ctx.paths, () => undefined))
       await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot))
       await boardLocked(io, own, () => writeData(io, own, snapshot))
       await ctx.onBoard(snapshot)

@@ -312,6 +312,13 @@ test("a project's requests show by state, and the owner's two answers write his 
 
     return { value: undefined }
   })
+  // The ledger is written beside itself and moved into place.
+  on('fs.rename', (_: any, e: any) => {
+    written[String(e.to)] = written[String(e.from)] ?? ''
+    delete written[String(e.from)]
+
+    return { value: undefined }
+  })
   on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('.json') && String(e.path).includes('/ledger/') }))
   on('session.id', () => ({ value: 'chat9' }))
   on('session.messages', () => ({ value: [{ role: 'user', text: 'add the export button', toolUses: [], uuid: '33333333-cccc' }] }))

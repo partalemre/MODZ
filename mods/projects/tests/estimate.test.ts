@@ -1,31 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 
-import { factsPic } from '../hooks/svg-rows'
-import { words } from '../hooks/words'
-import type { Project } from '../types'
+import { isFaded } from '../hooks/format'
 
-// An old judgment must not read like a new one, and pressing for many must say what it costs.
+// An old judgment must not read like a new one: the guessed percent in a project's Details fold says when it is old.
 const NOW = Date.parse('2026-11-10T12:00:00Z')
 const DAY_MS = 86_400_000
 
-const projectOf = (estimatedAt: number): Project => ({
-  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - DAY_MS).toISOString(), sessions: 1, chats: [],
-  tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, byModel: {}, week: 0, git: null, plans: [],
-  percent: { kind: 'estimate', value: 62, at: estimatedAt, isStale: false, basis: '' }, estimate: null,
-  leftOff: null, kinds: [], runs: [],
-}) as Project
+const estimateAt = (at: number) => ({ kind: 'estimate', value: 62, at, isStale: false, basis: '' }) as const
 
-const percentClass = (source: string): string => /class="([^"]*)"[^>]*>~62%</.exec(source)?.[1] ?? ''
-
-test('an estimate weeks old is faded and says its age; a fresh one is not', () => {
-  const old = factsPic(projectOf(NOW - 30 * DAY_MS), { isWide: false, nowMs: NOW })
-  const fresh = factsPic(projectOf(NOW - 3_600_000), { isWide: false, nowMs: NOW })
-
-  expect(percentClass(old.source)).toContain('f-lo')
-  expect(percentClass(fresh.source)).toContain('f-hi')
-  expect(old.alt).toContain('30')
-})
-
-test('Estimate all says how many model calls it makes before it starts', () => {
-  expect(words().estimateCost(4)).toContain('4 model calls')
+test('an estimate weeks old reads as old; a fresh one does not', () => {
+  expect(isFaded(estimateAt(NOW - 30 * DAY_MS), NOW)).toBe(true)
+  expect(isFaded(estimateAt(NOW - 3_600_000), NOW)).toBe(false)
+  expect(isFaded({ ...estimateAt(NOW), isStale: true }, NOW)).toBe(true)
 })

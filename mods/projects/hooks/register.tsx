@@ -15,6 +15,7 @@ import { pinned } from './kit/pin'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
+import { requestsHeld } from './requests-block'
 import { wireRequests } from './requests-hooks'
 import type { PaneActions } from './view'
 import { words } from './words'
@@ -181,8 +182,11 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
   const all = snapshot?.projects ?? []
 
   return {
+    // The project's ledger is read here too: the pane's own write of `selected` does not reach this mod's state.set
+    // hook (an event raised beneath a plugin's own call skips its hooks), so only the chat's own project had its list.
     select: root => {
       void update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root))
+      if (root !== '') requestsHeld.acts?.load(root)
     },
     togglePlan: path => void update($, openPlanAtom, open => (open === path ? '' : path)),
     openChat: id => {

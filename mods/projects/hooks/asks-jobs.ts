@@ -22,6 +22,8 @@ const CODEX_VALUED = new Set(['-p', '--profile', '-m', '--model', '-s', '--sandb
 const AGENTAPI_VALUED = new Set(['--model', '--title', '--workspace', '--mode'])
 const STATUS_WORDS = new Set(['--help', '-h', '--version', '-V', 'help'])
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
+// Most Bash calls name neither program: they are not cut at all.
+const PROGRAMS = /codex|agy|agentapi/
 const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')'])
 
 // A heredoc's command before its line ends.
@@ -286,7 +288,7 @@ function jobCall(call: { id: string; at: string; description: string }, found: F
 /** The jobs of a transcript's Bash call block; none for any other call. */
 export function jobsOfBlock(block: { name?: string; id?: string; input?: Record<string, unknown> }, at: string): JobCall[] {
   const command = block.input?.command
-  if (block.name !== 'Bash' || typeof command !== 'string' || typeof block.id !== 'string') return []
+  if (block.name !== 'Bash' || typeof command !== 'string' || typeof block.id !== 'string' || !PROGRAMS.test(command)) return []
   const description = typeof block.input?.description === 'string' ? block.input.description : ''
 
   return jobsOfCall({ id: block.id, at, command, description })

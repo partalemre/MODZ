@@ -12,6 +12,8 @@
 //   G json                           the last agent_message event
 //   E first last calls               the file's first and last time, its tool calls
 // A session that is an import of a Claude chat (`claude-session-filter`) or of an unknown originator stops at its M row.
+// `zstd` (awk -v) is the zstd program to unpack with; a file that gives no line at all prints no E row, so it is not
+// kept as read and is tried again next time.
 
 /** The originators whose sessions are kept: Sol started by `codex exec`, and the owner's own chats in Codex's apps. */
 export const SOL_ORIGINATOR = 'codex_exec'
@@ -36,7 +38,7 @@ function line1(text,   head, rest) {
     rest = substr(text, index(text, "\"payload\":{"))
     origin = grab(rest, "\"originator\":\"[^\"]*\"", 14)
     print "M\t" grab(rest, "\"id\":\"[^\"]*\"", 6) "\t" grab(rest, "\"timestamp\":\"[^\"]*\"", 13) "\t" grab(rest, "\"cwd\":\"[^\"]*\"", 7) "\t" origin "\t" grab(rest, "\"thread_source\":\"[^\"]*\"", 17) "\t" grab(rest, "\"parent_thread_id\":\"[^\"]*\"", 20)
-    # A desktop session with no thread_source never ran a turn (445 of 462 such on 2026-12-13): nothing to read.
+    # A desktop session with no thread_source names no model (445 of 462 such on 2026-12-13): left out unread.
     return keep(origin) && (origin != "Codex Desktop" || index(rest, "\"thread_source\":\""))
   }
   if (model == "" && index(head, "\"type\":\"turn_context\"")) { model = grab(text, "\"model\":\"[^\"]*\"", 9); if (model != "") print "C\t" model; return 1 }
@@ -53,7 +55,7 @@ function readFile(f,   cmd, text) {
   print "F\t" f
   first = ""; last = ""; n = 0; model = ""; tokens = ""; done = ""; said = ""; typed = 0; asked = 0; calls = 0
   if (f ~ /\.zst$/) {
-    cmd = index(f, "'") ? "true" : "zstd -dc -- '" f "' 2>/dev/null"
+    cmd = index(f, "'") || zstd == "" ? "true" : "'" zstd "' -dc -- '" f "' 2>/dev/null"
     while ((cmd | getline text) > 0) if (!line1(text)) break
     close(cmd)
   } else {
@@ -63,7 +65,7 @@ function readFile(f,   cmd, text) {
   if (tokens != "") print "T\t{" tokens "}"
   if (done != "") print "R\t" blank(done)
   if (said != "") print "G\t" blank(said)
-  print "E\t" first "\t" last "\t" calls
+  if (n > 0) print "E\t" first "\t" last "\t" calls
 }
 BEGIN { HEAD = 400; split("KEPT", kept, "|"); for (i = 1; i < ARGC; i++) readFile(ARGV[i]); exit }
 `.replace('KEPT', () => KEPT.join('|'))
@@ -73,7 +75,7 @@ BEGIN { HEAD = 400; split("KEPT", kept, "|"); for (i = 1; i < ARGC; i++) readFil
 export type CodexRecord = {
   id: string
   originator: string
-  // 'subagent' for a thread one of his chats spawned, whose spend belongs to `parent`.
+  // `parent`: the session that spawned this one (a helper thread, a guardian review), whose spend it is part of.
   source: string
   parent: string
   cwd: string
@@ -90,7 +92,7 @@ export type CodexRecord = {
   reply: string
 }
 
-const PROMPT_MAX = 600
+const TEXT_MAX = 600
 const REQUEST_MARK = '## My request for Codex:'
 const TAB = '\t'
 
@@ -116,6 +118,7 @@ function unescaped(text: string): string {
 }
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+const clip = (text: string): string => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX - 1)}…` : text)
 const numberOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
 function partsText(content: unknown): string {
@@ -127,7 +130,7 @@ function ownWords(text: string): string {
   const mark = text.indexOf(REQUEST_MARK)
   const words = (mark >= 0 ? text.slice(mark + REQUEST_MARK.length) : text).trim()
 
-  return words.length > PROMPT_MAX ? `${words.slice(0, PROMPT_MAX - 1)}…` : words
+  return clip(words)
 }
 
 function promptOf(typed: string, asked: string): string {
@@ -142,7 +145,7 @@ function promptOf(typed: string, asked: string): string {
 function replyOf(done: string, said: string): string {
   const last = textOf((parse(done).payload as Json | undefined)?.last_agent_message) || textOf((parse(said).payload as Json | undefined)?.message)
 
-  return last.trim()
+  return clip(last.trim())
 }
 
 type Building = { meta: string[]; model: string; typed: string; asked: string; tokens: string; done: string; said: string; end: string[] }

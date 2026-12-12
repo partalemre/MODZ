@@ -23,8 +23,12 @@ const BATCH = 100
 const REREAD_MS = 60_000
 const SQLITE_MS = 8000
 const ROLLOUT = /^rollout-.*\.jsonl(\.zst)?$/
+const ZST = '.zst'
 const DATE_PART = /^\d+$/
 const DAY_DEPTH = 3
+// Where zstd sits when the app's PATH (a desktop app's is short) does not name it.
+const ZSTD_PLACES = ['/opt/homebrew/bin/zstd', '/usr/local/bin/zstd', '/usr/bin/zstd']
+const PROBE_MS = 3000
 const HOME_IN_ROOT = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)/
 
 type Kept = { stamp: string; readAt: number; record: CodexRecord | null }
@@ -71,10 +75,19 @@ async function loadCache(io: OutsideIo, path: string): Promise<CodexCache> {
   return { version: CACHE_VERSION, files: {} }
 }
 
-async function awkRows(io: OutsideIo, paths: readonly string[]): Promise<string> {
+// The zstd to unpack aged rollouts with; '' when there is none, and those rollouts stay unread (and are not kept).
+async function zstdOf(io: OutsideIo): Promise<string> {
+  const probe = await io.run(['zstd', '--version'], PROBE_MS).catch(() => ({ exitCode: 1, stdout: '' }))
+  if (probe.exitCode === 0) return 'zstd'
+  for (const place of ZSTD_PLACES) if (await io.exists(place).catch(() => false)) return place
+
+  return ''
+}
+
+async function awkRows(io: OutsideIo, paths: readonly string[], zstd: string): Promise<string> {
   const out: string[] = []
   try {
-    const stream = io.spawn(['awk', CODEX_AWK, ...paths])
+    const stream = io.spawn(['awk', '-v', `zstd=${zstd}`, CODEX_AWK, ...paths])
     for await (const chunk of stream) if (chunk.stream === 'stdout') out.push(chunk.text)
     await stream.result
   } catch {
@@ -93,17 +106,19 @@ async function readCodex(io: OutsideIo, spec: { own: string; dir: string; nowMs:
 
     return kept !== undefined && (kept.stamp === one.stamp || spec.nowMs - kept.readAt < REREAD_MS)
   }
-  const stale = found.filter(one => !isFresh(one))
+  const unread = found.filter(one => !isFresh(one))
+  const zstd = unread.some(one => one.path.endsWith(ZST)) ? await zstdOf(io) : ''
+  const stale = unread.filter(one => zstd !== '' || !one.path.endsWith(ZST))
   const files: Record<string, Kept> = {}
   for (const one of found) if (isFresh(one)) files[one.path] = cache.files[one.path] as Kept
   for (let at = 0; at < stale.length; at += BATCH) {
     const batch = stale.slice(at, at + BATCH)
-    const read = parseCodexRows(await awkRows(io, batch.map(one => one.path)))
+    const read = parseCodexRows(await awkRows(io, batch.map(one => one.path), zstd))
     for (const one of batch) if (read.has(one.path)) files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null }
   }
   const next = { version: CACHE_VERSION, files }
   held.set(cachePath, next)
-  const isChanged = stale.length > 0 || Object.keys(cache.files).length !== found.length
+  const isChanged = stale.length > 0 || Object.keys(cache.files).length !== Object.keys(files).length
   const text = isChanged ? JSON.stringify(next) : ''
   if (isChanged && text.length <= CACHE_MAX_CHARS) await io.write(cachePath, text).catch(() => undefined)
 

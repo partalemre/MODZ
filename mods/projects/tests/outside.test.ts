@@ -12,7 +12,8 @@ import { parseCodexRows } from '../hooks/outside-codex'
 import type { CodexRecord } from '../hooks/outside-codex'
 import { isoOf, parseNeonRows } from '../hooks/outside-neon'
 import type { NeonRow } from '../hooks/outside-neon'
-import { homeOf, immutableUri, NO_RECORDS } from '../hooks/outside-read'
+import { homeOf, immutableUri, NO_RECORDS, readToolRecords } from '../hooks/outside-read'
+import type { OutsideIo } from '../hooks/outside-read'
 import type { ToolRecords } from '../hooks/outside-read'
 
 // Sol (Codex) and Neon (Antigravity) jobs: found in a call's command, matched to the record their tool wrote, filed as
@@ -153,12 +154,24 @@ test('of two sessions in the window, the one in the folder the call named wins; 
   expect(jobRun(fresh, newMatching(tools([]), [fresh]), NOW)).toMatchObject({ isFinished: false, description: '$(cat BRIEF.md)' })
 })
 
+test('a Sol job counts the threads its session spawned, and a thread is never a job\'s own session', () => {
+  const records = tools([
+    record({ id: 'top', startedAt: at(1), first: at(1), last: at(60), tokens: 1000, cacheRead: 10, tools: 3 }),
+    record({ id: 'helper', parent: 'top', startedAt: at(2), first: at(2), last: at(300), tokens: 500, cacheRead: 5, tools: 30 }),
+    record({ id: 'guard', parent: 'top', startedAt: at(1.5), tokens: 7, cacheRead: 0, tools: 0 }),
+  ])
+  const one = job({})
+  expect(jobRun(one, newMatching(records, [one]), NOW)).toMatchObject({ startedAt: at(1), tokens: 1507, cacheRead: 15, tools: 33, ms: 299_000 })
+  const late = job({ id: 'sol:z', at: at(2.5) })
+  expect(jobRun(late, newMatching(records, [late]), NOW).tokens).toBe(0)
+})
+
 const neonRow = (over: Partial<NeonRow>): NeonRow => ({ id: 'n1', title: 'Rules test (Claude verdi)', preview: 'Rules test (Claude verdi)', steps: 8, modifiedAt: at(4000), inputAt: at(20), folders: [], isRunning: false, ...over })
 
 test('a Neon job is its conversation by title and nearest prompt time; it has steps but no tokens or time', () => {
   const neon = job({ id: 'neon:t2', via: 'antigravity', title: 'Rules test (Claude verdi)', model: 'gemini-4-neon' })
   const records = tools([], [neonRow({ id: 'old', inputAt: at(-86_400) }), neonRow({}), neonRow({ id: 'x', title: 'Other (Claude verdi)', inputAt: at(1) })])
-  expect(jobRun(neon, newMatching(records, [neon]), NOW)).toMatchObject({ type: 'neon', via: 'antigravity', steps: 8, tokens: 0, ms: 0, usd: null, model: 'gemini-4-neon', startedAt: at(20), report: '', isFinished: true })
+  expect(jobRun(neon, newMatching(records, [neon]), NOW)).toMatchObject({ type: 'neon', via: 'antigravity', steps: 8, tokens: 0, ms: 0, usd: null, model: 'gemini-4-neon', startedAt: at(0), report: '', isFinished: true })
   expect(jobRun(neon, newMatching(tools([], [neonRow({ isRunning: true, preview: 'Wrote the three lines' })]), [neon]), NOW)).toMatchObject({ isFinished: false, report: 'Wrote the three lines' })
 })
 
@@ -206,4 +219,41 @@ test('the home folder comes from the config folder, else a project folder; paths
   expect(isInside('/w/application', '/w/app')).toBe(false)
   expect(immutableUri('/h/.g/a b#1.db')).toBe('file:/h/.g/a%20b%231.db?immutable=1')
   expect(immutableUri('C:\\Users\\me\\x.db')).toBe('file:/C:/Users/me/x.db?immutable=1')
+})
+
+type Listing = Record<string, { name: string; kind: string; size: number; mtimeMs: number }[]>
+
+test('rollouts are read once per stamp, and compressed ones only when a zstd is found', async () => {
+  const day = '/h/.codex/sessions/2026/12/08'
+  const listing: Listing = {
+    '/h/.codex/sessions': [{ name: '2026', kind: 'dir', size: 0, mtimeMs: 0 }],
+    '/h/.codex/sessions/2026': [{ name: '12', kind: 'dir', size: 0, mtimeMs: 0 }],
+    '/h/.codex/sessions/2026/12': [{ name: '08', kind: 'dir', size: 0, mtimeMs: 0 }],
+    [day]: [{ name: 'rollout-a.jsonl', kind: 'file', size: 10, mtimeMs: 1 }, { name: 'rollout-b.jsonl.zst', kind: 'file', size: 5, mtimeMs: 1 }, { name: 'notes.txt', kind: 'file', size: 1, mtimeMs: 1 }],
+  }
+  const asked: string[][] = []
+  const files: Record<string, string> = {}
+  const io = {
+    list: async (dir: string) => listing[dir] ?? [],
+    read: async (path: string) => files[path] ?? '',
+    write: async (path: string, text: string) => { files[path] = text },
+    exists: async () => false,
+    run: async () => ({ exitCode: 1, stdout: '' }),
+    spawn: (argv: readonly string[]) => {
+      const paths = argv.slice(4)
+      asked.push(paths)
+      const out = paths.map(path => [`F\t${path}`, meta('s-a', at(0), '/w/app', 'codex_exec'), 'C\tgpt-sol', `E\t${at(0)}\t${at(5)}\t1`].join('\n')).join('\n')
+
+      return Object.assign((async function* () { yield { stream: 'stdout', text: out } })(), { result: Promise.resolve({ code: 0 }) })
+    },
+  } as unknown as OutsideIo
+  const first = await readToolRecords(io, { own: '/own-a', home: '/h', nowMs: NOW })
+  expect(asked).toEqual([[`${day}/rollout-a.jsonl`]])
+  expect(first.codex.map(one => one.id)).toEqual(['s-a'])
+  expect(first.neon).toEqual([])
+  expect(Object.keys(JSON.parse(files['/own-a/outside/codex.json'] ?? '{}').files)).toEqual([`${day}/rollout-a.jsonl`])
+  const again = await readToolRecords(io, { own: '/own-a', home: '/h', nowMs: NOW + 1 })
+  expect(asked.length).toBe(1)
+  expect(again.codex.map(one => one.id)).toEqual(['s-a'])
+  expect(await readToolRecords(io, { own: '/own-a', home: '', nowMs: NOW })).toBe(NO_RECORDS)
 })

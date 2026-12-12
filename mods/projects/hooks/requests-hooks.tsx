@@ -213,6 +213,7 @@ function actsOf($: EngineInterface): RequestActs {
     drop: (root, id) => void answer($, root, { id, text: '', state: 'dropped', note: words().droppedNote }).catch(failed),
     openPage: root => void openPage($, root).catch(failed),
     compile: root => void compile($, root),
+    load: root => void ensureChat($).then(() => loadHeld($, root)).catch(failed),
   }
 }
 

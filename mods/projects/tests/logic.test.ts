@@ -2,15 +2,16 @@ import { expect, test } from 'claude-code/testing'
 
 import { growProjects, isShown, joinCopies, LIVE_MS, spent, withClearNames, withLiveNow } from '../hooks/build'
 import { rowWidth } from '../hooks/view'
-import { headerPic, nextPic, planMeterPic, statsPic } from '../hooks/svg-detail'
-import { dotPic, factsPic, mapPic } from '../hooks/svg-rows'
+import { bandPic, headerPic, markPic, planMeterPic, statsPic } from '../hooks/svg-detail'
+import { bandOf, dotPic, progressPic } from '../hooks/svg-rows'
 import { sans } from '../hooks/kit/svg-core'
 import { chatPlanOf, leftOffOf, plainOf } from '../hooks/leftoff'
 import { chatTotals, openSteps, readChats } from '../hooks/chats'
 import { parseEstimate, percentOf } from '../hooks/percent'
 import { parseCeo, parseMarkdown, readPlans } from '../hooks/plans'
-import { spanText } from '../hooks/format'
+import { answerText, restText, spanText, tallyOf } from '../hooks/format'
 import { setLang } from '../hooks/kit/lang'
+import { trIn, trOf, words } from '../hooks/words'
 import { cutWorktree, isMachinery, mergeMoved, resolveRoots } from '../hooks/roots'
 import { parseOutput, scanFiles, sessionOf } from '../hooks/scan'
 import type { ScanIo } from '../hooks/scan'
@@ -204,25 +205,39 @@ const textsOf = (source: string): { x: number; anchor: string; size: number; tex
   text: found[2] ?? '',
 }))
 
-test('a row keeps its age whole, and its token count where there is room', () => {
-  for (const days of [3, 30, 365]) {
-    const project = rowProject({ lastAt: new Date(NOW - days * 86_400_000).toISOString() })
-    expect(factsPic(project, { isWide: false, nowMs: NOW }).source).toContain(`>${days} d<`)
-    expect(factsPic(project, { isWide: true, nowMs: NOW }).source).toContain(`26.9M · ${days} d<`)
-  }
+const COUNTS = { open: 14, doing: 4, written: 4, live: 150, seen: 47, dropped: 3, next: [{ id: 'R9', text: 'Export button', state: 'doing' as const }], done: [], changedAt: '' }
+
+test("a row with a request list draws its count and the four-part band; one without draws when it was worked on", () => {
+  const listed = progressPic(rowProject({ requests: COUNTS }), NOW).source
+  expect(listed).toContain('>197/219<')
+  for (const paint of ['f-ok', 'f-edit', 'f-run', 'f-warn-tint', 's-warn']) expect(listed).toContain(paint)
+  expect(listed).not.toContain('62%')
+  const bare = progressPic(rowProject({}), NOW)
+  expect(bare.source).toContain('>30 d<')
+  expect(bare.source).not.toContain('62')
+  expect(bare.width).toBe(progressPic(rowProject({ requests: COUNTS }), NOW).width)
+})
+
+test("every row's count ends on the same line, whatever its length", () => {
+  const ends = [COUNTS, { ...COUNTS, live: 1, seen: 0, open: 1, doing: 0, written: 0 }].map(requests => textsOf(progressPic(rowProject({ requests }), NOW).source)[0])
+  expect(ends.map(end => end?.anchor)).toEqual(['end', 'end'])
+  expect(ends[0]?.x).toBe(ends[1]?.x)
 })
 
 test("a row's drawings are one control tall, level with its button, and never draw the name the button says", () => {
-  const project = rowProject({ name: 'a-very-long-project-folder-name' })
-  expect(factsPic(project, { isWide: false, nowMs: NOW }).height).toBe(28)
+  const project = rowProject({ name: 'a-very-long-project-folder-name', requests: COUNTS })
+  expect(progressPic(project, NOW).height).toBe(28)
   expect(dotPic(project).height).toBe(28)
-  expect(factsPic(project, { isWide: true, nowMs: NOW }).source).not.toContain(project.name)
+  expect(progressPic(project, NOW).source).not.toContain(project.name)
 })
 
-test('a stale estimate reads dim, a fresh one bright', () => {
-  const stale = factsPic(rowProject({ percent: { kind: 'estimate', value: 62, at: 0, isStale: true, basis: '' } }), { isWide: false, nowMs: NOW }).source
-  const fresh = factsPic(rowProject({}), { isWide: false, nowMs: NOW }).source
-  expect(stale).not.toBe(fresh)
+test('the band gives each state its share and never spills past its width', () => {
+  const tally = tallyOf(COUNTS)!
+  const widths = [...bandOf(tally, { x: 0, y: 0, width: 100, height: 4 }).matchAll(/<rect[^>]*width="([\d.]+)"[^>]*class="f-/g)].map(found => Number(found[1]))
+  expect(widths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(100)
+  expect(widths[0]).toBeGreaterThan(80)
+  const tiny = [...bandOf({ ...tally, done: 500 }, { x: 0, y: 0, width: 60, height: 4 }).matchAll(/<rect[^>]*width="([\d.]+)"[^>]*class="f-/g)].map(found => Number(found[1]))
+  expect(Math.min(...tiny)).toBeGreaterThanOrEqual(2)
 })
 
 test('a row spans the pane: 47 columns is the 424 px body less its slack', () => {
@@ -241,7 +256,9 @@ const NO_NUMBER = { kind: 'none', value: null, at: 0, isStale: false, basis: '' 
 
 test('every colour a drawing names is one it declares, so nothing paints as nothing', () => {
   const live = rowProject({ isLive: true, percent: NO_NUMBER })
-  const sources = [factsPic(live, { isWide: false, nowMs: NOW }), factsPic(rowProject({}), { isWide: true, nowMs: NOW }), dotPic(live), dotPic(rowProject({})), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), nextPic('Write the docs', 414), planMeterPic(plan(1, 2)), planMeterPic(plan(2, 2)), statsPic([{ label: 'Spent', value: '1M' }], 414), mapPic([live, rowProject({})], 414), mapPic([live], 414)].map(pic => pic.source)
+  const listed = rowProject({ requests: COUNTS })
+  const marks = (['open', 'doing', 'written', 'live', 'seen', 'dropped'] as const).map(markPic)
+  const sources = [progressPic(live, NOW), progressPic(listed, NOW), progressPic(rowProject({ requests: { ...COUNTS, open: 0, doing: 0, written: 0 } }), NOW), dotPic(live), dotPic(rowProject({})), dotPic(listed), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), bandPic(tallyOf(COUNTS)!, 414), ...marks, planMeterPic(plan(1, 2)), planMeterPic(plan(2, 2)), statsPic([{ label: 'Spent', value: '1M' }], 414)].map(pic => pic.source)
   for (const source of sources) {
     for (const [, name] of source.matchAll(/var\(--([\w-]+)\)/g)) expect(source).toContain(`--${name}:`)
     for (const [, paint] of source.matchAll(/class="[^"]*\b[fs]-(\w+)/g)) expect(source).toContain(`--${paint}:`)
@@ -322,4 +339,29 @@ test('working chats join their project, and copies bring theirs', () => {
   const work = sum({ path: '/c/projects/x/work.jsonl', tools: 5 })
   const ping = sum({ path: '/c/projects/x/ping.jsonl', tools: 0 })
   expect(growProjects([work, ping], { roots, nowMs: NOW }).get('/w/app')?.chatFiles.map(f => f.path)).toEqual([work.path])
+})
+
+test('Turkish numbers take the suffix of their last spoken word', () => {
+  expect([1, 2, 3, 6, 9, 10, 40, 86, 100, 197, 1000].map(trOf)).toEqual(["1'i", "2'si", "3'ü", "6'sı", "9'u", "10'u", "40'ı", "86'sı", "100'ü", "197'si", "1000'i"])
+  expect([2, 3, 6, 9, 10, 20].map(trIn)).toEqual(["2'sinde", "3'ünde", "6'sında", "9'unda", "10'unda", "20'sinde"])
+})
+
+test('the answer says how much of what was asked is done, in one sentence, and the rest quietly', () => {
+  const tally = tallyOf(COUNTS)!
+  expect(answerText(tally)).toBe('197 of 219 requests are done.')
+  expect(restText(tally)).toBe('4 under way · 4 built, not released · 14 missing · 3 dropped')
+  setLang('tr')
+  try {
+    expect(answerText(tally)).toBe("219 isteğin 197'si yapıldı.")
+    expect(restText(tally)).toBe('4 sürüyor · 4 yazıldı, yayında değil · 14 eksik · 3 vazgeçildi')
+    expect(answerText({ ...tally, done: 219 })).toBe('219 isteğin hepsi yapıldı.')
+    expect(words().listHead(12, 2)).toBe("12 proje, 2'sinde şu an çalışılıyor")
+    expect(words().listHead(12, 1)).toBe('12 proje, birinde şu an çalışılıyor')
+  } finally {
+    setLang('en')
+  }
+  expect(answerText({ done: 0, doing: 0, written: 0, open: 0, dropped: 2, counted: 0 })).toBe('All 2 requests were dropped.')
+  expect(answerText({ done: 1, doing: 0, written: 0, open: 0, dropped: 0, counted: 1 })).toBe('One request, and it is done.')
+  expect(tallyOf({ ...COUNTS, open: 0, doing: 0, written: 0, live: 0, seen: 0, dropped: 0 })).toBeNull()
+  expect(tallyOf(undefined)).toBeNull()
 })

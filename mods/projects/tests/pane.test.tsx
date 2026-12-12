@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Project, Snapshot } from '../types'
 
 const TURKISH = /[çğıöşüİ]/
+const COUNTS = { open: 14, doing: 4, written: 4, live: 150, seen: 47, dropped: 3, next: [{ id: 'R9', text: 'Export button', state: 'doing' as const }], done: [], changedAt: '' }
 
 const project = (over: Partial<Project>): Project => ({
   root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: '2026-11-04T10:00:00.000Z', sessions: 3,
@@ -17,16 +18,18 @@ const project = (over: Partial<Project>): Project => ({
   leftOff: { title: 'Ship', prompt: 'finish the docs', reply: 'working on it', recap: 'Docs are half done.', tasks: [{ subject: 'Write docs', status: 'in_progress' }], at: '' },
   kinds: [{ type: 'Explore', runs: 2, tokens: 3000, tools: 5, ms: 90_000 }],
   runs: [{ type: 'Explore', description: 'Look around', tokens: 1500, tools: 2, first: '2026-11-04T09:00:00.000Z', last: '2026-11-04T09:01:00.000Z', isLive: false }],
+  requests: COUNTS,
+  log: [{ at: Date.parse('2026-11-03T10:00:00.000Z'), subject: 'Add the export button', pr: 12 }],
   ...over,
 })
 
 const NO_NUMBER = { kind: 'none', value: null, at: 0, isStale: false, basis: '' } as const
 const manyPlans = Array.from({ length: 7 }, (_, index) => ({ path: `p${index}.md`, mtimeMs: 0, title: `Plan number ${index + 1}`, done: 0, total: 3, steps: [] }))
-const long = project({ root: '/w/long', name: 'long', plans: manyPlans, percent: NO_NUMBER, estimate: null, leftOff: { title: '', prompt: 'ok', reply: '', recap: `${'word '.repeat(120)}the very last words`, tasks: [{ subject: 'Open task', status: 'pending' }], at: '' } })
+const long = project({ root: '/w/long', name: 'long', requests: undefined, plans: manyPlans, percent: NO_NUMBER, estimate: null, leftOff: { title: '', prompt: 'ok', reply: '', recap: `${'word '.repeat(120)}the very last words`, tasks: [{ subject: 'Open task', status: 'pending' }], at: '' } })
 
 const SNAPSHOT: Snapshot = {
   at: 1,
-  projects: [project({}), project({ root: '/w/bare', name: 'bare', plans: [], percent: NO_NUMBER, estimate: null, leftOff: null, kinds: [], runs: [] }), long],
+  projects: [project({}), project({ root: '/w/bare', name: 'bare', plans: [], percent: NO_NUMBER, estimate: null, leftOff: null, kinds: [], runs: [], requests: undefined, log: undefined }), long],
   other: { folders: 4, tokens: 2_000_000 },
   hidden: 0,
 }
@@ -50,9 +53,9 @@ const hub = {
 
 const ran: string[] = []
 
-async function setup($: any, on: any, disk: Snapshot = SNAPSHOT) {
+async function setup($: any, on: any, disk: Snapshot = SNAPSHOT, env: Record<string, string> = {}) {
   mock.clock(on)
-  mock.env(on, {})
+  mock.env(on, env)
   for (const name of ['command.register', 'ui.log', 'ui.status']) on(name, () => ({ value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
@@ -65,40 +68,47 @@ async function setup($: any, on: any, disk: Snapshot = SNAPSHOT) {
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`${surface}: the list says the percent honestly, in English by default`, async ($: any, on: any) => {
+  test(`${surface}: the list says how much of what was asked is done and what is next, never the guessed percent`, async ($: any, on: any) => {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
-    expect(drawn).toContain('~72%')
-    expect(drawn).toContain('—')
-    expect(drawn).toContain('Open full board')
-    expect(drawn).toContain('Estimate the missing percents')
-    expect(drawn).toContain('3 percents · 3 model calls')
+    expect(drawn).toContain(surface === 'desktop' ? '>197/219<' : '197 of 219 requests done')
+    expect(drawn).toContain('Next: Export button')
+    expect(drawn).toContain('Open the full page')
+    for (const gone of ['72%', 'Estimate the missing percents', 'model call']) expect(drawn).not.toContain(gone)
   })
 
-  test(`${surface}: one project shows its percent basis, stop point, plans, tokens and agents`, async ($: any, on: any) => {
+  test(`${surface}: one project answers first, then its page, what is next, its changes and chats; the rest waits in Details`, async ($: any, on: any) => {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     await pane.press({ key: 'row:/w/app:b' })
     // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
+    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
-    for (const part of ['~72%', "Claude's estimate", 'New saved versions since', 'Docs are half done.', 'Write the docs', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M']) expect(drawn).toContain(part)
-    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat', '1/2 · ', 'Press a chat to open it']) expect(drawn).toContain(part)
-    expect(drawn).not.toContain('Old step')
-    await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:steps' })
-    const chat = JSON.stringify(await pane.drawn())
-    for (const part of ['Earlier list', 'Old step', 'Draft docs', 'Half the docs.']) expect(chat).toContain(part)
+    const order = ['197 of 219 requests are done.', '4 under way · 4 built, not released · 14 missing · 3 dropped', 'Open the project page', 'Export button', 'Add the export button', 'Docs chat', 'Details']
+    const at = order.map(part => drawn.indexOf(part))
+    expect(at.every(index => index >= 0)).toBe(true)
+    expect([...at].sort((x, y) => x - y)).toEqual(at)
+    for (const folded of ['72%', 'Docs are half done.', 'Ship plan', 'Reused (cache)', 'Proofread docs', 'Hide from the list']) expect(drawn).not.toContain(folded)
     await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:b' })
     await pane.drawn()
     expect(ran).toContain('open claude://resume?session=0b8e13f9-283a-45cc-bd75-c920612e4ed8')
     await pane.press({ key: 'fold:details' })
     const details = JSON.stringify(await pane.drawn())
-    for (const part of ['Explore', 'Look around', 'Reused (cache)']) expect(details).toContain(part)
+    for (const part of ['~72%', "Claude's estimate", 'does not come from the request list', 'New saved versions since', 'Docs are half done.', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M', 'Explore', 'Look around', 'Reused (cache)', 'Hide from the list']) expect(details).toContain(part)
     await pane.press({ key: 'fold:details' })
     expect(JSON.stringify(await pane.drawn())).not.toContain('Look around')
+  })
+
+  test(`${surface}: a project with no request list says so and offers the compile in one plain sentence`, async ($: any, on: any) => {
+    await setup($, on)
+    const pane = await $.ui.mount(paneOf(surface))
+    await pane.press({ key: 'row:/w/bare:b' })
+    const drawn = JSON.stringify(await pane.drawn())
+    for (const part of ['No request list has been made for this project yet.', 'Compile past requests', 'haiku']) expect(drawn).toContain(part)
+    expect(drawn).not.toContain('Latest changes')
   })
 
   test(`${surface}: one project has one way back, not two`, { plugins: [hub] }, async ($: any, on: any) => {
@@ -116,6 +126,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     await pane.press({ key: 'row:/w/long:b' })
+    await pane.press({ key: 'fold:details' })
     const end = 'the very last words'
     expect(JSON.stringify(await pane.drawn())).not.toContain(end)
     await pane.press({ key: 'fold:story' })
@@ -132,30 +143,34 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     await pane.press({ key: 'row:/w/long:b' })
+    await pane.press({ key: 'fold:details' })
     expect(JSON.stringify(await pane.drawn())).not.toContain('Plan number 6')
     await pane.press({ key: 'fold:plans' })
     expect(JSON.stringify(await pane.drawn())).toContain('Plan number 6')
   })
 
-  test(`${surface}: no estimate yet: the next step comes from the task list, and the number is honest`, async ($: any, on: any) => {
+  test(`${surface}: no estimate yet: the fold says the number honestly and offers Estimate`, async ($: any, on: any) => {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     await pane.press({ key: 'row:/w/long:b' })
+    await pane.press({ key: 'fold:details' })
     const drawn = JSON.stringify(await pane.drawn())
-    expect(drawn).toContain('Open task')
+    expect(drawn).toContain('No number yet')
     expect(drawn).toContain('No ticked plan to count')
+    expect((await pane.find({ key: 'one' }) as any)?.props.label).toBe('Estimate')
   })
 }
 
-test('the desktop map answers hover by CSS alone, with no script', async ($: any, on: any) => {
-  await setup($, on)
+test('in Turkish the answer and the head take the right suffixes', async ($: any, on: any) => {
+  await setup($, on, SNAPSHOT, { MODZ_LANG: 'tr' })
   const pane = await $.ui.mount(paneOf('desktop'))
+  const list = JSON.stringify(await pane.drawn())
+  expect(list).toContain('"children":["3 proje"]')
+  expect(list).toContain('Tam sayfayı aç')
+  expect(list).toContain('Sırada: Export button')
+  await pane.press({ key: 'row:/w/app:b' })
   const drawn = JSON.stringify(await pane.drawn())
-  expect(drawn).toContain('"isInteractive\":true')
-  const source = drawn
-  expect(source).toContain('.c:hover .t{opacity:1}')
-  expect(source).toContain('.t{opacity:0;pointer-events:none}')
-  expect(source).not.toContain('<script')
+  for (const part of ["219 isteğin 197'si yapıldı.", '4 sürüyor · 4 yazıldı, yayında değil · 14 eksik · 3 vazgeçildi', 'Proje sayfasını aç', 'Sırada', 'Son değişiklikler', 'Son sohbetler', 'Ayrıntı']) expect(drawn).toContain(part)
 })
 
 test('the count sits on the head line as words: no drawing there with nothing to press', async ($: any, on: any) => {
@@ -185,29 +200,10 @@ test('Estimate shows the model\'s failure instead of passing in silence', async 
   await setup($, on)
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/bare:b' })
+  await pane.press({ key: 'fold:details' })
   await pane.press({ key: 'one' })
   expect(JSON.stringify(await pane.drawn())).toContain('Could not estimate: bare (sign-in refused)')
   expect(JSON.stringify(await pane.drawn())).not.toContain('authentication_failed')
-})
-
-test('one failed estimate stays said after the next project\'s succeeds', async ($: any, on: any) => {
-  let calls = 0
-  on('fs.list', () => ({ value: [] }))
-  on('fs.write', () => ({ value: undefined }))
-  on('store.set', () => ({ value: undefined }))
-  on('model.complete', () => {
-    calls += 1
-    if (calls === 1) return { value: { isAnswered: false, reason: 'api-error', status: null, error: 'overloaded', usage: {} } }
-
-    return { value: { isAnswered: true, text: '{"percent": 40, "done": "d", "next": "n"}', usage: {} } }
-  })
-  await setup($, on)
-  const pane = await $.ui.mount(paneOf('desktop'))
-  await pane.press({ key: 'estimate' })
-  const drawn = JSON.stringify(await pane.drawn())
-
-  expect(calls).toBe(3)
-  expect(drawn).toContain('Could not estimate: app (Claude is busy). Try again later.')
 })
 
 test('the language is known when the start hook writes the hub line, even if it runs first', async ($: any, on: any) => {
@@ -256,8 +252,8 @@ test('a person with no snapshot yet still gets a hub row: the pane is what does 
 const morePlans = Array.from({ length: 9 }, (_, index) => ({ ...manyPlans[0]!, path: `q${index}.md` }))
 const liveChat = { ...project({}).chats![0]!, isLive: true, tasks: [] }
 const WORLDS = [
-  { name: 'fewer', snapshot: { ...SNAPSHOT, hidden: 2 }, counts: ['3 percents · 3 model calls', '2 hidden', '1/2 · '] },
-  { name: 'more', snapshot: { ...SNAPSHOT, hidden: 5, projects: [project({ chats: [liveChat] }), { ...long, plans: morePlans }] }, counts: ['2 percents · 2 model calls', '5 hidden', 'no step list · live'] },
+  { name: 'fewer', snapshot: { ...SNAPSHOT, hidden: 2 }, counts: ['2 hidden', ''] },
+  { name: 'more', snapshot: { ...SNAPSHOT, hidden: 5, projects: [project({ chats: [liveChat] }), { ...long, plans: morePlans }] }, counts: ['5 hidden', 'being worked on now'] },
 ]
 
 for (const world of WORLDS) {
@@ -265,40 +261,45 @@ for (const world of WORLDS) {
     await setup($, on, world.snapshot)
     const pane = await $.ui.mount(paneOf('desktop'))
     const labelOf = async (key: string) => ((await pane.find({ key })) as any)?.props.label
-    const [cost, hidden, chat] = world.counts as [string, string, string]
-    expect(await labelOf('estimate')).toBe('Estimate the missing percents')
+    const [hidden, chat] = world.counts as [string, string]
+    expect(await labelOf('board')).toBe('Open the full page')
     expect(await labelOf('shown')).toBe('Show hidden')
-    for (const count of [cost, hidden]) expect(JSON.stringify(await pane.drawn())).toContain(count)
+    expect(JSON.stringify(await pane.drawn())).toContain(hidden)
 
     await pane.press({ key: 'row:/w/app:b' })
     expect(await labelOf('chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:b')).toBe('Docs chat')
+    expect(await labelOf('fold:details')).toBe('Details')
+    if (world.name === 'more') expect(JSON.stringify(await pane.drawn())).toContain(chat)
+    await pane.press({ key: 'fold:details' })
     expect(await labelOf('one-again')).toBe('Estimate again')
-    expect(JSON.stringify(await pane.drawn())).toContain(chat)
+    expect(await labelOf('fold:details')).toBe('Details')
 
     await pane.press({ key: 'back' })
     await pane.press({ key: 'row:/w/long:b' })
+    await pane.press({ key: 'fold:details' })
     expect(await labelOf('fold:plans')).toBe('All plans')
     expect(await labelOf('one')).toBe('Estimate')
     expect(await labelOf('one-again')).toBeUndefined()
   })
 }
 
-test('a list longer than the pane shows says how many more the full board has', async ($: any, on: any) => {
+test('a list longer than the pane shows says how many more the full page has', async ($: any, on: any) => {
   const many = Array.from({ length: 43 }, (_, index) => project({ root: `/w/p${index}`, name: `p${index}` }))
   await setup($, on, { ...SNAPSHOT, projects: many })
   const pane = await $.ui.mount(paneOf('desktop'))
 
-  expect(JSON.stringify(await pane.drawn())).toContain('3 more projects on the full board')
+  expect(JSON.stringify(await pane.drawn())).toContain('3 more projects on the full page')
 })
 
-test("a project's requests show by state, and the owner's two answers write his word to the ledger", async ($: any, on: any) => {
-  const ledger = { version: 1, project: '/w/app', nextId: 3, requests: [
-    { id: 'R1', text: 'Show the requests', state: 'written', note: 'block drawn', asks: [], steps: [], by: 'chat', at: 't1', changedAt: 't1', chat: 'c', history: [] },
-    { id: 'R2', text: 'Old wish', state: 'seen', note: '', asks: [], steps: [], by: 'owner', at: 't0', changedAt: 't0', chat: '', history: [] },
-  ] }
+type Row = { id: string; text: string; state: string; changedAt?: string }
+const ledgerOf = (rows: readonly Row[]) => ({
+  version: 1, project: '/w/app', nextId: rows.length + 1,
+  requests: rows.map(row => ({ note: '', asks: [], steps: [], by: 'chat', at: 't0', changedAt: 't0', chat: 'c', history: [], ...row })),
+})
+
+// A chat in /w/app whose project has a request list on disk; every write is kept so a test can read it back.
+async function withLedger($: any, on: any, ledger: ReturnType<typeof ledgerOf>) {
   const written: Record<string, string> = {}
-  // The ledger's lock waits on the clock for a rival's claim to land: each change moves it on.
-  const LOCK_SETTLE = 1000
   const clock = mock.clock(on)
   mock.env(on, {})
   for (const name of ['command.register', 'ui.log', 'ui.status', 'tool.register']) on(name, () => ({ value: undefined }))
@@ -307,8 +308,7 @@ test("a project's requests show by state, and the owner's two answers write his 
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
   on('fs.write', (_: any, e: any) => {
-    const path = String(e.path)
-    written[path] = String(e.text)
+    written[String(e.path)] = String(e.text)
 
     return { value: undefined }
   })
@@ -331,27 +331,65 @@ test("a project's requests show by state, and the owner's two answers write his 
   })
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w/app' })
   const started = await $.classic.SessionStart({ transcript_path: '/c/projects/x/s.jsonl', cwd: '/w/app' })
+
+  return { written, clock, started }
+}
+
+const savedLedger = (written: Record<string, string>) => JSON.parse(Object.entries(written).find(([path]) => path.includes('/ledger/') && path.endsWith('.json'))?.[1] ?? '{}')
+
+test("a project's requests show by state, and the owner's two answers write his word to the ledger", async ($: any, on: any) => {
+  const ledger = ledgerOf([
+    { id: 'R1', text: 'Show the requests', state: 'written', changedAt: 't1' },
+    { id: 'R2', text: 'Old wish', state: 'seen' },
+    { id: 'R3', text: 'Export to PDF', state: 'live', changedAt: 't2' },
+  ])
+  // The ledger's lock waits on the clock for a rival's claim to land: each change moves it on.
+  const LOCK_SETTLE = 1000
+  const { written, clock, started } = await withLedger($, on, ledger)
   expect(JSON.stringify(started)).toContain('R1 · written · Show the requests')
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/app:b' })
   const drawn = JSON.stringify(await pane.drawn())
-  for (const part of ['Requests (2)', '1 written, not live', '1 seen', 'Show the requests', 'Saw it', 'Drop', 'Open requests and plans', 'Compile past requests', 'haiku']) expect(drawn).toContain(part)
+  for (const part of ['2 of 3 requests are done.', '1 built, not released', 'Waiting for your look', 'Export to PDF', 'Saw it', 'Next', 'Show the requests', 'Drop', 'Open the project page']) expect(drawn).toContain(part)
   expect(drawn).not.toContain('Old wish')
-  await pane.press({ key: 'req:R1:seen' })
+  await pane.press({ key: 'req:R3:seen' })
   await clock.advance(LOCK_SETTLE)
   await pane.drawn()
-  const saved = JSON.parse(written[Object.keys(written).find(path => path.endsWith('.json') && path.includes('/ledger/')) ?? ''] ?? '{}')
-  expect(saved.requests[0]).toMatchObject({ id: 'R1', state: 'seen', by: 'owner' })
-  expect(JSON.stringify(await pane.drawn())).not.toContain('Saw it')
+  expect(savedLedger(written).requests[2]).toMatchObject({ id: 'R3', state: 'seen', by: 'owner' })
+  const after = JSON.stringify(await pane.drawn())
+  expect(after).not.toContain('Saw it')
+  expect(after).not.toContain('Waiting for your look')
+  await pane.press({ key: 'fold:details' })
+  expect(JSON.stringify(await pane.drawn())).toContain('Compile past requests')
   // The owner's answer reaches the chat at its next prompt, once.
   expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).toContain('changed since this chat last looked')
   expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).not.toContain('changed since')
+  await pane.press({ key: 'req:R1:drop' })
+  await clock.advance(LOCK_SETTLE)
+  await pane.drawn()
+  expect(savedLedger(written).requests[0]).toMatchObject({ id: 'R1', state: 'dropped', by: 'owner' })
+  await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' })
   const call = $.tool.call({ tool: 'mcp__projects__requests', tool_use_id: 'r1', action: 'record', requests: [{ text: 'Export button', state: 'doing' }] })
   await clock.advance(LOCK_SETTLE)
   const out = await call
-  expect(JSON.stringify(out)).toContain('recorded R3')
-  const after = JSON.parse(Object.entries(written).find(([path]) => path.includes('/ledger/') && path.endsWith('.json'))?.[1] ?? '{}')
+  expect(JSON.stringify(out)).toContain('recorded R4')
   expect(Object.keys(written).filter(path => path.includes('/ledger/') && path.endsWith('.json'))).toHaveLength(1)
-  expect(after.requests.at(-1)).toMatchObject({ id: 'R3', by: 'chat', chat: 'chat9', asks: [] })
+  expect(savedLedger(written).requests.at(-1)).toMatchObject({ id: 'R4', by: 'chat', chat: 'chat9', asks: [] })
   expect(JSON.stringify(await $.classic.UserPromptSubmit({ prompt: 'go on', cwd: '/w/app' }))).not.toContain('changed since')
+})
+
+test('at most five requests wait for his look in the pane; the rest are counted toward the project page', async ($: any, on: any) => {
+  const rows = Array.from({ length: 7 }, (_, index) => ({ id: `R${index + 1}`, text: `Done thing ${index + 1}`, state: 'live', changedAt: `t${index}` }))
+  await withLedger($, on, ledgerOf([...rows, ...Array.from({ length: 8 }, (_, index) => ({ id: `R${index + 8}`, text: `Missing thing ${index + 1}`, state: 'open' }))]))
+  const pane = await $.ui.mount(paneOf('desktop'))
+  await pane.press({ key: 'row:/w/app:b' })
+  const seen = (await pane.findAll({ type: 'Button' })).filter((b: any) => String(b.props.key).endsWith(':seen'))
+  expect(seen.map((b: any) => b.props.key)).toEqual(['req:R7:seen', 'req:R6:seen', 'req:R5:seen', 'req:R4:seen', 'req:R3:seen'])
+  expect(seen.every((b: any) => b.props.label === 'Saw it')).toBe(true)
+  const drawn = JSON.stringify(await pane.drawn())
+  expect(drawn).toContain('2 more on the project page')
+  expect(drawn).not.toContain('Done thing 1"')
+  expect(drawn).toContain('Missing thing 6')
+  expect(drawn).not.toContain('Missing thing 7')
+  expect(drawn).toContain('2 more"')
 })

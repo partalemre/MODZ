@@ -126,6 +126,13 @@ export type HelperRun = {
   isFinished: boolean
   // Its own step notes or task subjects, oldest first, at most 12.
   notes: string[]
+  // ── Other tools (Sol, Neon) ──
+  // Missing means 'claude'. A Sol or Neon job has type 'sol' / 'neon' and usd null.
+  via?: Via
+  // Neon: its step count (it keeps no token counts: tokens 0).
+  steps?: number
+  // The job's last answer, one line, at most 300 characters.
+  report?: string
 }
 
 export type AskStep = {
@@ -226,6 +233,9 @@ export type ProjectPage = {
   unreadChats: number
   // The oldest asks left out so the file stays under the engine's 4 MiB; missing when none were.
   cutAsks?: number
+  // ── Other tools (Sol, Neon) ──
+  // Chats the owner held himself in Codex or Antigravity inside this project's folders, newest first.
+  outside?: OutsideChat[]
 }
 
 // ── Board: requests and changes ──
@@ -250,3 +260,13 @@ export type RequestCounts = {
 // One commit of the main line (`git log --first-parent`), newest first. A pull request's merge commit shows the PR's
 // title and number; any other commit its subject and `pr: null`. `at` is the commit time in milliseconds.
 export type LogRow = { at: number; subject: string; pr: number | null }
+
+// ── Other tools (Sol, Neon) ──
+// Who did a helper's work: Claude's own helper, Sol (OpenAI Codex, `codex exec`) or Neon (Google Antigravity, `agy is`).
+export type Via = 'claude' | 'codex' | 'antigravity'
+
+// A chat the owner held himself in another tool, in this project's folder. `tokens` counts as everywhere in this mod
+// (fresh input + output; Codex's cached input apart); null where the tool keeps none (Antigravity). `steps`: Codex's
+// tool calls, Antigravity's own step count. `prompt`/`reply`: his first message and the last answer, at most 600
+// characters each; Antigravity keeps neither, so `prompt` is its one-line preview and `reply` ''.
+export type OutsideChat = { id: string; via: 'codex' | 'antigravity'; title: string; first: string; last: string; model: string; tokens: number | null; steps: number; prompt: string; reply: string }

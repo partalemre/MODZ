@@ -14,6 +14,8 @@ const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/
 const STOP = /"stop_reason":"([a-z_]*)"/
 const IMAGE_DATA = /"data":"[^"]*"/g
 const LIST_NAMES = LIST_TOOL_NAMES.map(name => `"name":"${name}"`)
+const JOB_WORDS = ['codex', 'agy', 'agentapi']
+const isJobLine = (line: string): boolean => line.includes('"name":"Bash"') && JOB_WORDS.some(word => line.includes(word))
 
 function usageRow(line: string, at: string): string | null {
   const start = line.indexOf(USAGE)
@@ -42,7 +44,7 @@ function assistantRows(line: string, spec: { isAgent: boolean; at: string; hasSt
   const isCall = line.includes('"type":"tool_use"')
   if (!isCall && !line.includes('{"type":"text"')) return !spec.isAgent && spec.hasStamp ? [...rows, `S${TAB}${spec.at}`] : rows
   if (!spec.isAgent) rows.push(`A${TAB}${line}`)
-  else if (isCall && LIST_NAMES.some(name => line.includes(name))) rows.push(`A${TAB}${line}`)
+  else if (isCall && (LIST_NAMES.some(name => line.includes(name)) || isJobLine(line))) rows.push(`A${TAB}${line}`)
   else if (isCall) rows.push(`K${TAB}${spec.at}`)
 
   return rows

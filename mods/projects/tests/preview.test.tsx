@@ -33,7 +33,7 @@ const STATES = [...Array(184).fill('seen'), ...Array(13).fill('live'), ...Array(
 const LEDGER = {
   version: 1, project: 'campus', nextId: STATES.length + 1,
   requests: STATES.map((state, index) => ({
-    id: `R${index + 1}`, text: REQUEST_TEXTS[index % REQUEST_TEXTS.length], state, note: '', asks: [], steps: [], by: 'chat',
+    id: `R${index + 1}`, text: REQUEST_TEXTS[index % REQUEST_TEXTS.length] ?? '', state, note: '', asks: [], steps: [], by: 'chat',
     at: ago(900 - index), changedAt: ago(900 - index), chat: 'c', history: [],
   })),
 }

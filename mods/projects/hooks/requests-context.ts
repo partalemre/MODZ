@@ -1,6 +1,6 @@
 import { pick } from './kit/lang'
 import { isOpenRow, oneLine } from './ledger'
-import { REQUESTS_TOOL } from './requests-tool'
+import { REQUESTS_TOOL, topicMark } from './requests-tool'
 import type { Ledger, RequestRow } from '../types'
 
 // What the working chat is told about the project's requests. Paid on every prompt, so it stays short: a few lines at
@@ -11,7 +11,7 @@ const TEXT_MAX = 90
 const CHANGED_ROWS = 3
 
 // One line each, whatever a chat or the compile wrote: a row can never start a line of its own in the context.
-const rowLine = (row: RequestRow): string => `${row.id} · ${row.state} · ${oneLine(row.text, TEXT_MAX)}`
+const rowLine = (row: RequestRow): string => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine(row.text, TEXT_MAX)}`
 const openRows = (ledger: Ledger): RequestRow[] => ledger.requests.filter(isOpenRow)
 
 const SAY = {

@@ -45,15 +45,15 @@ export async function writeProjectPage(io: Io, own: string, page: ProjectPage): 
   await writeLauncher(io, own, page.project.root)
 }
 
-async function filesOf(io: Io, own: string, project: Project): Promise<FileSum[]> {
+export async function filesOf(io: Io, own: string, project: Project): Promise<FileSum[]> {
   const kept = projectFilesOf(project)
 
   return kept.length > 0 ? kept : filesFromCache(await io.read(`${own}/cache.json`).catch(() => ''), project)
 }
 
 /** Builds (or refreshes) one project's page data and writes it. */
-export async function refreshProjectPage(io: Io, spec: { own: string; project: Project; nowMs: number }): Promise<ProjectPage> {
-  const page = await buildProjectPage(io, { ...spec, files: await filesOf(io, spec.own, spec.project) })
+export async function refreshProjectPage(io: Io, spec: { own: string; project: Project; nowMs: number; files?: readonly FileSum[] }): Promise<ProjectPage> {
+  const page = await buildProjectPage(io, { ...spec, files: spec.files ?? (await filesOf(io, spec.own, spec.project)) })
   await writeProjectPage(io, spec.own, page)
   openRoots.add(spec.project.root)
 

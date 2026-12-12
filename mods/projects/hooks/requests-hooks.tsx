@@ -5,6 +5,8 @@ import { pathsOf } from './collect'
 import type { Io, Paths } from './collect'
 import { asksOfPageScript, compileAll, itemsFor, uncompiledCount } from './compile'
 import { EstimateFailure, failKindOf } from './fail'
+import { compileGate, wanted } from './fresh'
+import type { FreshCtx } from './fresh'
 import { record } from './ledger'
 import type { Entry } from './ledger'
 import { changeLedger, freshLedger, LedgerBroken, projectRootOf, readLedger } from './ledger-io'
@@ -19,7 +21,7 @@ import { changedLine, stampOf, startText } from './requests-context'
 import { MESSAGES_LAST, readText, recordAll, REQUESTS_SPEC } from './requests-tool'
 import type { Message } from './requests-tool'
 import { words } from './words'
-import type { Ask, Ledger, Snapshot } from '../types'
+import type { Ask, Ledger, RequestCounts, Snapshot } from '../types'
 
 // The requests' engine side: the `requests` tool, the context lines a chat gets, and the presses of the pane's
 // requests block. Its own handlers and its own io: `$` never crosses a module.
@@ -38,7 +40,7 @@ const REGISTER_WAIT_MS = 1000
 const RUN_MS = 3000
 
 // This chat's project: its ledger file, and what it last saw of it (so a later prompt is told only of a change).
-const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin', isCompiling: false }
+const chat = { paths: null as Paths | null, root: '', path: '', stamp: '', platform: 'darwin', transcript: '', session: '' }
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 // What the pane says of a failed change: a busy or unreadable list in plain words, anything else as it came.
@@ -136,13 +138,43 @@ async function answer($: EngineInterface, root: string, entry: Entry): Promise<v
   const at = await isoNow($)
   const done = await changeLedger(ioOf($), spec, ledger => record(ledger, entry, { by: 'owner', chat: '', at }))
   hold($, root, done.ledger)
+  bringUpToDate($, root)
 }
 
-// One compile at a time, whatever the presses: a second would send the same messages again.
+// The pane's copy of the board with one project's requests put in, so it shows what the ledger holds now.
+async function holdCounts($: EngineInterface, root: string, counts: RequestCounts | undefined): Promise<void> {
+  const withCounts = (project: Snapshot['projects'][number]) => {
+    const { requests: _old, ...rest } = project
+
+    return counts === undefined ? rest : { ...rest, requests: counts }
+  }
+  await update($, snapshotAtom, held => (held === null || !held.projects.some(one => one.root === root) ? held : { ...held, projects: held.projects.map(one => (one.root === root ? withCounts(one) : one)) }))
+}
+
+// The work that keeps the owner's pages up to date, for the project `root` (this chat's unless the pane named another).
+function freshCtx($: EngineInterface, root = chat.root): FreshCtx | null {
+  const paths = chat.paths
+  if (paths === null || root === '') return null
+
+  return {
+    paths, root, pluginRoot: $.plugin.root, chat: chat.session, transcript: root === chat.root ? chat.transcript : '',
+    snapshot: () => snapshotOf($, paths.own),
+    onBoard: async snapshot => void (await update($, snapshotAtom, () => snapshot)),
+    onCounts: (at, counts) => holdCounts($, at, counts),
+  }
+}
+
+// After a ledger change: never awaited, so the tool's answer or the press is not kept waiting on the pages.
+function bringUpToDate($: EngineInterface, root: string, kind: 'refresh' | 'turn' = 'refresh'): void {
+  const ctx = freshCtx($, root)
+  if (ctx !== null) void wanted(ioOf($), ctx, kind).catch((error: unknown) => $.ui.log(`projects: pages not brought up to date (${why(error)})`, { to: 'debug' }))
+}
+
+// One compile at a time, whatever the presses or a turn's end: a second would send the same messages again.
 async function compile($: EngineInterface, root: string): Promise<void> {
   const paths = chat.paths
-  if (paths === null || chat.isCompiling) return
-  chat.isCompiling = true
+  if (paths === null || compileGate.isBusy) return
+  compileGate.isBusy = true
   const path = ledgerPath(paths.own, root)
   try {
     const project = (await snapshotOf($, paths.own))?.projects.find(one => one.root === root)
@@ -157,9 +189,10 @@ async function compile($: EngineInterface, root: string): Promise<void> {
   } catch (error) {
     await update($, errorAtom, () => saidOf(error))
   } finally {
-    chat.isCompiling = false
+    compileGate.isBusy = false
     await update($, busyAtom, () => null)
     await loadHeld($, root)
+    bringUpToDate($, root)
   }
 }
 
@@ -191,7 +224,9 @@ async function platformOf($: EngineInterface): Promise<string> {
 // Where this chat's project and its ledger are; '' root when the chat runs in no project's folder.
 async function settle($: EngineInterface, e: { transcript_path?: unknown; cwd?: unknown }): Promise<void> {
   const home = (await $.env.get('HOME').catch(() => undefined)) || (await $.env.get('USERPROFILE').catch(() => undefined)) || ''
-  chat.paths = pathsOf(typeof e.transcript_path === 'string' ? e.transcript_path : '', home)
+  chat.transcript = typeof e.transcript_path === 'string' ? e.transcript_path : ''
+  chat.session = await $.session.id().catch(() => '')
+  chat.paths = pathsOf(chat.transcript, home)
   chat.platform = await platformOf($)
   requestsHeld.acts = actsOf($)
   const cwd = typeof e.cwd === 'string' && e.cwd !== '' ? e.cwd : await $.session.cwd()
@@ -229,6 +264,7 @@ async function toolCall($: EngineInterface, e: { action?: unknown; requests?: un
   const at = { chat: await $.session.id(), at: await isoNow($), messages }
   const done = await changeLedger(ioOf($), { path: chat.path, project: chat.root }, ledger => recordAll(ledger, e, at))
   told($, done.ledger)
+  bringUpToDate($, chat.root)
 
   return { result: done.text }
 }
@@ -269,6 +305,18 @@ export function wireRequests(on: On): void {
     told($, ledger)
 
     return withContext(done, line)
+  }).catch(($, e, next) => next(e))
+
+  // The end of each turn of the chat itself (a helper's ends are not its turns): its project's pages brought up to date,
+  // after the hook has returned.
+  on('classic.Stop', ANY_CHAT, async ($, e, next) => {
+    const done = await next(e)
+    if (e.agent_id !== undefined) return done
+    void ensureChat($, e)
+      .then(() => bringUpToDate($, chat.root, 'turn'))
+      .catch((error: unknown) => $.ui.log(`projects: turn end (${why(error)})`, { to: 'debug' }))
+
+    return done
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: TOOL_MATCH }, async ($, e) => toolCall($, e as unknown as { action?: unknown; requests?: unknown }).catch((error: unknown) => ({ deny: why(error) })))

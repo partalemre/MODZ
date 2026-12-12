@@ -6,7 +6,7 @@ import { requestCounts } from './ledger'
 import { freshLedger, readLedger } from './ledger-io'
 import type { LedgerIo } from './ledger-io'
 import { resolveLinks } from './ledger-links'
-import { claimed } from './ledger-lock'
+import { claimed, locked } from './ledger-lock'
 import { ledgerPath } from './page-key'
 import { filesOf, refreshProjectPage } from './project-page'
 import { isAgentFile, sessionOf } from './scan'
@@ -46,6 +46,9 @@ export type FreshCtx = {
 
 // One compile at a time in this process, the pane's button's and a turn end's alike.
 export const compileGate = { isBusy: false }
+// One full read of the board at a time in this process, the pane's timed one and a turn end's alike: both rewrite the
+// same cache and the same files.
+export const boardGate = { isReading: false }
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 const dirOf = (path: string): string => path.replace(/[\\/][^\\/]*$/, '')
@@ -83,34 +86,50 @@ export async function freshFiles(io: Pick<Io, 'list'>, files: readonly FileSum[]
 export async function refreshOne(io: FreshIo, ctx: FreshCtx): Promise<{ page: ProjectPage; files: FileSum[] } | null> {
   const { own } = ctx.paths
   await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
-  const project = (await ctx.snapshot())?.projects.find(one => one.root === ctx.root)
+  // The board on disk first: another chat's full read may be newer than what this process holds.
+  const onDisk = boardOfScript(await io.read(dataPath(own)).catch(() => ''))
+  const found = onDisk?.projects.find(one => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find(one => one.root === ctx.root)
   const counts = requestCounts(await readLedger(io, ledgerPath(own, ctx.root), ctx.root))
-  await patchRequests(io, own, { root: ctx.root, requests: counts })
+  await boardLocked(io, own, () => patchRequests(io, own, { root: ctx.root, requests: counts }))
   await ctx.onCounts(ctx.root, counts)
-  if (project === undefined) return null
+  if (found === undefined) return null
+  const { requests: _old, ...rest } = found
+  const project = counts === undefined ? rest : { ...rest, requests: counts }
   const files = await freshFiles(io, await filesOf(io, own, project), ctx.transcript)
   const page = await refreshProjectPage(io, { own, project, nowMs: await io.now(), files })
 
   return { page, files }
 }
 
+// The board file's short lock: a patch and a full read's write never cross, in this process or another.
+const boardLocked = <T>(io: FreshIo, own: string, work: () => Promise<T>): Promise<T> => locked(io, dataPath(own), work)
+
+/** The pane's compile press under the same lock across processes as one on its own; null when another holds it. */
+export const compileLocked = <T>(io: FreshIo, path: string, work: () => Promise<T>): Promise<T | null> => claimed(io, `${path}.compile`, COMPILE_HOLD_MS, work)
+
 /** The whole board read again and written, when it is older than BOARD_STALE_MS and no other process is at it (asked
  * again once the lock is held); null when it was not. */
 export async function fullRead(io: FreshIo, ctx: FreshCtx): Promise<Snapshot | null> {
   const { own } = ctx.paths
   const isStale = async () => (await io.now()) - (await boardAt(io, own)) > BOARD_STALE_MS
-  if (!(await isStale())) return null
+  if (boardGate.isReading || !(await isStale())) return null
+  boardGate.isReading = true
+  try {
+    const done = await claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
+      if (!(await isStale())) return null
+      await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
+      const snapshot = await collect(io, ctx.paths, () => undefined)
+      await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot))
+      await boardLocked(io, own, () => writeData(io, own, snapshot))
+      await ctx.onBoard(snapshot)
 
-  return claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
-    if (!(await isStale())) return null
-    await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
-    const snapshot = await collect(io, ctx.paths, () => undefined)
-    await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot))
-    await writeData(io, own, snapshot)
-    await ctx.onBoard(snapshot)
+      return snapshot
+    })
 
-    return snapshot
-  }).then(done => done ?? null)
+    return done ?? null
+  } finally {
+    boardGate.isReading = false
+  }
 }
 
 // The chats that have been still for COMPILE_QUIET_MS, as their transcripts on disk say; never this chat.
@@ -142,7 +161,7 @@ export async function autoCompile(io: FreshIo, ctx: FreshCtx, read: { page: Proj
   if (asks.length === 0) return 0
   compileGate.isBusy = true
   try {
-    const done = await claimed(io, `${path}.compile`, COMPILE_HOLD_MS, async () => {
+    const done = await compileLocked(io, path, async () => {
       if ((await io.now()) - (await stampOf(io, stamp)) < COMPILE_EVERY_MS) return 0
       const items = itemsFor(asks, resolveLinks(await freshLedger(io, path, ctx.root), read.page.asks))
       if (items.length === 0) return 0

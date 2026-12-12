@@ -5,7 +5,7 @@ import { pathsOf } from './collect'
 import type { Io, Paths } from './collect'
 import { asksOfPageScript, compileAll, itemsFor, uncompiledCount } from './compile'
 import { EstimateFailure, failKindOf } from './fail'
-import { compileGate, wanted } from './fresh'
+import { compileGate, compileLocked, wanted } from './fresh'
 import type { FreshCtx } from './fresh'
 import { record } from './ledger'
 import type { Entry } from './ledger'
@@ -184,7 +184,9 @@ async function compile($: EngineInterface, root: string): Promise<void> {
     const items = itemsFor(asks, resolveLinks(await freshLedger(ioOf($), path, root), asks))
     if (items.length === 0) return void (await update($, errorAtom, () => words().compileNothing))
     const onChunk = (done: number, total: number) => update($, busyAtom, () => ({ label: 'compile', done, total })).then(() => undefined)
-    const out = await compileAll(ioOf($), { items, path, project: root, at: await isoNow($), onChunk })
+    // Another chat's compile of this project may be running: one at a time across processes too.
+    const out = await compileLocked(ioOf($), path, async () => compileAll(ioOf($), { items, path, project: root, at: await isoNow($), onChunk }))
+    if (out === null) throw new LedgerBusy(`a compile of ${root} is running in another chat`)
     await update($, errorAtom, () => (out.failed === 0 ? '' : words().compileFailed(out.failed)))
   } catch (error) {
     await update($, errorAtom, () => saidOf(error))

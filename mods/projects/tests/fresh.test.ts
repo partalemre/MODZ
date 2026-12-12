@@ -71,6 +71,17 @@ test('a ledger change rewrites the project page and the board\'s row on disk, an
   expect(world.counts.at(-1)?.next[0]?.text).toBe('Show the board')
 })
 
+test('the page takes its project from the board on disk, newer than this chat\'s, with the same requests as the row', async () => {
+  const world = worldOf()
+  seedLedger(world)
+  world.files[`${OWN}/data.js`] = dataScript(snapshotOf(DAY0), 'en')
+  const read = await refreshOne(ioOf(world), ctxOf(world, { snapshot: async () => null }))
+  const row = boardOfScript(world.files[`${OWN}/data.js`] ?? '')?.projects[0]?.requests
+  expect(row?.doing).toBe(1)
+  expect(read?.page.project.requests).toEqual(row)
+  expect(world.files[pageDataPath(OWN, ROOT)]).toContain('"requests":{"open":0,"doing":1')
+})
+
 test('a project the board does not know yet gets no page, and nothing breaks', async () => {
   const world = worldOf()
   seedLedger(world)

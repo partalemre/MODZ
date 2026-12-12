@@ -5,6 +5,7 @@ import { openBoard, openLink, writeData } from './board'
 import { chatLink } from './chats'
 import { withLiveNow } from './build'
 import { EstimateFailure, failKindOf, kindOfError } from './fail'
+import { boardGate } from './fresh'
 import { collect, estimateOne, hiddenOf, needsEstimate, pathsOf, saveEstimate, setHidden } from './collect'
 import type { Io, Paths } from './collect'
 import { HomeButton } from './kit/home'
@@ -93,8 +94,10 @@ async function publish($: EngineInterface, snapshot: Snapshot, paths: Paths): Pr
 // no "scanning" line every two minutes.
 async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
   const { paths } = kept
-  if (paths === null || kept.isReading) return
+  // A turn end's full read in this process counts as a read too: the next timed one comes soon enough.
+  if (paths === null || kept.isReading || boardGate.isReading) return
   kept.isReading = true
+  boardGate.isReading = true
   try {
     if (!isQuiet) await update($, busyAtom, () => ({ label: 'scan', done: 0, total: 1 }))
     await publish($, await collect(ioOf($), paths, () => undefined), paths)
@@ -107,6 +110,7 @@ async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
     $.ui.log(`projects: read failed (${why(error)})`, { to: 'debug' })
   } finally {
     kept.isReading = false
+    boardGate.isReading = false
     if (!isQuiet) await update($, busyAtom, () => null)
   }
   const waiting = kept.waitingEstimate

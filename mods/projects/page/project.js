@@ -12,7 +12,7 @@ const pgParams = [new URLSearchParams(location.search), new URLSearchParams(loca
 const pgParam = name => pgParams.map(p => p.get(name)).find(Boolean) ?? ''
 const pgName = PG_NAME.test(pgParam('p')) ? pgParam('p') : ''
 // `open` holds everything a press opened: a request by its key, and `step:`, `old:`, `all:`, `sec:` for what is inside.
-// A link can open the page on one state or one way of listing: the board's "what is missing" does.
+// A link can open the page on one state (`g`) or one way of listing (`v`), so a view can be kept or sent.
 const pgOneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
 const ui = { open: new Set(pgParam('r').split(',').filter(Boolean)), group: pgOneOf(pgParam('g'), pgM.GROUPS, 'all'), query: pgParam('q'), view: pgOneOf(pgParam('v'), ['state', 'topic', 'time'], 'state') }
 pg$('query').value = ui.query

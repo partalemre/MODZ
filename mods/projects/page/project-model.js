@@ -117,15 +117,16 @@ function pmFilter(items, f) {
 
 // The list in sections. By state: his questions in order (what is under way, what is missing, what is done). By
 // topic: the parts of the product, the ones with work left first. By time: one run, as he asked.
-function pmSections(items, view) {
+// `all`: every request, so a topic's share is of the whole topic, not of what a filter left of it.
+function pmSections(items, view, all = items) {
   if (view === 'time') return [{ key: 'time', kind: 'time', items: [...items].sort(pmByAsked) }]
   if (view === 'topic') {
     const topics = new Map()
     for (const item of items) topics.set(pmTopic(item), [...(topics.get(pmTopic(item)) ?? []), item])
-    const left = list => list.filter(i => PM_TODO.includes(i.group)).length
+    const whole = topic => all.filter(i => pmTopic(i) === topic)
     return [...topics].map(([topic, list]) => ({
       key: `topic:${topic}`, kind: 'topic', topic, items: [...list].sort((a, b) => PM_GROUPS.indexOf(a.group) - PM_GROUPS.indexOf(b.group) || pmChanged(b) - pmChanged(a)),
-      done: list.filter(i => i.group === 'done').length, counted: list.filter(i => i.group !== 'dropped').length, left: left(list),
+      done: whole(topic).filter(i => i.group === 'done').length, counted: whole(topic).filter(i => i.group !== 'dropped').length, left: whole(topic).filter(i => PM_TODO.includes(i.group)).length,
     })).sort((a, b) => (a.topic === '') - (b.topic === '') || b.left - a.left || b.items.length - a.items.length)
   }
   return PM_GROUPS.map(group => ({

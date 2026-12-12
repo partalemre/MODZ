@@ -128,7 +128,7 @@ function pdList(req, ctx, w, now) {
     for (const item of shown) blocks.push(pdRow(item, ctx, w, now))
     if (shown.length < items.length) blocks.push({ key: `more:${key}`, html: `<button type="button" class="more" data-key="more:${pdV.esc(key)}" data-toggle="all:${pdV.esc(key)}">${pdV.esc(w.moreInGroup(items.length - shown.length))}</button>` })
   }
-  for (const section of pdM.sections(pdM.filter(req.stated, ctx), ctx.view)) {
+  for (const section of pdM.sections(pdM.filter(req.stated, ctx), ctx.view, req.stated)) {
     const head = pdSectionHead(section, w)
     if (head) blocks.push({ key: `h:${section.key}`, html: head })
     run(section.key, section.items, section.kind === 'group' ? pdV.SECTION_SHOWN[section.group] : pdV.SECTION_SHOWN[section.kind])

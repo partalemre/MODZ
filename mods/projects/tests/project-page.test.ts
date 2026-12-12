@@ -166,6 +166,9 @@ test('the list reads by state, by topic or as he asked; a state filter and a sea
   const topics = M.sections(stated, 'topic')
   expect(topics.at(-1).topic).toBe('')
   expect(topics.find((s: any) => s.topic === 'Menü')).toMatchObject({ done: 1, counted: 1, left: 0 })
+  // A filter narrows the rows under a topic, never the topic's own share.
+  const narrowed = M.sections(M.filter(stated, { group: 'dropped', query: '' }), 'topic', stated)
+  expect(narrowed.map((s: any) => [s.topic, s.items.length, s.done, s.counted])).toEqual([['Menü', 1, 1, 1]])
   expect(M.sections(stated, 'time')[0].items.map((i: any) => i.key)).toEqual(['R1', 'R2', 'R3', 'R5', 'R6', 'R4'])
   expect(M.filter(stated, { group: 'open', query: '' }).map((i: any) => i.key)).toEqual(['R4'])
   expect(M.filter(stated, { group: 'all', query: 'whatsapp' }).map((i: any) => i.key)).toEqual(['R3'])

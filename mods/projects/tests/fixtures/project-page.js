@@ -73,7 +73,7 @@
     ask(9, 'C', 7 * DAY - 2 * HOUR, 'Bunu beğenmedim, eskisine dön.', { ms: 3 * MIN, tokens: 9000, usd: 0.07, tools: 2 }),
     ask(10, 'D', 5 * DAY, 'Her pazartesi ana sayfada haftanın kampanyası çıksın, cumartesi akşamı kendiliğinden kalksın.', {
       scope: 'first_task', ms: 80 * MIN, tokens: 265000, usd: 2.2, tools: 40,
-      helpers: [{ ...helper('h7', 'Kampanya metnini yaz', 'codex', 'gpt-6.1-sol', 5, 22000, null), via: 'codex', steps: 14 }], loose: ['h7'],
+      helpers: [{ ...helper('h7', 'Kampanya metnini yaz', 'codex', 'gpt-6.1-sol', 5, 22000, null), via: 'codex', steps: 14, report: 'Üç başlık yazdım; en kısası vitrine uygun.' }], loose: ['h7'],
       lists: [{ intro: 'Haftalık kampanya alanı.', steps: [step('Kampanya alanını tasarla', 'done', 5 * DAY, 18, [], 11), step('Gün ve saate göre göster', 'done', 5 * DAY - 20 * MIN, 34, [], 22), step('Cumartesi kaldırmayı dene', 'doing', 5 * DAY - 56 * MIN, 0, [], 6), step('Sana nasıl değiştireceğini anlat', 'todo')] }],
     }),
     ask(11, 'D', 5 * DAY - 3 * HOUR, 'Kampanya görselini ben yükleyeyim, bunun için basit bir yükleme yeri olsun.', {

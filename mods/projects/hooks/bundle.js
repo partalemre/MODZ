@@ -5,7 +5,7 @@ const STATES = ["open", "doing", "written", "live", "seen", "dropped"];
 const CLOSED = ["seen", "dropped"];
 const RANK = { compile: 1, chat: 2, owner: 3 };
 const ID = /^R(\d+)$/;
-const TEXT_MAX$2 = 200;
+const TEXT_MAX$4 = 200;
 const NOTE_MAX = 300;
 const TOPIC_MAX = 40;
 const NEXT_SHOWN = 5;
@@ -15,7 +15,7 @@ const DONE_STATES$1 = ["live", "seen"];
 const emptyLedger = (project) => ({ version: 1, project, nextId: 1, requests: [] });
 const isState = (value) => typeof value === "string" && STATES.includes(value);
 const isOpenRow = (row) => !CLOSED.includes(row.state);
-function oneLine(text, max) {
+function oneLine$1(text, max) {
   const flat = text.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
@@ -34,7 +34,7 @@ function rowOf$1(raw) {
   const by = raw.by === "owner" || raw.by === "compile" ? raw.by : "chat";
   const history = Array.isArray(raw.history) ? raw.history.filter((one) => isState(one?.state)) : [];
   const stepNames = strings(raw.stepNames);
-  const topic = oneLine(text(raw.topic), TOPIC_MAX);
+  const topic = oneLine$1(text(raw.topic), TOPIC_MAX);
   return {
     id: text(raw.id),
     text: text(raw.text),
@@ -67,7 +67,7 @@ function parseLedger(raw, project) {
     return null;
   }
 }
-const topicOf = (entry) => oneLine(entry.topic ?? "", TOPIC_MAX);
+const topicOf = (entry) => oneLine$1(entry.topic ?? "", TOPIC_MAX);
 const withTopic = (topic) => topic === "" ? {} : { topic };
 const union = (a, b) => {
   const seen = new Set(a.map((one) => JSON.stringify(one)));
@@ -92,9 +92,9 @@ function created(ledger, entry, ctx) {
   const id = `R${ledger.nextId}`;
   const row = {
     id,
-    text: oneLine(entry.text, TEXT_MAX$2),
+    text: oneLine$1(entry.text, TEXT_MAX$4),
     state: entry.state,
-    note: oneLine(entry.note ?? "", NOTE_MAX),
+    note: oneLine$1(entry.note ?? "", NOTE_MAX),
     asks: [...entry.asks ?? []],
     steps: [...entry.steps ?? []],
     by: ctx.by,
@@ -112,9 +112,9 @@ function changed(row, entry, ctx) {
   const history = isMoved ? [...row.history, { state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }] : row.history;
   return {
     ...row,
-    text: oneLine(entry.text, TEXT_MAX$2) || row.text,
+    text: oneLine$1(entry.text, TEXT_MAX$4) || row.text,
     state: entry.state,
-    note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
+    note: entry.note === undefined ? row.note : oneLine$1(entry.note, NOTE_MAX),
     asks: union(row.asks, entry.asks ?? []),
     steps: union(row.steps, entry.steps ?? []),
     by: ctx.by,
@@ -505,8 +505,8 @@ function folderOf$1(path) {
   const agents = parts.lastIndexOf("subagents");
   return parts.slice(0, agents >= 0 ? agents - 1 : -1).join("/");
 }
-const msOf$3 = (iso) => Date.parse(iso) || 0;
-const writtenFirst = (a, b) => msOf$3(a.first) - msOf$3(b.first) || a.path.localeCompare(b.path);
+const msOf$4 = (iso) => Date.parse(iso) || 0;
+const writtenFirst = (a, b) => msOf$4(a.first) - msOf$4(b.first) || a.path.localeCompare(b.path);
 function writers(files) {
   const owner = new Map;
   for (const file of [...files].sort(writtenFirst)) {
@@ -578,7 +578,7 @@ function fitIds(files, max) {
   const ids = Object.fromEntries(Object.values(files).filter((file) => file.ids).map((file) => [file.path, file.ids ?? ""]));
   let excess = JSON.stringify(ids).length - max;
   let dropped = 0;
-  for (const file of Object.values(files).sort((a, b) => msOf$3(a.last) - msOf$3(b.last))) {
+  for (const file of Object.values(files).sort((a, b) => msOf$4(a.last) - msOf$4(b.last))) {
     if (excess <= 0)
       break;
     if (ids[file.path] === undefined)
@@ -602,7 +602,7 @@ const STAMP$1 = '"timestamp":"';
 const STAMP_LENGTH = 24;
 const HOUR_LENGTH = 13;
 const grab = (line, pattern) => pattern.exec(line)?.[1] ?? "";
-function replyOf(line, hour) {
+function replyOf$1(line, hour) {
   const at = line.indexOf(USAGE$1);
   if (at < 0)
     return null;
@@ -636,7 +636,7 @@ function plainRows$1(path, text) {
       continue;
     if (line.includes('"type":"tool_use"'))
       fact.tools += 1;
-    const found = replyOf(line, at.slice(0, HOUR_LENGTH));
+    const found = replyOf$1(line, at.slice(0, HOUR_LENGTH));
     if (found !== null)
       replies.set(found.id, found.reply);
   }
@@ -647,8 +647,8 @@ function plainRows$1(path, text) {
 }
 
 const JSONL$3 = ".jsonl";
-const BATCH$1 = 200;
-const TAB$2 = "\t";
+const BATCH$2 = 200;
+const TAB$3 = "\t";
 const SYNTHETIC$1 = "<synthetic>";
 const AWK = String.raw`
 function flush(   id) {
@@ -702,7 +702,7 @@ function parseOutput(text) {
   const sums = new Map;
   for (const line of text.split(`
 `)) {
-    const cells = line.split(TAB$2);
+    const cells = line.split(TAB$3);
     if (cells[0] === "F" && cells.length === 7) {
       const [, path = "", cwd = "", title = "", first = "", last = "", tools = "0"] = cells;
       sums.set(path, { path, cwd: cwd.replaceAll("\\\\", "\\"), title, first, last, tools: Number(tools), models: {}, hours: {}, ids: "", replies: new Map });
@@ -811,8 +811,8 @@ async function scanFiles(io, root, kept) {
       changed.push(file);
   }
   const fresh = new Map;
-  for (let index = 0;index < changed.length; index += BATCH$1) {
-    const batch = changed.slice(index, index + BATCH$1);
+  for (let index = 0;index < changed.length; index += BATCH$2) {
+    const batch = changed.slice(index, index + BATCH$2);
     const sums = parseOutput(await readBatch(io, batch.map((file) => file.path)));
     for (const file of batch) {
       const sum = sums.get(file.path);
@@ -842,14 +842,14 @@ const add = (a, b) => ({
   output: a.output + b.output
 });
 const sumOf = (file) => Object.values(file.models).reduce((all, model) => add(all, model), NO_TOKENS);
-const msOf$2 = (iso) => {
+const msOf$3 = (iso) => {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? 0 : ms;
 };
 const HOUR_START = ":00:00.000Z";
-const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf$2(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
+const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf$3(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
 const isWork = (file) => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT;
-const later$1 = (a, b) => msOf$2(a) >= msOf$2(b) ? a : b;
+const later$1 = (a, b) => msOf$3(a) >= msOf$3(b) ? a : b;
 const samePlan = (a, b) => a.path === b.path && a.title === b.title;
 function copyOf(one, all) {
   if (one.grown.isGit || one.plans.length === 0)
@@ -872,8 +872,8 @@ function joinTwo(lead, other) {
   const byModel = { ...a.byModel };
   for (const [model, sum] of Object.entries(b.byModel))
     byModel[model] = add(byModel[model] ?? NO_TOKENS, sum);
-  const runs = [...a.runs, ...b.runs].sort((x, y) => msOf$2(y.last) - msOf$2(x.last));
-  const isNewer = b.newest !== null && (a.newest === null || msOf$2(b.newest.last) > msOf$2(a.newest.last));
+  const runs = [...a.runs, ...b.runs].sort((x, y) => msOf$3(y.last) - msOf$3(x.last));
+  const isNewer = b.newest !== null && (a.newest === null || msOf$3(b.newest.last) > msOf$3(a.newest.last));
   const grown = {
     ...a,
     isLive: a.isLive || b.isLive,
@@ -890,7 +890,7 @@ function joinTwo(lead, other) {
   };
   return { grown, plans: lead.plans.length > 0 ? lead.plans : other.plans, firstCommit: lead.firstCommit };
 }
-const leadsOver = (a, b) => a.grown.isGit === b.grown.isGit ? msOf$2(a.grown.lastAt) >= msOf$2(b.grown.lastAt) : a.grown.isGit;
+const leadsOver = (a, b) => a.grown.isGit === b.grown.isGit ? msOf$3(a.grown.lastAt) >= msOf$3(b.grown.lastAt) : a.grown.isGit;
 function joinCopies(found) {
   const groups = new Map;
   for (const one of found) {
@@ -910,7 +910,7 @@ function joinCopies(found) {
   }
   return [...out.values()];
 }
-const fresh$1 = (root, isGit) => ({
+const fresh$2 = (root, isGit) => ({
   root,
   name: baseOf(root),
   isGit,
@@ -940,7 +940,7 @@ function kindsOf(runs) {
   const kinds = new Map;
   for (const run of runs) {
     const kind = kinds.get(run.type) ?? { type: run.type, runs: 0, tokens: 0, tools: 0, ms: 0 };
-    kinds.set(run.type, { ...kind, runs: kind.runs + 1, tokens: kind.tokens + run.tokens, tools: kind.tools + run.tools, ms: kind.ms + Math.max(0, msOf$2(run.last) - msOf$2(run.first)) });
+    kinds.set(run.type, { ...kind, runs: kind.runs + 1, tokens: kind.tokens + run.tokens, tools: kind.tools + run.tools, ms: kind.ms + Math.max(0, msOf$3(run.last) - msOf$3(run.first)) });
   }
   return [...kinds.values()].sort((a, b) => b.tokens - a.tokens);
 }
@@ -959,7 +959,7 @@ function growProjects(files, ctx) {
     const info = roots.get(folderOf(file, sessions));
     if (info === undefined)
       continue;
-    const project = grown.get(info.root) ?? fresh$1(info.root, info.isGit);
+    const project = grown.get(info.root) ?? fresh$2(info.root, info.isGit);
     grown.set(info.root, project);
     const tokens = sumOf(file);
     project.tokens = add(project.tokens, tokens);
@@ -975,7 +975,7 @@ function growProjects(files, ctx) {
       project.sessions += 1;
       if (isWork(file))
         project.chatFiles.push(file);
-      if (isWork(file) && (project.newest === null || msOf$2(file.last) > msOf$2(project.newest.last)))
+      if (isWork(file) && (project.newest === null || msOf$3(file.last) > msOf$3(project.newest.last)))
         project.newest = file;
     }
   }
@@ -984,7 +984,7 @@ function growProjects(files, ctx) {
     if (project === undefined)
       continue;
     project.kinds = kindsOf(runs);
-    project.runs = [...runs].sort((a, b) => msOf$2(b.last) - msOf$2(a.last)).slice(0, MAX_RUNS$1);
+    project.runs = [...runs].sort((a, b) => msOf$3(b.last) - msOf$3(a.last)).slice(0, MAX_RUNS$1);
   }
   return grown;
 }
@@ -1001,7 +1001,7 @@ function withLiveNow(snapshot, nowMs) {
   const still = (one) => ({ ...one, isLive: false });
   return { ...snapshot, projects: snapshot.projects.map((project) => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) };
 }
-const byRecent = (a, b) => msOf$2(b.lastAt) - msOf$2(a.lastAt);
+const byRecent = (a, b) => msOf$3(b.lastAt) - msOf$3(a.lastAt);
 const leftOffStamp = (file) => `v2:${file.path}:${file.size}:${file.mtimeMs}`;
 const isLeftOffEmpty = (left) => left.prompt === "" && left.reply === "" && left.recap === "";
 function withClearNames(projects) {
@@ -1052,7 +1052,7 @@ const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWit
 const MAX_PROMPT = 400;
 const MAX_REPLY = 600;
 const LIST_TOOLS = { desk: "mcp__ccd_turn__update_plan", todo: "TodoWrite", create: "TaskCreate", update: "TaskUpdate", wrap: "mcp__ccd_turn__wrap_up" };
-const clip$4 = (text, max) => {
+const clip$7 = (text, max) => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
@@ -1119,7 +1119,7 @@ function chatPlanOf(text) {
       out.earlier.push(out.tasks);
     out.tasks = applyTool(out.tasks, block);
     if (block.name === LIST_TOOLS.wrap && typeof block.input?.recap === "string")
-      out.recap = clip$4(plainOf(block.input.recap), MAX_REPLY);
+      out.recap = clip$7(plainOf(block.input.recap), MAX_REPLY);
   }
   return out;
 }
@@ -1146,7 +1146,7 @@ function leftOffOf(text, title) {
     if (row.type === "user") {
       const said = typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text ?? "").join(" ");
       if (isOwnPrompt(said)) {
-        out.prompt = clip$4(said, MAX_PROMPT);
+        out.prompt = clip$7(said, MAX_PROMPT);
         out.at = row.timestamp ?? out.at;
       }
     }
@@ -1155,19 +1155,19 @@ function leftOffOf(text, title) {
     out.at = row.timestamp ?? out.at;
     for (const block of content) {
       if (block.type === "text" && (block.text ?? "").trim() !== "")
-        out.reply = clip$4(plainOf(block.text ?? ""), MAX_REPLY);
+        out.reply = clip$7(plainOf(block.text ?? ""), MAX_REPLY);
       if (block.type !== "tool_use")
         continue;
       out.tasks = applyTool(out.tasks, block);
       if (block.name === LIST_TOOLS.wrap && typeof block.input?.recap === "string")
-        out.recap = clip$4(plainOf(block.input.recap), MAX_REPLY);
+        out.recap = clip$7(plainOf(block.input.recap), MAX_REPLY);
     }
   }
   return out;
 }
 
 const MAX_CHATS = 60;
-const BATCH = 20;
+const BATCH$1 = 20;
 const GREP_MS = 120000;
 const GREP_ANSWERED = new Set([0, 1, 2]);
 const CALLS = LIST_TOOL_NAMES.map((name) => `"name":"${name}","input"`);
@@ -1197,8 +1197,8 @@ const newestFirst = (a, b) => (Date.parse(b.last) || 0) - (Date.parse(a.last) ||
 async function readChats(io, files, ctx) {
   const shown = [...files].sort(newestFirst).slice(0, MAX_CHATS);
   const stale = shown.filter((file) => ctx.kept[file.path]?.stamp !== leftOffStamp(file)).map((file) => file.path);
-  for (let index = 0;index < stale.length; index += BATCH) {
-    for (const [path, lines] of await linesOf(io, stale.slice(index, index + BATCH))) {
+  for (let index = 0;index < stale.length; index += BATCH$1) {
+    for (const [path, lines] of await linesOf(io, stale.slice(index, index + BATCH$1))) {
       const file = shown.find((one) => one.path === path);
       if (file !== undefined)
         ctx.kept[path] = { stamp: leftOffStamp(file), plan: chatPlanOf(lines.join(`
@@ -1327,8 +1327,8 @@ const DONE_STATES = new Set(["done", "completed", "complete"]);
 const CHECK = /^\s*[-*] \[([ xX])\]\s+(.+)$/;
 const TASK_HEADING = /^#{2,3}\s+(?:Task|Step|Adım|Görev|Milestone)\s*\d*[:.\s-]+(.*)$/iu;
 const TITLE = /^#\s+(.+)$/;
-const clip$3 = (text) => text.length > MAX_TITLE ? `${text.slice(0, MAX_TITLE - 1)}…` : text;
-const clean = (text) => clip$3(text.replace(/\*\*|`/g, "").trim());
+const clip$6 = (text) => text.length > MAX_TITLE ? `${text.slice(0, MAX_TITLE - 1)}…` : text;
+const clean = (text) => clip$6(text.replace(/\*\*|`/g, "").trim());
 function parseMarkdown(text, fallback) {
   const checks = [];
   const headings = [];
@@ -1436,7 +1436,7 @@ function filesFromCache(cacheText, project) {
   return files.filter((file) => isMine(isAgentFile(file.path) ? sessions.get(sessionOf(file.path)) ?? file.cwd : file.cwd));
 }
 
-const TAB$1 = "\t";
+const TAB$2 = "\t";
 const STAMP = '"timestamp":"';
 const STAMP_CHARS = 24;
 const USAGE = '"usage":{"input_tokens":';
@@ -1446,6 +1446,8 @@ const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/;
 const STOP$1 = /"stop_reason":"([a-z_]*)"/;
 const IMAGE_DATA = /"data":"[^"]*"/g;
 const LIST_NAMES = LIST_TOOL_NAMES.map((name) => `"name":"${name}"`);
+const JOB_WORDS = ["codex", "agy", "agentapi"];
+const isJobLine = (line) => line.includes('"name":"Bash"') && JOB_WORDS.some((word) => line.includes(word));
 function usageRow(line, at) {
   const start = line.indexOf(USAGE);
   const head = HEAD.exec(line);
@@ -1456,15 +1458,15 @@ function usageRow(line, at) {
   if (counts === null)
     return null;
   const [, input, write, read, output] = counts;
-  return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", STOP$1.exec(line)?.[1] ?? ""].join(TAB$1);
+  return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", STOP$1.exec(line)?.[1] ?? ""].join(TAB$2);
 }
 function userRow(line, spec) {
   const isOpen = line.includes('"type":"user"') && !line.includes('"type":"tool_result"');
   if (spec.isAgent && isOpen && spec.hasStamp)
-    return `O${TAB$1}${spec.at}`;
+    return `O${TAB$2}${spec.at}`;
   if (!spec.isAgent && isOpen)
-    return `U${TAB$1}${line.replace(IMAGE_DATA, '"data":""')}`;
-  return !spec.isAgent && spec.hasStamp ? `S${TAB$1}${spec.at}` : null;
+    return `U${TAB$2}${line.replace(IMAGE_DATA, '"data":""')}`;
+  return !spec.isAgent && spec.hasStamp ? `S${TAB$2}${spec.at}` : null;
 }
 function assistantRows(line, spec) {
   const rows = [];
@@ -1473,18 +1475,18 @@ function assistantRows(line, spec) {
     rows.push(usage);
   const isCall = line.includes('"type":"tool_use"');
   if (!isCall && !line.includes('{"type":"text"'))
-    return !spec.isAgent && spec.hasStamp ? [...rows, `S${TAB$1}${spec.at}`] : rows;
+    return !spec.isAgent && spec.hasStamp ? [...rows, `S${TAB$2}${spec.at}`] : rows;
   if (!spec.isAgent)
-    rows.push(`A${TAB$1}${line}`);
-  else if (isCall && LIST_NAMES.some((name) => line.includes(name)))
-    rows.push(`A${TAB$1}${line}`);
+    rows.push(`A${TAB$2}${line}`);
+  else if (isCall && (LIST_NAMES.some((name) => line.includes(name)) || isJobLine(line)))
+    rows.push(`A${TAB$2}${line}`);
   else if (isCall)
-    rows.push(`K${TAB$1}${spec.at}`);
+    rows.push(`K${TAB$2}${spec.at}`);
   return rows;
 }
 function plainRows(path, text) {
   const isAgent = path.includes("/subagents/");
-  const rows = [`F${TAB$1}${path}`];
+  const rows = [`F${TAB$2}${path}`];
   let first = "";
   let last = "";
   for (const line of text.split(`
@@ -1508,7 +1510,7 @@ function plainRows(path, text) {
         rows.push(row);
     }
   }
-  rows.push(["E", first, last].join(TAB$1));
+  rows.push(["E", first, last].join(TAB$2));
   return `${rows.join(`
 `)}
 `;
@@ -1543,12 +1545,12 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   isCall = index($0, "\"type\":\"tool_use\"")
   if (!isCall && !index($0, "{\"type\":\"text\"")) { if (!agent && p) print "S\t" t; next }
   if (!agent) print "A\t" $0
-  else if (isCall && (LIST_MATCH)) print "A\t" $0
+  else if (isCall && ((LIST_MATCH) || (index($0, "\"name\":\"Bash\"") && (index($0, "codex") || index($0, "agy") || index($0, "agentapi"))))) print "A\t" $0
   else if (isCall) print "K\t" t
 }
 END { if (file != "") print "E\t" first "\t" last }
 `.replace("LIST_MATCH", () => LIST_MATCH);
-const TAB = "\t";
+const TAB$1 = "\t";
 const SYNTHETIC = "<synthetic>";
 const USAGE_COUNTS = 5;
 function usageEvent(cells) {
@@ -1560,7 +1562,7 @@ function usageEvent(cells) {
   return { kind: "usage", at, id, usage: { model, input, cacheWrite, write1h, cacheRead, output }, stop: rest[USAGE_COUNTS] ?? "" };
 }
 function eventOf(line) {
-  const cut = line.indexOf(TAB);
+  const cut = line.indexOf(TAB$1);
   const kind = line.slice(0, cut);
   const rest = line.slice(cut + 1);
   if (kind === "U")
@@ -1573,7 +1575,7 @@ function eventOf(line) {
     return { kind: "open", at: rest };
   if (kind === "S")
     return { kind: "time", at: rest };
-  return kind === "T" ? usageEvent(line.split(TAB)) : null;
+  return kind === "T" ? usageEvent(line.split(TAB$1)) : null;
 }
 function parseRows(text) {
   const files = [];
@@ -1584,7 +1586,7 @@ function parseRows(text) {
       current = { path: line.slice(2), first: "", last: "", events: [], isWhole: false };
       files.push(current);
     } else if (line.startsWith("E\t") && current !== undefined) {
-      const [, first = "", last = ""] = line.split(TAB);
+      const [, first = "", last = ""] = line.split(TAB$1);
       current.first = first;
       current.last = last;
       current.isWhole = true;
@@ -1638,9 +1640,9 @@ async function readRows(io, paths) {
 
 const STALL_MS = 30 * 60000;
 const newClock = () => ({ lastMs: 0, isRunning: false });
-const msOf$1 = (iso) => Date.parse(iso) || 0;
+const msOf$2 = (iso) => Date.parse(iso) || 0;
 function tick(clock, at) {
-  const atMs = msOf$1(at);
+  const atMs = msOf$2(at);
   if (at === "" || atMs <= clock.lastMs)
     return 0;
   const gap = clock.isRunning && clock.lastMs > 0 && atMs - clock.lastMs <= STALL_MS ? atMs - clock.lastMs : 0;
@@ -1659,6 +1661,323 @@ function answerLine(clock, stop) {
   const wasRunning = clock.isRunning;
   clock.isRunning = false;
   return wasRunning;
+}
+
+const PROMPT_KEPT = 400;
+const DESCRIPTION_MAX$1 = 120;
+const AGY_SUFFIX = " (Claude verdi)";
+const AGY_MODEL = "gemini-4-neon";
+const WRAPPERS$1 = new Set(["timeout", "gtimeout", "nohup", "exec", "time", "env", "command", "nice", "caffeinate"]);
+const CODEX_VALUED = new Set(["-p", "--profile", "-m", "--model", "-s", "--sandbox", "-C", "--cd", "-c", "--config", "-o", "--output-last-message", "-i", "--image", "--add-dir", "--color", "--output-schema", "-a", "--ask-for-approval", "--local-provider", "--enable", "--disable"]);
+const AGENTAPI_VALUED = new Set(["--model", "--title", "--workspace", "--mode"]);
+const STATUS_WORDS = new Set(["--help", "-h", "--version", "-V", "help"]);
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const PROGRAMS = /codex|agy|agentapi/;
+const SEPARATORS = new Set([";", "&", "|", `
+`, "(", ")"]);
+const PENDING = { words: [], stdin: "" };
+function endWord(cut) {
+  if (cut.word !== null && cut.isTarget)
+    cut.isTarget = false;
+  else if (cut.word !== null)
+    cut.words.push(cut.word);
+  cut.word = null;
+}
+function redirection(text, at, cut) {
+  if (cut.word !== null && /^\d+$/.test(cut.word))
+    cut.word = null;
+  endWord(cut);
+  let index = at;
+  while (/[<>&|]/.test(text[index] ?? ""))
+    index += 1;
+  const copy = /^[\d-]/.test(text[index] ?? "") && text[index - 1] === "&";
+  if (copy)
+    while (/[\d-]/.test(text[index] ?? ""))
+      index += 1;
+  else
+    cut.isTarget = true;
+  return index;
+}
+function endSegment(cut) {
+  endWord(cut);
+  if (cut.words.length > 0) {
+    const segment = { words: cut.words, stdin: "" };
+    cut.segments.push(segment);
+    for (const doc of cut.heredocs)
+      if (doc.segment === PENDING)
+        doc.segment = segment;
+  }
+  cut.words = [];
+}
+function quoted(text, at) {
+  const mark = text[at];
+  let out = "";
+  let index = at + 1;
+  for (;index < text.length && text[index] !== mark; index += 1) {
+    if (mark === '"' && text[index] === "\\" && index + 1 < text.length)
+      index += 1;
+    out += text[index];
+  }
+  return [out, index + 1];
+}
+function readHeredocs(text, at, cut) {
+  let index = at;
+  for (const doc of cut.heredocs) {
+    const lines = [];
+    while (index < text.length) {
+      const end = text.indexOf(`
+`, index);
+      const line = text.slice(index, end < 0 ? text.length : end);
+      index = end < 0 ? text.length : end + 1;
+      if ((doc.strip ? line.replace(/^\t+/, "") : line) === doc.tag)
+        break;
+      lines.push(line);
+    }
+    if (doc.segment !== PENDING)
+      doc.segment.stdin = lines.join(`
+`);
+  }
+  cut.heredocs = [];
+  return index;
+}
+function heredocAt(text, at, cut) {
+  let index = at + 2;
+  const strip = text[index] === "-";
+  if (strip)
+    index += 1;
+  while (text[index] === " ")
+    index += 1;
+  let tag = "";
+  if (text[index] === "'" || text[index] === '"')
+    [tag, index] = quoted(text, index);
+  else
+    for (;index < text.length && !/[\s;&|<>()]/.test(text[index] ?? ""); index += 1)
+      tag += text[index];
+  cut.heredocs.push({ tag, strip, segment: PENDING });
+  return index;
+}
+function substitution(text, at) {
+  if (text[at] === "`") {
+    const end = text.indexOf("`", at + 1);
+    return [text.slice(at, end < 0 ? text.length : end + 1), end < 0 ? text.length : end + 1];
+  }
+  let depth = 1;
+  let index = at + 1;
+  for (;index < text.length && depth > 0; index += 1) {
+    if (text[index] === "(")
+      depth += 1;
+    else if (text[index] === ")")
+      depth -= 1;
+  }
+  return [text.slice(at, index), index];
+}
+function segmentsOf(text) {
+  const cut = { segments: [], words: [], word: null, heredocs: [], isTarget: false };
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index] ?? "";
+    if (char === "\\" && text[index + 1] === `
+`) {
+      index += 2;
+      continue;
+    }
+    if (char === "\\") {
+      cut.word = (cut.word ?? "") + (text[index + 1] ?? "");
+      index += 2;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      const [part, next] = quoted(text, index);
+      cut.word = (cut.word ?? "") + part;
+      index = next;
+      continue;
+    }
+    if (char === "$" && text[index + 1] === "(" || char === "`") {
+      const [part, next] = substitution(text, char === "$" ? index + 1 : index);
+      cut.word = (cut.word ?? "") + (char === "$" ? `$${part}` : part);
+      index = next;
+      continue;
+    }
+    if (char === "#" && cut.word === null) {
+      const end = text.indexOf(`
+`, index);
+      index = end < 0 ? text.length : end;
+      continue;
+    }
+    if (char === "<" && text[index + 1] === "<" && text[index + 2] !== "<") {
+      endWord(cut);
+      index = heredocAt(text, index, cut);
+      continue;
+    }
+    if (char === ">" || char === "<" || char === "&" && text[index + 1] === ">") {
+      index = redirection(text, index, cut);
+      continue;
+    }
+    if (char === `
+`) {
+      endSegment(cut);
+      index = readHeredocs(text, index + 1, cut);
+      continue;
+    }
+    if (SEPARATORS.has(char)) {
+      endSegment(cut);
+      index += 1;
+      continue;
+    }
+    if (/\s/.test(char)) {
+      endWord(cut);
+      index += 1;
+      continue;
+    }
+    cut.word = (cut.word ?? "") + char;
+    index += 1;
+  }
+  endSegment(cut);
+  return cut.segments;
+}
+function programWords(words) {
+  let index = 0;
+  while (index < words.length) {
+    const word = words[index] ?? "";
+    if (ASSIGNMENT.test(word)) {
+      index += 1;
+      continue;
+    }
+    if (!WRAPPERS$1.has(word))
+      break;
+    index += 1;
+    while (index < words.length && ((words[index] ?? "").startsWith("-") || /^\d+[smhd]?$/.test(words[index] ?? "")))
+      index += 1;
+  }
+  return words.slice(index);
+}
+const baseName = (word) => word.split("/").at(-1) ?? word;
+function parseArgs(words, valued) {
+  const options = new Map;
+  const positional = [];
+  for (let index = 0;index < words.length; index += 1) {
+    const word = words[index] ?? "";
+    const eq = word.indexOf("=");
+    if (word.startsWith("--") && eq > 0)
+      options.set(word.slice(0, eq), word.slice(eq + 1));
+    else if (valued.has(word)) {
+      options.set(word, words[index + 1] ?? "");
+      index += 1;
+    } else if (word.startsWith("-") && word !== "-")
+      options.set(word, "");
+    else
+      positional.push(word);
+  }
+  return { options, positional };
+}
+function expand(word, shell) {
+  let isKnown = true;
+  const out = word.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_all, name) => {
+    const value = name === "PWD" ? shell.cwd : shell.vars.get(name);
+    if (value === undefined || value === "")
+      isKnown = false;
+    return value ?? "";
+  });
+  return isKnown && !out.includes("$(") ? out : "";
+}
+function joinDir(base, dir) {
+  const own = dir.replace(/^\.\/?$/, "");
+  if (own === "")
+    return base;
+  if (/^[/~]/.test(own) || base === "")
+    return own;
+  return `${base.replace(/\/$/, "")}/${own.replace(/^\.\//, "")}`;
+}
+function codexJob(args, segment, shell) {
+  if (args[0] !== "exec" && args[0] !== "e")
+    return null;
+  const rest = args.slice(1);
+  if (rest.some((word) => STATUS_WORDS.has(word)))
+    return null;
+  const { options, positional } = parseArgs(rest[0] === "resume" ? rest.slice(1) : rest, CODEX_VALUED);
+  const last = positional.at(-1) ?? "-";
+  const prompt = last === "-" ? segment.stdin : last.replace(/^(\$\(|`).*/s, "");
+  const told = options.get("-C") ?? options.get("--cd");
+  return { via: "codex", title: "", prompt, hint: last === "-" || prompt !== "" ? "" : last, model: options.get("-m") ?? options.get("--model") ?? "", dir: told === undefined ? shell.cwd : joinDir(shell.cwd, expand(told, shell)) };
+}
+function neonJob(program, args) {
+  if (args.some((word) => STATUS_WORDS.has(word)))
+    return null;
+  if (program === "agy" && args[0] === "is" && args.length >= 3)
+    return { via: "antigravity", title: `${args[1] ?? ""}${AGY_SUFFIX}`, prompt: args.slice(2).join(" "), model: AGY_MODEL, dir: "", hint: "" };
+  if (args[0] !== "new-conversation")
+    return null;
+  const { options, positional } = parseArgs(args.slice(1), AGENTAPI_VALUED);
+  return { via: "antigravity", title: options.get("--title") ?? "", prompt: positional.join(" "), model: options.get("--model") ?? "", dir: "", hint: "" };
+}
+const SHELLS$1 = new Set(["sh", "bash", "zsh"]);
+function jobsIn(segment, shell, depth) {
+  const words = programWords(segment.words);
+  const program = baseName(expand(words[0] ?? "", shell) || (words[0] ?? ""));
+  const args = words.slice(1);
+  const sol = program === "codex" ? codexJob(args, segment, shell) : null;
+  const neon = program === "agy" || program === "agentapi" ? neonJob(program, args) : null;
+  const job = sol ?? neon;
+  if (job !== null)
+    return [job];
+  const script = args.findIndex((word) => /^-[a-z]*c$/.test(word));
+  if (!SHELLS$1.has(program) || script < 0 || depth > 0)
+    return [];
+  const inner = { vars: new Map(shell.vars), cwd: shell.cwd };
+  return segmentsOf(args[script + 1] ?? "").flatMap((one) => {
+    const found = jobsIn(one, inner, depth + 1);
+    track(one, inner);
+    return found;
+  });
+}
+function track(segment, shell) {
+  const words = segment.words;
+  if (words.every((word) => ASSIGNMENT.test(word))) {
+    for (const word of words) {
+      const eq = word.indexOf("=");
+      shell.vars.set(word.slice(0, eq), expand(word.slice(eq + 1), shell));
+    }
+    return;
+  }
+  if (words[0] === "cd" && words.length === 2)
+    shell.cwd = joinDir(shell.cwd, expand(words[1] ?? "", shell));
+}
+const firstLine$2 = (text) => text.split(`
+`).map((line) => line.trim()).find((line) => line !== "") ?? "";
+const clip$5 = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+function jobsOfCall(call) {
+  const shell = { vars: new Map, cwd: "" };
+  const jobs = [];
+  for (const segment of segmentsOf(call.command)) {
+    const found = jobsIn(segment, shell, 0);
+    track(segment, shell);
+    for (const job of found)
+      jobs.push(jobCall(call, job, jobs.length));
+  }
+  return jobs;
+}
+function jobCall(call, found, index) {
+  const kind = found.via === "codex" ? "sol" : "neon";
+  const id = `${kind}:${call.id}${index > 0 ? `:${index + 1}` : ""}`;
+  const said = call.description.trim() || (found.via === "antigravity" ? found.title.replace(AGY_SUFFIX, "") : "") || firstLine$2(found.prompt);
+  return { id, via: found.via, at: call.at, description: clip$5(said, DESCRIPTION_MAX$1), hint: clip$5(found.hint, DESCRIPTION_MAX$1), title: found.title, prompt: clip$5(found.prompt.trim(), PROMPT_KEPT), model: found.model, dir: found.dir };
+}
+function jobsOfBlock(block, at) {
+  const command = block.input?.command;
+  if (block.name !== "Bash" || typeof command !== "string" || typeof block.id !== "string" || !PROGRAMS.test(command))
+    return [];
+  const description = typeof block.input?.description === "string" ? block.input.description : "";
+  return jobsOfCall({ id: block.id, at, command, description });
+}
+function jobsOfLine(json) {
+  let row;
+  try {
+    row = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  const blocks = Array.isArray(row.message?.content) ? row.message.content : [];
+  return blocks.flatMap((block) => block?.type === "tool_use" ? jobsOfBlock(block, row.timestamp ?? "") : []);
 }
 
 const OPUS_4_5 = [0.5, 10, 25];
@@ -1720,13 +2039,13 @@ const NOTE_FIELDS = {
   mcp__ccd_turn__update_plan: ["items", "content"],
   TodoWrite: ["todos", "content"]
 };
-const textOf$1 = (value) => typeof value === "string" ? value : "";
+const textOf$3 = (value) => typeof value === "string" ? value : "";
 function metaOf(text) {
   let raw = {};
   try {
     raw = JSON.parse(text);
   } catch {}
-  return { toolUseId: textOf$1(raw.toolUseId), parentAgentId: textOf$1(raw.parentAgentId), type: textOf$1(raw.agentType), description: textOf$1(raw.description), isFinished: raw.finished === true };
+  return { toolUseId: textOf$3(raw.toolUseId), parentAgentId: textOf$3(raw.parentAgentId), type: textOf$3(raw.agentType), description: textOf$3(raw.description), isFinished: raw.finished === true };
 }
 const agentIdOf = (path) => {
   const name = path.split("/").at(-1) ?? "";
@@ -1745,7 +2064,7 @@ function notesOf(json, notes) {
     const [field, key] = NOTE_FIELDS[block.name ?? ""] ?? ["", ""];
     const listed = field === "" ? [block.input?.subject] : (Array.isArray(block.input?.[field]) ? block.input?.[field] : []).map((item) => item?.[key]);
     for (const one of listed) {
-      const note = textOf$1(one).trim();
+      const note = textOf$3(one).trim();
       if (note !== "" && !notes.includes(note) && notes.length < NOTES_MAX)
         notes.push(note);
     }
@@ -1767,7 +2086,7 @@ function totals(answers) {
   }
   return sum;
 }
-function answersOf(rows, notes) {
+function answersOf(rows, notes, jobs) {
   const usage = new Map;
   const calls = new Map;
   let current = `start:${agentIdOf(rows.path)}`;
@@ -1777,8 +2096,10 @@ function answersOf(rows, notes) {
       current = event.id;
     } else if (event.kind === "call" || event.kind === "line")
       calls.set(current, (calls.get(current) ?? 0) + 1);
-    if (event.kind === "line")
+    if (event.kind === "line") {
       notesOf(event.json, notes);
+      jobs.push(...jobsOfLine(event.json));
+    }
   }
   const answers = {};
   for (const [id, one] of usage)
@@ -1804,9 +2125,10 @@ function workingMs(rows) {
 }
 function digestHelper(rows, meta) {
   const notes = [];
-  const { answers, usage } = answersOf(rows, notes);
+  const jobs = [];
+  const { answers, usage } = answersOf(rows, notes, jobs);
   const ms = workingMs(rows);
-  return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers };
+  return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers, jobs };
 }
 function foldChildren(helpers) {
   const byId = new Map(helpers.map((helper) => [helper.id, helper]));
@@ -1827,7 +2149,8 @@ function foldChildren(helpers) {
         if (!(key in answers))
           answers[key] = answer;
     }
-    return { ...top, ...totals(answers) };
+    const jobs = new Map(chain.flatMap((one) => one.jobs).map((job) => [job.id, job]));
+    return { ...top, ...totals(answers), jobs: [...jobs.values()] };
   });
 }
 
@@ -1902,7 +2225,7 @@ const KEEP_SHARE$1 = 0.5;
 const isListCall = (name) => LIST_CALLS.has(name);
 const emptyPlan = () => ({ lists: [], ties: [], isWrapPending: false });
 const statusOf = (value) => value === "completed" || value === "in_progress" ? value : "pending";
-const fresh = (subject) => ({ subject, status: "pending", startedMs: null, workMs: 0, tools: 0, subs: [], moreSubs: 0 });
+const fresh$1 = (subject) => ({ subject, status: "pending", startedMs: null, workMs: 0, tools: 0, subs: [], moreSubs: 0 });
 const currentList = (state) => state.lists.at(-1);
 function move(track, status, atMs) {
   if (status === "in_progress")
@@ -1929,7 +2252,7 @@ function setWhole(state, spec) {
   const unused = [...target.steps];
   target.steps = spec.items.map((item) => {
     const at = unused.findIndex((step) => step.subject === item.subject);
-    const track = at >= 0 ? unused.splice(at, 1)[0] : fresh(item.subject);
+    const track = at >= 0 ? unused.splice(at, 1)[0] : fresh$1(item.subject);
     move(track, item.status, spec.atMs);
     return track;
   });
@@ -1964,9 +2287,9 @@ function createTask(state, input, at) {
   if (subject === "")
     return;
   if (list === undefined || list.isDesk || list.steps.every((step) => step.status === "completed"))
-    state.lists.push({ owner: at.owner, intro: "", isDesk: false, steps: [fresh(subject)] });
+    state.lists.push({ owner: at.owner, intro: "", isDesk: false, steps: [fresh$1(subject)] });
   else
-    list.steps.push(fresh(subject));
+    list.steps.push(fresh$1(subject));
 }
 function updateTask(state, input, atMs) {
   const step = currentList(state)?.steps[Number(input.taskId) - 1];
@@ -2037,7 +2360,7 @@ function helpersByStep(state) {
   return byStep;
 }
 
-const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const textOf$2 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
@@ -2867,18 +3190,18 @@ const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"
 const INLINE = new Set(["-c", "-e", "-"]);
 const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
-const clip$2 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
+const clip$4 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
   if (kind === "first")
-    return clip$2(base(plain[0] ?? ""));
+    return clip$4(base(plain[0] ?? ""));
   if (kind === "host")
     return hostOf(plain);
   if (kind === "file")
-    return clip$2(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$2(plain[0] ?? "") : "";
+    return clip$4(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$4(plain[0] ?? "") : "";
 };
-const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
+const say = (entry, lang, x = "") => fill(textOf$2(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
@@ -2886,10 +3209,10 @@ function familySay(family, args, lang) {
     return say(VERSION$1, lang);
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
-    return say(SCRIPT, lang, clip$2(base(sub)));
+    return say(SCRIPT, lang, clip$4(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$2(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+  return say(entry, lang, entry === family.rest ? clip$4(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
@@ -2905,7 +3228,7 @@ function scriptSay(call, lang) {
     dropOptions(rest, FETCH_VALUES);
     const [tool = "", ...args] = rest;
     const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$2(base(tool))) ? say(SHELL.fetchedTool, lang, clip$2(tool)) : known;
+    return known === say(SHELL.unknown, lang, clip$4(base(tool))) ? say(SHELL.fetchedTool, lang, clip$4(tool)) : known;
   }
   return null;
 }
@@ -2915,7 +3238,7 @@ function callSay(call, lang) {
     return null;
   const special = specialOf(call);
   if (special?.say !== undefined)
-    return say(SHELL[special.say], lang, clip$2(special.x ?? ""));
+    return say(SHELL[special.say], lang, clip$4(special.x ?? ""));
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
@@ -2926,8 +3249,8 @@ function callSay(call, lang) {
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$2([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$2(name));
+    return say(SHELL.ownScript, lang, clip$4([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$4(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
@@ -2943,7 +3266,7 @@ function plainShell(command, lang) {
   const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$2(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
 const NAME_MAX = 48;
@@ -3022,18 +3345,18 @@ const OTHER = {
   command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
 };
 const fieldsOf = (input) => typeof input === "object" && input !== null ? input : {};
-const clip$1 = (text) => text.length > NAME_MAX ? `${text.slice(0, NAME_MAX - 1)}…` : text;
-const firstLine = (text) => text.split(`
+const clip$3 = (text) => text.length > NAME_MAX ? `${text.slice(0, NAME_MAX - 1)}…` : text;
+const firstLine$1 = (text) => text.split(`
 `)[0]?.trim() ?? "";
 function namedOf(value, as) {
-  const text = typeof value === "string" ? firstLine(value) : "";
+  const text = typeof value === "string" ? firstLine$1(value) : "";
   if (as === "file")
     return text.split("/").filter(Boolean).at(-1) ?? "";
   if (as === "host")
     return /^[a-z]+:\/\/([^/?#]+)/i.exec(text)?.[1] ?? "";
   if (as === "tools")
-    return clip$1(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
-  return clip$1(text);
+    return clip$3(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
+  return clip$3(text);
 }
 const URL_FIELDS = ["url", "uri", "href", "page_url"];
 const ASK_FIELDS = ["query", "q", "search", "search_query"];
@@ -3051,7 +3374,7 @@ function aimOf(fields) {
 function aimedSay(aim, server, lang) {
   const isBrowser = server === "";
   const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
-  return fill(textOf(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+  return fill(textOf$2(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
 }
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
@@ -3062,29 +3385,29 @@ function serviceSay(tool, fields, lang) {
   const aim = aimOf(fields);
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf(act ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$2(act ?? BROWSER, lang);
   if (known !== undefined)
-    return textOf(known, lang);
+    return textOf$2(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
   if (aim !== undefined)
     return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
-  return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip$1((isId ? name : server).replace(/[_-]+/g, " ")));
+  return fill(textOf$2(isId ? OTHER.tool : OTHER.service, lang), clip$3((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
   const fields = fieldsOf(input);
   if (tool === "Bash" || tool === "PowerShell") {
     const command = typeof fields.command === "string" ? fields.command : "";
-    return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
+    return command.trim() === "" ? textOf$2(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
   const known = own(TOOLS, tool);
   if (known === undefined)
-    return fill(textOf(OTHER.tool, lang), clip$1(tool));
+    return fill(textOf$2(OTHER.tool, lang), clip$3(tool));
   const [entry, field, as] = known;
   const named = field === undefined ? "" : namedOf(fields[field], as);
-  const template = textOf(entry, lang);
-  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
+  const template = textOf$2(entry, lang);
+  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$2(OTHER.tool, lang), tool) : fill(template, named);
 }
 [
   ...Object.values(TOOLS).map(([entry]) => entry),
@@ -3098,12 +3421,12 @@ function plainCall(tool, input, lang) {
   ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
 ];
 
-const TEXT_MAX$1 = 2000;
+const TEXT_MAX$3 = 2000;
 const REPLY_MAX$1 = 600;
 const ID_CHARS = 8;
 const HELPER_CALLS = new Set(["Agent", "Task"]);
-const msOf = (iso) => Date.parse(iso) || 0;
-const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+const msOf$1 = (iso) => Date.parse(iso) || 0;
+const clip$2 = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
 const current = (walk) => walk.asks.at(-1);
 function startAsk(walk, line) {
   const before = current(walk);
@@ -3113,7 +3436,7 @@ function startAsk(walk, line) {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`,
     chat: walk.chat,
     at: line.at,
-    text: clip(line.text, TEXT_MAX$1),
+    text: clip$2(line.text, TEXT_MAX$3),
     images: line.images,
     scope: "",
     follows: "",
@@ -3141,19 +3464,24 @@ function onCall(walk, block, at) {
   const input = block.input ?? {};
   if (ask === undefined) {
     if (isListCall(name))
-      applyListCall(walk.plan, { name, input, owner: -1, atMs: msOf(at) });
+      applyListCall(walk.plan, { name, input, owner: -1, atMs: msOf$1(at) });
     return;
   }
   ask.draft.tools += 1;
   if (isListCall(name)) {
     if (ask.draft.scope === "" && (input.scope === "first_task" || input.scope === "continuation" || input.scope === "new_task"))
       ask.draft.scope = input.scope;
-    applyListCall(walk.plan, { name, input, owner: walk.asks.length - 1, atMs: msOf(at) });
+    applyListCall(walk.plan, { name, input, owner: walk.asks.length - 1, atMs: msOf$1(at) });
     return;
   }
   if (HELPER_CALLS.has(name) && typeof block.id === "string") {
-    addHelper(walk.plan, block.id, msOf(at));
+    addHelper(walk.plan, block.id, msOf$1(at));
     ask.launched.push(block.id);
+  }
+  for (const job of jobsOfBlock(block, at)) {
+    addHelper(walk.plan, job.id, msOf$1(at));
+    ask.launched.push(job.id);
+    walk.jobs.push(job);
   }
   addWork(walk.plan, { at, label: plainCall(name, input, walk.lang), tool: name });
 }
@@ -3171,7 +3499,7 @@ function onLine(walk, json) {
       onCall(walk, block, at);
     const ask = current(walk);
     if (block.type === "text" && ask !== undefined && (block.text ?? "").trim() !== "")
-      ask.draft.reply = clip(plainOf(block.text ?? "").replace(/\s+/g, " ").trim(), REPLY_MAX$1);
+      ask.draft.reply = clip$2(plainOf(block.text ?? "").replace(/\s+/g, " ").trim(), REPLY_MAX$1);
   }
 }
 function passTime(walk, at) {
@@ -3243,7 +3571,7 @@ function fileHelpers(walk, ties) {
   }
 }
 function digestChat(rows, spec) {
-  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {} };
+  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {}, jobs: [] };
   for (const event of rows.events)
     onEvent(walk, event);
   const last = current(walk);
@@ -3255,10 +3583,488 @@ function digestChat(rows, spec) {
     if (!isStart && index > 0)
       ask.draft.follows = walk.asks[index - 1]?.draft.id ?? "";
   });
-  return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped };
+  return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped, jobs: walk.jobs };
 }
 
-const VERSION = 6;
+const SOL_ORIGINATOR = "codex_exec";
+const OWN_ORIGINATORS = new Set(["Codex Desktop", "codex_vscode", "codex-tui", "codex_work_desktop"]);
+const KEPT = [SOL_ORIGINATOR, ...OWN_ORIGINATORS];
+const CODEX_AWK = String.raw`
+function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function keep(name,   i) { for (i in kept) if (kept[i] == name) return 1; return 0 }
+function blank(text) { gsub(/"data:[^"]*"/, "\"\"", text); return text }
+function isPreamble(text,   at, head) {
+  at = index(text, "\"text\":\"")
+  head = substr(text, at + 8, 12)
+  return substr(head, 1, 1) == "<" || substr(head, 1, 11) == "# AGENTS.md" || substr(head, 1, 2) == "\\n" && substr(head, 3, 1) == "<"
+}
+# The row's kinds sit in its first few hundred characters; the rest of a line (tool output) is never searched.
+function line1(text,   head, rest) {
+  head = substr(text, 1, HEAD)
+  if (substr(head, 1, 14) == "{\"timestamp\":\"") { if (first == "") first = substr(head, 15, 24); last = substr(head, 15, 24) }
+  if (n++ == 0) {
+    rest = substr(text, index(text, "\"payload\":{"))
+    origin = grab(rest, "\"originator\":\"[^\"]*\"", 14)
+    print "M\t" grab(rest, "\"id\":\"[^\"]*\"", 6) "\t" grab(rest, "\"timestamp\":\"[^\"]*\"", 13) "\t" grab(rest, "\"cwd\":\"[^\"]*\"", 7) "\t" origin "\t" grab(rest, "\"thread_source\":\"[^\"]*\"", 17) "\t" grab(rest, "\"parent_thread_id\":\"[^\"]*\"", 20)
+    # A desktop session with no thread_source names no model (445 of 462 such on 2026-12-13): left out unread.
+    return keep(origin) && (origin != "Codex Desktop" || index(rest, "\"thread_source\":\""))
+  }
+  if (model == "" && index(head, "\"type\":\"turn_context\"")) { model = grab(text, "\"model\":\"[^\"]*\"", 9); if (model != "") print "C\t" model; return 1 }
+  if (!index(head, "\"type\":\"response_item\"") && !index(head, "\"type\":\"event_msg\"")) return 1
+  if (index(head, "\"payload\":{\"type\":\"token_count\"") && match(text, /"total_token_usage":\{[^}]*\}/)) { tokens = substr(text, RSTART, RLENGTH); return 1 }
+  if (index(head, "\"payload\":{\"type\":\"task_complete\"")) { done = text; return 1 }
+  if (index(head, "\"payload\":{\"type\":\"agent_message\"")) { said = text; return 1 }
+  if (!typed && (index(head, "\"type\":\"UserMessage\"") || index(head, "\"payload\":{\"type\":\"user_message\""))) { typed = 1; print "U\t" blank(text); return 1 }
+  if (!asked && index(head, "\"type\":\"response_item\"") && index(head, "\"role\":\"user\"") && !isPreamble(text)) { asked = 1; print "P\t" blank(text); return 1 }
+  if (index(head, "\"type\":\"response_item\"") && match(head, /"payload":\{"type":"(function_call|custom_tool_call|local_shell_call|web_search_call|tool_search_call)"/)) calls++
+  return 1
+}
+function readFile(f,   cmd, text) {
+  print "F\t" f
+  first = ""; last = ""; n = 0; model = ""; tokens = ""; done = ""; said = ""; typed = 0; asked = 0; calls = 0
+  if (f ~ /\.zst$/) {
+    cmd = index(f, "'") || zstd == "" ? "true" : "'" zstd "' -dc -- '" f "' 2>/dev/null"
+    while ((cmd | getline text) > 0) if (!line1(text)) break
+    close(cmd)
+  } else {
+    while ((getline text < f) > 0) if (!line1(text)) break
+    close(f)
+  }
+  if (tokens != "") print "T\t{" tokens "}"
+  if (done != "") print "R\t" blank(done)
+  if (said != "") print "G\t" blank(said)
+  if (n > 0) print "E\t" first "\t" last "\t" calls
+}
+BEGIN { HEAD = 400; split("KEPT", kept, "|"); for (i = 1; i < ARGC; i++) readFile(ARGV[i]); exit }
+`.replace("KEPT", () => KEPT.join("|"));
+const TEXT_MAX$2 = 600;
+const REQUEST_MARK = "## My request for Codex:";
+const TAB = "\t";
+function parse(text) {
+  try {
+    const value = JSON.parse(text);
+    return typeof value === "object" && value !== null ? value : {};
+  } catch {
+    return {};
+  }
+}
+function unescaped(text) {
+  try {
+    return JSON.parse(`"${text}"`);
+  } catch {
+    return text;
+  }
+}
+const textOf$1 = (value) => typeof value === "string" ? value : "";
+const clip$1 = (text) => text.length > TEXT_MAX$2 ? `${text.slice(0, TEXT_MAX$2 - 1)}…` : text;
+const numberOf = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+function partsText(content) {
+  return (Array.isArray(content) ? content : []).map((part) => textOf$1(part?.text)).filter((text) => text !== "").join(`
+`);
+}
+function ownWords(text) {
+  const mark = text.indexOf(REQUEST_MARK);
+  const words = (mark >= 0 ? text.slice(mark + REQUEST_MARK.length) : text).trim();
+  return clip$1(words);
+}
+function promptOf(typed, asked) {
+  const payload = parse(typed).payload;
+  const item = payload?.item;
+  const fromItem = partsText(item?.content) || textOf$1(payload?.message);
+  if (fromItem.trim() !== "")
+    return ownWords(fromItem);
+  return ownWords(partsText(parse(asked).payload?.content));
+}
+function replyOf(done, said) {
+  const last = textOf$1(parse(done).payload?.last_agent_message) || textOf$1(parse(said).payload?.message);
+  return clip$1(last.trim());
+}
+function recordOf(built) {
+  const [id = "", startedAt = "", cwd = "", originator = "", source = "", parent = ""] = built.meta.map(unescaped);
+  if (id === "" || !KEPT.includes(originator))
+    return null;
+  const usage = parse(built.tokens).total_token_usage;
+  const input = numberOf(usage?.input_tokens);
+  const cached = numberOf(usage?.cached_input_tokens);
+  const [first = "", last = "", calls = "0"] = built.end;
+  return {
+    id,
+    originator,
+    source,
+    parent,
+    cwd,
+    startedAt,
+    first,
+    last,
+    model: built.model,
+    tokens: Math.max(0, input - cached) + numberOf(usage?.output_tokens),
+    cacheRead: cached,
+    hasTokens: usage !== undefined,
+    tools: Number(calls) || 0,
+    isComplete: built.done !== "",
+    prompt: promptOf(built.typed, built.asked),
+    reply: replyOf(built.done, built.said)
+  };
+}
+const fresh = () => ({ meta: [], model: "", typed: "", asked: "", tokens: "", done: "", said: "", end: [] });
+function parseCodexRows(text) {
+  const out = new Map;
+  let path = "";
+  let built = fresh();
+  for (const line of text.split(`
+`)) {
+    const cut = line.indexOf(TAB);
+    const kind = line.slice(0, cut);
+    const rest = line.slice(cut + 1);
+    if (kind === "F") {
+      path = rest;
+      built = fresh();
+    } else if (kind === "M")
+      built.meta = rest.split(TAB);
+    else if (kind === "C")
+      built.model = rest;
+    else if (kind === "U")
+      built.typed = rest;
+    else if (kind === "P")
+      built.asked = rest;
+    else if (kind === "T")
+      built.tokens = rest;
+    else if (kind === "R")
+      built.done = rest;
+    else if (kind === "G")
+      built.said = rest;
+    else if (kind === "E" && path !== "") {
+      built.end = rest.split(TAB);
+      out.set(path, recordOf(built));
+    }
+  }
+  return out;
+}
+
+const SOL_WINDOW_MS = 120000;
+const EARLY_MS = 1000;
+const NEON_EARLY_MS = 60000;
+const REPORT_MAX = 300;
+const TEXT_MAX$1 = 600;
+const TITLE_MAX = 80;
+const PROMPT_HEAD = 60;
+const DESCRIPTION_MAX = 120;
+const newMatching = (records, jobs) => ({ records, claims: new Map, solStarts: jobs.filter((job) => job.via === "codex").map((job) => msOf(job.at)), children: childrenOf(records.codex) });
+const msOf = (iso) => Date.parse(iso) || 0;
+const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+const oneLine = (text, max) => clip(plainOf(text).replace(/\s+/g, " ").trim(), max);
+const firstLine = (text) => text.split(`
+`).map((line) => line.trim()).find((line) => line !== "") ?? "";
+const sum = (items, of) => items.reduce((total, item) => total + of(item), 0);
+const squeeze = (text) => text.replace(/\s+/g, " ").trim();
+const trimSlash = (path) => path.replace(/[\\/]+$/, "");
+const expandHome = (path, home) => path.startsWith("~") && home !== "" ? `${home}${path.slice(1)}` : path;
+function isInside(path, folder) {
+  const inner = trimSlash(path);
+  const outer = trimSlash(folder);
+  return outer !== "" && (inner === outer || inner.startsWith(`${outer}/`) || inner.startsWith(`${outer}\\`));
+}
+function isSamePrompt(job, record) {
+  const head = squeeze(job.prompt).slice(0, PROMPT_HEAD);
+  const other = squeeze(record.prompt);
+  return head !== "" && other !== "" && (other.startsWith(head) || head.startsWith(other.slice(0, PROMPT_HEAD)));
+}
+function pickSol(job, matching, taken) {
+  const { records, solStarts } = matching;
+  const atMs = msOf(job.at);
+  const isOwn = (startedMs) => !solStarts.some((other) => other > atMs && other <= startedMs + EARLY_MS);
+  const dir = trimSlash(expandHome(job.dir, records.home));
+  const score = (record) => [dir !== "" && trimSlash(record.cwd) === dir ? 0 : 1, isSamePrompt(job, record) ? 0 : 1, msOf(record.startedAt) - atMs];
+  return records.codex.filter((record) => record.originator === SOL_ORIGINATOR && record.parent === "" && !taken.has(record.id)).filter((record) => {
+    const gap = msOf(record.startedAt) - atMs;
+    return gap >= -EARLY_MS && gap <= SOL_WINDOW_MS && isOwn(msOf(record.startedAt));
+  }).map((record) => ({ record, key: score(record) })).sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2])[0]?.record;
+}
+function pickNeon(job, records, taken) {
+  const atMs = msOf(job.at);
+  return records.neon.filter((row) => job.title !== "" && row.title === job.title && !taken.has(row.id) && msOf(row.inputAt) >= atMs - NEON_EARLY_MS).sort((a, b) => Math.abs(msOf(a.inputAt) - atMs) - Math.abs(msOf(b.inputAt) - atMs))[0];
+}
+function bare(job, nowMs) {
+  return {
+    id: job.id,
+    description: job.description || job.hint,
+    type: job.via === "codex" ? "sol" : "neon",
+    model: job.model,
+    startedAt: job.at,
+    ms: 0,
+    tokens: 0,
+    cacheRead: 0,
+    usd: null,
+    tools: 0,
+    isFinished: nowMs - msOf(job.at) > LIVE_MS$1,
+    notes: [],
+    via: job.via
+  };
+}
+function childrenOf(records) {
+  const children = new Map;
+  for (const record of records)
+    if (record.parent !== "")
+      children.set(record.parent, [...children.get(record.parent) ?? [], record]);
+  return children;
+}
+function solRun(job, record, spec) {
+  const all = [record, ...spec.children];
+  const lastMs = Math.max(...all.map((one) => msOf(one.last)));
+  return {
+    ...bare(job, spec.nowMs),
+    description: job.description || clip(firstLine(record.prompt), DESCRIPTION_MAX) || job.hint,
+    model: record.model || job.model,
+    startedAt: record.startedAt || job.at,
+    ms: Math.max(0, lastMs - msOf(record.first)),
+    tokens: sum(all, (one) => one.tokens),
+    cacheRead: sum(all, (one) => one.cacheRead),
+    tools: sum(all, (one) => one.tools),
+    isFinished: record.isComplete || spec.nowMs - lastMs > LIVE_MS$1,
+    report: oneLine(record.reply, REPORT_MAX)
+  };
+}
+function neonRun(job, row, nowMs) {
+  const preview = row.preview.trim() === row.title.trim() ? "" : oneLine(row.preview, REPORT_MAX);
+  return { ...bare(job, nowMs), steps: row.steps, isFinished: !row.isRunning, report: preview };
+}
+function jobRun(job, matching, nowMs) {
+  const { records, claims } = matching;
+  const taken = new Set([...claims].filter(([id]) => id !== job.id).map(([, record]) => record).filter((record) => record !== ""));
+  const had = claims.get(job.id);
+  if (job.via === "codex") {
+    const record = had === undefined ? pickSol(job, matching, taken) : records.codex.find((one) => one.id === had);
+    claims.set(job.id, record?.id ?? "");
+    return record === undefined ? bare(job, nowMs) : solRun(job, record, { children: matching.children.get(record.id) ?? [], nowMs });
+  }
+  const row = had === undefined ? pickNeon(job, records, taken) : records.neon.find((one) => one.id === had);
+  claims.set(job.id, row?.id ?? "");
+  return row === undefined ? bare(job, nowMs) : neonRun(job, row, nowMs);
+}
+function codexChats(records, folders) {
+  const children = childrenOf(records.codex);
+  return records.codex.filter((record) => OWN_ORIGINATORS.has(record.originator) && record.model !== "" && record.parent === "" && folders.some((folder) => isInside(record.cwd, folder))).map((record) => {
+    const all = [record, ...children.get(record.id) ?? []];
+    return {
+      id: `codex:${record.id}`,
+      via: "codex",
+      title: clip(records.titles.get(record.id) || firstLine(record.prompt), TITLE_MAX),
+      first: record.first,
+      last: record.last,
+      model: record.model,
+      tokens: sum(all, (one) => one.tokens),
+      steps: sum(all, (one) => one.tools),
+      prompt: clip(record.prompt, TEXT_MAX$1),
+      reply: clip(record.reply, TEXT_MAX$1)
+    };
+  });
+}
+function neonChats(records, folders) {
+  return records.neon.filter((row) => row.folders.some((path) => folders.some((folder) => isInside(path, folder)))).map((row) => ({
+    id: `antigravity:${row.id}`,
+    via: "antigravity",
+    title: clip(row.title || firstLine(row.preview), TITLE_MAX),
+    first: row.inputAt,
+    last: row.modifiedAt || row.inputAt,
+    model: "",
+    tokens: null,
+    steps: row.steps,
+    prompt: clip(row.preview, TEXT_MAX$1),
+    reply: ""
+  }));
+}
+function outsideChats(records, folders) {
+  return [...codexChats(records, folders), ...neonChats(records, folders)].sort((a, b) => b.last.localeCompare(a.last));
+}
+
+const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries";
+const textOf = (value) => typeof value === "string" ? value : "";
+function isoOf$1(value) {
+  const match = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(textOf(value).trim());
+  if (match === null)
+    return "";
+  const [, day, time, fraction = "", zone = "Z"] = match;
+  const ms = Date.parse(`${day}T${time}${fraction.slice(0, 4).padEnd(fraction === "" ? 0 : 4, "0")}${zone === "+00:00" ? "Z" : zone}`);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
+function foldersOf(value) {
+  let uris = [];
+  try {
+    uris = JSON.parse(textOf(value) || "[]");
+  } catch {
+    return [];
+  }
+  return (Array.isArray(uris) ? uris : []).flatMap((uri) => {
+    const text = textOf(uri);
+    if (!text.startsWith("file://"))
+      return [];
+    try {
+      return [decodeURIComponent(text.slice("file://".length)).replace(/^\/([A-Za-z]:)/, "$1").replace(/\/$/, "")];
+    } catch {
+      return [];
+    }
+  });
+}
+function parseNeonRows(text) {
+  let rows = [];
+  try {
+    rows = JSON.parse(text.trim() || "[]");
+  } catch {
+    return [];
+  }
+  return (Array.isArray(rows) ? rows : []).flatMap((raw) => {
+    const id = textOf(raw?.conversation_id);
+    if (id === "")
+      return [];
+    return [{
+      id,
+      title: textOf(raw.title),
+      preview: textOf(raw.preview),
+      steps: Number(raw.step_count) || 0,
+      modifiedAt: isoOf$1(raw.last_modified_time),
+      inputAt: isoOf$1(raw.last_user_input_time),
+      folders: foldersOf(raw.workspace_uris),
+      isRunning: /RUNNING/.test(textOf(raw.status))
+    }];
+  });
+}
+
+const NO_RECORDS = { home: "", codex: [], titles: new Map, neon: [] };
+const CACHE_VERSION = 1;
+const CACHE_MAX_CHARS$1 = 3500000;
+const BATCH = 100;
+const REREAD_MS = 60000;
+const SQLITE_MS = 8000;
+const ROLLOUT = /^rollout-.*\.jsonl(\.zst)?$/;
+const ZST = ".zst";
+const DATE_PART = /^\d+$/;
+const DAY_DEPTH = 3;
+const ZSTD_PLACES = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd", "/usr/bin/zstd"];
+const PROBE_MS = 3000;
+const HOME_IN_ROOT = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:[\\/]Users[\\/][^\\/]+)/;
+const held = new Map;
+function homeOf(own, roots) {
+  const config = own.replace(/[\\/]modz-projects[\\/]?$/, "");
+  if (/[\\/]\.claude$/.test(config))
+    return config.replace(/[\\/]\.claude$/, "");
+  for (const root of roots) {
+    const found = HOME_IN_ROOT.exec(root)?.[1];
+    if (found !== undefined)
+      return found;
+  }
+  return "";
+}
+async function rollouts(io, dir, depth) {
+  const found = [];
+  for (const entry of await io.list(dir).catch(() => [])) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.kind === "file" && ROLLOUT.test(entry.name))
+      found.push({ path, stamp: `${entry.size}:${entry.mtimeMs}` });
+    else if (entry.kind === "dir" && depth > 0 && DATE_PART.test(entry.name))
+      found.push(...await rollouts(io, path, depth - 1));
+  }
+  return found;
+}
+async function loadCache$1(io, path) {
+  const kept = held.get(path);
+  if (kept !== undefined)
+    return kept;
+  try {
+    const parsed = JSON.parse(await io.read(path).catch(() => ""));
+    if (parsed.version === CACHE_VERSION && typeof parsed.files === "object")
+      return parsed;
+  } catch {}
+  return { version: CACHE_VERSION, files: {} };
+}
+async function zstdOf(io) {
+  const probe = await io.run(["zstd", "--version"], PROBE_MS).catch(() => ({ exitCode: 1, stdout: "" }));
+  if (probe.exitCode === 0)
+    return "zstd";
+  for (const place of ZSTD_PLACES)
+    if (await io.exists(place).catch(() => false))
+      return place;
+  return "";
+}
+async function awkRows(io, paths, zstd) {
+  const out = [];
+  try {
+    const stream = io.spawn(["awk", "-v", `zstd=${zstd}`, CODEX_AWK, ...paths]);
+    for await (const chunk of stream)
+      if (chunk.stream === "stdout")
+        out.push(chunk.text);
+    await stream.result;
+  } catch {}
+  return out.join("");
+}
+async function readCodex(io, spec) {
+  const cachePath = `${spec.own}/outside/codex.json`;
+  const cache = await loadCache$1(io, cachePath);
+  const found = [...await rollouts(io, `${spec.dir}/sessions`, DAY_DEPTH), ...await rollouts(io, `${spec.dir}/archived_sessions`, 0)];
+  const isFresh = (one) => {
+    const kept = cache.files[one.path];
+    return kept !== undefined && (kept.stamp === one.stamp || spec.nowMs - kept.readAt < REREAD_MS);
+  };
+  const unread = found.filter((one) => !isFresh(one));
+  const zstd = unread.some((one) => one.path.endsWith(ZST)) ? await zstdOf(io) : "";
+  const stale = unread.filter((one) => zstd !== "" || !one.path.endsWith(ZST));
+  const files = {};
+  for (const one of found)
+    if (isFresh(one))
+      files[one.path] = cache.files[one.path];
+  for (let at = 0;at < stale.length; at += BATCH) {
+    const batch = stale.slice(at, at + BATCH);
+    const read = parseCodexRows(await awkRows(io, batch.map((one) => one.path), zstd));
+    for (const one of batch)
+      if (read.has(one.path))
+        files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null };
+  }
+  const next = { version: CACHE_VERSION, files };
+  held.set(cachePath, next);
+  const isChanged = stale.length > 0 || Object.keys(cache.files).length !== Object.keys(files).length;
+  const text = isChanged ? JSON.stringify(next) : "";
+  if (isChanged && text.length <= CACHE_MAX_CHARS$1)
+    await io.write(cachePath, text).catch(() => {
+      return;
+    });
+  return Object.values(files).flatMap((kept) => kept.record === null ? [] : [kept.record]);
+}
+async function readTitles(io, dir) {
+  const titles = new Map;
+  for (const line of (await io.read(`${dir}/session_index.jsonl`).catch(() => "")).split(`
+`)) {
+    try {
+      const row = JSON.parse(line);
+      if (typeof row.id === "string" && typeof row.thread_name === "string")
+        titles.set(row.id, row.thread_name);
+    } catch {}
+  }
+  return titles;
+}
+async function readNeon(io, db) {
+  if (!await io.exists(db).catch(() => false))
+    return [];
+  const query = (target) => io.run(["sqlite3", "-readonly", "-json", target, NEON_SQL], SQLITE_MS).catch(() => ({ exitCode: 1, stdout: "" }));
+  const plain = await query(db);
+  const done = plain.exitCode === 0 ? plain : await query(immutableUri(db));
+  return done.exitCode === 0 ? parseNeonRows(done.stdout) : [];
+}
+function immutableUri(path) {
+  const slashed = path.replace(/\\/g, "/");
+  return `file:${encodeURI(/^[A-Za-z]:/.test(slashed) ? `/${slashed}` : slashed).replace(/\?/g, "%3F").replace(/#/g, "%23")}?immutable=1`;
+}
+async function readToolRecords(io, spec) {
+  if (spec.home === "")
+    return NO_RECORDS;
+  const dir = `${spec.home}/.codex`;
+  return {
+    home: spec.home,
+    codex: await readCodex(io, { own: spec.own, dir, nowMs: spec.nowMs }).catch(() => []),
+    titles: await readTitles(io, dir),
+    neon: await readNeon(io, `${spec.home}/.gemini/antigravity/conversation_summaries.db`).catch(() => [])
+  };
+}
+
+const VERSION = 7;
 const JSONL$1 = ".jsonl";
 const CACHE_MAX_CHARS = 3500000;
 const memory = new Map;
@@ -3317,24 +4123,24 @@ async function refreshChat(io, chat, spec) {
   return { cache: next, isRead: !isMainStale || mainRows !== undefined };
 }
 function runOf(helper, file, nowMs) {
-  const { first, last: _last, meta, answers: _answers, ...rest } = helper;
+  const { first, last: _last, meta, answers: _answers, jobs: _jobs, ...rest } = helper;
   const isFinished = meta.isFinished || file === undefined || !isLiveFile(file, nowMs);
   return { ...rest, startedAt: first, isFinished };
 }
+const jobRuns = (jobs, spec) => jobs.map((job) => jobRun(job, spec.matching, spec.nowMs));
 function assemble(spec) {
   const drafts = spec.cache.main?.digest.asks ?? [];
   const files = new Map(spec.chat.helpers.map((file) => [file.path, file]));
   const byPath = Object.entries(spec.cache.helpers);
   const folded = foldChildren(byPath.map(([, kept]) => kept.digest));
   const pathOf = new Map(byPath.map(([path, kept]) => [kept.digest.id, path]));
-  const byCall = new Map(folded.map((helper) => [helper.meta.toolUseId, runOf(helper, files.get(pathOf.get(helper.id) ?? ""), spec.nowMs)]));
+  const byCall = new Map(folded.map((helper) => [helper.meta.toolUseId, [runOf(helper, files.get(pathOf.get(helper.id) ?? ""), spec.nowMs), ...jobRuns(helper.jobs, spec)]]));
+  for (const run of jobRuns(spec.cache.main?.digest.jobs ?? [], spec))
+    byCall.set(run.id, [run]);
   const used = new Set(drafts.flatMap((draft) => draft.helperUses));
   spec.counts.helpers += folded.length;
   spec.counts.unmatched += folded.filter((helper) => !used.has(helper.meta.toolUseId)).length;
-  const idOf = (call) => {
-    const run = byCall.get(call);
-    return run === undefined ? [] : [run.id];
-  };
+  const idOf = (call) => (byCall.get(call) ?? []).map((run) => run.id);
   const isLive = isLiveFile(spec.chat.main, spec.nowMs);
   return drafts.map((draft, index) => {
     const { helperUses, looseUses, ...rest } = draft;
@@ -3356,15 +4162,21 @@ function chatsOf(files) {
   return files.filter((file) => !isAgentFile(file.path)).sort((a, b) => a.first.localeCompare(b.first)).map((main) => ({ main, helpers: helpers.get(sessionOf(main.path)) ?? [] }));
 }
 async function readAsks(io, spec) {
-  const out = { asks: [], unreadChats: 0, dropped: {}, helpers: 0, unmatched: 0 };
+  const out = { asks: [], unreadChats: 0, dropped: {}, helpers: 0, unmatched: 0, jobs: 0, matchedJobs: 0 };
   const seen = new Set;
+  const read = [];
   for (const chat of chatsOf(spec.files)) {
     const { cache, isRead } = await refreshChat(io, chat, spec);
     if (!isRead)
       out.unreadChats += 1;
     for (const [why, count] of Object.entries(cache.main?.digest.dropped ?? {}))
       out.dropped[why] = (out.dropped[why] ?? 0) + count;
-    for (const ask of assemble({ chat, cache, nowMs: spec.nowMs, counts: out })) {
+    read.push({ chat, cache });
+  }
+  const jobs = read.flatMap(({ cache }) => [...cache.main?.digest.jobs ?? [], ...Object.values(cache.helpers).flatMap((kept) => kept.digest.jobs)]);
+  const matching = newMatching(spec.tools ?? NO_RECORDS, jobs);
+  for (const { chat, cache } of read) {
+    for (const ask of assemble({ chat, cache, nowMs: spec.nowMs, counts: out, matching })) {
       const key = `${ask.at}|${ask.id.split(":").at(-1)}`;
       if (seen.has(key))
         continue;
@@ -3373,6 +4185,9 @@ async function readAsks(io, spec) {
     }
   }
   out.asks.sort((a, b) => b.at.localeCompare(a.at));
+  const filed = new Set(out.asks.flatMap((ask) => ask.helpers).filter((run) => run.via !== undefined).map((run) => run.id));
+  out.jobs = filed.size;
+  out.matchedJobs = [...filed].filter((id) => (matching.claims.get(id) ?? "") !== "").length;
   return out;
 }
 
@@ -3426,10 +4241,12 @@ const openRoots = new Set;
 async function buildProjectPage(io, spec) {
   const { own, project, files, nowMs } = spec;
   const language = lang();
-  const read = await readAsks(io, { own, files, nowMs, lang: language });
+  const folders = [project.root, ...project.also ?? []];
+  const tools = await readToolRecords(io, { own, home: homeOf(own, folders), nowMs }).catch(() => NO_RECORDS);
+  const read = await readAsks(io, { own, files, nowMs, lang: language, tools });
   const path = ledgerPath(own, project.root);
   const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks);
-  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats };
+  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats, outside: outsideChats(tools, folders) };
 }
 const scriptOf = (page) => `window.PROJECT_PAGE=${JSON.stringify(page).replace(/<\//g, "<\\/")};window.onProjectPage&&window.onProjectPage();`;
 function fitted(page) {
@@ -3790,7 +4607,7 @@ function chunksOf(items) {
 }
 function compilePrompt(chunk, rows) {
   const labels = new Map(chunk.map((item, index) => [item.id, `m${index + 1}`]));
-  const listed = rows.slice(-ROWS_SHOWN$2).map((row) => `${row.id} · ${row.topic === undefined ? "" : `[${escaped(row.topic)}] `}${escaped(oneLine(row.text, ROW_TEXT_MAX))}`);
+  const listed = rows.slice(-ROWS_SHOWN$2).map((row) => `${row.id} · ${row.topic === undefined ? "" : `[${escaped(row.topic)}] `}${escaped(oneLine$1(row.text, ROW_TEXT_MAX))}`);
   const items = chunk.map((item, index) => {
     const continues = labels.get(item.continues);
     return `<m label="m${index + 1}" at="${item.at}"${continues === undefined ? "" : ` continues="${continues}"`}>
@@ -5243,7 +6060,7 @@ function planSubjects(messages) {
   return subjects;
 }
 const topicMark = (row) => row.topic === undefined || row.topic === "" ? "" : `[${row.topic}] `;
-const line = (row) => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine(row.text, TEXT_MAX$2)}${row.note === "" ? "" : ` (${oneLine(row.note, NOTE_MAX)})`}`;
+const line = (row) => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine$1(row.text, TEXT_MAX$4)}${row.note === "" ? "" : ` (${oneLine$1(row.note, NOTE_MAX)})`}`;
 function countsOf(ledger) {
   const counts = {};
   for (const row of ledger.requests)
@@ -6043,7 +6860,7 @@ function paneTree(ui, view) {
 const ROWS_SHOWN = 8;
 const TEXT_MAX = 90;
 const CHANGED_ROWS = 3;
-const rowLine = (row) => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine(row.text, TEXT_MAX)}`;
+const rowLine = (row) => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine$1(row.text, TEXT_MAX)}`;
 const openRows = (ledger) => ledger.requests.filter(isOpenRow);
 const SAY = {
   en: {

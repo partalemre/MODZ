@@ -23,6 +23,8 @@ function pdWords(item, w, now) {
   return `<section class="words">${pdSaid(first, w.asked, PD_ASK_CLIP, w, now)}${long.map(a => pdSaid(a, w.askedAgain, PD_LATER_CLIP, w, now)).join('')}${rest > 0 ? `<p class="how">${pdV.esc(w.followUps(rest))}</p>` : ''}</section>`
 }
 
+const PD_REPORT_CLIP = 220
+
 function pdHelperTip(h, w) {
   const via = pdM.viaOf(h)
   const facts = [w.viaLong[via], pdT.model(h.model) || w.modelUnknown, pdV.dur(h.ms, w) || w.timeUnknown, via === 'antigravity' && !h.tokens ? w.noTokens : `${pdV.tok(h.tokens)} ${w.tokensWord}`, h.steps ? w.stepsN(h.steps) : '', pdV.money(h.usd)]
@@ -34,7 +36,9 @@ function pdHelperTip(h, w) {
 function pdHelper(h, w) {
   const via = pdM.viaOf(h), who = via === 'claude' ? w.trades[pdT.tradeOf(h)] : w.via[via]
   const size = [h.isFinished ? pdV.dur(h.ms, w) : w.stillRunning, h.tokens ? `${pdV.tok(h.tokens)} ${w.tokensWord}` : ''].filter(Boolean).join(' · ')
-  return `<li class="helper via-${via}${h.isFinished ? '' : ' is-live'}" ${pdV.tip(pdHelperTip(h, w))}><b>${pdV.esc(who)}</b><span>${pdV.esc(pdV.clip(h.description || h.type, 120))}</span><small>${pdV.esc(size)}</small></li>`
+  // What another tool answered is the only trace of its work here: said under its line, not kept for a hover.
+  const report = via !== 'claude' && h.report ? `<q>${pdV.esc(w.helperReport)} ${pdV.esc(pdV.clip(h.report, PD_REPORT_CLIP))}</q>` : ''
+  return `<li class="helper via-${via}${h.isFinished ? '' : ' is-live'}" ${pdV.tip(pdHelperTip(h, w))}><b>${pdV.esc(who)}</b><span>${pdV.esc(pdV.clip(h.description || h.type, 120))}</span><small>${pdV.esc(size)}</small>${report}</li>`
 }
 
 const pdStepMark = (step, isLive) => `<i class="tick tick-${step.status}${step.status === 'in_progress' && !isLive ? ' is-stalled' : ''}" aria-hidden="true"></i>`

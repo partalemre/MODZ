@@ -203,6 +203,8 @@ test('helpers go by the job MODZ names them; Sol and Neon stand under their own 
   const sol = D.body(item('R6'), ctxOf(), tr, NOW)
   expect(sol).toContain('via-codex')
   expect(clean(sol)).toContain('Sol Kampanya metnini yaz')
+  // What it answered stands under its line: the only trace here of work done in another tool.
+  expect(clean(sol)).toContain('Cevabı: Üç başlık yazdım; en kısası vitrine uygun.')
 })
 
 test('latest changes and chats in other tools are drawn when the data has them, and left out when it does not', () => {

@@ -118,6 +118,7 @@ button.step-head:hover { background: var(--raise) }
 .helper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 3px 0; font-size: 13px; color: var(--ink2) }
 .helper b { font-weight: 600; font-size: 12px; padding: 1px 7px; border-radius: 4px; background: var(--raise2); color: var(--ink) }
 .helper span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.helper q { grid-column: 1 / -1; quotes: none; font-size: 12.5px; line-height: 1.45; color: var(--ink3); padding: 0 0 4px 2px; overflow-wrap: anywhere }
 .via-codex b, .via-codex .bar i { background: color-mix(in srgb, var(--done) 26%, transparent) }
 .via-antigravity b, .via-antigravity .bar i { background: color-mix(in srgb, var(--written) 30%, transparent) }
 .plan > .how, .plan > .more { margin-top: 8px }

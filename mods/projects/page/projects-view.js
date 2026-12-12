@@ -1,0 +1,112 @@
+// The board drawn as text: every project in one row that answers "how much of what I asked is done, what is next".
+// Builders take the data, what is open, the words and the clock, and return HTML strings; no page in reach.
+const bvEsc = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const bvTip = text => `data-tip="${bvEsc(bvEsc(text))}"`
+const BV_DAY = 86400000
+const BV_CHAT_ID = /^[0-9a-f-]{36}$/i
+const BV_TODO = ['doing', 'written', 'open']
+const BV_SEGMENTS = ['done', 'doing', 'written', 'open']
+const BV_NEXT_SHOWN = 5
+const BV_LOG_SHOWN = 5
+const BV_CHATS_SHOWN = 4
+const BV_STATE_GROUP = { open: 'open', doing: 'doing', written: 'written', live: 'done', seen: 'done', dropped: 'dropped' }
+
+function bvTok(n) {
+  if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`
+  if (n >= 1e6) return `${n >= 1e8 ? Math.round(n / 1e6) : +(n / 1e6).toFixed(1)}M`
+  if (n >= 1e3) return `${Math.round(n / 1e3)}k`
+  return String(n)
+}
+function bvAgo(ms, now, w) {
+  const gap = now - ms
+  if (!ms) return ''
+  if (gap < 60000) return w.ago.now
+  if (gap < 3600000) return w.ago.m(Math.floor(gap / 60000))
+  return gap < BV_DAY ? w.ago.h(Math.floor(gap / 3600000)) : w.ago.d(Math.floor(gap / BV_DAY))
+}
+const bvClip = (text, max) => { const t = String(text ?? '').trim(); return t.length > max ? `${t.slice(0, max).trimEnd()}…` : t }
+const bvSpent = t => t.input + t.cacheWrite + t.output
+const bvLastMs = p => Date.parse(p.lastAt) || 0
+// The folder above tells two like-named projects apart (shown only then); a `parent/name` name says it already.
+const bvParent = p => (p.name.includes('/') ? '' : p.root.split('/').slice(-2, -1)[0] ?? '')
+
+// The five numbers a row is made of. `live` and `seen` are both done; dropped requests are not work left.
+function bvCounts(requests) {
+  if (!requests) return null
+  const done = requests.live + requests.seen, counted = done + requests.doing + requests.written + requests.open
+  return { done, doing: requests.doing, written: requests.written, open: requests.open, dropped: requests.dropped, counted, total: counted + requests.dropped }
+}
+
+function bvAnswer(c, w) {
+  if (!c.counted) return w.dropped(c.dropped)
+  return c.done === c.counted ? w.answerAll(c.counted) : c.done === 0 ? w.answerNone(c.counted) : w.answer(c.counted, c.done)
+}
+const bvRest = (c, w) => [...BV_TODO.filter(g => c[g]).map(g => w.rest[g](c[g])), ...(c.dropped && c.counted ? [w.dropped(c.dropped)] : [])].join(' · ')
+
+// The share of each state as one band, in the page's own state colours.
+function bvBand(c, w) {
+  const parts = BV_SEGMENTS.filter(g => c[g]).map(g => `<i class="b-${g}" style="flex:${c[g]}" ${bvTip(`${w.group[g]}: ${c[g]}`)}></i>`)
+  return `<span class="band" aria-hidden="true">${parts.join('')}</span>`
+}
+const bvMark = state => `<i class="g g-${BV_STATE_GROUP[state] ?? 'none'}" aria-hidden="true"></i>`
+const bvPageLink = (p, text, cls) => (p.pageKey ? `<a class="${cls}" href="p/${encodeURIComponent(p.pageKey)}.html">${text}</a>` : '')
+
+function bvProgress(p, w) {
+  const c = bvCounts(p.requests)
+  if (!c || !c.total) return `<div class="p-prog is-none"><p class="p-answer">${w.noList}</p><span class="band is-empty" aria-hidden="true"></span>${p.leftOff?.title ? `<p class="p-next"><b>${w.lastTopic}</b><span>${bvEsc(bvClip(p.leftOff.title, 110))}</span></p>` : ''}</div>`
+  const next = p.requests.next?.[0]
+  const rest = bvRest(c, w)
+  return `<div class="p-prog"><p class="p-answer">${bvEsc(bvAnswer(c, w))}${rest ? `<small>${bvEsc(rest)}</small>` : ''}</p>${bvBand(c, w)}
+    <p class="p-next"><b>${w.next}</b>${next ? `${bvMark(next.state)}<span>${bvEsc(bvClip(next.text, 130))}</span>` : `<span class="quiet">${w.nextNone}</span>`}</p></div>`
+}
+
+function bvDetail(p, w, now) {
+  const r = p.requests, c = bvCounts(r)
+  const list = (rows, row) => `<ul>${rows.map(row).join('')}</ul>`
+  const nextCol = c?.total
+    ? `<section><h3>${w.next}</h3>${r.next?.length ? list(r.next.slice(0, BV_NEXT_SHOWN), x => `<li>${bvMark(x.state)}<span>${bvEsc(bvClip(x.text, 150))}</span></li>`) : `<p class="quiet">${w.nextNone}</p>`}</section>
+       <section><h3>${w.doneLately}</h3>${r.done?.length ? list(r.done, x => `<li>${bvMark(x.state)}<span>${bvEsc(bvClip(x.text, 150))} <small>${bvEsc(bvAgo(Date.parse(x.at), now, w))}</small></span></li>`) : `<p class="quiet">${w.doneNone}</p>`}</section>`
+    : `<section class="wide"><h3>${w.noList}</h3><p class="how">${w.noListHow}</p></section>`
+  const log = p.log ?? []
+  const logCol = `<section><h3>${w.log}</h3>${log.length ? list(log.slice(0, BV_LOG_SHOWN), x => `<li class="log"><time>${bvEsc(bvAgo(x.at, now, w))}</time><span>${bvEsc(bvClip(x.subject, 120))}</span></li>`) : `<p class="quiet">${w.noLog}</p>`}</section>`
+  const chats = (p.chats ?? []).slice(0, BV_CHATS_SHOWN)
+  const chatRow = ch => `<li class="chat">${ch.isLive ? '<i class="pulse"></i>' : ''}<span>${bvEsc(bvClip(ch.title || w.untitled, 80))} <small>${bvEsc(ch.isLive ? w.liveNow : bvAgo(Date.parse(ch.last), now, w))}</small></span>${BV_CHAT_ID.test(ch.id) ? `<a class="chat-link" href="claude://resume?session=${ch.id}">${w.openChat}</a>` : ''}</li>`
+  const facts = [
+    `<span ${bvTip(w.spendTip)}>${bvEsc(w.spend(bvTok(p.week), bvTok(bvSpent(p.tokens))))}</span>`,
+    p.git ? `<span>${bvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : '',
+    p.percent?.kind === 'estimate' && p.percent.value !== null ? `<span ${bvTip(w.guessTip)}>${bvEsc(w.guess(p.percent.value, bvAgo(p.percent.at, now, w)))}</span>` : '',
+  ].filter(Boolean)
+  return `<div class="p-detail"><div class="p-cols">${nextCol}${logCol}</div>
+    <section class="p-chats"><h3>${w.chats}</h3>${chats.length ? list(chats, chatRow) : `<p class="quiet">${w.noChats}</p>`}</section>
+    <p class="p-facts">${facts.join('')}</p><p class="p-path">${bvEsc(p.root)}</p>
+    ${p.pageKey ? '' : `<p class="how">${w.noPage}</p>`}</div>`
+}
+
+// One project. Its name opens its page; the row's own press opens what is known about it right here.
+function bvRow(p, isOpen, w, now, isNameShared = false) {
+  const when = p.isLive ? `<span class="live-tag"><i class="pulse"></i>${w.liveNow}</span>` : `<span>${bvEsc(w.worked(bvAgo(bvLastMs(p), now, w)))}</span>`
+  const name = bvPageLink(p, bvEsc(p.name), 'p-link') || bvEsc(p.name)
+  const html = `<article class="proj${p.isLive ? ' is-live' : ''}${isOpen ? ' is-expanded' : ''}" data-key="${bvEsc(p.root)}">
+    <div class="p-row"><div class="p-id"><h3 class="p-name">${name}</h3><p class="p-sub">${when}<span>${bvEsc(w.chatsN(p.sessions))}</span>${isNameShared && bvParent(p) ? `<span>${bvEsc(bvParent(p))}</span>` : ''}</p></div>
+    ${bvProgress(p, w)}
+    <div class="p-acts">${bvPageLink(p, w.openPage, 'p-open')}<button type="button" class="p-more" data-toggle="${bvEsc(p.root)}" aria-expanded="${isOpen}">${w.detail}</button></div></div>
+    ${isOpen ? bvDetail(p, w, now) : ''}</article>`
+  return { key: p.root, html }
+}
+
+// Every block of the board in order: a quiet head per age group, then its projects.
+function bvList(board, open, w, now) {
+  const within = (from, to) => board.projects.filter(p => now - bvLastMs(p) >= from && now - bvLastMs(p) < to)
+  const groups = [['week', within(-Infinity, 7 * BV_DAY)], ['month', within(7 * BV_DAY, 30 * BV_DAY)], ['older', within(30 * BV_DAY, Infinity)]]
+  const isShared = p => board.projects.filter(q => q.name === p.name).length > 1
+  return groups.filter(([, rows]) => rows.length).flatMap(([key, rows]) => [{ key: `h:${key}`, html: `<h2 class="age" data-key="h:${key}">${w[key]}</h2>` }, ...rows.map(p => bvRow(p, open.has(p.root), w, now, isShared(p)))])
+}
+
+function bvSummary(board, w, now) {
+  const all = board.projects, live = all.filter(p => p.isLive).length
+  const counts = all.map(p => bvCounts(p.requests)).filter(c => c?.counted)
+  const total = counts.reduce((n, c) => n + c.counted, 0), done = counts.reduce((n, c) => n + c.done, 0)
+  return `<p class="sum">${bvEsc(w.summary(all.length, live))}${total ? ` ${bvEsc(w.allAsked(total, done, total - done))}` : ''}</p><p class="how">${bvEsc(w.readAgo(bvAgo(board.at, now, w)))}</p>`
+}
+
+globalThis.BoardView = { counts: bvCounts, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, detail: bvDetail, ago: bvAgo, tok: bvTok }

@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import { currentLang, t } from './i18n'
 import { heldRuns } from './outside-join'
-import { CODEX_QUIET_MAX_MS, HEAD_BYTES, NEON_SQL, TAIL_BYTES, codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, rolloutStart } from './outside-live'
+import { CODEX_QUIET_MAX_MS, HEAD_BYTES, NEON_SQL, TAIL_BYTES, codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, neonSeen, rolloutStart } from './outside-live'
 import type { CodexTail, LiveRun, NeonRow } from './outside-live'
 import { isSame } from './same'
 
@@ -21,7 +21,8 @@ const pane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { r
 type Engine = EngineInterface
 const RUN = { timeoutMs: 4000 } as const
 const FIND_EVERY_MS = 60_000
-const NEON_EVERY_MS = 10_000
+// Under the 5 s beat, so every beat looks: two stats, and the query only when they changed.
+const NEON_EVERY_MS = 4000
 // Just after midnight a run started yesterday still writes into yesterday's folder.
 const MIDNIGHT_MS = 60 * 60_000
 // What the card's facts are rounded to, so the stored value (and every page that reads it) changes less often.
@@ -37,6 +38,8 @@ const memory = {
   resumed: new Set<string>(),
   findAt: Number.NEGATIVE_INFINITY,
   neon: { at: Number.NEGATIVE_INFINITY, stamp: '', rows: [] as NeonRow[] },
+  // When each Antigravity row that has no time of its own yet was first seen.
+  neonFirst: new Map<string, number>(),
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -136,7 +139,7 @@ async function neonRuns($: Engine, home: string, at: { now: number; wasLive: (id
   }
   const stepWord = t().outside.live.step
 
-  return memory.neon.rows.flatMap(row => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? [])
+  return neonSeen(memory.neon.rows, memory.neonFirst, at.now).flatMap(row => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? [])
 }
 
 // What is stored: times and tokens rounded, so a run at work rewrites the value only when its words change.

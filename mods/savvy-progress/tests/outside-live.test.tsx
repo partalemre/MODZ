@@ -10,7 +10,7 @@ import { sceneOf } from '../hooks/foot-hook'
 import { liveLines, OPEN_AGENTS } from '../hooks/foot-outside'
 import { FOOT_CELL, FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
-import { codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, rolloutStart, TAIL_BYTES } from '../hooks/outside-live'
+import { codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, neonSeen, rolloutStart, TAIL_BYTES } from '../hooks/outside-live'
 import type { LiveRun } from '../hooks/outside-live'
 import { heldRuns, joinLive, LIVE_DONE_MS } from '../hooks/outside-join'
 import type { LiveFigure } from '../hooks/outside-join'
@@ -103,6 +103,22 @@ test('antigravity: a run is at work from its first second, and while its own com
   expect(stateOf({ status: 'CASCADE_RUN_STATUS_IDLE', step_count: 6, last_modified_time: '2026-12-13 12:39:44.632389+00:00', not_fully_idle: 0 }, 56 * SECOND)).toBeUndefined()
   // An app that died mid-run leaves its mark set: a row unchanged for half an hour is believed no more.
   expect(stateOf({ status: 'CASCADE_RUN_STATUS_IDLE', last_modified_time: '2026-12-13 12:39:09+00:00', not_fully_idle: 1 }, 40 * MINUTE)).toBeUndefined()
+})
+
+test('antigravity: the first seconds of a run have no time at all; it is at work from when it was first seen', () => {
+  setLang('tr')
+  const step = (n: number) => `${n}. adımda`
+  // The row as it stood 0.7 s into a real run (2026-12-13): both its times are year 1.
+  const born = neonRows(neonRow({ status: 'CASCADE_RUN_STATUS_RUNNING', last_modified_time: '0001-01-01 00:00:00+00:00', last_user_input_time: '0001-01-01 00:00:00+00:00', not_fully_idle: 1 }))
+  const first = new Map<string, number>()
+  const run = neonRun(neonSeen(born, first, NOW)[0]!, { now: NOW + 5 * SECOND, wasLive: false, stepWord: step })
+  expect(run).toMatchObject({ state: 'working', startedAt: NOW, updatedAt: NOW })
+  // An app that died in those seconds leaves the row so: seen unchanged for half an hour, it is believed no more.
+  expect(neonRun(neonSeen(born, first, NOW + 31 * MINUTE)[0]!, { now: NOW + 31 * MINUTE, wasLive: false, stepWord: step })).toBeUndefined()
+  // Once the row has a time of its own, that time counts and the first sight is forgotten.
+  const timed = neonRows(neonRow({ status: 'CASCADE_RUN_STATUS_RUNNING', last_modified_time: '2026-12-13 12:39:08+00:00' }))
+  expect(neonSeen(timed, first, NOW)[0]?.changedAt).toBe(Date.parse('2026-12-13T12:39:08Z'))
+  expect(first.size).toBe(0)
 })
 
 const live = (o: Partial<LiveRun> & { id: string }): LiveRun => ({ worker: 'chatgpt', startedBy: 'claude', task: 'Testleri düzelt', now: 'git status', folder: 'Kasa', path: '/p/Kasa', startedAt: NOW - 5 * MINUTE, updatedAt: NOW, state: 'working', ...o })

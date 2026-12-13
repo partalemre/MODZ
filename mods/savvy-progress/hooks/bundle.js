@@ -6934,7 +6934,7 @@ function fileLinkProps(text, at) {
 }
 
 const pad$1 = (n) => String(n).padStart(2, "0");
-const timeOf$1 = (at) => {
+const timeOf$2 = (at) => {
   const date = new Date(at);
   return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
 };
@@ -6984,7 +6984,7 @@ function liveWhere(run) {
   const place = run.worker === "gemini" ? words.where.agy(run.title) : run.startedBy === "claude" ? words.live.where.exec : words.live.where.codexApp;
   return run.isThisProject || run.folder === "" ? place : `${place} · ${words.live.otherProject(run.folder)}`;
 }
-const timeOf = (run, now) => {
+const timeOf$1 = (run, now) => {
   const span = minutesText((run.endedAt ?? now) - run.startedAt);
   return run.tokens === undefined ? span : `${span} · ${t().outside.live.tokens(fmtTokens(run.tokens))}`;
 };
@@ -6997,7 +6997,7 @@ function liveLines(run, at) {
     { label: words.byLabel, text: words.by[run.origin] },
     ...run.task === "" ? [] : [{ label: card.task, text: run.task }],
     { label: card.doing, text: liveNow(run), isLive: run.state === "working" },
-    { label: card.time, text: timeOf(run, at.now) },
+    { label: card.time, text: timeOf$1(run, at.now) },
     { label: card.where, text: liveWhere(run) },
     ...at.more > 0 ? [{ text: words.more(at.more) }] : [],
     { text: words.open, tone: "suggestion", action: OPEN_AGENTS }
@@ -8181,7 +8181,7 @@ function stepTree(ui, e, ctx) {
   }, h(Text, {
     dimColor: true,
     size: "footnote"
-  }, timeOf$1(e.at))), h(Box, {
+  }, timeOf$2(e.at))), h(Box, {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
@@ -9348,6 +9348,11 @@ function codexState(tail, at) {
 const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle OR last_modified_time > datetime('now', '-10 minutes')";
 const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/;
 const isMarked = (value) => value === 1 || value === true || value === "1" || value === "true";
+const NO_TIME_BEFORE = Date.UTC(2000, 0, 1);
+const timeOf = (value) => {
+  const ms = sqliteTime(value);
+  return ms > NO_TIME_BEFORE ? ms : Number.NaN;
+};
 const laterOf = (changed, asked) => Number.isFinite(asked) && !(changed >= asked) ? asked : changed;
 const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/;
 const NEON_QUIET_MS = 45000;
@@ -9383,12 +9388,27 @@ function neonRows(text) {
       title: String(raw.title ?? ""),
       preview: String(raw.preview ?? ""),
       steps: Number(raw.step_count) || 0,
-      changedAt: laterOf(sqliteTime(raw.last_modified_time), sqliteTime(raw.last_user_input_time)),
-      askedAt: sqliteTime(raw.last_user_input_time),
+      changedAt: laterOf(timeOf(raw.last_modified_time), timeOf(raw.last_user_input_time)),
+      askedAt: timeOf(raw.last_user_input_time),
       folders: foldersOf(raw.workspace_uris),
       isAtWork: NEON_AT_WORK.test(String(raw.status ?? "")) || isMarked(raw.not_fully_idle)
     }];
   });
+}
+function neonSeen(rows, first, now) {
+  const untimed = new Set;
+  const seen = rows.map((row) => {
+    if (!row.isAtWork || Number.isFinite(row.changedAt))
+      return row;
+    untimed.add(row.id);
+    const at = first.get(row.id) ?? now;
+    first.set(row.id, at);
+    return { ...row, changedAt: at, askedAt: at };
+  });
+  for (const id of [...first.keys()])
+    if (!untimed.has(id))
+      first.delete(id);
+  return seen;
 }
 const baseName = (path) => path.replace(/\/+$/, "").split("/").at(-1) ?? "";
 function neonRun(row, at) {
@@ -9441,7 +9461,7 @@ const live = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], 
 const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
 const RUN = { timeoutMs: 4000 };
 const FIND_EVERY_MS = 60000;
-const NEON_EVERY_MS = 1e4;
+const NEON_EVERY_MS = 4000;
 const MIDNIGHT_MS = 60 * 60000;
 const ROUND = { at: 30000, tokens: 1000 };
 const memory = {
@@ -9449,7 +9469,8 @@ const memory = {
   rollouts: new Map,
   resumed: new Set,
   findAt: Number.NEGATIVE_INFINITY,
-  neon: { at: Number.NEGATIVE_INFINITY, stamp: "", rows: [] }
+  neon: { at: Number.NEGATIVE_INFINITY, stamp: "", rows: [] },
+  neonFirst: new Map
 };
 const pad = (n) => String(n).padStart(2, "0");
 const dayDir = (root, at) => {
@@ -9551,7 +9572,7 @@ async function neonRuns($, home, at) {
       memory.neon = { at: at.now, stamp, rows: stamp === "" ? [] : await neonQuery($, db) };
   }
   const stepWord = t().outside.live.step;
-  return memory.neon.rows.flatMap((row) => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? []);
+  return neonSeen(memory.neon.rows, memory.neonFirst, at.now).flatMap((row) => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? []);
 }
 const steady = (run) => ({
   ...run,

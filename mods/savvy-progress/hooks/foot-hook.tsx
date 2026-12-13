@@ -1,7 +1,9 @@
 import type { Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
+import { showPane } from './band-pane'
 import { footOf } from './foot'
+import { OPEN_AGENTS } from './foot-outside'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
 import { FOOT_ROWS, crabPlaces } from './foot-client'
@@ -59,7 +61,16 @@ function comers(props: FootProps, cols: number, now: number): ArriveProps {
   return { cols, crabs }
 }
 
+// The scene's one press that reaches here: an outside worker's card asks for the Agents panel (foot-outside.ts).
+const isOpenAsked = (data: unknown): boolean => typeof data === 'object' && data !== null && (data as { action?: unknown }).action === OPEN_AGENTS
+
 export function onFoot(on: On): void {
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== 'savvy-foot' || !isOpenAsked(e.data)) return next(e)
+    await showPane($)
+
+    return {}
+  }).catch(($, e, next) => next(e))
   // `as never`: the types this is checked against (Claude Code 2.1.296) name no BesidePrompt.
   on('ui.render', { component: 'BesidePrompt' } as never, async ($, e, next) => {
     const ui = $.ui.resolve(e) as Ui

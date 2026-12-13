@@ -40,6 +40,8 @@ const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
+const outsidePane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { runs: [], root: '' })
+const outsideClaims = atom({ plugin: 'savvy-progress', key: 'outsideClaims' } as const, [])
 const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
 
 type On = Parameters<Register>[0]
@@ -89,11 +91,12 @@ async function stopAgent($: EngineInterface, id: string): Promise<void> {
 // minute, never the second: an agent's time moves on each of its steps and at least once a minute, at no redraw a second.
 async function paneData($: EngineInterface): Promise<PaneData> {
   // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
-  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone] = await Promise.all([
+  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone, outside, claims] = await Promise.all([
     read($, agents), read($, flow), read($, minute), $.clock.now(), read($, panel), read($, limit), read($, types), read($, crab), read($, chats), read($, crewGone),
+    read($, outsidePane), read($, outsideClaims),
   ])
 
-  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone })
+  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone, outside: { ...outside, claims } })
 }
 
 const draftOf = (draft: Draft | undefined): Draft => draft ?? blankDraft()

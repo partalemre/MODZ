@@ -59,6 +59,29 @@ export type OutsideWords = {
   helperModel: (model: string) => string
   /** The Agents page's second line: how many helpers handed their work to whom ([count, worker], in order). */
   handed: (counts: Array<[number, OutsideWorker]>) => string
+  /** An outside worker found at work from its own records (hooks/outside-live.ts), on the scene and the Agents pane. */
+  live: LiveWords
+}
+
+/** The words for an outside run found on disk. `names`: the app it runs in; `nicks`: the name Claude's own runs go by
+ *  ("ChatGPT (Sol)"). `by`: who started it. `where`: where to look for it. */
+export type LiveWords = {
+  names: Record<OutsideWorker, string>
+  nicks: Record<OutsideWorker, string>
+  by: { here: string; chat: string; owner: string }
+  byLabel: string
+  step: (n: number) => string
+  quiet: string
+  done: string
+  unknown: string
+  where: { exec: string; codexApp: string }
+  otherProject: (folder: string) => string
+  tokens: (n: string) => string
+  more: (n: number) => string
+  open: string
+  pinned: string
+  /** The Agents pane's heading over the runs not drawn as a helper there. */
+  title: string
 }
 
 /** The home crab: a word for each mood (the drawing's alt and the terminal). */

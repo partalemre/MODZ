@@ -1,4 +1,4 @@
-import type { AgentRun, CrabMood } from '../types'
+import type { AgentRun, CrabMood, OutsideClaim, OutsideRun } from '../types'
 import { fmtCost, fmtTokens } from './format'
 import { t } from './i18n'
 import { runwayOf, SEVEN_DAY } from './runway'
@@ -16,6 +16,8 @@ import type { Place } from './sun'
 import type { Weather } from './weather'
 import { isWorking } from './crew-state'
 import { homeKind } from './home-dress'
+import { joinLive } from './outside-join'
+import type { Courier } from './outside-join'
 
 // The session's facts: in words in the terminal's band above the prompt, and as the scene's plain data for the one
 // on the desktop message box's edge (foot.ts). The desktop draws nothing above the prompt: the app frames anything
@@ -38,6 +40,9 @@ export type StripIo = {
   team: () => Promise<unknown>
   tally: () => Promise<Partial<Tally>>
   agents: () => Promise<readonly AgentRun[]>
+  // The outside workers at work on this machine (outside-watch.ts), the project's folder, and the commands this chat
+  // ran that started one: the scene joins them to this chat's couriers (outside-join.ts).
+  outside: () => Promise<{ runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[] }>
   mood: () => Promise<CrabMood>
   // Writes this mod's `teamShown`: the room whose teammate chip is drawn, or null.
   // Drawing is pure (the engine refuses a write made while ui.render runs), so `write` is done just after the draw.
@@ -141,6 +146,10 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
   const home = homeKind(facts.all)
+  const helpers = helpersOf(facts.all, facts.now)
+  // A courier still in the scene stands for its own run: the run's words go on its card, not on a second figure.
+  const couriers = helpers.flatMap(({ run }): Courier[] => (run.outside === undefined ? [] : [{ id: run.id, worker: run.outside.worker, ...(run.outside.conversationId === undefined ? {} : { conversationId: run.outside.conversationId }) }]))
+  const live = await io.outside().catch(() => ({ runs: [], root: '', claims: [] }))
 
   return {
     width,
@@ -151,7 +160,8 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
     sky,
     ...(from === undefined ? {} : { from }),
     ...talk,
-    helpers: helpersOf(facts.all, facts.now),
+    helpers,
+    outside: joinLive(live.runs, { claims: live.claims, couriers, root: live.root }),
     ticked: tickedOf(facts.steps, facts.now),
     // The cards' times move in whole minutes, so the frame keeps its source between them (strip-scene.ts).
     now: Math.floor(facts.now / MINUTE_MS) * MINUTE_MS,

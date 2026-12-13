@@ -1,4 +1,5 @@
 import type { AgentRun, CrabMood } from '../types'
+import type { LiveJoin } from './outside-join'
 import { crab } from './crabs'
 import type { CrabOptions } from './crabs'
 import { t, tradeWord } from './i18n'
@@ -61,6 +62,8 @@ export type SceneSpec = {
   now?: number
   /** The session's model family, known from its loop's first request on: its crab is that creature at rest too. */
   home?: Family
+  /** The outside workers at work on this machine, joined to this chat (outside-join.ts). */
+  outside?: LiveJoin
 }
 
 export type Layout = { x0: number; x1: number; at: number[]; stand: number; standIndex: number }

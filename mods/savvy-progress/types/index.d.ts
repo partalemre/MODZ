@@ -132,6 +132,33 @@ export type Outside = {
   updatedAt?: number
 }
 
+/**
+ * One run of an outside worker at work on this machine, read from the tool's own records (hooks/outside-live.ts),
+ * whoever started it. `state`: `working` while its record moves, `quiet` once it has been still a while, `done` for a
+ * short while after it finished. `path`: its folder in full; `folder`: that folder's name.
+ */
+export type OutsideRun = {
+  worker: OutsideWorker
+  id: string
+  startedBy: 'claude' | 'owner'
+  task: string
+  now: string
+  folder: string
+  path: string
+  startedAt: number
+  updatedAt: number
+  state: 'working' | 'quiet' | 'done'
+  model?: string
+  tokens?: number
+  steps?: number
+  title?: string
+  endedAt?: number
+}
+
+/** A command this chat ran that starts an outside worker: when, by which loop (`main` or a helper's agentId), and the
+ *  Antigravity conversation its output named. */
+export type OutsideClaim = { worker: OutsideWorker; at: number; by: string; conversationId?: string }
+
 export type AgentRun = {
   id: string
   agentId?: string
@@ -387,6 +414,13 @@ declare module 'claude-code' {
       shown: { pane: string; at: number }
       self: SelfChat | null
       chats: OtherChat[]
+      // The outside workers at work on this machine and the project's folder (hooks/outside-watch.ts), and the
+      // commands this chat ran that started one (hooks/events.ts): the scene draws them and the Agents pane lists them.
+      outsideLive: { runs: OutsideRun[]; root: string }
+      // The same runs for the Agents pane, with what changes as they work left out (`now`, tokens, times), so the
+      // pane is drawn again only when a run starts, ends or changes state (hover-redraw-flicker).
+      outsidePane: { runs: OutsideRun[]; root: string }
+      outsideClaims: OutsideClaim[]
       // This chat for the hub's village, written only when what it shows changed (hooks/village-self.ts).
       village: VillageSelf | null
       crab: HomeCrab

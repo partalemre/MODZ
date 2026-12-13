@@ -3,6 +3,7 @@ import { isWorking } from './crew-state'
 import { crabRects } from './crabs'
 import { modelName } from './format'
 import { FOOT_CELL, FOOT_SAMPLE } from './foot-client'
+import { enrichedLines, outsideCrabs } from './foot-outside'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
@@ -22,7 +23,8 @@ import { dressOf, effortWord } from './tiers'
 
 /** More steps than this draw no dots: the crabs stand at the plan's place along a bare edge. */
 export const FOOT_STEPS_MAX = 24
-/** The helpers drawn beside the session crab, the newest; the others are named in the Agents pane. */
+/** The helpers drawn beside the session crab, the newest; the others are named in the Agents pane. An outside worker's
+ *  figure (foot-outside.ts) takes one of these places, so the scene's trees stay as small. */
 export const FOOT_HELPERS_MAX = 5
 // The sky's phases in which fireflies are out on the ground; in the others, butterflies.
 const NIGHT: readonly string[] = ['night', 'dusk']
@@ -139,6 +141,9 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
   const now = spec.now ?? 0
   const steps = spec.steps.length > FOOT_STEPS_MAX ? [] : spec.steps
   const main = spec.crew.find(a => a.isMain === true)
+  const outside = outsideCrabs(spec.outside, now)
+  const shown = spec.helpers ?? []
+  const enrich = spec.outside?.enrich ?? {}
 
   return {
     cols,
@@ -148,15 +153,15 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
     lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
-    helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map(helper => ({
+    helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map(helper => ({
       id: helper.run.id,
       size: sizeOf(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
-      lines: plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }),
+      lines: enrichedLines(plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }), enrich[helper.run.id]),
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',
       isLeaving: helper.motion === 'leave',
       landsIn: 0,
-    })),
+    })), ...outside.map(crab => ({ ...crab, rects: merged(crab.rects) }))],
   }
 }

@@ -16,6 +16,8 @@ const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCra
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
 const tally = atom({ plugin: 'savvy-progress', key: 'tally' } as const, NO_TALLY)
 const HOME = { plugin: 'savvy-progress', key: 'home' } as const
+const outsideLive = atom({ plugin: 'savvy-progress', key: 'outsideLive' } as const, { runs: [], root: '' })
+const outsideClaims = atom({ plugin: 'savvy-progress', key: 'outsideClaims' } as const, [])
 const TEAM_SHOWN = { plugin: 'savvy-progress', key: 'teamShown' } as const
 
 const ZONE_TAB = '/usr/share/zoneinfo/zone.tab'
@@ -115,6 +117,7 @@ export const stripIo = ($: EngineInterface): StripIo => ({
   team: async () => (await $.state.get({ plugin: 'transceiver', key: 'team' })).value,
   tally: () => read($, tally),
   agents: () => read($, agents),
+  outside: async () => ({ ...(await read($, outsideLive)), claims: await read($, outsideClaims) }),
   mood: async () => (await read($, crab)).mood,
   home: value => $.state.set(HOME, value),
   teamShown: {

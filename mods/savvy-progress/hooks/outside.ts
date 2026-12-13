@@ -144,6 +144,16 @@ function readAgy(o: Outside, { command, output, at }: Seen): Outside {
   return polled(isStarted ? { ...seen, state: 'running', updatedAt: at } : seen, output, at)
 }
 
+/** A command that starts an outside worker, by whoever runs it (the main loop too): its worker, and the Antigravity
+ *  conversation it named, once its output is known. Undefined for any other command. */
+export function launchOf(command: string, output?: unknown): { worker: OutsideWorker; conversationId?: string } | undefined {
+  const kind = OUTSIDE.find(one => one.isCommand(command))
+  if (kind === undefined) return undefined
+  const conversationId = kind.worker === 'gemini' && output !== undefined ? lastOf(textOf(output), CONVERSATION) : undefined
+
+  return { worker: kind.worker, ...(conversationId === undefined ? {} : { conversationId }) }
+}
+
 /** A courier, by its description's prefix: its worker and its task without the prefix. */
 export function outsideOf(description: string): Outside | undefined {
   for (const kind of OUTSIDE) {

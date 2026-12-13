@@ -49,6 +49,8 @@ Every request you made in a project, kept in one ordered list with its state, so
   `requests` tool (`mcp__projects__requests`), **Compile past requests** fills in the past, and you answer in the
   pane with **Saw it** or **Drop**. Your word stands over a chat's, a chat's over Compile's; only you mark a request
   seen, and dropping one needs a reason. A ticked plan step never proves a request was met.
+  A compile that meets a row already there only adds the messages it found; it never changes the row's words, state
+  or note.
 - **What a chat is told.** At its start, the main chat gets a few lines: how many requests are not finished, the
   newest eight, and the file's path. A later prompt gets one line, only when the list changed since that chat looked.
 - **Topic.** A row can carry a short topic (the part of the product it belongs to); the page groups by it.

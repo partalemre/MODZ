@@ -151,9 +151,10 @@ export function record(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
   const target = targetOf(ledger, entry, ctx.by)
   if (target === undefined) return entry.id ? { ledger, id: entry.id, refused: `no request ${entry.id}` } : created(ledger, entry, ctx)
   const replace = (row: RequestRow) => ({ ...ledger, requests: ledger.requests.map(one => (one.id === target.id ? row : one)) })
-  // A compile that meets a row someone stated, or a closed one, only adds the messages it found, so they are not sent
-  // again, and a topic where the row has none.
-  if (ctx.by === 'compile' && (RANK[target.by] > RANK.compile || !isOpenRow(target))) {
+  // A compile reads what he asked, never what was done since: meeting a row that is already there it only adds the
+  // messages it found, so they are not sent again, and a topic where the row has none. The row's words, state and note
+  // stay as whoever wrote them left them (seen 2026-12-13: a second compile set eight finished rows back to open).
+  if (ctx.by === 'compile') {
     return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []), ...withTopic(target.topic ?? topicOf(entry)) }), id: target.id, refused: '' }
   }
   if (RANK[target.by] > RANK[ctx.by]) return { ledger, id: target.id, refused: `${target.id} was set by the ${target.by}` }

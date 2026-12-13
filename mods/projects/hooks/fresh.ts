@@ -7,7 +7,7 @@ import { freshLedger, readLedger } from './ledger-io'
 import type { LedgerIo } from './ledger-io'
 import { resolveLinks } from './ledger-links'
 import { claimed, locked } from './ledger-lock'
-import { ledgerPath, pageDataPath, pageKey } from './page-key'
+import { compileLogPath, ledgerPath, pageDataPath, pageKey } from './page-key'
 import { buildProjectPage, filesOf, refreshProjectPage, writeProjectPage } from './project-page'
 import { isAgentFile, sessionOf } from './scan'
 import type { Ask, FileSum, ProjectPage, RequestCounts, Snapshot } from '../types'
@@ -27,6 +27,12 @@ export const COMPILE_QUIET_MS = 30 * 60_000
 export const COMPILE_EVERY_MS = 60 * 60_000
 const COMPILE_HOLD_MS = 10 * 60_000
 export const COMPILE_CHUNKS = 2
+// At most this many compiles of one project in any 24 hours: the hourly pace alone would allow 24, each up to
+// COMPILE_CHUNKS model calls, and nothing else bounds what an owner who writes all day is charged for them.
+export const COMPILE_RUNS_PER_DAY = 6
+const DAY_MS = 86_400_000
+// The log is only for counting, so it keeps the runs of a few days and no more.
+const COMPILE_LOG_KEPT = 40
 // A project's first page reads every chat it ever had, so a full read makes only this many pages for other projects.
 export const PAGES_PER_READ = 3
 const JSONL = '.jsonl'
@@ -174,6 +180,25 @@ export function quietAsks(asks: readonly Ask[], spec: { files: readonly FileSum[
   return asks.filter(ask => quiet.has(ask.chat) && !ask.isLive && spec.nowMs - Date.parse(ask.at) >= COMPILE_QUIET_MS)
 }
 
+/** One compile that ran on its own: when, and what it cost in calls and characters. Never the messages' words. */
+export type CompileRun = { at: number; calls: number; chars: number; rows: number; failed: number }
+
+const isRun = (value: unknown): value is CompileRun =>
+  typeof value === 'object' && value !== null && ['at', 'calls', 'chars', 'rows', 'failed'].every(key => Number.isFinite((value as Record<string, unknown>)[key]))
+
+/** The compiles a project's log holds; a log that is missing or cannot be read counts as empty. */
+export async function compileRuns(io: Pick<Io, 'read'>, path: string): Promise<CompileRun[]> {
+  try {
+    const raw: unknown = JSON.parse(await io.read(path))
+
+    return Array.isArray(raw) ? raw.filter(isRun) : []
+  } catch {
+    return []
+  }
+}
+
+const runsToday = (runs: readonly CompileRun[], nowMs: number): number => runs.filter(run => nowMs - run.at < DAY_MS).length
+
 const stampOf = async (io: Pick<Io, 'read'>, path: string): Promise<number> => Number((await io.read(path).catch(() => '')).trim()) || 0
 
 /** A compile of the project's still messages no row holds, at most COMPILE_CHUNKS calls, when none ran in the last
@@ -183,8 +208,10 @@ export async function autoCompile(io: FreshIo, ctx: FreshCtx, read: { page: Proj
   const { own } = ctx.paths
   const path = ledgerPath(own, ctx.root)
   const stamp = compileStampPath(own, ctx.root)
+  const log = compileLogPath(own, ctx.root)
   const nowMs = await io.now()
   if (compileGate.isBusy || nowMs - (await stampOf(io, stamp)) < COMPILE_EVERY_MS) return 0
+  if (runsToday(await compileRuns(io, log), nowMs) >= COMPILE_RUNS_PER_DAY) return 0
   const asks = quietAsks(read.page.asks, { files: read.files, chat: ctx.chat, nowMs })
   if (asks.length === 0) return 0
   compileGate.isBusy = true
@@ -193,8 +220,11 @@ export async function autoCompile(io: FreshIo, ctx: FreshCtx, read: { page: Proj
       if ((await io.now()) - (await stampOf(io, stamp)) < COMPILE_EVERY_MS) return 0
       const items = itemsFor(asks, resolveLinks(await freshLedger(io, path, ctx.root), read.page.asks))
       if (items.length === 0) return 0
-      await io.write(stamp, String(await io.now()))
-      const out = await compileAll(io, { items, path, project: ctx.root, at: isoOf(await io.now()), onChunk: async () => undefined, maxChunks: COMPILE_CHUNKS })
+      const at = await io.now()
+      await io.write(stamp, String(at))
+      const out = await compileAll(io, { items, path, project: ctx.root, at: isoOf(at), onChunk: async () => undefined, maxChunks: COMPILE_CHUNKS })
+      const runs = [...(await compileRuns(io, log)), { at, calls: out.calls, chars: out.chars, rows: out.rows, failed: out.failed }]
+      await io.write(log, JSON.stringify(runs.slice(-COMPILE_LOG_KEPT)))
 
       return out.rows
     })

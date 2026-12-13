@@ -16,11 +16,14 @@ export type NeonRow = {
   isRunning: boolean
 }
 
-export const NEON_SQL = 'SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries'
+export const NEON_SQL = 'SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries'
 
 type Raw = Record<string, unknown>
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+// While its own command runs (a shell call, a tool) the app writes "idle" and leaves this mark set; it clears the mark
+// when the run is over (measured 2026-12-13).
+const isMarked = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
 
 /** sqlite's `2026-12-12 22:40:11.242504+00:00` as an ISO time; Date.parse reads neither the space nor six digits on
  * every engine. */
@@ -66,9 +69,13 @@ export function parseNeonRows(text: string): NeonRow[] {
     const id = textOf(raw?.conversation_id)
     if (id === '') return []
 
+    const inputAt = isoOf(raw.last_user_input_time)
+    const modifiedAt = isoOf(raw.last_modified_time)
+
     return [{
-      id, title: textOf(raw.title), preview: textOf(raw.preview), steps: Number(raw.step_count) || 0, modifiedAt: isoOf(raw.last_modified_time),
-      inputAt: isoOf(raw.last_user_input_time), folders: foldersOf(raw.workspace_uris), isRunning: /RUNNING/.test(textOf(raw.status)),
+      // A run's first seconds carry year 1 as their time of change: then it last moved when it was asked.
+      id, title: textOf(raw.title), preview: textOf(raw.preview), steps: Number(raw.step_count) || 0, modifiedAt: modifiedAt !== '' && modifiedAt < inputAt ? inputAt : modifiedAt,
+      inputAt, folders: foldersOf(raw.workspace_uris), isRunning: /RUNNING/.test(textOf(raw.status)) || isMarked(raw.not_fully_idle),
     }]
   })
 }

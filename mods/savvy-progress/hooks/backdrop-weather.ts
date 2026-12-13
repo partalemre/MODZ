@@ -207,7 +207,7 @@ export const snowCap = (y: (x: number) => number, wide: number, step: number): s
   `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join('')}"/>`
 
 // How much of its ink each faint piece takes: a fog's thin deck, the snow on a crest, the snow lying on the land.
-const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 }
+export const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 }
 // The snow on a crest, a line this wide.
 const CAP_W = 6
 // The deck's lit edge in a dark window: faint, so its steps draw no line through the words.

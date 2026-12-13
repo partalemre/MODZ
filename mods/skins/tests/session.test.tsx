@@ -120,7 +120,7 @@ test('a session start waits at most a second for a design tool that is never lis
   listed()
   await started
 
-  expect(registered).toEqual([{ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema }])
+  expect(registered).toEqual([DESIGN_TOOL])
 })
 
 test('a design tool that fails to register is logged, and the rest of the start still runs', async ($, on) => {

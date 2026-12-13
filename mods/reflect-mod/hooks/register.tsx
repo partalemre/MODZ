@@ -7,7 +7,8 @@ import type { CardActions, Scope } from './card'
 import { claudePaths, decide, items, record, waitingHere } from './learn'
 import type { Io } from './learn'
 import { SYSTEM, checkPrompt, parseVerdict } from './policy'
-import { MAX_PROMPT, cleanRule, hasTrigger, isTrivial, looksSecret, remembered, withRule } from './rules'
+import { MAX_PROMPT, cleanRule, hasTrigger, isTrivial, looksSecret, remembered, standingExcerpt, withRule } from './rules'
+import { noteDecision } from './trace'
 import { setLang } from './lang'
 import { wireCommands } from './commands'
 import { noteWritten } from './undo'
@@ -17,7 +18,7 @@ import { pinned } from './pin'
 import { words } from './words'
 import { isLightTheme } from './theme'
 
-export { cleanRule, hasTrigger, isTrivial, looksSecret, similarity, withRule } from './rules'
+export { MAX_PROMPT, cleanRule, hasTrigger, isTrivial, looksSecret, similarity, standingExcerpt, withRule } from './rules'
 export { parseVerdict } from './policy'
 
 const pending = atom({ plugin: 'reflect-mod', key: 'pending' } as const, [])
@@ -96,9 +97,11 @@ async function checkOne($: EngineInterface, text: string) {
   const r = await $.model.complete({
     model, system: SYSTEM, prompt: checkPrompt(text, await lastReply($), root), maxTokens: CHECK_MAX_TOKENS, timeoutMs: CHECK_TIMEOUT_MS,
   })
-  if (!r.isAnswered) return
+  if (!r.isAnswered) return noteDecision(io($), { why: 'no-answer' })
   const verdict = parseVerdict(r.text)
-  if (verdict === undefined || !verdict.isRule || verdict.confidence < MIN_CONFIDENCE) return
+  if (verdict === undefined) return noteDecision(io($), { why: 'unreadable' })
+  if (!verdict.isRule) return noteDecision(io($), { why: 'model-no', score: verdict.confidence })
+  if (verdict.confidence < MIN_CONFIDENCE) return noteDecision(io($), { why: 'low-score', score: verdict.confidence })
   await record(io($), { verdict, root, isExplicit: false, said: text, files })
 }
 
@@ -108,7 +111,8 @@ async function drain($: EngineInterface) {
   isDraining = true
   try {
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-      await checkOne($, next).catch(() => undefined) // A blocked model, a store or file error: this prompt is lost, the rest still run.
+      // A blocked model, a store or file error: this prompt is lost (its trace line says so), the rest still run.
+      await checkOne($, next).catch(() => noteDecision(io($), { why: 'error' })).catch(() => undefined)
       await refreshBand($).catch(() => undefined)
     }
   } finally {
@@ -203,11 +207,15 @@ function wirePrompts(on: On) {
   on('prompt.submit', async ($, e, next) => {
     const text = e.text.trim()
     const isExplicit = remembered(text) !== undefined
-    const isCandidate = !text.startsWith('/') && !isTrivial(text) && !looksSecret(text) &&
-      (isExplicit || (text.length <= MAX_PROMPT && hasTrigger(text)))
-    if (isCandidate && queue.length < MAX_QUEUE && (await isTyped($, e.origin.kind))) {
-      queue.push(text)
+    // A long message is checked only through the part that states a standing rule.
+    const said = isExplicit || text.length <= MAX_PROMPT ? text : standingExcerpt(text)
+    const isCandidate = !text.startsWith('/') && !isTrivial(text) && !looksSecret(text) && (isExplicit || (said !== '' && hasTrigger(said)))
+    if (!isCandidate || queue.length >= MAX_QUEUE) return next(e)
+    if (await isTyped($, e.origin.kind)) {
+      queue.push(said)
       $.clock.after(0, () => void drain($).catch(() => undefined))
+    } else {
+      await noteDecision(io($), { why: 'not-typed-here', kind: e.origin.kind }).catch(() => undefined)
     }
     return next(e)
   })

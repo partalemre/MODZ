@@ -106,6 +106,8 @@ async function setTasks($: EngineInterface, change: (tasks: PlanTask[]) => PlanT
 async function offerDoc($: EngineInterface, doc: PlanDoc | null, isRead = false): Promise<void> {
   if (doc === null || !isReplacing(await read($, docAtom), doc, isRead)) return
   await update($, docAtom, () => doc)
+  // A new plan document moves the list as much as a ticked step: the reminders start over at the first line.
+  resetNudge()
   await touch($)
   await sync($)
 }

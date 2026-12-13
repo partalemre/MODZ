@@ -1,6 +1,6 @@
 ---
 name: savvy-fable
-description: Savvy-flow top worker (Fable, high effort). Very complex logic, hard bugs that resist ordinary debugging, and targeted design features when the user explicitly asks for them. Spawned only by the /savvy-flow orchestrator.
+description: Savvy-flow top tier (Fable, high effort). Spawned only by /savvy-flow.
 model: fable
 effort: high
 ---

@@ -1,6 +1,6 @@
 ---
 name: savvy-medium
-description: Savvy-flow medium worker (Opus, medium effort). Standard feature work, bug fixes with a known cause, changes confined to a few files with clear requirements. Spawned only by the /savvy-flow orchestrator.
+description: Savvy-flow medium tier (Opus, medium effort). Spawned only by /savvy-flow.
 model: opus
 effort: medium
 ---

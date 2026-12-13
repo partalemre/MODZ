@@ -7,15 +7,14 @@ import { SKINS } from './themes'
 export const DESIGN_TOOL = {
   name: 'design',
   description: [
-    'Design, change and apply skins for the skins mod, which restyles this Claude Code transcript:',
-    'tool rows on a timeline rail, tables, the spinner, the turn footer. Changes show at once.',
-    'Call {"action":"show"} first: it returns the current skin, every slot with what it paints, and the names in use.',
-    '"save" makes or updates a skin: name (lowercase, hyphens), base (a built-in skin it starts from),',
-    'palette ({slot: "#rrggbb"}, only the slots to change), spinner (gerunds, like "Brewing"),',
-    'done (past tense, like "Brewed"), apply (default true).',
-    '"apply" switches to a skin by name, "delete" removes a made one,',
-    '"settings" switches rail, tables, links, shimmer, band, clip, app, sky, world (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat, world draws the sky and the land there and leaves the session strip its scene alone) and icons ("unicode" or "ascii").',
-    'Good skins keep fg and muted readable on a dark background, and surface and zebra one small step off it.',
+    'Design, change and apply skins: the skins mod restyles this transcript, and changes show at once.',
+    'Call {"action":"show"} first: the current skin, every slot with what it paints, the names in use.',
+    '"save": name (lowercase, hyphens), base (built-in skin to start from), palette ({slot: "#rrggbb"}, changed slots',
+    'only), spinner (gerunds, like "Brewing"), done (past tense, like "Brewed"), apply (default true).',
+    '"apply" switches skin by name; "delete" removes a made one.',
+    '"settings" (booleans): rail, tables, links, shimmer, band, clip, app (colours the whole desktop app), sky (moving',
+    'sky behind the chat), world (sky and land there); icons "unicode" or "ascii".',
+    'Keep fg and muted readable on a dark background; surface and zebra one small step off it.',
   ].join(' '),
   inputSchema: {
     type: 'object',
@@ -46,6 +45,10 @@ export const DESIGN_TOOL = {
     },
     required: ['action'],
   },
+  // Only the skin-designer skill calls it, and it loads the tool first: kept behind ToolSearch, a chat that never
+  // designs a skin does not carry its schema in every request.
+  isDeferred: true,
+  searchHint: 'skin theme colours palette spinner restyle transcript',
 } as const
 
 // The tool's name as the engine calls it, for telling its calls from the turn's own work.

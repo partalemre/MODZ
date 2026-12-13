@@ -11,13 +11,14 @@ every change shows on screen the moment the call returns.
 
 ## Steps
 
-1. Call `{"action": "show"}`. It returns the current skin's palette, what each slot paints, the
+1. The tool waits behind ToolSearch: load it first with ToolSearch `select:mcp__skins__design`.
+2. Call `{"action": "show"}`. It returns the current skin's palette, what each slot paints, the
    built-in skins and the ones already made.
-2. Pick the built-in skin closest to what they asked for as `base`; a made skin only lists the slots
+3. Pick the built-in skin closest to what they asked for as `base`; a made skin only lists the slots
    it changes.
-3. Call `save` with a lowercase hyphenated `name`, the `base`, the changed `palette` slots, and, when
+4. Call `save` with a lowercase hyphenated `name`, the `base`, the changed `palette` slots, and, when
    the mood calls for it, `spinner` gerunds and `done` past-tense words that match it.
-4. Tell them what you changed in one line, and that `/skin` opens the settings to fine-tune it.
+5. Tell them what you changed in one line, and that `/skin` opens the settings to fine-tune it.
 
 ```json
 {

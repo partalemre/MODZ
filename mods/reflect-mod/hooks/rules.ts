@@ -1,7 +1,7 @@
 // Pure rule logic: the cheap prefilter (trivial, secret, trigger words), the model's policy and
 // verdict, rule similarity, and the marked CLAUDE.md section a rule is written into.
 
-/** Longer prompts are task briefs and pastes, not corrections (unless they say "remember:"). */
+/** Longer prompts are task briefs and pastes: only "remember:" or a standing rule's excerpt of them is checked. */
 export const MAX_PROMPT = 500
 const MAX_RULE = 200
 /** What the card quotes back of the person's own words. */
@@ -21,6 +21,12 @@ const TRIVIAL = new RegExp('^(y|yes|yep|ok|okay|k|go|go on|go ahead|continue|pro
 // ("don't add", "kullanma"), or a standing preference ("always", "from now on", "instead"). Every word stands
 // whole (Unicode letters, so "hep" never matches "hepsini"); plain words like "use", "not" or "lütfen" never fire.
 const W = (body: string) => `(?<![\\p{L}\\p{N}])(${body})(?![\\p{L}\\p{N}])`
+// Words that make a sentence a standing rule wherever it sits: the only ones looked for inside a long message,
+// where "no," or "don't" are mostly parts of the task itself.
+const STANDING_EN = 'always|from now on|going forward|next time|in (the )?future'
+const STANDING_TR = 'asla|hiçbir zaman|her zaman|hep|daima|bundan sonra'
+const STANDING_RU = 'никогда|всегда'
+const STANDING = new RegExp(W(`${STANDING_EN}|${STANDING_TR}|${STANDING_RU}`), 'u')
 const SHAPES = [
   // An opening refusal followed by its correction: "no, use pnpm", "hayır pnpm", "нет, используй".
   /^(no|nope|nah|hayır|нет)\s*[,.!:;—–-]/u,
@@ -28,13 +34,13 @@ const SHAPES = [
   new RegExp(`^${W('actually|wrong|yanlış|öyle değil')}`, 'u'),
   // A negated order to Claude; "I don't know" is the person talking about themselves.
   new RegExp(`(?<!(^|\\s)(i|we|it|they|that|this)\\s)${W("don'?t|do not|never|stop|quit|avoid|no more")}\\s+\\p{L}`, 'u'),
-  new RegExp(W('always|from now on|going forward|next time|in (the )?future|instead( of)?|rather than|prefer'), 'u'),
+  new RegExp(W(`${STANDING_EN}|instead( of)?|rather than|prefer`), 'u'),
   new RegExp(W("i (told you|said|asked you|want you to|'d rather|would rather)|you (keep|always|never|forgot|should|shouldn'?t|must)"), 'u'),
   new RegExp(W('remember (that|to)|keep in mind'), 'u'),
   // Turkish negative imperatives keep their plural suffix: yapma, yapmayın, dokunmayınız.
   new RegExp(W('(yapma|etme|kullanma|ekleme|yazma|silme|değiştirme|dokunma|koyma|bırakma|çalıştırma|gönderme)(y[ıi]n([ıi]z)?)?'), 'u'),
-  new RegExp(W('asla|hiçbir zaman|her zaman|hep|daima|bundan sonra|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma'), 'u'),
-  new RegExp(W('никогда|всегда|вместо|не (надо|нужно|делай|используй|пиши|трогай)'), 'u'),
+  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma`), 'u'),
+  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)`), 'u'),
 ]
 
 const SECRET = [
@@ -54,6 +60,71 @@ export const isTrivial = (text: string): boolean => TRIVIAL.test(text.trim())
 /** Turkish lower case first (İ → i, I → ı), then the plain one, so both spellings meet the lists. */
 export const hasTrigger = (text: string): boolean =>
   [text.toLocaleLowerCase('tr'), text.toLowerCase()].some(t => SHAPES.some(re => re.test(t.trim())))
+
+/** How much of a cut excerpt comes before its marker: a quarter, so the rule after the marker keeps the most room. */
+const LEAD = MAX_PROMPT / 4
+const SPACE = /\s/
+
+type Span = { start: number; end: number }
+
+/**
+ * Where the first standing marker starts, -1 when there is none. Both lowerings keep the text's length
+ * (İ becomes I before the plain one), so the index points into the original.
+ */
+function markerAt(text: string): number {
+  const found = [text.toLocaleLowerCase('tr'), text.replace(/İ/g, 'I').toLowerCase()].map(t => t.search(STANDING)).filter(i => i >= 0)
+  return found.length === 0 ? -1 : Math.min(...found)
+}
+
+/** The text's sentences end to end: a stop followed by space, or a line break, closes one. */
+// A local is never named `start` here: the engine reads the bundle by name, and one that is assigned to would
+// shadow register.tsx's own `start($, deps)` in its eyes and stop the mod from loading.
+function sentences(text: string): Span[] {
+  const spans: Span[] = []
+  let from = 0
+  for (const m of text.matchAll(/[.!?…]+\s+|\n+/g)) {
+    const end = m.index + m[0].length
+    spans.push({ start: from, end })
+    from = end
+  }
+  if (from < text.length) spans.push({ start: from, end: text.length })
+  return spans
+}
+
+/** One sentence longer than a prompt: MAX_PROMPT characters of it around the marker, never cutting a word. */
+function windowAround(text: string, span: Span, at: number): string {
+  let from = Math.max(span.start, at - LEAD)
+  let end = Math.min(span.end, from + MAX_PROMPT)
+  while (from > span.start && from < at && !SPACE.test(text[from - 1] ?? ' ')) from += 1
+  const cut = end
+  while (end < span.end && end > at && !SPACE.test(text[end] ?? ' ')) end -= 1
+  if (end <= at) end = cut // One word longer than the window: a hard cut beats losing the marker.
+  return text.slice(from, end).trim()
+}
+
+/**
+ * The part of a long message that states a standing rule: the sentence with the first marker ("bundan sonra",
+ * "always"), widened by the sentences after and before it while it stays within MAX_PROMPT; '' with no marker.
+ * Long messages are mostly task briefs, so only this part goes to the check.
+ */
+export function standingExcerpt(text: string): string {
+  const at = markerAt(text)
+  const spans = sentences(text)
+  const home = spans.findIndex(s => at < s.end)
+  const span = spans[home]
+  if (at < 0 || span === undefined) return ''
+  if (span.end - span.start > MAX_PROMPT) return windowAround(text, span, at)
+  let first = home
+  let last = home
+  const fits = (from: number, to: number) => (spans[to]?.end ?? 0) - (spans[from]?.start ?? 0) <= MAX_PROMPT
+  for (let isGrowing = true; isGrowing;) {
+    isGrowing = false
+    // The sentence after first: a rule's detail usually follows its marker.
+    if (last + 1 < spans.length && fits(first, last + 1)) [last, isGrowing] = [last + 1, true]
+    if (first > 0 && fits(first - 1, last)) [first, isGrowing] = [first - 1, true]
+  }
+  return text.slice(spans[first]?.start ?? 0, spans[last]?.end ?? 0).trim()
+}
 
 export const remembered = (text: string): string | undefined =>
   /^\s*(remember|hatırla|unutma)\s*:\s*([\s\S]+)$/i.exec(text)?.[2]?.trim()

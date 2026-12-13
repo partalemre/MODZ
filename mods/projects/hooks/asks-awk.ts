@@ -10,7 +10,8 @@ import type { Usage } from './prices'
 //   U json              a user line that is not a tool result, its image data blanked (main files only)
 //   T at id model in cw cr out cw1h stop   one answer's usage and why it stopped (every content line of the answer
 //                       repeats both; deduped by id later)
-//   A json              an assistant line holding text or a call (in a helper's file, only its list calls)
+//   A json              an assistant line holding text or a call (in a helper's file, only its list calls and the Bash
+//                       calls that may start a Sol or Neon job: asks-jobs.ts reads them)
 //   K at                a helper's call that is not a list call (counted only)
 //   O at                a helper's prompt or a message sent to it: it opens one of its turns
 //   S at                any other line's time (main files only): a turn lasts until its last line
@@ -47,7 +48,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   isCall = index($0, "\"type\":\"tool_use\"")
   if (!isCall && !index($0, "{\"type\":\"text\"")) { if (!agent && p) print "S\t" t; next }
   if (!agent) print "A\t" $0
-  else if (isCall && (LIST_MATCH)) print "A\t" $0
+  else if (isCall && ((LIST_MATCH) || (index($0, "\"name\":\"Bash\"") && (index($0, "codex") || index($0, "agy") || index($0, "agentapi"))))) print "A\t" $0
   else if (isCall) print "K\t" t
 }
 END { if (file != "") print "E\t" first "\t" last }

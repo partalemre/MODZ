@@ -1,7 +1,25 @@
 import { fitText } from './kit/svg-metrics'
 import type { Measure } from './kit/svg-metrics'
 import { words } from './words'
-import type { Percent } from '../types'
+import type { Percent, RequestCounts } from '../types'
+
+// A request list as the four questions read it. `live` and `seen` are both done; dropped requests are no work left, so
+// `counted` (the "of N") leaves them out.
+export type Tally = { done: number; doing: number; written: number; open: number; dropped: number; counted: number }
+export const SEGMENTS = ['done', 'doing', 'written', 'open'] as const
+export type Segment = typeof SEGMENTS[number]
+
+// Null for a project with no list (no counts, or every one zero).
+export function tallyOf(requests: RequestCounts | undefined): Tally | null {
+  if (requests === undefined) return null
+  const done = requests.live + requests.seen
+  const counted = done + requests.doing + requests.written + requests.open
+  if (counted + requests.dropped === 0) return null
+
+  return { done, doing: requests.doing, written: requests.written, open: requests.open, dropped: requests.dropped, counted }
+}
+
+export const isAllDone = (tally: Tally): boolean => tally.counted > 0 && tally.done === tally.counted
 
 const K = 1000
 const M = 1_000_000
@@ -82,6 +100,24 @@ export function fitPath(path: string, max: number, measure: Measure): string {
   }
 
   return fitText(path, max, measure)
+}
+
+// The answer to "how much of what I asked is done", as one sentence, and the rest of the counts as one quiet line.
+export function answerText(tally: Tally): string {
+  const say = words()
+  if (tally.counted === 0) return say.answerDropped(tally.dropped)
+  if (tally.counted === 1) return say.answerOne(tally.done === 1)
+  if (tally.done === tally.counted) return say.answerAll(tally.counted)
+
+  return tally.done === 0 ? say.answerNone(tally.counted) : say.answer(tally.counted, tally.done)
+}
+
+export function restText(tally: Tally): string {
+  const say = words()
+  const todo = (['doing', 'written', 'open'] as const).filter(state => tally[state] > 0).map(state => say.rest[state](tally[state]))
+  const dropped = tally.dropped > 0 && tally.counted > 0 ? [say.restDropped(tally.dropped)] : []
+
+  return [...todo, ...dropped].join(' · ')
 }
 
 const FOLD_SLACK = 1.15

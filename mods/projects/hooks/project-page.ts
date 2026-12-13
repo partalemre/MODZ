@@ -2,6 +2,8 @@ import { readAsks } from './asks'
 import { openProjectPage, writeLauncher } from './board'
 import type { Io } from './collect'
 import { lang } from './kit/lang'
+import { outsideChats } from './outside'
+import { NO_RECORDS, homeOf, readToolRecords } from './outside-read'
 import { resolveLinks } from './ledger-links'
 import { readLedger } from './ledger-io'
 import { filesFromCache, projectFilesOf } from './project-files'
@@ -20,11 +22,14 @@ const openRoots = new Set<string>()
 export async function buildProjectPage(io: Io, spec: { own: string; project: Project; files: readonly FileSum[]; nowMs: number }): Promise<ProjectPage> {
   const { own, project, files, nowMs } = spec
   const language = lang()
-  const read = await readAsks(io, { own, files, nowMs, lang: language })
+  const folders = [project.root, ...(project.also ?? [])]
+  // Sol's and Neon's records: jobs the chats started are matched to them, and his own chats there are listed.
+  const tools = await readToolRecords(io, { own, home: homeOf(own, folders), nowMs }).catch(() => NO_RECORDS)
+  const read = await readAsks(io, { own, files, nowMs, lang: language, tools })
   const path = ledgerPath(own, project.root)
   const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks)
 
-  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats }
+  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats, outside: outsideChats(tools, folders) }
 }
 
 const scriptOf = (page: ProjectPage): string =>
@@ -45,15 +50,15 @@ export async function writeProjectPage(io: Io, own: string, page: ProjectPage): 
   await writeLauncher(io, own, page.project.root)
 }
 
-async function filesOf(io: Io, own: string, project: Project): Promise<FileSum[]> {
+export async function filesOf(io: Io, own: string, project: Project): Promise<FileSum[]> {
   const kept = projectFilesOf(project)
 
   return kept.length > 0 ? kept : filesFromCache(await io.read(`${own}/cache.json`).catch(() => ''), project)
 }
 
 /** Builds (or refreshes) one project's page data and writes it. */
-export async function refreshProjectPage(io: Io, spec: { own: string; project: Project; nowMs: number }): Promise<ProjectPage> {
-  const page = await buildProjectPage(io, { ...spec, files: await filesOf(io, spec.own, spec.project) })
+export async function refreshProjectPage(io: Io, spec: { own: string; project: Project; nowMs: number; files?: readonly FileSum[] }): Promise<ProjectPage> {
+  const page = await buildProjectPage(io, { ...spec, files: spec.files ?? (await filesOf(io, spec.own, spec.project)) })
   await writeProjectPage(io, spec.own, page)
   openRoots.add(spec.project.root)
 

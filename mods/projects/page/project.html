@@ -4,38 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Project</title>
+<link rel="stylesheet" href="project-base.css">
 <link rel="stylesheet" href="project.css">
 </head>
 <body class="first">
+<div class="wrap">
 <header class="top" id="top"><p class="how" id="status">…</p></header>
-<section class="whole" id="band" aria-labelledby="band-title"></section>
-<main class="sheet">
-  <div class="col">
-    <section class="left-open" id="left-open" aria-labelledby="lo-title"></section>
-    <section class="requests" aria-labelledby="req-title">
+<section class="hero" id="hero" hidden>
+  <div id="answer"></div>
+  <div id="map"></div>
+  <div class="legend" id="legend" role="group"></div>
+</section>
+<div class="trio" id="trio" hidden></div>
+<main id="main" hidden>
+  <section class="requests" id="requests" aria-labelledby="req-title">
+    <div class="req-top">
       <h2 id="req-title"></h2>
-      <p class="how" id="req-how"></p>
-      <div class="tools" id="tools">
+      <div class="tools">
         <input type="search" id="query" autocomplete="off">
-        <div class="seg" id="kinds" role="group"></div>
-        <select id="state"></select>
-        <label class="sort"><span id="sort-label"></span><select id="sort"></select></label>
+        <div class="seg" id="views" role="group"></div>
       </div>
-      <p class="shown" id="shown" aria-live="polite"></p>
-      <div class="list" id="list"></div>
-    </section>
+    </div>
+    <p class="shown" id="shown" aria-live="polite"></p>
+    <div class="list" id="list"></div>
+  </section>
+  <div class="pair">
+    <section id="crew" class="crew"></section>
+    <section id="log" class="log"></section>
   </div>
-  <aside class="side">
-    <section id="crew"></section>
-    <section id="sources" class="sources"></section>
-  </aside>
+  <section id="outside" class="outside"></section>
 </main>
+<footer id="sources" class="sources"></footer>
+</div>
 <div class="tip" id="tip" hidden></div>
 <script src="project-words.js"></script>
 <script src="project-model.js"></script>
 <script src="project-trade.js"></script>
 <script src="project-view.js"></script>
-<script src="project-plan.js"></script>
 <script src="project-detail.js"></script>
 <script src="project.js"></script>
 </body>

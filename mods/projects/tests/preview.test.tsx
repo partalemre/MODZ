@@ -22,6 +22,39 @@ const plans = [
 ]
 const RECAP = 'All seven pull requests were squash-merged into main in order and none is left open. The chained branches had been opened on top of each other, so each was brought up to date with an ordinary merge, without any force-push. Before every merge the analyzer came back clean and the whole test suite passed, 1127 tests at the last step. The one conflict came from a file both branches had added; the two sides were combined and the default hint colour was chosen to clear the contrast threshold on a black ground. What remains is to run the merged main end to end on the simulator and then finish the TestFlight steps.'
 
+// A request list as a real project has it: most done, some waiting for his look, some under way, built or missing.
+const REQUEST_TEXTS = [
+  'Move the profile screen to the new design', 'Keep the old settings working while they move', 'Make the chat list load offline',
+  'Show who is typing in a group chat', 'Add a dark look that follows the phone', 'Let a student hide their year of study',
+  'Send a reminder the night before an event', 'Put the store listing text in Turkish too', 'Fix the crash when a photo is too large',
+  'Make the sign-in button readable on a black ground',
+]
+const STATES = [...Array(184).fill('seen'), ...Array(13).fill('live'), ...Array(4).fill('doing'), ...Array(4).fill('written'), ...Array(14).fill('open'), ...Array(3).fill('dropped')]
+const LEDGER = {
+  version: 1, project: 'campus', nextId: STATES.length + 1,
+  requests: STATES.map((state, index) => ({
+    id: `R${index + 1}`, text: REQUEST_TEXTS[index % REQUEST_TEXTS.length] ?? '', state, note: '', asks: [], steps: [], by: 'chat',
+    at: ago(900 - index), changedAt: ago(900 - index), chat: 'c', history: [],
+  })),
+}
+const counted = (state: string) => STATES.filter(one => one === state).length
+const COUNTS = {
+  open: counted('open'), doing: counted('doing'), written: counted('written'), live: counted('live'), seen: counted('seen'), dropped: counted('dropped'),
+  next: LEDGER.requests.filter(row => row.state === 'doing').slice(0, 5).map(({ id, text, state }) => ({ id, text, state: state as 'doing' })), done: [], changedAt: '',
+}
+const LOG = [
+  { at: NOW - 3 * HOUR, subject: 'Profile screen in the new design (#1025)', pr: 1025 },
+  { at: NOW - 26 * HOUR, subject: 'Chat list loads offline', pr: 1019 },
+  { at: NOW - 50 * HOUR, subject: 'Readable sign-in button on a black ground', pr: null },
+  { at: NOW - 120 * HOUR, subject: 'Store listing text in Turkish', pr: 1002 },
+  { at: NOW - 200 * HOUR, subject: 'Dark look follows the phone', pr: 998 },
+  { at: NOW - 260 * HOUR, subject: 'Older change that stays off the pane', pr: 990 },
+]
+const CHATS = [
+  { id: '0b8e13f9-283a-45cc-bd75-c920612e4ed8', title: 'Close the open pull requests', first: '', last: ago(3), isLive: false, tokens: 9, recap: '', earlier: [], tasks: [] },
+  { id: '1b8e13f9-283a-45cc-bd75-c920612e4ed8', title: 'Profile screen redesign', first: '', last: ago(30), isLive: false, tokens: 9, recap: '', earlier: [], tasks: [] },
+]
+
 const project = (over: Partial<Project>): Project => ({
   root: '/home/me/Work/client-projects/ideas/campus-hub-app', name: 'campus-hub-app', isGit: true, isLive: false, lastAt: ago(744), sessions: 41, chats: [],
   tokens: { input: 900, cacheWrite: 26_000_000, cacheRead: 410_000_000, output: 1_100_000 },
@@ -40,11 +73,11 @@ const project = (over: Partial<Project>): Project => ({
 const SNAPSHOT: Snapshot = {
   at: NOW,
   projects: [
-    project({ root: '/home/me/Work/console', name: 'console', isLive: true, lastAt: ago(0), percent: { kind: 'estimate', value: 88, at: NOW, isStale: false, basis: 'Commits and notes' }, week: 3_100_000 }),
+    project({ root: '/home/me/Work/console', name: 'console', isLive: true, lastAt: ago(0), percent: { kind: 'estimate', value: 88, at: NOW, isStale: false, basis: 'Commits and notes' }, week: 3_100_000, requests: { ...COUNTS, seen: 40, live: 2, open: 3, doing: 1, written: 0, dropped: 0, next: [{ id: 'R1', text: 'Show each request as a square on the map', state: 'doing' }] } }),
     project({ root: '/home/me/Work/mobile-app', name: 'mobile-app', lastAt: ago(3), percent: { kind: 'estimate', value: 95, at: NOW - 48 * HOUR, isStale: true, basis: 'Commits and notes' } }),
-    project({ root: '/home/me/Work/shipped-tool', name: 'shipped-tool', lastAt: ago(30), percent: { kind: 'ticks', value: 100, at: 0, isStale: false, basis: '12/12' } }),
+    project({ root: '/home/me/Work/shipped-tool', name: 'shipped-tool', lastAt: ago(30), percent: { kind: 'ticks', value: 100, at: 0, isStale: false, basis: '12/12' }, requests: { ...COUNTS, seen: 12, live: 0, open: 0, doing: 0, written: 0, dropped: 1, next: [] } }),
     project({ root: '/home/me/Study/thesis', name: 'thesis', lastAt: ago(100), percent: { kind: 'ticks', value: 24, at: 0, isStale: false, basis: '6/25' } }),
-    project({}),
+    project({ requests: COUNTS, log: LOG, chats: CHATS }),
     project({ root: '/home/me/Work/a-rather-long-folder-name-for-a-small-experiment', name: 'a-rather-long-folder-name-for-a-small-experiment', lastAt: ago(900), percent: NO_NUMBER, estimate: null, plans: [], kinds: [], runs: [], leftOff: null, git: null }),
   ],
   other: { folders: 4, tokens: 2_000_000 },
@@ -71,18 +104,25 @@ const hub = {
 async function setup($: any, on: any, env: Record<string, string>) {
   mock.clock(on, { now: NOW })
   mock.env(on, { HOME: '/home/me', ...env })
-  for (const name of ['command.register', 'ui.log', 'ui.status']) on(name, () => ({ value: undefined }))
+  for (const name of ['command.register', 'ui.log', 'ui.status', 'tool.register']) on(name, () => ({ value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : '' }))
+  on('fs.exists', (_: any, e: any) => ({ value: String(e.path).includes('/ledger/campus') }))
+  on('session.id', () => ({ value: 'preview' }))
+  on('fs.read', (_: any, e: any) => {
+    const path = String(e.path)
+
+    return { value: path.endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : path.includes('/ledger/campus') ? JSON.stringify(LEDGER) : '' }
+  })
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
   await $.classic.SessionStart({ transcript_path: '/home/me/.claude/projects/x/s.jsonl' })
   await $.command.run({ command: 'hub-on', args: '' })
 }
 
 const CAMPUS = 'row:/home/me/Work/client-projects/ideas/campus-hub-app:b'
+const BARE = 'row:/home/me/Work/a-rather-long-folder-name-for-a-small-experiment:b'
 
 for (const [width, columns] of [['narrow', 40], ['wide', 62]] as const) {
   for (const [language, env] of [['en', {}], ['tr', { MODZ_LANG: 'tr' }]] as const) {
@@ -93,10 +133,12 @@ for (const [width, columns] of [['narrow', 40], ['wide', 62]] as const) {
       await log('list')
       await pane.press({ key: CAMPUS })
       await log('detail')
-      await pane.press({ key: 'fold:story' })
-      await pane.press({ key: 'a.md:b' })
       await pane.press({ key: 'fold:details' })
+      await pane.press({ key: 'a.md:b' })
       await log('open')
+      await pane.press({ key: 'back' })
+      await pane.press({ key: BARE })
+      await log('nolist')
     })
   }
 }

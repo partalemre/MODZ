@@ -4,27 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Projects</title>
+<link rel="stylesheet" href="project-base.css">
 <link rel="stylesheet" href="page.css">
 </head>
 <body>
+<div class="wrap">
 <header class="top">
   <h1 id="title">Projects</h1>
-  <p id="summary" aria-live="polite"></p>
-  <p id="updated"></p>
-  <p id="notice" hidden></p>
+  <div id="summary" aria-live="polite"></div>
 </header>
-<main class="board">
-  <section class="list" aria-labelledby="title">
-    <div class="heads" id="heads"></div>
-    <div id="rows"></div>
-    <p class="other" id="other"></p>
-  </section>
-  <aside class="detail" id="detail"></aside>
+<main>
+  <div id="rows"></div>
+  <p class="how other" id="other"></p>
 </main>
+</div>
 <div class="tip" id="tip" hidden></div>
 <script src="data.js"></script>
 <script src="words.js"></script>
 <script src="live.js"></script>
+<script src="projects-view.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

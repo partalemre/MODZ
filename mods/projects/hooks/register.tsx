@@ -5,6 +5,7 @@ import { openBoard, openLink, writeData } from './board'
 import { chatLink } from './chats'
 import { withLiveNow } from './build'
 import { EstimateFailure, failKindOf, kindOfError } from './fail'
+import { boardGate } from './fresh'
 import { collect, estimateOne, hiddenOf, needsEstimate, pathsOf, saveEstimate, setHidden } from './collect'
 import type { Io, Paths } from './collect'
 import { HomeButton } from './kit/home'
@@ -14,6 +15,7 @@ import { pinned } from './kit/pin'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
+import { requestsHeld } from './requests-block'
 import { wireRequests } from './requests-hooks'
 import type { PaneActions } from './view'
 import { words } from './words'
@@ -31,9 +33,12 @@ const HUB_PANE = 'projects'
 // Below build.ts's LIVE_MS, so a project still working stays live between two reads.
 const REFRESH_MS = 120_000
 const DEFAULT_COLUMNS = 48
+// The board's read time on disk tells every chat how old it is (fresh.ts reads it again past ten minutes), so an
+// unchanged board is still written this often.
+const REWRITE_MS = 5 * 60_000
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
+const kept = { paths: null as Paths | null, writtenAt: 0, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
 const motion = paneMotion()
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -77,20 +82,23 @@ async function writeHub($: EngineInterface, snapshot: Snapshot | null): Promise<
 async function publish($: EngineInterface, snapshot: Snapshot, paths: Paths): Promise<void> {
   await update($, snapshotAtom, () => snapshot)
   await writeHub($, snapshot)
-  // The read time alone changing is no reason to rewrite two 100 KB files.
+  // The read time alone changing is no reason to rewrite two 100 KB files, until the board on disk looks old.
   const written = JSON.stringify({ ...snapshot, at: 0 })
-  if (written === kept.written) return
+  if (written === kept.written && snapshot.at - kept.writtenAt < REWRITE_MS) return
   await $.fs.write(`${paths.own}/snapshot.json`, JSON.stringify(snapshot))
   await writeData(ioOf($), paths.own, snapshot)
   kept.written = written
+  kept.writtenAt = snapshot.at
 }
 
 // One read at a time; a failure keeps the last good list on screen and says what went wrong. A timed read is quiet:
 // no "scanning" line every two minutes.
 async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
   const { paths } = kept
-  if (paths === null || kept.isReading) return
+  // A turn end's full read in this process counts as a read too: the next timed one comes soon enough.
+  if (paths === null || kept.isReading || boardGate.isReading) return
   kept.isReading = true
+  boardGate.isReading = true
   try {
     if (!isQuiet) await update($, busyAtom, () => ({ label: 'scan', done: 0, total: 1 }))
     await publish($, await collect(ioOf($), paths, () => undefined), paths)
@@ -103,6 +111,7 @@ async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
     $.ui.log(`projects: read failed (${why(error)})`, { to: 'debug' })
   } finally {
     kept.isReading = false
+    boardGate.isReading = false
     if (!isQuiet) await update($, busyAtom, () => null)
   }
   const waiting = kept.waitingEstimate
@@ -173,8 +182,11 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
   const all = snapshot?.projects ?? []
 
   return {
+    // The project's ledger is read here too: the pane's own write of `selected` does not reach this mod's state.set
+    // hook (an event raised beneath a plugin's own call skips its hooks), so only the chat's own project had its list.
     select: root => {
       void update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root))
+      if (root !== '') requestsHeld.acts?.load(root)
     },
     togglePlan: path => void update($, openPlanAtom, open => (open === path ? '' : path)),
     openChat: id => {

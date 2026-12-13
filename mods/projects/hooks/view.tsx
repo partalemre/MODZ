@@ -50,3 +50,19 @@ export const groupLabel = (ui: Ui, view: PaneView, text: string) => {
 
   return <Svg key="label" {...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))} />
 }
+
+export const FOLD = { story: 'story', plans: 'plans', details: 'details' }
+
+// One label whether open or shut (a desktop replays a press after waking only onto an unchanged label); the state is
+// the arrow beside it.
+export const foldButton = (ui: Ui, view: PaneView, spec: { name: string; label: string }) => {
+  const { Box, Button, Text } = ui
+  const isOpen = view.unfolded.includes(spec.name)
+
+  return (
+    <Box key={`fold:${spec.name}:row`} flexDirection="row" columnGap={1} alignItems="center">
+      <Button key={`fold:${spec.name}`} label={spec.label} plain dimColor onPress={() => view.acts.toggleFold(spec.name)} />
+      <Text dimColor>{isOpen ? '▾' : '▸'}</Text>
+    </Box>
+  )
+}

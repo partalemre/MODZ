@@ -45,6 +45,20 @@ test('a desktop reply draws its links in the colour of their kind, saying every 
   await ui.unmount()
 })
 
+test('a list item\'s marker stands at its first line, whatever the item\'s length and depth', async ($, on) => {
+  stubEngine(on)
+  engineDraws(on)
+  await start($)
+
+  const long = 'a sentence long enough to wrap over several lines in the chat column '.repeat(3)
+  const ui = await $.ui.mount(reply('desktop', `1. ${long}[repo](https://github.com/a/b)\n   - ${long}\n   - short`))
+  const rows = ((await ui.findAll({ type: 'Box' })) as Node[]).filter(box => box.props?.flexDirection === 'row')
+
+  expect(rows).toHaveLength(3)
+  for (const row of rows) expect(row.props?.alignItems).toBe('flex-start')
+  await ui.unmount()
+})
+
 test('a line with a file link, or any link the desktop makes only in markdown, stays markdown and still opens', async ($, on) => {
   stubEngine(on)
   engineDraws(on)

@@ -95,8 +95,10 @@ function rowView(draw: Drawing, row: Row): RenderElement {
   const content = row.pieces.some(isMarkdownOnly) ? <Markdown text={rowMarkdown(row.pieces, draw.cwd)} /> : <Text>{row.pieces.map(piece => pieceView(draw, piece))}</Text>
   if (row.marker === '' && row.indent === 0) return content
 
+  // The marker stands at the item's first line: left to itself the desktop centres a row's children, and a marker
+  // beside three lines of text sat at the middle one.
   return (
-    <Box flexDirection="row" paddingLeft={row.indent}>
+    <Box flexDirection="row" alignItems="flex-start" paddingLeft={row.indent}>
       {row.marker === '' ? null : <Box flexShrink={0} width={row.marker.length + 1}><Text>{row.marker}</Text></Box>}
       <Box flexShrink={1}>{content}</Box>
     </Box>

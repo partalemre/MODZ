@@ -21,6 +21,8 @@ const TYPES = { plugin: 'savvy-progress', key: 'types' } as const
 const CRAB = { plugin: 'savvy-progress', key: 'crab' } as const
 const CHATS = { plugin: 'savvy-progress', key: 'chats' } as const
 const GONE = { plugin: 'savvy-progress', key: 'crewGone' } as const
+const OUTSIDE = { plugin: 'savvy-progress', key: 'outsidePane' } as const
+const CLAIMS = { plugin: 'savvy-progress', key: 'outsideClaims' } as const
 
 type Ui = Record<string, any>
 // savvy-progress' own shapes, taken from its functions: its types file would bring its view of every mod's state.
@@ -33,10 +35,11 @@ async function speakHubLang($: EngineInterface): Promise<void> {
 
 export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
-  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs] = await Promise.all([
+  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs, outside, claims] = await Promise.all([
     speakHubLang($), $.state.get(AGENTS), $.state.get(FLOW), $.state.get(PANEL), $.state.get(LIMIT), $.state.get(TYPES),
-    $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(), readFileRefs($),
+    $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(), readFileRefs($), $.state.get(OUTSIDE), $.state.get(CLAIMS),
   ])
+  const live = (outside.value ?? { runs: [], root: '' }) as { runs: NonNullable<Kept['outside']>['runs']; root: string }
   const kept: Kept = {
     list: (list.value ?? []) as Kept['list'],
     flow: (flow.value ?? null) as Kept['flow'],
@@ -49,6 +52,8 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
     chats: (chats.value ?? []) as Kept['chats'],
     // Helpers dropped from a long list: still in the chat's total, as on savvy-progress' own page.
     gone: (gone.value ?? undefined) as Kept['gone'],
+    // ChatGPT and Antigravity at work on this machine: the card on the scene sends the person here to read them.
+    outside: { runs: live.runs, root: live.root, claims: (claims.value ?? []) as NonNullable<Kept['outside']>['claims'] },
   }
   const isDesktop = site.surface === 'desktop' && 'Svg' in ui
 

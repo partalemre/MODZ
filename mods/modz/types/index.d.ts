@@ -99,7 +99,7 @@ declare module 'claude-code' {
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village
     // (hooks/village.ts) reads `self` too, and `sky`, the sky the backdrop drew.
-    'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; self: unknown; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown; crewGone: unknown; village: unknown; sky: unknown }
+    'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; self: unknown; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown; crewGone: unknown; outsidePane: unknown; outsideClaims: unknown; village: unknown; sky: unknown }
     // The Files page the hub draws itself (hooks/pages/files.tsx) reads what filetree keeps.
     filetree: { hub: HubCard; home: ModzHome; shown: ModzStage; tree: unknown; theme: unknown; activity: unknown; turn: unknown; reads: unknown; look: unknown; feel: unknown; peeks: unknown }
     // The plan page the hub draws itself (hooks/pages.tsx) reads what plan-steps keeps.

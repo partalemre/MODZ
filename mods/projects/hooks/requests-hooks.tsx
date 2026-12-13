@@ -217,6 +217,25 @@ function actsOf($: EngineInterface): RequestActs {
   }
 }
 
+// A draw may come before the chat can say where its files are: the read is tried again on later draws, a few times.
+const LOAD_TRIES = 3
+const loading = { now: new Set<string>(), tries: new Map<string, number>() }
+
+/** Reads the open project's ledger when this load of the mod has not read it: a project left open by an earlier load
+ * (a new build, a restart) is drawn with no press, and the chat may never have told this load where it runs. Without
+ * this the pane said the project's list was never made. A press on its row reads it again whatever happened here. */
+export function loadOnce($: EngineInterface, root: string): void {
+  const tries = loading.tries.get(root) ?? 0
+  if (root === '' || requestsHeld.ledgers.has(root) || loading.now.has(root) || tries >= LOAD_TRIES) return
+  loading.now.add(root)
+  loading.tries.set(root, tries + 1)
+  requestsHeld.acts = actsOf($)
+  void ensureChat($)
+    .then(() => loadHeld($, root))
+    .catch((error: unknown) => $.ui.log(`projects: the open project's list was not read (${why(error)})`, { to: 'debug' }))
+    .finally(() => loading.now.delete(root))
+}
+
 async function platformOf($: EngineInterface): Promise<string> {
   if ((await $.env.get('OS').catch(() => undefined)) === 'Windows_NT') return 'win32'
   const uname = await $.process.run(['uname', '-s'], { timeoutMs: RUN_MS }).catch(() => ({ stdout: '' }))

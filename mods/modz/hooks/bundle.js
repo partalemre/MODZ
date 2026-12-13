@@ -5541,11 +5541,11 @@ const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
 const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
 const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
 const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
-const OUTSIDE = [
+const OUTSIDE$1 = [
   { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
 ];
-const kindOf$1 = (worker) => OUTSIDE.find((k) => k.worker === worker);
+const kindOf$1 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
 function argOf(command, flags) {
   const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
@@ -8707,13 +8707,15 @@ const TYPES = { plugin: "savvy-progress", key: "types" };
 const CRAB$1 = { plugin: "savvy-progress", key: "crab" };
 const CHATS = { plugin: "savvy-progress", key: "chats" };
 const GONE = { plugin: "savvy-progress", key: "crewGone" };
+const OUTSIDE = { plugin: "savvy-progress", key: "outsidePane" };
+const CLAIMS = { plugin: "savvy-progress", key: "outsideClaims" };
 async function speakHubLang($) {
   setLang$4(langOf$4(await $.env.get("MODZ_LANG").catch(() => {
     return;
   })) ?? "en");
 }
 async function agentsPage($, ui, site, act) {
-  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs] = await Promise.all([
+  const [, list, flow, panel, limit, types, crab, chats, gone, now, refs, outside, claims] = await Promise.all([
     speakHubLang($),
     $.state.get(AGENTS),
     $.state.get(FLOW),
@@ -8724,8 +8726,11 @@ async function agentsPage($, ui, site, act) {
     $.state.get(CHATS),
     $.state.get(GONE),
     $.clock.now(),
-    readFileRefs($)
+    readFileRefs($),
+    $.state.get(OUTSIDE),
+    $.state.get(CLAIMS)
   ]);
+  const live = outside.value ?? { runs: [], root: "" };
   const kept = {
     list: list.value ?? [],
     flow: flow.value ?? null,
@@ -8735,7 +8740,8 @@ async function agentsPage($, ui, site, act) {
     types: types.value ?? BUILTIN_TYPES,
     crab: crab.value ?? restingCrab(0),
     chats: chats.value ?? [],
-    gone: gone.value ?? undefined
+    gone: gone.value ?? undefined,
+    outside: { runs: live.runs, root: live.root, claims: claims.value ?? [] }
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
   const d = paneDataOf(kept);

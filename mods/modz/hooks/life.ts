@@ -2,6 +2,7 @@
 import { atom, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
+import { lastFooter } from './footer'
 import { MODS_PANE, SIDE_PANES } from './hub'
 import { setLang } from './kit/lang'
 import { HUB_PANE, paneOf } from './kit/stage'
@@ -32,6 +33,8 @@ export function wireLife(on: On, options: Options): void {
   on('session.start', async ($, e, next) => {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
+    // A new session's footer is its own: nothing of the last one's stands in for a draw that fails.
+    lastFooter.modes = null
     const started = await next(e)
     await noteEngineUp($)
     const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))

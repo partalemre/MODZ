@@ -102,3 +102,37 @@ test('with the session strip’s mod loaded the footer still draws its panel but
 
   expect(panelOf(await ui.drawn())).toBeDefined()
 })
+
+// Ledger R140: a draw that throws or runs out of time while the worker is busy took the button away with it.
+test('a footer draw that throws after a whole one still holds the panel button, with the last labels, and it opens the hub', async ($: any, on: any) => {
+  const { w, ui } = await desktop($, on)
+  expect(panelOf(await ui.drawn())).toBeDefined()
+  await ui.unmount()
+
+  // A mode list the footer cannot join makes the draw throw.
+  const broken = await $.ui.mount({ ...FOOTER, surface: 'desktop', props: { modes: null } })
+  const tree = await broken.drawn()
+  expect(panelOf(tree)).toBeDefined()
+  expect(textOf(tree)).toContain('focus & memory paused')
+  await broken.press({ key: 'modz-panel' })
+  expect(w.up).toEqual(['modz'])
+})
+
+test('a footer whose first draw throws is left to the engine, as before', async ($: any, on: any) => {
+  stubWorld(on)
+  on('ui.render', () => ({ type: 'Text', children: ['focus'] }))
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop', props: { modes: null } })
+
+  expect(panelOf(await ui.drawn())).toBeUndefined()
+})
+
+test('a new session forgets the last footer: its first draw that throws is left to the engine', async ($: any, on: any) => {
+  const { ui } = await desktop($, on)
+  expect(panelOf(await ui.drawn())).toBeDefined()
+  await ui.unmount()
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+
+  const broken = await $.ui.mount({ ...FOOTER, surface: 'desktop', props: { modes: null } })
+  expect(panelOf(await broken.drawn())).toBeUndefined()
+})

@@ -17,6 +17,11 @@ const HUB_PANES = new Set<string>([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES
 
 export type FooterView = { modes: readonly string[]; onPress: () => unknown }
 
+// The labels of the footer last drawn whole in this session, for a draw that fails (register.tsx footerHooks); a new
+// session forgets them (life.ts). Only data is kept, never the tree: a tree holds the press closures of the `$` that
+// drew it, so the fallback builds a new one with the `$` of the draw at hand.
+export const lastFooter: { modes: readonly string[] | null } = { modes: null }
+
 export function footerTree(ui: Ui, view: FooterView) {
   const { Box, Text, Button } = ui
   const labels = view.modes.length > 0 ? [<Text dimColor>{view.modes.join(JOINT)}</Text>] : []

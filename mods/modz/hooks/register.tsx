@@ -6,7 +6,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HubCard, Updates } from '../types'
 import { wireCards } from './cards'
-import { footerTree } from './footer'
+import { footerTree, lastFooter } from './footer'
 import { checkFacts, checkText } from './check'
 import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
@@ -39,6 +39,8 @@ import { hubWords } from './words'
 
 const PANE = HUB_PANE
 const TITLE = 'modz'
+// commands/modz.md as the engine names it: the plugin, then the file.
+const MENU_COMMAND = 'modz:modz'
 
 const OPEN = { plugin: 'modz', key: 'open' } as const
 const STAGE = { plugin: 'modz', key: 'stage' } as const
@@ -208,18 +210,24 @@ function stageHooks(on: On): void {
   })
 
   // `/modz help`: the one index of every installed mod's commands and options, as text; `/modz` opens the hub.
-  on('command.run', { command: 'modz' }, async ($, e) => {
-    const arg = e.args.trim().toLowerCase()
-    if (arg === 'help') return { text: helpText(await marketOf(diskOf($)), await $.command.list().catch(() => [])) }
-    if (arg === 'check') {
-      const market = await marketOf(diskOf($)).catch(() => ({ mods: [] as { name: string; isEnabled: boolean | null }[] }))
+  // The same command is also a file (commands/modz.md, listed as `modz:modz`): the menu a person sees before a chat
+  // starts is asked for with hooks off, where a command registered here does not exist. Picked from there it runs
+  // here like `/modz`, with no turn of the model; once the chat runs, the menu shows only `/modz`.
+  for (const command of ['modz', MENU_COMMAND]) {
+    on('command.run', { command }, async ($, e) => {
+      const arg = e.args.trim().toLowerCase()
+      if (arg === 'help') return { text: helpText(await marketOf(diskOf($)), await $.command.list().catch(() => [])) }
+      if (arg === 'check') {
+        const market = await marketOf(diskOf($)).catch(() => ({ mods: [] as { name: string; isEnabled: boolean | null }[] }))
 
-      return { text: checkText(await checkFacts($, market.mods.filter(mod => mod.isEnabled === true).map(mod => mod.name))) }
-    }
-    await openHub($)
+        return { text: checkText(await checkFacts($, market.mods.filter(mod => mod.isEnabled === true).map(mod => mod.name))) }
+      }
+      await openHub($)
 
-    return { text: hubWords().opened }
-  })
+      return { text: hubWords().opened }
+    })
+  }
+  on('command.describe', { command: MENU_COMMAND }, (_$, e, next) => next({ ...e, isHidden: true }))
 }
 
 // The desktop keeps the hub's tab across an engine restart, and the new engine has no such pane: the tab would stay
@@ -277,16 +285,35 @@ async function catalogPage($: EngineInterface, e: any) {
   return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
 }
 
+// The footer with `modes` for the labels, its button's press bound to this draw's `$`.
+function footerOf($: EngineInterface, e: any, modes: readonly string[]) {
+  const onPress = () => showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
+
+  return pinned(e, footerTree($.ui.resolve(e), { modes, onPress }))
+}
+
 // The desktop only: the terminal keeps its footer as the engine draws it, and /modz.
 function footerHooks(on: On): void {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     // Always drawn on the desktop: the one way to the panel that never depends on another mod, a strip or a survey.
     if (e.surface !== 'desktop') return next(e)
-    const onPress = () => showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
+    const tree = footerOf($, e, e.props.modes)
+    lastFooter.modes = e.props.modes
 
-    return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }))
-    // A failed draw leaves the app's own mode labels, not an empty footer.
-  }).catch(($, e, next) => next(e))
+    return tree
+  }).catch(($, e, next) => {
+    // A draw that threw or ran out of time (a busy worker: many agents, many state writes) would leave the engine's
+    // labels without the panel button, and the button seemed to vanish: the last labels drawn keep it. Before any
+    // whole draw this session, the app's own mode labels stay, never an empty footer.
+    const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
+    if (kind === 're-entry' || e.surface !== 'desktop' || lastFooter.modes === null) return next(e)
+    try {
+      return footerOf($, e, lastFooter.modes)
+    } catch (cause) {
+      $.ui.log(`modz: the footer's last labels could not be drawn either: ${String(cause)}`, { to: 'debug' })
+      return next(e)
+    }
+  })
 }
 
 export const register: Register = (on, options) => {

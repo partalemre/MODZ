@@ -44,17 +44,31 @@ function linked(row: RequestRow, chatAsks: readonly Ask[], byId: ReadonlyMap<str
   return { ...row, asks: [...new Set([...row.asks, ...asks])], steps: names.length === 0 ? row.steps : stepsOf(names, chatAsks) }
 }
 
-/** A copy of the ledger whose chat-recorded rows carry the asks and steps the reader's asks show for them. */
+// The part of an ask's id that is the message's own: a chat that was resumed or forked carries its earlier messages
+// again under its own id, and the reader keeps one copy of each.
+const messageOf = (id: string): string => id.slice(id.indexOf(':') + 1)
+
+// The ids as the reader has them: one it does not hold becomes the copy of the same message it does hold.
+function present(ids: readonly string[], byId: ReadonlyMap<string, Ask>, byMessage: ReadonlyMap<string, string>): string[] {
+  return [...new Set(ids.map(id => (byId.has(id) ? id : (byMessage.get(messageOf(id)) ?? id))))]
+}
+
+/** A copy of the ledger whose rows name the reader's asks: chat-recorded rows carry the asks and steps found for them,
+ * and a message held under another copy's id (a resumed or forked chat) is named as the reader holds it, so it is
+ * shown under its row and never sent to a compile again. */
 export function resolveLinks(ledger: Ledger, asks: readonly Ask[]): Ledger {
   const byId = new Map(asks.map(ask => [ask.id, ask]))
+  const byMessage = new Map<string, string>()
+  for (const ask of asks) if (!byMessage.has(messageOf(ask.id))) byMessage.set(messageOf(ask.id), ask.id)
   const byChat = new Map<string, Ask[]>()
   for (const ask of [...asks].sort(later)) byChat.set(ask.chat, [...(byChat.get(ask.chat) ?? []), ask])
-  const requests = ledger.requests.map(row => {
+  const requests = ledger.requests.map(stored => {
+    const row = { ...stored, asks: present(stored.asks, byId, byMessage) }
     const chat = recorderOf(row)
     if (row.by === 'compile' || chat === '') return row
 
     return linked(row, byChat.get(chat) ?? [], byId)
   })
 
-  return { ...ledger, requests }
+  return { ...ledger, requests, ...(ledger.skipped === undefined ? {} : { skipped: present(ledger.skipped, byId, byMessage) }) }
 }

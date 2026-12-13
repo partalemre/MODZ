@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { emptyLedger, record } from '../hooks/ledger'
+import { itemsFor } from '../hooks/compile'
 import { resolveLinks } from '../hooks/ledger-links'
 import type { Ask, AskStep, Ledger } from '../types'
 
@@ -40,4 +41,15 @@ test('the ledger itself is left as it was', () => {
   const ledger = chatRow({ stepNames: ['Test it'] })
   resolveLinks(ledger, asks)
   expect(ledger.requests[0]?.asks).toEqual([])
+})
+
+test('a message held under a resumed chat\'s other copy is named as the reader holds it, so no compile is sent it again', () => {
+  const held = record(emptyLedger('/w'), { text: 'Sky', state: 'live', asks: ['old:aaaa', 'old:bbbb', 'gone:zzzz'] }, { by: 'compile', chat: '', at: '2026-12-08T10:00:00.000Z' }).ledger
+  const ledger = resolveLinks({ ...held, skipped: ['old:cccc'] }, asks)
+  expect(ledger.requests[0]?.asks).toEqual(['c1:aaaa', 'c1:bbbb', 'gone:zzzz'])
+  expect(ledger.skipped).toEqual(['c1:cccc'])
+  expect(itemsFor(asks, ledger).flatMap(item => item.ids)).toEqual(['c2:dddd'])
+  // A row that already holds both copies names the message once.
+  const both = record(emptyLedger('/w'), { text: 'Sky', state: 'live', asks: ['old:aaaa', 'c1:aaaa'] }, { by: 'compile', chat: '', at: '2026-12-08T10:00:00.000Z' }).ledger
+  expect(resolveLinks(both, asks).requests[0]?.asks).toEqual(['c1:aaaa'])
 })

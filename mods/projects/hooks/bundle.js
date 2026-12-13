@@ -133,7 +133,7 @@ function record(ledger, entry, ctx) {
   if (target === undefined)
     return entry.id ? { ledger, id: entry.id, refused: `no request ${entry.id}` } : created(ledger, entry, ctx);
   const replace = (row) => ({ ...ledger, requests: ledger.requests.map((one) => one.id === target.id ? row : one) });
-  if (ctx.by === "compile" && (RANK[target.by] > RANK.compile || !isOpenRow(target))) {
+  if (ctx.by === "compile") {
     return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []), ...withTopic(target.topic ?? topicOf(entry)) }), id: target.id, refused: "" };
   }
   if (RANK[target.by] > RANK[ctx.by])
@@ -4226,18 +4226,27 @@ function linked(row, chatAsks, byId) {
   const names = row.stepNames ?? [];
   return { ...row, asks: [...new Set([...row.asks, ...asks])], steps: names.length === 0 ? row.steps : stepsOf(names, chatAsks) };
 }
+const messageOf = (id) => id.slice(id.indexOf(":") + 1);
+function present(ids, byId, byMessage) {
+  return [...new Set(ids.map((id) => byId.has(id) ? id : byMessage.get(messageOf(id)) ?? id))];
+}
 function resolveLinks(ledger, asks) {
   const byId = new Map(asks.map((ask) => [ask.id, ask]));
+  const byMessage = new Map;
+  for (const ask of asks)
+    if (!byMessage.has(messageOf(ask.id)))
+      byMessage.set(messageOf(ask.id), ask.id);
   const byChat = new Map;
   for (const ask of [...asks].sort(later))
     byChat.set(ask.chat, [...byChat.get(ask.chat) ?? [], ask]);
-  const requests = ledger.requests.map((row) => {
+  const requests = ledger.requests.map((stored) => {
+    const row = { ...stored, asks: present(stored.asks, byId, byMessage) };
     const chat = recorderOf(row);
     if (row.by === "compile" || chat === "")
       return row;
     return linked(row, byChat.get(chat) ?? [], byId);
   });
-  return { ...ledger, requests };
+  return { ...ledger, requests, ...ledger.skipped === undefined ? {} : { skipped: present(ledger.skipped, byId, byMessage) } };
 }
 
 const PAGE_MAX_CHARS = 3500000;

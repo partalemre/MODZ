@@ -117,3 +117,16 @@ test('a compile never reopens what the owner closed, and text stays one capped l
   expect(odd?.text.length).toBe(200)
   expect(odd?.note).toBe('n m')
 })
+
+test('a second compile never restates a row a compile wrote: its words, state and note stay, the messages are added', () => {
+  const first = record(emptyLedger('/w/app'), { text: 'Sky follows the hour', state: 'live', note: 'On main since PR 12', asks: ['c1:aaaaaaaa'], topic: 'Look' }, compile).ledger
+  const later: RecordCtx = { ...compile, at: '2026-12-09T12:00:00.000Z' }
+  // By the id the model was shown, and by the same words.
+  for (const entry of [{ id: 'R1', text: 'The sky should follow the hour', state: 'open' as const, asks: ['c2:aaaaaaaa'] }, { text: 'sky follows the hour', state: 'open' as const, note: '', asks: ['c2:aaaaaaaa'] }]) {
+    const out = record(first, entry, later)
+    expect(out.refused).toBe('')
+    expect(out.ledger.requests).toHaveLength(1)
+    expect(out.ledger.requests[0]).toMatchObject({ text: 'Sky follows the hour', state: 'live', note: 'On main since PR 12', topic: 'Look', changedAt: compile.at, asks: ['c1:aaaaaaaa', 'c2:aaaaaaaa'] })
+    expect(out.ledger.requests[0]?.history).toHaveLength(1)
+  }
+})

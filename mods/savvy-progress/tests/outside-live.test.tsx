@@ -8,6 +8,8 @@ import { setLang } from '../hooks/i18n'
 import { footOf, FOOT_HELPERS_MAX } from '../hooks/foot'
 import { sceneOf } from '../hooks/foot-hook'
 import { liveLines, OPEN_AGENTS } from '../hooks/foot-outside'
+import { FOOT_CELL, FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
+import type { FootProps } from '../hooks/foot-client'
 import { codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, rolloutStart, TAIL_BYTES } from '../hooks/outside-live'
 import type { LiveRun } from '../hooks/outside-live'
 import { heldRuns, joinLive, LIVE_DONE_MS } from '../hooks/outside-join'
@@ -122,6 +124,18 @@ test('join: the main loop\'s own command is "here"; a run no claim fits is anoth
   expect(joined.figures.at(-1)?.id).toBe('w')
 })
 
+test('join: an agy still running has named no conversation yet; its run is still the courier\'s, or this chat\'s', () => {
+  const neon = live({ id: 'conv-2', worker: 'gemini', startedAt: NOW - 50 * SECOND })
+  const viaCourier = joinLive([neon], { claims: [{ worker: 'gemini', at: NOW - 52 * SECOND, by: 'courier-neon' }], couriers: [{ id: 'courier-neon', worker: 'gemini' }], root: '/p/Kasa' })
+  expect(viaCourier.figures).toEqual([])
+  expect(Object.keys(viaCourier.enrich)).toEqual(['courier-neon'])
+  const viaMain = joinLive([neon], { claims: [{ worker: 'gemini', at: NOW - 52 * SECOND, by: 'main' }], couriers: [], root: '/p/Kasa' })
+  expect(viaMain.figures.map(run => run.origin)).toEqual(['here'])
+  // A claim that named another conversation is not this one's.
+  const other = joinLive([neon], { claims: [{ worker: 'gemini', at: NOW - 52 * SECOND, by: 'main', conversationId: 'conv-9' }], couriers: [], root: '/p/Kasa' })
+  expect(other.figures.map(run => run.origin)).toEqual(['chat'])
+})
+
 test('join: at most two figures, the rest counted', () => {
   const runs = ['a', 'b', 'c', 'd'].map((id, i) => live({ id, startedBy: 'owner', updatedAt: NOW - i * SECOND }))
   const joined = joinLive(runs, { claims: [], couriers: [], root: '/p/Kasa' })
@@ -200,4 +214,88 @@ test('scene: a courier\'s card says what its worker does now, from the worker\'s
   const spec: SceneSpec = { ...scene(0, []), helpers: [{ run: courier, motion: '' }], outside: { figures: [], enrich: { courier: live({ id: 's', now: 'pytest çalıştırıyor' }) }, more: 0 } }
   const lines = footOf(spec, 144).helpers[0]?.lines ?? []
   expect(lines.map(one => one.text)).toContain('pytest çalıştırıyor')
+})
+
+// The scene with one Sol figure beside the session crab, every crab still, as the session crab's instance draws it.
+const COLS = 97
+const solScene = (): FootProps => {
+  const foot = footOf(scene(0, [figure({ id: 'sol-1', model: 'gpt-6.1-sol', tokens: 22_000, task: 'Testleri düzelt ve raporu kanıt klasörüne yaz, sonra özetini çıkar' })]), COLS)
+  return { ...foot, lead: { ...foot.lead, isMoving: false }, helpers: foot.helpers.map(one => ({ ...one, isMoving: false })) }
+}
+const FIG = 'c:x-chatgpt-sol-1'
+const onFigure = (foot: FootProps, type: string) => {
+  const x = (crabPlaces(foot, COLS)[1]?.x ?? 0) / FOOT_CELL.w
+  const y = FOOT_ROWS.rest - 20 / FOOT_CELL.h
+  return { type, button: 'left', x: Math.floor(x), y: Math.floor(y), fine: { x, y } }
+}
+const cardBoxOf = (drawn: string) => {
+  const card = drawn.slice(drawn.indexOf('"key":"card"'))
+  const at = (name: string): number => Number(new RegExp(`"${name}":(-?[\\d.]+)`).exec(card)?.[1])
+  return { left: at('left'), bottom: at('bottom'), width: at('width'), height: JSON.parse(drawn).props.height as number }
+}
+const pinned = (foot: FootProps) => {
+  const seat = seated({ ...foot, only: 'lead' })
+  seat.draw()
+  seat.point(onFigure(foot, 'down'))
+  return seat
+}
+
+test('press: a press on a figure holds its card through the pointer leaving; a second press lets it go', () => {
+  setLang('tr')
+  const foot = solScene()
+  const seat = pinned(foot)
+  expect(seat.surface.state.pinned).toBe(FIG)
+  seat.point({ type: 'leave', x: 0, y: 0 })
+  seat.point({ type: 'move', x: 0, y: 0, fine: { x: 0.2, y: 0.2 } })
+  for (let i = 0; i < 10; i++) {
+    seat.clock.now += 1000
+    seat.tick()
+  }
+  expect(seat.draw()).toContain('"key":"card"')
+  seat.point(onFigure(foot, 'down'))
+  expect(seat.surface.state.pinned).toBe('')
+  expect(seat.draw()).not.toContain('"key":"card"')
+  // The pointer still resting on the figure opens it again by hover, unpinned, as before any press.
+  seat.point(onFigure(foot, 'move'))
+  expect(seat.surface.state.hover).toBe(FIG)
+  expect(seat.surface.state.pinned).toBe('')
+})
+
+test('press: the card\'s last row opens the Agents panel; its other rows let the card go', () => {
+  setLang('tr')
+  const foot = solScene()
+  const box = cardBoxOf(pinned(foot).draw())
+  const posts: number[] = []
+  for (let y = 0; y < box.height; y++) {
+    const seat = pinned(foot)
+    seat.point({ type: 'down', button: 'left', x: box.left + 2, y, fine: { x: box.left + 2.5, y: y + 0.5 } })
+    if (seat.kept.posted.length > 0) {
+      expect(seat.kept.posted).toEqual([{ action: OPEN_AGENTS, key: FIG }])
+      posts.push(y)
+    }
+  }
+  // One row posts: the one the action line stands in, just over the card's bottom frame.
+  const last = box.height - box.bottom - 2
+  expect(posts).toHaveLength(1)
+  expect(posts[0]! + 0.5).toBeGreaterThanOrEqual(last)
+  expect(posts[0]! + 0.5).toBeLessThan(last + 1)
+})
+
+test('card: an outside worker\'s card, its longest lines, stays whole with its last row in the narrowest and widest scene', () => {
+  setLang('tr')
+  const long = 'Paneldeki sohbet şeridinin açılmama ve yavaşlık sorununun kök nedenini iki motorda ölçerek bul, sonra düzelt'
+  for (const cols of [30, 89, 122]) {
+    const one = figure({ id: 'sol-1', model: 'gpt-6.1-sol', tokens: 22_000, task: long, now: long, isThisProject: false, folder: 'Uzun-bir-proje-klasoru-adi' })
+    const foot = footOf({ ...scene(1, [one]), outside: { figures: [one], enrich: {}, more: 4 } }, cols)
+    const { surface, draw } = seated({ ...foot, only: 'lead' })
+    draw()
+    surface.state = { ...surface.state, hover: FIG }
+    const drawn = draw()
+    const box = cardBoxOf(drawn)
+    const rows = [...drawn.slice(drawn.indexOf('"key":"card"')).matchAll(/"maxLines":(\d+)/g)].reduce((sum, found) => sum + Number(found[1]), 0)
+    expect(box.left).toBeGreaterThanOrEqual(0)
+    expect(box.left + box.width).toBeLessThanOrEqual(cols)
+    expect(box.bottom + rows + 2).toBeLessThanOrEqual(box.height)
+    expect(drawn).toContain('Ajan panelinde aç')
+  }
 })

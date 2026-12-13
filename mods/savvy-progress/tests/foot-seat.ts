@@ -5,7 +5,7 @@ import Foot, { FOOT_ROWS, footClock } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
 
 export function seated(props: FootProps) {
-  const kept: { tick?: () => void; point?: (event: any) => void; writes: number } = { writes: 0 }
+  const kept: { tick?: () => void; point?: (event: any) => void; writes: number; posted: unknown[] } = { writes: 0, posted: [] }
   const surface: any = {
     elements: { Box: 'Box', Text: 'Text' },
     state: undefined,
@@ -20,6 +20,7 @@ export function seated(props: FootProps) {
     },
     every: (_: number, fn: () => void) => ((kept.tick = fn), () => undefined),
     onPointer: (fn: (event: any) => void) => ((kept.point = fn), () => undefined),
+    post: (data: unknown) => void kept.posted.push(data),
   }
   const clock = { now: 1_000_000 }
   const timed = <T,>(act: () => T): T => {

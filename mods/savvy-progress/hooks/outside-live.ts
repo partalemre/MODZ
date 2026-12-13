@@ -98,7 +98,7 @@ export function codexFirst(lines: string): { model?: string; task?: string } {
 }
 
 /** What a rollout's end says: whether its last turn is still under way, the request it works on, what it does now. */
-export type CodexTail = { turn: 'started' | 'ended' | 'unknown'; task?: string; now?: string; model?: string; tokens?: number }
+export type CodexTail = { turn: 'started' | 'ended' | 'unknown'; turnAt?: number; task?: string; now?: string; model?: string; tokens?: number }
 
 const numberIn = (text: string, name: string): number => Number(new RegExp(`"${name}":(\\d+)`).exec(text)?.[1] ?? 0)
 
@@ -139,7 +139,9 @@ function commandOf(line: string): string | undefined {
   return Array.isArray(command) ? String(command.at(-1) ?? '') : undefined
 }
 
-const saidLine = (text: string | undefined): string | undefined => (text === undefined || text.trim() === '' ? undefined : oneLine(text))
+// An agent's words as plain text: its Markdown marks (bold, code, headings) are not read out on a card.
+const plainWords = (text: string): string => text.replace(/\*\*|__|`+/g, '').replace(/^#+\s*/gm, '')
+const saidLine = (text: string | undefined): string | undefined => (text === undefined || text.trim() === '' ? undefined : oneLine(plainWords(text)))
 const askedLine = (text: string | undefined): string | undefined => (text === undefined || text.trim() === '' ? undefined : taskOf(text))
 
 /**
@@ -151,7 +153,12 @@ export function codexTail(text: string, lang: Lang, isWhole = false): CodexTail 
   const lines = text.split('\n')
   for (const line of isWhole ? lines : lines.slice(1)) {
     const head = line.slice(0, KIND_HEAD)
-    if (head.includes('"payload":{"type":"task_started"')) tail.turn = 'started'
+    if (head.includes('"payload":{"type":"task_started"')) {
+      // The turn's own start: a chat resumed days later is counted from it, not from its file's name.
+      const at = Date.parse(fieldOf(head, 'timestamp') ?? '')
+      tail.turn = 'started'
+      if (Number.isFinite(at)) tail.turnAt = at
+    }
     else if (head.includes('"payload":{"type":"task_complete"') || head.includes('"payload":{"type":"turn_aborted"')) tail.turn = 'ended'
     else if (head.includes('"type":"turn_context"')) tail.model = fieldOf(line, 'model') ?? tail.model
     else if (head.includes('"payload":{"type":"token_count"')) tail.tokens = tokensOf(line) ?? tail.tokens

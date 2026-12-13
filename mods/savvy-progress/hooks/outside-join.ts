@@ -49,12 +49,15 @@ const CLAIM_EARLY_MS = 5000
 const CLAIM_LATE_MS = 90_000
 
 // The claim that started a run: Antigravity's by the conversation its command named, Codex's by a command run just
-// before a Sol session began. Each claim is taken once.
+// before a Sol session began. An `agy` command still running (or sent to the background) has named no conversation
+// yet: its run is the one asked within the same window, by a claim that names none. Each claim is taken once.
 function claimOf(run: LiveRun, claims: readonly Claim[], taken: Set<Claim>): Claim | undefined {
   const free = claims.filter(claim => claim.worker === run.worker && !taken.has(claim))
-  if (run.worker === 'gemini') return free.find(claim => claim.conversationId === run.id)
+  const named = run.worker === 'gemini' ? free.find(claim => claim.conversationId === run.id) : undefined
+  if (named !== undefined) return named
   if (run.startedBy !== 'claude') return undefined
-  const near = free.filter(claim => run.startedAt >= claim.at - CLAIM_EARLY_MS && run.startedAt <= claim.at + CLAIM_LATE_MS)
+  const unnamed = run.worker === 'gemini' ? free.filter(claim => claim.conversationId === undefined) : free
+  const near = unnamed.filter(claim => run.startedAt >= claim.at - CLAIM_EARLY_MS && run.startedAt <= claim.at + CLAIM_LATE_MS)
 
   return near.sort((one, two) => Math.abs(run.startedAt - one.at) - Math.abs(run.startedAt - two.at))[0]
 }

@@ -110,7 +110,9 @@ async function codexOne($: Engine, one: Rollout, at: { now: number; wasLive: (id
   kept.first ??= codexFirst(await text($, ['grep', '-m', '3', '-E', '"type":"turn_context"|"type":"UserMessage"|"payload":\\{"type":"user_message"', one.path]))
   const started = rolloutStart(one.name)
 
-  return codexRun({ head, first: kept.first, tail, startedAt: Number.isFinite(started) ? started : one.changedAt, changedAt: one.changedAt, state })
+  const startedAt = tail.turnAt ?? (Number.isFinite(started) ? started : one.changedAt)
+
+  return codexRun({ head, first: kept.first, tail, startedAt, changedAt: one.changedAt, state })
 }
 
 // Read-only sqlite cannot open a WAL database whose `-shm` is gone (Antigravity closed): then it is read as immutable,

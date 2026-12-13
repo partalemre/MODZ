@@ -4116,6 +4116,7 @@ function rowView(draw, row) {
     return content;
   return h(Box, {
     flexDirection: "row",
+    alignItems: "flex-start",
     paddingLeft: row.indent
   }, row.marker === "" ? null : h(Box, {
     flexShrink: 0,

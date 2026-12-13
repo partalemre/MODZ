@@ -198,6 +198,6 @@ function pdSources(page, w) {
 }
 
 // A change as the repository words it, without the coder's label in front ("fix(projects): ").
-const pdSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toLocaleUpperCase() + plain.slice(1) }
+const pdSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toUpperCase() + plain.slice(1) }
 
 globalThis.ProjectDetail = { subject: pdSubject, helper: pdHelper, list: pdList, row: pdRow, body: pdBody, crew: pdCrew, log: pdLog, outside: pdOutside, sources: pdSources }

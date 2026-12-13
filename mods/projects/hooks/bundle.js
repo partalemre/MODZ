@@ -4020,7 +4020,7 @@ async function readCodex(io, spec) {
   const lockIo = { ...io, now: io.now ?? (async () => spec.nowMs), wait: async () => {
     return;
   }, platform: WINDOWS_PATH.test(spec.own) ? "win32" : "posix" };
-  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside/codex-read`, COLD_HOLD_MS, readStale).catch(() => null);
+  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside-codex-read`, COLD_HOLD_MS, readStale).catch(() => null);
   if (didRead === null)
     return Object.values(files).flatMap((kept) => kept.record === null ? [] : [kept.record]);
   const next = { version: CACHE_VERSION, files };

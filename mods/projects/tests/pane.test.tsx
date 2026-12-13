@@ -380,7 +380,8 @@ test("a project's requests show by state, and the owner's two answers write his 
 
 test('at most five requests wait for his look in the pane; the rest are counted toward the project page', async ($: any, on: any) => {
   const rows = Array.from({ length: 7 }, (_, index) => ({ id: `R${index + 1}`, text: `Done thing ${index + 1}`, state: 'live', changedAt: `t${index}` }))
-  await withLedger($, on, ledgerOf([...rows, ...Array.from({ length: 8 }, (_, index) => ({ id: `R${index + 8}`, text: `Missing thing ${index + 1}`, state: 'open' }))]))
+  const LOCK_SETTLE = 1000
+  const { clock } = await withLedger($, on, ledgerOf([...rows, ...Array.from({ length: 8 }, (_, index) => ({ id: `R${index + 8}`, text: `Missing thing ${index + 1}`, state: 'open' }))]))
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/app:b' })
   const seen = (await pane.findAll({ type: 'Button' })).filter((b: any) => String(b.props.key).endsWith(':seen'))
@@ -392,4 +393,11 @@ test('at most five requests wait for his look in the pane; the rest are counted 
   expect(drawn).toContain('Missing thing 6')
   expect(drawn).not.toContain('Missing thing 7')
   expect(drawn).toContain('2 more"')
+  // A press answers the first one: the next waiting request comes up in its place and one fewer waits behind.
+  await pane.press({ key: 'req:R7:seen' })
+  await clock.advance(LOCK_SETTLE)
+  await pane.drawn()
+  const after = (await pane.findAll({ type: 'Button' })).filter((b: any) => String(b.props.key).endsWith(':seen'))
+  expect(after.map((b: any) => b.props.key)).toEqual(['req:R6:seen', 'req:R5:seen', 'req:R4:seen', 'req:R3:seen', 'req:R2:seen'])
+  expect(JSON.stringify(await pane.drawn())).toContain('1 more wait behind these')
 })

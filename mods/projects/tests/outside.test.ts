@@ -275,7 +275,8 @@ test('a first read of many rollouts is one chat\'s work: another chat that finds
     write: async (path: string, text: string) => { files[path] = text },
     exists: async () => false,
     run: async (argv: readonly string[]) => {
-      if (argv[0] === 'mkdir') return { exitCode: world.isHeld ? 1 : 0, stdout: '' }
+      // As the system's mkdir: no folder is made inside one that is not there.
+      if (argv[0] === 'mkdir') return { exitCode: world.isHeld || String(argv[1]).split('/').slice(0, -1).join('/') !== '/own-cold' ? 1 : 0, stdout: '' }
       if (argv[0] === 'rm') world.removed += 1
 
       return { exitCode: argv[0] === 'rm' ? 0 : 1, stdout: '' }

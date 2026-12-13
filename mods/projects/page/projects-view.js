@@ -110,6 +110,6 @@ function bvSummary(board, w, now) {
 }
 
 // A change as the repository words it, without the coder's label in front ("fix(projects): ").
-const bvSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toLocaleUpperCase() + plain.slice(1) }
+const bvSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toUpperCase() + plain.slice(1) }
 
 globalThis.BoardView = { subject: bvSubject, counts: bvCounts, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, detail: bvDetail, ago: bvAgo, tok: bvTok }

@@ -128,8 +128,9 @@ async function readCodex(io: OutsideIo, spec: { own: string; dir: string; nowMs:
 
     return true
   }
+  // The claim stands in the mod's own folder, which is there before any cache is: `outside/` is made by the first write.
   const lockIo = { ...io, now: io.now ?? (async () => spec.nowMs), wait: async () => undefined, platform: WINDOWS_PATH.test(spec.own) ? 'win32' : 'posix' }
-  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside/codex-read`, COLD_HOLD_MS, readStale).catch(() => null)
+  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside-codex-read`, COLD_HOLD_MS, readStale).catch(() => null)
   // Another chat is at the first read: what is known so far is answered, and nothing is written over its cache.
   if (didRead === null) return Object.values(files).flatMap(kept => (kept.record === null ? [] : [kept.record]))
   const next = { version: CACHE_VERSION, files }

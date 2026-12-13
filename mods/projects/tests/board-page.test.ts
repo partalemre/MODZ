@@ -70,7 +70,7 @@ test('the board groups projects by how lately they were worked on and sums only 
 })
 
 test('the board tells a change without the coder\'s label in front', () => {
-  expect(BV.subject('chore: şeridi derle')).toBe('Şeridi derle')
+  expect(BV.subject('chore: build the strip')).toBe('Build the strip')
   expect(BV.subject('fix(kit): name a turn')).toBe('Name a turn')
 })
 

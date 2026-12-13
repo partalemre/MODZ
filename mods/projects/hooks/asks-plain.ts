@@ -12,21 +12,30 @@ const HEAD = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/
 const COUNTS = /^"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/
 const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/
 const STOP = /"stop_reason":"([a-z_]*)"/
+const ADVISOR = /\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/g
+const ADVISOR_MODEL = /"model":"([^"]*)"/
 const IMAGE_DATA = /"data":"[^"]*"/g
 const LIST_NAMES = LIST_TOOL_NAMES.map(name => `"name":"${name}"`)
 const JOB_WORDS = ['codex', 'agy', 'agentapi']
 const isJobLine = (line: string): boolean => line.includes('"name":"Bash"') && JOB_WORDS.some(word => line.includes(word))
 
-function usageRow(line: string, at: string): string | null {
+const countOf = (text: string, key: string): string => new RegExp(`"${key}":(\\d+)[,}]`).exec(text)?.[1] ?? '0'
+
+// The answer's own row, then one per call it made to an advisor model (see ASKS_AWK).
+function usageRows(line: string, at: string): string[] {
   const start = line.indexOf(USAGE)
   const head = HEAD.exec(line)
-  if (start < 0 || head === null) return null
+  if (start < 0 || head === null) return []
   const rest = line.slice(start)
   const counts = COUNTS.exec(rest)
-  if (counts === null) return null
+  if (counts === null) return []
   const [, input, write, read, output] = counts
+  const stop = STOP.exec(line)?.[1] ?? ''
+  const own = ['T', at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? '0', stop].join(TAB)
+  const advisors = [...rest.matchAll(ADVISOR)].map(([one], index) =>
+    ['T', at, `${head[2]}#a${index + 1}`, ADVISOR_MODEL.exec(one)?.[1] ?? '', countOf(one, 'input_tokens'), countOf(one, 'cache_creation_input_tokens'), countOf(one, 'cache_read_input_tokens'), countOf(one, 'output_tokens'), countOf(one, 'ephemeral_1h_input_tokens'), stop].join(TAB))
 
-  return ['T', at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? '0', STOP.exec(line)?.[1] ?? ''].join(TAB)
+  return [own, ...advisors]
 }
 
 function userRow(line: string, spec: { isAgent: boolean; at: string; hasStamp: boolean }): string | null {
@@ -38,9 +47,7 @@ function userRow(line: string, spec: { isAgent: boolean; at: string; hasStamp: b
 }
 
 function assistantRows(line: string, spec: { isAgent: boolean; at: string; hasStamp: boolean }): string[] {
-  const rows: string[] = []
-  const usage = usageRow(line, spec.at)
-  if (usage !== null) rows.push(usage)
+  const rows: string[] = usageRows(line, spec.at)
   const isCall = line.includes('"type":"tool_use"')
   if (!isCall && !line.includes('{"type":"text"')) return !spec.isAgent && spec.hasStamp ? [...rows, `S${TAB}${spec.at}`] : rows
   if (!spec.isAgent) rows.push(`A${TAB}${line}`)

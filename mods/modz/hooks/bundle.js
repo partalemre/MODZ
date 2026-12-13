@@ -1987,6 +1987,7 @@ function wireCards(on) {
 const PANEL_KEY = "modz-panel";
 const JOINT = " & ";
 const HUB_PANES = new Set([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES]);
+const lastFooter = { modes: null };
 function footerTree(ui, view) {
   const { Box, Text, Button } = ui;
   const labels = view.modes.length > 0 ? [h(Text, {
@@ -3004,7 +3005,7 @@ function needsReminder(opts) {
     return false;
   return opts.target.profile === undefined || shareOf$2(words, opts.target.profile) < PROSE_SHARE;
 }
-const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
+const reminderOf = (target) => `Reply in ${target.name}, tool-call descriptions too, in plain words; code/paths/identifiers as is.`;
 const whyReminderOf = (target) => {
   const language = target === undefined ? "the user's language" : target.name;
   return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
@@ -15835,6 +15836,7 @@ function wireLife(on, options) {
     setLang$6(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
+    lastFooter.modes = null;
     const started = await next(e);
     await noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY$1).catch(() => {
@@ -17866,6 +17868,7 @@ function villageSvg(facts) {
 
 const PANE = HUB_PANE;
 const TITLE = "modz";
+const MENU_COMMAND = "modz:modz";
 const OPEN = { plugin: "modz", key: "open" };
 const STAGE = { plugin: "modz", key: "stage" };
 const cardsAtom = atom({ plugin: "modz", key: "cards" }, {});
@@ -18004,17 +18007,20 @@ function stageHooks(on) {
       noteAnswer(paneOf(e.value));
     return next(e);
   });
-  on("command.run", { command: "modz" }, async ($, e) => {
-    const arg = e.args.trim().toLowerCase();
-    if (arg === "help")
-      return { text: helpText(await marketOf(diskOf($)), await $.command.list().catch(() => [])) };
-    if (arg === "check") {
-      const market = await marketOf(diskOf($)).catch(() => ({ mods: [] }));
-      return { text: checkText(await checkFacts($, market.mods.filter((mod) => mod.isEnabled === true).map((mod) => mod.name))) };
-    }
-    await openHub($);
-    return { text: hubWords().opened };
-  });
+  for (const command of ["modz", MENU_COMMAND]) {
+    on("command.run", { command }, async ($, e) => {
+      const arg = e.args.trim().toLowerCase();
+      if (arg === "help")
+        return { text: helpText(await marketOf(diskOf($)), await $.command.list().catch(() => [])) };
+      if (arg === "check") {
+        const market = await marketOf(diskOf($)).catch(() => ({ mods: [] }));
+        return { text: checkText(await checkFacts($, market.mods.filter((mod) => mod.isEnabled === true).map((mod) => mod.name))) };
+      }
+      await openHub($);
+      return { text: hubWords().opened };
+    });
+  }
+  on("command.describe", { command: MENU_COMMAND }, (_$, e, next) => next({ ...e, isHidden: true }));
 }
 async function reopenKept($) {
   const staged = paneOf((await $.state.get(STAGE)).value);
@@ -18061,13 +18067,28 @@ async function catalogPage($, e) {
   keepMarket(market);
   return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
 }
+function footerOf($, e, modes) {
+  const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
+  return pinned(e, footerTree($.ui.resolve(e), { modes, onPress }));
+}
 function footerHooks(on) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {
     if (e.surface !== "desktop")
       return next(e);
-    const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
-    return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
-  }).catch(($, e, next) => next(e));
+    const tree = footerOf($, e, e.props.modes);
+    lastFooter.modes = e.props.modes;
+    return tree;
+  }).catch(($, e, next) => {
+    const kind = next.error.kind;
+    if (kind === "re-entry" || e.surface !== "desktop" || lastFooter.modes === null)
+      return next(e);
+    try {
+      return footerOf($, e, lastFooter.modes);
+    } catch (cause) {
+      $.ui.log(`modz: the footer's last labels could not be drawn either: ${String(cause)}`, { to: "debug" });
+      return next(e);
+    }
+  });
 }
 const register = (on, options) => {
   wireLife(on, options);

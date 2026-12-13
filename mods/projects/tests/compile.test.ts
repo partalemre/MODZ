@@ -71,7 +71,7 @@ test('a failed chunk is counted and the rest still land, as the compile call', a
   const files: Record<string, string> = {}
   let calls = 0
   const out = await compileWith(files, async () => (++calls === 1 ? 'no json' : '{"requests": [{"text": "Last one", "state": "open", "asks": ["m1"]}]}'))(Array.from({ length: 41 }, (_, index) => item(`c:${index}`)))
-  expect(out).toEqual({ rows: 1, failed: 1 })
+  expect(out).toMatchObject({ rows: 1, failed: 1, calls: 2 })
   const ledger = await readLedger(memoryIo(files), '/l.json', '/w')
   expect(ledger.requests[0]?.by).toBe('compile')
   expect(ledger.skipped).toBeUndefined()

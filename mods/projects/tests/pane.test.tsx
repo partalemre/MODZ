@@ -97,7 +97,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(ran).toContain('open claude://resume?session=0b8e13f9-283a-45cc-bd75-c920612e4ed8')
     await pane.press({ key: 'fold:details' })
     const details = JSON.stringify(await pane.drawn())
-    for (const part of ['~72%', "Claude's estimate", 'does not come from the request list', 'New saved versions since', 'Docs are half done.', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M', 'Explore', 'Look around', 'Reused (cache)', 'Hide from the list']) expect(details).toContain(part)
+    for (const part of ['Docs are half done.', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M', 'Explore', 'Look around', 'Reused (cache)', 'Hide from the list']) expect(details).toContain(part)
+    // Its requests are counted: no guessed percent stands beside the measured one, and none is asked for.
+    for (const guess of ['72%', "Claude's estimate", 'Estimate again']) expect(details).not.toContain(guess)
     await pane.press({ key: 'fold:details' })
     expect(JSON.stringify(await pane.drawn())).not.toContain('Look around')
   })
@@ -247,6 +249,19 @@ test('a person with no snapshot yet still gets a hub row: the pane is what does 
   expect(cards).toEqual([expect.objectContaining({ pane: 'projects' })])
 })
 
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`${surface}: a project with no request list still shows Claude's estimate in Details, with a way to ask again`, async ($: any, on: any) => {
+    const guessed = project({ root: '/w/guess', name: 'guess', requests: undefined })
+    await setup($, on, { ...SNAPSHOT, projects: [guessed] })
+    const pane = await $.ui.mount(paneOf(surface))
+    await pane.press({ key: 'row:/w/guess:b' })
+    await pane.press({ key: 'fold:details' })
+    const details = JSON.stringify(await pane.drawn())
+    for (const part of ['~72%', "Claude's estimate", 'New saved versions since']) expect(details).toContain(part)
+    expect(((await pane.find({ key: 'one-again' })) as any)?.props.label).toBe('Estimate again')
+  })
+}
+
 // A desktop that wakes its engine on a press plays the press again only onto a button whose label did not change
 // (kit/press.tsx): every count and age stands beside its button, never in its label. Two worlds, the same labels.
 const morePlans = Array.from({ length: 9 }, (_, index) => ({ ...manyPlans[0]!, path: `q${index}.md` }))
@@ -271,7 +286,7 @@ for (const world of WORLDS) {
     expect(await labelOf('fold:details')).toBe('Details')
     if (world.name === 'more') expect(JSON.stringify(await pane.drawn())).toContain(chat)
     await pane.press({ key: 'fold:details' })
-    expect(await labelOf('one-again')).toBe('Estimate again')
+    expect(await labelOf('one-again')).toBeUndefined()
     expect(await labelOf('fold:details')).toBe('Details')
 
     await pane.press({ key: 'back' })

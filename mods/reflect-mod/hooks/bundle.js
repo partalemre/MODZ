@@ -441,17 +441,21 @@ const SAME = 0.6;
 const SAME_BULLET = 0.8;
 const TRIVIAL = new RegExp("^(y|yes|yep|ok|okay|k|go|go on|go ahead|continue|proceed|next|done|thanks|thank you|ty|great|nice|" + "cool|lgtm|tamam|tamamdır|tmm|evet|olur|peki|devam|devam et|sağol|sağ ol|teşekkürler|teşekkür ederim|eyvallah|harika|" + "süper|güzel|anladım|aynen|okey|да|ок|окей|ага|го|давай|дальше|продолжай|спасибо|отлично|\\d{1,3})[\\s.!)]*$", "i");
 const W = (body) => `(?<![\\p{L}\\p{N}])(${body})(?![\\p{L}\\p{N}])`;
+const STANDING_EN = "always|from now on|going forward|next time|in (the )?future";
+const STANDING_TR = "asla|hiçbir zaman|her zaman|hep|daima|bundan sonra";
+const STANDING_RU = "никогда|всегда";
+const STANDING = new RegExp(W(`${STANDING_EN}|${STANDING_TR}|${STANDING_RU}`), "u");
 const SHAPES = [
   /^(no|nope|nah|hayır|нет)\s*[,.!:;—–-]/u,
   /^(hayır|нет)\s/u,
   new RegExp(`^${W("actually|wrong|yanlış|öyle değil")}`, "u"),
   new RegExp(`(?<!(^|\\s)(i|we|it|they|that|this)\\s)${W("don'?t|do not|never|stop|quit|avoid|no more")}\\s+\\p{L}`, "u"),
-  new RegExp(W("always|from now on|going forward|next time|in (the )?future|instead( of)?|rather than|prefer"), "u"),
+  new RegExp(W(`${STANDING_EN}|instead( of)?|rather than|prefer`), "u"),
   new RegExp(W("i (told you|said|asked you|want you to|'d rather|would rather)|you (keep|always|never|forgot|should|shouldn'?t|must)"), "u"),
   new RegExp(W("remember (that|to)|keep in mind"), "u"),
   new RegExp(W("(yapma|etme|kullanma|ekleme|yazma|silme|değiştirme|dokunma|koyma|bırakma|çalıştırma|gönderme)(y[ıi]n([ıi]z)?)?"), "u"),
-  new RegExp(W("asla|hiçbir zaman|her zaman|hep|daima|bundan sonra|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma"), "u"),
-  new RegExp(W("никогда|всегда|вместо|не (надо|нужно|делай|используй|пиши|трогай)"), "u")
+  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma`), "u"),
+  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)`), "u")
 ];
 const SECRET = [
   /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abprs]|glpat)[-_][A-Za-z0-9_-]{8,}/i,
@@ -465,6 +469,57 @@ const SECRET = [
 const looksSecret = (s) => SECRET.some((re) => re.test(s));
 const isTrivial = (text) => TRIVIAL.test(text.trim());
 const hasTrigger = (text) => [text.toLocaleLowerCase("tr"), text.toLowerCase()].some((t) => SHAPES.some((re) => re.test(t.trim())));
+const LEAD = MAX_PROMPT / 4;
+const SPACE = /\s/;
+function markerAt(text) {
+  const found = [text.toLocaleLowerCase("tr"), text.replace(/İ/g, "I").toLowerCase()].map((t) => t.search(STANDING)).filter((i) => i >= 0);
+  return found.length === 0 ? -1 : Math.min(...found);
+}
+function sentences(text) {
+  const spans = [];
+  let from = 0;
+  for (const m of text.matchAll(/[.!?…]+\s+|\n+/g)) {
+    const end = m.index + m[0].length;
+    spans.push({ start: from, end });
+    from = end;
+  }
+  if (from < text.length)
+    spans.push({ start: from, end: text.length });
+  return spans;
+}
+function windowAround(text, span, at) {
+  let from = Math.max(span.start, at - LEAD);
+  let end = Math.min(span.end, from + MAX_PROMPT);
+  while (from > span.start && from < at && !SPACE.test(text[from - 1] ?? " "))
+    from += 1;
+  const cut = end;
+  while (end < span.end && end > at && !SPACE.test(text[end] ?? " "))
+    end -= 1;
+  if (end <= at)
+    end = cut;
+  return text.slice(from, end).trim();
+}
+function standingExcerpt(text) {
+  const at = markerAt(text);
+  const spans = sentences(text);
+  const home = spans.findIndex((s) => at < s.end);
+  const span = spans[home];
+  if (at < 0 || span === undefined)
+    return "";
+  if (span.end - span.start > MAX_PROMPT)
+    return windowAround(text, span, at);
+  let first = home;
+  let last = home;
+  const fits = (from, to) => (spans[to]?.end ?? 0) - (spans[from]?.start ?? 0) <= MAX_PROMPT;
+  for (let isGrowing = true;isGrowing; ) {
+    isGrowing = false;
+    if (last + 1 < spans.length && fits(first, last + 1))
+      [last, isGrowing] = [last + 1, true];
+    if (first > 0 && fits(first - 1, last))
+      [first, isGrowing] = [first - 1, true];
+  }
+  return text.slice(spans[first]?.start ?? 0, spans[last]?.end ?? 0).trim();
+}
 const remembered = (text) => /^\s*(remember|hatırla|unutma)\s*:\s*([\s\S]+)$/i.exec(text)?.[2]?.trim();
 const STEM = 5;
 function pairs(s) {
@@ -637,6 +692,16 @@ function parseVerdict(text) {
   if (!(confidence >= 0 && confidence <= 1))
     return;
   return { isRule: v.is_rule === true && rule !== undefined, rule: rule ?? "", scope: v.scope, confidence };
+}
+
+const KEY$1 = "decisions";
+const MAX_DECISIONS = 10;
+async function decisions(io) {
+  const got = await io.get(KEY$1);
+  return Array.isArray(got) ? got : [];
+}
+async function noteDecision(io, d) {
+  await io.set(KEY$1, [...await decisions(io), { at: await io.now(), ...d }].slice(-MAX_DECISIONS));
 }
 
 const KEY = "written";
@@ -1686,10 +1751,14 @@ async function checkOne($, text) {
     timeoutMs: CHECK_TIMEOUT_MS
   });
   if (!r.isAnswered)
-    return;
+    return noteDecision(io($), { why: "no-answer" });
   const verdict = parseVerdict(r.text);
-  if (verdict === undefined || !verdict.isRule || verdict.confidence < MIN_CONFIDENCE)
-    return;
+  if (verdict === undefined)
+    return noteDecision(io($), { why: "unreadable" });
+  if (!verdict.isRule)
+    return noteDecision(io($), { why: "model-no", score: verdict.confidence });
+  if (verdict.confidence < MIN_CONFIDENCE)
+    return noteDecision(io($), { why: "low-score", score: verdict.confidence });
   await record(io($), { verdict, root, isExplicit: false, said: text, files });
 }
 async function drain($) {
@@ -1698,7 +1767,7 @@ async function drain($) {
   isDraining = true;
   try {
     for (let next = queue.shift();next !== undefined; next = queue.shift()) {
-      await checkOne($, next).catch(() => {
+      await checkOne($, next).catch(() => noteDecision(io($), { why: "error" })).catch(() => {
         return;
       });
       await refreshBand($).catch(() => {
@@ -1792,12 +1861,19 @@ function wirePrompts(on) {
   on("prompt.submit", async ($, e, next) => {
     const text = e.text.trim();
     const isExplicit = remembered(text) !== undefined;
-    const isCandidate = !text.startsWith("/") && !isTrivial(text) && !looksSecret(text) && (isExplicit || text.length <= MAX_PROMPT && hasTrigger(text));
-    if (isCandidate && queue.length < MAX_QUEUE && await isTyped($, e.origin.kind)) {
-      queue.push(text);
+    const said = isExplicit || text.length <= MAX_PROMPT ? text : standingExcerpt(text);
+    const isCandidate = !text.startsWith("/") && !isTrivial(text) && !looksSecret(text) && (isExplicit || said !== "" && hasTrigger(said));
+    if (!isCandidate || queue.length >= MAX_QUEUE)
+      return next(e);
+    if (await isTyped($, e.origin.kind)) {
+      queue.push(said);
       $.clock.after(0, () => void drain($).catch(() => {
         return;
       }));
+    } else {
+      await noteDecision(io($), { why: "not-typed-here", kind: e.origin.kind }).catch(() => {
+        return;
+      });
     }
     return next(e);
   });
@@ -1871,4 +1947,4 @@ const register = (on, options) => {
   wireMine(on, { look: () => ({ isLight, model }) });
 };
 
-export { cleanRule, hasTrigger, isTrivial, looksSecret, parseVerdict, register, similarity, withRule };
+export { MAX_PROMPT, cleanRule, hasTrigger, isTrivial, looksSecret, parseVerdict, register, similarity, standingExcerpt, withRule };

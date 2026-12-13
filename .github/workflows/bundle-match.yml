@@ -16,9 +16,11 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bin/modz build
+      # The crabs the projects pages draw are made from the ones the agents pane draws.
+      - run: bun tools/board/figures.ts
       - run: |
           if [ -n "$(git status --porcelain)" ]; then
             git status --porcelain
-            echo "::error::A committed bundle.js does not match its source. Run bin/modz build and commit the result."
+            echo "::error::A committed bundle.js or figures.js does not match its source. Run bin/modz build and bun tools/board/figures.ts, and commit the result."
             exit 1
           fi

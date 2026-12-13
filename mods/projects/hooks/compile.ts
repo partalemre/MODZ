@@ -204,16 +204,19 @@ function landAll(ledger: Ledger, compiled: Compiled, at: string): { ledger: Ledg
 }
 
 /** Runs every chunk; one that fails is counted and the rest go on. */
-export async function compileAll(io: CompileIo, spec: CompileSpec): Promise<{ rows: number; failed: number }> {
+/** `calls` and `chars` say what the compile sent the model: how many requests and how many characters of prompt. */
+export async function compileAll(io: CompileIo, spec: CompileSpec): Promise<{ rows: number; failed: number; calls: number; chars: number }> {
   const chunks = chunksOf(spec.items).slice(0, spec.maxChunks ?? Infinity)
   let rows = 0
   let failed = 0
+  let chars = 0
   for (const [index, chunk] of chunks.entries()) {
     await spec.onChunk(index, chunks.length)
     // Read strictly: a ledger that is there but cannot be read stops the compile rather than counting as empty.
     const { requests } = await freshLedger(io, spec.path, spec.project)
     // A call that throws at once (an engine with no model call) fails the chunk as a rejected one does.
     const ask = { system: COMPILE_SYSTEM, prompt: compilePrompt(chunk, requests), maxTokens: COMPILE_TOKENS, timeoutMs: COMPILE_TIMEOUT_MS }
+    chars += ask.system.length + ask.prompt.length
     const reply = await Promise.resolve().then(() => io.complete(ask)).catch(() => null)
     const compiled = reply === null ? null : parseCompiled(reply, chunk, requests)
     if (compiled === null) {
@@ -224,5 +227,5 @@ export async function compileAll(io: CompileIo, spec: CompileSpec): Promise<{ ro
     rows += landed.count
   }
 
-  return { rows, failed }
+  return { rows, failed, calls: chunks.length, chars }
 }

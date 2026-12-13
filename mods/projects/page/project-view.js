@@ -50,7 +50,7 @@ const pvStateWord = (item, w) => (item.row ? (item.row.state === 'seen' ? `${w.g
 function pvHeader(page, w, now) {
   const p = page.project
   const where = [`<span class="path">${pvEsc(p.root)}</span>`, p.git ? `<span>${pvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : '', `<span>${pvEsc(w.readAgo(pvAgo(page.at, now, w)))}</span>`]
-  return `<a class="back" href="index.html">${w.allProjects}</a>
+  return `<a class="back" href="${pvEsc(globalThis.BOARD_HOME_HREF ?? 'index.html')}">${w.allProjects}</a>
     <div class="name-line"><h1>${pvEsc(p.name)}</h1>${p.isLive ? `<span class="live-tag"><i class="pulse"></i>${w.liveNow}</span>` : ''}</div>
     <p class="where">${where.filter(Boolean).join('')}</p>
     ${now - page.at > PV_STALE_MS ? `<p class="stale">${w.stale}</p>` : ''}`
@@ -58,8 +58,31 @@ function pvHeader(page, w, now) {
 
 const pvCap = text => (text ? text[0].toLocaleUpperCase() + text.slice(1) : text)
 
+const PV_MIN = 60000
+// A working time as a person says it: minutes to the nearest five under an hour and a half, half hours after.
+function pvSpan(ms, w) {
+  const minutes = ms / PV_MIN
+  if (minutes < 90) return w.minutes(Math.max(5, Math.round(minutes / 5) * 5))
+  return w.hours((Math.round(minutes / 30) / 2).toLocaleString(w.locale))
+}
+
+// What is left: the counted percent, the agents' share with the time the project's finished requests measured to
+// (only while it was measured for this many rows), then what waits on him and on others.
+function pvLeft(req, counts, w, page) {
+  if (!counts.counted) return ''
+  const held = waits => req.stated.filter(i => pvM.TODO.includes(i.group) && i.row.waits === waits).length
+  const todo = req.stated.filter(i => (i.group === 'open' || i.group === 'doing') && !i.row.waits).length
+  const mine = held('owner'), others = held('other'), work = page?.project?.requests?.work
+  const pct = `<span tabindex="0" ${pvTip(pvEsc(w.pctTip))}>${pvEsc(w.pct(Math.floor(counts.share * 100)))}</span>`
+  if (counts.done === counts.counted) return `<p class="left">${pct}</p>`
+  const agents = !todo ? pvEsc(w.leftNone)
+    : work && work.rows === todo ? `<span tabindex="0" ${pvTip(pvEsc(w.workTip(work.sample)))}>${pvEsc(w.leftWork(todo, pvSpan(work.lowMs, w), pvSpan(work.highMs, w)))}</span>`
+    : `<span tabindex="0" ${pvTip(pvEsc(w.noWorkTip))}>${pvEsc(w.leftPlain(todo))}</span>`
+  return `<p class="left">${pct} ${agents}${mine ? ` <b class="mine">${pvEsc(w.mineN(mine))}</b>` : ''}${others ? ` <span>${pvEsc(w.othersN(others))}</span>` : ''}</p>`
+}
+
 // The answer to "how much of what I asked is done", as one sentence and the lines that complete it.
-function pvAnswer(req, counts, w) {
+function pvAnswer(req, counts, w, page) {
   if (!counts.total) return `<p class="answer">${w.empty}</p><p class="rest">${req.unlisted.length ? w.emptyHow(req.unlisted.length) : w.noAsks}</p>`
   const sentence = counts.total === 1 ? w.answerOne(counts.done)
     : !counts.counted ? w.restDropped(counts.dropped)
@@ -72,7 +95,7 @@ function pvAnswer(req, counts, w) {
     counts.done ? (counts.seen ? w.restSeen(counts.seen) : w.restUnseen) : '',
     req.unlisted.length ? w.restUnlisted(req.unlisted.length) : '',
   ].filter(Boolean)
-  return `<p class="answer">${pvEsc(sentence)}</p>${rest.length ? `<p class="rest">${rest.map(pvEsc).join(' ')}</p>` : ''}`
+  return `<p class="answer">${pvEsc(sentence)}</p>${rest.length ? `<p class="rest">${rest.map(pvEsc).join(' ')}</p>` : ''}${pvLeft(req, counts, w, page)}`
 }
 
 function pvSquareTip(item, w, now) {
@@ -134,6 +157,7 @@ function pvRowHead(item, ctx, w, now) {
   const meta = [
     ctx.view !== 'state' || item.row?.state === 'seen' || !item.row ? `<span class="st st-${item.group}">${pvEsc(item.row?.state === 'seen' && ctx.view === 'state' ? w.seen : pvStateWord(item, w))}</span>` : '',
     topic && ctx.view !== 'topic' ? `<span class="topic">${pvEsc(topic)}</span>` : '',
+    item.row?.waits && pvM.TODO.includes(item.group) ? `<span class="waits waits-${item.row.waits}">${pvEsc(item.row.waits === 'owner' ? w.onYou : w.onOther)}</span>` : '',
     !item.row && rail.total ? `<span>${pvEsc(w.planOf(rail.done, rail.total))}</span>` : '',
     `<span>${pvEsc(item.row ? pvAgo(pvM.changed(item), now, w) : pvDate(item.at, w, now))}</span>`,
     item.row ? `<span class="rid">${pvEsc(item.key)}</span>` : '',
@@ -143,5 +167,5 @@ function pvRowHead(item, ctx, w, now) {
 
 globalThis.ProjectView = {
   esc: pvEsc, tip: pvTip, tok: pvTok, dur: pvDur, ago: pvAgo, money: pvMoney, clock: pvClock, date: pvDate, clip: pvClip, chatLink: pvChatLink, glyph: pvGlyph, stateWord: pvStateWord,
-  header: pvHeader, answer: pvAnswer, map: pvMap, legend: pvLegend, trio: pvTrio, rowHead: pvRowHead, SECTION_SHOWN: PV_SECTION_SHOWN,
+  header: pvHeader, answer: pvAnswer, span: pvSpan, map: pvMap, legend: pvLegend, trio: pvTrio, rowHead: pvRowHead, SECTION_SHOWN: PV_SECTION_SHOWN,
 }

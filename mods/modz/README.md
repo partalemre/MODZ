@@ -56,7 +56,7 @@ The desktop app draws the panel as pictures; the terminal draws the same as text
 
 ## Commands
 
-- `/modz` opens the panel and brings it forward.
+- `/modz` opens the panel and brings it forward. Before a chat starts the desktop's menu lists it as `modz:modz`; picked there it does the same, with no model turn.
 - `/modz check` prints what Claude Code answers in this chat (its version, where the chat draws, the cost reading, the small model), each with ✓ or ✗: the first thing to run when a panel shows 0 or a mod stays quiet.
 - `/modz help` prints one index: every installed mod's slash commands, the options it has under `/plugin`, and the install line of each mod that is not installed.
 - **modz panel** in the desktop prompt footer opens the panel or brings it back.

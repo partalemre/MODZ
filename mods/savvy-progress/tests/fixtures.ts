@@ -68,8 +68,9 @@ export type SetupOptions = {
   sid?: string
   /** `tool.check` answers `ask` for these tools: a permission dialog would open. */
   ask?: string[]
-  /** What `session.usage` answers: cost and the usage allowances, in place of the 5-hour window at 20%. */
-  usage?: { cost: { usd: number }; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
+  /** What `session.usage` answers: cost and the usage allowances, in place of the 5-hour window at 20%. `cost:
+   * undefined` stands for an engine that keeps no cost ledger. */
+  usage?: { cost: { usd: number } | undefined; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
   /** What a call gives back, where it is more than "ok": a courier's Bash output, read for its worker's state. */
   output?: (call: Record<string, unknown>) => unknown
   /** More of the environment than the language: `HOME`, where a courier's worker keeps its config. */

@@ -35,6 +35,7 @@ function rowOf$1(raw) {
   const history = Array.isArray(raw.history) ? raw.history.filter((one) => isState(one?.state)) : [];
   const stepNames = strings(raw.stepNames);
   const topic = oneLine$1(text(raw.topic), TOPIC_MAX);
+  const waits = isWaits(raw.waits) && !DONE_OR_DROPPED.includes(raw.state) ? { waits: raw.waits } : {};
   return {
     id: text(raw.id),
     text: text(raw.text),
@@ -48,7 +49,8 @@ function rowOf$1(raw) {
     chat: text(raw.chat),
     history,
     ...stepNames.length > 0 ? { stepNames } : {},
-    ...topic === "" ? {} : { topic }
+    ...topic === "" ? {} : { topic },
+    ...waits
   };
 }
 function parseLedger(raw, project) {
@@ -66,6 +68,14 @@ function parseLedger(raw, project) {
   } catch {
     return null;
   }
+}
+const isWaits = (value) => value === "owner" || value === "other";
+const DONE_OR_DROPPED = ["live", "seen", "dropped"];
+function waitsOf(state, said, had) {
+  if (DONE_OR_DROPPED.includes(state) || said === "none")
+    return {};
+  const waits = said ?? had;
+  return waits === undefined ? {} : { waits };
 }
 const topicOf = (entry) => oneLine$1(entry.topic ?? "", TOPIC_MAX);
 const withTopic = (topic) => topic === "" ? {} : { topic };
@@ -103,15 +113,17 @@ function created(ledger, entry, ctx) {
     chat: ctx.chat,
     history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
     ...(entry.stepNames ?? []).length > 0 ? { stepNames: [...entry.stepNames ?? []] } : {},
-    ...withTopic(topicOf(entry))
+    ...withTopic(topicOf(entry)),
+    ...waitsOf(entry.state, entry.waits, undefined)
   };
   return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: "" };
 }
 function changed(row, entry, ctx) {
   const isMoved = row.state !== entry.state;
   const history = isMoved ? [...row.history, { state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }] : row.history;
+  const { waits: _was, ...kept } = row;
   return {
-    ...row,
+    ...kept,
     text: oneLine$1(entry.text, TEXT_MAX$4) || row.text,
     state: entry.state,
     note: entry.note === undefined ? row.note : oneLine$1(entry.note, NOTE_MAX),
@@ -122,7 +134,8 @@ function changed(row, entry, ctx) {
     chat: ctx.chat,
     history,
     ...(entry.stepNames ?? []).length > 0 ? { stepNames: union(row.stepNames ?? [], entry.stepNames ?? []) } : {},
-    ...withTopic(topicOf(entry) || (row.topic ?? ""))
+    ...withTopic(topicOf(entry) || (row.topic ?? "")),
+    ...waitsOf(entry.state, entry.waits, row.waits)
   };
 }
 function record(ledger, entry, ctx) {
@@ -141,6 +154,10 @@ function record(ledger, entry, ctx) {
   return { ledger: replace(changed(target, entry, ctx)), id: target.id, refused: "" };
 }
 const NO_COUNTS = { open: 0, doing: 0, written: 0, live: 0, seen: 0, dropped: 0 };
+const WAITING_SHOWN$1 = 8;
+const PERCENT$1 = 100;
+const WAITS_ORDER = ["owner", "other"];
+const TODO_STATES = ["open", "doing"];
 function requestCounts(ledger) {
   const rows = ledger.requests;
   if (rows.length === 0)
@@ -151,7 +168,21 @@ function requestCounts(ledger) {
   const next = NEXT_ORDER$1.flatMap((state) => rows.filter((row) => row.state === state)).slice(0, NEXT_SHOWN$1).map(({ id, text, state }) => ({ id, text, state }));
   const done = rows.filter((row) => DONE_STATES$1.includes(row.state)).sort((a, b) => b.changedAt.localeCompare(a.changedAt)).slice(0, DONE_SHOWN);
   const changedAt = rows.reduce((newest, row) => row.changedAt > newest ? row.changedAt : newest, "");
-  return { ...counts, next, done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })), changedAt };
+  const finished = counts.live + counts.seen;
+  const counted = rows.length - counts.dropped;
+  const held = WAITS_ORDER.flatMap((waits) => rows.filter((row) => row.waits === waits));
+  const waiting = held.slice(0, WAITING_SHOWN$1).map(({ id, text, state, waits, note }) => ({ id, text, state, waits: waits ?? "owner", note }));
+  return {
+    ...counts,
+    next,
+    done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })),
+    changedAt,
+    percent: counted === 0 ? null : Math.floor(finished / counted * PERCENT$1),
+    todo: rows.filter((row) => TODO_STATES.includes(row.state) && row.waits === undefined).length,
+    waiting,
+    waitingOwner: held.filter((row) => row.waits === "owner").length,
+    waitingOther: held.filter((row) => row.waits === "other").length
+  };
 }
 
 class LedgerBusy extends Error {
@@ -396,11 +427,65 @@ function pageKey(root) {
 }
 const ledgerPath = (own, root) => `${own}/ledger/${pageKey(root)}.json`;
 const pageDataPath = (own, root) => `${own}/p/${pageKey(root)}.js`;
+const pacePath = (own, root) => `${own}/pace/${pageKey(root)}.json`;
+const compileLogPath = (own, root) => `${own}/compiles/${pageKey(root)}.json`;
 
+const PACE_SAMPLE = 30;
+const LOW_OF_MEDIAN = 0.6;
+const HIGH_OF_MEAN = 2;
+const FINISHED = ["live", "seen"];
+function measuredRows(ledger, asks) {
+  const byId = new Map(asks.map((ask) => [ask.id, ask]));
+  const rowsOf = new Map;
+  for (const row of ledger.requests)
+    for (const id of new Set(row.asks))
+      rowsOf.set(id, (rowsOf.get(id) ?? 0) + 1);
+  return ledger.requests.filter((row) => FINISHED.includes(row.state)).map((row) => {
+    const own = [...new Set(row.asks)].map((id) => byId.get(id)).filter((ask) => ask !== undefined);
+    return { at: own.reduce((newest, ask) => ask.at > newest ? ask.at : newest, ""), ms: own.reduce((sum, ask) => sum + ask.ms / (rowsOf.get(ask.id) ?? 1), 0) };
+  }).filter((one) => one.ms > 0);
+}
+function paceOf(ledger, asks, nowMs) {
+  const newest = measuredRows(ledger, asks).sort((a, b) => a.at.localeCompare(b.at)).slice(-PACE_SAMPLE);
+  if (newest.length < PACE_SAMPLE)
+    return;
+  const sorted = newest.map((one) => one.ms).sort((a, b) => a - b);
+  const meanMs = Math.round(sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length);
+  return { sample: sorted.length, meanMs, medianMs: Math.round(sorted[Math.floor(sorted.length / 2)] ?? 0), at: nowMs };
+}
+const isPace = (held) => {
+  const pace = held;
+  return pace !== null && typeof pace === "object" && [pace.sample, pace.meanMs, pace.medianMs, pace.at].every((one) => typeof one === "number" && Number.isFinite(one) && one > 0);
+};
+function parsePace(raw) {
+  try {
+    const held = JSON.parse(raw);
+    return isPace(held) && held.sample >= PACE_SAMPLE ? { sample: held.sample, meanMs: held.meanMs, medianMs: held.medianMs, at: held.at } : undefined;
+  } catch {
+    return;
+  }
+}
+function workOf(todo, pace) {
+  if (todo <= 0 || pace === undefined)
+    return;
+  return { rows: todo, lowMs: Math.round(todo * pace.medianMs * LOW_OF_MEDIAN), highMs: Math.round(todo * pace.meanMs * HIGH_OF_MEAN), sample: pace.sample };
+}
+function withWork(counts, pace) {
+  const { work: _old, ...rest } = counts;
+  const work = workOf(counts.todo ?? 0, pace);
+  return work === undefined ? rest : { ...rest, work };
+}
+
+async function readCounts(io, own, root) {
+  const counts = requestCounts(await readLedger(io, ledgerPath(own, root), root));
+  if (counts === undefined)
+    return;
+  return withWork(counts, parsePace(await io.read(pacePath(own, root)).catch(() => "")));
+}
 async function withRequests(io, own, snapshot) {
   const projects = await Promise.all(snapshot.projects.map(async (project) => {
     const { requests: _old, ...rest } = project;
-    const counts = requestCounts(await readLedger(io, ledgerPath(own, project.root), project.root));
+    const counts = await readCounts(io, own, project.root);
     return counts === undefined ? rest : { ...rest, requests: counts };
   }));
   return { ...snapshot, projects };
@@ -416,7 +501,7 @@ const lang = () => current$1;
 const pick = (table) => table[current$1];
 
 const OPEN_MS = 8000;
-const PAGE_FILES = ["index.html", "page.css", "words.js", "live.js", "page.js"];
+const PAGE_FILES = ["index.html", "page.css", "words.js", "live.js", "figures.js", "page.js"];
 const PROJECT_PREFIX = "project";
 const OPENERS = { darwin: ["open"], win32: ["cmd", "/c", "start", ""], linux: ["xdg-open"] };
 const BOARD_START = "window.BOARD=";
@@ -595,6 +680,8 @@ const withIds = (files, ids) => Object.fromEntries(Object.entries(files).map(([p
 const USAGE$1 = '"usage":{"input_tokens":';
 const MODEL = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
 const COUNTS$1 = /"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/;
+const ADVISOR$1 = /\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/g;
+const ADVISOR_MODEL$1 = /"model":"([^"]*)"/;
 const CWD = /"cwd":"([^"]*)"/;
 const CUSTOM_TITLE = /"customTitle":"([^"]*)"/;
 const AI_TITLE = /"aiTitle":"([^"]*)"/;
@@ -602,6 +689,7 @@ const STAMP$1 = '"timestamp":"';
 const STAMP_LENGTH = 24;
 const HOUR_LENGTH = 13;
 const grab = (line, pattern) => pattern.exec(line)?.[1] ?? "";
+const countOf$1 = (text, key) => Number(new RegExp(`"${key}":(\\d+)[,}]`).exec(text)?.[1] ?? 0);
 function replyOf$1(line, hour) {
   const at = line.indexOf(USAGE$1);
   if (at < 0)
@@ -637,8 +725,12 @@ function plainRows$1(path, text) {
     if (line.includes('"type":"tool_use"'))
       fact.tools += 1;
     const found = replyOf$1(line, at.slice(0, HOUR_LENGTH));
-    if (found !== null)
-      replies.set(found.id, found.reply);
+    if (found === null)
+      continue;
+    replies.set(found.id, found.reply);
+    for (const [index, [one]] of [...line.slice(line.indexOf(USAGE$1)).matchAll(ADVISOR$1)].entries()) {
+      replies.set(`${found.id}#a${index + 1}`, { model: grab(one, ADVISOR_MODEL$1), hour: found.reply.hour, counts: [countOf$1(one, "input_tokens"), countOf$1(one, "cache_creation_input_tokens"), countOf$1(one, "cache_read_input_tokens"), countOf$1(one, "output_tokens")] });
+    }
   }
   const rows = [...replies].map(([id, { model, hour, counts }]) => ["R", path, id, model, hour, ...counts].join("\t"));
   return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...rows].join(`
@@ -650,6 +742,7 @@ const JSONL$3 = ".jsonl";
 const BATCH$2 = 200;
 const TAB$3 = "\t";
 const SYNTHETIC$1 = "<synthetic>";
+const ADVISOR_AWK$1 = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`;
 const AWK = String.raw`
 function flush(   id) {
   if (file == "") return
@@ -658,6 +751,7 @@ function flush(   id) {
   split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
 FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
 {
   if (cwd == "" && index($0, "\"cwd\":\"")) cwd = grab($0, "\"cwd\":\"[^\"]*\"", 7)
@@ -675,9 +769,16 @@ FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""
   if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
   model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  n = 0
+  while (match(rest, ADVISOR)) {
+    one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++; aid = id "#a" n
+    model[aid] = grab(one, "\"model\":\"[^\"]*\"", 9); hour[aid] = hour[id]
+    ui[aid] = num(one, "\"input_tokens\":[0-9]+[,}]", 15); uc[aid] = num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30)
+    ur[aid] = num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26); uo[aid] = num(one, "\"output_tokens\":[0-9]+[,}]", 16)
+  }
 }
 END { flush() }
-`;
+`.replaceAll("ADVISOR", () => ADVISOR_AWK$1);
 const AGENT_FOLDER = "/subagents/";
 const isAgentFile = (path) => path.includes(AGENT_FOLDER);
 function sessionOf(path) {
@@ -1437,21 +1538,27 @@ const HEAD = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
 const COUNTS = /^"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/;
 const WRITE_1H = /"ephemeral_1h_input_tokens":(\d+)[,}]/;
 const STOP$1 = /"stop_reason":"([a-z_]*)"/;
+const ADVISOR = /\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/g;
+const ADVISOR_MODEL = /"model":"([^"]*)"/;
 const IMAGE_DATA = /"data":"[^"]*"/g;
 const LIST_NAMES = LIST_TOOL_NAMES.map((name) => `"name":"${name}"`);
 const JOB_WORDS = ["codex", "agy", "agentapi"];
 const isJobLine = (line) => line.includes('"name":"Bash"') && JOB_WORDS.some((word) => line.includes(word));
-function usageRow(line, at) {
+const countOf = (text, key) => new RegExp(`"${key}":(\\d+)[,}]`).exec(text)?.[1] ?? "0";
+function usageRows(line, at) {
   const start = line.indexOf(USAGE);
   const head = HEAD.exec(line);
   if (start < 0 || head === null)
-    return null;
+    return [];
   const rest = line.slice(start);
   const counts = COUNTS.exec(rest);
   if (counts === null)
-    return null;
+    return [];
   const [, input, write, read, output] = counts;
-  return ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", STOP$1.exec(line)?.[1] ?? ""].join(TAB$2);
+  const stop = STOP$1.exec(line)?.[1] ?? "";
+  const own = ["T", at, head[2], head[1], input, write, read, output, WRITE_1H.exec(rest)?.[1] ?? "0", stop].join(TAB$2);
+  const advisors = [...rest.matchAll(ADVISOR)].map(([one], index) => ["T", at, `${head[2]}#a${index + 1}`, ADVISOR_MODEL.exec(one)?.[1] ?? "", countOf(one, "input_tokens"), countOf(one, "cache_creation_input_tokens"), countOf(one, "cache_read_input_tokens"), countOf(one, "output_tokens"), countOf(one, "ephemeral_1h_input_tokens"), stop].join(TAB$2));
+  return [own, ...advisors];
 }
 function userRow(line, spec) {
   const isOpen = line.includes('"type":"user"') && !line.includes('"type":"tool_result"');
@@ -1462,10 +1569,7 @@ function userRow(line, spec) {
   return !spec.isAgent && spec.hasStamp ? `S${TAB$2}${spec.at}` : null;
 }
 function assistantRows(line, spec) {
-  const rows = [];
-  const usage = usageRow(line, spec.at);
-  if (usage !== null)
-    rows.push(usage);
+  const rows = usageRows(line, spec.at);
   const isCall = line.includes('"type":"tool_use"');
   if (!isCall && !line.includes('{"type":"text"'))
     return !spec.isAgent && spec.hasStamp ? [...rows, `S${TAB$2}${spec.at}`] : rows;
@@ -1509,9 +1613,11 @@ function plainRows(path, text) {
 `;
 }
 
+const ADVISOR_AWK = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`;
 const LIST_MATCH = LIST_TOOL_NAMES.map((name) => `index($0, "\\"name\\":\\"${name}\\"")`).join(" || ");
 const ASKS_AWK = String.raw`
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
 FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first = ""; last = ""; agent = index(file, "/subagents/") > 0; print "F\t" file }
 {
   p = index($0, "\"timestamp\":\"")
@@ -1532,7 +1638,13 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
     if (match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) {
       split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
       h = grab(rest, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28)
-      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
+      stop = grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
+      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" stop
+      n = 0
+      while (match(rest, ADVISOR)) {
+        one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++
+        print "T\t" t "\t" parts[5] "#a" n "\t" grab(one, "\"model\":\"[^\"]*\"", 9) "\t" num(one, "\"input_tokens\":[0-9]+[,}]", 15) "\t" num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30) "\t" num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26) "\t" num(one, "\"output_tokens\":[0-9]+[,}]", 16) "\t" num(one, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28) "\t" stop
+      }
     }
   }
   isCall = index($0, "\"type\":\"tool_use\"")
@@ -1542,7 +1654,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   else if (isCall) print "K\t" t
 }
 END { if (file != "") print "E\t" first "\t" last }
-`.replace("LIST_MATCH", () => LIST_MATCH);
+`.replace("LIST_MATCH", () => LIST_MATCH).replaceAll("ADVISOR", () => ADVISOR_AWK);
 const TAB$1 = "\t";
 const SYNTHETIC = "<synthetic>";
 const USAGE_COUNTS = 5;
@@ -4076,7 +4188,7 @@ async function readToolRecords(io, spec) {
   };
 }
 
-const VERSION = 7;
+const VERSION = 8;
 const JSONL$1 = ".jsonl";
 const CACHE_MAX_CHARS = 3500000;
 const memory = new Map;
@@ -4267,7 +4379,19 @@ async function buildProjectPage(io, spec) {
   const read = await readAsks(io, { own, files, nowMs, lang: language, tools });
   const path = ledgerPath(own, project.root);
   const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks);
-  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats, outside: outsideChats(tools, folders) };
+  const pace = paceOf(ledger, read.asks, nowMs);
+  return {
+    at: nowMs,
+    language,
+    key: pageKey(project.root),
+    project: { ...project, pageKey: pageKey(project.root) },
+    asks: read.asks,
+    ledger,
+    ledgerPath: path,
+    unreadChats: read.unreadChats,
+    outside: outsideChats(tools, folders),
+    ...pace === undefined ? {} : { pace }
+  };
 }
 const scriptOf = (page) => `window.PROJECT_PAGE=${JSON.stringify(page).replace(/<\//g, "<\\/")};window.onProjectPage&&window.onProjectPage();`;
 function fitted(page) {
@@ -4279,6 +4403,7 @@ function fitted(page) {
 }
 async function writeProjectPage(io, own, page) {
   await io.write(pageDataPath(own, page.project.root), fitted(page));
+  await io.write(pacePath(own, page.project.root), JSON.stringify(page.pace ?? null));
   await writeLauncher(io, own, page.project.root);
 }
 async function filesOf(io, own, project) {
@@ -4327,6 +4452,7 @@ const pathsOf = (transcript, home) => {
   const config = transcript.replace(/([\\/][^\\/]*){3}$/, "");
   return { config, home, own: `${config}/modz-projects` };
 };
+const SCAN_VERSION = 2;
 function parseJson(text, empty) {
   try {
     return JSON.parse(text);
@@ -4439,7 +4565,8 @@ async function collect(io, paths, onStep) {
   const cacheText = await io.read(`${paths.own}/cache.json`).catch(() => "");
   const cache = parseJson(cacheText, { files: {}, leftOff: {} });
   const idsText = await io.read(`${paths.own}/${IDS_FILE}`).catch(() => "");
-  cache.files = withIds(cache.files, parseJson(idsText, {}));
+  cache.files = cache.scan === SCAN_VERSION ? withIds(cache.files, parseJson(idsText, {})) : {};
+  cache.scan = SCAN_VERSION;
   onStep("scan");
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files);
   cache.files = files;
@@ -4522,7 +4649,7 @@ async function estimateOne(io, project) {
 async function saveEstimate(io, root, estimate) {
   await io.storeSet(ESTIMATES_KEY, { ...await estimatesOf(io), [root]: estimate });
 }
-const needsEstimate = (project) => project.percent.kind !== "estimate" || project.percent.isStale;
+const needsEstimate = (project) => (project.requests?.percent ?? null) === null && (project.percent.kind !== "estimate" || project.percent.isStale);
 
 const CHUNK_CHARS = 24000;
 const CHUNK_ITEMS = 40;
@@ -4684,10 +4811,12 @@ async function compileAll(io, spec) {
   const chunks = chunksOf(spec.items).slice(0, spec.maxChunks ?? 1 / 0);
   let rows = 0;
   let failed = 0;
+  let chars = 0;
   for (const [index, chunk] of chunks.entries()) {
     await spec.onChunk(index, chunks.length);
     const { requests } = await freshLedger(io, spec.path, spec.project);
     const ask = { system: COMPILE_SYSTEM, prompt: compilePrompt(chunk, requests), maxTokens: COMPILE_TOKENS, timeoutMs: COMPILE_TIMEOUT_MS };
+    chars += ask.system.length + ask.prompt.length;
     const reply = await Promise.resolve().then(() => io.complete(ask)).catch(() => null);
     const compiled = reply === null ? null : parseCompiled(reply, chunk, requests);
     if (compiled === null) {
@@ -4697,7 +4826,7 @@ async function compileAll(io, spec) {
     const landed = await changeLedger(io, { path: spec.path, project: spec.project }, (ledger) => landAll(ledger, compiled, spec.at));
     rows += landed.count;
   }
-  return { rows, failed };
+  return { rows, failed, calls: chunks.length, chars };
 }
 
 const BOARD_STALE_MS = 10 * 60000;
@@ -4706,6 +4835,9 @@ const COMPILE_QUIET_MS = 30 * 60000;
 const COMPILE_EVERY_MS = 60 * 60000;
 const COMPILE_HOLD_MS = 10 * 60000;
 const COMPILE_CHUNKS = 2;
+const COMPILE_RUNS_PER_DAY = 6;
+const DAY_MS$1 = 86400000;
+const COMPILE_LOG_KEPT = 40;
 const PAGES_PER_READ = 3;
 const JSONL = ".jsonl";
 const compileGate = { isBusy: false };
@@ -4741,7 +4873,7 @@ async function refreshOne(io, ctx) {
   await syncPages(io, { own, pluginRoot: ctx.pluginRoot });
   const onDisk = boardOfScript(await io.read(dataPath(own)).catch(() => ""));
   const found = onDisk?.projects.find((one) => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find((one) => one.root === ctx.root);
-  const counts = requestCounts(await readLedger(io, ledgerPath(own, ctx.root), ctx.root));
+  const counts = await readCounts(io, own, ctx.root);
   await boardLocked(io, own, () => patchRequests(io, own, { root: ctx.root, requests: counts }));
   await ctx.onCounts(ctx.root, counts);
   if (found === undefined)
@@ -4808,13 +4940,26 @@ function quietAsks(asks, spec) {
   const quiet = quietChats(spec.files, spec);
   return asks.filter((ask) => quiet.has(ask.chat) && !ask.isLive && spec.nowMs - Date.parse(ask.at) >= COMPILE_QUIET_MS);
 }
+const isRun = (value) => typeof value === "object" && value !== null && ["at", "calls", "chars", "rows", "failed"].every((key) => Number.isFinite(value[key]));
+async function compileRuns(io, path) {
+  try {
+    const raw = JSON.parse(await io.read(path));
+    return Array.isArray(raw) ? raw.filter(isRun) : [];
+  } catch {
+    return [];
+  }
+}
+const runsToday = (runs, nowMs) => runs.filter((run) => nowMs - run.at < DAY_MS$1).length;
 const stampOf$1 = async (io, path) => Number((await io.read(path).catch(() => "")).trim()) || 0;
 async function autoCompile(io, ctx, read) {
   const { own } = ctx.paths;
   const path = ledgerPath(own, ctx.root);
   const stamp = compileStampPath(own, ctx.root);
+  const log = compileLogPath(own, ctx.root);
   const nowMs = await io.now();
   if (compileGate.isBusy || nowMs - await stampOf$1(io, stamp) < COMPILE_EVERY_MS)
+    return 0;
+  if (runsToday(await compileRuns(io, log), nowMs) >= COMPILE_RUNS_PER_DAY)
     return 0;
   const asks = quietAsks(read.page.asks, { files: read.files, chat: ctx.chat, nowMs });
   if (asks.length === 0)
@@ -4827,10 +4972,13 @@ async function autoCompile(io, ctx, read) {
       const items = itemsFor(asks, resolveLinks(await freshLedger(io, path, ctx.root), read.page.asks));
       if (items.length === 0)
         return 0;
-      await io.write(stamp, String(await io.now()));
-      const out = await compileAll(io, { items, path, project: ctx.root, at: isoOf(await io.now()), onChunk: async () => {
+      const at = await io.now();
+      await io.write(stamp, String(at));
+      const out = await compileAll(io, { items, path, project: ctx.root, at: isoOf(at), onChunk: async () => {
         return;
       }, maxChunks: COMPILE_CHUNKS });
+      const runs = [...await compileRuns(io, log), { at, calls: out.calls, chars: out.chars, rows: out.rows, failed: out.failed }];
+      await io.write(log, JSON.stringify(runs.slice(-COMPILE_LOG_KEPT)));
       return out.rows;
     });
     return done ?? 0;
@@ -5625,6 +5773,14 @@ const EN = {
   answerDropped: (dropped) => `All ${dropped} requests were dropped.`,
   rest: { doing: (n) => `${n} under way`, written: (n) => `${n} built, not released`, open: (n) => `${n} missing` },
   restDropped: (n) => `${n} dropped`,
+  percentOf: (percent) => `${percent}%`,
+  leftWork: (n, low, high) => `${n} left for the agents: ${low} to ${high} of work, from what the last finished requests measured.`,
+  leftPlain: (n) => `${n} left for the agents. No time is given: too few finished requests were measured here.`,
+  leftNone: "Nothing left for the agents.",
+  leftMine: (n) => `${n} waiting on your move.`,
+  leftOthers: (n) => `${n} waiting on someone else.`,
+  workMinutes: (n) => `${n} min`,
+  workHours: (n) => `${n} h`,
   group: { done: "Done", doing: "Under way", written: "Built, not released", open: "Missing" },
   noList: "No request list has been made for this project yet.",
   noListHow: "Compile past requests has a small model (haiku) read your old messages in this project and make the list. It costs tokens on your account.",
@@ -5719,6 +5875,14 @@ const TR = {
   answerDropped: (dropped) => `${dropped} isteğin hepsinden vazgeçildi.`,
   rest: { doing: (n) => `${n} sürüyor`, written: (n) => `${n} yazıldı, yayında değil`, open: (n) => `${n} eksik` },
   restDropped: (n) => `${n} vazgeçildi`,
+  percentOf: (percent) => `%${percent}`,
+  leftWork: (n, low, high) => `Ajanlara kalan ${n} iş: ${low} ile ${high} arası çalışma (biten son isteklerin ölçülen süresinden).`,
+  leftPlain: (n) => `Ajanlara kalan ${n} iş. Süre söylenmiyor: bu projede ölçülen biten istek az.`,
+  leftNone: "Ajanlara kalan iş yok.",
+  leftMine: (n) => `${n === 1 ? "Biri" : trOf(n)} senin adımını bekliyor.`,
+  leftOthers: (n) => `${n === 1 ? "Biri" : trOf(n)} başka birinde bekliyor.`,
+  workMinutes: (n) => `${n} dk`,
+  workHours: (n) => `${n} saat`,
   group: { done: "Yapıldı", doing: "Sürüyor", written: "Yazıldı, yayında değil", open: "Eksik" },
   noList: "İstek listesi henüz çıkarılmadı.",
   noListHow: "Geçmiş istekleri derle düğmesi bu projedeki eski mesajlarını küçük bir modele (haiku) okutup listeyi çıkarır. Hesabından token harcar.",
@@ -5883,6 +6047,34 @@ function restText(tally) {
   const todo = ["doing", "written", "open"].filter((state) => tally[state] > 0).map((state) => say.rest[state](tally[state]));
   const dropped = tally.dropped > 0 && tally.counted > 0 ? [say.restDropped(tally.dropped)] : [];
   return [...todo, ...dropped].join(" · ");
+}
+const MINUTE_MS = 60000;
+const HOURS_FROM_MIN = 90;
+const MINUTE_STEP = 5;
+const HALF_HOUR_MIN = 30;
+function workSpanText(ms) {
+  const say = words();
+  const minutes = ms / MINUTE_MS;
+  if (minutes < HOURS_FROM_MIN)
+    return say.workMinutes(Math.max(MINUTE_STEP, Math.round(minutes / MINUTE_STEP) * MINUTE_STEP));
+  return say.workHours((Math.round(minutes / HALF_HOUR_MIN) / 2).toLocaleString(lang() === "tr" ? "tr-TR" : "en-GB"));
+}
+function leftLines(requests, work) {
+  const say = words();
+  const tally = tallyOf(requests);
+  if (tally === null || tally.done === tally.counted)
+    return [];
+  const todo = requests.todo ?? requests.open + requests.doing;
+  const agents = todo === 0 ? say.leftNone : work !== undefined && work.rows === todo ? say.leftWork(todo, workSpanText(work.lowMs), workSpanText(work.highMs)) : say.leftPlain(todo);
+  const mine = requests.waitingOwner ?? 0;
+  const others = requests.waitingOther ?? 0;
+  return [agents, ...mine > 0 ? [say.leftMine(mine)] : [], ...others > 0 ? [say.leftOthers(others)] : []];
+}
+function countedPercent(requests) {
+  const tally = tallyOf(requests);
+  if (tally === null || tally.counted === 0)
+    return "";
+  return words().percentOf(requests?.percent ?? Math.floor(tally.done / tally.counted * 100));
 }
 const FOLD_SLACK = 1.15;
 function foldText(text, chars) {
@@ -6131,10 +6323,11 @@ function ledgerOf(project) {
   const ledger = requestsHeld.ledgers.get(project.root);
   return ledger === undefined || ledger.requests.length === 0 ? null : ledger;
 }
-function tallyFor(project) {
+function countsFor(project) {
   const ledger = ledgerOf(project);
-  return tallyOf(ledger === null ? project.requests : requestCounts(ledger));
+  return ledger === null ? project.requests : requestCounts(ledger);
 }
+const tallyFor = (project) => tallyOf(countsFor(project));
 function requestRow(ui, view, spec) {
   const { Box, Svg, Text } = ui;
   const { row } = spec;
@@ -6223,6 +6416,9 @@ function answerBlock(ui, view, project) {
   }
   const rest = restText(tally);
   const width = rowWidth(view.columns);
+  const counts = countsFor(project);
+  const percent = countedPercent(counts);
+  const left = counts === undefined ? [] : leftLines(counts, project.requests?.work);
   return h(Box, {
     key: "answer",
     flexDirection: "column",
@@ -6233,10 +6429,17 @@ function answerBlock(ui, view, project) {
   }, h(Text, {
     key: "sentence",
     bold: true
-  }, answerText(tally)), rest === "" ? null : h(Text, {
+  }, percent === "" ? answerText(tally) : `${percent}  ${answerText(tally)}`), rest === "" ? null : h(Text, {
     key: "rest",
     dimColor: true
-  }, rest)), view.isText || tally.counted === 0 ? null : h(Svg, {
+  }, rest)), left.length === 0 ? null : h(Box, {
+    key: "left",
+    flexDirection: "column"
+  }, left.map((line, index) => h(Text, {
+    key: `left:${index}`,
+    dimColor: index === 0,
+    color: index === 1 && (counts?.waitingOwner ?? 0) > 0 ? "warning" : undefined
+  }, line))), view.isText || tally.counted === 0 ? null : h(Svg, {
     key: "band",
     ...view.motion.pic(`band:${project.root}`, bandPic(tally, width))
   }));
@@ -6525,7 +6728,7 @@ function moreBlock(ui, view, project) {
     flexDirection: "column",
     gap: 3,
     alignItems: "stretch"
-  }, leftOffBlock(ui, view, project), plansBlock(ui, view, project), guessBlock(ui, view, project), usageBlock(ui, view, project), hasList ? compileControl(ui, view, project.root) : null, (project.also ?? []).map((root) => h(Text, {
+  }, leftOffBlock(ui, view, project), plansBlock(ui, view, project), hasList ? null : guessBlock(ui, view, project), usageBlock(ui, view, project), hasList ? compileControl(ui, view, project.root) : null, (project.also ?? []).map((root) => h(Text, {
     key: `also:${root}`,
     dimColor: true
   }, say.alsoAt(shortPath(root, view.homeDir)))), flush(ui, "hide-row", h(Button, {
@@ -6764,7 +6967,7 @@ const READ_ROWS = 30;
 const STATES_SAID = "open (not started), doing (under way), written (done but not live yet), live (live, waiting for the owner to look), dropped (given up; say why in note)";
 const REQUESTS_SPEC = {
   name: "requests",
-  description: "The project's request list: every request the owner made, with its state, kept for every chat. " + `Call action "record" once when you first compile the requests of a new message of his, and again only when a request's state changes; ` + "never on a reply that changes nothing (restating his list in a reply needs no call), and put it in the same message as your other tool calls when there are any. " + 'Action "read" lists the open ones. States: ' + STATES_SAID + ". Only the owner marks a request seen.",
+  description: "The project's request list: every request the owner made, with its state, kept for every chat. " + `Call action "record" once when you first compile the requests of a new message of his, and again only when a request's state changes; ` + "never on a reply that changes nothing (restating his list in a reply needs no call), and put it in the same message as your other tool calls when there are any. " + 'Action "read" lists the open ones. States: ' + STATES_SAID + ". Only the owner marks a request seen. " + "A request that waits on the owner or on another person keeps its state and gets `waits`, so the board can show him what is his to do.",
   inputSchema: {
     type: "object",
     properties: {
@@ -6780,7 +6983,8 @@ const REQUESTS_SPEC = {
             state: { type: "string", enum: ["open", "doing", "written", "live", "dropped"] },
             note: { type: "string", description: "What was done for it, one line." },
             topic: { type: "string", description: 'The part of the product it is about in 1-3 words (such as "Project page" or "Look"); reuse a topic already in the list when one fits.' },
-            steps: { type: "array", items: { type: "integer", minimum: 1 }, description: "Numbers (from 1) of this chat's current plan steps that serve it." }
+            steps: { type: "array", items: { type: "integer", minimum: 1 }, description: "Numbers (from 1) of this chat's current plan steps that serve it." },
+            waits: { type: "string", enum: ["owner", "other", "none"], description: 'Set when no agent can go on: "owner" for a step only he can take (a password, a press, a payment, a look), "other" for another person; say the step in note. "none" when it is yours again.' }
           },
           required: ["text", "state"]
         }
@@ -6807,7 +7011,8 @@ function planSubjects(messages) {
   return subjects;
 }
 const topicMark = (row) => row.topic === undefined || row.topic === "" ? "" : `[${row.topic}] `;
-const line = (row) => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine$1(row.text, TEXT_MAX$4)}${row.note === "" ? "" : ` (${oneLine$1(row.note, NOTE_MAX)})`}`;
+const waitsMark = (row) => row.waits === undefined ? "" : ` · waits on ${row.waits === "owner" ? "the owner" : "another person"}`;
+const line = (row) => `${row.id} · ${row.state}${waitsMark(row)} · ${topicMark(row)}${oneLine$1(row.text, TEXT_MAX$4)}${row.note === "" ? "" : ` (${oneLine$1(row.note, NOTE_MAX)})`}`;
 function countsOf(ledger) {
   const counts = {};
   for (const row of ledger.requests)
@@ -6832,6 +7037,7 @@ function entryOf(said, plan) {
     state: said.state,
     ...typeof said.note === "string" ? { note: said.note } : {},
     ...typeof said.topic === "string" && said.topic.trim() !== "" ? { topic: said.topic } : {},
+    ...isWaits(said.waits) || said.waits === "none" ? { waits: said.waits } : {},
     stepNames
   };
 }

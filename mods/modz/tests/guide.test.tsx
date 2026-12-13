@@ -73,6 +73,21 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(world.opened).toEqual([])
   })
 
+  // commands/modz.md puts the command in the menu a person sees before a chat starts; the engine names it modz:modz.
+  test(`the command picked from the start menu (modz:modz) runs as /modz does: the same index, the same hub (${surface})`, async ($: any, on: any) => {
+    const world = stubWorld(on, { env: {} })
+    on('command.list', () => ({ value: COMMANDS }))
+    await $.session.start({ surface, isInteractive: true, cwd: '/work' })
+    world.opened.length = 0
+    const help = await $.command.run({ command: 'modz:modz', args: 'help' })
+    expect(help.text).toBe((await $.command.run({ command: 'modz', args: 'help' })).text)
+    expect(world.opened).toEqual([])
+
+    const opened = await $.command.run({ command: 'modz:modz', args: '' })
+    expect(opened.text).toBe((await $.command.run({ command: 'modz', args: '' })).text)
+    expect(world.opened).toContain('modz')
+  })
+
   test(`with only the hub installed the catalog offers each mod's install line, and Copy takes it (${surface})`, async ($: any, on: any) => {
     stubWorld(on, { env: {}, enabled: ['modz'] })
     on('command.list', () => ({ value: COMMANDS }))

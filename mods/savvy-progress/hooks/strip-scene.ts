@@ -58,7 +58,7 @@ export type SceneSpec = {
   talk?: Talk
   helpers?: readonly Helper[]
   ticked?: readonly number[]
-  lead?: { busyMs: number; cost: number; limits?: readonly Runway[] }
+  lead?: { busyMs: number; cost: number | null; limits?: readonly Runway[] }
   now?: number
   /** The session's model family, known from its loop's first request on: its crab is that creature at rest too. */
   home?: Family
@@ -150,7 +150,9 @@ function leadLines(spec: SceneSpec, lay: Layout, doing: string): CardLine[] {
   // With the pace line the plan's step keeps to one line, so the card stays six lines tall and inside the scene.
   const planMax = pace.length > 0 ? 1 : 2
   const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: planMax }]
-  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }, ...pace]
+  // A cost the engine did not measure gets no line, never "$0": the helpers' cards leave an unpriced one out the same way.
+  const cost = spec.lead === undefined || spec.lead.cost === null ? [] : [{ label: card.cost, text: roughCost(spec.lead.cost) }]
+  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, ...cost, ...pace]
 
   return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead]
 }

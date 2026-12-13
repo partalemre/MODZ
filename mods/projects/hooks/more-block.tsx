@@ -168,7 +168,7 @@ export function moreBlock(ui: Ui, view: PaneView, project: Project) {
     <Box key="more" flexDirection="column" gap={3} alignItems="stretch">
       {leftOffBlock(ui, view, project)}
       {plansBlock(ui, view, project)}
-      {guessBlock(ui, view, project)}
+      {hasList ? null : guessBlock(ui, view, project)}
       {usageBlock(ui, view, project)}
       {hasList ? compileControl(ui, view, project.root) : null}
       {(project.also ?? []).map(root => <Text key={`also:${root}`} dimColor>{say.alsoAt(shortPath(root, view.homeDir))}</Text>)}

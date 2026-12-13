@@ -14,6 +14,12 @@ const trFrom = n => `${trOf(n)}n`.replace(/'(s[ıi]|[ıiuü])n$/, (_, tail) => `
 globalThis.PROJECT_WORDS = {
   tr: {
     locale: 'tr-TR', title: name => `${name} · istekler`, allProjects: 'Bütün projeler', loading: 'Proje okunuyor…', noKey: 'Hangi proje olduğu adreste yazmıyor. Bütün projeler sayfasından bir proje seç.',
+    pct: n => `%${n} tamamlandı.`, pctTip: 'İstek listesinden sayılır: yapılan istekler, vazgeçilenler dışındaki bütün isteklere bölünür. Tahmin değildir.',
+    minutes: n => `${n} dk`, hours: n => `${n} saat`,
+    leftWork: (n, low, high) => `Ajanlara kalan ${n} iş: ${low} ile ${high} arası çalışma.`, leftPlain: n => `Ajanlara kalan ${n} iş.`, leftNone: 'Ajanlara kalan iş yok.',
+    workTip: n => `Bu projede biten son ${n} isteğin ölçülen çalışma süresinden hesaplanır; geçmişte her 10 seferin yaklaşık 8'i bu aralığa düştü. Ajanın çalışma süresidir: senin bakman, onayın ve beklemeler buna dahil değil.`,
+    noWorkTip: 'Süre söylenmiyor: bu projede henüz 30 biten isteğin süresi ölçülmedi, daha azıyla verilen tahmin geçmişte yarı yarıya yanıldı.',
+    mineN: n => `${n === 1 ? 'Biri' : trOf(n)} senin adımını bekliyor.`, othersN: n => `${n === 1 ? 'Biri' : trOf(n)} başka birinde bekliyor.`, onYou: 'Sende', onOther: 'Başka birinde',
     noData: 'Bu projenin sayfası henüz hazırlanmadı. Projede bir sohbet çalışınca kendiliğinden hazırlanır.',
     liveNow: 'şu an çalışılıyor', branch: (name, dirty) => `çalışma dalı ${name}${dirty ? `, ${dirty} kaydedilmemiş değişiklik` : ''}`,
     readAgo: ago => `Veri ${ago} okundu`, stale: 'Sayfa bir süredir güncellenmedi; projede bir sohbet çalışınca yenilenir.',
@@ -66,6 +72,12 @@ globalThis.PROJECT_WORDS = {
   },
   en: {
     locale: 'en-GB', title: name => `${name} · requests`, allProjects: 'All projects', loading: 'Reading the project…', noKey: 'The address does not say which project this is. Pick one on the all-projects page.',
+    pct: n => `${n}% done.`, pctTip: 'Counted from the request list: requests done over every request not dropped. Not a guess.',
+    minutes: n => `${n} min`, hours: n => `${n} h`,
+    leftWork: (n, low, high) => `${n} left for the agents: ${low} to ${high} of work.`, leftPlain: n => `${n} left for the agents.`, leftNone: 'Nothing left for the agents.',
+    workTip: n => `From the measured working time of the last ${n} finished requests of this project; about 8 in 10 past runs fell inside this span. It is the agent's working time: your look, your yes and the waits are not in it.`,
+    noWorkTip: 'No time is given: fewer than 30 finished requests were measured here, and with fewer the estimate was off by half in the past.',
+    mineN: n => `${n} waiting on your move.`, othersN: n => `${n} waiting on someone else.`, onYou: 'On you', onOther: 'On someone else',
     noData: 'This project has no page yet. It is made by itself once a chat works in the project.',
     liveNow: 'being worked on now', branch: (name, dirty) => `line of work ${name}${dirty ? `, ${dirty} unsaved change${dirty === 1 ? '' : 's'}` : ''}`,
     readAgo: ago => `Data read ${ago}`, stale: 'This page has not been updated for a while; it refreshes when a chat works in the project.',

@@ -15,6 +15,9 @@ main { margin-top: 20px }
 
 .p-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font-size: 16px; line-height: 1.35 }
 .p-answer small { font-size: 13px }
+.pct { font: 500 22px/1 var(--display); letter-spacing: -.01em; min-width: 2.6em }
+.p-left { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-top: 9px; font-size: 13.5px; line-height: 1.4; color: var(--ink2) }
+.p-left .mine { font-weight: 600; color: var(--open) }
 .is-none .p-answer { color: var(--ink3) }
 .band { display: flex; gap: 2px; height: 8px; margin-top: 9px; border-radius: 4px; overflow: hidden }
 .band i { min-width: 4px }
@@ -45,6 +48,16 @@ main { margin-top: 20px }
 .p-detail li.log { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) }
 .p-detail li, .p-next { overflow-wrap: anywhere }
 .p-detail time { font-size: 12.5px; color: var(--ink3) }
+.p-held { padding: 18px 0 2px; border-top: 1px solid var(--line2) }
+.p-held li span, .mine-box li span { display: block }
+.p-held li b { font-weight: 600 }
+.p-held li small, .mine-box li small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4 }
+.mine-box { margin-top: 26px; padding: 16px 20px 14px; border-left: 3px solid var(--open); background: var(--raise); border-radius: 0 10px 10px 0; max-width: 78ch }
+.mine-box h2 { font: 600 15px/1.3 var(--body); margin-bottom: 6px }
+.mine-box li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere }
+.mine-box li .g { position: relative; top: 1px }
+.mine-proj { font-weight: 600; text-decoration: none; margin-right: 4px }
+a.mine-proj:hover { text-decoration: underline; text-underline-offset: 4px }
 .p-chats { margin-top: 22px }
 .p-chats li { justify-content: space-between }
 .p-chats li span { flex: 1 }
@@ -53,7 +66,30 @@ main { margin-top: 20px }
 .p-detail > .how { margin-top: 8px }
 .other { margin-top: 28px }
 
+.top-links { margin-left: 18px }
+.top-link { margin-right: 14px; color: var(--ink2); text-underline-offset: 4px }
+.top-link:hover { color: var(--ink) }
+.now { margin-top: 28px; max-width: 100% }
+.now h2 { font: 600 15px/1.3 var(--body) }
+.now > .how { margin-top: 4px }
+.now-proj { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr); gap: 10px 40px; padding: 16px 0 14px; margin-top: 12px; border-top: 1px solid var(--line2) }
+.now-proj h3 { font: 500 19px/1.2 var(--display) }
+.crew-row { display: flex; flex-wrap: wrap; gap: 14px 34px }
+.agent { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; width: min(100%, 300px) }
+.agent b { display: block; font-weight: 500; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere }
+.agent small { display: block; margin-top: 2px }
+.fig { display: block; width: 44px; height: auto; overflow: visible }
+.now.is-still .fig { opacity: .5; filter: grayscale(.6) }
+.now.is-still .fig * { animation: none !important }
+.first .band i { transform-origin: left center; animation: grow .9s cubic-bezier(.2, .8, .2, 1) both }
+.first .proj:nth-child(n+4) .band i { animation-delay: .08s }
+.first .proj:nth-child(n+7) .band i { animation-delay: .16s }
+.first .proj:nth-child(n+10) .band i { animation-delay: .24s }
+@keyframes grow { from { transform: scaleX(0) } }
+@media (prefers-reduced-motion: reduce) { .first .band i, .fig * { animation: none !important } }
+
 @media (max-width: 860px) {
+  .now-proj { grid-template-columns: minmax(0, 1fr) }
   .p-row { grid-template-columns: minmax(0, 1fr) auto }
   .p-prog { grid-column: 1 / -1; grid-row: 2 }
   .p-cols { grid-template-columns: 1fr }

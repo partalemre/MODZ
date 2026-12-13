@@ -84,7 +84,7 @@ function pgDraw() {
   pgSet('top', pgV.header(page, w, now))
   pg$('hero').hidden = false
   pg$('main').hidden = false
-  pgSet('answer', pgV.answer(req, counts, w))
+  pgSet('answer', pgV.answer(req, counts, w, page))
   pgSet('map', pgV.map(req.stated, ui.group, w, now))
   pgSet('legend', pgV.legend(counts, ui.group, w))
   pgSet('trio', page.asks.length || req.stated.length ? pgV.trio(page, req, w, now) : '')
@@ -184,7 +184,11 @@ function pgRead() {
   document.body.append(next)
 }
 if (!pgName) pg$('status').textContent = pgWords().noKey
-else {
+// A page published as one file carries its data with it: there is no file beside it to read again.
+else if (globalThis.PAGE_EMBEDDED) {
+  window.onProjectPage()
+  setInterval(() => { if (!getSelection()?.toString()) pgDraw() }, PG_TICK_MS)
+} else {
   pg$('status').textContent = pgWords().loading
   pgRead()
   setInterval(pgRead, PG_POLL_MS)

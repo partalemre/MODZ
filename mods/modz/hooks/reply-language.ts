@@ -59,10 +59,10 @@ export function needsReminder(opts: { text: string; target: Target }): boolean {
 }
 
 // The second sentence is for the trail under the tool rows (plain-rows.tsx): it shows each call's description
-// as the step's own words, so the description is asked for in the person's language too.
+// as the step's own words, so the description is asked for in the person's language too. Kept short: it rides a
+// tool result, and every later request of the chat re-reads it.
 export const reminderOf = (target: Target): string =>
-  `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` +
-  `Write each tool call's description in ${target.name} too, in plain words.`
+  `Reply in ${target.name}, tool-call descriptions too, in plain words; code/paths/identifiers as is.`
 
 // Asked once a turn so the person can follow the work as it happens: the sentence the agent writes before a step
 // is what the transcript shows above it and what the Agents pane keeps as the step's reason.

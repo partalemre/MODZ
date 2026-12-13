@@ -189,6 +189,7 @@ export type Ask = {
 
 export type RequestState = 'open' | 'doing' | 'written' | 'live' | 'seen' | 'dropped'
 export type RequestBy = 'chat' | 'compile' | 'owner'
+export type Waits = 'owner' | 'other'
 
 // A request in compiled form. Stated, never measured.
 export type RequestRow = {
@@ -207,6 +208,9 @@ export type RequestRow = {
   stepNames?: string[]
   // The part of the product it is about, 1-3 words, one line of at most 40 characters; missing when none was said.
   topic?: string
+  // Whose move it is when no agent can go on: the owner's own step (a password, a press, a look) or another person's.
+  // Missing while it is the agents' to do; cleared when the row is done or dropped.
+  waits?: Waits
   by: RequestBy
   at: string
   changedAt: string
@@ -236,6 +240,8 @@ export type ProjectPage = {
   // ── Other tools (Sol, Neon) ──
   // Chats the owner held himself in Codex or Antigravity inside this project's folders, newest first.
   outside?: OutsideChat[]
+  // What the finished requests measured; missing when too few were measured to say anything.
+  pace?: Pace
 }
 
 // ── Board: requests and changes ──
@@ -255,7 +261,26 @@ export type RequestCounts = {
   done: { id: string; text: string; state: RequestState; at: string }[]
   // The newest change of any row; '' when the ledger has no rows.
   changedAt: string
+  // The four below are missing in a board written before they were counted (2026-12-13); a reader takes that as unknown.
+  // Done rows out of every row not dropped, rounded down, so 100 means all of them; null when every row is dropped.
+  percent?: number | null
+  // Open and doing rows that wait on nobody: the work that is the agents' to do.
+  todo?: number
+  // Rows not done that wait on the owner or on another person: the owner's first, oldest first within each, at most 8;
+  // `waitingOwner` and `waitingOther` count them all.
+  waiting?: { id: string; text: string; state: RequestState; waits: Waits; note: string }[]
+  waitingOwner?: number
+  waitingOther?: number
+  // How long `todo` would take, from what this project's finished requests measured; missing when too few were measured.
+  work?: Work
 }
+
+// What a project's finished requests measured, kept beside its page (`<own>/pace/<key>.json`): the working time of the
+// chats' turns that served each of the newest `sample` finished requests. Agent working time, never calendar time.
+export type Pace = { sample: number; meanMs: number; medianMs: number; at: number }
+
+// `rows` requests still to do, and the span their working time fell in for about eight in ten past runs of this project.
+export type Work = { rows: number; lowMs: number; highMs: number; sample: number }
 
 // One commit of the main line (`git log --first-parent`), newest first. A pull request's merge commit shows the PR's
 // title and number; any other commit its subject and `pr: null`. `at` is the commit time in milliseconds.

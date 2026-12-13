@@ -83,16 +83,14 @@ const PROGRESS_SPEC = {
 
 const STEP_SPEC = {
   name: 'step',
-  description:
-    'For savvy-flow workers: report progress on your own task to the agents panel. ' +
-    'Right after reading the brief, call it with `total` (your plan in 3-8 steps) and `done: 0`; ' +
-    'call it again as each step finishes. Cheap and silent: it only draws a bar.',
+  // Short: it is in every chat's tool list, and the worker's brief (STEP_BRIEF in events.ts) says when to call it.
+  description: 'Savvy-flow workers only: report your own task steps to the agents panel, as your brief says.',
   inputSchema: {
     type: 'object',
     properties: {
-      done: { type: 'integer', minimum: 0, description: 'Steps finished so far.' },
-      total: { type: 'integer', minimum: 1, description: 'Steps planned; may change if the plan changes.' },
-      note: { type: 'string', description: 'The step in progress, a few words.' },
+      done: { type: 'integer', minimum: 0, description: 'Steps finished.' },
+      total: { type: 'integer', minimum: 1, description: 'Steps planned.' },
+      note: { type: 'string', description: 'The step under way, a few words.' },
     },
     required: ['done'],
   },

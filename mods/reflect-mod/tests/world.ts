@@ -27,7 +27,18 @@ export type Opts = {
 
 export function world(on: On, opts: Opts = {}) {
   const clock = mock.clock(on, { now: Date.parse('2026-10-02T12:00:00Z') })
-  mock.store(on, {})
+  // The plugin's store in memory, kept here so a test can read what the mod wrote (its trace among them).
+  const store: Record<string, unknown> = {}
+  on('store.get', async ($, e) => ok(store[e.key]))
+  on('store.set', async ($, e) => {
+    store[e.key] = JSON.parse(JSON.stringify(e.value))
+    return VOID
+  })
+  on('store.delete', async ($, e) => {
+    delete store[e.key]
+    return VOID
+  })
+  on('store.keys', async () => ok(Object.keys(store)))
   const lang = opts.lang === undefined ? 'tr' : opts.lang
   mock.env(on, { HOME: '/home/u', ...(lang === null ? {} : { MODZ_LANG: lang }) })
   const files: Record<string, string> = { ...(opts.files ?? {}) }
@@ -93,7 +104,7 @@ export function world(on: On, opts: Opts = {}) {
   on('session.start', async () => ({ cwd: '/repo' }) as never)
   on('prompt.submit', async ($, e) => ({ text: e.text }))
   on('prompt.compose', async () => ({ sections: [] }))
-  return { clock, files, asked, systems, filled, mined, opened, clipboard, ran }
+  return { clock, files, asked, systems, filled, mined, opened, clipboard, ran, store }
 }
 
 export const start = ($: Engine) => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)

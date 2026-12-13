@@ -670,3 +670,61 @@ test('world: a helper at work is a crab on the box, not a card under the newest 
   const closed = await $.ui.mount(wordsRow(LAST_WORDS))
   expect(drawnByKey(await closed.drawn(), 'agent-a1')).toBeDefined()
 })
+
+// Ledger R140: a draw that throws or runs out of time while the worker is busy left the box's edge bare, the scene gone.
+// Once `/break-agents` is run, the helpers' list is written as what the scene cannot walk, so its draw throws.
+const BREAKER = {
+  plugins: [
+    ...SKINS.plugins,
+    {
+      name: 'agents-breaker',
+      register(on: any) {
+        let isBroken = false
+        on('command.run', { command: 'break-agents' }, () => {
+          isBroken = true
+          return { text: '' }
+        })
+        on('state.set', { plugin: 'savvy-progress', key: 'agents' }, ($: any, e: any, next: any) => next(isBroken ? { ...e, value: 5 } : e))
+      },
+    },
+  ],
+}
+const breakAgents = async ($: any): Promise<void> => {
+  await $.command.run({ command: 'break-agents', args: '' } as never)
+  await spawn($, 'Write the notes')
+}
+const crewClients = async (ui: any): Promise<any[]> => ((await ui.findAll({ type: 'Client' })) as any[]).filter(one => one.props.module === 'hooks/foot-client.tsx')
+
+test('world: a scene draw that throws after a whole one draws the last facts again, its helper still on the box', BREAKER, async ($: any, on: any) => {
+  await setup($, on)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  const whole = await $.ui.mount(FOOT as never)
+  expect((await crewClients(whole)).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  await whole.unmount()
+
+  await breakAgents($)
+  const broken = await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)
+  expect((await crewClients(broken)).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+})
+
+test('world: a scene whose first draw throws is left to the engine, as before', BREAKER, async ($: any, on: any) => {
+  await setup($, on)
+  await askWorld($, true)
+  await breakAgents($)
+  const first = await $.ui.mount(FOOT as never)
+  expect((await first.drawn())?.type).toBe('engine')
+})
+
+test('world: once the world is turned off, a draw that throws with it back on is left to the engine', BREAKER, async ($: any, on: any) => {
+  await setup($, on)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  await (await $.ui.mount(FOOT as never)).unmount()
+  await askWorld($, false)
+  await (await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)).unmount()
+  await askWorld($, true)
+  await breakAgents($)
+  const after = await $.ui.mount({ ...FOOT, requestId: 'beside-3' } as never)
+  expect((await after.drawn())?.type).toBe('engine')
+})

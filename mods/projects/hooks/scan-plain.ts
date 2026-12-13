@@ -5,6 +5,8 @@
 const USAGE = '"usage":{"input_tokens":'
 const MODEL = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/
 const COUNTS = /"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/
+const ADVISOR = /\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/g
+const ADVISOR_MODEL = /"model":"([^"]*)"/
 const CWD = /"cwd":"([^"]*)"/
 const CUSTOM_TITLE = /"customTitle":"([^"]*)"/
 const AI_TITLE = /"aiTitle":"([^"]*)"/
@@ -15,6 +17,7 @@ const HOUR_LENGTH = 13
 type Reply = { model: string; hour: string; counts: [number, number, number, number] }
 
 const grab = (line: string, pattern: RegExp): string => pattern.exec(line)?.[1] ?? ''
+const countOf = (text: string, key: string): number => Number(new RegExp(`"${key}":(\\d+)[,}]`).exec(text)?.[1] ?? 0)
 
 function replyOf(line: string, hour: string): { id: string; reply: Reply } | null {
   const at = line.indexOf(USAGE)
@@ -43,7 +46,11 @@ export function plainRows(path: string, text: string): string {
     if (!line.includes('"type":"assistant"')) continue
     if (line.includes('"type":"tool_use"')) fact.tools += 1
     const found = replyOf(line, at.slice(0, HOUR_LENGTH))
-    if (found !== null) replies.set(found.id, found.reply)
+    if (found === null) continue
+    replies.set(found.id, found.reply)
+    for (const [index, [one]] of [...line.slice(line.indexOf(USAGE)).matchAll(ADVISOR)].entries()) {
+      replies.set(`${found.id}#a${index + 1}`, { model: grab(one, ADVISOR_MODEL), hour: found.reply.hour, counts: [countOf(one, 'input_tokens'), countOf(one, 'cache_creation_input_tokens'), countOf(one, 'cache_read_input_tokens'), countOf(one, 'output_tokens')] })
+    }
   }
 
   const rows = [...replies].map(([id, { model, hour, counts }]) => ['R', path, id, model, hour, ...counts].join('\t'))

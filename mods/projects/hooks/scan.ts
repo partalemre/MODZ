@@ -21,6 +21,10 @@ const BATCH = 200
 const TAB = '\t'
 const SYNTHETIC = '<synthetic>'
 
+// An entry of an answer's `usage.iterations` for a call to an advisor model: billed at that model's price and left out
+// of the answer's own counts, so it gets a row of its own, id `<id>#a<n>` (asks-awk.ts matches it the same way).
+const ADVISOR_AWK = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`
+
 // One F row per file and one R row per answer, with the hour it was written. A reply is written once per content block
 // with the same id, so per file the last usage of an id counts once. `split("", x)` empties an array in every awk.
 export const AWK = String.raw`
@@ -31,6 +35,7 @@ function flush(   id) {
   split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
 FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
 {
   if (cwd == "" && index($0, "\"cwd\":\"")) cwd = grab($0, "\"cwd\":\"[^\"]*\"", 7)
@@ -48,9 +53,16 @@ FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""
   if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
   model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  n = 0
+  while (match(rest, ADVISOR)) {
+    one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++; aid = id "#a" n
+    model[aid] = grab(one, "\"model\":\"[^\"]*\"", 9); hour[aid] = hour[id]
+    ui[aid] = num(one, "\"input_tokens\":[0-9]+[,}]", 15); uc[aid] = num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30)
+    ur[aid] = num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26); uo[aid] = num(one, "\"output_tokens\":[0-9]+[,}]", 16)
+  }
 }
 END { flush() }
-`
+`.replaceAll('ADVISOR', () => ADVISOR_AWK)
 
 const AGENT_FOLDER = '/subagents/'
 

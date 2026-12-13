@@ -1,11 +1,11 @@
-import { answerText, restText, tallyOf } from './format'
+import { answerText, countedPercent, leftLines, restText, tallyOf } from './format'
 import type { Tally } from './format'
 import { requestCounts } from './ledger'
 import { bandPic, markPic } from './svg-detail'
 import { busyText, flush, groupLabel, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
-import type { Ledger, Project, RequestRow, RequestState } from '../types'
+import type { Ledger, Project, RequestCounts, RequestRow, RequestState } from '../types'
 
 // A project's requests, read in the owner's four questions: how much of what he asked is done (one sentence and a
 // band), what waits for his look (his one answer nobody else can give), and what comes next. The data and the presses
@@ -32,11 +32,13 @@ function ledgerOf(project: Project): Ledger | null {
 }
 
 // The ledger as read now when the pane has it (a press shows at once), else the board's counts.
-export function tallyFor(project: Project): Tally | null {
+function countsFor(project: Project): RequestCounts | undefined {
   const ledger = ledgerOf(project)
 
-  return tallyOf(ledger === null ? project.requests : requestCounts(ledger))
+  return ledger === null ? project.requests : requestCounts(ledger)
 }
+
+export const tallyFor = (project: Project): Tally | null => tallyOf(countsFor(project))
 
 // A request in one row: its state mark, its words, and the row's one button at its end.
 function requestRow(ui: Ui, view: PaneView, spec: { row: Pick<RequestRow, 'id' | 'text' | 'state'>; button: unknown }) {
@@ -104,13 +106,18 @@ export function answerBlock(ui: Ui, view: PaneView, project: Project) {
   }
   const rest = restText(tally)
   const width = rowWidth(view.columns)
+  const counts = countsFor(project)
+  const percent = countedPercent(counts)
+  // The time was measured by the project's page for the board's rows: it is said only while the count is still that.
+  const left = counts === undefined ? [] : leftLines(counts, project.requests?.work)
 
   return (
     <Box key="answer" flexDirection="column" gap={1}>
       <Box key="words" flexDirection="column">
-        <Text key="sentence" bold>{answerText(tally)}</Text>
+        <Text key="sentence" bold>{percent === '' ? answerText(tally) : `${percent}  ${answerText(tally)}`}</Text>
         {rest === '' ? null : <Text key="rest" dimColor>{rest}</Text>}
       </Box>
+      {left.length === 0 ? null : <Box key="left" flexDirection="column">{left.map((line, index) => <Text key={`left:${index}`} dimColor={index === 0} color={index === 1 && (counts?.waitingOwner ?? 0) > 0 ? 'warning' : undefined}>{line}</Text>)}</Box>}
       {view.isText || tally.counted === 0 ? null : <Svg key="band" {...view.motion.pic(`band:${project.root}`, bandPic(tally, width))} />}
     </Box>
   )

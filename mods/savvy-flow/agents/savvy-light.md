@@ -1,6 +1,6 @@
 ---
 name: savvy-light
-description: Savvy-flow light worker (Opus, low effort). Mechanical edits, renames, boilerplate, config changes, small isolated fixes, running builds/tests and reporting. Spawned only by the /savvy-flow orchestrator.
+description: Savvy-flow light tier (Opus, low effort). Spawned only by /savvy-flow.
 model: opus
 effort: low
 ---

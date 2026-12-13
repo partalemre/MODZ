@@ -9,7 +9,9 @@ import type { Usage } from './prices'
 //   F path              a file starts
 //   U json              a user line that is not a tool result, its image data blanked (main files only)
 //   T at id model in cw cr out cw1h stop   one answer's usage and why it stopped (every content line of the answer
-//                       repeats both; deduped by id later)
+//                       repeats both; deduped by id later); and one more, id `<id>#a<n>`, for each call the
+//                       answer made to an advisor model, which the answer's own counts leave out; it repeats
+//                       the answer's stop, so it neither ends a turn nor opens one by itself
 //   A json              an assistant line holding text or a call (in a helper's file, only its list calls and the Bash
 //                       calls that may start a Sol or Neon job: asks-jobs.ts reads them)
 //   K at                a helper's call that is not a list call (counted only)
@@ -18,10 +20,15 @@ import type { Usage } from './prices'
 //   E first last        the file's first and last time
 // JSON never holds a raw tab or newline, so a row is always one line and its JSON can be cut at the first tab.
 
+// One entry of an answer's `usage.iterations`: a call the answer made to an advisor, a second model billed at its own
+// price. It is an object with at most one object inside it, so it is matched from its own brace to its own brace.
+const ADVISOR_AWK = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`
+
 const LIST_MATCH = LIST_TOOL_NAMES.map(name => `index($0, "\\"name\\":\\"${name}\\"")`).join(' || ')
 
 export const ASKS_AWK = String.raw`
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
 FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first = ""; last = ""; agent = index(file, "/subagents/") > 0; print "F\t" file }
 {
   p = index($0, "\"timestamp\":\"")
@@ -42,7 +49,13 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
     if (match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) {
       split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
       h = grab(rest, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28)
-      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
+      stop = grab($0, "\"stop_reason\":\"[a-z_]*\"", 15)
+      print "T\t" t "\t" parts[5] "\t" parts[1] "\t" v[3] "\t" v[5] "\t" v[7] "\t" v[9] "\t" (h == "" ? 0 : h) "\t" stop
+      n = 0
+      while (match(rest, ADVISOR)) {
+        one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++
+        print "T\t" t "\t" parts[5] "#a" n "\t" grab(one, "\"model\":\"[^\"]*\"", 9) "\t" num(one, "\"input_tokens\":[0-9]+[,}]", 15) "\t" num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30) "\t" num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26) "\t" num(one, "\"output_tokens\":[0-9]+[,}]", 16) "\t" num(one, "\"ephemeral_1h_input_tokens\":[0-9]+[,}]", 28) "\t" stop
+      }
     }
   }
   isCall = index($0, "\"type\":\"tool_use\"")
@@ -52,7 +65,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   else if (isCall) print "K\t" t
 }
 END { if (file != "") print "E\t" first "\t" last }
-`.replace('LIST_MATCH', () => LIST_MATCH)
+`.replace('LIST_MATCH', () => LIST_MATCH).replaceAll('ADVISOR', () => ADVISOR_AWK)
 
 /** One transcript line the page reads, in file order. */
 export type Event =

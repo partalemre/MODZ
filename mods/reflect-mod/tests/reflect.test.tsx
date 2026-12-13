@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cleanRule, isTrivial, looksSecret, parseVerdict, similarity, withRule } from '../hooks/register'
+import { MAX_PROMPT, cleanRule, isTrivial, looksSecret, parseVerdict, similarity, standingExcerpt, withRule } from '../hooks/register'
 import { compose, mount, press, rows, say, start, world, BAND } from './world'
 
 const PNPM = { is_rule: true, rule: 'Use pnpm, not npm, in this repo', scope: 'project', confidence: 0.92 }
@@ -93,6 +93,54 @@ test('only short, human, non-trivial, secret-free prompts reach the model', asyn
   await say($, w, 'tamam')
   await say($, w, 'always use vim')
   expect(w.asked).toEqual(['always use vim'])
+})
+
+// A long brief in the owner's style: task sentences around one standing rule, over 2,000 characters in all.
+const FILLER = 'Bu dosyadaki tabloyu güncelle ve sonucu kısa bir notla anlat. '.repeat(16)
+const LONG_RULE = `${FILLER}BUNDAN SONRA her işin sonunda testleri çalıştır ve sonucu yaz. Hep böyle olsun. ${FILLER}`
+
+test('a long message with a standing rule reaches the check as its excerpt, and its card shows', async ($, on) => {
+  const excerpt = standingExcerpt(LONG_RULE)
+  const w = world(on, { verdicts: { [excerpt]: { is_rule: true, rule: 'Run the tests after every task', scope: 'project', confidence: 0.9 } } })
+  await start($)
+  await say($, w, LONG_RULE)
+  expect(LONG_RULE.length).toBeGreaterThan(2000)
+  expect(w.asked).toEqual([excerpt])
+  expect(excerpt).toContain('BUNDAN SONRA her işin sonunda testleri çalıştır')
+  expect(excerpt.length).toBeLessThanOrEqual(MAX_PROMPT)
+  expect(await rows($)).toEqual(['“Run the tests after every task”'])
+})
+
+test('a long message with no standing rule is still skipped', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await say($, w, `${FILLER}${FILLER}`)
+  expect(w.asked).toEqual([])
+})
+
+test('the silent exits leave a trace of why, without the words of the message', async ($, on) => {
+  const w = world(on, {
+    verdicts: {
+      'maybe use tabs instead?': { is_rule: true, rule: 'Use tabs', scope: 'project', confidence: 0.4 },
+      'no, the model is blocked now': 'throw',
+    },
+  })
+  await start($)
+  for (const t of ['always use vim', 'maybe use tabs instead?', 'no, the model is blocked now']) await say($, w, t)
+  await say($, w, 'always answer in English', 'plugin')
+  const trace = w.store.decisions as Array<{ why: string; score?: number; kind?: string }>
+  expect(trace.map(d => d.why).slice(0, 2)).toEqual(['model-no', 'low-score'])
+  expect(['error', 'no-answer']).toContain(trace[2]?.why)
+  expect(trace[3]).toMatchObject({ why: 'not-typed-here', kind: 'plugin' })
+  expect(trace[1]?.score).toBe(0.4)
+  expect(JSON.stringify(trace)).not.toMatch(/vim|tabs|blocked|English/)
+})
+
+test('the trace keeps only the last 10 decisions', async ($, on) => {
+  const w = world(on)
+  await start($)
+  for (let i = 0; i < 12; i += 1) await say($, w, `always use tool ${i}`)
+  expect(w.store.decisions as unknown[]).toHaveLength(10)
 })
 
 test('a repeat counts on the same row; the opposite rule gets its own row', async ($, on) => {

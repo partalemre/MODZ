@@ -45,7 +45,7 @@ function draw() {
   if (!board) return
   document.documentElement.lang = board.language === 'tr' ? 'tr' : 'en'
   $('title').textContent = document.title = w.title
-  const top = board.projects.length ? bV.summary(board, w, now) : `<p class="sum">${w.empty}</p>`
+  const top = board.projects.length ? bV.summary(board, w, now, window.BOARD) : `<p class="sum">${w.empty}</p>`
   if (top !== topHtml) { topHtml = top; $('summary').innerHTML = top }
   patch($('rows'), bV.list(board, open, w, now))
   $('other').textContent = board.other?.folders ? w.other(board.other.folders) : ''
@@ -94,6 +94,11 @@ window.onBoard = () => {
   drawnAt = window.BOARD?.at
   draw()
 }
+// The one moment of motion the page makes by itself: on its first draw the bands grow to their shares.
+const FIRST_MS = 1500
+document.body.classList.add('first')
+setTimeout(() => document.body.classList.remove('first'), FIRST_MS)
+if (globalThis.BOARD_FIGURES) document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.BOARD_FIGURES.css }))
 if (window.BOARD) window.onBoard()
 else $('summary').innerHTML = `<p class="how">${say().loading}</p>`
 // Text being selected is left alone until it is let go.

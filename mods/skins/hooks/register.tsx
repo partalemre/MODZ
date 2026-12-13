@@ -222,7 +222,7 @@ function onSession(on: On, live: Live, loaded: SessionLoad): void {
     // The kit's own copy too: its file-open notes speak the same language.
     setKitLang(setLang(await $.env.get('MODZ_LANG').catch(() => undefined)))
     await $.command.register(skinCommand())
-    const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema })
+    const design = $.tool.register(DESIGN_TOOL)
     await waitAtMost(design.catch((error: unknown) => $.ui.log(`skins: design tool: ${String(error)}`, { to: 'debug' })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn))
     await loaded.start(sessionOf($))
     // A mod that loads again has lost its theme, and the load's own write may not reach the hook that paints.

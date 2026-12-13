@@ -1,11 +1,11 @@
 import { expect, test } from 'claude-code/testing'
 
 import { boardOfScript, dataScript, resetPageSync, syncPages } from '../hooks/board'
-import { autoCompile, BOARD_STALE_MS, COMPILE_EVERY_MS, COMPILE_QUIET_MS, PAGES_PER_READ, compileGate, compileStampPath, freshFiles, fullRead, otherPages, refreshOne, wanted } from '../hooks/fresh'
+import { autoCompile, BOARD_STALE_MS, COMPILE_EVERY_MS, COMPILE_RUNS_PER_DAY, compileRuns, COMPILE_QUIET_MS, PAGES_PER_READ, compileGate, compileStampPath, freshFiles, fullRead, otherPages, refreshOne, wanted } from '../hooks/fresh'
 import type { FreshCtx, FreshIo } from '../hooks/fresh'
 import { emptyLedger, record } from '../hooks/ledger'
 import { claimed } from '../hooks/ledger-lock'
-import { ledgerPath, pageDataPath } from '../hooks/page-key'
+import { compileLogPath, ledgerPath, pageDataPath } from '../hooks/page-key'
 import type { Ask, FileSum, Project, ProjectPage, RequestCounts, Snapshot } from '../types'
 import { memoryIo } from './memory-io'
 
@@ -173,6 +173,29 @@ test('only still chats\' old messages are compiled on their own, as the compile\
   const row = JSON.parse(world.files[ledgerPath(OWN, ROOT)] ?? '{}').requests[0]
   expect(row).toMatchObject({ by: 'compile', topic: 'Pano', asks: ['still:1'] })
   expect(Number(world.files[compileStampPath(OWN, ROOT)])).toBe(DAY0)
+})
+
+test('a project is compiled at most six times in a day, and each run is logged as counts, never as words', async () => {
+  const world = worldOf()
+  const old = DAY0 - 2 * COMPILE_QUIET_MS
+  const asks = Array.from({ length: 100 }, (_, n) => ask('still', n, old + n))
+  const read = { page: pageOf(asks), files: [mainFile('still', old)] }
+  const log = compileLogPath(OWN, ROOT)
+  // Six runs in the last day already: the hour has passed, and still nothing is sent.
+  const earlier = Array.from({ length: COMPILE_RUNS_PER_DAY }, (_, n) => ({ at: DAY0 - (n + 2) * COMPILE_EVERY_MS, calls: 2, chars: 9000, rows: 3, failed: 0 }))
+  world.files[log] = JSON.stringify(earlier)
+  expect(await autoCompile(ioOf(world), ctxOf(world), read)).toBe(0)
+  expect(world.calls).toHaveLength(0)
+  // Once the oldest of them is a day old, the next run goes out and is added to the log.
+  world.clock.ms = DAY0 - (COMPILE_RUNS_PER_DAY + 1) * COMPILE_EVERY_MS + 24 * COMPILE_EVERY_MS
+  await autoCompile(ioOf(world), ctxOf(world), read)
+  expect(world.calls).toHaveLength(2)
+  const runs = await compileRuns(ioOf(world), log)
+  expect(runs).toHaveLength(COMPILE_RUNS_PER_DAY + 1)
+  expect(runs.at(-1)).toMatchObject({ at: world.clock.ms, calls: 2, failed: 0 })
+  expect(runs.at(-1)?.chars).toBeGreaterThan(1000)
+  expect(world.files[log]).not.toContain('ask ')
+  expect(await compileRuns(ioOf(world), '/nowhere.json')).toEqual([])
 })
 
 test('a compile runs at most once an hour, and at most two calls', async () => {

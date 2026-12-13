@@ -8,7 +8,7 @@ import type { RequestCounts, Snapshot } from '../types'
 // `data.js` by a script tag, which a file:// page may do, so it follows every new snapshot by itself.
 
 const OPEN_MS = 8000
-const PAGE_FILES = ['index.html', 'page.css', 'words.js', 'live.js', 'page.js']
+const PAGE_FILES = ['index.html', 'page.css', 'words.js', 'live.js', 'figures.js', 'page.js']
 const PROJECT_PREFIX = 'project'
 const OPENERS: Record<string, readonly string[]> = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''], linux: ['xdg-open'] }
 

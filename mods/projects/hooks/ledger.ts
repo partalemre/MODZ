@@ -1,4 +1,4 @@
-import type { Ledger, RequestBy, RequestCounts, RequestRow, RequestState } from '../types'
+import type { Ledger, RequestBy, RequestCounts, RequestRow, RequestState, Waits } from '../types'
 
 // The project's requests as stated by the working chat, the compile call or the owner. Pure: the file side is
 // ledger-io.ts. Who may change a row: the owner over a chat over the compile call, so a compile never rewrites what a
@@ -28,6 +28,8 @@ export type Entry = {
   steps?: readonly RequestRow['steps'][number][]
   stepNames?: readonly string[]
   topic?: string
+  // Whose move it is; 'none' says it is the agents' again. Left out, the row keeps what it had.
+  waits?: Waits | 'none'
 }
 export type RecordCtx = { by: RequestBy; chat: string; at: string }
 export type Recorded = { ledger: Ledger; id: string; refused: string }
@@ -64,11 +66,12 @@ function rowOf(raw: Record<string, unknown>): RequestRow | null {
 
   const stepNames = strings(raw.stepNames)
   const topic = oneLine(text(raw.topic), TOPIC_MAX)
+  const waits = isWaits(raw.waits) && !DONE_OR_DROPPED.includes(raw.state) ? { waits: raw.waits } : {}
 
   return {
     id: text(raw.id), text: text(raw.text), state: raw.state, note: text(raw.note), asks: strings(raw.asks), steps: stepsOf(raw.steps),
     by, at: text(raw.at), changedAt: text(raw.changedAt) || text(raw.at), chat: text(raw.chat), history, ...(stepNames.length > 0 ? { stepNames } : {}),
-    ...(topic === '' ? {} : { topic }),
+    ...(topic === '' ? {} : { topic }), ...waits,
   }
 }
 
@@ -89,6 +92,18 @@ export function parseLedger(raw: string, project: string): Ledger | null {
   } catch {
     return null
   }
+}
+
+export const isWaits = (value: unknown): value is Waits => value === 'owner' || value === 'other'
+const DONE_OR_DROPPED: readonly unknown[] = ['live', 'seen', 'dropped']
+
+// Whom the row waits on after a change: what the entry says, else what the row had; a row that is done or dropped
+// waits on nobody.
+function waitsOf(state: RequestState, said: Waits | 'none' | undefined, had: Waits | undefined): { waits?: Waits } {
+  if (DONE_OR_DROPPED.includes(state) || said === 'none') return {}
+  const waits = said ?? had
+
+  return waits === undefined ? {} : { waits }
 }
 
 // A topic the entry names, as one short line; '' when it names none.
@@ -126,7 +141,7 @@ function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
     id, text: oneLine(entry.text, TEXT_MAX), state: entry.state, note: oneLine(entry.note ?? '', NOTE_MAX), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
     by: ctx.by, at: ctx.at, changedAt: ctx.at, chat: ctx.chat, history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
     ...((entry.stepNames ?? []).length > 0 ? { stepNames: [...(entry.stepNames ?? [])] } : {}),
-    ...withTopic(topicOf(entry)),
+    ...withTopic(topicOf(entry)), ...waitsOf(entry.state, entry.waits, undefined),
   }
 
   return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: '' }
@@ -135,12 +150,13 @@ function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
 function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
   const isMoved = row.state !== entry.state
   const history = isMoved ? [...row.history, { state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }] : row.history
+  const { waits: _was, ...kept } = row
 
   return {
-    ...row, text: oneLine(entry.text, TEXT_MAX) || row.text, state: entry.state, note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
+    ...kept, text: oneLine(entry.text, TEXT_MAX) || row.text, state: entry.state, note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
     asks: union(row.asks, entry.asks ?? []), steps: union(row.steps, entry.steps ?? []), by: ctx.by, changedAt: ctx.at, chat: ctx.chat, history,
     ...((entry.stepNames ?? []).length > 0 ? { stepNames: union(row.stepNames ?? [], entry.stepNames ?? []) } : {}),
-    ...withTopic(topicOf(entry) || (row.topic ?? '')),
+    ...withTopic(topicOf(entry) || (row.topic ?? '')), ...waitsOf(entry.state, entry.waits, row.waits),
   }
 }
 
@@ -163,6 +179,10 @@ export function record(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
 }
 
 const NO_COUNTS = { open: 0, doing: 0, written: 0, live: 0, seen: 0, dropped: 0 }
+const WAITING_SHOWN = 8
+const PERCENT = 100
+const WAITS_ORDER: readonly Waits[] = ['owner', 'other']
+const TODO_STATES: readonly RequestState[] = ['open', 'doing']
 
 /** What the board shows of a ledger; undefined when it has no rows. Rows are kept in the order they were made. */
 export function requestCounts(ledger: Ledger): RequestCounts | undefined {
@@ -173,6 +193,15 @@ export function requestCounts(ledger: Ledger): RequestCounts | undefined {
   const next = NEXT_ORDER.flatMap(state => rows.filter(row => row.state === state)).slice(0, NEXT_SHOWN).map(({ id, text, state }) => ({ id, text, state }))
   const done = rows.filter(row => DONE_STATES.includes(row.state)).sort((a, b) => b.changedAt.localeCompare(a.changedAt)).slice(0, DONE_SHOWN)
   const changedAt = rows.reduce((newest, row) => (row.changedAt > newest ? row.changedAt : newest), '')
+  const finished = counts.live + counts.seen
+  const counted = rows.length - counts.dropped
+  const held = WAITS_ORDER.flatMap(waits => rows.filter(row => row.waits === waits))
+  const waiting = held.slice(0, WAITING_SHOWN).map(({ id, text, state, waits, note }) => ({ id, text, state, waits: waits ?? 'owner', note }))
 
-  return { ...counts, next, done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })), changedAt }
+  return {
+    ...counts, next, done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })), changedAt,
+    percent: counted === 0 ? null : Math.floor((finished / counted) * PERCENT),
+    todo: rows.filter(row => TODO_STATES.includes(row.state) && row.waits === undefined).length,
+    waiting, waitingOwner: held.filter(row => row.waits === 'owner').length, waitingOther: held.filter(row => row.waits === 'other').length,
+  }
 }

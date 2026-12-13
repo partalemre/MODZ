@@ -47,7 +47,7 @@ What is read: the chat files under `~/.claude/projects/<project folder>/` (or un
 
 ## How it decides
 
-Only your own prompts are looked at: not slash commands, not acknowledgements ("ok", "continue"), not anything over 500 characters, and nothing that looks like a credential. A cheap word filter comes first (English, Turkish and Russian trigger words such as "no", "never", "always", "instead", "hayır", "asla", "her zaman"). With no trigger, no model is called. Rules that are malformed, below 70% confidence, over 200 characters, on several lines, or secret-shaped are dropped, and so is a rule already in your project or global CLAUDE.md.
+Only your own prompts are looked at: not slash commands, not acknowledgements ("ok", "continue"), not anything over 500 characters unless it states a standing rule ("bundan sonra", "always", "her zaman": then only the sentences around it, cut to 500 characters, are checked), and nothing that looks like a credential. A cheap word filter comes first (English, Turkish and Russian trigger words such as "no", "never", "always", "instead", "hayır", "asla", "her zaman"). With no trigger, no model is called. Rules that are malformed, below 70% confidence, over 200 characters, on several lines, or secret-shaped are dropped, and so is a rule already in your project or global CLAUDE.md.
 
 ## Commands
 
@@ -62,7 +62,7 @@ There are no plugin options.
 
 ## Cost and privacy
 
-This mod calls a model: one small `haiku` request per prompt that passes the word filter, on the session's own client, so it counts toward your Claude usage. The request carries your prompt and Claude's previous reply (up to 1,200 characters of it). Prompts that become a proposed rule are stored, cut to 200 characters, in the plugin's own store until you decide. Saved rules in the session context add a few tokens to later requests.
+This mod calls a model: one small `haiku` request per prompt that passes the word filter, on the session's own client, so it counts toward your Claude usage. The request carries your prompt and Claude's previous reply (up to 1,200 characters of it). Prompts that become a proposed rule are stored, cut to 200 characters, in the plugin's own store until you decide. For the last 10 checked prompts that found no rule, the store keeps only when and why (the model said no, its score was too low, the prompt came from elsewhere, or a failure), never their words. Saved rules in the session context add a few tokens to later requests.
 
 `/mine` costs one small `haiku` request per run, and none when nothing repeats. The request carries only the candidates: their kind, counts and a sample of at most 140 characters each, 6,000 characters in all; prompts and commands that look like credentials are left out before anything is counted. Your chat files are read on your machine and never sent whole.
 

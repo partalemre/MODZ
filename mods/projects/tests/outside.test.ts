@@ -191,6 +191,9 @@ test('Antigravity\'s rows: times made ISO, folders from file URIs, a status and 
   // Its first seconds carry year 1 as the time of change: the page must not date it two thousand years back.
   const first = parseNeonRows(JSON.stringify([{ conversation_id: 'c', last_modified_time: '0001-01-01 00:00:00+00:00', last_user_input_time: '2026-12-13 12:38:52.1+00:00' }]))[0]
   expect(first?.modifiedAt).toBe('2026-12-13T12:38:52.100Z')
+  // In its very first seconds both times are year 1: the row then has no dates rather than ancient ones.
+  const born = parseNeonRows(JSON.stringify([{ conversation_id: 'c', last_modified_time: '0001-01-01 00:00:00+00:00', last_user_input_time: '0001-01-01 00:00:00+00:00' }]))[0]
+  expect([born?.modifiedAt, born?.inputAt]).toEqual(['', ''])
   expect(parseNeonRows('Error: unable to open database')).toEqual([])
   expect(isoOf('2026-12-12T22:40:11Z')).toBe('2026-12-12T22:40:11.000Z')
 })

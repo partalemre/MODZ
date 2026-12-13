@@ -198,7 +198,14 @@ const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/
 // While its own command runs (a shell call, a tool) the app writes "idle" and leaves this mark set; it clears the mark
 // when the run is over (measured 2026-12-13: 34 seconds of "idle" inside one run).
 const isMarked = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
-// A run's first seconds carry year 1 as their time: the later of the two times is when the row last moved.
+// A new row carries year 1 in both its times for a moment, then in its time of change for some seconds more (measured
+// 2026-12-13): a time that old is no time, and the later of the two is when the row last moved.
+const NO_TIME_BEFORE = Date.UTC(2000, 0, 1)
+const timeOf = (value: unknown): number => {
+  const ms = sqliteTime(value)
+
+  return ms > NO_TIME_BEFORE ? ms : Number.NaN
+}
 const laterOf = (changed: number, asked: number): number => (Number.isFinite(asked) && !(changed >= asked) ? asked : changed)
 /** The title the wrapper gives a conversation Claude started (`--title="$2 (Claude verdi)"`). */
 const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/
@@ -243,10 +250,27 @@ export function neonRows(text: string): NeonRow[] {
 
     return [{
       id, title: String(raw.title ?? ''), preview: String(raw.preview ?? ''), steps: Number(raw.step_count) || 0,
-      changedAt: laterOf(sqliteTime(raw.last_modified_time), sqliteTime(raw.last_user_input_time)), askedAt: sqliteTime(raw.last_user_input_time),
+      changedAt: laterOf(timeOf(raw.last_modified_time), timeOf(raw.last_user_input_time)), askedAt: timeOf(raw.last_user_input_time),
       folders: foldersOf(raw.workspace_uris), isAtWork: NEON_AT_WORK.test(String(raw.status ?? '')) || isMarked(raw.not_fully_idle),
     }]
   })
+}
+
+/** The rows with a time given to each one at work that has none yet: when it was first seen (kept in `first`, which
+ *  forgets a row once it has a time of its own or is gone). A row left so by an app that died then goes stale. */
+export function neonSeen(rows: readonly NeonRow[], first: Map<string, number>, now: number): NeonRow[] {
+  const untimed = new Set<string>()
+  const seen = rows.map((row): NeonRow => {
+    if (!row.isAtWork || Number.isFinite(row.changedAt)) return row
+    untimed.add(row.id)
+    const at = first.get(row.id) ?? now
+    first.set(row.id, at)
+
+    return { ...row, changedAt: at, askedAt: at }
+  })
+  for (const id of [...first.keys()]) if (!untimed.has(id)) first.delete(id)
+
+  return seen
 }
 
 const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').at(-1) ?? ''

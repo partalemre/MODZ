@@ -21,6 +21,12 @@ export const NEON_SQL = 'SELECT conversation_id, title, preview, step_count, las
 type Raw = Record<string, unknown>
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+// A new row carries year 1 in its times for its first seconds (measured 2026-12-13): a time that old is no time.
+const datedOf = (value: unknown): string => {
+  const iso = isoOf(value)
+
+  return iso < '2000' ? '' : iso
+}
 // While its own command runs (a shell call, a tool) the app writes "idle" and leaves this mark set; it clears the mark
 // when the run is over (measured 2026-12-13).
 const isMarked = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
@@ -69,12 +75,12 @@ export function parseNeonRows(text: string): NeonRow[] {
     const id = textOf(raw?.conversation_id)
     if (id === '') return []
 
-    const inputAt = isoOf(raw.last_user_input_time)
-    const modifiedAt = isoOf(raw.last_modified_time)
+    const inputAt = datedOf(raw.last_user_input_time)
+    const modifiedAt = datedOf(raw.last_modified_time)
 
     return [{
-      // A run's first seconds carry year 1 as their time of change: then it last moved when it was asked.
-      id, title: textOf(raw.title), preview: textOf(raw.preview), steps: Number(raw.step_count) || 0, modifiedAt: modifiedAt !== '' && modifiedAt < inputAt ? inputAt : modifiedAt,
+      // With no time of change yet, it last moved when it was asked.
+      id, title: textOf(raw.title), preview: textOf(raw.preview), steps: Number(raw.step_count) || 0, modifiedAt: modifiedAt < inputAt ? inputAt : modifiedAt,
       inputAt, folders: foldersOf(raw.workspace_uris), isRunning: /RUNNING/.test(textOf(raw.status)) || isMarked(raw.not_fully_idle),
     }]
   })

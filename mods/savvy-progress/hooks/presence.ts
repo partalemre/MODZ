@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HomeCrab, OtherChat, SelfChat } from '../types'
 import { forgetTitles, keepTitles, nameSessions, sidebarTitle } from './chat-titles'
+import { forgetFoot } from './foot-hook'
 import { hubCardOf, isShowing } from './hub'
 import { homeDress, sharedDressOf } from './home-dress'
 import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
@@ -195,6 +196,7 @@ async function followFolder($: EngineInterface): Promise<void> {
 // A reload keeps what the session and the crab were doing; a fresh session starts idle and asleep.
 async function start($: EngineInterface, cwd: string): Promise<void> {
   forgetTitles()
+  forgetFoot()
   try {
     const turns = turnsFrom(await $.store.get(TURNS_KEY))
     await moveCrab($, prev => (prev.mood === 'working' ? { ...prev, turns } : { ...prev, mood: 'sleeping', turns }))

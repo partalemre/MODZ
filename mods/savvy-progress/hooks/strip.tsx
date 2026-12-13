@@ -59,7 +59,8 @@ type Ui = Record<string, any>
 const FULL = 100
 const MINUTE_MS = 60_000
 
-type Facts = { cost: number; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
+// `cost` is null where the engine keeps no cost ledger or its answer failed: unknown, never a made-up $0.
+type Facts = { cost: number | null; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
 
 // Another mod's list, read at the boundary: anything that is not a step is left out.
 const stepsFrom = (value: unknown): Step[] =>
@@ -84,13 +85,20 @@ export const withPace = (limits: Runway[], pace: unknown): Runway[] => {
   return limits.map(run => (run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt, isLasting: false } : run))
 }
 
+// The engine's own total, read at the boundary: only a real number is a cost.
+const costOf = (usage: { cost?: { usd?: unknown } } | undefined): number | null => {
+  const usd = usage?.cost?.usd
+
+  return typeof usd === 'number' && Number.isFinite(usd) ? usd : null
+}
+
 async function factsOf(io: StripIo): Promise<Facts> {
   const usage = await io.usage().catch(() => undefined)
   const now = await io.now()
   const all = await io.agents()
 
   return {
-    cost: usage?.cost?.usd ?? 0,
+    cost: costOf(usage),
     tally: { ...NO_TALLY, ...(await io.tally()) },
     all,
     crew: all.filter(isWorking),
@@ -113,7 +121,8 @@ function stripText(facts: Facts): string {
 
   return [
     plan === null ? '' : `${t().stripPlan}: ${plan.at}`,
-    `${t().stripCost} ${fmtCost(facts.cost)}`,
+    // An unknown cost is left out, as the Agents page leaves out a cost it cannot price (pane-data.ts).
+    facts.cost === null ? '' : `${t().stripCost} ${fmtCost(facts.cost)}`,
     `${t().stripTokens} ${fmtTokens(facts.tally.tokens)}`,
     `${t().stripTime} ${spanText(busyOf(facts.tally, facts.now))}`,
     week === undefined ? '' : `${t().stripWeek} ${t().stripUsed(Math.round(week.percent))}`,

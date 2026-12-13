@@ -1,12 +1,12 @@
 import { expect } from 'claude-code/testing'
-import { test } from './fixtures'
+import { test, BAND, pageText, setup } from './fixtures'
 
 import type { AgentRun } from '../types'
 import { setLang } from '../hooks/i18n'
 import { fmtTokens } from '../hooks/format'
 import { roughCost } from '../hooks/strip-crew'
 import { helpersOf, tickedOf } from '../hooks/strip-memory'
-import { SCENE_H, sceneSvg } from '../hooks/strip-scene'
+import { SCENE_H, leadCard, sceneSvg } from '../hooks/strip-scene'
 import type { SceneSpec } from '../hooks/strip-scene'
 
 // The strip's scene with its helpers and hover cards: its source holds still while only per-call words, tokens or
@@ -102,4 +102,28 @@ test("a helper's card names only a known model and says a cost only for a priced
   expect(roughCost(0)).toBe('$0.00')
   expect(fmtTokens(999_500)).toBe('1.0M')
   expect(fmtTokens(999_400)).toBe('999k')
+})
+
+// Ledger R135: an engine with no cost ledger (or a failed usage answer) gave "$0" on a friend's computer.
+test("the session crab's card says a cost the engine measured, a real zero too, and leaves out one it did not", () => {
+  setLang('en')
+  const said = (cost: number | null) => leadCard(spec(COLS.wide, { lead: { busyMs: 37 * MINUTE, cost } })).map(line => `${line.label ?? ''} ${line.text}`).join('\n')
+  expect(said(4.2)).toContain('Cost $4.20')
+  expect(said(0)).toContain('Cost $0.00')
+  expect(said(null)).not.toContain('Cost')
+  expect(said(null)).not.toContain('$')
+})
+
+test("the terminal's strip leaves the cost out when the engine keeps no cost ledger, and says a measured zero", async ($: any, on: any) => {
+  const rateLimits = [{ kind: 'seven_day', percentUsed: 30 }]
+  await setup($, on, { usage: { cost: undefined, rateLimits } })
+  const unknown = await pageText(await $.ui.mount({ ...BAND, surface: 'terminal' }))
+  expect(unknown).toContain('token')
+  expect(unknown).not.toContain('maliyet')
+  expect(unknown).not.toContain('$0')
+})
+
+test("the terminal's strip says $0 when the engine measured nothing spent yet", async ($: any, on: any) => {
+  await setup($, on, { usage: { cost: { usd: 0 }, rateLimits: [] } })
+  expect(await pageText(await $.ui.mount({ ...BAND, surface: 'terminal' }))).toMatch(/maliyet \$0/)
 })

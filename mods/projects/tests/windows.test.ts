@@ -48,6 +48,17 @@ test('the plain reader gives what awk gives', () => {
   expect(plainRows('/p/empty.jsonl', '')).toBe('')
 })
 
+// A call an answer made to an advisor model is in the answer's `usage.iterations`, outside its own counts. This is
+// what the real awk printed for these lines on 2026-12-13 (a real-data run gave awk and this reader the same rows).
+const ADVISED = (output: number) => `{"type":"assistant","timestamp":"2026-11-04T10:00:01.000Z","message":{"model":"claude-opus-5-5","id":"msg_a","content":[{"type":"text"}],"usage":{"input_tokens":1,"cache_creation_input_tokens":2,"cache_read_input_tokens":3,"output_tokens":${output},"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":2},"iterations":[{"input_tokens":1,"output_tokens":${output},"cache_read_input_tokens":3,"cache_creation_input_tokens":2,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":2},"type":"message"},{"input_tokens":900,"output_tokens":70,"cache_read_input_tokens":40,"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"type":"advisor_message","model":"claude-fable-5-2"}]}}}`
+
+test('a call to an advisor model is a reply of its own, under its own model, counted once however often the line repeats', () => {
+  const sums = parseOutput(plainRows('/p/s.jsonl', [ADVISED(4), ADVISED(9)].join('\n')))
+  const models = sums.get('/p/s.jsonl')?.models
+  expect(models?.['claude-opus-5-5']).toEqual({ input: 1, cacheWrite: 2, cacheRead: 3, output: 9, replies: 1 })
+  expect(models?.['claude-fable-5-2']).toEqual({ input: 900, cacheWrite: 0, cacheRead: 40, output: 70, replies: 1 })
+})
+
 const scanIo = (spawn: ScanIo['spawn'], read: ScanIo['read']): ScanIo => ({
   list: async dir => (dir === '/r' ? [{ name: 'p', kind: 'dir', size: 0, mtimeMs: 0 }] : dir === '/r/p' ? [{ name: 'a.jsonl', kind: 'file', size: 1, mtimeMs: 1 }, { name: 'gone.jsonl', kind: 'file', size: 1, mtimeMs: 1 }] : []),
   read, spawn,

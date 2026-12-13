@@ -65,7 +65,10 @@ export type Io = ScanIo & {
   complete: (request: { system: string; prompt: string; maxTokens: number; timeoutMs: number }) => Promise<string | null>
 }
 
-type Cache = { files: Record<string, FileSum>; leftOff: Record<string, { stamp: string; left: LeftOff }>; chats?: ChatCache }
+// `scan`: which reading of a transcript the kept sums come from. 2: an answer's calls to an advisor model are counted
+// (2026-12-13); sums kept by an older reading are dropped, so every transcript is read once more.
+const SCAN_VERSION = 2
+type Cache = { scan?: number; files: Record<string, FileSum>; leftOff: Record<string, { stamp: string; left: LeftOff }>; chats?: ChatCache }
 
 function parseJson<T>(text: string, empty: T): T {
   try {
@@ -218,7 +221,8 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   const cacheText = await io.read(`${paths.own}/cache.json`).catch(() => '')
   const cache = parseJson<Cache>(cacheText, { files: {}, leftOff: {} })
   const idsText = await io.read(`${paths.own}/${IDS_FILE}`).catch(() => '')
-  cache.files = withIds(cache.files, parseJson<Record<string, string>>(idsText, {}))
+  cache.files = cache.scan === SCAN_VERSION ? withIds(cache.files, parseJson<Record<string, string>>(idsText, {})) : {}
+  cache.scan = SCAN_VERSION
   onStep('scan')
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files)
   cache.files = files

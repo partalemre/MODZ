@@ -28,8 +28,9 @@ export type AsksRead = { asks: Ask[]; unreadChats: number; dropped: Record<strin
 // once across a chain, app turns end a turn, steps across a wait unmeasured. 4: a step's time is the chat's working
 // time, a turn ends at an answer's stop_reason. 5: time counts only while a turn runs, for steps, asks and helpers.
 // 6: a silent gap over the stall limit counts for nothing (2026-12-09). 7: Sol and Neon jobs started by a chat's or a
-// helper's Bash calls are kept, to be filed as helpers (2026-12-13).
-const VERSION = 7
+// helper's Bash calls are kept, to be filed as helpers (2026-12-13). 8: an answer's calls to an advisor model are
+// counted in its tokens and price (2026-12-13).
+const VERSION = 8
 const JSONL = '.jsonl'
 // The engine refuses a write over 4 MiB; a non-ASCII letter takes two bytes (collect.ts FILE_MAX_CHARS).
 const CACHE_MAX_CHARS = 3_500_000

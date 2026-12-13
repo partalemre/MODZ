@@ -171,6 +171,26 @@ test('an answer a helper\'s helper copied from its parent counts once in the cha
   expect(folded.map(one => [one.id, one.tokens, one.cacheRead, one.tools])).toEqual([['top', 480, 3000, 2]])
 })
 
+test('a call an answer made to an advisor model is a usage of its own: its model, its counts, its answer\'s stop', () => {
+  const line = JSON.stringify({
+    type: 'assistant', timestamp: at(3), message: {
+      model: 'claude-opus-5-5', id: 'msg_adv', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn',
+      usage: {
+        input_tokens: 10, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000, output_tokens: 50, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 100 },
+        iterations: [
+          { input_tokens: 10, output_tokens: 50, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 100 }, type: 'message' },
+          { input_tokens: 2000, output_tokens: 300, cache_read_input_tokens: 5, cache_creation_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 }, type: 'advisor_message', model: 'claude-fable-5-2' },
+        ],
+      },
+    },
+  })
+  const usages = (parseRows(plainRows('/c/p/s.jsonl', line))[0] as FileRows).events.filter(event => event.kind === 'usage')
+  expect(usages).toEqual([
+    { kind: 'usage', at: at(3), id: 'msg_adv', usage: { model: 'claude-opus-5-5', input: 10, cacheWrite: 100, write1h: 100, cacheRead: 1000, output: 50 }, stop: 'end_turn' },
+    { kind: 'usage', at: at(3), id: 'msg_adv#a1', usage: { model: 'claude-fable-5-2', input: 2000, cacheWrite: 0, write1h: 0, cacheRead: 5, output: 300 }, stop: 'end_turn' },
+  ])
+})
+
 test('the plain reader keeps image data out, skips side lines of a main file and reads a usage with no 1h part', () => {
   const user = JSON.stringify({ type: 'user', uuid: 'u1', timestamp: at(0), origin: { kind: 'human' }, message: { content: [{ type: 'image', source: { type: 'base64', data: 'AAAABBBB' } }, { type: 'text', text: 'look' }] } })
   const side = JSON.stringify({ type: 'user', isSidechain: true, timestamp: at(1), message: { content: 'x' } })
@@ -275,6 +295,25 @@ test('lines between a turn end and the next turn (hooks, queue records, meta lin
   ])
   expect(out.asks[0]?.lists[0]?.steps[0]?.ms).toBe(11_000 + 6_000)
   expect(out.asks[0]?.ms).toBe(12_000 + 6_000)
+})
+
+test('an advisor row after the answer that ends a turn does not start the clock again: the wait after it counts for nothing', () => {
+  const T = (s: number, id: string, stop: string, model = 'claude-opus-5-5') => `T\t${at(s)}\t${id}\t${model}\t1\t1\t1\t1\t0\t${stop}`
+  const lines = (withAdvisor: boolean) => ['F\t/c/p/s/subagents/agent-r.jsonl', `O\t${at(0)}`, T(10, 'm1', 'tool_use'), `K\t${at(10)}`, T(40, 'm2', 'end_turn'),
+    ...(withAdvisor ? [T(40, 'm2#a1', 'end_turn', 'claude-fable-5-2')] : []), `O\t${at(100)}`, T(120, 'm3', 'end_turn'), `E\t${at(0)}\t${at(120)}`].join('\n')
+  const plain = digestHelper(parseRows(lines(false))[0] as FileRows, metaOf('{}'))
+  const advised = digestHelper(parseRows(lines(true))[0] as FileRows, metaOf('{}'))
+  expect(plain.ms).toBe(40_000 + 20_000)
+  expect(advised.ms).toBe(plain.ms)
+  // Its tokens and price are added; nothing else moves.
+  expect(advised.tokens).toBe(plain.tokens + 3)
+  expect(advised.tools).toBe(plain.tools)
+  // The same holds in the chat's own file, where a turn's end ticks the list.
+  const turn = (extra: Event[]) => digest([his(0, 'do it'), usage(5, 'msg_1'), end(30), ...extra, his(90, 'and this'), end(100)])
+  const own = turn([])
+  const withRow = turn([usage(30, 'msg_end_30#a1', 'claude-fable-5-2', 'end_turn')])
+  expect(withRow.asks.map(ask => ask.ms)).toEqual(own.asks.map(ask => ask.ms))
+  expect((withRow.asks[0]?.usd ?? 0) > (own.asks[0]?.usd ?? 0)).toBe(true)
 })
 
 test('a helper resumed after two hours counts only its working spans', () => {

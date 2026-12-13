@@ -1,8 +1,25 @@
 # projects
 
-Every project you worked on with Claude Code, in one place: how far along it is, its plans, every chat with its step
-lists, where it stopped, what it cost in tokens and which agents ran. `/projects` or the MODZ panel opens the pane; **Open full board** opens the same
-thing large in your browser.
+Every project you worked on with Claude Code, in one place, answering four questions in order: what did I ask, how
+much of it is done, what is missing, what comes next. `/projects` or the MODZ panel opens the pane; **Open full board**
+opens the same thing large in your browser.
+
+## The two pages
+
+- **The board** (`<config>/modz-projects/index.html`): one row per project. A project with a request list says "197 of
+  219 requests done", draws the four states as one band and names the next request; one without a list says so and
+  shows its last topic instead of a number.
+- **A project's page** (`p/<name>.html`): the same sentence large, one square per request in the order you asked (a
+  press opens it), then what is being worked on now, what is next and what was finished last. Below, every request
+  with its note, your own words, the plan that served it and who worked on it (Claude's helpers by trade, and the runs
+  handed to Codex or Antigravity), listed by state, by topic or in asking order. Conversations no row holds yet stay
+  visible at the end, so nothing you asked drops out of sight.
+- **The pane** (in the app): the list gives each project its "197/219", the band and the next request; a project
+  opened gives the same sentence, **Open the project page**, the requests waiting for your look (five at a time, each
+  with **Saw it**), what is next, the latest changes and chats, and one closed **Details** fold for the rest.
+- **Kept up to date without the pane.** A change to the request list and the end of each turn rewrite that project's
+  page and board row; a board older than ten minutes is read again whole, and the projects without a page get one,
+  three a read. The pages re-read their data every few seconds, so a tab left open follows the work.
 
 ## Where each number comes from
 
@@ -34,10 +51,15 @@ Every request you made in a project, kept in one ordered list with its state, so
   seen, and dropping one needs a reason. A ticked plan step never proves a request was met.
 - **What a chat is told.** At its start, the main chat gets a few lines: how many requests are not finished, the
   newest eight, and the file's path. A later prompt gets one line, only when the list changed since that chat looked.
-- **Cost.** Zero tokens unless you press Compile: it sends your past messages that no row holds yet to `haiku`, 30 at
-  a time. The context lines cost a few dozen to about 250 tokens per chat.
+- **Topic.** A row can carry a short topic (the part of the product it belongs to); the page groups by it.
+- **Cost.** Compile sends your past messages that no row holds yet to `haiku`, 30 at a time: all of them when you
+  press it, and on its own at most two calls an hour per project, only for chats that have been still for half an
+  hour and never for the chat at work. The context lines cost a few dozen to about 250 tokens per chat.
 
 ## Cost and privacy
 
-Zero tokens unless you press Estimate. The first read takes a few minutes on a large history, then only changed files
+Estimate costs tokens only when you press it; the compile on its own is described above. The first read takes a few minutes on a large history, then only changed files
 are read. Everything stays on disk in `<config>/modz-projects/`, including your last prompts and every chat's title and steps in `data.js`.
+Work handed to other tools is read from their own records on this machine (`~/.codex/sessions`, Antigravity's summary
+database), never from their sign-in files: the title, the model, the token count and the first few hundred characters
+of what was asked and answered are kept in `outside/codex.json` and in the project's page data.

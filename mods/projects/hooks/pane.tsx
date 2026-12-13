@@ -1,85 +1,89 @@
-
 import { detailPane } from './detail'
-import { spent } from './build'
-import { agoText, percentText, tokensText } from './format'
-import { WIDE_ROW, dotPic, factsPic, mapPic, stoppedAt } from './svg-rows'
-import { busyText, rowWidth } from './view'
+import { agoText, isAllDone, tallyOf, tokensText } from './format'
+import { dotPic, progressPic, stoppedAt } from './svg-rows'
+import { busyText, flush } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
 import type { Project } from '../types'
 
-// The pane: the list, or one project (detail.tsx). A surface without Svg gets the same facts as text and its own buttons.
+// The pane: the list, or one project (detail.tsx). Each row answers at a glance how much of what the owner asked is
+// done and what comes next. A surface without Svg gets the same facts as text and its own buttons.
 
 const MAX_ROWS = 40
 
-// The way back and the page's name, then the count as words: a drawing with nothing to press would stand bare.
-function headLine(ui: Ui, view: PaneView, text: string) {
-  const { Box, Text } = ui
-
-  return (
-    <Box key="line" flexDirection="column">
-      {view.home as never}
-      <Text dimColor>{text}</Text>
-    </Box>
-  )
-}
-
+// The way back, the count as words, and the one clear way to the full page.
 function listHead(ui: Ui, view: PaneView) {
   const { Box, Button, Text } = ui
   const say = words()
   const projects = view.snapshot?.projects ?? []
   const live = projects.filter(project => project.isLive).length
-  const text = view.busy?.label === 'estimate' ? busyText(view.busy) : say.hubDetail(projects.length, live)
+  const text = view.busy?.label === 'estimate' ? busyText(view.busy) : say.listHead(projects.length, live)
 
   return (
     <Box flexDirection="column" gap={1} key="head">
-      {headLine(ui, view, text)}
-      <Box flexDirection="row" flexWrap="wrap" alignItems="center">
-        {view.missing > 0 && view.busy === null ? <Button key="estimate" label={say.estimateAll} plain onPress={view.acts.estimate} /> : null}
-        {view.missing > 0 && view.busy === null ? <Text key="estimate-cost" dimColor>{say.estimateCost(view.missing)}</Text> : null}
-        <Button key="board" label={say.openBoard} plain onPress={view.acts.openBoard} />
+      <Box key="line" flexDirection="column">
+        {view.home as never}
+        <Text>{text}</Text>
       </Box>
+      {flush(ui, 'board-row', <Button key="board" label={say.openBoard} variant="secondary" onPress={view.acts.openBoard} />)}
     </Box>
   )
 }
 
-function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
+// One quiet line under the name: what comes next, or that all is done, or where it stopped and when.
+export function rowLine(project: Project, nowMs: number): string {
+  const say = words()
+  const next = project.requests?.next[0]
+  if (next !== undefined) return say.rowNext(next.text)
+  const tally = tallyOf(project.requests)
+  if (tally !== null && isAllDone(tally)) return say.allDone
+  const stopped = stoppedAt(project)
+  if (stopped === '') return ''
+  const when = project.isLive ? say.liveNow : agoText(Date.parse(project.lastAt) || 0, nowMs)
+
+  return `${when} · ${stopped}`
+}
+
+// The row's facts as words, for a surface without drawings.
+function factsText(project: Project, nowMs: number): string {
+  const tally = tallyOf(project.requests)
+  if (tally === null) return project.isLive ? words().liveNow : agoText(Date.parse(project.lastAt) || 0, nowMs)
+
+  return words().rowAlt(tally.done, tally.counted)
+}
+
+const LINE_ROWS = 2
+
+function rowOf(ui: Ui, view: PaneView, project: Project) {
   const { Svg, Button, Box, Text } = ui
   const key = `row:${project.root}`
   const press = () => view.acts.select(project.root)
+  const line = rowLine(project, view.nowMs)
+  const quiet = line === '' ? null : <Text key="line" dimColor maxLines={LINE_ROWS}>{line}</Text>
   if (view.isText) {
     return (
       <Box key={key} flexDirection="column">
-        <Button key={`${key}:b`} label={`${percentText(project.percent).padStart(5)}  ${project.name}`} plain onPress={press} />
-        <Text dimColor>{`       ${tokensText(spent(project.tokens))} · ${stoppedAt(project).slice(0, 60)}`}</Text>
+        <Box flexDirection="row" columnGap={1}>
+          <Button key={`${key}:b`} label={project.name} plain onPress={press} />
+          <Text key="facts" dimColor>{factsText(project, view.nowMs)}</Text>
+        </Box>
+        {quiet}
       </Box>
     )
   }
 
-  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Where it stopped
-  // and when is a quiet second line, always shown: a hover reveal in the list moved every row below it (owner,
-  // 2026-12-07).
+  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. The quiet line
+  // is always shown: a hover reveal in the list moved every row below it (owner, 2026-12-07).
   return (
     <Box key={key} flexDirection="column">
       <Box flexDirection="row" columnGap={1} alignItems="center">
         <Svg key={`${key}:dot`} {...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)} />
-        <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
-        <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
+        <Box flexDirection="row" flexGrow={1} flexShrink={1} minWidth={0}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
+        <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, progressPic(project, view.nowMs)), project)} />
       </Box>
-      {stoppedLine(ui, project, view.nowMs)}
+      {quiet}
     </Box>
   )
-}
-
-// Where the project stopped and when, one quiet line wrapped to two rows at most; nothing for a project with no stop.
-const STOPPED_ROWS = 2
-function stoppedLine(ui: Ui, project: Project, nowMs: number) {
-  const { Text } = ui
-  const stopped = stoppedAt(project)
-  if (stopped === '') return null
-  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs)
-
-  return <Text key="stopped" dimColor maxLines={STOPPED_ROWS}>{`${when} · ${stopped}`}</Text>
 }
 
 // A frame only for a project at work; a resting row is an image, its entrance still plays (the drawing budget).
@@ -91,9 +95,8 @@ function budgeted<T extends { isInteractive: true }>(pic: T, project: Project): 
 }
 
 export function listPane(ui: Ui, view: PaneView) {
-  const { Box, Text, Svg, Button } = ui
+  const { Box, Text, Button } = ui
   const say = words()
-  const width = rowWidth(view.columns)
   const snapshot = view.snapshot
   if (snapshot === null) {
     return (
@@ -111,8 +114,7 @@ export function listPane(ui: Ui, view: PaneView) {
       {listHead(ui, view)}
       {view.error === '' ? null : <Text key="err" color="error">{view.error}</Text>}
       {projects.length === 0 ? <Text key="none" dimColor>{say.empty}</Text> : null}
-      {!view.isText && projects.length > 1 ? <Svg key="map" {...view.motion.pic('map', mapPic(projects, width))} /> : null}
-      <Box key="rows" flexDirection="column">{projects.slice(0, MAX_ROWS).map(project => rowOf(ui, view, project, width))}</Box>
+      <Box key="rows" flexDirection="column" gap={1}>{projects.slice(0, MAX_ROWS).map(project => rowOf(ui, view, project))}</Box>
       {projects.length > MAX_ROWS ? <Text key="more" dimColor>{say.moreRows(projects.length - MAX_ROWS)}</Text> : null}
       {snapshot.other.folders > 0 ? <Text key="other" dimColor>{say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))}</Text> : null}
       {snapshot.hidden > 0 ? (

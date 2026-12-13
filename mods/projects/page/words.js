@@ -1,60 +1,61 @@
 // The board's words in both languages. A plain script: a page opened from disk may not load modules.
-// "1 project", "3 projects": the count with the word in the right number.
-const boardMany = (n, one, other) => `${n} ${n === 1 ? one : other}`
+// Turkish needs a suffix on a number ("86'sı", "3'ü"); project-words.js has the same rule for the project page.
+const BW_ONES = ['', "'i", "'si", "'ü", "'ü", "'i", "'sı", "'si", "'i", "'u"]
+const BW_TENS = ['', "'u", "'si", "'u", "'ı", "'si", "'ı", "'i", "'i", "'ı"]
+function boardTrOf(n) {
+  const whole = Math.abs(Math.round(n))
+  if (whole === 0) return "0'ı"
+  if (whole % 10) return `${n}${BW_ONES[whole % 10]}`
+  if (whole % 100) return `${n}${BW_TENS[(whole / 10) % 10]}`
+  return `${n}${whole % 1000 ? "'ü" : "'i"}`
+}
 
-window.BOARD_WORDS = {
+// "6'sında", "2'sinde": the place ending follows the last vowel of the one before it.
+const boardTrIn = n => { const of = boardTrOf(n); return `${of}${/[ıua]$/.test(of) ? 'nda' : 'nde'}` }
+
+globalThis.BOARD_WORDS = {
   tr: {
-    title: 'Projeler', project: 'Proje', progress: 'İlerleme', tokens: 'Token', last: 'Son çalışma',
-    progressTip: 'Yanında ~ varsa Claude\'un tahmini, yoksa plan dosyalarında işaretlenmiş adımların oranı. İkisi de yoksa sayı uydurulmaz.',
-    tokensTip: 'Token, kelime parçası: yapay zekânın okuyup yazdığı metnin ölçü birimi. Burada bu projede harcanan toplam gösterilir.',
-    lastTip: 'Bu projede en son ne zaman çalışıldığı.',
-    summary: (n, l, w) => `${n} proje${l ? `, ${l} canlı` : ''}. Son 7 günde ${w} token.`,
-    updated: t => `Güncellendi: ${t}`,
-    notice: n => `${n} projede yüzde yok, çünkü sayılacak işaretli plan adımı bulunmuyor. Hesaplamak için MODZ panelinde Projeler ekranındaki hesapla düğmesine bas; yüzdeler buraya kendiliğinden gelir.`,
-    week: 'Son 7 gün', month: 'Son 30 gün', older: 'Daha eski',
-    other: (n, t) => `Ayrıca ${n} klasör, ${t} token: sürüm geçmişi ya da planı yok, listelenmedi.`,
-    estimated: 'Claude tahmini', steps: b => `${b} adım`, noNumber: 'hesaplanmadı',
-    none: 'Henüz yüzde yok', noneHow: 'Sayılacak işaretli plan adımı yok. MODZ panelinde bu projeyi açıp Hesapla düğmesine basarsan, küçük bir model çağrısı README, plan ve kayıtları (commit) okuyup yüzde çıkarır.',
-    est: (w, b) => `Claude'un tahmini, ${w}${b ? `: ${b}` : ''}`, ticks: b => `${b} plan adımı işaretli.`,
-    skipped: n => ` Hiç işaretlenmemiş ${n} plan sayılmadı.`,
-    stale: 'Bu tahminden sonra yeni kayıt geldi; panelden yeniden hesapla.',
-    next: 'Sırada', done: 'Şimdiye kadar', stopped: 'Nerede kalındı', asked: 'Son istek', commit: 'Son kayıt', when: 'Zaman', branchLabel: 'Çalışma dalı',
-    branch: (b, d) => `${b}${d ? `, ${d} kaydedilmemiş değişiklik` : ''}`, noStop: 'Bu proje için okunacak bir oturum bulunamadı.',
-    tasks: (d, t) => `Son görev listesi, ${d}/${t} tamam`,
-    plans: 'Planlar', noPlans: 'Plan dosyası bulunamadı.', unmarked: t => `${t} adım, işaretsiz`,
-    spentWord: 'harcandı', spentHow: 'Harcanan: yeni girdi, hazır tutulan sohbete (önbellek) yazılan ve Claude\'un yazdığı toplamı. Hazır tutulan sohbetten yeniden okunan çok daha büyük olduğu için ayrı gösterilir.',
-    input: 'Yeni girdi', cacheW: 'Hazır tutulana yazılan', output: 'Claude\'un yazdığı', cacheR: 'Yeniden kullanılan (önbellek)', weekSpent: 'Son 7 günde', sessions: 'Oturum', models: 'Modele göre',
-    agents: 'Yardımcı ajanlar', noAgents: 'Bu projede yardımcı ajan çalışmadı.', kind: 'Tür', runsHead: 'Çalışma', took: 'Süre', recent: 'Son çalışmalar', tools: n => `${n} işlem`,
-    chats: 'Sohbetler', noChats: 'Bu projede iş yapılan bir sohbet henüz yok.', untitled: 'Adsız sohbet', openChat: 'Sohbeti masaüstü uygulamasında aç', projectPage: 'İstekler ve planlar sayfasını aç', noSteps: 'adım listesi yok', earlierList: 'Önceki liste',
-    chatsSum: (c, d, t) => `${c} sohbet · ${t} adım, ${d} tamam`, chatsHow: 'Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.',
-    openSteps: n => `Sohbetlerde açık kalan adımlar (${n})`, underWay: 'sürüyor', leftOpen: 'açık kaldı',
-    live: 'canlı', ago: { now: 'az önce', m: n => `${n} dk önce`, h: n => `${n} sa önce`, d: n => `${n} gün önce` }, units: { s: 'sn', m: 'dk', h: 'sa' },
+    locale: 'tr-TR', title: 'Projeler',
+    summary: (n, live) => `${n} proje. ${live ? `${live === 1 ? 'Birinde' : boardTrIn(live)} şu an çalışılıyor.` : 'Şu an çalışılan yok.'}`,
+    allAsked: (total, done, open) => `Listesi çıkarılmış projelerde ${total} isteğin ${boardTrOf(done)} yapıldı${open ? `, ${open} tanesi eksik ya da sürüyor` : ''}.`,
+    readAgo: ago => `Veri ${ago} okundu`,
+    week: 'Bu hafta çalışılanlar', month: 'Bu ay', older: 'Daha eski',
+    other: n => `Ayrıca ${n} klasörde sohbet var; proje sayılacak bir kayıt geçmişi ya da planı olmadığı için listelenmedi.`,
+    liveNow: 'şu an çalışılıyor', worked: ago => `${ago} çalışıldı`, chatsN: n => `${n} sohbet`,
+    answer: (total, done) => `${total} isteğin ${boardTrOf(done)} yapıldı`, answerAll: total => `${total} isteğin hepsi yapıldı`, answerNone: total => `${total} istek, henüz yapılan yok`,
+    rest: { doing: n => `${n} sürüyor`, written: n => `${n} yazıldı, yayında değil`, open: n => `${n} eksik` }, dropped: n => `${n} vazgeçildi`,
+    noList: 'İstek listesi henüz çıkarılmadı', noListHow: 'Projede bir sohbet çalıştıkça küçük bir model eski mesajlarını okuyup listeyi kendiliğinden çıkarır.',
+    next: 'Sırada', nextNone: 'Bekleyen istek yok', lastTopic: 'Son konu', doneLately: 'Son yapılanlar', doneNone: 'Henüz yapılmış istek yok.',
+    log: 'Son değişiklikler', logPr: n => `değişiklik isteği ${n}`, noLog: 'Kayıt geçmişi yok.',
+    chats: 'Son sohbetler', untitled: 'Adsız sohbet', openChat: 'Sohbeti aç', noChats: 'İş yapılan bir sohbet yok.',
+    openPage: 'Proje sayfasını aç', noPage: 'Bu projenin sayfası henüz hazırlanmadı; projede bir sohbet çalışınca kendiliğinden hazırlanır.',
+    detail: 'Ayrıntı', group: { done: 'Yapıldı', doing: 'Sürüyor', written: 'Yazıldı, yayında değil', open: 'Eksik' },
+    spend: (week, all) => `Bu hafta ${week}, toplam ${all} token harcandı.`, spendTip: 'Token, yapay zekânın okuyup yazdığı metnin ölçü birimidir (kelime parçası).',
+    guess: (pct, ago) => `Claude'un kaba tahmini: %${pct} (${ago} tahmin edildi).`, guessTip: 'Bu sayı istek listesinden gelmez; bir modelin projeye bakıp verdiği tahmindir. İstek listesi varsa ona bak.',
+    branch: (name, dirty) => `Çalışma dalı ${name}${dirty ? `, ${dirty} kaydedilmemiş değişiklik` : ''}.`,
+    ago: { now: 'az önce', m: n => `${n} dk önce`, h: n => `${n} sa önce`, d: n => `${n} gün önce` },
+    loading: 'Projeler okunuyor…', empty: 'Henüz listelenecek proje yok.',
   },
   en: {
-    title: 'Projects', project: 'Project', progress: 'Progress', tokens: 'Tokens', last: 'Last worked',
-    progressTip: 'With ~ it is Claude\'s estimate; without, the share of ticked steps in plan files. With neither, no number is made up.',
-    tokensTip: 'Tokens are word pieces, the unit AI text is measured in. This is the total spent on the project.',
-    lastTip: 'When the project was last worked on.',
-    summary: (n, l, w) => `${boardMany(n, 'project', 'projects')}${l ? `, ${l} live` : ''}. ${w} tokens in the last 7 days.`,
-    updated: t => `Updated ${t}`,
-    notice: n => `${boardMany(n, 'project has', 'projects have')} no percent, because no plan has ticked steps to count. Press Estimate on the Projects screen in the MODZ panel; the numbers arrive here by themselves.`,
-    week: 'Last 7 days', month: 'Last 30 days', older: 'Older',
-    other: (n, t) => `Also ${boardMany(n, 'folder', 'folders')}, ${t} tokens: no version history or plan, not listed.`,
-    estimated: 'Claude\'s estimate', steps: b => `${b} steps`, noNumber: 'not estimated',
-    none: 'No percent yet', noneHow: 'No ticked plan steps to count. Open this project in the MODZ panel and press Estimate: one small model call reads the README, plans and saved versions.',
-    est: (w, b) => `Claude's estimate, ${w}${b ? `: ${b}` : ''}`, ticks: b => `${b} plan steps ticked.`,
-    skipped: n => ` ${boardMany(n, 'plan with no ticks was', 'plans with no ticks were')} not counted.`,
-    stale: 'New saved versions since this estimate; estimate again from the panel.',
-    next: 'Next', done: 'Done so far', stopped: 'Where it stopped', asked: 'Last asked', commit: 'Last saved version', when: 'When', branchLabel: 'Line of work',
-    branch: (b, d) => `${b}${d ? `, ${d} not saved yet` : ''}`, noStop: 'No session to read for this project.',
-    tasks: (d, t) => `Last task list, ${d}/${t} done`,
-    plans: 'Plans', noPlans: 'No plan file found.', unmarked: t => `${boardMany(t, 'step', 'steps')}, not ticked`,
-    spentWord: 'spent', spentHow: 'Spent adds fresh input, what went into the chat kept ready (cache) and what Claude wrote. Rereads of that kept chat run far larger, so they are shown apart.',
-    input: 'Fresh input', cacheW: 'Kept ready (cache)', output: 'Written by Claude', cacheR: 'Reused (cache)', weekSpent: 'Last 7 days', sessions: 'Sessions', models: 'By model',
-    agents: 'Helper agents', noAgents: 'No helper agent ran on this project.', kind: 'Type', runsHead: 'Runs', took: 'Time', recent: 'Latest runs', tools: n => `${boardMany(n, 'action', 'actions')}`,
-    chats: 'Chats', noChats: 'No chat in this project did work yet.', untitled: 'Untitled chat', openChat: 'Open the chat in the desktop app', projectPage: 'Open the requests and plans page', noSteps: 'no step list', earlierList: 'Earlier list',
-    chatsSum: (c, d, t) => `${boardMany(c, 'chat', 'chats')} · ${d} of ${boardMany(t, 'step', 'steps')} done`, chatsHow: 'Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.',
-    openSteps: n => `Still open across chats (${n})`, underWay: 'under way', leftOpen: 'left open',
-    live: 'live', ago: { now: 'just now', m: n => `${n} min ago`, h: n => `${n} h ago`, d: n => `${n} d ago` }, units: { s: 's', m: 'min', h: 'h' },
+    locale: 'en-GB', title: 'Projects',
+    summary: (n, live) => `${n} project${n === 1 ? '' : 's'}. ${live ? `${live} being worked on now.` : 'None being worked on now.'}`,
+    allAsked: (total, done, open) => `In the projects with a list, ${done} of ${total} requests are done${open ? `; ${open} missing or under way` : ''}.`,
+    readAgo: ago => `Data read ${ago}`,
+    week: 'Worked on this week', month: 'This month', older: 'Older',
+    other: n => `${n} more folder${n === 1 ? ' has' : 's have'} chats; not listed, having no saved history or plan to count as a project.`,
+    liveNow: 'being worked on now', worked: ago => `worked on ${ago}`, chatsN: n => `${n} chat${n === 1 ? '' : 's'}`,
+    answer: (total, done) => `${done} of ${total} requests done`, answerAll: total => `All ${total} requests done`, answerNone: total => `${total} requests, none done yet`,
+    rest: { doing: n => `${n} under way`, written: n => `${n} built, not released`, open: n => `${n} missing` }, dropped: n => `${n} dropped`,
+    noList: 'No request list yet', noListHow: 'As chats work in the project, a small model reads your old messages and makes the list by itself.',
+    next: 'Next', nextNone: 'Nothing waiting', lastTopic: 'Last topic', doneLately: 'Done lately', doneNone: 'No request is done yet.',
+    log: 'Latest changes', logPr: n => `change request ${n}`, noLog: 'No saved history.',
+    chats: 'Latest chats', untitled: 'Untitled chat', openChat: 'Open the chat', noChats: 'No chat did work here.',
+    openPage: 'Open the project page', noPage: 'This project has no page yet; it is made by itself once a chat works in the project.',
+    detail: 'Details', group: { done: 'Done', doing: 'Under way', written: 'Built, not released', open: 'Missing' },
+    spend: (week, all) => `${week} tokens spent this week, ${all} in all.`, spendTip: 'A token is the unit of the text the model reads and writes (a piece of a word).',
+    guess: (pct, ago) => `Claude's rough guess: ${pct}% (guessed ${ago}).`, guessTip: 'This number does not come from the request list; a model looked at the project and guessed. Read the request list where there is one.',
+    branch: (name, dirty) => `Line of work ${name}${dirty ? `, ${dirty} unsaved change${dirty === 1 ? '' : 's'}` : ''}.`,
+    ago: { now: 'just now', m: n => `${n} min ago`, h: n => `${n} h ago`, d: n => `${n} d ago` },
+    loading: 'Reading the projects…', empty: 'No project to list yet.',
   },
 }

@@ -1,6 +1,8 @@
 import type { Event, FileRows } from './asks-awk'
 import { answerLine, newClock, openTurn, tick } from './asks-clock'
 import type { Clock } from './asks-clock'
+import { jobsOfBlock } from './asks-jobs'
+import type { JobCall } from './asks-jobs'
 import { userLineOf } from './asks-lines'
 import type { UserLine } from './asks-lines'
 import { addHelper, addWork, addWorkTime, applyListCall, emptyPlan, endTurn, helpersByStep, isListCall } from './asks-plan'
@@ -21,14 +23,16 @@ const REPLY_MAX = 600
 const ID_CHARS = 8
 const HELPER_CALLS = new Set(['Agent', 'Task'])
 
-/** An ask before its helpers are known: `helperUses` are the Agent calls it owns, by tool_use id. */
+/** An ask before its helpers are known: `helperUses` are the Agent calls it owns, by tool_use id, and the Sol/Neon
+ * jobs it started, by job id (asks-jobs.ts). */
 export type AskDraft = Omit<Ask, 'chatTitle' | 'helpers' | 'looseHelpers' | 'isLive'> & { helperUses: string[]; looseUses: string[] }
-// `dropped`: lines that read like a request but are not his, by why (asks-lines.ts).
-export type ChatDigest = { asks: AskDraft[]; dropped: Record<string, number> }
+// `dropped`: lines that read like a request but are not his, by why (asks-lines.ts). `jobs`: what its Bash calls handed
+// to Sol and Neon, as the commands say; their records are joined when the page is made (outside.ts).
+export type ChatDigest = { asks: AskDraft[]; dropped: Record<string, number>; jobs: JobCall[] }
 
 type Block = { type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }
 type Building = { draft: AskDraft; workMs: number; usage: Map<string, Usage>; launched: string[] }
-type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; clock: Clock; dropped: Record<string, number> }
+type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; clock: Clock; dropped: Record<string, number>; jobs: JobCall[] }
 
 const msOf = (iso: string): number => Date.parse(iso) || 0
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
@@ -73,6 +77,12 @@ function onCall(walk: Walk, block: Block, at: string): void {
   if (HELPER_CALLS.has(name) && typeof block.id === 'string') {
     addHelper(walk.plan, block.id, msOf(at))
     ask.launched.push(block.id)
+  }
+  // A Bash call that starts a Sol or Neon job is filed like a helper, under the step under way.
+  for (const job of jobsOfBlock(block, at)) {
+    addHelper(walk.plan, job.id, msOf(at))
+    ask.launched.push(job.id)
+    walk.jobs.push(job)
   }
   addWork(walk.plan, { at, label: plainCall(name, input, walk.lang), tool: name })
 }
@@ -156,7 +166,7 @@ function fileHelpers(walk: Walk, ties: ReadonlyMap<Track, string[]>): void {
 
 /** A chat's asks, oldest first. A live chat's last turn ends only when its answer says so, like any other. */
 export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isLive: boolean }): ChatDigest {
-  const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), clock: newClock(), dropped: {} }
+  const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), clock: newClock(), dropped: {}, jobs: [] }
   for (const event of rows.events) onEvent(walk, event)
   const last = current(walk)
   if (last !== undefined) closeAsk(walk, last)
@@ -168,5 +178,5 @@ export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isL
     if (!isStart && index > 0) ask.draft.follows = walk.asks[index - 1]?.draft.id ?? ''
   })
 
-  return { asks: walk.asks.map(ask => ask.draft), dropped: walk.dropped }
+  return { asks: walk.asks.map(ask => ask.draft), dropped: walk.dropped, jobs: walk.jobs }
 }

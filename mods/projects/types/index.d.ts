@@ -68,6 +68,10 @@ export type Project = {
   runs: AgentRun[]
   // The project page's file name (page-key.ts), set once its data file is on disk, so the full board can link to it.
   pageKey?: string
+  // The ledger's counts (missing when it has no rows) and the main line's newest commits (missing when git failed);
+  // see "Board: requests and changes" below.
+  requests?: RequestCounts
+  log?: LogRow[]
 }
 
 export type Snapshot = { at: number; projects: Project[]; other: { folders: number; tokens: number }; hidden: number }
@@ -122,6 +126,13 @@ export type HelperRun = {
   isFinished: boolean
   // Its own step notes or task subjects, oldest first, at most 12.
   notes: string[]
+  // ── Other tools (Sol, Neon) ──
+  // Missing means 'claude'. A Sol or Neon job has type 'sol' / 'neon' and usd null.
+  via?: Via
+  // Neon: its step count (it keeps no token counts: tokens 0).
+  steps?: number
+  // The job's last answer, one line, at most 300 characters.
+  report?: string
 }
 
 export type AskStep = {
@@ -194,6 +205,8 @@ export type RequestRow = {
   steps: { ask: string; list: number; step: number }[]
   // The plan steps the recording chat named for it, as their subjects; ledger-links.ts finds them in the asks.
   stepNames?: string[]
+  // The part of the product it is about, 1-3 words, one line of at most 40 characters; missing when none was said.
+  topic?: string
   by: RequestBy
   at: string
   changedAt: string
@@ -220,4 +233,40 @@ export type ProjectPage = {
   unreadChats: number
   // The oldest asks left out so the file stays under the engine's 4 MiB; missing when none were.
   cutAsks?: number
+  // ── Other tools (Sol, Neon) ──
+  // Chats the owner held himself in Codex or Antigravity inside this project's folders, newest first.
+  outside?: OutsideChat[]
 }
+
+// ── Board: requests and changes ──
+// What the board holds of each project's ledger and its main line, so it can stand in for git: what was asked, how
+// much is done, what is next, what landed.
+
+export type RequestCounts = {
+  open: number
+  doing: number
+  written: number
+  live: number
+  seen: number
+  dropped: number
+  // The first rows still to do, in this order: doing, then written, then open; oldest first within each; at most 5.
+  next: { id: string; text: string; state: RequestState }[]
+  // The newest rows that are live or seen, newest first; at most 3.
+  done: { id: string; text: string; state: RequestState; at: string }[]
+  // The newest change of any row; '' when the ledger has no rows.
+  changedAt: string
+}
+
+// One commit of the main line (`git log --first-parent`), newest first. A pull request's merge commit shows the PR's
+// title and number; any other commit its subject and `pr: null`. `at` is the commit time in milliseconds.
+export type LogRow = { at: number; subject: string; pr: number | null }
+
+// ── Other tools (Sol, Neon) ──
+// Who did a helper's work: Claude's own helper, Sol (OpenAI Codex, `codex exec`) or Neon (Google Antigravity, `agy is`).
+export type Via = 'claude' | 'codex' | 'antigravity'
+
+// A chat the owner held himself in another tool, in this project's folder. `tokens` counts as everywhere in this mod
+// (fresh input + output; Codex's cached input apart); null where the tool keeps none (Antigravity). `steps`: Codex's
+// tool calls, Antigravity's own step count. `prompt`/`reply`: his first message and the last answer, at most 600
+// characters each; Antigravity keeps neither, so `prompt` is its one-line preview and `reply` ''.
+export type OutsideChat = { id: string; via: 'codex' | 'antigravity'; title: string; first: string; last: string; model: string; tokens: number | null; steps: number; prompt: string; reply: string }

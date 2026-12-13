@@ -4,9 +4,12 @@ const pvEsc = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;
 // A tip is HTML kept in an attribute, so its words are escaped once for the tip and once for the attribute.
 const pvTip = html => `data-tip="${pvEsc(html)}"`
 const PV_DAY = 86400000
+const PV_STALE_MS = PV_DAY
 const PV_CHAT_ID = /^[0-9a-f-]{36}$/i
-const PV_SUBS_SHOWN = 12
-const PV_LO_SHOWN = 6
+const PV_TRIO_SHOWN = 5
+const PV_ROW_CLIP = 220
+const PV_SECTION_SHOWN = { done: 10, dropped: 5, time: 40, topic: 8, unlisted: 20 }
+const pvM = globalThis.ProjectModel
 
 function pvTok(n) {
   if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`
@@ -30,97 +33,115 @@ function pvAgo(ms, now, w) {
 // null prints no money at all; a size under a cent is not shown as $0.00.
 const pvMoney = usd => (usd === null || usd === undefined ? '' : usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`)
 const pvClock = iso => (Date.parse(iso) ? new Date(iso).toTimeString().slice(0, 5) : '')
-const pvSpent = t => t.input + t.cacheWrite + t.output
-
-function pvPercent(q, w) {
-  if (q.kind === 'none' || q.value === null) return { num: '—', basis: w.noPercent }
-  return { num: `${q.kind === 'estimate' ? '~' : ''}${q.value}%`, basis: q.kind === 'estimate' ? w.estBasis(q.basis) : w.tickBasis(q.basis) }
+// "12 Kas", with the year only when it is not this one.
+function pvDate(iso, w, now) {
+  const ms = Date.parse(iso)
+  if (!ms) return ''
+  const d = new Date(ms), sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return d.toLocaleDateString(w.locale, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
 }
-const pvStopped = p => p.leftOff?.recap || p.estimate?.next || p.leftOff?.title || p.leftOff?.reply || p.leftOff?.prompt || p.git?.subject || ''
+const pvClip = (text, max) => { const t = String(text ?? '').trim(); return t.length > max ? `${t.slice(0, max).trimEnd()}…` : t }
+const pvChatLink = (chat, w) => (PV_CHAT_ID.test(chat) ? `<a class="chat-link" href="claude://resume?session=${chat}">${w.openChat}</a>` : '')
+
+// The mark of a request: its shape says the state too, so it reads without colour.
+const pvGlyph = (item, extra = '') => `<i class="g g-${item.group}${item.row?.state === 'seen' ? ' is-seen' : ''}${item.isLive ? ' is-live' : ''}${extra}" aria-hidden="true"></i>`
+const pvStateWord = (item, w) => (item.row ? (item.row.state === 'seen' ? `${w.group.done}, ${w.seen}` : w.group[item.group]) : w.notListed)
 
 function pvHeader(page, w, now) {
-  const p = page.project, pc = pvPercent(p.percent, w)
-  const branch = p.git ? `<span>${pvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : ''
-  const fill = p.percent.value ?? 0
-  const facts = [
-    `<div class="fact fact-pct"><dt>${w.progress}</dt><dd><b>${pc.num}</b><span class="meter${p.isLive ? ' is-live' : ''}" style="--to:${fill / 100}"><i></i></span><small>${pvEsc(pc.basis)}</small></dd></div>`,
-    `<div class="fact"><dt>${w.spent}</dt><dd><b>${pvTok(pvSpent(p.tokens))}</b><small>${pvEsc(w.weekSpent(pvTok(p.week)))}</small></dd></div>`,
-    `<div class="fact"><dt>${w.chats}</dt><dd><b>${p.sessions}</b><small>${pvEsc(w.chatsHere)}</small></dd></div>`,
-    `<div class="fact"><dt>${w.lastWorked}</dt><dd><b>${p.isLive ? w.live : pvEsc(pvAgo(Date.parse(p.lastAt), now, w) || '—')}</b><small>${pvEsc(w.updated(pvAgo(page.at, now, w)))}</small></dd></div>`,
-  ]
-  const stopped = pvStopped(p)
+  const p = page.project
+  const where = [`<span class="path">${pvEsc(p.root)}</span>`, p.git ? `<span>${pvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : '', `<span>${pvEsc(w.readAgo(pvAgo(page.at, now, w)))}</span>`]
   return `<a class="back" href="index.html">${w.allProjects}</a>
     <div class="name-line"><h1>${pvEsc(p.name)}</h1>${p.isLive ? `<span class="live-tag"><i class="pulse"></i>${w.liveNow}</span>` : ''}</div>
-    <p class="where"><span class="path">${pvEsc(p.root)}</span>${branch}</p>
-    <dl class="facts">${facts.join('')}</dl>
-    ${stopped ? `<p class="stopped"><b>${w.stoppedAt}</b> ${pvEsc(stopped)}</p>` : ''}`
+    <p class="where">${where.filter(Boolean).join('')}</p>
+    ${now - page.at > PV_STALE_MS ? `<p class="stale">${w.stale}</p>` : ''}`
 }
 
-// What the band's stone says on hover: his request, what was said about it and by whom, steps ticked, time, spend.
-function pvStoneCard(it, w, hasRows = true) {
-  const M = globalThis.ProjectModel, st = M.stateOf(it), rail = M.rail(it), t = it.totals, money = pvMoney(t.usd)
-  const said = it.row ? `${w.state[st]} · ${w.by[it.row.by]}` : hasRows ? `${w.state.none} · ${w.notCompiled}` : w.notCompiled
-  const facts = [rail.total ? w.stepsDone(`${rail.done}/${rail.total}`) : w.stepsDone(''), pvDur(t.ms, w), t.tokens ? `${pvTok(t.tokens)} ${w.tokensWord}` : '', money && `${money} ${w.listPriceShort}`].filter(Boolean)
-  const text = M.textOf(it)
-  return `<b>${it.row ? `${pvEsc(it.row.id)} · ` : ''}${pvEsc(text.length > 180 ? `${text.slice(0, 180)}…` : text)}</b><span class="n">${pvEsc(said)}</span><br>${pvEsc(facts.join(' · '))}${it.isLive ? `<br><span class="n">${pvEsc(w.underWay)}</span>` : ''}`
+const pvCap = text => (text ? text[0].toLocaleUpperCase() + text.slice(1) : text)
+
+// The answer to "how much of what I asked is done", as one sentence and the lines that complete it.
+function pvAnswer(req, counts, w) {
+  if (!counts.total) return `<p class="answer">${w.empty}</p><p class="rest">${req.unlisted.length ? w.emptyHow(req.unlisted.length) : w.noAsks}</p>`
+  const sentence = counts.total === 1 ? w.answerOne(counts.done)
+    : !counts.counted ? w.restDropped(counts.dropped)
+    : counts.done === counts.counted ? w.answerAll(counts.counted)
+    : counts.done === 0 ? w.answerNone(counts.counted) : w.answer(counts.counted, counts.done)
+  const todo = pvM.TODO.filter(g => counts[g]).map(g => w.rest[g](counts[g]))
+  const rest = [
+    todo.length ? `${pvCap(todo.join(', '))}.` : '',
+    counts.dropped && counts.counted ? w.restDropped(counts.dropped) : '',
+    counts.done ? (counts.seen ? w.restSeen(counts.seen) : w.restUnseen) : '',
+    req.unlisted.length ? w.restUnlisted(req.unlisted.length) : '',
+  ].filter(Boolean)
+  return `<p class="answer">${pvEsc(sentence)}</p>${rest.length ? `<p class="rest">${rest.map(pvEsc).join(' ')}</p>` : ''}`
 }
 
-// One plain sentence that answers his question before anything is read.
-function pvAnswer(items, w) {
-  const a = globalThis.ProjectModel.answer(items)
-  return a.hasRows ? w.answer(a.total, a.statedOpen, a.halfDone, a.unsaid) : w.answerNone(a.total, a.halfDone)
+function pvSquareTip(item, w, now) {
+  const changed = pvAgo(pvM.changed(item), now, w)
+  return `<b>${pvEsc(pvClip(pvM.textOf(item), 160))}</b><span>${pvEsc(pvStateWord(item, w))}${changed ? ` · ${pvEsc(changed)}` : ''}</span>`
 }
 
-// The whole project in one band: a stone per request, oldest first, as wide as it spent, coloured by what was said.
-function pvBand(items, w) {
-  const M = globalThis.ProjectModel
-  const order = [...items].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0))
-  const top = Math.max(0, ...items.map(i => i.totals.tokens)), hasRows = items.some(i => i.row)
-  const marks = order.map((it, i) => {
-    const st = hasRows ? M.stateOf(it) : 'plain', width = M.stone(it.totals.tokens, top, items.length)
-    return `<span class="mark st-${st}${it.isLive ? ' is-live' : ''}" style="width:${width.toFixed(1)}px;--i:${Math.min(i, 40)}" data-go="${pvEsc(it.key)}" ${pvTip(pvStoneCard(it, w, hasRows))}></span>`
-  }).join('')
-  const counts = ['none', ...M.STATES].map(st => [st, items.filter(i => M.stateOf(i) === st).length]).filter(([, n]) => n)
-  const legend = !hasRows ? `<li><span class="swatch st-plain"></span>${pvEsc(w.notCompiled)} <b>${items.length}</b></li>` : counts.map(([st, n]) => `<li><span class="swatch st-${st}"></span>${pvEsc(w.state[st])} <b>${n}</b></li>`).join('')
-  return `<p class="answer">${pvEsc(pvAnswer(items, w))}</p><h2 id="band-title">${w.bandTitle}</h2><p class="lead">${pvEsc(hasRows ? w.bandLead(items.length) : w.bandLeadPlain)}</p>${hasRows ? '' : `<p class="compile-how">${pvEsc(w.compileHow)}</p>`}
-    <div class="band" aria-hidden="true">${marks}</div><ul class="legend">${legend}</ul>`
+// The request map: one square per request in the order he asked, so the shape of the whole project shows at once.
+function pvMap(stated, group, w, now) {
+  if (!stated.length) return ''
+  const inOrder = [...stated].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const squares = inOrder.map((it, i) => `<button type="button" style="--i:${i}" class="sq g g-${it.group}${it.row.state === 'seen' ? ' is-seen' : ''}${it.isLive ? ' is-live' : ''}${group !== 'all' && it.group !== group ? ' is-dim' : ''}" data-go="${pvEsc(it.key)}" aria-label="${pvEsc(`${pvClip(pvM.textOf(it), 90)} (${pvStateWord(it, w)})`)}" ${pvTip(pvSquareTip(it, w, now))}></button>`)
+  return `<div class="map" role="group" aria-label="${w.mapTitle}">${squares.join('')}</div><p class="how map-how">${w.mapHow}</p>`
 }
 
-// Before any row exists "no evidence" is simply "not compiled yet", drawn calm.
-function pvChip(state, w, hasRows = true) { return state === 'none' && !hasRows ? `<span class="chip st-plain">${pvEsc(w.notCompiled)}</span>` : `<span class="chip st-${state}">${pvEsc(w.state[state])}</span>` }
-function pvSteps(list) { return list ? `${list.steps.length - globalThis.ProjectModel.unfinished(list)}/${list.steps.length}` : '' }
-
-// Before anything is compiled the measured half-done plans lead; messages with neither record nor plan fold to one line.
-function pvLeftOpen(lo, w, now, showAll) {
-  const M = globalThis.ProjectModel, total = lo.stated.length + lo.halfDone.length + (lo.hasRows ? lo.noPlan.length : 0)
-  const entry = (it, side) => `<li><button class="go" type="button" data-go="${pvEsc(it.key)}"><span class="go-text">${it.row ? `<b>${pvEsc(it.row.id)}</b> ` : ''}${pvEsc(M.textOf(it))}</span><span class="go-side">${side}</span></button></li>`
-  const group = (title, how, rows) => (rows.length ? `<div class="lo-group"><h3>${title} <span class="count">${rows.length}</span></h3><p class="how">${how}</p><ul>${rows.join('')}</ul></div>` : '')
-  const cap = rows => (showAll ? rows : rows.slice(0, PV_LO_SHOWN))
-  const stated = cap(lo.stated).map(it => entry(it, `${pvChip(it.row.state, w)} <span>${pvEsc(pvAgo(Date.parse(it.row.changedAt), now, w))}</span>`))
-  const half = cap(lo.halfDone).map(it => entry(it, `<span>${pvEsc(w.stepsDone(pvSteps(it.list)))}</span> <span>${pvEsc(pvAgo(Date.parse(it.at), now, w))}</span>`))
-  const quiet = (lo.hasRows ? cap(lo.noPlan) : lo.noPlan).map(it => entry(it, `<span>${pvEsc(pvAgo(Date.parse(it.at), now, w))}</span>`))
-  const going = lo.going.map(it => entry(it, `<span>${pvEsc(w.stepsDone(pvSteps(it.list)))}</span> <span class="is-live-word">${w.underWay}</span>`))
-  const more = !showAll && [lo.stated, lo.halfDone, ...(lo.hasRows ? [lo.noPlan] : [])].some(g => g.length > PV_LO_SHOWN) ? `<button class="more-btn" type="button" data-show-all>${w.showAll(total)}</button>` : ''
-  const none = lo.hasRows ? group(w.loNone, w.loNoneHow, quiet)
-    : lo.noPlan.length ? `<details class="lo-fold"><summary>${pvEsc(w.loNoneFold(lo.noPlan.length))}</summary><p class="how">${w.loNoneHow}</p><ul>${quiet.join('')}</ul></details>` : ''
-  const goingHtml = going.length ? `<div class="lo-going"><p class="mini">${w.loGoing}</p><ul>${going.join('')}</ul></div>` : ''
-  const body = total ? `${group(w.loStated, w.loStatedHow, stated)}${group(w.loHalf, w.loHalfHow, half)}` : `<p class="how">${w.loEmpty}</p>`
-  return `<h2 id="lo-title">${w.leftOpen} <span class="count">${total}</span></h2>${body}${goingHtml}${none}${more}`
+// The legend is the filter: each state with its mark, its count and what it means.
+function pvLegend(counts, group, w) {
+  if (!counts.total) return ''
+  const chip = (key, label, n, mark, tip) => `<button type="button" class="chip${n ? '' : ' is-zero'}" data-group="${key}" aria-pressed="${group === key}"${tip ? ` ${pvTip(pvEsc(tip))}` : ''}>${mark}${label} <b>${n}</b></button>`
+  return [chip('all', w.showAll, counts.total, '', ''), ...['done', 'doing', 'written', 'open', 'dropped'].map(g => chip(g, w.group[g], counts[g], `<i class="g g-${g}" aria-hidden="true"></i>`, w.groupHow[g]))].join('')
 }
 
-function pvRail(item) {
-  const { steps, more, done, total } = globalThis.ProjectModel.rail(item)
-  if (!steps.length) return '<span class="rail is-empty"></span><span class="rcount"></span>'
-  const dot = s => `<i class="k-${s.status}${s.status === 'completed' && !s.wasSeenUnderWay ? ' is-bulk' : ''}${s.isLive ? ' is-live' : ''}"></i>`
-  return `<span class="rail">${steps.map(dot).join('')}${more ? `<em>+${more}</em>` : ''}</span><span class="rcount">${done}/${total}</span>`
+const pvPick = (item, body, tip = '') => `<li><button type="button" class="pick" data-go="${pvEsc(item.key)}"${tip ? ` ${pvTip(tip)}` : ''}>${pvGlyph(item)}<span>${body}</span></button></li>`
+
+function pvNowCol(page, req, w, now) {
+  const live = pvM.now(page, req.stated)
+  if (!live.length) {
+    const last = pvAgo(Date.parse(page.project.lastAt), now, w)
+    const chat = page.project.chats?.[0]
+    const lastChat = chat ? `<p class="last-chat"><span>${pvEsc(pvClip(chat.title || w.untitled, 90))}</span>${pvChatLink(chat.id, w)}</p>` : ''
+    return `<p class="quiet">${w.nowNone}${last ? ` ${pvEsc(w.lastWork(last))}` : ''}</p>${lastChat}`
+  }
+  return `<ul class="now-list">${live.map(n => {
+    const title = n.item ? pvM.textOf(n.item) : n.ask.text || n.ask.chatTitle || w.untitled
+    const step = n.step ? `<span class="now-step"><b>${w.nowStep}</b> ${pvEsc(n.step.subject)} <small>${n.done + 1}/${n.total}</small></span>` : `<span class="now-step">${n.total ? pvEsc(w.planOf(n.done, n.total)) : w.nowNoStep}</span>`
+    const helpers = n.running.length ? `<span class="now-helpers"><i class="pulse"></i>${pvEsc(w.nowHelpers(n.running.length))}</span>` : ''
+    const head = n.item ? `<button type="button" class="pick" data-go="${pvEsc(n.item.key)}"><i class="pulse"></i><span>${pvEsc(pvClip(title, 150))}</span></button>` : `<span class="pick is-plain"><i class="pulse"></i><span>${pvEsc(pvClip(title, 150))}</span></span>`
+    return `<li>${head}${step}${helpers}${pvChatLink(n.ask.chat, w)}</li>`
+  }).join('')}</ul>`
 }
 
-function pvHead(item, isOpen, w, now, hasRows = true) {
-  const M = globalThis.ProjectModel, st = M.stateOf(item)
-  const when = item.isLive ? `<span class="is-live-word">${w.underWay}</span>` : pvEsc(pvAgo(Date.parse(item.at), now, w))
-  const id = item.row ? `<span class="rid">${pvEsc(item.row.id)}</span>` : `<span class="rid is-none" title="${pvEsc(w.notCompiled)}"></span>`
-  return `<div class="req${isOpen ? ' is-open' : ''}" data-key="${pvEsc(item.key)}"><button class="req-head" type="button" aria-expanded="${isOpen}" data-req="${pvEsc(item.key)}">
-    ${id}<span class="rtext">${pvEsc(M.textOf(item))}</span>${pvChip(st, w, hasRows)}${pvRail(item)}<span class="rwhen">${when}</span></button></div>`
+// Three answers side by side: what is happening this minute, what comes next, what was finished last.
+function pvTrio(page, req, w, now) {
+  const next = pvM.next(req.stated), recent = pvM.recent(req.stated)
+  const nextBody = next.length
+    ? `<ul>${next.slice(0, PV_TRIO_SHOWN).map(it => pvPick(it, pvEsc(pvClip(pvM.textOf(it), 120)), pvEsc(w.group[it.group]))).join('')}</ul>${next.length > PV_TRIO_SHOWN ? `<button type="button" class="more" data-jump="todo">${w.nextMore(next.length - PV_TRIO_SHOWN)}</button>` : ''}`
+    : `<p class="quiet">${w.nextNone}</p>`
+  const recentBody = recent.length
+    ? `<ul>${recent.slice(0, PV_TRIO_SHOWN).map(it => pvPick(it, `${pvEsc(pvClip(pvM.textOf(it), 120))} <small>${pvEsc(pvAgo(pvM.changed(it), now, w))}</small>`)).join('')}</ul>`
+    : `<p class="quiet">${w.recentNone}</p>`
+  return `<section aria-labelledby="t-now"><h2 id="t-now">${w.nowTitle}</h2>${pvNowCol(page, req, w, now)}</section>
+    <section aria-labelledby="t-next"><h2 id="t-next">${w.nextTitle}</h2>${nextBody}</section>
+    <section aria-labelledby="t-recent"><h2 id="t-recent">${w.recentTitle}</h2>${recentBody}</section>`
 }
 
-globalThis.ProjectView = { esc: pvEsc, tip: pvTip, tok: pvTok, dur: pvDur, ago: pvAgo, money: pvMoney, clock: pvClock, percent: pvPercent, header: pvHeader, band: pvBand, stoneCard: pvStoneCard, answer: pvAnswer, leftOpen: pvLeftOpen, head: pvHead, chip: pvChip, steps: pvSteps, PV_CHAT_ID, PV_SUBS_SHOWN }
+// One request's line in the list. The whole line is one button; what it opens is drawn by project-detail.js.
+function pvRowHead(item, ctx, w, now) {
+  const isOpen = ctx.open.has(item.key), rail = pvM.rail(item), topic = pvM.topicOf(item)
+  const meta = [
+    ctx.view !== 'state' || item.row?.state === 'seen' || !item.row ? `<span class="st st-${item.group}">${pvEsc(item.row?.state === 'seen' && ctx.view === 'state' ? w.seen : pvStateWord(item, w))}</span>` : '',
+    topic && ctx.view !== 'topic' ? `<span class="topic">${pvEsc(topic)}</span>` : '',
+    !item.row && rail.total ? `<span>${pvEsc(w.planOf(rail.done, rail.total))}</span>` : '',
+    `<span>${pvEsc(item.row ? pvAgo(pvM.changed(item), now, w) : pvDate(item.at, w, now))}</span>`,
+    item.row ? `<span class="rid">${pvEsc(item.key)}</span>` : '',
+  ].filter(Boolean)
+  return `<button type="button" class="req-head" data-toggle="${pvEsc(item.key)}" aria-expanded="${isOpen}">${pvGlyph(item)}<span class="req-text">${pvEsc(pvClip(pvM.textOf(item) || w.noText, isOpen ? 2000 : PV_ROW_CLIP))}</span><span class="req-meta">${meta.join('')}</span></button>`
+}
+
+globalThis.ProjectView = {
+  esc: pvEsc, tip: pvTip, tok: pvTok, dur: pvDur, ago: pvAgo, money: pvMoney, clock: pvClock, date: pvDate, clip: pvClip, chatLink: pvChatLink, glyph: pvGlyph, stateWord: pvStateWord,
+  header: pvHeader, answer: pvAnswer, map: pvMap, legend: pvLegend, trio: pvTrio, rowHead: pvRowHead, SECTION_SHOWN: PV_SECTION_SHOWN,
+}

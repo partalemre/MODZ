@@ -1,4 +1,4 @@
-import type { Ledger, RequestBy, RequestRow, RequestState } from '../types'
+import type { Ledger, RequestBy, RequestCounts, RequestRow, RequestState } from '../types'
 
 // The project's requests as stated by the working chat, the compile call or the owner. Pure: the file side is
 // ledger-io.ts. Who may change a row: the owner over a chat over the compile call, so a compile never rewrites what a
@@ -12,6 +12,12 @@ const ID = /^R(\d+)$/
 // What one row may hold: its text and note are read back into every later chat of the project, so they stay one line.
 export const TEXT_MAX = 200
 export const NOTE_MAX = 300
+export const TOPIC_MAX = 40
+// The board's lists of a ledger: the rows still to do, and the ones that last landed.
+const NEXT_SHOWN = 5
+const DONE_SHOWN = 3
+const NEXT_ORDER: readonly RequestState[] = ['doing', 'written', 'open']
+const DONE_STATES: readonly RequestState[] = ['live', 'seen']
 
 export type Entry = {
   id?: string
@@ -21,6 +27,7 @@ export type Entry = {
   asks?: readonly string[]
   steps?: readonly RequestRow['steps'][number][]
   stepNames?: readonly string[]
+  topic?: string
 }
 export type RecordCtx = { by: RequestBy; chat: string; at: string }
 export type Recorded = { ledger: Ledger; id: string; refused: string }
@@ -56,10 +63,12 @@ function rowOf(raw: Record<string, unknown>): RequestRow | null {
   const history = Array.isArray(raw.history) ? raw.history.filter(one => isState(one?.state)) : []
 
   const stepNames = strings(raw.stepNames)
+  const topic = oneLine(text(raw.topic), TOPIC_MAX)
 
   return {
     id: text(raw.id), text: text(raw.text), state: raw.state, note: text(raw.note), asks: strings(raw.asks), steps: stepsOf(raw.steps),
     by, at: text(raw.at), changedAt: text(raw.changedAt) || text(raw.at), chat: text(raw.chat), history, ...(stepNames.length > 0 ? { stepNames } : {}),
+    ...(topic === '' ? {} : { topic }),
   }
 }
 
@@ -81,6 +90,10 @@ export function parseLedger(raw: string, project: string): Ledger | null {
     return null
   }
 }
+
+// A topic the entry names, as one short line; '' when it names none.
+const topicOf = (entry: Entry): string => oneLine(entry.topic ?? '', TOPIC_MAX)
+const withTopic = (topic: string): { topic?: string } => (topic === '' ? {} : { topic })
 
 const union = <T>(a: readonly T[], b: readonly T[]): T[] => {
   const seen = new Set(a.map(one => JSON.stringify(one)))
@@ -113,6 +126,7 @@ function created(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
     id, text: oneLine(entry.text, TEXT_MAX), state: entry.state, note: oneLine(entry.note ?? '', NOTE_MAX), asks: [...(entry.asks ?? [])], steps: [...(entry.steps ?? [])],
     by: ctx.by, at: ctx.at, changedAt: ctx.at, chat: ctx.chat, history: [{ state: entry.state, at: ctx.at, by: ctx.by, chat: ctx.chat }],
     ...((entry.stepNames ?? []).length > 0 ? { stepNames: [...(entry.stepNames ?? [])] } : {}),
+    ...withTopic(topicOf(entry)),
   }
 
   return { ledger: { ...ledger, nextId: ledger.nextId + 1, requests: [...ledger.requests, row] }, id, refused: '' }
@@ -126,6 +140,7 @@ function changed(row: RequestRow, entry: Entry, ctx: RecordCtx): RequestRow {
     ...row, text: oneLine(entry.text, TEXT_MAX) || row.text, state: entry.state, note: entry.note === undefined ? row.note : oneLine(entry.note, NOTE_MAX),
     asks: union(row.asks, entry.asks ?? []), steps: union(row.steps, entry.steps ?? []), by: ctx.by, changedAt: ctx.at, chat: ctx.chat, history,
     ...((entry.stepNames ?? []).length > 0 ? { stepNames: union(row.stepNames ?? [], entry.stepNames ?? []) } : {}),
+    ...withTopic(topicOf(entry) || (row.topic ?? '')),
   }
 }
 
@@ -136,9 +151,27 @@ export function record(ledger: Ledger, entry: Entry, ctx: RecordCtx): Recorded {
   const target = targetOf(ledger, entry, ctx.by)
   if (target === undefined) return entry.id ? { ledger, id: entry.id, refused: `no request ${entry.id}` } : created(ledger, entry, ctx)
   const replace = (row: RequestRow) => ({ ...ledger, requests: ledger.requests.map(one => (one.id === target.id ? row : one)) })
-  // A compile that meets a row someone stated, or a closed one, only adds the messages it found, so they are not sent again.
-  if (ctx.by === 'compile' && (RANK[target.by] > RANK.compile || !isOpenRow(target))) return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []) }), id: target.id, refused: '' }
+  // A compile that meets a row someone stated, or a closed one, only adds the messages it found, so they are not sent
+  // again, and a topic where the row has none.
+  if (ctx.by === 'compile' && (RANK[target.by] > RANK.compile || !isOpenRow(target))) {
+    return { ledger: replace({ ...target, asks: union(target.asks, entry.asks ?? []), ...withTopic(target.topic ?? topicOf(entry)) }), id: target.id, refused: '' }
+  }
   if (RANK[target.by] > RANK[ctx.by]) return { ledger, id: target.id, refused: `${target.id} was set by the ${target.by}` }
 
   return { ledger: replace(changed(target, entry, ctx)), id: target.id, refused: '' }
+}
+
+const NO_COUNTS = { open: 0, doing: 0, written: 0, live: 0, seen: 0, dropped: 0 }
+
+/** What the board shows of a ledger; undefined when it has no rows. Rows are kept in the order they were made. */
+export function requestCounts(ledger: Ledger): RequestCounts | undefined {
+  const rows = ledger.requests
+  if (rows.length === 0) return undefined
+  const counts = { ...NO_COUNTS }
+  for (const row of rows) counts[row.state] += 1
+  const next = NEXT_ORDER.flatMap(state => rows.filter(row => row.state === state)).slice(0, NEXT_SHOWN).map(({ id, text, state }) => ({ id, text, state }))
+  const done = rows.filter(row => DONE_STATES.includes(row.state)).sort((a, b) => b.changedAt.localeCompare(a.changedAt)).slice(0, DONE_SHOWN)
+  const changedAt = rows.reduce((newest, row) => (row.changedAt > newest ? row.changedAt : newest), '')
+
+  return { ...counts, next, done: done.map(({ id, text, state, changedAt: at }) => ({ id, text, state, at })), changedAt }
 }

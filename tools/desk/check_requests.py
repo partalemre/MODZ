@@ -4,7 +4,7 @@ Every mod is linked into a throwaway home as in the owner's, the Messages API is
 that logs each request and answers from a script, `open` and friends are stubs on PATH. Phases: desc (the tool as the
 model sees it), timing (initialize with and without the mod), context (start block, helper, change line), tool (record
 and read), pane (requests block, owner's answers, page, compile), two (two engines on one ledger: the mkdir lock),
-reload (the mod loaded into a running chat). Evidence goes to stdout; runs land in $DEFTER_RUNS (default
+reload (the mod loaded into a running chat), fresh_pages (pages kept up to date without the pane). Evidence goes to stdout; runs land in $DEFTER_RUNS (default
 /private/tmp/modz-tezgah/defter-canli). The project folder lives under /Users/Shared: the board hides /private and /tmp.
 Usage: python3 -I tools/desk/check_requests.py <phase> [repo]
 """
@@ -412,6 +412,59 @@ def reload():
     last = reqs[-1]['body'] if reqs else {}
     for part in tool_results(last)[-1:]:
         print('read answer:', ('ERROR ' if part.get('is_error') else '') + results_text(part)[:400].replace('\n', ' ⏎ '))
+    print('bad log:', bad_lines(log)[:5])
+    engine.close()
+    server.close()
+
+
+def board_of(home):
+    """The board data.js holds, or None."""
+    path = os.path.join(home, 'modz-projects', 'data.js')
+    try:
+        text = open(path).read()
+    except OSError:
+        return None
+    start, end = text.find('window.BOARD='), text.rfind(';window.onBoard')
+    return json.loads(text[start + len('window.BOARD='):end]) if start >= 0 and end > start else None
+
+
+def fresh_pages():
+    """Without the pane: a turn end writes the board (full read when it is old), a record call rewrites the project's
+    page and its board row, the page files are copied from the plugin."""
+    server = StandIn()
+    run = os.path.join(HERE, 'run-fresh')
+    home, stubs, project, _ = world(run)
+    path = seed(home, project)
+    env_for(home, stubs, server)
+    server.answer = scripted({'kaydet': [(TOOL, {'action': 'record', 'requests': [{'text': 'Panoyu canlı tut', 'state': 'written', 'topic': 'Projeler sayfası'}]})]})
+    log = os.path.join(run, 'debug.log')
+    own = os.path.join(home, 'modz-projects')
+    data = os.path.join(own, 'data.js')
+    page = os.path.join(own, 'p', f'{page_key(project)}.js')
+    engine = start(project, log)
+    t0 = time.time()
+    turn(engine, server, 'bir')
+    print(f'1) first turn took {time.time() - t0:.1f} s; data.js after it:', bool(wait(lambda: os.path.exists(data), 30, 0.5)))
+    turn(engine, server, 'iki')
+    # The board is fresh now (under ten minutes): only a row patch. Made old, the next turn end reads it all again.
+    board = board_of(home) or {}
+    with open(data, 'w') as out:
+        out.write('window.BOARD=' + json.dumps({**board, 'at': 0}) + ';window.onBoard&&window.onBoard();')
+    turn(engine, server, 'üç')
+    row = wait(lambda: next((p for p in (board_of(home) or {}).get('projects', []) if p.get('root') == project and p.get('requests')), None), 60, 0.5)
+    print('2) board row after an old board\'s turn end:', json.dumps((row or {}).get('requests'), ensure_ascii=False)[:400])
+    print('   board time renewed:', (board_of(home) or {}).get('at', 0) > 0, '| log rows:', json.dumps((row or {}).get('log'), ensure_ascii=False)[:200])
+    print('   page written:', bool(wait(lambda: os.path.exists(page), 30, 0.5)))
+    before = os.path.getmtime(page) if os.path.exists(page) else 0
+    turn(engine, server, 'kaydet: panoyu canlı tut', 90)
+    got = wait(lambda: 'Panoyu canlı tut' in open(page).read() and os.path.getmtime(page) > before, 30, 0.5)
+    print('3) record rewrote p/<key>.js:', bool(got))
+    row = wait(lambda: next((p for p in (board_of(home) or {}).get('projects', []) if p.get('root') == project and (p.get('requests') or {}).get('written') == 2), None), 30, 0.5)
+    print('   board row now:', json.dumps((row or {}).get('requests'), ensure_ascii=False)[:400])
+    print('   ledger row:', json.dumps([r for r in read_json(path)['requests'] if r['id'] == 'R5'], ensure_ascii=False)[:300])
+    plugin_page = os.path.join(REPO, 'mods', 'projects', 'page')
+    same = [n for n in ('index.html', 'page.js', 'project.html') if os.path.exists(os.path.join(own, n)) and open(os.path.join(own, n)).read() == open(os.path.join(plugin_page, n)).read()]
+    print('4) page files copied without a press:', same)
     print('bad log:', bad_lines(log)[:5])
     engine.close()
     server.close()

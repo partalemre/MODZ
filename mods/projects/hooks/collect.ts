@@ -13,7 +13,8 @@ import { refreshOpenPages } from './project-page'
 import { resolveRoots } from './roots'
 import { isAgentFile, scanFiles, sessionOf } from './scan'
 import type { ScanIo } from './scan'
-import type { Chat, Estimate, FileSum, Git, LeftOff, PlanRow, Project, Snapshot } from '../types'
+import { withRequests } from './board-requests'
+import type { Chat, Estimate, FileSum, Git, LeftOff, LogRow, PlanRow, Project, Snapshot } from '../types'
 
 // Everything that touches the disk or a process to make the snapshot. Read only, but for this mod's own folder.
 
@@ -29,6 +30,15 @@ const COMMITS_SHOWN = 15
 const ESTIMATE_TOKENS = 400
 const ESTIMATE_TIMEOUT_MS = 45_000
 const RUN_MS = 8000
+// The main line's newest commits the board shows, in one `git log`: fields and records apart by control characters a
+// message does not hold.
+const LOG_SHOWN = 40
+const FIELD = '\x1f'
+const RECORD = '\x1e'
+const LOG_FORMAT = '--format=%ct%x1f%s%x1f%b%x1e'
+const PR_MERGE = /^Merge pull request #(\d+) from /
+const ORIGIN_HEAD = /^ref:\s*(refs\/remotes\/\S+)/
+const MS_PER_S = 1000
 // The engine refuses a read or write over 4 MiB (4,194,304 bytes); a non-ASCII letter takes two bytes for one character.
 export const FILE_MAX_CHARS = 3_500_000
 
@@ -71,7 +81,7 @@ async function run(io: Io, argv: readonly string[]): Promise<string> {
   return done.exitCode === 0 ? done.stdout : ''
 }
 
-type GitFacts = Omit<Git, 'dirty'> & { firstCommit: string }
+type GitFacts = Omit<Git, 'dirty'> & { firstCommit: string; log: LogRow[] }
 
 // Per folder, the git facts that move only when HEAD does, so a timed read runs one `git status` and not five commands.
 const gitKept = new Map<string, { stamp: string; facts: GitFacts | null }>()
@@ -79,22 +89,46 @@ const gitKept = new Map<string, { stamp: string; facts: GitFacts | null }>()
 // shortcut: a `.git` file (a linked worktree) has no stamp and is read whole every time.
 async function gitStamp(io: Io, root: string): Promise<string> {
   const mtimes = async (dir: string, names: readonly string[]) => (await io.list(dir).catch(() => [])).filter(entry => names.includes(entry.name)).map(entry => `${entry.name}:${entry.mtimeMs}`)
-  const stamp = [...(await mtimes(`${root}/.git`, ['HEAD', 'index'])), ...(await mtimes(`${root}/.git/logs`, ['HEAD']))]
+  // FETCH_HEAD: a fetch moves the remote's main line, which the log reads, and nothing else here.
+  const stamp = [...(await mtimes(`${root}/.git`, ['HEAD', 'index', 'FETCH_HEAD'])), ...(await mtimes(`${root}/.git/logs`, ['HEAD']))]
 
   return stamp.join(' ')
 }
 
 async function readFacts(io: Io, root: string): Promise<GitFacts | null> {
   const git = (...args: string[]) => run(io, ['git', '-C', root, ...args])
-  const log = (await git('log', '-1', '--format=%h%x09%ct%x09%s')).trim()
-  if (log === '') return null
-  const [head = '', at = '0', ...subject] = log.split('\t')
+  const last = (await git('log', '-1', '--format=%h%x09%ct%x09%s')).trim()
+  if (last === '') return null
+  const [head = '', at = '0', ...subject] = last.split('\t')
   // The commit a repository began with: every clone of it shares this, whatever its folder is called. With several,
   // the oldest listed, so one clone's extra history root does not split it.
   const firstCommit = (await git('rev-list', '--max-parents=0', 'HEAD')).trim().split('\n').at(-1) ?? ''
   const commits = Number((await git('rev-list', '--count', 'HEAD')).trim()) || 0
 
-  return { branch: (await git('branch', '--show-current')).trim(), head, subject: subject.join('\t'), commitAt: Number(at) * 1000, commits, firstCommit }
+  const log = logRowsOf(await git('log', '--first-parent', `-${LOG_SHOWN}`, LOG_FORMAT, await mainLineOf(io, root), '--'))
+
+  return { branch: (await git('branch', '--show-current')).trim(), head, subject: subject.join('\t'), commitAt: Number(at) * 1000, commits, firstCommit, log }
+}
+
+// The default branch as the remote names it, read from a file rather than asked of git; HEAD where there is none.
+async function mainLineOf(io: Io, root: string): Promise<string> {
+  const named = await Promise.resolve().then(() => io.read(`${root}/.git/refs/remotes/origin/HEAD`)).catch(() => '')
+
+  return ORIGIN_HEAD.exec(named.trim())?.[1] ?? 'HEAD'
+}
+
+/** `git log` records as the board's rows: a pull request's merge commit by the PR's title (its body's first line). A
+ * record with no commit time is not a commit and is left out. */
+export function logRowsOf(output: string): LogRow[] {
+  return output.split(RECORD).flatMap(record => {
+    const [time = '', subject = '', body = ''] = record.replace(/^\n/, '').split(FIELD)
+    const seconds = Number(time)
+    if (time.trim() === '' || !Number.isInteger(seconds)) return []
+    const merged = PR_MERGE.exec(subject)
+    const title = body.split('\n').map(line => line.trim()).find(line => line !== '') ?? ''
+
+    return [merged === null ? { at: seconds * MS_PER_S, subject, pr: null } : { at: seconds * MS_PER_S, subject: title || subject, pr: Number(merged[1]) }]
+  })
 }
 
 async function factsOf(io: Io, root: string): Promise<GitFacts | null> {
@@ -107,14 +141,19 @@ async function factsOf(io: Io, root: string): Promise<GitFacts | null> {
   return facts
 }
 
-export async function readGit(io: Io, root: string): Promise<Git | null> {
+// The git facts and the main line's log of one folder; null when it is no repository git can read.
+async function readGitAndLog(io: Io, root: string): Promise<{ git: Git; log: LogRow[] } | null> {
   const facts = await factsOf(io, root)
   if (facts === null) return null
-  const { firstCommit: _first, ...rest } = facts
+  const { firstCommit: _first, log, ...rest } = facts
   // Edits to files move no stamp, so the working tree is always read.
   const dirty = (await run(io, ['git', '-C', root, '--no-optional-locks', 'status', '--porcelain'])).split('\n').filter(line => line !== '').length
 
-  return { ...rest, dirty }
+  return { git: { ...rest, dirty }, log }
+}
+
+export async function readGit(io: Io, root: string): Promise<Git | null> {
+  return (await readGitAndLog(io, root))?.git ?? null
 }
 
 async function readLeftOff(io: Io, grown: Grown, cache: Cache): Promise<LeftOff | null> {
@@ -154,7 +193,9 @@ async function firstCommitOf(io: Io, grown: Grown): Promise<string> {
 type Spec = { plans: PlanRow[]; estimates: Record<string, Estimate>; cache: Cache; chats: ChatCache; nowMs: number }
 
 async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
-  const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null
+  const read = grown.isGit ? await readGitAndLog(io, grown.root).catch(() => null) : null
+  const git = read?.git ?? null
+  const log = read?.log ?? []
   const estimate = bestEstimate(grown, spec.estimates)
   const { newest, chatFiles, ...rest } = grown
   const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => [])
@@ -167,8 +208,10 @@ async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ''),
     leftOff: withWholeTasks(await readLeftOff(io, grown, spec.cache).catch(() => null), chats, newest),
     chats,
+    ...(log.length > 0 ? { log } : {}),
   }
 }
+
 
 // One pass: changed transcripts, projects, then each shown project's plans, git and last words.
 export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'build') => void): Promise<Snapshot> {
@@ -209,7 +252,7 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   cache.chats = chats
   await saveCache(io, paths.own, { cache, before: [cacheText, idsText] })
 
-  const snapshot = { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size }
+  const snapshot = await withRequests(io, paths.own, { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size })
   // An open project page follows every read, even one that leaves the board as it was (a live chat's new turn).
   await refreshOpenPages(io, paths.own, snapshot)
 

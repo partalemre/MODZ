@@ -1,12 +1,14 @@
 import type { FileRows } from './asks-awk'
 import { answerLine, newClock, openTurn, tick } from './asks-clock'
+import { jobsOfLine } from './asks-jobs'
+import type { JobCall } from './asks-jobs'
 import { addUsd, usdOf } from './prices'
 import type { Usage } from './prices'
 import type { HelperRun } from '../types'
 
 // A helper's own transcript, summed: what it spent, how long it ran, what it noted down. Its `.meta.json` ties it to
 // the Agent call that launched it (`toolUseId`), in its chat or, for a helper's helper, in that helper's transcript
-// (`parentAgentId`).
+// (`parentAgentId`). A helper that ran Sol or Neon (a courier) keeps those jobs: they are filed beside it.
 
 const NOTES_MAX = 12
 const AGENT_PREFIX = 'agent-'
@@ -17,7 +19,7 @@ const NOTE_FIELDS: Record<string, readonly [string, string]> = {
 }
 
 export type Meta = { toolUseId: string; parentAgentId: string; type: string; description: string; isFinished: boolean }
-export type HelperDigest = Omit<HelperRun, 'isFinished' | 'startedAt'> & { first: string; last: string; meta: Meta; answers: Record<string, Answer> }
+export type HelperDigest = Omit<HelperRun, 'isFinished' | 'startedAt'> & { first: string; last: string; meta: Meta; answers: Record<string, Answer>; jobs: JobCall[] }
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -82,14 +84,14 @@ function totals(answers: Readonly<Record<string, Answer>>): Pick<HelperDigest, '
 }
 
 // A call row follows its line's usage row, so it is the answer last named; calls before any answer are the file's own.
-function answersOf(rows: FileRows, notes: string[]): { answers: Record<string, Answer>; usage: Map<string, Usage> } {
+function answersOf(rows: FileRows, notes: string[], jobs: JobCall[]): { answers: Record<string, Answer>; usage: Map<string, Usage> } {
   const usage = new Map<string, Usage>()
   const calls = new Map<string, number>()
   let current = `start:${agentIdOf(rows.path)}`
   for (const event of rows.events) {
     if (event.kind === 'usage') { usage.set(event.id, event.usage); current = event.id }
     else if (event.kind === 'call' || event.kind === 'line') calls.set(current, (calls.get(current) ?? 0) + 1)
-    if (event.kind === 'line') notesOf(event.json, notes)
+    if (event.kind === 'line') { notesOf(event.json, notes); jobs.push(...jobsOfLine(event.json)) }
   }
   const answers: Record<string, Answer> = {}
   for (const [id, one] of usage) answers[id] = [one.input + one.cacheWrite + one.output, one.cacheRead, usdOf(one), calls.get(id) ?? 0]
@@ -117,10 +119,11 @@ function workingMs(rows: FileRows): number {
 /** A helper's transcript rows and meta, summed. */
 export function digestHelper(rows: FileRows, meta: Meta): HelperDigest {
   const notes: string[] = []
-  const { answers, usage } = answersOf(rows, notes)
+  const jobs: JobCall[] = []
+  const { answers, usage } = answersOf(rows, notes, jobs)
   const ms = workingMs(rows)
 
-  return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers }
+  return { id: agentIdOf(rows.path), description: meta.description, type: meta.type, model: modelOf(usage), ms, ...totals(answers), notes, first: rows.first, last: rows.last, meta, answers, jobs }
 }
 
 // A helper's helpers are folded into the helper the chat launched, so a step's figure is what it cost in all; an
@@ -143,6 +146,8 @@ export function foldChildren(helpers: readonly HelperDigest[]): HelperDigest[] {
       for (const [key, answer] of Object.entries(one.answers)) if (!(key in answers)) answers[key] = answer
     }
 
-    return { ...top, ...totals(answers) }
+    const jobs = new Map(chain.flatMap(one => one.jobs).map(job => [job.id, job]))
+
+    return { ...top, ...totals(answers), jobs: [...jobs.values()] }
   })
 }

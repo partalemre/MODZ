@@ -1,6 +1,6 @@
 // A realistic project page: a café owner's menu site, 14 messages over 5 chats, 6 stated requests. Times count back
 // from `globalThis.FIXTURE_NOW` (tests) or the clock (the page), so the live ask stays live in a screenshot.
-// `globalThis.FIXTURE_EMPTY` gives the same project with an empty ledger, the first view any project will have.
+// One helper is Sol's (Codex), one chat was Neon's (Antigravity). `globalThis.FIXTURE_EMPTY` gives the same project with an empty ledger, the first view any project will have.
 ;(() => {
   const now = globalThis.FIXTURE_NOW ?? Date.now()
   const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR
@@ -73,6 +73,7 @@
     ask(9, 'C', 7 * DAY - 2 * HOUR, 'Bunu beğenmedim, eskisine dön.', { ms: 3 * MIN, tokens: 9000, usd: 0.07, tools: 2 }),
     ask(10, 'D', 5 * DAY, 'Her pazartesi ana sayfada haftanın kampanyası çıksın, cumartesi akşamı kendiliğinden kalksın.', {
       scope: 'first_task', ms: 80 * MIN, tokens: 265000, usd: 2.2, tools: 40,
+      helpers: [{ ...helper('h7', 'Kampanya metnini yaz', 'codex', 'gpt-6.1-sol', 5, 22000, null), via: 'codex', steps: 14, report: 'Üç başlık yazdım; en kısası vitrine uygun.' }], loose: ['h7'],
       lists: [{ intro: 'Haftalık kampanya alanı.', steps: [step('Kampanya alanını tasarla', 'done', 5 * DAY, 18, [], 11), step('Gün ve saate göre göster', 'done', 5 * DAY - 20 * MIN, 34, [], 22), step('Cumartesi kaldırmayı dene', 'doing', 5 * DAY - 56 * MIN, 0, [], 6), step('Sana nasıl değiştireceğini anlat', 'todo')] }],
     }),
     ask(11, 'D', 5 * DAY - 3 * HOUR, 'Kampanya görselini ben yükleyeyim, bunun için basit bir yükleme yeri olsun.', {
@@ -93,19 +94,19 @@
   ].reverse()
 
   const row = (n, text, state, o) => ({
-    id: `R${n}`, text, state, note: o.note ?? '', asks: o.asks, steps: o.steps ?? [], by: o.by ?? 'chat', at: iso(o.at), changedAt: iso(o.changed ?? o.at), chat: o.chat ?? '',
+    id: `R${n}`, text, state, ...(o.topic ? { topic: o.topic } : {}), note: o.note ?? '', asks: o.asks, steps: o.steps ?? [], by: o.by ?? 'chat', at: iso(o.at), changedAt: iso(o.changed ?? o.at), chat: o.chat ?? '',
     history: o.history ?? [{ state, at: iso(o.at), by: o.by ?? 'chat', chat: o.chat ?? '' }],
   })
   const requests = [
-    row(1, 'Telefonda düzgün görünen, üç başlıklı menü sitesi', 'seen', { asks: [id(1, 'A'), id(2, 'A')], at: 12 * DAY, changed: 10 * DAY, by: 'owner', note: 'Site kuruldu, fiyatlar TL, fotoğraflar eklendi.',
+    row(1, 'Telefonda düzgün görünen, üç başlıklı menü sitesi', 'seen', { topic: 'Menü', asks: [id(1, 'A'), id(2, 'A')], at: 12 * DAY, changed: 10 * DAY, by: 'owner', note: 'Site kuruldu, fiyatlar TL, fotoğraflar eklendi.',
       steps: [0, 1, 2, 3, 4].map(s => ({ ask: id(1, 'A'), list: 0, step: s })),
       history: [{ state: 'doing', at: iso(12 * DAY), by: 'chat', chat: CHATS.A[0] }, { state: 'written', at: iso(11.9 * DAY), by: 'chat', chat: CHATS.A[0] }, { state: 'seen', at: iso(10 * DAY), by: 'owner', chat: '' }] }),
-    row(2, 'Siteyi internete koymak', 'live', { asks: [id(3, 'A')], at: 11 * DAY, note: 'Yayında; bağlantı verildi.', steps: [{ ask: id(3, 'A'), list: 0, step: 3 }] }),
-    row(3, 'Masadan QR ile sipariş, siparişler WhatsApp\'tan gelsin', 'doing', { asks: [id(4, 'B'), id(5, 'B')], at: 9 * DAY, changed: 9 * DAY - 4 * HOUR, note: 'Form ve QR kodları hazır; WhatsApp için hesap bekleniyor.',
+    row(2, 'Siteyi internete koymak', 'live', { topic: 'Yayın', asks: [id(3, 'A')], at: 11 * DAY, note: 'Yayında; bağlantı verildi.', steps: [{ ask: id(3, 'A'), list: 0, step: 3 }] }),
+    row(3, 'Masadan QR ile sipariş, siparişler WhatsApp\'tan gelsin', 'doing', { topic: 'Sipariş', asks: [id(4, 'B'), id(5, 'B')], at: 9 * DAY, changed: 9 * DAY - 4 * HOUR, note: 'Form ve QR kodları hazır; WhatsApp için hesap bekleniyor.',
       steps: [0, 1, 2, 3].map(s => ({ ask: id(4, 'B'), list: 0, step: s })) }),
     row(4, 'Sitenin altına Instagram bağlantısı', 'open', { asks: [id(12, 'E')], at: 2 * DAY, note: 'Hesap adı bekleniyor.' }),
-    row(5, 'Daha samimi bir yazı tipi', 'dropped', { asks: [id(8, 'C'), 'a0000000-0000-4000-8000-000000000000:deadbeef'], at: 7 * DAY, by: 'compile' }),
-    row(6, 'Pazartesi çıkıp cumartesi kalkan haftalık kampanya', 'written', { asks: [id(10, 'D')], at: 5 * DAY, note: 'Yazıldı; cumartesi kaldırma denenmedi.',
+    row(5, 'Daha samimi bir yazı tipi', 'dropped', { topic: 'Menü', asks: [id(8, 'C'), 'a0000000-0000-4000-8000-000000000000:deadbeef'], at: 7 * DAY, by: 'compile' }),
+    row(6, 'Pazartesi çıkıp cumartesi kalkan haftalık kampanya', 'written', { topic: 'Kampanya', asks: [id(10, 'D')], at: 5 * DAY, note: 'Yazıldı; cumartesi kaldırma denenmedi.',
       steps: [{ ask: id(10, 'D'), list: 0, step: 0 }, { ask: id(10, 'D'), list: 0, step: 1 }, { ask: id(3, 'A'), list: 0, step: 9 }] }),
   ]
   const key = 'KahveDuragi-1x2y3z'
@@ -118,12 +119,14 @@
       git: { branch: 'feature/yorumlar', head: 'a1b2c3d', subject: 'Yorum kartı eklendi', commitAt: now - 2 * HOUR, dirty: 3, commits: 41 },
       plans: [], percent: { kind: 'estimate', value: 64, at: now - DAY, isStale: false, basis: 'menü ve sipariş çalışıyor, yorumlar sürüyor' },
       estimate: null, leftOff: { title: 'Yorum onay ekranı', prompt: '', reply: '', recap: 'Onaysız yorumları gizleme adımı sürüyor; sonra sana nasıl kullanılacağı gösterilecek.', tasks: [], at: iso(MIN) },
-      chats: [], kinds: [], runs: [],
+      chats: [{ id: CHATS.E[0], title: CHATS.E[1], first: iso(2 * DAY), last: iso(MIN), isLive: true, tokens: 488000, tasks: [], earlier: [], recap: '' }], kinds: [], runs: [],
+      log: [{ at: now - 2 * HOUR, subject: 'Yorum kartı eklendi', pr: 12 }, { at: now - DAY, subject: 'Kampanya alanı', pr: null }],
     },
     asks,
     ledger: { version: 1, project: '/Users/ayse/Projects/KahveDuragi', nextId: 7, requests: globalThis.FIXTURE_EMPTY ? [] : requests },
     ledgerPath: `/Users/ayse/.claude/mods/projects/ledger/${key}.json`,
     unreadChats: 1,
+    outside: [{ id: 'o1', via: 'antigravity', title: 'Menü fotoğrafları', first: iso(3 * DAY), last: iso(3 * DAY - HOUR), model: 'gemini-3-pro', tokens: null, steps: 22, prompt: 'Fotoğrafları daha sıcak tonlara çek.', reply: 'Tonlar ısıtıldı; üç fotoğraf yeniden kaydedildi.' }],
   }
   if (typeof window !== 'undefined' && window.onProjectPage) window.onProjectPage()
 })()

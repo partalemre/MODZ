@@ -1,7 +1,8 @@
 import { fitText } from './kit/svg-metrics'
 import type { Measure } from './kit/svg-metrics'
 import { words } from './words'
-import type { Percent, RequestCounts } from '../types'
+import { lang } from './kit/lang'
+import type { Percent, RequestCounts, Work } from '../types'
 
 // A request list as the four questions read it. `live` and `seen` are both done; dropped requests are no work left, so
 // `counted` (the "of N") leaves them out.
@@ -118,6 +119,43 @@ export function restText(tally: Tally): string {
   const dropped = tally.dropped > 0 && tally.counted > 0 ? [say.restDropped(tally.dropped)] : []
 
   return [...todo, ...dropped].join(' · ')
+}
+
+const MINUTE_MS = 60_000
+const HOURS_FROM_MIN = 90
+const MINUTE_STEP = 5
+const HALF_HOUR_MIN = 30
+
+// A working time as a person says it: minutes to the nearest five under an hour and a half, half hours after.
+export function workSpanText(ms: number): string {
+  const say = words()
+  const minutes = ms / MINUTE_MS
+  if (minutes < HOURS_FROM_MIN) return say.workMinutes(Math.max(MINUTE_STEP, Math.round(minutes / MINUTE_STEP) * MINUTE_STEP))
+
+  return say.workHours((Math.round(minutes / HALF_HOUR_MIN) / 2).toLocaleString(lang() === 'tr' ? 'tr-TR' : 'en-GB'))
+}
+
+/** What is left, a line each: the agents' share with the time it measured to, what waits on the owner, what waits on
+ * someone else. None for a list that is all done. `work` counts only when it was measured for this many rows. */
+export function leftLines(requests: RequestCounts, work: Work | undefined): string[] {
+  const say = words()
+  const tally = tallyOf(requests)
+  if (tally === null || tally.done === tally.counted) return []
+  const todo = requests.todo ?? requests.open + requests.doing
+  const agents = todo === 0 ? say.leftNone
+    : work !== undefined && work.rows === todo ? say.leftWork(todo, workSpanText(work.lowMs), workSpanText(work.highMs)) : say.leftPlain(todo)
+  const mine = requests.waitingOwner ?? 0
+  const others = requests.waitingOther ?? 0
+
+  return [agents, ...(mine > 0 ? [say.leftMine(mine)] : []), ...(others > 0 ? [say.leftOthers(others)] : [])]
+}
+
+/** The percent counted from the requests, as the row leads with it; '' when nothing can be counted. */
+export function countedPercent(requests: RequestCounts | undefined): string {
+  const tally = tallyOf(requests)
+  if (tally === null || tally.counted === 0) return ''
+
+  return words().percentOf(requests?.percent ?? Math.floor((tally.done / tally.counted) * 100))
 }
 
 const FOLD_SLACK = 1.15

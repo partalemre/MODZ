@@ -84,7 +84,7 @@ function pgDraw() {
   pgSet('top', pgV.header(page, w, now))
   pg$('hero').hidden = false
   pg$('main').hidden = false
-  pgSet('answer', pgV.answer(req, counts, w))
+  pgSet('answer', pgV.answer(req, counts, w, page))
   pgSet('map', pgV.map(req.stated, ui.group, w, now))
   pgSet('legend', pgV.legend(counts, ui.group, w))
   pgSet('trio', page.asks.length || req.stated.length ? pgV.trio(page, req, w, now) : '')

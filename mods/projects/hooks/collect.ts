@@ -303,5 +303,7 @@ export async function saveEstimate(io: Io, root: string, estimate: Estimate): Pr
   await io.storeSet(ESTIMATES_KEY, { ...(await estimatesOf(io)), [root]: estimate })
 }
 
-// Worth asking again: never estimated, or commits landed since.
-export const needsEstimate = (project: Project): boolean => project.percent.kind !== 'estimate' || project.percent.isStale
+// Worth asking again: never estimated, or commits landed since. A project whose requests are counted has a measured
+// percent, and no guess is asked for beside it.
+export const needsEstimate = (project: Project): boolean =>
+  (project.requests?.percent ?? null) === null && (project.percent.kind !== 'estimate' || project.percent.isStale)

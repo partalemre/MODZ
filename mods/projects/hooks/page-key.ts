@@ -21,3 +21,4 @@ export function pageKey(root: string): string {
 
 export const ledgerPath = (own: string, root: string): string => `${own}/ledger/${pageKey(root)}.json`
 export const pageDataPath = (own: string, root: string): string => `${own}/p/${pageKey(root)}.js`
+export const pacePath = (own: string, root: string): string => `${own}/pace/${pageKey(root)}.json`

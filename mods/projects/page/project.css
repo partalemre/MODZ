@@ -78,6 +78,10 @@ main { margin-top: 52px }
 .req-text { font-size: 15px; line-height: 1.45; overflow-wrap: anywhere }
 .is-dropped .req-text { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--line) }
 .is-expanded .req-text { font-weight: 600 }
+.left { margin-top: 10px; font-size: 15.5px; line-height: 1.5; color: var(--ink2); max-width: 64ch; text-wrap: pretty }
+.left .mine { font-weight: 600; color: var(--open) }
+.waits { padding: 1px 8px; border-radius: 999px; font-weight: 600; color: var(--ground); background: var(--open) }
+.waits-other { color: var(--ink2); background: none; border: 1px solid var(--line); font-weight: 400 }
 .req-meta { display: flex; align-items: baseline; gap: 12px; font-size: 12.5px; color: var(--ink3); white-space: nowrap }
 .topic { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink2); max-width: 22ch; overflow: hidden; text-overflow: ellipsis }
 .rid { min-width: 3.4ch; text-align: right }

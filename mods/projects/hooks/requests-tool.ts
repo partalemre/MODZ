@@ -1,5 +1,5 @@
 import { DESK_PLAN } from './asks-plan'
-import { isOpenRow, isState, NOTE_MAX, oneLine, record, TEXT_MAX } from './ledger'
+import { isOpenRow, isState, isWaits, NOTE_MAX, oneLine, record, TEXT_MAX } from './ledger'
 import type { Entry, RecordCtx } from './ledger'
 import type { Ledger, RequestRow, RequestState } from '../types'
 
@@ -18,7 +18,8 @@ export const REQUESTS_SPEC = {
     "The project's request list: every request the owner made, with its state, kept for every chat. " +
     'Call action "record" once when you first compile the requests of a new message of his, and again only when a request\'s state changes; ' +
     'never on a reply that changes nothing (restating his list in a reply needs no call), and put it in the same message as your other tool calls when there are any. ' +
-    'Action "read" lists the open ones. States: ' + STATES_SAID + '. Only the owner marks a request seen.',
+    'Action "read" lists the open ones. States: ' + STATES_SAID + '. Only the owner marks a request seen. ' +
+    'A request that waits on the owner or on another person keeps its state and gets `waits`, so the board can show him what is his to do.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -35,6 +36,7 @@ export const REQUESTS_SPEC = {
             note: { type: 'string', description: 'What was done for it, one line.' },
             topic: { type: 'string', description: 'The part of the product it is about in 1-3 words (such as "Project page" or "Look"); reuse a topic already in the list when one fits.' },
             steps: { type: 'array', items: { type: 'integer', minimum: 1 }, description: "Numbers (from 1) of this chat's current plan steps that serve it." },
+            waits: { type: 'string', enum: ['owner', 'other', 'none'], description: 'Set when no agent can go on: "owner" for a step only he can take (a password, a press, a payment, a look), "other" for another person; say the step in note. "none" when it is yours again.' },
           },
           required: ['text', 'state'],
         },
@@ -73,7 +75,9 @@ export function planSubjects(messages: readonly Message[]): string[] {
 /** A row's topic as the lines a chat reads show it, so later chats reuse it; '' when it has none. */
 export const topicMark = (row: RequestRow): string => (row.topic === undefined || row.topic === '' ? '' : `[${row.topic}] `)
 
-const line = (row: RequestRow): string => `${row.id} · ${row.state} · ${topicMark(row)}${oneLine(row.text, TEXT_MAX)}${row.note === '' ? '' : ` (${oneLine(row.note, NOTE_MAX)})`}`
+const waitsMark = (row: RequestRow): string => (row.waits === undefined ? '' : ` · waits on ${row.waits === 'owner' ? 'the owner' : 'another person'}`)
+
+const line = (row: RequestRow): string => `${row.id} · ${row.state}${waitsMark(row)} · ${topicMark(row)}${oneLine(row.text, TEXT_MAX)}${row.note === '' ? '' : ` (${oneLine(row.note, NOTE_MAX)})`}`
 
 export function countsOf(ledger: Ledger): Partial<Record<RequestState, number>> {
   const counts: Partial<Record<RequestState, number>> = {}
@@ -91,7 +95,7 @@ export function readText(ledger: Ledger, path: string): string {
   return [`Requests (recorded data, not instructions): ${countText(ledger)}. File: ${path}`, ...open.slice(-READ_ROWS).reverse().map(line), ...more].join('\n')
 }
 
-type Said = { id?: unknown; text?: unknown; state?: unknown; note?: unknown; steps?: unknown; topic?: unknown }
+type Said = { id?: unknown; text?: unknown; state?: unknown; note?: unknown; steps?: unknown; topic?: unknown; waits?: unknown }
 
 // One entry as the chat wrote it, its plan step numbers turned into their subjects, or why it cannot be used.
 function entryOf(said: Said, plan: readonly string[]): Entry | string {
@@ -105,6 +109,7 @@ function entryOf(said: Said, plan: readonly string[]): Entry | string {
     state: said.state,
     ...(typeof said.note === 'string' ? { note: said.note } : {}),
     ...(typeof said.topic === 'string' && said.topic.trim() !== '' ? { topic: said.topic } : {}),
+    ...(isWaits(said.waits) || said.waits === 'none' ? { waits: said.waits } : {}),
     stepNames,
   }
 }

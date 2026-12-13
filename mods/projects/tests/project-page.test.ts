@@ -257,3 +257,26 @@ test('both languages have every word', () => {
   const keys = (o: any, at = ''): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`]))
   expect(keys(W.en).sort()).toEqual(keys(W.tr).sort())
 })
+
+test('the answer ends with the counted percent, what is left for the agents, and whose move the rest is', () => {
+  // The fixture's five counted rows: two done, one each under way, built and missing.
+  const withWaits = (waits: Record<string, string>, work?: unknown) => {
+    const held = { ...page, project: { ...page.project, requests: work === undefined ? undefined : { work } }, ledger: { ...page.ledger, requests: page.ledger.requests.map((row: any) => (waits[row.state] ? { ...row, waits: waits[row.state] } : row)) } }
+    const r = M.requests(held)
+
+    return { held, r, text: clean(V.answer(r, M.counts(r.stated), tr, held)) }
+  }
+  const plain = withWaits({})
+  expect(plain.text).toContain('%40 tamamlandı. Ajanlara kalan 2 iş.')
+  expect(plain.text).not.toContain('bekliyor')
+  const measured = withWaits({}, { rows: 2, lowMs: 18 * 60000, highMs: 88 * 60000, sample: 30 })
+  expect(measured.text).toContain('Ajanlara kalan 2 iş: 20 dk ile 90 dk arası çalışma.')
+  // A time measured for another count of rows is not said.
+  expect(withWaits({ open: 'owner' }, { rows: 2, lowMs: 1, highMs: 2, sample: 30 }).text).toContain('Ajanlara kalan 1 iş. Biri senin adımını bekliyor.')
+  const held = withWaits({ open: 'owner', doing: 'other', written: 'owner' })
+  expect(held.text).toContain("Ajanlara kalan iş yok. 2'si senin adımını bekliyor. Biri başka birinde bekliyor.")
+  const mine = held.r.stated.find((i: any) => i.row.waits === 'owner')
+  expect(clean(V.rowHead(mine, ctxOf(), tr, NOW))).toContain('Sende')
+  expect(V.rowHead(held.r.stated.find((i: any) => i.row.waits === 'other'), ctxOf(), tr, NOW)).toContain('waits-other')
+  expect(clean(V.answer(req(), M.counts(req().stated), W.en, page))).toContain('40% done. 2 left for the agents.')
+})

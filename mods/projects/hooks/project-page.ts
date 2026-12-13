@@ -7,7 +7,8 @@ import { NO_RECORDS, homeOf, readToolRecords } from './outside-read'
 import { resolveLinks } from './ledger-links'
 import { readLedger } from './ledger-io'
 import { filesFromCache, projectFilesOf } from './project-files'
-import { ledgerPath, pageDataPath, pageKey } from './page-key'
+import { paceOf } from './pace'
+import { ledgerPath, pacePath, pageDataPath, pageKey } from './page-key'
 import type { FileSum, Project, ProjectPage, Snapshot } from '../types'
 
 // The project page's data: every request the owner wrote in the project's chats (measured) beside the ledger
@@ -28,8 +29,12 @@ export async function buildProjectPage(io: Io, spec: { own: string; project: Pro
   const read = await readAsks(io, { own, files, nowMs, lang: language, tools })
   const path = ledgerPath(own, project.root)
   const ledger = resolveLinks(await readLedger(io, path, project.root), read.asks)
+  const pace = paceOf(ledger, read.asks, nowMs)
 
-  return { at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path, unreadChats: read.unreadChats, outside: outsideChats(tools, folders) }
+  return {
+    at: nowMs, language, key: pageKey(project.root), project: { ...project, pageKey: pageKey(project.root) }, asks: read.asks, ledger, ledgerPath: path,
+    unreadChats: read.unreadChats, outside: outsideChats(tools, folders), ...(pace === undefined ? {} : { pace }),
+  }
 }
 
 const scriptOf = (page: ProjectPage): string =>
@@ -47,6 +52,8 @@ function fitted(page: ProjectPage): string {
 
 export async function writeProjectPage(io: Io, own: string, page: ProjectPage): Promise<void> {
   await io.write(pageDataPath(own, page.project.root), fitted(page))
+  // The board reads the pace from here: it holds no asks of its own. A page with too few measured says so with `null`.
+  await io.write(pacePath(own, page.project.root), JSON.stringify(page.pace ?? null))
   await writeLauncher(io, own, page.project.root)
 }
 

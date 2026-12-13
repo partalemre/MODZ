@@ -14,6 +14,9 @@ opens the same thing large in your browser.
   with its note, your own words, the plan that served it and who worked on it (Claude's helpers by trade, and the runs
   handed to Codex or Antigravity), listed by state, by topic or in asking order. Conversations no row holds yet stay
   visible at the end, so nothing you asked drops out of sight.
+- **The pane** (in the app): the list gives each project its "197/219", the band and the next request; a project
+  opened gives the same sentence, **Open the project page**, the requests waiting for your look (five at a time, each
+  with **Saw it**), what is next, the latest changes and chats, and one closed **Details** fold for the rest.
 - **Kept up to date without the pane.** A change to the request list and the end of each turn rewrite that project's
   page and board row; a board older than ten minutes is read again whole, and the projects without a page get one,
   three a read. The pages re-read their data every few seconds, so a tab left open follows the work.
@@ -57,3 +60,6 @@ Every request you made in a project, kept in one ordered list with its state, so
 
 Estimate costs tokens only when you press it; the compile on its own is described above. The first read takes a few minutes on a large history, then only changed files
 are read. Everything stays on disk in `<config>/modz-projects/`, including your last prompts and every chat's title and steps in `data.js`.
+Work handed to other tools is read from their own records on this machine (`~/.codex/sessions`, Antigravity's summary
+database), never from their sign-in files: the title, the model, the token count and the first few hundred characters
+of what was asked and answered are kept in `outside/codex.json` and in the project's page data.

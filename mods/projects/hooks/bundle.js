@@ -3922,6 +3922,9 @@ function parseNeonRows(text) {
   });
 }
 
+const COLD_FILES = 40;
+const COLD_HOLD_MS = 10 * 60000;
+const WINDOWS_PATH = /^[A-Za-z]:/;
 const NO_RECORDS = { home: "", codex: [], titles: new Map, neon: [] };
 const CACHE_VERSION = 1;
 const CACHE_MAX_CHARS$1 = 3500000;
@@ -4004,13 +4007,22 @@ async function readCodex(io, spec) {
   for (const one of found)
     if (isFresh(one))
       files[one.path] = cache.files[one.path];
-  for (let at = 0;at < stale.length; at += BATCH) {
-    const batch = stale.slice(at, at + BATCH);
-    const read = parseCodexRows(await awkRows(io, batch.map((one) => one.path), zstd));
-    for (const one of batch)
-      if (read.has(one.path))
-        files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null };
-  }
+  const readStale = async () => {
+    for (let at = 0;at < stale.length; at += BATCH) {
+      const batch = stale.slice(at, at + BATCH);
+      const read = parseCodexRows(await awkRows(io, batch.map((one) => one.path), zstd));
+      for (const one of batch)
+        if (read.has(one.path))
+          files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null };
+    }
+    return true;
+  };
+  const lockIo = { ...io, now: io.now ?? (async () => spec.nowMs), wait: async () => {
+    return;
+  }, platform: WINDOWS_PATH.test(spec.own) ? "win32" : "posix" };
+  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside/codex-read`, COLD_HOLD_MS, readStale).catch(() => null);
+  if (didRead === null)
+    return Object.values(files).flatMap((kept) => kept.record === null ? [] : [kept.record]);
   const next = { version: CACHE_VERSION, files };
   held.set(cachePath, next);
   const isChanged = stale.length > 0 || Object.keys(cache.files).length !== Object.keys(files).length;
@@ -4730,12 +4742,14 @@ async function otherPages(io, ctx, snapshot) {
   const { own } = ctx.paths;
   const written = new Map((await io.list(`${own}/p`).catch(() => [])).map((entry) => [entry.name, entry.mtimeMs]));
   const made = new Set;
+  let tried = 0;
   for (const project of snapshot.projects) {
-    if (made.size >= PAGES_PER_READ)
+    if (tried >= PAGES_PER_READ)
       break;
     const pageAt = written.get(`${pageKey(project.root)}.js`) ?? 0;
     if (project.root === ctx.root || pageAt >= (Date.parse(project.lastAt) || 0))
       continue;
+    tried += 1;
     const built = await buildProjectPage(io, { own, project, files: await filesOf(io, own, project), nowMs: await io.now() }).then((page) => writeProjectPage(io, own, page).then(() => true)).catch((error) => (io.log?.(`projects: no page for ${project.name} (${why$2(error)})`), false));
     if (built)
       made.add(project.root);
@@ -4747,10 +4761,12 @@ async function otherPages(io, ctx, snapshot) {
 async function fullRead(io, ctx) {
   const { own } = ctx.paths;
   const isStale = async () => await io.now() - await boardAt(io, own) > BOARD_STALE_MS;
-  if (boardGate.isReading || !await isStale())
+  if (boardGate.isReading)
     return null;
   boardGate.isReading = true;
   try {
+    if (!await isStale())
+      return null;
     const done = await claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
       if (!await isStale())
         return null;

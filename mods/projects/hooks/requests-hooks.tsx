@@ -217,6 +217,18 @@ function actsOf($: EngineInterface): RequestActs {
   }
 }
 
+const askedFor = new Set<string>()
+
+/** Reads the open project's ledger when this load of the mod has not read it: a project left open by an earlier load
+ * (a new build, a restart) is drawn with no press, and without this the pane said its list was never made. Once per
+ * project; a press on its row reads it again. */
+export function loadOnce($: EngineInterface, root: string): void {
+  if (root === '' || requestsHeld.ledgers.has(root) || askedFor.has(root)) return
+  askedFor.add(root)
+  requestsHeld.acts = actsOf($)
+  requestsHeld.acts.load(root)
+}
+
 async function platformOf($: EngineInterface): Promise<string> {
   if ((await $.env.get('OS').catch(() => undefined)) === 'Windows_NT') return 'win32'
   const uname = await $.process.run(['uname', '-s'], { timeoutMs: RUN_MS }).catch(() => ({ stdout: '' }))

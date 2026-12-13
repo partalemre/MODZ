@@ -401,3 +401,16 @@ test('at most five requests wait for his look in the pane; the rest are counted 
   expect(after.map((b: any) => b.props.key)).toEqual(['req:R6:seen', 'req:R5:seen', 'req:R4:seen', 'req:R3:seen', 'req:R2:seen'])
   expect(JSON.stringify(await pane.drawn())).toContain('1 more wait behind these')
 })
+
+test('a project left open by an earlier load of the mod shows its requests with no press', async ($: any, on: any) => {
+  const LOCK_SETTLE = 1000
+  // The app hands the kept choice back; no state.set is heard for it.
+  on('state.get', { plugin: 'projects', key: 'selected' }, () => ({ value: { value: '/w/app', version: 1 } }))
+  const { clock } = await withLedger($, on, ledgerOf([{ id: 'R1', text: 'Export to PDF', state: 'live', changedAt: 't1' }, { id: 'R2', text: 'Dark mode', state: 'open' }]))
+  const pane = await $.ui.mount(paneOf('desktop'))
+  await clock.advance(LOCK_SETTLE)
+  const drawn = JSON.stringify(await pane.drawn())
+  expect(drawn).toContain('Export to PDF')
+  expect(drawn).toContain('Saw it')
+  expect(drawn).not.toContain('No request list has been made')
+})

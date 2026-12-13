@@ -16,7 +16,7 @@ import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
 import { requestsHeld } from './requests-block'
-import { wireRequests } from './requests-hooks'
+import { loadOnce, wireRequests } from './requests-hooks'
 import type { PaneActions } from './view'
 import { words } from './words'
 import type { HubCard, Snapshot } from '../types'
@@ -290,10 +290,12 @@ export const register: Register = on => {
     const held = await read($, snapshotAtom)
     const snapshot = held === null ? null : withLiveNow(held, nowMs)
     const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
+    const selected = await read($, selectedAtom)
+    loadOnce($, selected)
     const tree = paneTree(ui, {
       isText: isTextSurface(ui, e.surface),
       snapshot,
-      selected: await read($, selectedAtom),
+      selected,
       openPlan: await read($, openPlanAtom),
       unfolded: await read($, unfoldedAtom),
       busy: await read($, busyAtom),

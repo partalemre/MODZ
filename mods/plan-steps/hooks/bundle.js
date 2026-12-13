@@ -1911,16 +1911,20 @@ function isOpenFor(value, pane) {
 }
 
 const NUDGE_CALLS = 15;
+const NUDGE_SECOND_CALLS = 45;
+const NUDGE_LATER_GAP = 90;
 const DESK_PLAN$1 = "mcp__ccd_turn__update_plan";
 const docAtom$2 = atom({ plugin: "plan-steps", key: "doc" }, null);
 const tasksAtom$2 = atom({ plugin: "plan-steps", key: "tasks" }, []);
 let calls = 0;
+let dueCalls = 0;
 let dueId = null;
 async function currentPlan$1($) {
   return resolvePlan(await read($, tasksAtom$2), await read($, docAtom$2));
 }
 const resetNudge = () => {
   calls = 0;
+  dueCalls = 0;
   dueId = null;
 };
 async function noteCall($, call) {
@@ -1928,15 +1932,20 @@ async function noteCall($, call) {
     return;
   const plan = await currentPlan$1($).catch(() => null);
   const isOpen = plan !== null && plan.steps.some((step) => step.status !== "completed");
-  if (countCall(call.agentId === undefined, isOpen))
+  const isMainLoop = call.agentId === undefined;
+  if (countCall(isMainLoop, isOpen)) {
+    dueId = call.tool_use_id;
+    dueCalls = calls;
+  } else if (dueId !== null && isMainLoop && isOpen)
     dueId = call.tool_use_id;
 }
-const NUDGE_TEXT = `Plan check: ${NUDGE_CALLS} tool calls since your task list last moved. If a step is finished, tick it now with ` + "the tool that keeps your list (update_plan with advance or done/start; else TodoWrite or TaskUpdate), one step " + "at a time, so the person sees the plan as it really stands.";
+const nudgeText = (runCalls) => `Plan check: ${runCalls} calls, list unmoved. Tick done steps now: ` + "update_plan advance/done/start, else TodoWrite/TaskUpdate; one at a time.";
+const isDueAt = (runCalls) => runCalls === NUDGE_CALLS || runCalls === NUDGE_SECOND_CALLS || runCalls > NUDGE_SECOND_CALLS && (runCalls - NUDGE_SECOND_CALLS) % NUDGE_LATER_GAP === 0;
 function countCall(isMainLoop, isOpenPlan) {
   if (!isMainLoop || !isOpenPlan)
     return false;
   calls += 1;
-  return calls % NUDGE_CALLS === 0;
+  return isDueAt(calls);
 }
 function wireNudge(on) {
   on("classic.PostToolUse", async ($, e, next) => {
@@ -1944,7 +1953,7 @@ function wireNudge(on) {
     if (dueId === null || e.tool_use_id !== dueId)
       return result;
     dueId = null;
-    return { ...result, additionalContext: [...result.additionalContext ?? [], NUDGE_TEXT] };
+    return { ...result, additionalContext: [...result.additionalContext ?? [], nudgeText(dueCalls)] };
   }).catch(($, e, next) => next(e));
 }
 
@@ -3622,6 +3631,7 @@ async function offerDoc($, doc, isRead = false) {
   if (doc === null || !isReplacing(await read($, docAtom), doc, isRead))
     return;
   await update($, docAtom, () => doc);
+  resetNudge();
   await touch($);
   await sync($);
 }

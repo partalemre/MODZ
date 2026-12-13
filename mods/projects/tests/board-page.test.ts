@@ -69,6 +69,11 @@ test('the board groups projects by how lately they were worked on and sums only 
   expect(sum).toContain("10 isteğin 6'sı yapıldı, 4 tanesi eksik ya da sürüyor")
 })
 
+test('the board tells a change without the coder\'s label in front', () => {
+  expect(BV.subject('chore: şeridi derle')).toBe('Şeridi derle')
+  expect(BV.subject('fix(kit): name a turn')).toBe('Name a turn')
+})
+
 test('the board has every word in both languages and draws no undefined', () => {
   const keys = (o: any, k = ''): string[] => Object.entries(o).flatMap(([name, v]) => (v && typeof v === 'object' ? keys(v, `${k}${name}.`) : [`${k}${name}`]))
   expect(keys(g.BOARD_WORDS.en).sort()).toEqual(keys(g.BOARD_WORDS.tr).sort())

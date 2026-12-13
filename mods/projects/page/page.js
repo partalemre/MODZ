@@ -75,6 +75,18 @@ document.addEventListener('mousemove', e => {
   $('tip').hidden = true
   if (t) tipTimer = setTimeout(() => { $('tip').innerHTML = t.dataset.tip; $('tip').hidden = false; placeTip(e.clientX, e.clientY) }, TIP_DELAY_MS)
 })
+// The same card for the keyboard: it stands under the thing in focus.
+document.addEventListener('focusin', e => {
+  const t = e.target.closest?.('[data-tip]') ?? null
+  if (!t || !e.target.matches(':focus-visible')) return
+  const box = t.getBoundingClientRect()
+  clearTimeout(tipTimer)
+  tipFor = t
+  $('tip').innerHTML = t.dataset.tip
+  $('tip').hidden = false
+  placeTip(box.left, box.bottom - 12)
+})
+document.addEventListener('focusout', () => { tipFor = null; $('tip').hidden = true })
 
 // data.js calls this on every re-read; only a snapshot that moved is drawn at once, the clock does the rest.
 window.onBoard = () => {

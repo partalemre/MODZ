@@ -3,12 +3,20 @@ import type { CodexRecord } from './outside-codex'
 import { NEON_SQL, parseNeonRows } from './outside-neon'
 import type { NeonRow } from './outside-neon'
 import type { Io } from './collect'
+import { claimed } from './ledger-lock'
 
 // Reading the other tools' stores from the home folder, never throwing: a store that is missing, a tool that is not
 // installed (awk, zstd, sqlite3) or a file that cannot be read gives nothing. Codex rollouts are summed once per file
 // stamp, kept in memory and in `<own>/outside/codex.json`, so a refresh reads only the files that changed.
 
-export type OutsideIo = Pick<Io, 'list' | 'spawn' | 'read' | 'write' | 'run' | 'exists'>
+export type OutsideIo = Pick<Io, 'list' | 'spawn' | 'read' | 'write' | 'run' | 'exists'> & Partial<Pick<Io, 'now'>>
+
+// More unread files than this is a first read (hundreds of files, most to unpack): one chat does it, the others wait
+// for its cache rather than unpack the same files beside it.
+export const COLD_FILES = 40
+// A first read that held its claim this long is taken to have died with its process.
+const COLD_HOLD_MS = 10 * 60_000
+const WINDOWS_PATH = /^[A-Za-z]:/
 /** What the other tools hold: Codex sessions (Sol's and the owner's), their titles by id, Antigravity's conversations. */
 export type ToolRecords = { home: string; codex: CodexRecord[]; titles: Map<string, string>; neon: NeonRow[] }
 
@@ -111,11 +119,19 @@ async function readCodex(io: OutsideIo, spec: { own: string; dir: string; nowMs:
   const stale = unread.filter(one => zstd !== '' || !one.path.endsWith(ZST))
   const files: Record<string, Kept> = {}
   for (const one of found) if (isFresh(one)) files[one.path] = cache.files[one.path] as Kept
-  for (let at = 0; at < stale.length; at += BATCH) {
-    const batch = stale.slice(at, at + BATCH)
-    const read = parseCodexRows(await awkRows(io, batch.map(one => one.path), zstd))
-    for (const one of batch) if (read.has(one.path)) files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null }
+  const readStale = async (): Promise<true> => {
+    for (let at = 0; at < stale.length; at += BATCH) {
+      const batch = stale.slice(at, at + BATCH)
+      const read = parseCodexRows(await awkRows(io, batch.map(one => one.path), zstd))
+      for (const one of batch) if (read.has(one.path)) files[one.path] = { stamp: one.stamp, readAt: spec.nowMs, record: read.get(one.path) ?? null }
+    }
+
+    return true
   }
+  const lockIo = { ...io, now: io.now ?? (async () => spec.nowMs), wait: async () => undefined, platform: WINDOWS_PATH.test(spec.own) ? 'win32' : 'posix' }
+  const didRead = stale.length <= COLD_FILES ? await readStale() : await claimed(lockIo, `${spec.own}/outside/codex-read`, COLD_HOLD_MS, readStale).catch(() => null)
+  // Another chat is at the first read: what is known so far is answered, and nothing is written over its cache.
+  if (didRead === null) return Object.values(files).flatMap(kept => (kept.record === null ? [] : [kept.record]))
   const next = { version: CACHE_VERSION, files }
   held.set(cachePath, next)
   const isChanged = stale.length > 0 || Object.keys(cache.files).length !== Object.keys(files).length

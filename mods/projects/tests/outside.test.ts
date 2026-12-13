@@ -12,7 +12,7 @@ import { parseCodexRows } from '../hooks/outside-codex'
 import type { CodexRecord } from '../hooks/outside-codex'
 import { isoOf, parseNeonRows } from '../hooks/outside-neon'
 import type { NeonRow } from '../hooks/outside-neon'
-import { homeOf, immutableUri, NO_RECORDS, readToolRecords } from '../hooks/outside-read'
+import { homeOf, immutableUri, NO_RECORDS, COLD_FILES, readToolRecords } from '../hooks/outside-read'
 import type { OutsideIo } from '../hooks/outside-read'
 import type { ToolRecords } from '../hooks/outside-read'
 
@@ -256,4 +256,44 @@ test('rollouts are read once per stamp, and compressed ones only when a zstd is 
   expect(asked.length).toBe(1)
   expect(again.codex.map(one => one.id)).toEqual(['s-a'])
   expect(await readToolRecords(io, { own: '/own-a', home: '', nowMs: NOW })).toBe(NO_RECORDS)
+})
+
+test('a first read of many rollouts is one chat\'s work: another chat that finds it under way reads nothing and writes no cache', async () => {
+  const day = '/h/.codex/sessions/2026/12/08'
+  const names = Array.from({ length: COLD_FILES + 1 }, (_, index) => `rollout-${index}.jsonl`)
+  const listing: Listing = {
+    '/h/.codex/sessions': [{ name: '2026', kind: 'dir', size: 0, mtimeMs: 0 }],
+    '/h/.codex/sessions/2026': [{ name: '12', kind: 'dir', size: 0, mtimeMs: 0 }],
+    '/h/.codex/sessions/2026/12': [{ name: '08', kind: 'dir', size: 0, mtimeMs: 0 }],
+    [day]: names.map(name => ({ name, kind: 'file', size: 10, mtimeMs: 1 })),
+  }
+  const files: Record<string, string> = {}
+  const world = { isHeld: true, spawned: 0, removed: 0 }
+  const io = {
+    list: async (dir: string) => listing[dir] ?? [],
+    read: async (path: string) => files[path] ?? '',
+    write: async (path: string, text: string) => { files[path] = text },
+    exists: async () => false,
+    run: async (argv: readonly string[]) => {
+      if (argv[0] === 'mkdir') return { exitCode: world.isHeld ? 1 : 0, stdout: '' }
+      if (argv[0] === 'rm') world.removed += 1
+
+      return { exitCode: argv[0] === 'rm' ? 0 : 1, stdout: '' }
+    },
+    spawn: (argv: readonly string[]) => {
+      world.spawned += 1
+      const out = argv.slice(4).map((path, index) => [`F\t${path}`, meta(`s-${world.spawned}-${index}`, at(0), '/w/app', 'codex_exec'), 'C\tgpt-sol', `E\t${at(0)}\t${at(5)}\t1`].join('\n')).join('\n')
+
+      return Object.assign((async function* () { yield { stream: 'stdout', text: out } })(), { result: Promise.resolve({ code: 0 }) })
+    },
+  } as unknown as OutsideIo
+  const waiting = await readToolRecords(io, { own: '/own-cold', home: '/h', nowMs: NOW })
+  expect(waiting.codex).toEqual([])
+  expect(world.spawned).toBe(0)
+  expect(files['/own-cold/outside/codex.json']).toBeUndefined()
+  world.isHeld = false
+  const read = await readToolRecords(io, { own: '/own-cold', home: '/h', nowMs: NOW })
+  expect(read.codex).toHaveLength(COLD_FILES + 1)
+  expect(world.removed).toBe(1)
+  expect(Object.keys(JSON.parse(files['/own-cold/outside/codex.json'] ?? '{}').files)).toHaveLength(COLD_FILES + 1)
 })

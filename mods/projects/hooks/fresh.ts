@@ -116,10 +116,13 @@ export async function otherPages(io: FreshIo, ctx: FreshCtx, snapshot: Snapshot)
   const { own } = ctx.paths
   const written = new Map((await io.list(`${own}/p`).catch(() => [])).map(entry => [entry.name, entry.mtimeMs]))
   const made = new Set<string>()
+  // A page that fails to build counts too: it is tried again at the next read, not three more in its place.
+  let tried = 0
   for (const project of snapshot.projects) {
-    if (made.size >= PAGES_PER_READ) break
+    if (tried >= PAGES_PER_READ) break
     const pageAt = written.get(`${pageKey(project.root)}.js`) ?? 0
     if (project.root === ctx.root || pageAt >= (Date.parse(project.lastAt) || 0)) continue
+    tried += 1
     const built = await buildProjectPage(io, { own, project, files: await filesOf(io, own, project), nowMs: await io.now() })
       .then(page => writeProjectPage(io, own, page).then(() => true))
       .catch((error: unknown) => (io.log?.(`projects: no page for ${project.name} (${why(error)})`), false))
@@ -135,9 +138,11 @@ export async function otherPages(io: FreshIo, ctx: FreshCtx, snapshot: Snapshot)
 export async function fullRead(io: FreshIo, ctx: FreshCtx): Promise<Snapshot | null> {
   const { own } = ctx.paths
   const isStale = async () => (await io.now()) - (await boardAt(io, own)) > BOARD_STALE_MS
-  if (boardGate.isReading || !(await isStale())) return null
+  if (boardGate.isReading) return null
+  // Raised before the first wait, so the pane's timed read cannot start beside this one.
   boardGate.isReading = true
   try {
+    if (!(await isStale())) return null
     const done = await claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
       if (!(await isStale())) return null
       await syncPages(io, { own, pluginRoot: ctx.pluginRoot })

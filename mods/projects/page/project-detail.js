@@ -25,9 +25,15 @@ function pdWords(item, w, now) {
 
 const PD_REPORT_CLIP = 220
 
+// Antigravity keeps no token counts; a Codex job whose record was not found has none to show either.
+function pdTokens(h, via, w) {
+  if (h.tokens || via === 'claude') return `${pdV.tok(h.tokens)} ${w.tokensWord}`
+  return via === 'antigravity' ? w.noTokens : w.tokensUnknown
+}
+
 function pdHelperTip(h, w) {
   const via = pdM.viaOf(h)
-  const facts = [w.viaLong[via], pdT.model(h.model) || w.modelUnknown, pdV.dur(h.ms, w) || w.timeUnknown, via === 'antigravity' && !h.tokens ? w.noTokens : `${pdV.tok(h.tokens)} ${w.tokensWord}`, h.steps ? w.stepsN(h.steps) : '', pdV.money(h.usd)]
+  const facts = [w.viaLong[via], pdT.model(h.model) || w.modelUnknown, pdV.dur(h.ms, w) || w.timeUnknown, pdTokens(h, via, w), h.steps ? w.stepsN(h.steps) : '', pdV.money(h.usd)]
   const notes = (h.notes ?? []).slice(0, PD_TASKS_IN_TIP).map(n => `<li>${pdV.esc(pdV.clip(n, 110))}</li>`).join('')
   return `<b>${pdV.esc(pdV.clip(h.description || h.type, 140))}</b><span>${facts.filter(Boolean).map(pdV.esc).join(' · ')}</span>${notes ? `<ul>${notes}</ul>` : ''}`
 }
@@ -38,7 +44,7 @@ function pdHelper(h, w) {
   const size = [h.isFinished ? pdV.dur(h.ms, w) : w.stillRunning, h.tokens ? `${pdV.tok(h.tokens)} ${w.tokensWord}` : ''].filter(Boolean).join(' · ')
   // What another tool answered is the only trace of its work here: said under its line, not kept for a hover.
   const report = via !== 'claude' && h.report ? `<q>${pdV.esc(w.helperReport)} ${pdV.esc(pdV.clip(h.report, PD_REPORT_CLIP))}</q>` : ''
-  return `<li class="helper via-${via}${h.isFinished ? '' : ' is-live'}" ${pdV.tip(pdHelperTip(h, w))}><b>${pdV.esc(who)}</b><span>${pdV.esc(pdV.clip(h.description || h.type, 120))}</span><small>${pdV.esc(size)}</small>${report}</li>`
+  return `<li class="helper via-${via}${h.isFinished ? '' : ' is-live'}" tabindex="0" ${pdV.tip(pdHelperTip(h, w))}><b>${pdV.esc(who)}</b><span>${pdV.esc(pdV.clip(h.description || h.type, 120))}</span><small>${pdV.esc(size)}</small>${report}</li>`
 }
 
 const pdStepMark = (step, isLive) => `<i class="tick tick-${step.status}${step.status === 'in_progress' && !isLive ? ' is-stalled' : ''}" aria-hidden="true"></i>`
@@ -82,7 +88,7 @@ function pdMeasured(item, w, hasSharedNote) {
   if (!item.asks.length) return ''
   const cells = [[w.took, pdV.dur(t.ms, w) || '—'], [w.spent, `${pdV.tok(t.tokens)} ${w.tokensWord}`], [w.helpers, String(t.helpers)]]
   if (t.usd !== null) cells.push([w.listPrice, pdV.money(t.usd), w.listPriceTip + (t.unpriced ? ` ${w.partPriced(t.unpriced)}.` : '')])
-  return `<section class="measured"><h4>${w.measured}</h4><dl>${cells.map(([k, v, tip]) => `<div${tip ? ` ${pdV.tip(pdV.esc(tip))}` : ''}><dt>${k}</dt><dd>${pdV.esc(v)}</dd></div>`).join('')}</dl>${hasSharedNote && item.shared ? `<p class="how">${pdV.esc(w.sharedSpend(item.shared))}</p>` : ''}</section>`
+  return `<section class="measured"><h4>${w.measured}</h4><dl>${cells.map(([k, v, tip]) => `<div${tip ? ` tabindex="0" ${pdV.tip(pdV.esc(tip))}` : ''}><dt>${k}</dt><dd>${pdV.esc(v)}</dd></div>`).join('')}</dl>${hasSharedNote && item.shared ? `<p class="how">${pdV.esc(w.sharedSpend(item.shared))}</p>` : ''}</section>`
 }
 
 function pdHistory(row, w, now) {
@@ -96,7 +102,7 @@ function pdSaidAbout(item, w, now) {
   const seen = row.state === 'seen' ? `<span class="st st-done" ${pdV.tip(pdV.esc(w.seenTip))}>${w.seen}</span>` : row.state === 'live' ? `<span class="st st-wait" ${pdV.tip(pdV.esc(w.unseenTip))}>${w.unseen}</span>` : ''
   const reply = !row.note && item.asks.at(-1)?.reply ? `<p class="how">${w.lastReply}</p><blockquote class="reply">${pdV.esc(pdV.clip(item.asks.at(-1).reply, 400))}</blockquote>` : ''
   return `<section class="about"><h4>${w.whatDone}</h4><p class="note${row.note ? '' : ' is-none'}">${pdV.esc(row.note || w.noNote)}</p>${reply}
-    <p class="by"><span ${pdV.tip(pdV.esc(w.byTip[row.by]))}>${w.by[row.by]}</span><span>${pdV.esc(w.changed(pdV.ago(pdM.changed(item), now, w)))}</span>${seen}</p>
+    <p class="by"><span tabindex="0" ${pdV.tip(pdV.esc(w.byTip[row.by]))}>${w.by[row.by]}</span><span>${pdV.esc(w.changed(pdV.ago(pdM.changed(item), now, w)))}</span>${seen}</p>
     ${item.missing ? `<p class="how">${pdV.esc(w.missingAsks(item.missing))}</p>` : ''}</section>`
 }
 
@@ -152,7 +158,7 @@ function pdCrewRow(g, max, name, w) {
   const tasks = g.tasks.slice(-PD_TASKS_IN_TIP).map(t => `<li>${pdV.esc(pdV.clip(t, 100))}</li>`).join('')
   const tip = `<b>${pdV.esc(name)}</b><span>${pdV.esc([models || w.modelUnknown, pdV.money(g.usd)].filter(Boolean).join(' · '))}</span>${tasks ? `<ul>${tasks}</ul>` : ''}`
   const size = [w.runsN(g.runs), pdV.dur(g.ms, w), g.steps ? w.stepsN(g.steps) : '', g.tokens ? `${pdV.tok(g.tokens)} ${w.tokensWord}` : g.via === 'antigravity' ? w.noTokens : ''].filter(Boolean).join(' · ')
-  return `<li class="crew-row via-${g.via}" ${pdV.tip(tip)}><b>${pdV.esc(name)}</b><span class="bar" style="--to:${max ? g.ms / max : 0}" aria-hidden="true"><i></i></span><small>${pdV.esc(size)}</small></li>`
+  return `<li class="crew-row via-${g.via}" tabindex="0" ${pdV.tip(tip)}><b>${pdV.esc(name)}</b><span class="bar" style="--to:${max ? g.ms / max : 0}" aria-hidden="true"><i></i></span><small>${pdV.esc(size)}</small></li>`
 }
 
 // Who did the work: Claude's helpers by job, then Sol and Neon under their own names.
@@ -170,7 +176,7 @@ function pdLog(page, ctx, w, now) {
   if (!log) return ''
   if (!log.length) return page.project.isGit ? `<h2>${w.log}</h2><p class="quiet">${w.noLog}</p>` : ''
   const isAll = ctx.open.has('all:log'), shown = isAll ? log : log.slice(0, PD_LOG_SHOWN)
-  const rows = shown.map(r => `<li><time>${pdV.esc(pdV.ago(r.at, now, w))}</time><span>${pdV.esc(r.subject)}</span>${r.pr ? `<small>${pdV.esc(w.logPr(r.pr))}</small>` : ''}</li>`).join('')
+  const rows = shown.map(r => `<li><time>${pdV.esc(pdV.ago(r.at, now, w))}</time><span>${pdV.esc(pdSubject(r.subject))}</span>${r.pr ? `<small>${pdV.esc(w.logPr(r.pr))}</small>` : ''}</li>`).join('')
   return `<h2>${w.log}</h2><p class="how">${w.logHow}</p><ol class="log-list">${rows}</ol>${shown.length < log.length ? `<button type="button" class="more" data-toggle="all:log">${pdV.esc(w.logMore(log.length - shown.length))}</button>` : ''}`
 }
 
@@ -191,4 +197,7 @@ function pdSources(page, w) {
     <p>${w.sourceLedger} <span class="path">${pdV.esc(page.ledgerPath)}</span></p><p>${w.sourceSeen}</p>`
 }
 
-globalThis.ProjectDetail = { list: pdList, row: pdRow, body: pdBody, crew: pdCrew, log: pdLog, outside: pdOutside, sources: pdSources }
+// A change as the repository words it, without the coder's label in front ("fix(projects): ").
+const pdSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toLocaleUpperCase() + plain.slice(1) }
+
+globalThis.ProjectDetail = { subject: pdSubject, helper: pdHelper, list: pdList, row: pdRow, body: pdBody, crew: pdCrew, log: pdLog, outside: pdOutside, sources: pdSources }

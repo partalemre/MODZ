@@ -187,6 +187,20 @@ test('a long group shows its first rows and one press for the rest; a search sho
   expect(D.list(big, ctxOf({ query: 'küçük iş' }), tr, NOW).filter((b: any) => b.key.startsWith('R')).length).toBe(30)
 })
 
+test('a Sol job with no record found says its token count is unknown, never "0 token"', () => {
+  const lone = { type: 'sol', description: 'Sol: read the tests', via: 'codex', model: '', tokens: 0, ms: 0, isFinished: true }
+  const drawn = D.helper(lone, W.tr)
+  expect(drawn).toContain('token sayısı bilinmiyor')
+  expect(drawn).not.toContain('0 token')
+  expect(drawn).toContain('tabindex="0"')
+})
+
+test('a change is told without the coder\'s label in front', () => {
+  expect(D.subject('fix(projects): the requests tool finds its project')).toBe('The requests tool finds its project')
+  expect(D.subject('feat!: drop the old page')).toBe('Drop the old page')
+  expect(D.subject('Merge pull request #12 from a/b')).toBe('Merge pull request #12 from a/b')
+})
+
 test('helpers go by the job MODZ names them; Sol and Neon stand under their own names', () => {
   expect(T.tradeOf({ type: 'Explore', description: 'Find the pane code' })).toBe('scout')
   expect(T.tradeOf({ type: 'general-purpose', description: 'Giriş yönlendirmesini düzelt' })).toBe('build')

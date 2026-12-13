@@ -68,13 +68,13 @@ function bvDetail(p, w, now) {
        <section><h3>${w.doneLately}</h3>${r.done?.length ? list(r.done, x => `<li>${bvMark(x.state)}<span>${bvEsc(bvClip(x.text, 150))} <small>${bvEsc(bvAgo(Date.parse(x.at), now, w))}</small></span></li>`) : `<p class="quiet">${w.doneNone}</p>`}</section>`
     : `<section class="wide"><h3>${w.noList}</h3><p class="how">${w.noListHow}</p></section>`
   const log = p.log ?? []
-  const logCol = `<section><h3>${w.log}</h3>${log.length ? list(log.slice(0, BV_LOG_SHOWN), x => `<li class="log"><time>${bvEsc(bvAgo(x.at, now, w))}</time><span>${bvEsc(bvClip(x.subject, 120))}</span></li>`) : `<p class="quiet">${w.noLog}</p>`}</section>`
+  const logCol = `<section><h3>${w.log}</h3>${log.length ? list(log.slice(0, BV_LOG_SHOWN), x => `<li class="log"><time>${bvEsc(bvAgo(x.at, now, w))}</time><span>${bvEsc(bvClip(bvSubject(x.subject), 120))}</span></li>`) : `<p class="quiet">${w.noLog}</p>`}</section>`
   const chats = (p.chats ?? []).slice(0, BV_CHATS_SHOWN)
   const chatRow = ch => `<li class="chat">${ch.isLive ? '<i class="pulse"></i>' : ''}<span>${bvEsc(bvClip(ch.title || w.untitled, 80))} <small>${bvEsc(ch.isLive ? w.liveNow : bvAgo(Date.parse(ch.last), now, w))}</small></span>${BV_CHAT_ID.test(ch.id) ? `<a class="chat-link" href="claude://resume?session=${ch.id}">${w.openChat}</a>` : ''}</li>`
   const facts = [
-    `<span ${bvTip(w.spendTip)}>${bvEsc(w.spend(bvTok(p.week), bvTok(bvSpent(p.tokens))))}</span>`,
+    `<span tabindex="0" ${bvTip(w.spendTip)}>${bvEsc(w.spend(bvTok(p.week), bvTok(bvSpent(p.tokens))))}</span>`,
     p.git ? `<span>${bvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : '',
-    p.percent?.kind === 'estimate' && p.percent.value !== null ? `<span ${bvTip(w.guessTip)}>${bvEsc(w.guess(p.percent.value, bvAgo(p.percent.at, now, w)))}</span>` : '',
+    p.percent?.kind === 'estimate' && p.percent.value !== null ? `<span tabindex="0" ${bvTip(w.guessTip)}>${bvEsc(w.guess(p.percent.value, bvAgo(p.percent.at, now, w)))}</span>` : '',
   ].filter(Boolean)
   return `<div class="p-detail"><div class="p-cols">${nextCol}${logCol}</div>
     <section class="p-chats"><h3>${w.chats}</h3>${chats.length ? list(chats, chatRow) : `<p class="quiet">${w.noChats}</p>`}</section>
@@ -109,4 +109,7 @@ function bvSummary(board, w, now) {
   return `<p class="sum">${bvEsc(w.summary(all.length, live))}${total ? ` ${bvEsc(w.allAsked(total, done, total - done))}` : ''}</p><p class="how">${bvEsc(w.readAgo(bvAgo(board.at, now, w)))}</p>`
 }
 
-globalThis.BoardView = { counts: bvCounts, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, detail: bvDetail, ago: bvAgo, tok: bvTok }
+// A change as the repository words it, without the coder's label in front ("fix(projects): ").
+const bvSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toLocaleUpperCase() + plain.slice(1) }
+
+globalThis.BoardView = { subject: bvSubject, counts: bvCounts, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, detail: bvDetail, ago: bvAgo, tok: bvTok }

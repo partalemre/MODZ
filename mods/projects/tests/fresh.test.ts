@@ -248,3 +248,15 @@ test('after a full read the other projects get a page too: a few a read, the sta
   expect(world.files[pageDataPath(OWN, ROOT)]).toBeUndefined()
   expect(world.files[pageDataPath(OWN, '/w/a')]).toBeUndefined()
 })
+
+test('a page that cannot be written counts toward the few a read: the next read tries it again, not three more in its place', async () => {
+  const world = worldOf()
+  const roots = ['/w/a', '/w/b', '/w/c', '/w/d', '/w/e']
+  const lastAt = new Date(DAY0 - MINUTE).toISOString()
+  const snapshot: Snapshot = { at: DAY0, projects: [project(ROOT), ...roots.map(root => ({ ...project(root), lastAt }))], other: { folders: 0, tokens: 0 }, hidden: 0 }
+  const whole = ioOf(world)
+  const io: FreshIo = { ...whole, write: async (path, text) => (path === pageDataPath(OWN, '/w/a') || path === pageDataPath(OWN, '/w/b') ? Promise.reject(new Error('disk full')) : whole.write(path, text)) }
+  const out = await otherPages(io, ctxOf(world), snapshot)
+  expect(out.projects.filter(one => one.pageKey !== undefined).map(one => one.root)).toEqual(['/w/c'])
+  expect(world.files[pageDataPath(OWN, '/w/d')]).toBeUndefined()
+})

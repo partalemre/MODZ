@@ -43,6 +43,7 @@ main { margin-top: 20px }
 .p-detail li { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 14px; line-height: 1.4 }
 .p-detail li .g, .p-detail li .pulse { position: relative; top: 1px }
 .p-detail li.log { display: grid; grid-template-columns: 6.2em minmax(0, 1fr) }
+.p-detail li, .p-next { overflow-wrap: anywhere }
 .p-detail time { font-size: 12.5px; color: var(--ink3) }
 .p-chats { margin-top: 22px }
 .p-chats li { justify-content: space-between }

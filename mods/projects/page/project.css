@@ -91,6 +91,8 @@ main { margin-top: 52px }
 h4 { font: 600 13px/1.3 var(--body); color: var(--ink2); margin-bottom: 7px }
 h4 small { margin-left: 6px }
 .note { font-size: 15px; line-height: 1.5; max-width: 62ch }
+/* A pasted link or a file path has no place to break: it wraps where it must rather than push the page sideways. */
+.note, .step-text, .subs li, .log-list li span, .out-head span, .helper span, .helper q, blockquote { overflow-wrap: anywhere }
 .note.is-none { color: var(--ink3) }
 .by { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12.5px; color: var(--ink3) }
 .said + .said { margin-top: 14px }

@@ -9442,31 +9442,32 @@ function groundSeen(sky, scheme, ground) {
   const snow = sky.weather === "snow" ? [[flake[0], flake[1] * SHARE.snowfield]] : [];
   return seenOf([haze, horizon, ...veil, [BLACK, shade.far], [BLACK, shade.mid], [BLACK, shade.near], ...snow], scheme, look);
 }
-const SOLID_ROWS = 3;
-const FADE_STEPS = 17;
+const SOLID_PT = 47;
+const FADE_PT = 11;
 const eased = (share) => share * share * (3 - 2 * share);
 function groundCover(ui, colour, room) {
   const { Box } = ui;
   const [red, green, blue] = rgbOf(colour);
-  const fade = room.rows - SOLID_ROWS;
-  const step = fade / FADE_STEPS;
+  const solid = SOLID_PT / FOOT_CELL.h;
+  const step = 1 / FOOT_CELL.h;
+  const top = room.rows - solid - FADE_PT * step;
   return [
-    ...Array.from({ length: FADE_STEPS }, (_, i) => h(Box, {
+    ...Array.from({ length: FADE_PT }, (_, i) => h(Box, {
       key: `ground-${i}`,
       position: "absolute",
       left: 0,
-      top: cells(i * step),
+      top: cells(top + i * step),
       width: room.cols,
       height: cells(step),
-      backgroundColor: `rgba(${red},${green},${blue},${cells(eased((i + 1) / (FADE_STEPS + 1)))})`
+      backgroundColor: `rgba(${red},${green},${blue},${cells(eased((i + 1) / (FADE_PT + 1)))})`
     })),
     h(Box, {
       key: "ground",
       position: "absolute",
       left: 0,
-      top: fade,
+      top: cells(room.rows - solid),
       width: room.cols,
-      height: SOLID_ROWS,
+      height: cells(solid),
       backgroundColor: colour
     })
   ];

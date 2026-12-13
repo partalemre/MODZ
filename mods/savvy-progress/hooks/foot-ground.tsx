@@ -1,7 +1,7 @@
 import type { SkyGround } from '../types'
 import { SHADE } from './backdrop-scene'
 import { SHARE } from './backdrop-weather'
-import { cells } from './foot-ink'
+import { FOOT_CELL as CELL, cells } from './foot-ink'
 import { skyLookOf } from './sky-look'
 import { isDullOf, rgbOf, seenOf } from './sky-palette'
 import type { Scheme, Tint } from './sky-palette'
@@ -32,11 +32,13 @@ export function groundSeen(sky: Sky, scheme: Scheme, ground: SkyGround | null | 
   return seenOf([haze, horizon, ...veil, [BLACK, shade.far], [BLACK, shade.mid], [BLACK, shade.near], ...snow], scheme, look)
 }
 
-// Rows from the message box's edge up that are painted whole: as high as the tallest figure stands. The row over
-// them thins out in this many steps, a point of the window each, so the ground has no upper edge to draw a line
-// across the conversation and a colour a shade off the backdrop's draws no box.
-const SOLID_ROWS = 3
-const FADE_STEPS = 17
+// Points over the message box's edge, a row being FOOT_CELL.h of them. Painted whole up to the figures' shoulders;
+// over that the ground thins out a point at a time, so it has no upper edge to draw a line across the conversation
+// and a colour a shade off the backdrop's draws no box. Higher still nothing is painted: with the chat at its end the
+// conversation's last row stands 58 pt over the edge (seen in the app while a turn ran, 2026-12-13), inside the
+// scene's four rows, and must stay as crisp as any other.
+const SOLID_PT = 47
+const FADE_PT = 11
 
 // Slow at both ends: the first steps are next to nothing and the last meet the painted rows.
 const eased = (share: number): number => share * share * (3 - 2 * share)
@@ -45,13 +47,14 @@ const eased = (share: number): number => share * share * (3 - 2 * share)
 export function groundCover(ui: Ui, colour: string, room: { cols: number; rows: number }) {
   const { Box } = ui
   const [red, green, blue] = rgbOf(colour)
-  const fade = room.rows - SOLID_ROWS
-  const step = fade / FADE_STEPS
+  const solid = SOLID_PT / CELL.h
+  const step = 1 / CELL.h
+  const top = room.rows - solid - FADE_PT * step
 
   return [
-    ...Array.from({ length: FADE_STEPS }, (_, i) => (
-      <Box key={`ground-${i}`} position="absolute" left={0} top={cells(i * step)} width={room.cols} height={cells(step)} backgroundColor={`rgba(${red},${green},${blue},${cells(eased((i + 1) / (FADE_STEPS + 1)))})`} />
+    ...Array.from({ length: FADE_PT }, (_, i) => (
+      <Box key={`ground-${i}`} position="absolute" left={0} top={cells(top + i * step)} width={room.cols} height={cells(step)} backgroundColor={`rgba(${red},${green},${blue},${cells(eased((i + 1) / (FADE_PT + 1)))})`} />
     )),
-    <Box key="ground" position="absolute" left={0} top={fade} width={room.cols} height={SOLID_ROWS} backgroundColor={colour} />,
+    <Box key="ground" position="absolute" left={0} top={cells(room.rows - solid)} width={room.cols} height={cells(solid)} backgroundColor={colour} />,
   ]
 }

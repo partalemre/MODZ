@@ -754,16 +754,19 @@ test('world: the scene paints its own ground under everything of its own, whole 
 
   // Laid first, so the hills, the trees and the crabs are painted over it and the conversation's words under it.
   expect(first).toBe(0)
-  // Whole from the message box's edge up three of the scene's four rows, as wide as the scene.
-  expect([solid.props.top, solid.props.height, solid.props.width]).toEqual([1, 3, 89])
+  // Whole from the message box's edge up 47 pt of the scene's 68 (four rows of 17), as wide as the scene.
+  expect([solid.props.top, solid.props.height, solid.props.width]).toEqual([1.235, 2.765, 89])
   expect(solid.props.backgroundColor).toMatch(/^#[0-9a-f]{6}$/)
-  // The row over it thins out upward with no step a person could see as an edge, and nothing is left unpainted between.
+  // Over it the ground thins out upward a point at a time, with no step a person could see as an edge and nothing
+  // left unpainted between.
   const fade = boxes.slice(0, -1)
   const alphas = fade.map((box: any) => Number(/,([\d.]+)\)$/.exec(box.props.backgroundColor)?.[1]))
-  expect(fade.length).toBeGreaterThan(8)
+  expect(fade.length).toBe(11)
   expect(alphas.every((alpha: number, i: number) => alpha > 0 && alpha < 1 && (i === 0 || alpha > (alphas[i - 1] ?? 0)))).toBe(true)
-  expect(Math.max(...alphas.map((alpha: number, i: number) => alpha - (alphas[i - 1] ?? 0)))).toBeLessThan(0.12)
-  expect(Math.abs(fade.reduce((sum: number, box: any) => sum + box.props.height, 0) - 1)).toBeLessThan(0.01)
+  expect(Math.max(...alphas.map((alpha: number, i: number) => alpha - (alphas[i - 1] ?? 0)))).toBeLessThan(0.15)
+  expect(Math.abs(fade.reduce((sum: number, box: any) => sum + box.props.height, 0) - 11 / 17)).toBeLessThan(0.01)
+  // The top 10 pt of the scene's room are left alone: the conversation's last row stands there when the chat is at its end.
+  expect(Math.min(...boxes.map((box: any) => box.props.top))).toBeGreaterThan(0.58)
   await foot.unmount()
 })
 

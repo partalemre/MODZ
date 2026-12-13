@@ -7062,6 +7062,14 @@ function actsOf($) {
     load: (root) => void ensureChat($).then(() => loadHeld($, root)).catch(failed)
   };
 }
+const askedFor = new Set;
+function loadOnce($, root) {
+  if (root === "" || requestsHeld.ledgers.has(root) || askedFor.has(root))
+    return;
+  askedFor.add(root);
+  requestsHeld.acts = actsOf($);
+  requestsHeld.acts.load(root);
+}
 async function platformOf($) {
   if (await $.env.get("OS").catch(() => {
     return;
@@ -7414,10 +7422,12 @@ const register = (on) => {
     const held = await read($, snapshotAtom);
     const snapshot = held === null ? null : withLiveNow(held, nowMs);
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
+    const selected = await read($, selectedAtom);
+    loadOnce($, selected);
     const tree = paneTree(ui, {
       isText: isTextSurface(ui, e.surface),
       snapshot,
-      selected: await read($, selectedAtom),
+      selected,
       openPlan: await read($, openPlanAtom),
       unfolded: await read($, unfoldedAtom),
       busy: await read($, busyAtom),

@@ -3178,7 +3178,7 @@ const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other"
 
 const EYES = ["dot", "tall", "wide", "wink"];
 const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const HEX$2 = /^#[0-9a-f]{6}$/i;
+const HEX$3 = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf(all.find((a) => a.isMain === true)?.model);
 const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
@@ -3198,10 +3198,10 @@ function dressIn(value, name) {
     return;
   const v = value;
   const eyes = EYES.find((one) => one === v.eyes);
-  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$2.test(v.shell) || eyes === undefined)
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$3.test(v.shell) || eyes === undefined)
     return;
   const kind = FAMILIES.find((one) => one === v.kind);
-  const accent = typeof v.accent === "string" && HEX$2.test(v.accent) ? v.accent : undefined;
+  const accent = typeof v.accent === "string" && HEX$3.test(v.accent) ? v.accent : undefined;
   return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
 }
 
@@ -4466,9 +4466,9 @@ const WEATHER_INK = {
   dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
 };
-const HEX$1 = /^#([0-9a-f]{6})$/i;
+const HEX$2 = /^#([0-9a-f]{6})$/i;
 const rgbOf = (hex) => {
-  const found = HEX$1.exec(hex)?.[1];
+  const found = HEX$2.exec(hex)?.[1];
   if (found === undefined)
     throw new Error(`sky-palette: not a #rrggbb colour: ${hex}`);
   const n = Number.parseInt(found, 16);
@@ -4743,6 +4743,18 @@ function lookOf$1(ground) {
     ink: { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
   };
 }
+const HEX$1 = /^#[0-9a-f]{6}$/i;
+const isHex = (value) => typeof value === "string" && HEX$1.test(value);
+const isSide = (value) => {
+  const side = value;
+  return typeof side === "object" && side !== null && isHex(side.page) && isHex(side.text) && isHex(side.dim);
+};
+function groundIn(value) {
+  const ground = value;
+  if (typeof ground !== "object" || ground === null || !isSide(ground.dark) || !isSide(ground.light) || !isHex(ground.muted))
+    return;
+  return typeof ground.glass === "number" && ground.glass > 0 && ground.glass < 1 ? ground : undefined;
+}
 const looks = new Map;
 function skyLookOf(ground) {
   if (ground === null || ground === undefined)
@@ -4907,12 +4919,15 @@ const embers = () => Array.from({ length: EMBERS }, (_, i) => {
   const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`;
   return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
 }).join("");
+const SHADE = { light: { far: 0.04, mid: 0.05, near: 0.07, veil: 0.05 }, dark: { far: 0.2, mid: 0.22, near: 0.42, veil: 0.08 } };
+const share = (value) => String(value).replace(/^0/, "");
+const rangeCss = (scheme) => ["far", "mid", "near"].map((range) => `.b-${range}{fill:#000;opacity:${share(SHADE[scheme][range])}}`).join("");
 const css = (sky, moving, look) => `<style>:root{color-scheme:light dark}
 ${washCss(sky, "b-s", look)}
-.b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
-.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
-@media (prefers-color-scheme: dark){.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
-.b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:.08}.b-moon{fill:${SUN.moon}}}
+${rangeCss("light")}.b-pine{fill:#000;opacity:.2}
+.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:${share(SHADE.light.veil)}}.b-moon{fill:#7C88B0}
+@media (prefers-color-scheme: dark){${rangeCss("dark")}.b-pine{fill:#000;opacity:.55}
+.b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:${share(SHADE.dark.veil)}}.b-moon{fill:${SUN.moon}}}
 .b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
@@ -9417,6 +9432,47 @@ function footOf(spec, cols) {
 
 const ARRIVE_MS = 2600;
 
+const BLACK = "#000000";
+function groundSeen(sky, scheme, ground) {
+  const look = skyLookOf(ground);
+  const { haze, horizon } = look.wash(sky, scheme);
+  const shade = SHADE[scheme];
+  const flake = look.ink[scheme].flake;
+  const veil = isDullOf(sky.weather) ? [[BLACK, shade.veil]] : [];
+  const snow = sky.weather === "snow" ? [[flake[0], flake[1] * SHARE.snowfield]] : [];
+  return seenOf([haze, horizon, ...veil, [BLACK, shade.far], [BLACK, shade.mid], [BLACK, shade.near], ...snow], scheme, look);
+}
+const SOLID_PT = 47;
+const FADE_PT = 11;
+const eased = (share) => share * share * (3 - 2 * share);
+function groundCover(ui, colour, room) {
+  const { Box } = ui;
+  const [red, green, blue] = rgbOf(colour);
+  const solid = SOLID_PT / FOOT_CELL.h;
+  const step = 1 / FOOT_CELL.h;
+  const top = room.rows - solid - FADE_PT * step;
+  return [
+    ...Array.from({ length: FADE_PT }, (_, i) => h(Box, {
+      key: `ground-${i}`,
+      position: "absolute",
+      left: 0,
+      top: cells(top + i * step),
+      width: room.cols,
+      height: cells(step),
+      backgroundColor: `rgba(${red},${green},${blue},${cells(eased((i + 1) / (FADE_PT + 1)))})`
+    })),
+    h(Box, {
+      key: "ground",
+      position: "absolute",
+      left: 0,
+      top: cells(room.rows - solid),
+      width: room.cols,
+      height: cells(solid),
+      backgroundColor: colour
+    })
+  ];
+}
+
 const GLYPH = {
   disc: { ch: "⬤", cx: 8.75, cy: 7 },
   tick: { ch: "✓", cx: 4.75, cy: 8.5 },
@@ -9511,11 +9567,23 @@ function comers(props, cols, now) {
   return { cols, crabs };
 }
 let lastSpec = null;
+let lastGround = null;
 const forgetFoot = () => {
   lastSpec = null;
+  lastGround = null;
 };
+async function groundOf($, spec) {
+  try {
+    const ground = groundIn((await $.state.get({ plugin: "skins", key: "ground" })).value);
+    const isLight = (await $.state.get({ plugin: "skins", key: "isLight" })).value === true;
+    return groundSeen(spec.sky, isLight ? "light" : "dark", ground);
+  } catch {
+    return groundSeen(spec.sky, "dark", null);
+  }
+}
 const colsOf = (room) => Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)));
-function footTree(ui, spec, cols, now) {
+function footTree(ui, spec, room) {
+  const { cols, now } = room;
   const { Box, Client } = ui;
   const props = footOf(spec, cols);
   const coming = comers(props, cols, now);
@@ -9530,7 +9598,7 @@ function footTree(ui, spec, cols, now) {
     right: BOX.right,
     width: cols,
     height: FOOT_ROWS.rest
-  }, h(Box, {
+  }, room.ground === null ? null : groundCover(ui, room.ground, { cols, rows: FOOT_ROWS.rest }), h(Box, {
     position: "absolute",
     left: 0,
     bottom: 0,
@@ -9603,12 +9671,14 @@ function onFoot(on) {
     if (e.surface !== "desktop" || !("Client" in ui))
       return next(e);
     if (!await isWorldAsked($)) {
-      lastSpec = null;
+      forgetFoot();
       return next(e);
     }
     const spec = await sceneFacts(stripIo($), SPEC_PX);
-    const tree = footTree(ui, spec, colsOf(e.props), await $.clock.now());
+    const ground = await groundOf($, spec);
+    const tree = footTree(ui, spec, { cols: colsOf(e.props), now: await $.clock.now(), ground });
     lastSpec = spec;
+    lastGround = ground;
     return tree;
   }).catch(async ($, e, next) => {
     const kind = next.error.kind;
@@ -9618,7 +9688,7 @@ function onFoot(on) {
       const ui = $.ui.resolve(e);
       if (!("Client" in ui))
         return next(e);
-      return footTree(ui, lastSpec, colsOf(e.props), await $.clock.now());
+      return footTree(ui, lastSpec, { cols: colsOf(e.props), now: await $.clock.now(), ground: lastGround });
     } catch (cause) {
       $.ui.log(`savvy-progress: the scene's last facts could not be drawn either: ${String(cause)}`, { to: "debug" });
       return next(e);

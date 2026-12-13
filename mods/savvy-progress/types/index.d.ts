@@ -448,7 +448,9 @@ declare module 'claude-code' {
     // over it (hooks/band.tsx reads it).
     // Its `weather`: the person's answer to the real-weather question (skins' hooks/weather-pref.ts).
     // Its `ground`: what the sky behind the chat is mixed over in the look in use (hooks/sky-palette.ts).
-    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked'; ground: SkyGround | null }
+    // Its `isLight`: whether it draws for a light window; the foot scene paints its ground for the same one
+    // (hooks/foot-hook.tsx).
+    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked'; ground: SkyGround | null; isLight: boolean }
     'plan-steps': { tasks: { id: string; subject: string; status: string }[] }
     // Who else works on this project (transceiver's hooks/team.ts); the session strip's teammate chip reads it.
     transceiver: {

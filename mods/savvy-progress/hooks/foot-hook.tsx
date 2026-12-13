@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
 import { showPane } from './band-pane'
@@ -7,10 +7,12 @@ import { OPEN_AGENTS } from './foot-outside'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
 import { FOOT_ROWS, crabPlaces } from './foot-client'
+import { groundCover, groundSeen } from './foot-ground'
 import { land, lifeFacts } from './foot-land'
 import type { FootProps } from './foot-client'
 import type { GroveProps } from './foot-grove'
 import type { LifeProps } from './foot-life'
+import { groundIn } from './sky-look'
 import { sceneFacts } from './strip'
 import type { SceneSpec } from './strip-scene'
 
@@ -65,16 +67,34 @@ function comers(props: FootProps, cols: number, now: number): ArriveProps {
 // The scene's facts last drawn whole in this session, for a draw that fails. Only data is kept, never the tree: the
 // tree is built anew from them with the `$` of the draw at hand, so nothing of an older draw's is ever handed back.
 let lastSpec: SceneSpec | null = null
+// The ground's colour of that draw; none before the first.
+let lastGround: string | null = null
 
 /** A new session's scene is its own: nothing of the last one stands in for a draw that fails (presence.ts). */
 export const forgetFoot = (): void => {
   lastSpec = null
+  lastGround = null
+}
+
+// The colour the backdrop shows behind the scene (foot-ground.tsx), from what the skins mod tells of its look: what
+// the sky is mixed over, and whether the window is light. Both stand still for hours; reading them has the scene
+// drawn again when either changes. Skins not loaded or not read: Tidemark's ground in a dark window.
+async function groundOf($: EngineInterface, spec: SceneSpec): Promise<string> {
+  try {
+    const ground = groundIn((await $.state.get({ plugin: 'skins', key: 'ground' })).value)
+    const isLight = (await $.state.get({ plugin: 'skins', key: 'isLight' })).value === true
+
+    return groundSeen(spec.sky, isLight ? 'light' : 'dark', ground)
+  } catch {
+    return groundSeen(spec.sky, 'dark', null)
+  }
 }
 
 const colsOf = (room: { floatColumns?: number }): number => Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)))
 
 // The scene on the box's edge from its facts, `cols` wide: the same tree for a whole draw and for its fallback.
-function footTree(ui: Ui, spec: SceneSpec, cols: number, now: number) {
+function footTree(ui: Ui, spec: SceneSpec, room: { cols: number; now: number; ground: string | null }) {
+  const { cols, now } = room
   const { Box, Client } = ui
   const props = footOf(spec, cols)
   const coming = comers(props, cols, now)
@@ -84,6 +104,8 @@ function footTree(ui: Ui, spec: SceneSpec, cols: number, now: number) {
   return (
     <Box width={0} height={1}>
       <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
+        {/* Under it all the scene's own ground, so the conversation's words pass beneath it and not through it. */}
+        {room.ground === null ? null : groundCover(ui, room.ground, { cols, rows: FOOT_ROWS.rest })}
         {/* Painted in this order: the far hills (a Client that only draws, still), the trees and bushes behind the path (another, still, once for the middle row and once for the near one), the grass, flowers and flag (another that only draws), the land and the plan's marks on it, the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. All that grows is under every crab and mark. */}
         <Box position="absolute" left={0} bottom={0} width={cols}>
           <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
@@ -127,12 +149,14 @@ export function onFoot(on: On): void {
     const ui = $.ui.resolve(e) as Ui
     if (e.surface !== 'desktop' || !('Client' in ui)) return next(e)
     if (!(await isWorldAsked($))) {
-      lastSpec = null
+      forgetFoot()
       return next(e)
     }
     const spec = await sceneFacts(stripIo($), SPEC_PX)
-    const tree = footTree(ui, spec, colsOf(e.props), await $.clock.now())
+    const ground = await groundOf($, spec)
+    const tree = footTree(ui, spec, { cols: colsOf(e.props), now: await $.clock.now(), ground })
     lastSpec = spec
+    lastGround = ground
 
     return tree
   }).catch(async ($, e, next) => {
@@ -144,7 +168,7 @@ export function onFoot(on: On): void {
       const ui = $.ui.resolve(e) as Ui
       if (!('Client' in ui)) return next(e)
 
-      return footTree(ui, lastSpec, colsOf(e.props), await $.clock.now())
+      return footTree(ui, lastSpec, { cols: colsOf(e.props), now: await $.clock.now(), ground: lastGround })
     } catch (cause) {
       $.ui.log(`savvy-progress: the scene's last facts could not be drawn either: ${String(cause)}`, { to: 'debug' })
       return next(e)

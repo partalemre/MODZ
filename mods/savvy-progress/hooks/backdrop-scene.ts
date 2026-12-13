@@ -73,12 +73,19 @@ const embers = (): string =>
     return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
   }).join('')
 
+/** How strongly black is laid for each range of hills and for a dull sky's veil, in a light window and a dark one.
+ *  The foot scene mixes its own ground from the same numbers (foot-ground.tsx). */
+export const SHADE = { light: { far: 0.04, mid: 0.05, near: 0.07, veil: 0.05 }, dark: { far: 0.2, mid: 0.22, near: 0.42, veil: 0.08 } } as const
+// A share as the style sheet writes it: no nought before the point.
+const share = (value: number): string => String(value).replace(/^0/, '')
+const rangeCss = (scheme: keyof typeof SHADE): string => (['far', 'mid', 'near'] as const).map(range => `.b-${range}{fill:#000;opacity:${share(SHADE[scheme][range])}}`).join('')
+
 const css = (sky: Sky, moving: string, look: SkyLook): string => `<style>:root{color-scheme:light dark}
 ${washCss(sky, 'b-s', look)}
-.b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
-.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
-@media (prefers-color-scheme: dark){.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
-.b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:.08}.b-moon{fill:${SUN.moon}}}
+${rangeCss('light')}.b-pine{fill:#000;opacity:.2}
+.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:${share(SHADE.light.veil)}}.b-moon{fill:#7C88B0}
+@media (prefers-color-scheme: dark){${rangeCss('dark')}.b-pine{fill:#000;opacity:.55}
+.b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:${share(SHADE.dark.veil)}}.b-moon{fill:${SUN.moon}}}
 .b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}

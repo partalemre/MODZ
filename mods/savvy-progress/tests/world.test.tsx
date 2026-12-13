@@ -20,6 +20,7 @@ import Life from '../hooks/foot-life'
 import type { LifeProps } from '../hooks/foot-life'
 import type { FootProps } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
+import { luminance } from '../hooks/sky-palette'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
 
 // What the desktop draws of a scene of many short tags (look.md, Length): above this it can leave the scene out.
@@ -558,11 +559,16 @@ const SKINS = {
           await $.state.set({ plugin: 'skins', key: 'prefs' }, { world: e.args === 'on' })
           return {}
         })
+        on('command.run', { command: 'light' }, async ($: any, e: any) => {
+          await $.state.set({ plugin: 'skins', key: 'isLight' }, e.args === 'on')
+          return {}
+        })
       },
     },
   ],
 }
 const askWorld = ($: any, isOn: boolean) => $.command.run({ command: 'world', args: isOn ? 'on' : 'off' } as never)
+const askLight = ($: any, isOn: boolean) => $.command.run({ command: 'light', args: isOn ? 'on' : 'off' } as never)
 const LAST_WORDS = 'Sonuçlar gelince bakacağım.'
 const wordsRow = (text: string) => ({ plugin: 'savvy-progress', surface: 'desktop' as const, component: 'AssistantMessage' as const, requestId: `w-${text.length}`, props: { text } })
 // One model request of the main loop that wrote `words`.
@@ -727,4 +733,58 @@ test('world: once the world is turned off, a draw that throws with it back on is
   await breakAgents($)
   const after = await $.ui.mount({ ...FOOT, requestId: 'beside-3' } as never)
   expect((await after.drawn())?.type).toBe('engine')
+})
+
+// The scene as it floats from the cell beside the prompt: the box anchored over the message box.
+const floated = (node: any): any => (node?.props?.anchor === 'above' ? node : (node?.children ?? []).map(floated).find(Boolean))
+// The boxes the scene paints its ground with, in the order drawn, and where in the scene's tree the first one stands.
+const groundOf = async (foot: any): Promise<{ boxes: any[]; first: number }> => {
+  const scene = floated(await foot.drawn())
+  const boxes = scene.children.flat().filter((box: any) => String(box?.props?.key ?? '').startsWith('ground'))
+
+  return { boxes, first: scene.children.flat().findIndex((box: any) => String(box?.props?.key ?? '').startsWith('ground')) }
+}
+
+test('world: the scene paints its own ground under everything of its own, whole behind the figures and thinning out above them', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await askWorld($, true)
+  const foot = await $.ui.mount(FOOT as never)
+  const { boxes, first } = await groundOf(foot)
+  const solid = boxes.at(-1)
+
+  // Laid first, so the hills, the trees and the crabs are painted over it and the conversation's words under it.
+  expect(first).toBe(0)
+  // Whole from the message box's edge up 47 pt of the scene's 68 (four rows of 17), as wide as the scene.
+  expect([solid.props.top, solid.props.height, solid.props.width]).toEqual([1.235, 2.765, 89])
+  expect(solid.props.backgroundColor).toMatch(/^#[0-9a-f]{6}$/)
+  // Over it the ground thins out upward a point at a time, with no step a person could see as an edge and nothing
+  // left unpainted between.
+  const fade = boxes.slice(0, -1)
+  const alphas = fade.map((box: any) => Number(/,([\d.]+)\)$/.exec(box.props.backgroundColor)?.[1]))
+  expect(fade.length).toBe(11)
+  expect(alphas.every((alpha: number, i: number) => alpha > 0 && alpha < 1 && (i === 0 || alpha > (alphas[i - 1] ?? 0)))).toBe(true)
+  expect(Math.max(...alphas.map((alpha: number, i: number) => alpha - (alphas[i - 1] ?? 0)))).toBeLessThan(0.15)
+  expect(Math.abs(fade.reduce((sum: number, box: any) => sum + box.props.height, 0) - 11 / 17)).toBeLessThan(0.01)
+  // The top 10 pt of the scene's room are left alone: the conversation's last row stands there when the chat is at its end.
+  expect(Math.min(...boxes.map((box: any) => box.props.top))).toBeGreaterThan(0.58)
+  await foot.unmount()
+})
+
+test('world: the ground follows the window: a light one gets the light backdrop\'s colour, and with the world off nothing is painted', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await askWorld($, true)
+  const dark = await $.ui.mount(FOOT as never)
+  const darkInk = (await groundOf(dark)).boxes.at(-1).props.backgroundColor
+  await dark.unmount()
+  await askLight($, true)
+  const light = await $.ui.mount(FOOT as never)
+  const lightInk = (await groundOf(light)).boxes.at(-1).props.backgroundColor
+  await light.unmount()
+
+  expect(luminance(lightInk)).toBeGreaterThan(0.4)
+  expect(luminance(darkInk)).toBeLessThan(0.05)
+  await askWorld($, false)
+  const off = await $.ui.mount(FOOT as never)
+  expect(JSON.stringify(await off.drawn())).not.toContain('"ground')
+  await off.unmount()
 })

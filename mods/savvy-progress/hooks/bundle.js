@@ -211,7 +211,24 @@ const en = {
     tokens: (app, n) => `${app} used ${n} tokens`,
     helperModel: (model) => `Claude helper: ${model}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
-    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
+    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", "),
+    live: {
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
+      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      by: { here: "Claude handed it over from this chat", chat: "Another Claude chat handed it over", owner: "You started it yourself" },
+      byLabel: "Started by",
+      step: (n) => n > 0 ? `working on step ${n}` : "working",
+      quiet: "quiet for a while: it may be waiting for your permission or running one long command",
+      done: "finished its work",
+      unknown: "working",
+      where: { exec: "not shown in the Codex app: it runs as a command", codexApp: "in the Codex app" },
+      otherProject: (folder) => `in another project: ${folder}`,
+      tokens: (n) => `${n} tokens`,
+      more: (n) => `and ${n} more at work (in the Agents panel)`,
+      open: "Open in the Agents panel ›",
+      pinned: "press again to close",
+      title: "Working outside Claude"
+    }
   },
   crab: {
     moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
@@ -410,7 +427,24 @@ const ru = {
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     helperModel: (model) => `Помощник Claude: ${model}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
-    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
+    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`,
+    live: {
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
+      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      by: { here: "Claude передал из этого чата", chat: "Передал другой чат Claude", owner: "Вы запустили сами" },
+      byLabel: "Кто дал",
+      step: (n) => n > 0 ? `работает, шаг ${n}` : "работает",
+      quiet: "давно молчит: возможно, ждёт разрешения или выполняет долгую команду",
+      done: "закончил работу",
+      unknown: "работает",
+      where: { exec: "в приложении Codex не видно: работает как команда", codexApp: "в приложении Codex" },
+      otherProject: (folder) => `в другом проекте: ${folder}`,
+      tokens: (n) => `токенов: ${n}`,
+      more: (n) => `и ещё ${n} в работе (в панели агентов)`,
+      open: "Открыть в панели агентов ›",
+      pinned: "нажмите ещё раз, чтобы закрыть",
+      title: "Работают вне Claude"
+    }
   },
   crab: {
     moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
@@ -632,7 +666,24 @@ const tr = {
     tokens: (app, n) => `${app} ${n} token kullandı`,
     helperModel: (model) => `Claude yardımcısı: ${model}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
-    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
+    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`,
+    live: {
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
+      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      by: { here: "Claude bu sohbetten verdi", chat: "Başka bir Claude sohbeti verdi", owner: "Kendin başlattın" },
+      byLabel: "Kim verdi",
+      step: (n) => n > 0 ? `${n}. adımda çalışıyor` : "çalışıyor",
+      quiet: "bir süredir ses yok: izin bekliyor ya da uzun bir komut çalıştırıyor olabilir",
+      done: "işini bitirdi",
+      unknown: "çalışıyor",
+      where: { exec: "Codex uygulamasında görünmez, komutla çalışıyor", codexApp: "Codex uygulamasında" },
+      otherProject: (folder) => `başka bir projede: ${folder}`,
+      tokens: (n) => `${n} token`,
+      more: (n) => `ve ${n} tane daha çalışıyor (Ajanlar panelinde)`,
+      open: "Ajan panelinde aç ›",
+      pinned: "kapatmak için yine bas",
+      title: "Claude dışında çalışanlar"
+    }
   },
   crab: {
     moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
@@ -1929,13 +1980,13 @@ function serviceKind(tool) {
     return "web";
   return /github/i.test(tool) ? "github" : "service";
 }
-const fieldOf$1 = (input, name) => {
+const fieldOf$2 = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
 function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
-    return shellKind(fieldOf$1(input, "command"));
+    return shellKind(fieldOf$2(input, "command"));
   const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
   if (reached !== undefined)
     return reached;
@@ -1945,7 +1996,7 @@ function kindOf$2(tool, input) {
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
-  const text = (fieldOf$1(input, "description") || fieldOf$1(input, "action_summary")).split(`
+  const text = (fieldOf$2(input, "description") || fieldOf$2(input, "action_summary")).split(`
 `)[0]?.trim() ?? "";
   return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
 }
@@ -2550,12 +2601,12 @@ const SHELL = [
   ["review", ["read", "github", "run"], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s(-p|--patch)\b|\bgh pr (diff|view|checks)\b/]
 ];
 const STAND_INS = { "web-fetch": "web" };
-const fieldOf = (input, name) => {
+const fieldOf$1 = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value : "";
 };
 function tradeOfCall(tool, input) {
-  const named = BY_NAME.find(([, pattern]) => pattern.test(tool) || pattern.test(fieldOf(input, "skill")));
+  const named = BY_NAME.find(([, pattern]) => pattern.test(tool) || pattern.test(fieldOf$1(input, "skill")));
   if (named)
     return named[0];
   const kind = kindOf$2(tool, input);
@@ -2563,14 +2614,14 @@ function tradeOfCall(tool, input) {
     return null;
   if (workKindOf(tool, input) === "message")
     return "radio";
-  const standIn = kind === "agent" ? STAND_INS[fieldOf(input, "subagent_type")] : undefined;
+  const standIn = kind === "agent" ? STAND_INS[fieldOf$1(input, "subagent_type")] : undefined;
   if (standIn)
     return standIn;
-  const command = fieldOf(input, "command");
+  const command = fieldOf$1(input, "command");
   const shell = SHELL.find(([, kinds, pattern]) => kinds.includes(kind) && pattern.test(command));
   if (shell)
     return shell[0];
-  const path = fieldOf(input, "file_path") || fieldOf(input, "notebook_path");
+  const path = fieldOf$1(input, "file_path") || fieldOf$1(input, "notebook_path");
   const file = kind === "edit" ? FILES.find(([, pattern]) => pattern.test(path)) : undefined;
   const said = kind === "run" ? purposeTrade(input) : undefined;
   return file?.[0] ?? said ?? FROM[kind] ?? null;
@@ -2670,7 +2721,14 @@ ${output ?? ""}`, CONVERSATION) ?? o.conversationId;
   const isStarted = conversationId !== undefined && seen.state === "starting";
   return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
 }
-function outsideOf(description) {
+function launchOf(command, output) {
+  const kind = OUTSIDE.find((one) => one.isCommand(command));
+  if (kind === undefined)
+    return;
+  const conversationId = kind.worker === "gemini" && output !== undefined ? lastOf(textOf(output), CONVERSATION) : undefined;
+  return { worker: kind.worker, ...conversationId === undefined ? {} : { conversationId } };
+}
+function outsideOf$1(description) {
   for (const kind of OUTSIDE) {
     const m = new RegExp(`^\\s*${kind.prefix}\\s*:\\s*`, "i").exec(description);
     if (m)
@@ -2781,7 +2839,7 @@ const costOf = (model, u, isRequest) => {
   return sum / PER_MILLION;
 };
 const costText = (a) => isPriced(a.model) ? `≈${fmtCost(a.costUsd)}` : "";
-const tokensOf = (u) => (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+const tokensOf$1 = (u) => (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
 const windowOf = (model) => /haiku-4|claude-3/i.test(model) ? SMALL_WINDOW : LARGE_WINDOW;
 
 const TASK_TOOLS = ["TodoWrite", "TaskCreate", "TaskUpdate"];
@@ -2864,7 +2922,7 @@ function movedOn(list, plan, now) {
   return list.map((run, i) => isSame(run, next[i]) ? run : { ...run, planStep: next[i]?.planStep, heldStep: next[i]?.heldStep });
 }
 function addRun(list, spawn) {
-  const outside = outsideOf(spawn.description);
+  const outside = outsideOf$1(spawn.description);
   const description = outside?.task ?? spawn.description;
   const same = list.filter((a) => description && norm(a.description) === norm(description));
   const run = {
@@ -2901,9 +2959,9 @@ const stepUsage = (a, facts) => ({
   ...a,
   model: facts.model,
   effort: typeof facts.effort === "string" ? facts.effort : a.effort,
-  contextTokens: tokensOf(facts.usage),
+  contextTokens: tokensOf$1(facts.usage),
   contextMax: windowOf(facts.model),
-  tokens: a.tokens + tokensOf(facts.usage),
+  tokens: a.tokens + tokensOf$1(facts.usage),
   costUsd: a.costUsd + (costOf(facts.model, facts.usage, true) ?? 0),
   steps: a.steps + 1
 });
@@ -2928,7 +2986,7 @@ const endRun = (a, facts) => {
     ...isAnswered ? { answeredAt: isAgain ? a.answeredAt ?? ended : facts.at, engine: undefined, misses: 0 } : {},
     answer: answer ?? a.answer,
     outside: a.outside && outsideEnded(a.outside, isAnswered),
-    ...usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
+    ...usage ? { model, tokens: tokensOf$1(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
   };
 };
 const toolActivity = (a, call) => {
@@ -3384,9 +3442,69 @@ const shareNumber = (points) => {
   return points < ONE_DECIMAL_BELOW ? fixed(points, 1) : String(Math.round(points));
 };
 
+const LIVE_DONE_MS = 20000;
+const LIVE_SHOWN_MAX = 2;
+const CLAIMS_MAX = 12;
+function heldRuns(prev, seen, now) {
+  const found = new Map(seen.map((run) => [`${run.worker}:${run.id}`, run]));
+  const kept = prev.flatMap((old) => {
+    const key = `${old.worker}:${old.id}`;
+    const run = found.get(key);
+    found.delete(key);
+    if (run !== undefined && run.state !== "done")
+      return [run];
+    const endedAt = old.endedAt ?? now;
+    if (now - endedAt >= LIVE_DONE_MS)
+      return [];
+    return [{ ...run ?? old, state: "done", endedAt }];
+  });
+  return [...kept, ...[...found.values()].filter((run) => run.state !== "done")];
+}
+const CLAIM_EARLY_MS = 5000;
+const CLAIM_LATE_MS = 90000;
+function claimOf(run, claims, taken) {
+  const free = claims.filter((claim) => claim.worker === run.worker && !taken.has(claim));
+  const named = run.worker === "gemini" ? free.find((claim) => claim.conversationId === run.id) : undefined;
+  if (named !== undefined)
+    return named;
+  if (run.startedBy !== "claude")
+    return;
+  const unnamed = run.worker === "gemini" ? free.filter((claim) => claim.conversationId === undefined) : free;
+  const near = unnamed.filter((claim) => run.startedAt >= claim.at - CLAIM_EARLY_MS && run.startedAt <= claim.at + CLAIM_LATE_MS);
+  return near.sort((one, two) => Math.abs(run.startedAt - one.at) - Math.abs(run.startedAt - two.at))[0];
+}
+const isInside = (path, root) => root !== "" && path !== "" && (path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`));
+function joinLive(runs, at) {
+  const taken = new Set;
+  const enrich = {};
+  const figures = [];
+  for (const run of runs) {
+    const claim = claimOf(run, at.claims, taken);
+    if (claim !== undefined)
+      taken.add(claim);
+    const courier = at.couriers.find((one) => one.worker === run.worker && (one.id === claim?.by || run.worker === "gemini" && one.conversationId === run.id));
+    if (courier !== undefined) {
+      enrich[courier.id] = run;
+      continue;
+    }
+    const origin = claim !== undefined ? "here" : run.startedBy === "claude" ? "chat" : "owner";
+    figures.push({ ...run, origin, isThisProject: isInside(run.path, at.root) });
+  }
+  const rank = (one) => (one.isThisProject ? 0 : 2) + (one.state === "done" ? 1 : 0);
+  const sorted = figures.sort((one, two) => rank(one) - rank(two) || two.updatedAt - one.updatedAt);
+  const max = at.max ?? LIVE_SHOWN_MAX;
+  return { figures: sorted.slice(0, max), enrich, more: Math.max(0, sorted.length - max) };
+}
+const claimsWith = (claims, claim) => [...claims, claim].slice(-CLAIMS_MAX);
+
 const homeOf$1 = (crab, list) => {
   const kind = homeKind(list);
   return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind };
+};
+const outsideOf = (state) => {
+  const couriers = state.list.flatMap((a) => a.outside === undefined || !isOpen(a) ? [] : [{ id: a.id, worker: a.outside.worker, ...a.outside.conversationId === undefined ? {} : { conversationId: a.outside.conversationId } }]);
+  const live = state.outside;
+  return live === undefined ? [] : joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY }).figures;
 };
 function paneDataOf(state) {
   const { list } = state;
@@ -3406,6 +3524,7 @@ function paneDataOf(state) {
     types: state.types,
     home: homeOf$1(state.crab, list),
     chats: state.chats,
+    outside: outsideOf(state),
     ...state.gone === undefined ? {} : { gone: state.gone }
   };
 }
@@ -4199,6 +4318,8 @@ const agents$9 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME$1 = { plugin: "savvy-progress", key: "home" };
+const outsideLive = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], root: "" });
+const outsideClaims$2 = atom({ plugin: "savvy-progress", key: "outsideClaims" }, []);
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
 const placeKey = (zone) => `place:${zone}`;
@@ -4281,6 +4402,7 @@ const stripIo = ($) => ({
   team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
   tally: () => read($, tally$1),
   agents: () => read($, agents$9),
+  outside: async () => ({ ...await read($, outsideLive), claims: await read($, outsideClaims$2) }),
   mood: async () => (await read($, crab$5)).mood,
   home: (value) => $.state.set(HOME$1, value),
   teamShown: {
@@ -5415,7 +5537,7 @@ const THOUGHT = {
   run: '<polyline class="i-run" points="6.5,4.5 10,7.5 6.5,10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect class="f-run car" x="12.5" y="9" width="5.5" height="1.6"/>',
   agent: [6, 11, 16].map((x, i) => `<rect class="f-plan d${i + 1}" x="${x}" y="6" width="3" height="3"/>`).join("")
 };
-const HAPPY = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+const HAPPY$1 = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
 const WORRIED = '<rect class="f-warn live" x="11" y="3" width="2" height="6" rx="1"/><rect class="f-warn live" x="11" y="10.4" width="2" height="2" rx="1"/>';
 const BUBBLE = { x: -19, y: -45, w: 24, h: 15 };
 const bubble = (inner) => `<g transform="translate(${BUBBLE.x},${BUBBLE.y})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="21" cy="17.5" r="1.8" stroke-width="1"/><circle class="card ln" cx="24.5" cy="21" r="1.1" stroke-width="1"/>${inner}</g>`;
@@ -5475,10 +5597,10 @@ const PIXEL_GLYPHS = {
   plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
 };
 const FALLBACK = PIXEL_GLYPHS.cube;
-const ROUND = 0.22;
+const ROUND$1 = 0.22;
 const num = (value) => String(Math.round(value * 100) / 100);
 function rectsOf(grid, o, mark, index) {
-  return grid.flatMap((row, r) => [...row].map((c, col) => c === mark ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === "o" }) ?? ""}/>` : "")).join("");
+  return grid.flatMap((row, r) => [...row].map((c, col) => c === mark ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND$1)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === "o" }) ?? ""}/>` : "")).join("");
 }
 function cells$1(grid, o, index = 0) {
   const main = `<g class="${o.className}">${rectsOf(grid, o, "X", index)}</g>`;
@@ -5565,14 +5687,14 @@ const stepIconSvg = (kind) => {
 const HISTORY_MAX = 150;
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const RUN$1 = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
 const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
     return "edit";
-  if (RUN.includes(tool))
+  if (RUN$1.includes(tool))
     return "run";
   return AGENT.includes(tool) ? "agent" : "other";
 };
@@ -5714,14 +5836,14 @@ const lastFrom = (value) => {
   const l = value;
   if (!isText(l?.name) || !isText(l.text))
     return null;
-  return { name: l.name, text: oneLine(l.text), isAgent: l.isAgent === true };
+  return { name: l.name, text: oneLine$1(l.text), isAgent: l.isAgent === true };
 };
-const oneLine = (s) => s.replace(/\s+/g, " ").trim();
+const oneLine$1 = (s) => s.replace(/\s+/g, " ").trim();
 const mineFrom = (recent) => {
   const newest = Array.isArray(recent) ? recent.at(-1) : undefined;
   if (newest?.isMine !== true || !isText(newest.text) || typeof newest.ts !== "number")
     return null;
-  return { text: oneLine(newest.text), ts: newest.ts };
+  return { text: oneLine$1(newest.text), ts: newest.ts };
 };
 function teamFrom(value) {
   const v = value;
@@ -5808,7 +5930,7 @@ const SNOOZE = [
   { x: 39, y: -37, size: 7 }
 ].map((z) => `<text class="m" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
 const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
-const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
+const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY$1)), worried: bubble(still(WORRIED)) };
 function leadDress(spec) {
   const main = spec.crew.find((a) => a.isMain === true);
   return main === undefined ? { ...restingDress(spec.home), mood: spec.mood } : { ...dressOf(main), look: lookOf$3(main) };
@@ -5921,6 +6043,9 @@ async function sceneSpecOf(io, facts, width) {
   }) };
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
   const home = homeKind(facts.all);
+  const helpers = helpersOf(facts.all, facts.now);
+  const couriers = helpers.flatMap(({ run }) => run.outside === undefined ? [] : [{ id: run.id, worker: run.outside.worker, ...run.outside.conversationId === undefined ? {} : { conversationId: run.outside.conversationId } }]);
+  const live = await io.outside().catch(() => ({ runs: [], root: "", claims: [] }));
   return {
     width,
     crew: facts.crew.filter((a) => a.isMain === true),
@@ -5930,7 +6055,8 @@ async function sceneSpecOf(io, facts, width) {
     sky,
     ...from === undefined ? {} : { from },
     ...talk,
-    helpers: helpersOf(facts.all, facts.now),
+    helpers,
+    outside: joinLive(live.runs, { claims: live.claims, couriers, root: live.root }),
     ticked: tickedOf(facts.steps, facts.now),
     now: Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1
   };
@@ -6486,6 +6612,7 @@ const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const outsideClaims$1 = atom({ plugin: "savvy-progress", key: "outsideClaims" }, []);
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const launchEffort = new Map;
@@ -6587,6 +6714,14 @@ function onLaunches(on) {
     return result;
   });
 }
+async function claimLaunch($, claim) {
+  try {
+    const same = (one) => one.at === claim.at && one.by === claim.by && one.worker === claim.worker;
+    await update($, outsideClaims$1, (list) => list.some(same) ? list.map((one) => same(one) ? claim : one) : claimsWith(list, claim));
+  } catch (error) {
+    $.ui.log(`savvy-progress: an outside worker's start was not noted (${String(error)})`, { to: "debug" });
+  }
+}
 function onActivity(on) {
   on("tool.call", async ($, e, next) => {
     const call = e;
@@ -6602,8 +6737,15 @@ function onActivity(on) {
     const isTracked = isModelCall && name !== STEP_TOOL && list.some((a) => a.agentId === who);
     const at = await $.clock.now();
     const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined;
+    const command = isModelCall && name === "Bash" && typeof call.command === "string" ? call.command : "";
+    const launch = command === "" ? undefined : launchOf(command);
+    if (launch !== undefined)
+      await claimLaunch($, { ...launch, at, by: who });
     const result = await next(e);
     await closeCall?.(result);
+    const named = launch?.worker === "gemini" ? launchOf(command, result.result) : undefined;
+    if (named?.conversationId !== undefined)
+      await claimLaunch($, { ...named, at, by: who });
     if (isTracked && name === "Bash")
       await settleOutside($, who);
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError)
@@ -6657,7 +6799,7 @@ function onSteps(on) {
     const facts = usage && { model: usage.model || e.model, effort: e.effort, usage };
     const at = await $.clock.now();
     if (usage)
-      await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
+      await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf$1(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
     const row = wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
@@ -6712,6 +6854,266 @@ function HomeButton(ui, onPress, title) {
     dimColor: true,
     onPress
   }), null );
+}
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
+const MAX_LINKS = 256;
+const MAX_HREF = 2048;
+const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
+function fileHrefs(text) {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
+  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
+}
+function pathOfHref(href) {
+  if (!SCHEME.test(href))
+    return null;
+  try {
+    const path = decodeURIComponent(href.replace(SCHEME, ""));
+    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, at) {
+  const hrefs = fileHrefs(text).filter((href) => {
+    const path = pathOfHref(href);
+    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
+  });
+  if (hrefs.length === 0)
+    return {};
+  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = pathOfHref(link.href);
+      if (path !== null && paths.has(path))
+        at.open(path);
+    }
+  };
+}
+
+const pad$1 = (n) => String(n).padStart(2, "0");
+const timeOf$1 = (at) => {
+  const date = new Date(at);
+  return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
+};
+const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const hrefOf = (path) => `file://${encodeURI(path)}`;
+const linkOf$1 = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
+const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf$1).join(" · ");
+
+const OUTSIDE_SIZE = 1.5;
+const MARKS = {
+  chatgpt: { rows: [".mmm.", "m.m.m", "mmmmm", "m.m.m", ".mmm."], c: "#0B6E55" },
+  gemini: { rows: ["..m..", ".mmm.", "mmmmm", ".mmm.", "..m.."], c: "#2B57B8" }
+};
+const CAP = { m: "#2B2A33", d: "#17161C" };
+const HAPPY = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
+function outsideRects(worker, at) {
+  const rects = [];
+  const f = (box, c, cls = "bd") => void rects.push([...box, c, cls]);
+  const look = drawnLookOf({ id: at.id, outside: { worker } });
+  const mark = MARKS[worker];
+  crabBody(f, { front: -4, cls: "it" }, at.isDone ? { ...look, face: HAPPY } : look);
+  stamp$1(f, { x: 7, y: 5, rows: ["...mmmmmmmmmm...", "..mmmmmmmmmmmm..", "..mmmmmmmmmmmm..", ".dddddddddddddddddd"], map: { m: CAP.m, d: CAP.d } });
+  f([12, 6, 6, 1], mark.c);
+  stamp$1(f, { x: 9, y: 15, rows: ["..........ww", "........ww..", "......ww....", "....ww......", "..ww........"], map: { w: WHITE } });
+  stamp$1(f, { x: 4, y: 18, rows: ["eeeeee", "ewwwwe", "ewmmwe", "eeeeee"], map: { e: EDGE$1, w: WHITE, m: mark.c } });
+  f([26, 6, 1, 9], WOOD.d, "it");
+  stamp$1(f, { x: 22, y: 0, rows: ["eeeeeeeee", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "eeeeeeeee"], map: { e: INK$2, w: WHITE }, cls: "it" });
+  stamp$1(f, { x: 24, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
+  return rects;
+}
+
+const OPEN_AGENTS = "open-agents";
+function liveName(run) {
+  const words = t().outside.live;
+  return run.startedBy === "claude" ? `${words.names[run.worker]} (${words.nicks[run.worker]})` : words.names[run.worker];
+}
+function liveNow(run) {
+  const words = t().outside.live;
+  if (run.state === "done")
+    return words.done;
+  if (run.state === "quiet")
+    return words.quiet;
+  return run.now === "" ? words.unknown : run.now;
+}
+function liveWhere(run) {
+  const words = t().outside;
+  const place = run.worker === "gemini" ? words.where.agy(run.title) : run.startedBy === "claude" ? words.live.where.exec : words.live.where.codexApp;
+  return run.isThisProject || run.folder === "" ? place : `${place} · ${words.live.otherProject(run.folder)}`;
+}
+const timeOf = (run, now) => {
+  const span = minutesText((run.endedAt ?? now) - run.startedAt);
+  return run.tokens === undefined ? span : `${span} · ${t().outside.live.tokens(fmtTokens(run.tokens))}`;
+};
+function liveLines(run, at) {
+  const card = t().stripCard;
+  const words = t().outside.live;
+  const model = run.model === undefined ? "" : workerModelName(run.model);
+  return [
+    { text: liveName(run), isBold: true, ...model === "" ? {} : { meta: model } },
+    { label: words.byLabel, text: words.by[run.origin] },
+    ...run.task === "" ? [] : [{ label: card.task, text: run.task }],
+    { label: card.doing, text: liveNow(run), isLive: run.state === "working" },
+    { label: card.time, text: timeOf(run, at.now) },
+    { label: card.where, text: liveWhere(run) },
+    ...at.more > 0 ? [{ text: words.more(at.more) }] : [],
+    { text: words.open, tone: "suggestion", action: OPEN_AGENTS }
+  ];
+}
+function outsideCrabs(join, now) {
+  const figures = join?.figures ?? [];
+  return figures.map((run, i) => ({
+    id: `x-${run.worker}-${run.id}`,
+    size: OUTSIDE_SIZE,
+    rects: outsideRects(run.worker, { id: run.id, isDone: run.state === "done" }),
+    lines: liveLines(run, { now, more: i === figures.length - 1 ? join?.more ?? 0 : 0 }),
+    isMoving: run.state === "working",
+    isNew: false,
+    isLeaving: run.state === "done",
+    landsIn: 0
+  }));
+}
+function enrichedLines(lines, run) {
+  if (run === undefined)
+    return [...lines];
+  const doing = t().stripCard.doing;
+  return lines.map((line) => line.label === doing ? { ...line, text: liveNow(run), isLive: run.state === "working" } : line);
+}
+
+const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
+function reportTree(ui, view, at) {
+  const { Text } = ui;
+  const { key } = at;
+  if (view.reportPath === undefined)
+    return null;
+  const link = filesMarkdown([view.reportPath]);
+  const text = `${view.reportLabel}: ${link}`;
+  const press = at.links ? fileLinkProps(text, at.links) : {};
+  if (ui.Markdown && link !== "")
+    return h(ui.Markdown, {
+      key,
+      dimColor: true,
+      text,
+      ...press
+    });
+  return h(Text, {
+    key,
+    dimColor: true
+  }, `${view.reportLabel}: ${view.reportName}`);
+}
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short);
+}
+function outsideTree(ui, a, at) {
+  const { Box, Text } = ui;
+  const { key } = at;
+  const isStateSaid = at.isStateSaid === true;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const words = t().outside;
+  const tone = TONE_KEY[view.tone];
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
+    dimColor: true
+  }, " · "), isStateSaid ? null : h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short)), view.hint === "" ? null : h(Text, {
+    dimColor: true
+  }, view.hint), view.tokens === undefined ? null : h(Text, {
+    dimColor: true
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
+}
+const LIVE_TONE = { working: "claude", quiet: "warning", done: undefined };
+const LIVE_STATE = (run) => run.state === "working" ? t().outside.states.running : run.state === "quiet" ? t().outside.short.wait : t().outside.states.done;
+function outsideLiveTree(ui, runs, at) {
+  const { Box, Text } = ui;
+  if (runs === undefined || runs.length === 0)
+    return null;
+  const words = t().outside.live;
+  return h(Box, {
+    key: at.key,
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold"
+  }, words.title), runs.map((run) => {
+    const tone = LIVE_TONE[run.state];
+    return h(Box, {
+      key: `${at.key}-${run.worker}-${run.id}`,
+      flexDirection: "column"
+    }, h(Text, {
+      wrap: "wrap"
+    }, h(Text, {
+      bold: true
+    }, `↗ ${liveName(run)}`), h(Text, {
+      dimColor: true
+    }, ` · ${words.by[run.origin]} · `), h(Text, {
+      ...tone === undefined ? {} : { color: tone }
+    }, LIVE_STATE(run))), run.task === "" ? null : h(Text, {
+      wrap: "wrap"
+    }, run.task), h(Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, `${liveWhere(run)} · ${minutesText((run.endedAt ?? at.now) - run.startedAt)}`));
+  }));
 }
 
 const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}`;
@@ -6970,89 +7372,12 @@ function draftTree(ui, view, on) {
   })));
 }
 
-const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
-const LEARNED_KEY = "__modzSessionFolders";
-const holder = globalThis;
-const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
-const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
-    return null;
-  const parts = [];
-  for (const part of whole.split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-}
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
-};
-function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
-  if (whole === null || cwd === "/" || cwd === "")
-    return "outside";
-  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
-  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
-  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
-}
-const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
-const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-
-const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
-const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
-const MAX_LINKS = 256;
-const MAX_HREF = 2048;
-const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
-function fileHrefs(text) {
-  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
-  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
-}
-function pathOfHref(href) {
-  if (!SCHEME.test(href))
-    return null;
-  try {
-    const path = decodeURIComponent(href.replace(SCHEME, ""));
-    return path.startsWith("/") && !path.includes("\x00") ? path : null;
-  } catch {
-    return null;
-  }
-}
-function fileLinkProps(text, at) {
-  const hrefs = fileHrefs(text).filter((href) => {
-    const path = pathOfHref(href);
-    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
-  });
-  if (hrefs.length === 0)
-    return {};
-  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
-  return {
-    pressableLinks: hrefs,
-    onLinkPress: (link) => {
-      const path = pathOfHref(link.href);
-      if (path !== null && paths.has(path))
-        at.open(path);
-    }
-  };
-}
-
 let mainTranscript = "";
 const setMainTranscript = (path) => {
   mainTranscript = path;
 };
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
-const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const linkOf = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
 function logLink(ui, o) {
   return h(ui.Markdown, {
     key: o.key,
@@ -7080,7 +7405,7 @@ function aboutTree(ui, a, at = {}) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, ...at.links ? { links: at.links } : {} }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`, ...at.links ? { links: at.links } : {} }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
 const SENTENCES = 1;
@@ -7268,16 +7593,6 @@ const isNamed = (text) => [...text.matchAll(SECRET_NAMED)].some((found) => {
 const CONTENT = [SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
 const isSecretContent = (texts) => texts.some((text) => CONTENT.some((pattern) => pattern.test(text)) || isNamed(text));
 const isSecret = (texts) => texts.some((text) => SECRET_PATH.test(text)) || isSecretContent(texts);
-
-const pad = (n) => String(n).padStart(2, "0");
-const timeOf = (at) => {
-  const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
-const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const hrefOf = (path) => `file://${encodeURI(path)}`;
-const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
-const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
 const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);
@@ -7754,7 +8069,7 @@ function withPreview(ui, o) {
     position: "relative"
   }, o.children, card);
 }
-const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const baseName$1 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
 const FOOT = {
   en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
   tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
@@ -7768,7 +8083,7 @@ function footOf$1(path, at) {
 function fileRef(ui, o) {
   const { Box, Markdown } = ui;
   const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
-  const text = fileLink(o.label ?? baseName(o.path), o.path);
+  const text = fileLink(o.label ?? baseName$1(o.path), o.path);
   const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
   const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
   const name = h(Markdown, {
@@ -7866,7 +8181,7 @@ function stepTree(ui, e, ctx) {
   }, h(Text, {
     dimColor: true,
     size: "footnote"
-  }, timeOf(e.at))), h(Box, {
+  }, timeOf$1(e.at))), h(Box, {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
@@ -8084,64 +8399,6 @@ function detailTree(ui, a, ctx) {
     rowGap: ctx.isDesktop ? 2 : 1,
     marginTop: 1
   }, nowSection(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
-}
-
-const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
-function reportTree(ui, view, at) {
-  const { Text } = ui;
-  const { key } = at;
-  if (view.reportPath === undefined)
-    return null;
-  const link = filesMarkdown([view.reportPath]);
-  const text = `${view.reportLabel}: ${link}`;
-  const press = at.links ? fileLinkProps(text, at.links) : {};
-  if (ui.Markdown && link !== "")
-    return h(ui.Markdown, {
-      key,
-      dimColor: true,
-      text,
-      ...press
-    });
-  return h(Text, {
-    key,
-    dimColor: true
-  }, `${view.reportLabel}: ${view.reportName}`);
-}
-function outsideState(ui, a) {
-  const { Text } = ui;
-  const view = outsideWords(a, t());
-  if (view === undefined)
-    return null;
-  const tone = TONE_KEY[view.tone];
-  return h(Text, {
-    ...tone === undefined ? {} : { color: tone }
-  }, view.short);
-}
-function outsideTree(ui, a, at) {
-  const { Box, Text } = ui;
-  const { key } = at;
-  const isStateSaid = at.isStateSaid === true;
-  const view = outsideWords(a, t());
-  if (view === undefined)
-    return null;
-  const words = t().outside;
-  const tone = TONE_KEY[view.tone];
-  return h(Box, {
-    key,
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    dimColor: true
-  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
-    dimColor: true
-  }, " · "), isStateSaid ? null : h(Text, {
-    ...tone === undefined ? {} : { color: tone }
-  }, view.short)), view.hint === "" ? null : h(Text, {
-    dimColor: true
-  }, view.hint), view.tokens === undefined ? null : h(Text, {
-    dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -8399,7 +8656,7 @@ function agentsTree(ui, view) {
     flexDirection: "column",
     rowGap: 1,
     paddingBottom: on.files ? CARD_ROOM : 0
-  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
+  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), outsideLiveTree(ui, d.outside, { key: "outside-live", now: d.at }), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
     key: "chats-more",
     dimColor: true
   }, t().chats.more(listed.more)));
@@ -8707,6 +8964,8 @@ const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const chats$2 = atom({ plugin: "savvy-progress", key: "chats" }, []);
+const outsidePane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
+const outsideClaims = atom({ plugin: "savvy-progress", key: "outsideClaims" }, []);
 const crewGone = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
 const MIN_COLS = 24;
 const DEFAULT_COLS = 40;
@@ -8742,7 +9001,7 @@ async function stopAgent($, id) {
   }
 }
 async function paneData($) {
-  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone] = await Promise.all([
+  const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone, outside, claims] = await Promise.all([
     read($, agents$3),
     read($, flow$2),
     read($, minute$2),
@@ -8752,9 +9011,11 @@ async function paneData($) {
     read($, types$1),
     read($, crab$1),
     read($, chats$2),
-    read($, crewGone)
+    read($, crewGone),
+    read($, outsidePane),
+    read($, outsideClaims)
   ]);
-  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone });
+  return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone, outside: { ...outside, claims } });
 }
 const draftOf = (draft) => draft ?? blankDraft();
 const patchDraft = ($, patch) => update($, panel, (prev) => ({ ...prev, draft: { ...draftOf(prev.draft), ...patch } }));
@@ -8957,6 +9218,374 @@ async function syncVillage($) {
     await update($, village, () => next);
 }
 
+const SOL_ORIGINATOR = "codex_exec";
+const OWN_ORIGINATORS = new Set(["Codex Desktop", "codex_vscode", "codex-tui", "codex_work_desktop"]);
+const HEAD_BYTES = 2048;
+const TAIL_BYTES = 65536;
+const LINE_MAX = 140;
+const KIND_HEAD = 400;
+const FIELD_MAX = 2000;
+function oneLine(text, max = LINE_MAX) {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+function unescaped(body) {
+  const cut = body.replace(/\\u?[0-9a-fA-F]{0,3}$|\\$/, "");
+  try {
+    return JSON.parse(`"${cut}"`);
+  } catch {
+    return cut.replace(/\\n/g, " ").replace(/\\"/g, '"');
+  }
+}
+const ASKED_MAX = 20000;
+const fieldOf = (text, name, max = FIELD_MAX) => {
+  const m = new RegExp(`"${name}":"((?:[^"\\\\]|\\\\.){0,${max}})`).exec(text);
+  return m?.[1] === undefined ? undefined : unescaped(m[1]);
+};
+function codexHead(head) {
+  const meta = head.slice(head.indexOf('"payload":{'));
+  const originator = fieldOf(meta, "originator") ?? "";
+  const id = fieldOf(meta, "id") ?? "";
+  const isExec = originator === SOL_ORIGINATOR;
+  if (id === "" || !isExec && !OWN_ORIGINATORS.has(originator))
+    return;
+  return { id, cwd: fieldOf(meta, "cwd") ?? "", startedBy: isExec ? "claude" : "owner", isExec };
+}
+const REQUEST_MARK = /## My request(?: for Codex)?:/;
+const taskOf = (text) => {
+  const mark = REQUEST_MARK.exec(text);
+  const asked = (mark === null ? text : text.slice(mark.index + mark[0].length)).trim();
+  return oneLine(asked.split(/\n\s*\n/)[0] ?? asked);
+};
+function codexFirst(lines) {
+  const found = {};
+  for (const line of lines.split(`
+`)) {
+    const head = line.slice(0, KIND_HEAD);
+    if (found.model === undefined && head.includes('"type":"turn_context"'))
+      found.model = fieldOf(line, "model");
+    else if (found.task === undefined && (head.includes('"type":"UserMessage"') || head.includes('"payload":{"type":"user_message"'))) {
+      const said = fieldOf(line, head.includes('"type":"UserMessage"') ? "text" : "message", ASKED_MAX);
+      if (said !== undefined && said.trim() !== "")
+        found.task = taskOf(said);
+    }
+  }
+  return found;
+}
+const numberIn = (text, name) => Number(new RegExp(`"${name}":(\\d+)`).exec(text)?.[1] ?? 0);
+function tokensOf(line) {
+  const usage = /"total_token_usage":\{[^}]*\}/.exec(line)?.[0];
+  return usage === undefined ? undefined : Math.max(0, numberIn(usage, "input_tokens") - numberIn(usage, "cached_input_tokens")) + numberIn(usage, "output_tokens");
+}
+function commandOf(line) {
+  let row;
+  try {
+    row = JSON.parse(line);
+  } catch {
+    return;
+  }
+  const payload = row.payload ?? {};
+  if (typeof payload.input === "string") {
+    const m = /\bcmd:\s*"((?:[^"\\]|\\.){0,2000})"/.exec(payload.input);
+    return m?.[1] === undefined ? undefined : unescaped(m[1]);
+  }
+  if (typeof payload.arguments === "string") {
+    try {
+      const args = JSON.parse(payload.arguments);
+      const command = args.cmd ?? args.command;
+      return Array.isArray(command) ? String(command.at(-1) ?? "") : typeof command === "string" ? command : undefined;
+    } catch {
+      return;
+    }
+  }
+  const command = payload.item?.command;
+  return Array.isArray(command) ? String(command.at(-1) ?? "") : undefined;
+}
+const plainWords = (text) => text.replace(/\*\*|__|`+/g, "").replace(/^#+\s*/gm, "");
+const saidLine = (text) => text === undefined || text.trim() === "" ? undefined : oneLine(plainWords(text));
+const askedLine = (text) => text === undefined || text.trim() === "" ? undefined : taskOf(text);
+function codexTail(text, lang, isWhole = false) {
+  const tail = { turn: "unknown" };
+  const lines = text.split(`
+`);
+  for (const line of isWhole ? lines : lines.slice(1)) {
+    const head = line.slice(0, KIND_HEAD);
+    if (head.includes('"payload":{"type":"task_started"')) {
+      const at = Date.parse(fieldOf(head, "timestamp") ?? "");
+      tail.turn = "started";
+      if (Number.isFinite(at))
+        tail.turnAt = at;
+    } else if (head.includes('"payload":{"type":"task_complete"') || head.includes('"payload":{"type":"turn_aborted"'))
+      tail.turn = "ended";
+    else if (head.includes('"type":"turn_context"'))
+      tail.model = fieldOf(line, "model") ?? tail.model;
+    else if (head.includes('"payload":{"type":"token_count"'))
+      tail.tokens = tokensOf(line) ?? tail.tokens;
+    else if (head.includes('"item":{"type":"AgentMessage"'))
+      tail.now = saidLine(fieldOf(line, "text")) ?? tail.now;
+    else if (head.includes('"payload":{"type":"agent_message"'))
+      tail.now = saidLine(fieldOf(line, "message")) ?? tail.now;
+    else if (head.includes('"item":{"type":"UserMessage"'))
+      tail.task = askedLine(fieldOf(line, "text", ASKED_MAX)) ?? tail.task;
+    else if (/"payload":\{"type":"(custom_tool_call|function_call|local_shell_call)"/.test(head) || head.includes('"item":{"type":"CommandExecution"')) {
+      const command = commandOf(line);
+      if (command !== undefined && command.trim() !== "")
+        tail.now = oneLine(plainCall("Bash", { command }, lang));
+    }
+  }
+  return tail;
+}
+const CODEX_FRESH_MS = 90000;
+const CODEX_QUIET_MAX_MS = 10 * 60000;
+function codexState(tail, at) {
+  if (tail.turn === "ended")
+    return at.wasLive ? "done" : undefined;
+  const still = at.now - at.changedAt;
+  if (still <= CODEX_FRESH_MS)
+    return "working";
+  return at.wasLive && still <= CODEX_QUIET_MAX_MS ? "quiet" : undefined;
+}
+const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR last_modified_time > datetime('now', '-10 minutes')";
+const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/;
+const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/;
+const NEON_QUIET_MS = 45000;
+const NEON_STALE_MS = 30 * 60000;
+function sqliteTime(value) {
+  const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(String(value ?? "").trim());
+  if (m === null)
+    return Number.NaN;
+  const [, day, time, fraction = "", zone = "Z"] = m;
+  return Date.parse(`${day}T${time}${fraction.slice(0, 4)}${zone === "+00:00" ? "Z" : zone}`);
+}
+function foldersOf(value) {
+  try {
+    const uris = JSON.parse(String(value ?? "") || "[]");
+    return (Array.isArray(uris) ? uris : []).flatMap((uri) => typeof uri === "string" && uri.startsWith("file://") ? [decodeURIComponent(uri.slice(7)).replace(/\/$/, "")] : []);
+  } catch {
+    return [];
+  }
+}
+function neonRows(text) {
+  let rows;
+  try {
+    rows = JSON.parse(text.trim() || "[]");
+  } catch {
+    return [];
+  }
+  return (Array.isArray(rows) ? rows : []).flatMap((raw) => {
+    const id = typeof raw?.conversation_id === "string" ? raw.conversation_id : "";
+    if (raw === null || id === "")
+      return [];
+    return [{
+      id,
+      title: String(raw.title ?? ""),
+      preview: String(raw.preview ?? ""),
+      steps: Number(raw.step_count) || 0,
+      changedAt: sqliteTime(raw.last_modified_time),
+      askedAt: sqliteTime(raw.last_user_input_time),
+      folders: foldersOf(raw.workspace_uris),
+      isAtWork: NEON_AT_WORK.test(String(raw.status ?? ""))
+    }];
+  });
+}
+const baseName = (path) => path.replace(/\/+$/, "").split("/").at(-1) ?? "";
+function neonRun(row, at) {
+  const isStale = !Number.isFinite(row.changedAt) || at.now - row.changedAt > NEON_STALE_MS;
+  const state = row.isAtWork && !isStale ? at.now - row.changedAt > NEON_QUIET_MS ? "quiet" : "working" : at.wasLive ? "done" : undefined;
+  if (state === undefined)
+    return;
+  const isClaude = CLAUDE_TITLE.test(row.title);
+  const title = row.title.replace(CLAUDE_TITLE, "");
+  const path = row.folders[0] ?? "";
+  return {
+    worker: "gemini",
+    id: row.id,
+    startedBy: isClaude ? "claude" : "owner",
+    task: oneLine(title || row.preview),
+    now: at.stepWord(row.steps),
+    folder: baseName(path),
+    path,
+    startedAt: Number.isFinite(row.askedAt) ? row.askedAt : row.changedAt,
+    updatedAt: row.changedAt,
+    state,
+    steps: row.steps,
+    ...title === "" ? {} : { title: oneLine(title, 60) }
+  };
+}
+function codexRun(facts) {
+  const { head, first, tail } = facts;
+  const model = tail.model ?? first.model;
+  return {
+    worker: "chatgpt",
+    id: head.id,
+    startedBy: head.startedBy,
+    task: tail.task ?? first.task ?? "",
+    now: tail.now ?? "",
+    folder: baseName(head.cwd),
+    path: head.cwd,
+    startedAt: facts.startedAt,
+    updatedAt: facts.changedAt,
+    state: facts.state,
+    ...model === undefined ? {} : { model },
+    ...tail.tokens === undefined ? {} : { tokens: tail.tokens }
+  };
+}
+function rolloutStart(name) {
+  const m = /^rollout-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(name);
+  return m === null ? Number.NaN : new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`).getTime();
+}
+
+const live = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], root: "" });
+const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
+const RUN = { timeoutMs: 4000 };
+const FIND_EVERY_MS = 60000;
+const NEON_EVERY_MS = 1e4;
+const MIDNIGHT_MS = 60 * 60000;
+const ROUND = { at: 30000, tokens: 1000 };
+const memory = {
+  isBusy: false,
+  rollouts: new Map,
+  resumed: new Set,
+  findAt: Number.NEGATIVE_INFINITY,
+  neon: { at: Number.NEGATIVE_INFINITY, stamp: "", rows: [] }
+};
+const pad = (n) => String(n).padStart(2, "0");
+const dayDir = (root, at) => {
+  const day = new Date(at);
+  return `${root}/${day.getFullYear()}/${pad(day.getMonth() + 1)}/${pad(day.getDate())}`;
+};
+async function text($, argv) {
+  const done = await $.process.run(argv, RUN).catch(() => {
+    return;
+  });
+  return done === undefined || done.exitCode !== 0 ? "" : done.stdout;
+}
+async function listed($, dir, since) {
+  const entries = await $.fs.list(dir).catch(() => []);
+  return entries.flatMap((entry) => entry.kind === "file" && entry.name.startsWith("rollout-") && entry.name.endsWith(".jsonl") && entry.mtimeMs >= since ? [{ path: `${dir}/${entry.name}`, name: entry.name, changedAt: entry.mtimeMs }] : []);
+}
+async function resumed($, root, now) {
+  if (now - memory.findAt >= FIND_EVERY_MS) {
+    memory.findAt = now;
+    const found = await text($, ["find", root, "-name", "rollout-*.jsonl", "-mmin", "-2"]);
+    for (const path of found.split(`
+`))
+      if (path.trim() !== "")
+        memory.resumed.add(path.trim());
+  }
+  const kept = [];
+  for (const path of memory.resumed) {
+    const stat = await $.fs.stat(path).catch(() => {
+      return;
+    });
+    if (stat === undefined || now - stat.mtimeMs > CODEX_QUIET_MAX_MS)
+      memory.resumed.delete(path);
+    else
+      kept.push({ path, name: path.split("/").at(-1) ?? "", changedAt: stat.mtimeMs });
+  }
+  return kept;
+}
+async function codexRuns($, home, at) {
+  const root = `${await $.env.get("CODEX_HOME") || `${home}/.codex`}/sessions`;
+  const since = at.now - CODEX_QUIET_MAX_MS;
+  const days = new Date(at.now).getHours() * 3600000 + new Date(at.now).getMinutes() * 60000 < MIDNIGHT_MS ? [at.now, at.now - 86400000] : [at.now];
+  const found = (await Promise.all(days.map((day) => listed($, dayDir(root, day), since)))).flat();
+  if (found.length === 0 && await $.fs.stat(root).catch(() => {
+    return;
+  }) === undefined)
+    return [];
+  const all = new Map([...found, ...await resumed($, root, at.now)].map((one) => [one.path, one]));
+  for (const path of memory.rollouts.keys())
+    if (!all.has(path))
+      memory.rollouts.delete(path);
+  const runs = [];
+  for (const one of all.values()) {
+    const run = await codexOne($, one, at);
+    if (run !== undefined)
+      runs.push(run);
+  }
+  return runs;
+}
+async function codexOne($, one, at) {
+  const kept = memory.rollouts.get(one.path) ?? { head: codexHead(await text($, ["head", "-c", String(HEAD_BYTES), one.path])) ?? null };
+  memory.rollouts.set(one.path, kept);
+  if (kept.head === null || kept.head === undefined)
+    return;
+  const head = kept.head;
+  const stamp = String(one.changedAt);
+  if (kept.tail?.stamp !== stamp) {
+    const end = await text($, ["tail", "-c", String(TAIL_BYTES), one.path]);
+    kept.tail = { stamp, facts: codexTail(end, currentLang() === "tr" ? "tr" : "en", end.length < TAIL_BYTES) };
+  }
+  const tail = kept.tail.facts;
+  const state = codexState(tail, { changedAt: one.changedAt, now: at.now, wasLive: at.wasLive(head.id) });
+  if (state === undefined)
+    return;
+  kept.first ??= codexFirst(await text($, ["grep", "-m", "3", "-E", '"type":"turn_context"|"type":"UserMessage"|"payload":\\{"type":"user_message"', one.path]));
+  const started = rolloutStart(one.name);
+  const startedAt = tail.turnAt ?? (Number.isFinite(started) ? started : one.changedAt);
+  return codexRun({ head, first: kept.first, tail, startedAt, changedAt: one.changedAt, state });
+}
+async function neonQuery($, db) {
+  const plain = await $.process.run(["sqlite3", "-readonly", "-json", db, NEON_SQL], RUN).catch(() => {
+    return;
+  });
+  if (plain !== undefined && plain.exitCode === 0)
+    return neonRows(plain.stdout);
+  return neonRows(await text($, ["sqlite3", "-readonly", "-json", `file:${encodeURI(db)}?immutable=1`, NEON_SQL]));
+}
+async function neonRuns($, home, at) {
+  const db = `${home}/.gemini/antigravity/conversation_summaries.db`;
+  if (at.now - memory.neon.at >= NEON_EVERY_MS) {
+    memory.neon.at = at.now;
+    const main = await $.fs.stat(db).catch(() => {
+      return;
+    });
+    const wal = main === undefined ? undefined : await $.fs.stat(`${db}-wal`).catch(() => {
+      return;
+    });
+    const stamp = main === undefined ? "" : `${main.mtimeMs}:${wal?.mtimeMs ?? 0}:${wal?.size ?? 0}`;
+    if (stamp !== memory.neon.stamp)
+      memory.neon = { at: at.now, stamp, rows: stamp === "" ? [] : await neonQuery($, db) };
+  }
+  const stepWord = t().outside.live.step;
+  return memory.neon.rows.flatMap((row) => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? []);
+}
+const steady = (run) => ({
+  ...run,
+  updatedAt: Math.floor(run.updatedAt / ROUND.at) * ROUND.at,
+  ...run.tokens === undefined ? {} : { tokens: Math.round(run.tokens / ROUND.tokens) * ROUND.tokens }
+});
+const stillOf = ({ now: _now, tokens: _tokens, updatedAt: _at, ...run }) => ({ ...run, now: "", updatedAt: 0 });
+async function rootOf($) {
+  const repo = await $.session.repo().catch(() => null);
+  return repo?.root ?? await $.session.cwd().catch(() => "");
+}
+async function watchOutside($) {
+  if (memory.isBusy)
+    return;
+  memory.isBusy = true;
+  try {
+    const home = await $.env.get("HOME") ?? "";
+    if (home === "")
+      return;
+    const now = await $.clock.now();
+    const prev = await read($, live);
+    const wasLive = (id) => prev.runs.some((run) => run.id === id && run.state !== "done");
+    const seen = [...await codexRuns($, home, { now, wasLive }), ...await neonRuns($, home, { now, wasLive })].map(steady);
+    const next = { runs: heldRuns(prev.runs, seen, now), root: await rootOf($) };
+    if (!isSame(next, prev))
+      await update($, live, () => next);
+    const still = { root: next.root, runs: next.runs.map(stillOf) };
+    if (!isSame(still, await read($, pane)))
+      await update($, pane, () => still);
+  } catch (error) {
+    $.ui.log(`savvy-progress: no look at the outside workers this time (${String(error)})`, { to: "debug" });
+  } finally {
+    memory.isBusy = false;
+  }
+}
+
 const self = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -9123,6 +9752,7 @@ async function start($, cwd) {
   await beat($, false);
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)));
   $.clock.every(SCAN_MS, () => void glance($));
+  $.clock.every(SCAN_MS, () => void watchOutside($));
   $.clock.after(0, () => void nameFirst($));
 }
 async function countTurn($) {
@@ -9696,6 +10326,9 @@ function footOf(spec, cols) {
   const now = spec.now ?? 0;
   const steps = spec.steps.length > FOOT_STEPS_MAX ? [] : spec.steps;
   const main = spec.crew.find((a) => a.isMain === true);
+  const outside = outsideCrabs(spec.outside, now);
+  const shown = spec.helpers ?? [];
+  const enrich = spec.outside?.enrich ?? {};
   return {
     cols,
     rise: riseOf(cols * FOOT_CELL.w),
@@ -9704,16 +10337,16 @@ function footOf(spec, cols) {
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
     lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
-    helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
+    helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map((helper) => ({
       id: helper.run.id,
       size: sizeOf$1(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf$3(helper.run) })),
-      lines: plain(linesOf$1(helper, now), { name: lookOf$3(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }),
+      lines: enrichedLines(plain(linesOf$1(helper, now), { name: lookOf$3(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }), enrich[helper.run.id]),
       isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
       isNew: helper.motion === "arrive",
       isLeaving: helper.motion === "leave",
       landsIn: 0
-    }))
+    })), ...outside.map((crab) => ({ ...crab, rects: merged(crab.rects) }))]
   };
 }
 
@@ -9812,7 +10445,14 @@ function comers(props, cols, now) {
   });
   return { cols, crabs };
 }
+const isOpenAsked = (data) => typeof data === "object" && data !== null && data.action === OPEN_AGENTS;
 function onFoot(on) {
+  on("ui.message", async ($, e, next) => {
+    if (e.element !== "savvy-foot" || !isOpenAsked(e.data))
+      return next(e);
+    await showPane($);
+    return {};
+  }).catch(($, e, next) => next(e));
   on("ui.render", { component: "BesidePrompt" }, async ($, e, next) => {
     const ui = $.ui.resolve(e);
     if (e.surface !== "desktop" || !("Client" in ui) || !await isWorldAsked($))

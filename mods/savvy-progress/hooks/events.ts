@@ -25,6 +25,9 @@ import { savvyTierOf } from './tiers'
 import { moveCrew, withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
+import { launchOf } from './outside'
+import { claimsWith } from './outside-join'
+import type { Claim } from './outside-join'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
@@ -34,6 +37,7 @@ const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
+const outsideClaims = atom({ plugin: 'savvy-progress', key: 'outsideClaims' } as const, [])
 // Calls that draw no row in the conversation (the app's own lists, this mod's progress): helpers cannot stand there.
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
@@ -160,6 +164,18 @@ function onLaunches(on: On): void {
   })
 }
 
+// A command of this chat's that starts an outside worker (`codex exec`, `agy is`), by the main loop or a helper: kept so
+// the scene knows the run it started is this chat's (outside-join.ts). Antigravity's conversation id comes with the
+// output, so the claim is written as the call opens and given the id as it closes.
+async function claimLaunch($: EngineInterface, claim: Claim): Promise<void> {
+  try {
+    const same = (one: Claim): boolean => one.at === claim.at && one.by === claim.by && one.worker === claim.worker
+    await update($, outsideClaims, list => (list.some(same) ? list.map(one => (same(one) ? claim : one)) : claimsWith(list, claim)))
+  } catch (error) {
+    $.ui.log(`savvy-progress: an outside worker's start was not noted (${String(error)})`, { to: 'debug' })
+  }
+}
+
 // What each loop is doing: its tool calls and task lists.
 function onActivity(on: On): void {
   on('tool.call', async ($, e, next) => {
@@ -180,8 +196,13 @@ function onActivity(on: On): void {
     // names after the stop is no new turn.
     const at = await $.clock.now()
     const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined
+    const command = isModelCall && name === 'Bash' && typeof call.command === 'string' ? call.command : ''
+    const launch = command === '' ? undefined : launchOf(command)
+    if (launch !== undefined) await claimLaunch($, { ...launch, at, by: who })
     const result = await next(e)
     await closeCall?.(result)
+    const named = launch?.worker === 'gemini' ? launchOf(command, result.result) : undefined
+    if (named?.conversationId !== undefined) await claimLaunch($, { ...named, at, by: who })
     // A courier's command that left its worker's model out: read it from the worker's own files, once its call is stored.
     if (isTracked && name === 'Bash') await settleOutside($, who)
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError) return result

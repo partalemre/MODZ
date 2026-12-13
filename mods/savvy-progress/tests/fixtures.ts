@@ -74,6 +74,8 @@ export type SetupOptions = {
   output?: (call: Record<string, unknown>) => unknown
   /** More of the environment than the language: `HOME`, where a courier's worker keeps its config. */
   env?: Record<string, string>
+  /** The test answers the file system itself (folders listed with their times): no stand-in folders are set up. */
+  isOwnFs?: boolean
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
@@ -127,7 +129,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   })
   on('agent.list', () => ({ value: world.roster }))
   on('agent.offer', () => ({ isOffered: true }))
-  fsHooks(on, opts.files ?? {})
+  if (opts.isOwnFs !== true) fsHooks(on, opts.files ?? {})
   storeHooks(on, store)
   on('session.id', () => ({ value: opts.sid ?? 'S1' }))
   on('session.repo', () => ({ value: null }))

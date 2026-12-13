@@ -77,17 +77,40 @@ function notch(ui: Ui, rows: number, at: { x: number; bottom: number; left: numb
   return NOTCH.map((bar, i) => ink(ui, rows, { key: `n${i}`, x: x - bar.w / 2, lift: at.bottom - bar.down, w: bar.w, h: bar.h, c: 'subtle' }))
 }
 
-// The one card, over the crab or step under the pointer and as wide as fits.
-export function card(ui: Ui, spot: Spot, at: Room) {
-  const { Box } = ui
+/** Where the card stands in the region, in cells: its left, width and bottom, and the rows each of its lines takes. */
+export type CardBox = { left: number; wide: number; bottom: number; rows: number[] }
+
+export function cardBox(spot: Spot, at: Room): CardBox {
   const labels = labelCols(spot.lines)
   // As wide as its longest line wants, so a short card is not a wide empty box; never wider than CARD_COLS.
   const natural = Math.max(CARD_MIN_COLS, ...spot.lines.map(line => cellsOf(line) + (line.label === undefined ? 0 : labels))) + CARD_FRAME.cols
   const wide = Math.min(CARD_COLS, at.cols, natural)
-  const left = Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
-  const rows = cardRows(spot, wide, at)
+
+  return { left: Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2)), wide, bottom: cells(spot.over / FOOT_CELL.h), rows: cardRows(spot, wide, at) }
+}
+
+/** What a press at (x, y), cells from the region's top left, lands on: the card's last line when that line is an
+ *  action (its `action`), the card elsewhere (`card`), or nothing of it. */
+export function pressOnCard(spot: Spot, at: Room, x: number, y: number): string | undefined {
+  const box = cardBox(spot, at)
+  const lines = box.rows.reduce((sum, rows) => sum + rows, 0)
+  const bottom = at.rows - box.bottom
+  const top = bottom - lines - CARD_FRAME.rows
+  if (x < box.left || x > box.left + box.wide || y < top || y > bottom) return undefined
+  const last = spot.lines.at(-1)
+  const lastTop = bottom - 1 - (box.rows.at(-1) ?? 1)
+
+  return last?.action !== undefined && y >= lastTop && y < bottom - 1 ? last.action : 'card'
+}
+
+// The one card, over the crab or step under the pointer and as wide as fits; framed in the live colour while a press
+// holds it open.
+export function card(ui: Ui, spot: Spot, at: Room & { isPinned?: boolean }) {
+  const { Box } = ui
+  const labels = labelCols(spot.lines)
+  const { left, wide, bottom, rows } = cardBox(spot, at)
   return [
-    <Box key="card" position="absolute" left={left} bottom={cells(spot.over / FOOT_CELL.h)} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+    <Box key="card" position="absolute" left={left} bottom={bottom} width={wide} flexDirection="column" borderStyle="round" borderColor={at.isPinned === true ? 'claude' : 'subtle'} backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => said(ui, { line, key: `l${i}`, rows: rows[i] ?? 1, labels }))}
     </Box>,
     ...notch(ui, at.rows, { x: spot.x, bottom: spot.over, left, wide }),

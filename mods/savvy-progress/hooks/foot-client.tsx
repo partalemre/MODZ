@@ -1,6 +1,6 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
-import { card } from './foot-card'
+import { card, pressOnCard } from './foot-card'
 import type { Room } from './foot-card'
 import { FOOT_CELL, INK, ink } from './foot-ink'
 import { DOT, GRID, STEP_SPOT, crabsOf, nearest, spots } from './foot-lay'
@@ -18,8 +18,9 @@ export { FOOT_SAMPLE, nearest } from './foot-lay'
 // The engine loads it beside the page with its own imports: the scene's paint (foot-ink.tsx), its places
 // (foot-lay.ts) and its card (foot-card.tsx). foot.ts takes its types from here.
 /** One line of a card. `meta`: quiet words after the bold name (model, thinking level); `tone`: a theme key the words
- *  take (the trade's small word); `isLive`: what it is doing right now, led by a dot in the work's ink. */
-export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: string; tone?: string; isLive?: boolean }
+ *  take (the trade's small word); `isLive`: what it is doing right now, led by a dot in the work's ink. `action`: the
+ *  card's last line is a press, posted to the hooks module by this name (an outside worker's "open in the panel"). */
+export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: string; tone?: string; isLive?: boolean; action?: string }
 export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
@@ -56,7 +57,8 @@ const HIT = { c: 'rgba(0,0,0,0.01)', under: 2, over: 8 }
 
 // `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`: when each crab stands at its place, and whether it has been
 // drawn there. `awayAt`: when the pointer was last found off the thing whose card is open, 0 while it is on it.
-type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
+// `pinned`: the crab or step a press holds the card open for, '' when none: the pointer leaving does not shut it.
+type Local = { hover: string; pinned?: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
@@ -97,10 +99,11 @@ const isHeard = (ref: Local['ref'], key: string): boolean => {
 // a crab lands; the legs step. A card that opens is whole at once: nothing here steps it in.
 function ticked(cur: Local, surface: Surface): Local | undefined {
   const isGone = cur.hover !== '' && !isHeard(cur.ref, cur.hover)
-  if (isGone || (cur.hover !== '' && cur.ref.awayAt > 0 && footClock.now() - cur.ref.awayAt >= AWAY_MS)) {
+  const isAway = !isPinned(cur) && cur.hover !== '' && cur.ref.awayAt > 0 && footClock.now() - cur.ref.awayAt >= AWAY_MS
+  if (isGone || isAway) {
     cur.ref.awayAt = 0
 
-    return { ...cur, hover: '' }
+    return { ...cur, hover: '', pinned: '' }
   }
   if (isStill(surface)) return undefined
   cur.ref.beat += 1
@@ -112,10 +115,29 @@ function ticked(cur: Local, surface: Surface): Local | undefined {
   return isLanding || isStep ? { ...cur, stride: cur.stride + (isStep ? 1 : 0), landed: cur.landed + (isLanding ? 1 : 0) } : undefined
 }
 
+const isPinned = (state: Local): boolean => (state.pinned ?? '') !== ''
+
+// A press: on the open card's action line it is posted to the hooks module; on a crab or step its card opens and stays
+// (a press on the same one again, or on the card, lets it go); a press on another moves it there. A press on the bare
+// conversation is not heard (a Client hears the pointer only where it draws), so a held card waits for one of these.
+function pressed(surface: Surface, cur: Local, event: ClientPointerEvent): void {
+  const room = { cols: cur.ref.cols, rows: rowsOf(cur) }
+  const open = cur.hover === '' ? undefined : openSpot(cur.ref, room, cur.hover)
+  const onCard = open === undefined ? undefined : pressOnCard(open, room, event.fine?.x ?? event.x + 0.5, event.fine?.y ?? event.y + 0.5)
+  if (onCard !== undefined && onCard !== 'card') return surface.post({ action: onCard, key: cur.hover })
+  const key = onCard === 'card' ? cur.hover : (spotAt(cur.ref, room, event)?.key ?? '')
+  if (key === '') return
+  cur.ref.awayAt = 0
+  surface.setState(key === cur.pinned ? { ...cur, pinned: '', hover: '' } : { ...cur, pinned: key, hover: key })
+}
+
 // The pointer, heard by the session crab's instance alone: one hover, so one card, whichever crab it is on.
 function heard(surface: Surface, event: ClientPointerEvent): void {
   const cur = surface.state
   if (cur === undefined) return
+  if (event.type === 'down' && event.button !== 'right' && event.button !== 'middle') return pressed(surface, cur, event)
+  // A card held open by a press stays whatever the pointer does.
+  if (isPinned(cur)) return
   const room = { cols: cur.ref.cols, rows: rowsOf(cur) }
   const hover = event.type === 'leave' ? '' : (spotAt(cur.ref, room, event)?.key ?? '')
   // On a crab or a mark its card opens at once; off it, the card waits a moment before it shuts (AWAY_MS).
@@ -127,7 +149,7 @@ function heard(surface: Surface, event: ClientPointerEvent): void {
 }
 
 function seat(props: FootProps, surface: Surface): Local {
-  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
+  const state: Local = { hover: '', pinned: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     frames += 1
@@ -150,6 +172,13 @@ function heardSpots(ref: Local['ref'], all: { crabs: Spot[]; steps: Spot[] }, no
 // How far a pad reaches over the box's edge: past a crab's hat by HIT.over, but at rest never past FOOT_CEIL, so the
 // conversation's last line over the scene keeps the pointer; with a card open the region is tall anyway.
 const padTop = (at: Spot, isOpen: boolean): number => Math.min(at.lift + at.tall + HIT.over, isOpen ? Infinity : FOOT_CEIL)
+
+// The crab or step whose card is open, by its key.
+function openSpot(ref: Local['ref'], room: Room, key: string): Spot | undefined {
+  const all = heardSpots(ref, spots(ref.props, room.cols), footClock.now())
+
+  return [...all.crabs, ...all.steps].find(spot => spot.key === key)
+}
 
 // The thing under the pointer: a crab before the step it stands over.
 function spotAt(ref: Local['ref'], room: Room, event: ClientPointerEvent): Spot | undefined {
@@ -257,7 +286,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
       })}
       {pads(ui, { rows: room.rows, spots: [...heard.crabs, ...heard.steps], isOpen: open !== undefined })}
       {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, lead, { rows: room.rows, side: thoughtSide(all.crabs, cols), wide: cols * FOOT_CELL.w }) : null}
-      {open === undefined ? null : card(ui, open, room)}
+      {open === undefined ? null : card(ui, open, { ...room, isPinned: isPinned(state) })}
     </Box>
   )
 }

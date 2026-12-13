@@ -1,4 +1,4 @@
-import type { AgentRun, AgentType, CrewKind, CrewTally, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
+import type { AgentRun, AgentType, CrewKind, CrewTally, Flow, HomeCrab, LimitTrack, OtherChat, OutsideClaim, OutsideRun, OutsideWorker, Panel, PlanStep } from '../types'
 import { totals } from './agents'
 import { isOpen, kindOf } from './crew-state'
 import type { Planned } from './flow'
@@ -11,6 +11,8 @@ import { shareNumber, shareOf } from './limit'
 import { crewOf, isMain } from './main-run'
 import { isPriced } from './pricing'
 import { homeKind } from './home-dress'
+import { joinLive } from './outside-join'
+import type { Courier, LiveFigure } from './outside-join'
 import type { HomeMark } from './mood-svg'
 import type { CrewCount } from './strings'
 
@@ -32,6 +34,8 @@ export type PaneData = {
   chats: OtherChat[]
   /** Helpers dropped from a long list, still counted in the chat's total. */
   gone?: CrewTally
+  /** The outside workers at work on this machine that no courier of this chat stands for (outside-join.ts). */
+  outside?: LiveFigure[]
 }
 
 /** The values pane.tsx read from state, as they are stored. */
@@ -45,6 +49,7 @@ export type PaneState = {
   crab: HomeCrab
   chats: OtherChat[]
   gone?: CrewTally
+  outside?: { runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[] }
 }
 
 // The home crab stands still: it is the page's host, not a loop to watch.
@@ -52,6 +57,14 @@ const homeOf = (crab: HomeCrab, list: readonly AgentRun[]): HomeMark => {
   const kind = homeKind(list)
 
   return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind }
+}
+
+// Every outside run no open courier of this chat stands for: the pane lists them all (a courier's row says its own).
+const outsideOf = (state: PaneState): LiveFigure[] => {
+  const couriers = state.list.flatMap((a): Courier[] => (a.outside === undefined || !isOpen(a) ? [] : [{ id: a.id, worker: a.outside.worker, ...(a.outside.conversationId === undefined ? {} : { conversationId: a.outside.conversationId }) }]))
+  const live = state.outside
+
+  return live === undefined ? [] : joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY }).figures
 }
 
 export function paneDataOf(state: PaneState): PaneData {
@@ -74,6 +87,7 @@ export function paneDataOf(state: PaneState): PaneData {
     types: state.types,
     home: homeOf(state.crab, list),
     chats: state.chats,
+    outside: outsideOf(state),
     ...(state.gone === undefined ? {} : { gone: state.gone }),
   }
 }

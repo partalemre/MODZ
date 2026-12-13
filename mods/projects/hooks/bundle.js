@@ -7062,13 +7062,16 @@ function actsOf($) {
     load: (root) => void ensureChat($).then(() => loadHeld($, root)).catch(failed)
   };
 }
-const askedFor = new Set;
+const LOAD_TRIES = 3;
+const loading = { now: new Set, tries: new Map };
 function loadOnce($, root) {
-  if (root === "" || requestsHeld.ledgers.has(root) || askedFor.has(root))
+  const tries = loading.tries.get(root) ?? 0;
+  if (root === "" || requestsHeld.ledgers.has(root) || loading.now.has(root) || tries >= LOAD_TRIES)
     return;
-  askedFor.add(root);
+  loading.now.add(root);
+  loading.tries.set(root, tries + 1);
   requestsHeld.acts = actsOf($);
-  requestsHeld.acts.load(root);
+  ensureChat($).then(() => loadHeld($, root)).catch((error) => $.ui.log(`projects: the open project's list was not read (${why$1(error)})`, { to: "debug" })).finally(() => loading.now.delete(root));
 }
 async function platformOf($) {
   if (await $.env.get("OS").catch(() => {
@@ -7078,7 +7081,7 @@ async function platformOf($) {
   const uname = await $.process.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => ({ stdout: "" }));
   return uname.stdout.trim() === "Darwin" ? "darwin" : "linux";
 }
-async function settle($, e) {
+async function settle$1($, e) {
   const home = await $.env.get("HOME").catch(() => {
     return;
   }) || await $.env.get("USERPROFILE").catch(() => {
@@ -7099,7 +7102,7 @@ async function ensureChat($, e = {}) {
   if (chat.path !== "")
     return false;
   const transcript = typeof e.transcript_path === "string" && e.transcript_path !== "" ? e.transcript_path : (await $.session.info().catch(() => null))?.transcriptPath;
-  await settle($, { transcript_path: transcript, cwd: e.cwd });
+  await settle$1($, { transcript_path: transcript, cwd: e.cwd });
   return chat.path !== "";
 }
 const withContext = (done, text) => text === "" ? done : { ...done, additionalContext: [...done.additionalContext ?? [], text] };
@@ -7136,7 +7139,7 @@ function wireRequests(on) {
     const done = await next(e);
     if (e.agent_id !== undefined)
       return done;
-    await settle($, e);
+    await settle$1($, e);
     if (chat.path === "")
       return done;
     const ledger = await readLedger(ioOf$1($), chat.path, chat.root);
@@ -7184,7 +7187,7 @@ const HUB_PANE = "projects";
 const REFRESH_MS = 120000;
 const DEFAULT_COLUMNS = 48;
 const REWRITE_MS = 5 * 60000;
-const kept = { paths: null, writtenAt: 0, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "", wasDrawn: false, ticket: 0, isEnded: false };
+const kept = { paths: null, writtenAt: 0, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "", wasDrawn: false, ticket: 0, isEnded: false, hasAskedPaths: false };
 const motion = paneMotion();
 const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
@@ -7318,6 +7321,29 @@ async function timedRefresh($) {
     return refresh($, true);
   stopTimer();
 }
+async function settle($, transcript) {
+  const home = await $.env.get("HOME").catch(() => {
+    return;
+  }) || await $.env.get("USERPROFILE").catch(() => {
+    return;
+  });
+  kept.platform = await $.env.get("OS").catch(() => {
+    return;
+  }) === "Windows_NT" ? "win32" : (await $.process.run(["uname", "-s"], { timeoutMs: 3000 }).catch(() => ({ stdout: "" }))).stdout.trim() === "Darwin" ? "darwin" : "linux";
+  kept.paths = pathsOf(transcript, home ?? "");
+  if (kept.paths !== null && await read($, snapshotAtom) === null) {
+    const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => "");
+    if (saved !== "")
+      await update($, snapshotAtom, () => JSON.parse(saved));
+  }
+}
+async function wake($) {
+  await settle($, (await $.session.info().catch(() => null))?.transcriptPath ?? "");
+  if (kept.paths === null || kept.isEnded)
+    return;
+  refresh($, true);
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($));
+}
 function actionsOf($, snapshot) {
   const all = snapshot?.projects ?? [];
   return {
@@ -7371,20 +7397,7 @@ const register = (on) => {
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
-    const home = await $.env.get("HOME").catch(() => {
-      return;
-    }) || await $.env.get("USERPROFILE").catch(() => {
-      return;
-    });
-    kept.platform = await $.env.get("OS").catch(() => {
-      return;
-    }) === "Windows_NT" ? "win32" : (await $.process.run(["uname", "-s"], { timeoutMs: 3000 }).catch(() => ({ stdout: "" }))).stdout.trim() === "Darwin" ? "darwin" : "linux";
-    kept.paths = pathsOf(typeof e.transcript_path === "string" ? e.transcript_path : "", home ?? "");
-    if (kept.paths !== null && await read($, snapshotAtom) === null) {
-      const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => "");
-      if (saved !== "")
-        await update($, snapshotAtom, () => JSON.parse(saved));
-    }
+    await settle($, typeof e.transcript_path === "string" ? e.transcript_path : "");
     await writeHub($, await read($, snapshotAtom));
     return next(e);
   }).catch(($, e, next) => next(e));
@@ -7417,6 +7430,10 @@ const register = (on) => {
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     kept.wasDrawn = true;
+    if (kept.paths === null && !kept.hasAskedPaths) {
+      kept.hasAskedPaths = true;
+      $.clock.after(0, () => void wake($));
+    }
     const ui = $.ui.resolve(e);
     const nowMs = await $.clock.now();
     const held = await read($, snapshotAtom);

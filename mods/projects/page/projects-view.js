@@ -74,7 +74,10 @@ function bvBand(c, w) {
   return `<span class="band" aria-hidden="true">${parts.join('')}</span>`
 }
 const bvMark = state => `<i class="g g-${BV_STATE_GROUP[state] ?? 'none'}" aria-hidden="true"></i>`
-const bvPageLink = (p, text, cls) => (p.pageKey ? `<a class="${cls}" href="p/${encodeURIComponent(p.pageKey)}.html">${text}</a>` : '')
+// Where a project's own page is: a file beside the board, unless the page was told otherwise (one published as a
+// single file opens it in place).
+const bvPageHref = key => globalThis.BOARD_PAGE_HREF?.(key) ?? `p/${encodeURIComponent(key)}.html`
+const bvPageLink = (p, text, cls) => (p.pageKey ? `<a class="${cls}" href="${bvEsc(bvPageHref(p.pageKey))}">${text}</a>` : '')
 
 function bvProgress(p, w) {
   const c = bvCounts(p.requests)
@@ -131,7 +134,46 @@ function bvList(board, open, w, now) {
   return groups.filter(([, rows]) => rows.length).flatMap(([key, rows]) => [{ key: `h:${key}`, html: `<h2 class="age" data-key="h:${key}">${w[key]}</h2>` }, ...rows.map(p => bvRow(p, open.has(p.root), w, now, isShared(p)))])
 }
 
-function bvSummary(board, w, now) {
+const BV_OUTSIDE = { codex: 'chatgpt', antigravity: 'gemini' }
+const BV_CREW_SHOWN = 8
+// Everyone at work in a project, as the read found them: the chat's own agent, its helpers, and outside workers.
+function bvCrew(p) {
+  const live = list => (list ?? []).filter(one => one.isLive)
+  return [
+    ...live(p.chats).map(ch => ({ kind: 'main', text: ch.title, since: ch.first })),
+    ...live(p.runs).map(r => ({ kind: 'helper', text: r.description, since: r.first, type: r.type })),
+    ...live(p.outside).map(o => ({ kind: 'outside', text: o.title, since: o.first, via: o.via })),
+  ]
+}
+function bvFigure(agent) {
+  const figs = globalThis.BOARD_FIGURES
+  if (!figs) return ''
+  if (agent.kind === 'main') return figs.main
+  if (agent.kind === 'outside') return figs.outside[BV_OUTSIDE[agent.via]] ?? figs.main
+  return figs.trade[globalThis.ProjectTrade?.tradeOf({ type: agent.type, description: agent.text }) ?? 'cook'] ?? figs.main
+}
+// The agents at work, each as the figure MODZ draws for it in Claude Code. `raw` is the board as it was read and
+// `board` the same with marks older than three minutes taken off: when those differ the figures stand still under
+// the time they were read at, because nobody knows what they are doing now.
+function bvNow(raw, board, w, now) {
+  const isFresh = board.projects.some(p => p.isLive)
+  const at = isFresh ? now : raw.at
+  const rows = (isFresh ? board : raw).projects.map(p => ({ p, crew: bvCrew(p) })).filter(row => row.crew.length)
+  if (!rows.length) return ''
+  const who = agent => (agent.kind === 'main' ? w.crewMain : agent.kind === 'outside' ? w.crewOutside[agent.via] ?? agent.via : w.crewHelper)
+  // A chat's start is not how long its agent has been at work, so the chat's own agent carries no time.
+  const mins = agent => Math.max(1, Math.round((at - (Date.parse(agent.since) || at)) / BV_MIN))
+  const card = agent => `<li class="agent">${bvFigure(agent)}<span><b>${bvEsc(bvClip(agent.text || w.untitled, 70))}</b><small>${bvEsc(who(agent))}${agent.kind === 'main' ? '' : `, ${bvEsc((isFresh ? w.crewFor : w.crewWasFor)(w.crewSpan(Math.floor(mins(agent) / 60), mins(agent) % 60)))}`}</small></span></li>`
+  const proj = ({ p, crew }) => `<div class="now-proj"><h3>${bvPageLink(p, bvEsc(p.name), 'p-link') || bvEsc(p.name)}</h3><ul class="crew-row">${crew.slice(0, BV_CREW_SHOWN).map(card).join('')}${crew.length > BV_CREW_SHOWN ? `<li class="how">${bvEsc(w.crewMore(crew.length - BV_CREW_SHOWN))}</li>` : ''}</ul></div>`
+  const clock = new Date(raw.at).toLocaleTimeString(w.locale, { hour: '2-digit', minute: '2-digit' })
+  return `<section class="now${isFresh ? '' : ' is-still'}"><h2>${bvEsc(isFresh ? w.nowTitle : w.nowWasTitle(clock))}</h2>${isFresh ? '' : `<p class="how">${bvEsc(w.nowWasHow)}</p>`}${rows.map(proj).join('')}</section>`
+}
+
+// Other pages of his the board points to (an agent tracker, say), given by the page that holds it; none by default.
+// A web link opens beside the board: a board shown inside another page's frame cannot move that frame elsewhere.
+const bvLinks = () => (globalThis.BOARD_LINKS ?? []).filter(l => l?.label && /^(https:|#|[\w./-]+$)/.test(l.href ?? '')).map(l => `<a class="top-link" href="${bvEsc(l.href)}"${l.href.startsWith('https:') ? ' target="_blank" rel="noopener"' : ''}>${bvEsc(l.label)}</a>`).join('')
+
+function bvSummary(board, w, now, raw = board) {
   const all = board.projects, live = all.filter(p => p.isLive).length
   const counts = all.map(p => bvCounts(p.requests)).filter(c => c?.counted)
   const total = counts.reduce((n, c) => n + c.counted, 0), done = counts.reduce((n, c) => n + c.done, 0)
@@ -139,10 +181,11 @@ function bvSummary(board, w, now) {
   const mineN = all.reduce((n, p) => n + (p.requests?.waitingOwner ?? 0), 0)
   const mineRow = ({ p, x }) => `<li>${bvMark(x.state)}<span>${bvPageLink(p, bvEsc(p.name), 'mine-proj') || `<b class="mine-proj">${bvEsc(p.name)}</b>`} ${bvEsc(bvClip(x.text, 140))}${x.note ? `<small>${bvEsc(bvClip(x.note, 260))}</small>` : ''}</span></li>`
   const mineBox = mineN ? `<section class="mine-box"><h2>${bvEsc(w.mineTitle(mineN))}</h2><ul>${mine.map(mineRow).join('')}</ul>${mineN > mine.length ? `<p class="how">${bvEsc(w.mineMore(mineN - mine.length))}</p>` : ''}</section>` : ''
-  return `<p class="sum">${bvEsc(w.summary(all.length, live))}${total ? ` ${bvEsc(w.allAsked(total, done, total - done))}` : ''}</p><p class="how">${bvEsc(w.readAgo(bvAgo(board.at, now, w)))}</p>${mineBox}`
+  const links = bvLinks()
+  return `<p class="sum">${bvEsc(w.summary(all.length, live))}${total ? ` ${bvEsc(w.allAsked(total, done, total - done))}` : ''}</p><p class="how">${bvEsc(w.readAgo(bvAgo(board.at, now, w)))}${links ? `<span class="top-links">${links}</span>` : ''}</p>${bvNow(raw, board, w, now)}${mineBox}`
 }
 
 // A change as the repository words it, without the coder's label in front ("fix(projects): ").
 const bvSubject = text => { const plain = String(text ?? '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''); return plain.charAt(0).toUpperCase() + plain.slice(1) }
 
-globalThis.BoardView = { subject: bvSubject, counts: bvCounts, span: bvSpan, left: bvLeft, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, detail: bvDetail, ago: bvAgo, tok: bvTok }
+globalThis.BoardView = { subject: bvSubject, counts: bvCounts, span: bvSpan, left: bvLeft, answer: bvAnswer, rest: bvRest, row: bvRow, list: bvList, summary: bvSummary, now: bvNow, crew: bvCrew, detail: bvDetail, ago: bvAgo, tok: bvTok }

@@ -50,7 +50,7 @@ const pvStateWord = (item, w) => (item.row ? (item.row.state === 'seen' ? `${w.g
 function pvHeader(page, w, now) {
   const p = page.project
   const where = [`<span class="path">${pvEsc(p.root)}</span>`, p.git ? `<span>${pvEsc(w.branch(p.git.branch, p.git.dirty))}</span>` : '', `<span>${pvEsc(w.readAgo(pvAgo(page.at, now, w)))}</span>`]
-  return `<a class="back" href="index.html">${w.allProjects}</a>
+  return `<a class="back" href="${pvEsc(globalThis.BOARD_HOME_HREF ?? 'index.html')}">${w.allProjects}</a>
     <div class="name-line"><h1>${pvEsc(p.name)}</h1>${p.isLive ? `<span class="live-tag"><i class="pulse"></i>${w.liveNow}</span>` : ''}</div>
     <p class="where">${where.filter(Boolean).join('')}</p>
     ${now - page.at > PV_STALE_MS ? `<p class="stale">${w.stale}</p>` : ''}`

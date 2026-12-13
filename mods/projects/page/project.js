@@ -184,7 +184,11 @@ function pgRead() {
   document.body.append(next)
 }
 if (!pgName) pg$('status').textContent = pgWords().noKey
-else {
+// A page published as one file carries its data with it: there is no file beside it to read again.
+else if (globalThis.PAGE_EMBEDDED) {
+  window.onProjectPage()
+  setInterval(() => { if (!getSelection()?.toString()) pgDraw() }, PG_TICK_MS)
+} else {
   pg$('status').textContent = pgWords().loading
   pgRead()
   setInterval(pgRead, PG_POLL_MS)

@@ -17,17 +17,29 @@ opens the same thing large in your browser.
 - **The pane** (in the app): the list gives each project its "197/219", the band and the next request; a project
   opened gives the same sentence, **Open the project page**, the requests waiting for your look (five at a time, each
   with **Saw it**), what is next, the latest changes and chats, and one closed **Details** fold for the rest.
+- **Who is at work.** Above the board's list, each project with a live chat shows its agents as small figures: the
+  main agent, each helper dressed by its trade, and a run handed to Codex or Antigravity. A board file older than
+  three minutes shows them standing still under the time it was read, never as working now.
 - **Kept up to date without the pane.** A change to the request list and the end of each turn rewrite that project's
   page and board row; a board older than ten minutes is read again whole, and the projects without a page get one,
   three a read. The pages re-read their data every few seconds, so a tab left open follows the work.
 
 ## Where each number comes from
 
-- **Percent.** Never invented. `~72%` is Claude's estimate (one small `haiku` call per project, only when you press
+- **Requests done.** A project with a request list is counted from it: finished rows (live or seen) over all rows
+  that were not dropped. That is the project's percent on the board and the page, and no estimate stands beside it.
+- **Whose move.** A row can say whom it waits on (`waits`: `owner` for a step only you can take, `other` for another
+  person); the chat that records the row sets it. Those rows are shown apart and are not counted as agent work left.
+- **Time left.** The working time of the agents' turns that served each finished request is measured. With 30 or
+  more measured, the rows still the agents' to do get a span: 0.6 × the median to 2 × the mean of the newest 30, per
+  row. Tried against the past on the largest list, that span held 77% of the next three requests' totals and 89% of
+  the next eight. It is agent working time, never calendar time, and under 30 measured rows nothing is said.
+- **Percent without a list.** Never invented. `~72%` is Claude's estimate (one small `haiku` call per project, only when you press
   Estimate; it reads the README, progress notes, plans and commits, and goes stale when commits land). `75%` without
   the `~` counts ticked steps in plan files. A plan nobody ticked counts for nothing, and with neither you see `—`.
 - **Tokens.** Summed from `<config>/projects/**/*.jsonl`, subagents included. "Spent" is fresh input + cache writes +
-  output; cache reads are shown apart. An answer a resumed chat or a helper copied into its own file counts once, in
+  output; cache reads are shown apart (a tool that adds them in shows a number many times larger for the same chat).
+  A call an answer made to an advisor model is counted too, at that model's price. An answer a resumed chat or a helper copied into its own file counts once, in
   the file that wrote it first. "Last 7 days" adds each answer by the hour it was written.
 - **Where it stopped.** The end of the newest session that did real work: closing recap, last reply, last request, task list; plus git.
 - **Chats.** Every chat that did work in the project (the newest 60), each with the step lists its calls built: the
@@ -55,8 +67,23 @@ Every request you made in a project, kept in one ordered list with its state, so
   newest eight, and the file's path. A later prompt gets one line, only when the list changed since that chat looked.
 - **Topic.** A row can carry a short topic (the part of the product it belongs to); the page groups by it.
 - **Cost.** Compile sends your past messages that no row holds yet to `haiku`, 30 at a time: all of them when you
-  press it, and on its own at most two calls an hour per project, only for chats that have been still for half an
-  hour and never for the chat at work. The context lines cost a few dozen to about 250 tokens per chat.
+  press it, and on its own at most two calls an hour and six runs a day per project, only for chats that have been
+  still for half an hour and never for the chat at work. Each run on its own is logged (when, calls, characters) in
+  `compiles/<name>.json`. The context lines cost a few dozen to about 250 tokens per chat.
+
+## A copy to publish
+
+`bun tools/board/artifact.ts` writes the board and every project's page as one self-contained file
+(`<config>/modz-projects/artifact/index.html`) that can be put up as a private page. Less leaves the machine than
+the pages on disk show: the words of your messages and of the replies are left out, home paths are shortened,
+anything shaped like a key, a token or an address is masked, and the file is not written while a scan still finds
+one. Two files of your own beside the data shape it, both optional:
+
+- `links.js` (`window.BOARD_LINKS=[{"label":…,"href":…}]`): links to other pages of yours, shown at the top of the
+  board, on disk and in the copy.
+- `counted-only.json` (`["Folder-name"]`): projects published as counts only, with no request, title or plan worded.
+
+The copy is as old as its last build: figures move only when it is opened within three minutes of that read.
 
 ## Cost and privacy
 

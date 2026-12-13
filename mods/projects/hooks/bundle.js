@@ -3870,8 +3870,9 @@ function outsideChats(records, folders) {
   return [...codexChats(records, folders), ...neonChats(records, folders)].sort((a, b) => b.last.localeCompare(a.last));
 }
 
-const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries";
+const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries";
 const textOf = (value) => typeof value === "string" ? value : "";
+const isMarked = (value) => value === 1 || value === true || value === "1" || value === "true";
 function isoOf$1(value) {
   const match = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(textOf(value).trim());
   if (match === null)
@@ -3909,15 +3910,17 @@ function parseNeonRows(text) {
     const id = textOf(raw?.conversation_id);
     if (id === "")
       return [];
+    const inputAt = isoOf$1(raw.last_user_input_time);
+    const modifiedAt = isoOf$1(raw.last_modified_time);
     return [{
       id,
       title: textOf(raw.title),
       preview: textOf(raw.preview),
       steps: Number(raw.step_count) || 0,
-      modifiedAt: isoOf$1(raw.last_modified_time),
-      inputAt: isoOf$1(raw.last_user_input_time),
+      modifiedAt: modifiedAt !== "" && modifiedAt < inputAt ? inputAt : modifiedAt,
+      inputAt,
       folders: foldersOf(raw.workspace_uris),
-      isRunning: /RUNNING/.test(textOf(raw.status))
+      isRunning: /RUNNING/.test(textOf(raw.status)) || isMarked(raw.not_fully_idle)
     }];
   });
 }

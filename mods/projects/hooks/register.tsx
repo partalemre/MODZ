@@ -38,7 +38,7 @@ const DEFAULT_COLUMNS = 48
 const REWRITE_MS = 5 * 60_000
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, writtenAt: 0, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
+const kept = { paths: null as Paths | null, writtenAt: 0, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false, hasAskedPaths: false }
 const motion = paneMotion()
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -178,6 +178,28 @@ async function timedRefresh($: EngineInterface): Promise<void> {
   stopTimer()
 }
 
+// Where the transcripts and this mod's own files are, the platform, and the last snapshot when none is held, so the
+// list is there before any read.
+async function settle($: EngineInterface, transcript: string): Promise<void> {
+  // A stock Windows names the home folder only in USERPROFILE.
+  const home = (await $.env.get('HOME').catch(() => undefined)) || (await $.env.get('USERPROFILE').catch(() => undefined))
+  kept.platform = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT' ? 'win32' : (await $.process.run(['uname', '-s'], { timeoutMs: 3000 }).catch(() => ({ stdout: '' }))).stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
+  kept.paths = pathsOf(transcript, home ?? '')
+  if (kept.paths !== null && (await read($, snapshotAtom)) === null) {
+    const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => '')
+    if (saved !== '') await update($, snapshotAtom, () => JSON.parse(saved) as Snapshot)
+  }
+}
+
+// A pane drawn by a load of the mod that never heard the chat start: left as an open leaves it, with the folders
+// known, a read under way and the timed read going.
+async function wake($: EngineInterface): Promise<void> {
+  await settle($, (await $.session.info().catch(() => null))?.transcriptPath ?? '')
+  if (kept.paths === null || kept.isEnded) return
+  void refresh($, true)
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($))
+}
+
 function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
   const all = snapshot?.projects ?? []
 
@@ -234,13 +256,7 @@ export const register: Register = on => {
     // This hook writes the hub's line, and on the desktop it can run before session.start has read the language.
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     // A stock Windows names the home folder only in USERPROFILE.
-    const home = (await $.env.get('HOME').catch(() => undefined)) || (await $.env.get('USERPROFILE').catch(() => undefined))
-    kept.platform = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT' ? 'win32' : (await $.process.run(['uname', '-s'], { timeoutMs: 3000 }).catch(() => ({ stdout: '' }))).stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
-    kept.paths = pathsOf(typeof e.transcript_path === 'string' ? e.transcript_path : '', home ?? '')
-    if (kept.paths !== null && (await read($, snapshotAtom)) === null) {
-      const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => '')
-      if (saved !== '') await update($, snapshotAtom, () => JSON.parse(saved) as Snapshot)
-    }
+    await settle($, typeof e.transcript_path === 'string' ? e.transcript_path : '')
     await writeHub($, await read($, snapshotAtom))
 
     return next(e)
@@ -285,6 +301,13 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     kept.wasDrawn = true
+    // A chat already running when the mod loaded (a new build, a reload) never tells this load its start, and its kept
+    // tab hears no open: without the folders the list is never read again and the page buttons do nothing. Asked once,
+    // and outside the draw, which may write nothing.
+    if (kept.paths === null && !kept.hasAskedPaths) {
+      kept.hasAskedPaths = true
+      $.clock.after(0, () => void wake($))
+    }
     const ui = $.ui.resolve(e)
     const nowMs = await $.clock.now()
     const held = await read($, snapshotAtom)

@@ -185,6 +185,12 @@ test('Antigravity\'s rows: times made ISO, folders from file URIs, a status and 
     { id: 'a', title: 'Plan', preview: 'Plan the app', steps: 4, modifiedAt: '2026-12-12T22:40:11.242Z', inputAt: '2026-12-12T22:40:02.500Z', folders: ['/w/My App'], isRunning: false },
     { id: 'b', title: 'Job (Claude verdi)', preview: '', steps: 2, modifiedAt: '', inputAt: '', folders: [], isRunning: true },
   ])
+  // While its own command runs Antigravity writes "idle" and leaves the mark that it is not fully idle (seen 2026-12-13).
+  const busy = (o: object) => parseNeonRows(JSON.stringify([{ conversation_id: 'c', title: 'Job', status: 'CASCADE_RUN_STATUS_IDLE', ...o }]))[0]?.isRunning
+  expect([busy({ not_fully_idle: 1 }), busy({ not_fully_idle: 0 }), busy({})]).toEqual([true, false, false])
+  // Its first seconds carry year 1 as the time of change: the page must not date it two thousand years back.
+  const first = parseNeonRows(JSON.stringify([{ conversation_id: 'c', last_modified_time: '0001-01-01 00:00:00+00:00', last_user_input_time: '2026-12-13 12:38:52.1+00:00' }]))[0]
+  expect(first?.modifiedAt).toBe('2026-12-13T12:38:52.100Z')
   expect(parseNeonRows('Error: unable to open database')).toEqual([])
   expect(isoOf('2026-12-12T22:40:11Z')).toBe('2026-12-12T22:40:11.000Z')
 })

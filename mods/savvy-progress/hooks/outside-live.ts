@@ -193,8 +193,13 @@ export function codexState(tail: CodexTail, at: { changedAt: number; now: number
 
 /** Its columns as the one query names them (sqlite3 `-json`). */
 export const NEON_SQL =
-  "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR last_modified_time > datetime('now', '-10 minutes')"
+  "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle OR last_modified_time > datetime('now', '-10 minutes')"
 const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/
+// While its own command runs (a shell call, a tool) the app writes "idle" and leaves this mark set; it clears the mark
+// when the run is over (measured 2026-12-13: 34 seconds of "idle" inside one run).
+const isMarked = (value: unknown): boolean => value === 1 || value === true || value === '1' || value === 'true'
+// A run's first seconds carry year 1 as their time: the later of the two times is when the row last moved.
+const laterOf = (changed: number, asked: number): number => (Number.isFinite(asked) && !(changed >= asked) ? asked : changed)
 /** The title the wrapper gives a conversation Claude started (`--title="$2 (Claude verdi)"`). */
 const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/
 /** Running with no change this long: it may wait on the person (as outside.ts QUIET_MS says for a courier's). */
@@ -237,8 +242,9 @@ export function neonRows(text: string): NeonRow[] {
     if (raw === null || id === '') return []
 
     return [{
-      id, title: String(raw.title ?? ''), preview: String(raw.preview ?? ''), steps: Number(raw.step_count) || 0, changedAt: sqliteTime(raw.last_modified_time),
-      askedAt: sqliteTime(raw.last_user_input_time), folders: foldersOf(raw.workspace_uris), isAtWork: NEON_AT_WORK.test(String(raw.status ?? '')),
+      id, title: String(raw.title ?? ''), preview: String(raw.preview ?? ''), steps: Number(raw.step_count) || 0,
+      changedAt: laterOf(sqliteTime(raw.last_modified_time), sqliteTime(raw.last_user_input_time)), askedAt: sqliteTime(raw.last_user_input_time),
+      folders: foldersOf(raw.workspace_uris), isAtWork: NEON_AT_WORK.test(String(raw.status ?? '')) || isMarked(raw.not_fully_idle),
     }]
   })
 }

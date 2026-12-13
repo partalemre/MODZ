@@ -9345,8 +9345,10 @@ function codexState(tail, at) {
     return "working";
   return at.wasLive && still <= CODEX_QUIET_MAX_MS ? "quiet" : undefined;
 }
-const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR last_modified_time > datetime('now', '-10 minutes')";
+const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle OR last_modified_time > datetime('now', '-10 minutes')";
 const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/;
+const isMarked = (value) => value === 1 || value === true || value === "1" || value === "true";
+const laterOf = (changed, asked) => Number.isFinite(asked) && !(changed >= asked) ? asked : changed;
 const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/;
 const NEON_QUIET_MS = 45000;
 const NEON_STALE_MS = 30 * 60000;
@@ -9381,10 +9383,10 @@ function neonRows(text) {
       title: String(raw.title ?? ""),
       preview: String(raw.preview ?? ""),
       steps: Number(raw.step_count) || 0,
-      changedAt: sqliteTime(raw.last_modified_time),
+      changedAt: laterOf(sqliteTime(raw.last_modified_time), sqliteTime(raw.last_user_input_time)),
       askedAt: sqliteTime(raw.last_user_input_time),
       folders: foldersOf(raw.workspace_uris),
-      isAtWork: NEON_AT_WORK.test(String(raw.status ?? ""))
+      isAtWork: NEON_AT_WORK.test(String(raw.status ?? "")) || isMarked(raw.not_fully_idle)
     }];
   });
 }

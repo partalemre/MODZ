@@ -89,6 +89,22 @@ test('antigravity: a running row is at work; Claude\'s mark leaves its title; an
   expect(neonRun(own!, { now: own!.changedAt + 10 * SECOND, wasLive: true, stepWord: step })?.state).toBe('done')
 })
 
+// One real run, as its row read every two seconds (2026-12-13): no time of its own at the start, then "idle" for the 34
+// seconds its shell command ran, with the mark that it is not fully idle still set.
+const neonRow = (o: Record<string, unknown>): string => JSON.stringify([{ conversation_id: 'c-9', title: 'Durum ölçümü (Claude verdi)', preview: '', step_count: 0, workspace_uris: '', last_user_input_time: '2026-12-13 12:38:52.1+00:00', ...o }])
+
+test('antigravity: a run is at work from its first second, and while its own command runs under an "idle" status', () => {
+  setLang('tr')
+  const step = (n: number) => `${n}. adımda`
+  const asked = Date.parse('2026-12-13T12:38:52.1Z')
+  const stateOf = (o: Record<string, unknown>, afterMs: number): string | undefined => neonRun(neonRows(neonRow(o))[0]!, { now: asked + afterMs, wasLive: false, stepWord: step })?.state
+  expect(stateOf({ status: 'CASCADE_RUN_STATUS_RUNNING', last_modified_time: '0001-01-01 00:00:00+00:00', not_fully_idle: 1 }, 5 * SECOND)).toBe('working')
+  expect(stateOf({ status: 'CASCADE_RUN_STATUS_IDLE', step_count: 4, last_modified_time: '2026-12-13 12:39:09.16309+00:00', not_fully_idle: 1 }, 40 * SECOND)).toBe('working')
+  expect(stateOf({ status: 'CASCADE_RUN_STATUS_IDLE', step_count: 6, last_modified_time: '2026-12-13 12:39:44.632389+00:00', not_fully_idle: 0 }, 56 * SECOND)).toBeUndefined()
+  // An app that died mid-run leaves its mark set: a row unchanged for half an hour is believed no more.
+  expect(stateOf({ status: 'CASCADE_RUN_STATUS_IDLE', last_modified_time: '2026-12-13 12:39:09+00:00', not_fully_idle: 1 }, 40 * MINUTE)).toBeUndefined()
+})
+
 const live = (o: Partial<LiveRun> & { id: string }): LiveRun => ({ worker: 'chatgpt', startedBy: 'claude', task: 'Testleri düzelt', now: 'git status', folder: 'Kasa', path: '/p/Kasa', startedAt: NOW - 5 * MINUTE, updatedAt: NOW, state: 'working', ...o })
 
 test('held: a run that ends stays done for its 20 seconds, then leaves; one at work again is back', () => {

@@ -90,3 +90,29 @@ test('the hub counts helpers by their stored state: every bucket adds up to the 
   // never "bitti", an ended one is counted.
   expect(drawn).toContain("6 yardımcı ajandan 1'i çalışıyor, 1'i bekliyor, 1'i sessiz, 2'si bitti, 1'i sonucu bilinmeden kapandı")
 })
+
+// A stand-in that keeps one ChatGPT run at work on this machine, as savvy-progress' watcher stores it for the pane.
+const crewOutside = {
+  name: 'savvy-progress',
+  register(on: any) {
+    on('command.run', { command: 'crew' }, async ($: any, e: any, next: any) => {
+      const run = { worker: 'chatgpt', id: '0199-aaaa', startedBy: 'claude', task: 'Testleri düzelt', now: '', folder: 'w', path: '/w', startedAt: 1, updatedAt: 0, state: 'working', model: 'gpt-6.1-sol' }
+      await $.state.set({ plugin: 'savvy-progress', key: 'outsidePane' }, { runs: [run], root: '/work' })
+      await $.state.set({ plugin: 'savvy-progress', key: 'hub' }, { pane: 'agents', detail: '', tone: 'live', at: 1 })
+
+      return next(e)
+    })
+  },
+}
+
+test("the hub's Agents page lists ChatGPT and Antigravity at work: the scene's card sends the person there", { timeoutMs: 20_000, plugins: [crewOutside] }, async ($: any, on: any) => {
+  stubWorld(on)
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'crew', args: '' })
+  await $.command.run({ command: 'modz', args: '' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'open-agents' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('ChatGPT (Sol)')
+  expect(drawn).toContain('Testleri düzelt')
+})

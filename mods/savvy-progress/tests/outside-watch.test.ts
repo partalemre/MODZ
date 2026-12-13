@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { test, setup, SECOND } from './fixtures'
+import { test, setup, SECOND, PANE, pageText } from './fixtures'
 
 // The watcher on its 5 s beat (outside-watch.ts), on a machine of the test's own: one `codex exec` rollout comes, works,
 // ends and leaves; a machine with neither tool costs no command at all. The files are stand-ins of the real shapes.
@@ -63,6 +63,10 @@ test('watch: a codex exec rollout is at work, then done for 20 s, then gone; its
   expect(working[0]).toMatchObject({ worker: 'chatgpt', startedBy: 'claude', state: 'working', task: 'Testleri düzelt', model: 'gpt-6.1-sol', now: 'Testleri çalıştırıyorum.' })
   // How long it has worked counts from its turn's start, not the file's name.
   expect(working[0].startedAt).toBe(Date.parse('2026-12-13T08:59:40.000Z'))
+  // The Agents pane lists it too: the card on the scene sends the person there.
+  const page = await pageText(await $.ui.mount({ ...PANE, surface: 'desktop' }))
+  expect(page).toContain('ChatGPT (Sol)')
+  expect(page).toContain('Testleri düzelt')
 
   disk.rollout = { mtimeMs: NOW + 6 * SECOND, tail: [STARTED, SAID, ENDED].join('\n') }
   await beat(5 * SECOND)

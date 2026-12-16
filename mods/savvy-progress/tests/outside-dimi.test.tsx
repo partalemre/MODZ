@@ -84,6 +84,8 @@ test('held: one that ended keeps its ending for 20 seconds; one only gone or sil
   const failed = runOf({ durum: 'hata' })!
   expect(heldRuns([working], [failed], UPDATED)).toEqual([{ ...failed, endedAt: UPDATED }])
   expect(heldRuns([working], [], UPDATED)).toEqual([])
+  // Over before this chat first looked: not news.
+  expect(heldRuns([], [failed], UPDATED)).toEqual([])
 })
 
 test('command: Dimi\'s runner by its job or its headless form, and only where Dimi is turned on', () => {

@@ -30,10 +30,10 @@ const saidOf = (value: unknown): OutsideHelper['state'] | undefined => (typeof v
 // A full stop inside a word ("v1.2", "a.ts") ends no sentence: only one followed by a space or the end does.
 const firstSentence = (text: string): string => /^.*?[.!?…](?=\s|$)/.exec(text.trim().split('\n')[0] ?? '')?.[0] ?? text.trim().split('\n')[0] ?? ''
 
-// A sub-agent still said to be at work when the job itself is over was cut off with it.
+// The first entry is the main agent itself. A sub-agent still said to be at work when the job itself is over was cut off with it.
 function helpersOf(value: unknown, job: OutsideHelper['state']): OutsideHelper[] {
   return (Array.isArray(value) ? value : []).flatMap((raw: unknown, i): OutsideHelper[] => {
-    if (!isRaw(raw) || raw.tip === MAIN_TYPE) return []
+    if (i === 0 || !isRaw(raw) || raw.tip === MAIN_TYPE) return []
     const state = saidOf(raw.durum) ?? 'working'
 
     return [{

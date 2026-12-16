@@ -10119,7 +10119,7 @@ const firstSentence = (text) => /^.*?[.!?…](?=\s|$)/.exec(text.trim().split(`
 `)[0] ?? "";
 function helpersOf(value, job) {
   return (Array.isArray(value) ? value : []).flatMap((raw, i) => {
-    if (!isRaw(raw) || raw.tip === MAIN_TYPE)
+    if (i === 0 || !isRaw(raw) || raw.tip === MAIN_TYPE)
       return [];
     const state = saidOf$1(raw.durum) ?? "working";
     return [{

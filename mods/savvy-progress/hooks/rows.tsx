@@ -9,6 +9,7 @@ import { fmtTime } from './format'
 import { lookOf } from './identity'
 import { outsideState, outsideTree } from './outside-view'
 import { outsideWords } from './outside'
+import type { LiveRun } from './outside-live'
 import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
@@ -46,6 +47,8 @@ export type RowContext = {
   logOpen?: string
   /** The plan step the page's head already names for every helper at work. */
   planSaid?: string
+  /** What an open courier's worker keeps on record of its run (outside-join.ts), by the courier's id. */
+  workerRuns?: Record<string, LiveRun>
   onToggle: (id: string) => void
   onBrief: (id: string) => void
   onReport: (id: string) => void

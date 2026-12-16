@@ -14,16 +14,17 @@ export const LIVE_SHOWN_MAX = 2
 /** Commands this chat ran that started an outside worker, kept this many. */
 export const CLAIMS_MAX = 12
 
-/** A `codex exec` or `agy` command this chat ran: when, by which loop (`main`, or a helper's agentId), and for
- *  Antigravity the conversation its output named. */
+/** A command this chat ran that started an outside worker: when, by which loop (`main`, or a helper's agentId), and
+ *  the Antigravity conversation or Dimi record its output named. */
 export type Claim = OutsideClaim
 /** A courier helper drawn in the scene now: its id, its worker, and the conversation its command started, if known. */
 export type Courier = { id: string; worker: OutsideWorker; conversationId?: string }
 /** Who started a run, as its card says it: this chat, another Claude chat, or the person himself. */
 export type LiveOrigin = 'here' | 'chat' | 'owner'
 export type LiveFigure = LiveRun & { origin: LiveOrigin; isThisProject: boolean }
-/** `enrich`: the run each courier stands for, by the courier's id. `more`: runs at work not drawn. */
-export type LiveJoin = { figures: LiveFigure[]; enrich: Record<string, LiveRun>; more: number }
+/** `enrich`: the run each courier stands for, by the courier's id. `more`: runs at work not drawn. `hasLog`: a mod
+ *  that shows Dimi's step log is in the hub, so its card can open it. */
+export type LiveJoin = { figures: LiveFigure[]; enrich: Record<string, LiveRun>; more: number; hasLog?: boolean }
 
 /** Last list plus what was read now: the runs at work, and the ones seen finishing, kept LIVE_DONE_MS in their done
  *  look. A run that was at work and is simply not found any more (its record went still for too long) ends too. */
@@ -33,6 +34,8 @@ export function heldRuns(prev: readonly LiveRun[], seen: readonly LiveRun[], now
     const key = `${old.worker}:${old.id}`
     const run = found.get(key)
     found.delete(key)
+    // Dimi's record says itself how a job ended: one only gone or silent is shown no more, never called done.
+    if (run === undefined && old.worker === 'dimi' && old.state !== 'done') return []
     // At work again (a new turn of the same chat) it is no longer done.
     if (run !== undefined && run.state !== 'done') return [run]
     const endedAt = old.endedAt ?? now
@@ -48,21 +51,27 @@ export function heldRuns(prev: readonly LiveRun[], seen: readonly LiveRun[], now
 const CLAIM_EARLY_MS = 5000
 const CLAIM_LATE_MS = 90_000
 
-// The claim that started a run: Antigravity's by the conversation its command named, Codex's by a command run just
-// before a Sol session began. An `agy` command still running (or sent to the background) has named no conversation
-// yet: its run is the one asked within the same window, by a claim that names none. Each claim is taken once.
+/** Whether a worker's command names what it started in its output: Antigravity its conversation, Dimi its record. */
+export const isNamedByOutput = (worker: OutsideWorker): boolean => worker !== 'chatgpt'
+
+// The claim that started a run: Antigravity's and Dimi's by the id their command's output named, Codex's by a command
+// run just before a Sol session began. A command still running (or sent to the background) has named nothing yet: its
+// run is the one begun within the same window, by a claim that names none. Each claim is taken once.
 function claimOf(run: LiveRun, claims: readonly Claim[], taken: Set<Claim>): Claim | undefined {
   const free = claims.filter(claim => claim.worker === run.worker && !taken.has(claim))
-  const named = run.worker === 'gemini' ? free.find(claim => claim.conversationId === run.id) : undefined
+  const named = isNamedByOutput(run.worker) ? free.find(claim => claim.conversationId === run.id) : undefined
   if (named !== undefined) return named
   if (run.startedBy !== 'claude') return undefined
-  const unnamed = run.worker === 'gemini' ? free.filter(claim => claim.conversationId === undefined) : free
+  const unnamed = isNamedByOutput(run.worker) ? free.filter(claim => claim.conversationId === undefined) : free
   const near = unnamed.filter(claim => run.startedAt >= claim.at - CLAIM_EARLY_MS && run.startedAt <= claim.at + CLAIM_LATE_MS)
 
   return near.sort((one, two) => Math.abs(run.startedAt - one.at) - Math.abs(run.startedAt - two.at))[0]
 }
 
-const isInside = (path: string, root: string): boolean => root !== '' && path !== '' && (path === root || path.startsWith(`${root.replace(/\/+$/, '')}/`))
+// Windows writes one folder in more ways than one (`C:\\proje`, `c:/proje`): told apart by neither slash nor case there.
+const DRIVE = /^[a-z]:[\\/]/i
+const placeOf = (path: string): string => (DRIVE.test(path) ? path.replaceAll('\\', '/').toLowerCase() : path).replace(/\/+$/, '')
+const isInside = (path: string, root: string): boolean => root !== '' && path !== '' && (placeOf(path) === placeOf(root) || placeOf(path).startsWith(`${placeOf(root)}/`))
 
 /** Joins the runs to this chat: each courier still drawn gets its run's words, every other run is a figure of its own,
  *  this project's first, then those at work before those done, the newest first; LIVE_SHOWN_MAX are drawn. */
@@ -73,7 +82,7 @@ export function joinLive(runs: readonly LiveRun[], at: { claims: readonly Claim[
   for (const run of runs) {
     const claim = claimOf(run, at.claims, taken)
     if (claim !== undefined) taken.add(claim)
-    const courier = at.couriers.find(one => one.worker === run.worker && (one.id === claim?.by || (run.worker === 'gemini' && one.conversationId === run.id)))
+    const courier = at.couriers.find(one => one.worker === run.worker && (one.id === claim?.by || (isNamedByOutput(run.worker) && one.conversationId === run.id)))
     if (courier !== undefined) {
       enrich[courier.id] = run
       continue

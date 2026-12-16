@@ -13,6 +13,7 @@ import { isPriced } from './pricing'
 import { homeKind } from './home-dress'
 import { joinLive } from './outside-join'
 import type { Courier, LiveFigure } from './outside-join'
+import type { LiveRun } from './outside-live'
 import type { HomeMark } from './mood-svg'
 import type { CrewCount } from './strings'
 
@@ -36,6 +37,8 @@ export type PaneData = {
   gone?: CrewTally
   /** The outside workers at work on this machine that no courier of this chat stands for (outside-join.ts). */
   outside?: LiveFigure[]
+  /** The run each open courier's worker keeps a record of, by the courier's id. */
+  workerRuns?: Record<string, LiveRun>
 }
 
 /** The values pane.tsx read from state, as they are stored. */
@@ -60,11 +63,14 @@ const homeOf = (crab: HomeCrab, list: readonly AgentRun[]): HomeMark => {
 }
 
 // Every outside run no open courier of this chat stands for: the pane lists them all (a courier's row says its own).
-const outsideOf = (state: PaneState): LiveFigure[] => {
+const outsideOf = (state: PaneState): Pick<PaneData, 'outside' | 'workerRuns'> => {
   const couriers = state.list.flatMap((a): Courier[] => (a.outside === undefined || !isOpen(a) ? [] : [{ id: a.id, worker: a.outside.worker, ...(a.outside.conversationId === undefined ? {} : { conversationId: a.outside.conversationId }) }]))
   const live = state.outside
 
-  return live === undefined ? [] : joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY }).figures
+  if (live === undefined) return { outside: [] }
+  const { figures, enrich } = joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY })
+
+  return { outside: figures, workerRuns: enrich }
 }
 
 export function paneDataOf(state: PaneState): PaneData {
@@ -87,7 +93,7 @@ export function paneDataOf(state: PaneState): PaneData {
     types: state.types,
     home: homeOf(state.crab, list),
     chats: state.chats,
-    outside: outsideOf(state),
+    ...outsideOf(state),
     ...(state.gone === undefined ? {} : { gone: state.gone }),
   }
 }
@@ -146,7 +152,7 @@ export function headOf(d: PaneData): Head {
   return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) }
 }
 
-const WORKERS: OutsideWorker[] = ['chatgpt', 'gemini']
+const WORKERS: OutsideWorker[] = ['chatgpt', 'gemini', 'dimi']
 
 // Who among the helpers handed the work outside Claude, counted by worker: "Bunlardan 1'i işi ChatGPT'ye verdi".
 const handedOf = (crew: AgentRun[]): { handed?: string } => {

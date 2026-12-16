@@ -77,16 +77,18 @@ def node(element, theme):
 
 def scene_page(spec, theme):
     wide = spec["cols"] * CELL_W
+    # A long card makes its layer taller than the usual stage.
+    rows = max(STAGE_ROWS, *(layer["props"].get("height") or 0 for layer in spec["layers"]))
     layers = "".join(f'<div style="position:absolute;left:0;bottom:0;width:{wide}px">{node(layer, theme)}</div>' for layer in spec["layers"])
-    size = (int(wide + 40), STAGE_ROWS * CELL_H + 70)
+    size = (int(wide + 40), rows * CELL_H + 70)
     # FOOT_CROP="<from>,<width>,<top>" in points shows only that part of the scene, for a closer look.
     crop = [float(n) for n in os.environ.get("FOOT_CROP", "").split(",") if n]
     shift = ""
     if len(crop) == 3:
         size, shift = (int(crop[1]), int(size[1] - crop[2])), f"margin:-{crop[2]}px 0 0 -{crop[0]}px;"
-    return size, (f'<div style="position:relative;{shift}width:{wide + 40}px;height:{STAGE_ROWS * CELL_H + 70}px;background:{GROUND[theme]}">'
-            f'<div style="position:absolute;left:20px;top:{STAGE_ROWS * CELL_H}px;width:{wide}px;height:{STAGE_ROWS * CELL_H}px">'
-            f'<div style="position:absolute;left:0;bottom:{STAGE_ROWS * CELL_H}px;width:{wide}px;height:0">{layers}</div>'
+    return size, (f'<div style="position:relative;{shift}width:{wide + 40}px;height:{rows * CELL_H + 70}px;background:{GROUND[theme]}">'
+            f'<div style="position:absolute;left:20px;top:{rows * CELL_H}px;width:{wide}px;height:{rows * CELL_H}px">'
+            f'<div style="position:absolute;left:0;bottom:{rows * CELL_H}px;width:{wide}px;height:0">{layers}</div>'
             f'<div style="position:absolute;left:0;top:0;width:{wide - 2}px;height:56px;border:1px solid {THEMES[theme]["line"]};border-radius:12px;background:{THEMES[theme]["surface"]}"></div>'
             '</div></div>')
 

@@ -8,7 +8,7 @@ import { isOffStage, paneOf, shownOf } from './stage'
 import { t } from './i18n'
 import { motion } from './pane-motion'
 import { paneHeld } from './pane-held'
-import { HUB_PANE, PANE } from './state'
+import { DIMI_PANE, HUB_PANE, PANE } from './state'
 
 // The Agents pane's ways in and its keeping: the command, the hub's open request, the band's and the strip's press.
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -88,8 +88,8 @@ async function isHubDrawn($: EngineInterface): Promise<boolean> {
 }
 
 // The hub hears this mod's `home` naming the page and shows it; this mod's own pane stays shut.
-async function askHub($: EngineInterface): Promise<void> {
-  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() })
+async function askHub($: EngineInterface, page = HUB_PANE): Promise<void> {
+  await $.state.set(HOME, { pane: page, at: await $.clock.now() })
 }
 
 // /agents-info: open the pane, or close it when it is up; true when it ends up open. With the hub drawing the page,
@@ -115,6 +115,9 @@ export async function showPane($: EngineInterface): Promise<void> {
   if (await isHubDrawn($)) return askHub($)
   await openPane($)
 }
+
+/** The card's "open the step log" press: the hub opens the pane of the mod that shows Dimi's log. */
+export const showDimiLog = ($: EngineInterface): Promise<void> => askHub($, DIMI_PANE)
 
 // The ways in to the pane: the command, and the MODZ hub's open request (DESIGN.md §9).
 export function onOpen(on: On): void {

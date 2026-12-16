@@ -2,7 +2,7 @@ import type { AgentRun, Outside, OutsideWorker } from '../types'
 import type { Strings } from './strings'
 
 // A courier is a Claude helper that hands its task to a worker outside Claude and waits for it. Its Agent description
-// starting with the worker's prefix ("Sol: …", "Neon: …") only makes it a candidate; the first recognised command in
+// starting with the worker's prefix ("Sol: …", "Neon: …", "Dimi: …") only makes it a candidate; the first recognised command in
 // its own Bash calls (`codex exec`, a path ending `/agy`) confirms it, and a run that ends without one is an ordinary
 // helper again. Everything else is read from those calls and their output. Commands are known by their shape, never
 // by where the person keeps their scripts.
@@ -19,6 +19,8 @@ type Kind = {
   /** The app the person looks at when the worker needs them. */
   app: string
   isCommand: (command: string) => boolean
+  /** Known only on a machine that asked for it. */
+  isOptIn?: true
   read: (o: Outside, seen: Seen) => Outside
 }
 
@@ -26,6 +28,11 @@ type Kind = {
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/
 const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/
 const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/
+// Dimi's runner, asked for a job (`isci`) or for a headless Claude Code (`claude … -p`); its path may be quoted.
+const DIMI = /dimi-run\.mjs["']?\s+(?:isci\b|claude\b[^\n;&|]*?\s(?:-p|--print)\b)/
+// Its one JSON answer names the record it kept; without one no worker ran at all.
+const DIMI_RECORD = /"dimi_kayit"\s*:\s*\{[^}]*?"id"\s*:\s*"([\w-]+)"/
+const DIMI_FAILED = /"is_error"\s*:\s*true/
 const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i
 // shortcut: no Codex failure has been seen yet, so these words are a guess; a real failure's text should replace them.
 const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im
@@ -41,7 +48,13 @@ const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.
 export const OUTSIDE: Kind[] = [
   { worker: 'chatgpt', prefix: 'Sol', app: 'Codex', isCommand: c => CODEX.test(c), read: readCodex },
   { worker: 'gemini', prefix: 'Neon', app: 'Antigravity', isCommand: c => AGY.test(c), read: readAgy },
+  { worker: 'dimi', prefix: 'Dimi', app: 'Dimi', isOptIn: true, isCommand: c => DIMI.test(c), read: readDimi },
 ]
+
+// Set from MODZ_DIMI_DIR (outside-watch.ts): elsewhere a "Dimi: …" helper is an ordinary one.
+let isDimiOn = false
+export const setDimiOn = (isOn: boolean): void => void (isDimiOn = isOn)
+const known = (): Kind[] => OUTSIDE.filter(kind => kind.isOptIn !== true || isDimiOn)
 
 const kindOf = (worker: OutsideWorker): Kind | undefined => OUTSIDE.find(k => k.worker === worker)
 
@@ -144,19 +157,32 @@ function readAgy(o: Outside, { command, output, at }: Seen): Outside {
   return polled(isStarted ? { ...seen, state: 'running', updatedAt: at } : seen, output, at)
 }
 
+// The runner works while its Bash call is open and answers with one JSON once the job is over.
+function readDimi(o: Outside, { output, at }: Seen): Outside {
+  if (output === undefined) return { ...o, state: 'running', updatedAt: at }
+  const conversationId = DIMI_RECORD.exec(output)?.[1]
+  if (conversationId === undefined) return { ...o, state: 'failed', updatedAt: at }
+
+  return { ...o, conversationId, state: DIMI_FAILED.test(output) ? 'failed' : 'done', updatedAt: at }
+}
+
+/** The id a worker's output names: Antigravity's conversation, Dimi's record. */
+const namedIn = (worker: OutsideWorker, output: string): string | undefined =>
+  worker === 'gemini' ? lastOf(output, CONVERSATION) : worker === 'dimi' ? DIMI_RECORD.exec(output)?.[1] : undefined
+
 /** A command that starts an outside worker, by whoever runs it (the main loop too): its worker, and the Antigravity
- *  conversation it named, once its output is known. Undefined for any other command. */
+ *  conversation or Dimi record it named, once its output is known. Undefined for any other command. */
 export function launchOf(command: string, output?: unknown): { worker: OutsideWorker; conversationId?: string } | undefined {
-  const kind = OUTSIDE.find(one => one.isCommand(command))
+  const kind = known().find(one => one.isCommand(command))
   if (kind === undefined) return undefined
-  const conversationId = kind.worker === 'gemini' && output !== undefined ? lastOf(textOf(output), CONVERSATION) : undefined
+  const conversationId = output === undefined ? undefined : namedIn(kind.worker, textOf(output))
 
   return { worker: kind.worker, ...(conversationId === undefined ? {} : { conversationId }) }
 }
 
 /** A courier, by its description's prefix: its worker and its task without the prefix. */
 export function outsideOf(description: string): Outside | undefined {
-  for (const kind of OUTSIDE) {
+  for (const kind of known()) {
     const m = new RegExp(`^\\s*${kind.prefix}\\s*:\\s*`, 'i').exec(description)
     if (m) return { worker: kind.worker, task: description.slice(m[0].length).trim() || description, state: 'starting' }
   }
@@ -171,20 +197,26 @@ function textOf(result: unknown): string {
   return [r.stdout, r.stderr].filter(s => typeof s === 'string').join('\n')
 }
 
+// The shells a command may go through: Windows has PowerShell beside Bash.
+const SHELLS: unknown[] = ['Bash', 'PowerShell']
+export const isShell = (tool: unknown): boolean => SHELLS.includes(tool)
+// A command sent to the background answers at once, with nothing of its own: its worker is still at work.
+const isInBackground = (result: unknown): boolean => typeof (result as { backgroundTaskId?: unknown } | null | undefined)?.backgroundTaskId === 'string'
+
 type CallFacts = { call: Record<string, unknown>; at: number; result?: unknown; isClosed?: boolean }
 
 /** A courier's Bash call, as it opens (no result yet) and as it closes: what it says about the worker. */
 export function outsideCall(a: AgentRun, { call, at, result, isClosed }: CallFacts): AgentRun {
   const kind = a.outside && kindOf(a.outside.worker)
   const command = typeof call.command === 'string' ? call.command : ''
-  if (!a.outside || !kind || call.tool !== 'Bash' || !kind.isCommand(command)) return a
+  if (!a.outside || !kind || !isShell(call.tool) || !kind.isCommand(command)) return a
 
-  return { ...a, outside: kind.read({ ...a.outside, isSeen: true }, { command, output: isClosed ? textOf(result) : undefined, at }) }
+  return { ...a, outside: kind.read({ ...a.outside, isSeen: true }, { command, output: isClosed && !isInBackground(result) ? textOf(result) : undefined, at }) }
 }
 
 /**
  * The courier ended. One that never ran a recognised command was no courier: it loses `outside` (undefined). Codex
- * runs inside the courier's call, so it ended too: done unless a failure was seen or the courier failed. Antigravity
+ * and Dimi run inside the courier's call, so they ended too: done unless a failure was seen or the courier failed. Antigravity
  * goes on by itself: a conversation last seen at work stays so (the words say the courier left), never called done
  * unseen; one whose command ran but never started a conversation failed to start.
  */
@@ -235,7 +267,7 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   // A failed worker writes nothing: no file is promised.
   const path = o.state === 'failed' ? undefined : o.reportPath
   const report = { report: o.state === 'done' ? path : undefined, reportPath: path, reportName: path?.split('/').at(-1) ?? '', reportLabel }
-  const place = o.worker === 'chatgpt' ? words.where.codex : words.where.agy(o.title)
+  const place = o.worker === 'gemini' ? words.where.agy(o.title) : o.worker === 'dimi' ? words.where.dimi : words.where.codex
   const where = o.worker === 'chatgpt' ? `${place}; ${words.where.notInApp}` : place
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place }
   const isAtWork = o.state === 'running' || o.state === 'maybe-waiting'

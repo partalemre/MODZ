@@ -1,9 +1,9 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
-import { showPane } from './band-pane'
+import { showDimiLog, showPane } from './band-pane'
 import { footOf } from './foot'
-import { OPEN_AGENTS } from './foot-outside'
+import { OPEN_AGENTS, OPEN_LOG } from './foot-outside'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
 import { FOOT_ROWS, crabPlaces } from './foot-client'
@@ -134,13 +134,15 @@ function footTree(ui: Ui, spec: SceneSpec, room: { cols: number; now: number; gr
   )
 }
 
-// The scene's one press that reaches here: an outside worker's card asks for the Agents panel (foot-outside.ts).
-const isOpenAsked = (data: unknown): boolean => typeof data === 'object' && data !== null && (data as { action?: unknown }).action === OPEN_AGENTS
+// The scene's presses that reach here: an outside worker's card asks for the Agents panel or Dimi's log (foot-outside.ts).
+const askedOf = (data: unknown): unknown => (typeof data === 'object' && data !== null ? (data as { action?: unknown }).action : undefined)
 
 export function onFoot(on: On): void {
   on('ui.message', async ($, e, next) => {
-    if (e.element !== 'savvy-foot' || !isOpenAsked(e.data)) return next(e)
-    await showPane($)
+    const asked = e.element === 'savvy-foot' ? askedOf(e.data) : undefined
+    if (asked === OPEN_AGENTS) await showPane($)
+    else if (asked === OPEN_LOG) await showDimiLog($)
+    else return next(e)
 
     return {}
   }).catch(($, e, next) => next(e))

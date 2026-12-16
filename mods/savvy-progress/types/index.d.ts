@@ -95,8 +95,9 @@ export type Trade = 'read' | 'write' | 'search' | 'scout' | 'build' | 'run' | 't
 /** The plan's step that was under way when an agent was sent out: its words, its place and the plan's length. */
 export type PlanStep = { subject: string; at: number; of: number }
 
-/** A worker outside Claude that a courier helper hands its task to: ChatGPT through Codex, Gemini through Antigravity. */
-export type OutsideWorker = 'chatgpt' | 'gemini'
+/** A worker outside Claude that a courier helper hands its task to: ChatGPT through Codex, Gemini through Antigravity,
+ *  Dimi through its own runner (known only where MODZ_DIMI_DIR names its records, hooks/outside-dimi.ts). */
+export type OutsideWorker = 'chatgpt' | 'gemini' | 'dimi'
 
 /** `maybe-waiting`: running, but its own record stopped moving; a permission prompt or a long command, nobody can tell. */
 export type OutsideState = 'starting' | 'running' | 'maybe-waiting' | 'done' | 'failed'
@@ -104,7 +105,7 @@ export type OutsideState = 'starting' | 'running' | 'maybe-waiting' | 'done' | '
 /** What the courier's own commands and their output say about the outside worker (hooks/outside.ts). */
 export type Outside = {
   worker: OutsideWorker
-  /** The courier's description without its `Sol:`/`Neon:` prefix. */
+  /** The courier's description without its `Sol:`/`Neon:`/`Dimi:` prefix. */
   task: string
   state: OutsideState
   /**
@@ -114,7 +115,7 @@ export type Outside = {
   isSeen?: boolean
   /** The path the command itself names as output: Codex's `-o` file (its last message), Antigravity's report. */
   reportPath?: string
-  /** Antigravity's conversation id. */
+  /** The id of what its command started: Antigravity's conversation, Dimi's record. */
   conversationId?: string
   /** The model the command asked for (an alias such as `pro`), else the one its config file or wrapper names. */
   model?: string
@@ -153,10 +154,19 @@ export type OutsideRun = {
   steps?: number
   title?: string
   endedAt?: number
+  /** How it ended when it did not finish its work (Dimi's record says so): an error, or cut off. */
+  ending?: 'failed' | 'cut'
+  /** Dimi: where it runs (its command, or its agent in the browser) and whether it may change files. */
+  source?: 'worker' | 'web'
+  mode?: 'plan' | 'edit'
+  /** The sub-agents it started itself, its own main agent left out. */
+  helpers?: OutsideHelper[]
 }
+/** A sub-agent an outside worker started. */
+export type OutsideHelper = { id: string; name: string; type: string; task: string; steps: number; state: 'working' | 'done' | 'failed' | 'cut' }
 
 /** A command this chat ran that starts an outside worker: when, by which loop (`main` or a helper's agentId), and the
- *  Antigravity conversation its output named. */
+ *  Antigravity conversation or Dimi record its output named. */
 export type OutsideClaim = { worker: OutsideWorker; at: number; by: string; conversationId?: string }
 
 export type AgentRun = {
@@ -440,7 +450,8 @@ declare module 'claude-code' {
     }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     // `drawn` lists the pages the hub draws in its own pane; `act` is a press on one of them (hooks/page-act.ts).
-    modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
+    // `cards` holds every mod's hub line: a guest pane named `dimi` there is Dimi's step log (hooks/band-io.ts).
+    modz: { open: { pane: string; at: number }; isOn: boolean; cards: Record<string, HubCard>; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
     // The plan's steps as plan-steps keeps them; the session strip draws them as its path.
     // The Usage mod's forecast for the plan window it watches: when it runs out at its recent pace, if before the reset.
     'hud-pro': { pace: { window: string; fullAt: number | null } | null }

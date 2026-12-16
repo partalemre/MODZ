@@ -29,7 +29,7 @@ function listTree(ui: Ui, view: PaneView) {
   const { d, layout, on } = view
   const s = t()
   // The desktop's rows have no frame: they take the pane's whole width.
-  const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject }
+  const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject, ...(d.workerRuns ? { workerRuns: d.workerRuns } : {}) }
   // Helpers gone quiet are not at work: their own group under the running ones, so "Çalışıyor" says only the truth.
   const quiet = d.running.filter(a => isSilent(a, d.at))
   const running = d.running.filter(a => !isSilent(a, d.at)).slice(0, ROWS_MAX)

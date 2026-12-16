@@ -50,7 +50,7 @@ const EN = {
   nextHead: (at, of) => `Next up: step ${at} of ${of}`,
   waitHead: (at, of) => `Waiting at step ${at} of ${of}`,
   quietSince: (duration) => `last moved ${duration} ago`,
-  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
   doneAgo: (span) => `done ${span} ago`,
   helperOn: (task) => `A helper agent is on it: ${task}`,
   helpersOn: (n) => `${n} helper agents are on it:`,
@@ -98,7 +98,7 @@ const TR = {
   nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
   waitHead: (at, of) => `Adım ${at}/${of} bekliyor`,
   quietSince: (duration) => `son hareket ${duration} önce`,
-  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
   doneAgo: (span) => `${span} önce bitti`,
   helperOn: (task) => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
   helpersOn: (n) => `${n} yardımcı ajan bu adımda çalışıyor:`,
@@ -2339,7 +2339,7 @@ const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8"
 const EYES = ["dot", "tall", "wide", "wink"];
 const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS[0] ?? "#D97757";
-const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF", dimi: "#D8A31A" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const nameAt = (slot) => {
   const name = NAMES[slot % NAMES.length] ?? "Pip";
@@ -2738,7 +2738,7 @@ const textOf = (value) => typeof value === "string" ? value : undefined;
 function sourceOf(run) {
   const worker = run.outside?.worker;
   const look = typeof run.look === "number" ? run.look : undefined;
-  return { id: run.id, look, model: textOf(run.model), outside: worker === "chatgpt" || worker === "gemini" ? { worker } : undefined };
+  return { id: run.id, look, model: textOf(run.model), outside: worker === "chatgpt" || worker === "gemini" || worker === "dimi" ? { worker } : undefined };
 }
 const dressedAs = (run) => ({ ...dressOf({ type: run.type, effort: textOf(run.effort), trade: textOf(run.trade) }), look: drawnLookOf(sourceOf(run)) });
 const restingDress = (kind) => ({ costume: "other", look: { ...lookAt(0), kind } });
@@ -2856,7 +2856,7 @@ function outsideOfAgents(agents) {
   for (const run of Array.isArray(agents) ? agents : []) {
     const o = run;
     const worker = o?.outside?.worker;
-    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini"))
+    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini" || worker === "dimi"))
       map[o.toolUseId] = { worker, task: String(o.outside?.task ?? "") };
   }
   return map;

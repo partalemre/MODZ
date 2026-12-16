@@ -39,6 +39,24 @@ Each session writes one small heartbeat to this plugin's own store (a JSON file 
 
 The pane lists the engine's own agent list (refreshed every second), so an agent that started before the mod loaded still shows correctly. The `progress` and `step` tool calls are not drawn in the transcript; a failed or interrupted call keeps its row.
 
+### Workers outside Claude
+
+A helper whose title starts with `Sol:`, `Neon:` or `Dimi:` and which then runs that worker's command is a courier: it handed its task to a worker outside Claude and waits for it. Its crab wears a messenger's cap, its row names the worker, and the worker's own state shows in place of the courier's. Workers no helper of this session called (another chat's, or yours in their own app) are listed on the pane too, and with `/skin world on` they stand in the scene.
+
+| Worker | Found by |
+|---|---|
+| Codex (`Sol`) | `codex exec`, and the session files under `~/.codex/sessions` |
+| Antigravity (`Neon`) | `agy`, and Antigravity's own conversation list |
+| Dimi (`Dimi`) | `dimi-run.mjs isci …` or `dimi-run.mjs claude … -p`, and the records in the folder `MODZ_DIMI_DIR` names |
+
+**Dimi is off unless `MODZ_DIMI_DIR` is set.** Without it nothing is looked for, and a helper titled `Dimi: …` is an ordinary one. Set it in the `env` block of `~/.claude/settings.json` on the machine that has Dimi, in either kind of slash; a leading `%LOCALAPPDATA%` is filled in:
+
+```json
+{ "env": { "MODZ_DIMI_DIR": "%LOCALAPPDATA%/dimi/isci" } }
+```
+
+The folder holds one folder for each job, named `<yyyymmdd>-<hhmmss>-<id>`, with the job's record in `durum.json`. Every 5 seconds the newest 20 are looked at and a record that changed is read, with no outside command, so it works on Windows; a folder that is not there costs one look at its path. Read from a record: `id`, `etiket`, `gorev`, `klasor`, `mod`, `model`, `basladi`, `guncellendi`, `durum`, `token.girdi`, `token.cikti`, `adim`, `son`, `kaynak` (`web` for a job from the browser; none means the command line) and, of each entry of `ajanlar` after the main agent, `id`, `ad`, `tip`, `aciklama`, `adim`, `durum`. A job silent for 3 minutes is called quiet and after 10 it is left out; one that failed or was cut says so. Its card and its row on the pane list its sub-agents; in the scene a small tag beside its crab counts those at work. When an installed mod shows a pane named `dimi` in the MODZ panel, the card also opens it (**Open the step log**).
+
 ## Commands
 
 - `/agents-info` opens or closes the Agents pane. The Agents row in the MODZ panel only opens it.

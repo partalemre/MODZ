@@ -23,7 +23,7 @@ function sourceOf(run: Run): LookSource {
   const worker = run.outside?.worker
   const look = typeof run.look === 'number' ? run.look : undefined
 
-  return { id: run.id, look, model: textOf(run.model), outside: worker === 'chatgpt' || worker === 'gemini' ? { worker } : undefined }
+  return { id: run.id, look, model: textOf(run.model), outside: worker === 'chatgpt' || worker === 'gemini' || worker === 'dimi' ? { worker } : undefined }
 }
 
 const dressedAs = (run: Run): Dress => ({ ...dressOf({ type: run.type, effort: textOf(run.effort), trade: textOf(run.trade) }), look: drawnLookOf(sourceOf(run)) })

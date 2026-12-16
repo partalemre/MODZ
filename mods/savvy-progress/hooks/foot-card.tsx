@@ -89,18 +89,22 @@ export function cardBox(spot: Spot, at: Room): CardBox {
   return { left: Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2)), wide, bottom: cells(spot.over / FOOT_CELL.h), rows: cardRows(spot, wide, at) }
 }
 
-/** What a press at (x, y), cells from the region's top left, lands on: the card's last line when that line is an
- *  action (its `action`), the card elsewhere (`card`), or nothing of it. */
+/** What a press at (x, y), cells from the region's top left, lands on: a line that is an action (its `action`), the
+ *  card elsewhere (`card`), or nothing of it. */
 export function pressOnCard(spot: Spot, at: Room, x: number, y: number): string | undefined {
   const box = cardBox(spot, at)
   const lines = box.rows.reduce((sum, rows) => sum + rows, 0)
   const bottom = at.rows - box.bottom
   const top = bottom - lines - CARD_FRAME.rows
   if (x < box.left || x > box.left + box.wide || y < top || y > bottom) return undefined
-  const last = spot.lines.at(-1)
-  const lastTop = bottom - 1 - (box.rows.at(-1) ?? 1)
+  let lineTop = top + 1
+  for (const [i, line] of spot.lines.entries()) {
+    const lineBottom = lineTop + (box.rows[i] ?? 1)
+    if (y >= lineTop && y < lineBottom) return line.action ?? 'card'
+    lineTop = lineBottom
+  }
 
-  return last?.action !== undefined && y >= lastTop && y < bottom - 1 ? last.action : 'card'
+  return 'card'
 }
 
 // The one card, over the crab or step under the pointer and as wide as fits; framed in the live colour while a press

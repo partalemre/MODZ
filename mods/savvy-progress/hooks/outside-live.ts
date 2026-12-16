@@ -273,7 +273,8 @@ export function neonSeen(rows: readonly NeonRow[], first: Map<string, number>, n
   return seen
 }
 
-const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').at(-1) ?? ''
+/** A folder's own name; a Windows path's too. */
+export const baseName = (path: string): string => path.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? ''
 
 /** A conversation as a run, or undefined when it is not at work and was not being watched. Its own words say no more
  *  than its title and how many steps it took: what it does now is its step. */

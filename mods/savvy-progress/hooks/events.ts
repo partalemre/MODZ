@@ -25,8 +25,8 @@ import { savvyTierOf } from './tiers'
 import { moveCrew, withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
-import { launchOf } from './outside'
-import { claimsWith } from './outside-join'
+import { isShell, launchOf } from './outside'
+import { claimsWith, isNamedByOutput } from './outside-join'
 import type { Claim } from './outside-join'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -164,9 +164,9 @@ function onLaunches(on: On): void {
   })
 }
 
-// A command of this chat's that starts an outside worker (`codex exec`, `agy is`), by the main loop or a helper: kept so
-// the scene knows the run it started is this chat's (outside-join.ts). Antigravity's conversation id comes with the
-// output, so the claim is written as the call opens and given the id as it closes.
+// A command of this chat's that starts an outside worker (`codex exec`, `agy is`, Dimi's runner), by the main loop or a helper: kept so
+// the scene knows the run it started is this chat's (outside-join.ts). Antigravity's conversation id and Dimi's
+// record come with the output, so the claim is written as the call opens and given the id as it closes.
 async function claimLaunch($: EngineInterface, claim: Claim): Promise<void> {
   try {
     const same = (one: Claim): boolean => one.at === claim.at && one.by === claim.by && one.worker === claim.worker
@@ -196,12 +196,12 @@ function onActivity(on: On): void {
     // names after the stop is no new turn.
     const at = await $.clock.now()
     const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined
-    const command = isModelCall && name === 'Bash' && typeof call.command === 'string' ? call.command : ''
+    const command = isModelCall && isShell(name) && typeof call.command === 'string' ? call.command : ''
     const launch = command === '' ? undefined : launchOf(command)
     if (launch !== undefined) await claimLaunch($, { ...launch, at, by: who })
     const result = await next(e)
     await closeCall?.(result)
-    const named = launch?.worker === 'gemini' ? launchOf(command, result.result) : undefined
+    const named = launch !== undefined && isNamedByOutput(launch.worker) ? launchOf(command, result.result) : undefined
     if (named?.conversationId !== undefined) await claimLaunch($, { ...named, at, by: who })
     // A courier's command that left its worker's model out: read it from the worker's own files, once its call is stored.
     if (isTracked && name === 'Bash') await settleOutside($, who)

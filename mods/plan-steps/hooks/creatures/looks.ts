@@ -13,12 +13,12 @@ export type Look = { shell: string; eyes: Eyes; name: string; kind?: Family }
 // Clay first (the brand body), then colours that stay readable under every costume's hat.
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
 const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']
-// Never Sol or Neon: those name the workers outside Claude, and a Claude helper must not pass for one.
+// Never Sol, Neon or Dimi: those name the workers outside Claude, and a Claude helper must not pass for one.
 export const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Kelp', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
 
 export const CLAY = SHELLS[0] ?? '#D97757'
 // An outside worker's courier wears its maker's colour everywhere it is drawn.
-const OUTSIDE_SHELL = { chatgpt: '#10A37F', gemini: '#5B8DEF' } as const
+const OUTSIDE_SHELL = { chatgpt: '#10A37F', gemini: '#5B8DEF', dimi: '#D8A31A' } as const
 
 const hashOf = (id: string): number => [...id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7)
 

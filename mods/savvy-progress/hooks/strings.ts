@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en' | 'ru'
 
 export type Kinds = Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
 
-import type { ChatState, CrabMood, OutsideState, OutsideWorker, Trade, WorkKind } from '../types'
+import type { ChatState, CrabMood, OutsideRun, OutsideState, OutsideWorker, Trade, WorkKind } from '../types'
 
 /** Other chats on this machine: the card of those waiting on the person and the folded list of the rest. */
 export type ChatWords = {
@@ -43,8 +43,8 @@ export type OutsideWords = {
   /** The rest of that sentence, under the name line: what else it may be, where to look. */
   hint: { wait: (app: string) => string; left: (app: string) => string }
   /** Where it runs, so the person knows where to look: Codex on this Mac's command line (and that the ChatGPT app,
-   * where the person may look first, does not show it), Antigravity in a chat. */
-  where: { codex: string; notInApp: string; agy: (title: string | undefined) => string }
+   * where the person may look first, does not show it), Antigravity in a chat, Dimi on this computer's command line. */
+  where: { codex: string; notInApp: string; agy: (title: string | undefined) => string; dimi: string }
   /** Before the file its result will be written to, while it works. */
   lands: string
   /** Before the link to the report it wrote. */
@@ -82,6 +82,21 @@ export type LiveWords = {
   pinned: string
   /** The Agents pane's heading over the runs not drawn as a helper there. */
   title: string
+  dimi: DimiWords
+}
+
+/** What only Dimi's runs say: how one that did not finish ended, where it runs and what it may do, and its own
+ *  sub-agents. `openLog`: the card's press that opens its step log, a pane of another mod. */
+export type DimiWords = {
+  quiet: string
+  quietShort: string
+  endings: Record<NonNullable<OutsideRun['ending']>, string>
+  where: Record<NonNullable<OutsideRun['source']>, string>
+  modes: Record<NonNullable<OutsideRun['mode']>, string>
+  crew: (working: number, ended: number) => string
+  moreHelpers: (n: number) => string
+  steps: (n: number) => string
+  openLog: string
 }
 
 /** The home crab: a word for each mood (the drawing's alt and the terminal). */

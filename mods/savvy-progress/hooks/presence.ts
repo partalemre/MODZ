@@ -12,7 +12,7 @@ import type { TurnEnd } from './mood'
 import { isSame } from './same'
 import { HUB_PANE, PANE } from './state'
 import { syncVillage } from './village-self'
-import { watchOutside } from './outside-watch'
+import { readyDimi, watchOutside } from './outside-watch'
 
 // The session as the other chats on this machine and the home crab see it, the side where `$` is.
 // This session's heartbeat goes to the store when what it says changes and on each slow beat, so
@@ -207,6 +207,7 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
   } catch (error) {
     log($, 'other chats and the crab wait for the next beat', error)
   }
+  await readyDimi($)
   await beat($, false)
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)))
   $.clock.every(SCAN_MS, () => void glance($))

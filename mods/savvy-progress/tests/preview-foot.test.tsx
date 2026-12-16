@@ -3,7 +3,7 @@
 // draws them. Each is printed as `@@FOOT@@<label>@@<json>`; the test checks only that each scene drew.
 import { expect } from 'claude-code/testing'
 
-import type { AgentRun } from '../types'
+import type { AgentRun, OutsideWorker } from '../types'
 import { setLang } from '../hooks/i18n'
 import { footOf, merged } from '../hooks/foot'
 import { crabRects } from '../hooks/crabs'
@@ -15,6 +15,7 @@ import Far from '../hooks/foot-far'
 import Grove from '../hooks/foot-grove'
 import Life from '../hooks/foot-life'
 import type { LifeProps } from '../hooks/foot-life'
+import type { LiveFigure } from '../hooks/outside-join'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
 import { test, SECOND } from './fixtures'
@@ -43,8 +44,8 @@ const scene = (helpers: number, isNight: boolean): SceneSpec => ({
 const still = (surface: Record<string, unknown> = {}) => ({ elements: UI, state: undefined, columns: COLS, isWindowFocused: false, isMotionReduced: true, setState: () => undefined, every: () => () => undefined, ...surface })
 
 // Every layer in the hook's order, each with the rows it stands in; the session crab's last, with a card when asked.
-function layers(helpers: number, opts: { isNight: boolean; hover?: string }) {
-  const foot = footOf(scene(helpers, opts.isNight), COLS)
+function layers(helpers: number, opts: { isNight: boolean; hover?: string; outside?: SceneSpec['outside'] }) {
+  const foot = footOf({ ...scene(helpers, opts.isNight), outside: opts.outside }, COLS)
   const life: LifeProps = { cols: COLS, rise: foot.rise, isNight: opts.isNight, isLively: true, ...lifeFacts(foot, COLS) }
   const crabs = [...foot.helpers, foot.lead].map(crab => {
     const one = seated(sceneOf(foot, crab.id))
@@ -71,6 +72,26 @@ test('preview: the scene with none to five helpers, by day and night, and with a
   }
   console.log(`@@FOOT@@scene-card@@${JSON.stringify({ cols: COLS, layers: layers(3, { isNight: true, hover: 'c:h0' }) })}`)
   expect(crabPlaces(footOf(scene(3, false), COLS), COLS)).toHaveLength(4)
+})
+
+// The workers from outside beside the session's own helper: one of each kind, Dimi's with three sub-agents at work.
+const outside = (worker: OutsideWorker, more: Partial<LiveFigure> = {}): LiveFigure => ({
+  worker, id: worker, startedBy: 'claude', task: 'Testleri say ve özetle', now: 'Alt ajan 1 · Glob: **/*.test.ts', folder: 'proje', path: '/p', startedAt: NOW - 4 * MINUTE, updatedAt: NOW, state: 'working', model: 'ornek-model', tokens: 9700, steps: 7, origin: 'chat', isThisProject: true, ...more,
+})
+const DIMI = outside('dimi', {
+  source: 'worker', mode: 'plan',
+  helpers: ['Explore', 'Explore', 'Plan', 'Explore'].map((type, i) => ({ id: `s${i}`, name: `Alt ajan ${i + 1}`, type, task: 'Test dosyalarını say', steps: 4 + i, state: i === 3 ? 'done' : 'working' })),
+})
+
+test('preview: the workers from outside, by day and night, and Dimi\'s card open', () => {
+  setLang('tr')
+  const figures = [outside('chatgpt'), outside('gemini'), DIMI]
+  for (const isNight of [false, true]) {
+    const drawn = layers(1, { isNight, outside: { figures, enrich: {}, more: 0, hasLog: true } })
+    expect(drawn.length).toBeGreaterThan(6)
+    console.log(`@@FOOT@@outside-${isNight ? 'night' : 'day'}@@${JSON.stringify({ cols: COLS, layers: drawn })}`)
+  }
+  console.log(`@@FOOT@@outside-card@@${JSON.stringify({ cols: COLS, layers: layers(1, { isNight: true, hover: 'c:x-dimi-dimi', outside: { figures, enrich: {}, more: 0, hasLog: true } }) })}`)
 })
 
 // Every outfit a crab may wear, on every creature, as the scene draws them (merged boxes on the 30×28 grid).

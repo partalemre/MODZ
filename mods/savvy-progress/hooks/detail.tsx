@@ -6,6 +6,7 @@ import { t } from './i18n'
 import { lookOf } from './identity'
 import { metricsLine } from './metrics'
 import { outsideWords } from './outside'
+import { helpersTree } from './outside-view'
 import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 import { isOpen, kindOf } from './crew-state'
@@ -84,6 +85,13 @@ function nowSection(ui: Ui, a: AgentRun, ctx: RowContext) {
   return sectionTree(ui, { key: `now-box-${a.id}`, title: isOpen(a) ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) })
 }
 
+// The sub-agents a courier's worker started itself, as its own record lists them.
+function workerTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const run = ctx.workerRuns?.[a.id]
+
+  return run === undefined ? null : helpersTree(ui, run, `worker-${a.id}`)
+}
+
 // What came back, under its own heading: what it last said while it runs, the result once done, how it ended.
 function resultTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
@@ -117,6 +125,7 @@ export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
       {/* The order a person asks in: what now and how far, then what it was asked, what it did, what it said. A
           finished helper's result is the point of it, so it comes first. */}
       {nowSection(ui, a, ctx)}
+      {workerTree(ui, a, ctx)}
       {isDone && resultTree(ui, a, ctx)}
       {briefTree(ui, a, ctx)}
       {hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) })}

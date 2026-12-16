@@ -32,8 +32,8 @@ const ofThem = (n: number): string => {
   return `${n}'${suffix}`
 }
 
-// Where a courier hands its work, with the dative a brand name takes as it is said: ChatGPT'ye, Gemini'ye.
-const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" } as const
+// Where a courier hands its work, with the dative a brand name takes as it is said: ChatGPT'ye, Gemini'ye, Dimi'ye.
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye", dimi: "Dimi'ye" } as const
 
 const STATES = [
   ['running', 'çalışıyor'],
@@ -217,7 +217,7 @@ export const tr: Strings = {
     hubWorks: n => `${n} sohbet çalışıyor`,
   },
   outside: {
-    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
+    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini', dimi: 'Dimi' },
     states: { starting: 'başlıyor', running: 'çalışıyor', done: 'bitti', failed: 'başarısız' },
     maybeWaiting: app => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: app => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
@@ -227,6 +227,7 @@ export const tr: Strings = {
       codex: "bu Mac'te, komut satırında (Codex)",
       notInApp: 'ChatGPT uygulamasında görünmez',
       agy: title => (title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : 'Antigravity uygulamasında'),
+      dimi: 'bu bilgisayarda, komut satırında (Dimi)',
     },
     lands: 'sonuç şuraya yazılacak',
     report: 'Rapor',
@@ -236,8 +237,8 @@ export const tr: Strings = {
     stopNote: app => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: counts => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? 'işi ' : ''}${TO[worker]}`).join(', ')} verdi`,
     live: {
-      names: { chatgpt: 'ChatGPT', gemini: 'Antigravity' },
-      nicks: { chatgpt: 'Sol', gemini: 'Neon' },
+      names: { chatgpt: 'ChatGPT', gemini: 'Antigravity', dimi: 'Dimi' },
+      nicks: { chatgpt: 'Sol', gemini: 'Neon', dimi: 'Dimi' },
       by: { here: 'Claude bu sohbetten verdi', chat: 'Başka bir Claude sohbeti verdi', owner: 'Kendin başlattın' },
       byLabel: 'Kim verdi',
       step: n => (n > 0 ? `${n}. adımda çalışıyor` : 'çalışıyor'),
@@ -251,6 +252,17 @@ export const tr: Strings = {
       open: 'Ajan panelinde aç ›',
       pinned: 'kapatmak için yine bas',
       title: 'Claude dışında çalışanlar',
+      dimi: {
+        quiet: '3 dakikadan uzun süredir kayıt yok: uzun bir adımda ya da takılmış olabilir',
+        quietShort: 'bir süredir ses yok',
+        endings: { failed: 'hatayla bitti', cut: 'yarıda kesildi' },
+        where: { worker: 'bu bilgisayarda, komut satırında', web: 'tarayıcıdaki Dimi ajanı' },
+        modes: { plan: 'yalnız okuyor', edit: 'dosya değiştirebilir' },
+        crew: (working, ended) => [working > 0 ? `${working} alt ajan çalışıyor` : '', ended > 0 ? `${ended} ${working > 0 ? '' : 'alt ajan '}bitti` : ''].filter(Boolean).join(', '),
+        moreHelpers: n => `ve ${n} alt ajan daha (Ajanlar panelinde)`,
+        steps: n => `${n} adım`,
+        openLog: 'Adım günlüğünü aç ›',
+      },
     },
   },
   crab: {

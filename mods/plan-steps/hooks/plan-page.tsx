@@ -22,8 +22,8 @@ import { words } from './words'
 
 export type Ui = Record<string, any>
 // A courier's worker as savvy-progress recognised it, by the Agent call's tool_use_id: `task` is its description
-// without the "Sol:"/"Neon:" prefix. Read from its published `agents`; without that mod there are none.
-export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini'; task: string }>
+// without the "Sol:"/"Neon:"/"Dimi:" prefix. Read from its published `agents`; without that mod there are none.
+export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini' | 'dimi'; task: string }>
 // `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way;
 // `isWaiting`: known to have gone quiet. Neither: unknown, and then nothing claims either (no live colour, no "waiting").
 export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; crew?: Crew; columns: number }
@@ -124,7 +124,7 @@ export function outsideOfAgents(agents: unknown): OutsideMap {
   for (const run of Array.isArray(agents) ? agents : []) {
     const o = (run as { toolUseId?: unknown; outside?: { worker?: unknown; task?: unknown } } | null)
     const worker = o?.outside?.worker
-    if (typeof o?.toolUseId === 'string' && (worker === 'chatgpt' || worker === 'gemini')) map[o.toolUseId] = { worker, task: String(o.outside?.task ?? '') }
+    if (typeof o?.toolUseId === 'string' && (worker === 'chatgpt' || worker === 'gemini' || worker === 'dimi')) map[o.toolUseId] = { worker, task: String(o.outside?.task ?? '') }
   }
   return map
 }

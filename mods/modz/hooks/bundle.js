@@ -3060,7 +3060,7 @@ function setLang$5(value) {
 const upper$2 = (text) => text.toLocaleUpperCase(current$4);
 
 const plural$5 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
+const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" };
 const STATES$4 = [
   ["running", "working"],
   ["waiting", "waiting"],
@@ -3236,7 +3236,7 @@ const en = {
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
     states: { starting: "starting", running: "working", done: "done", failed: "failed" },
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: (app) => `the Claude helper left; ${app} was still working when last seen`,
@@ -3245,7 +3245,8 @@ const en = {
     where: {
       codex: "this Mac's command line (Codex)",
       notInApp: "it does not show in the ChatGPT app",
-      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app"
+      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app",
+      dimi: "this computer's command line (Dimi)"
     },
     lands: "the result will be written to",
     report: "Report",
@@ -3255,8 +3256,8 @@ const en = {
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", "),
     live: {
-      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
-      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity", dimi: "Dimi" },
+      nicks: { chatgpt: "Sol", gemini: "Neon", dimi: "Dimi" },
       by: { here: "Claude handed it over from this chat", chat: "Another Claude chat handed it over", owner: "You started it yourself" },
       byLabel: "Started by",
       step: (n) => n > 0 ? `working on step ${n}` : "working",
@@ -3269,7 +3270,18 @@ const en = {
       more: (n) => `and ${n} more at work (in the Agents panel)`,
       open: "Open in the Agents panel ›",
       pinned: "press again to close",
-      title: "Working outside Claude"
+      title: "Working outside Claude",
+      dimi: {
+        quiet: "nothing recorded for over 3 minutes: it may be on one long step, or stuck",
+        quietShort: "quiet for a while",
+        endings: { failed: "ended with an error", cut: "cut off before it finished" },
+        where: { worker: "on this computer's command line", web: "the Dimi agent in the browser" },
+        modes: { plan: "only reads", edit: "may change files" },
+        crew: (working, ended) => [working > 0 ? plural$5(working, "sub-agent working", "sub-agents working") : "", ended > 0 ? `${working > 0 ? ended : plural$5(ended, "sub-agent", "sub-agents")} done` : ""].filter(Boolean).join(", "),
+        moreHelpers: (n) => `and ${plural$5(n, "more sub-agent", "more sub-agents")} (in the Agents panel)`,
+        steps: (n) => plural$5(n, "step", "steps"),
+        openLog: "Open the step log ›"
+      }
     }
   },
   crab: {
@@ -3452,7 +3464,7 @@ const ru = {
     hubWorks: (n) => `чатов в работе: ${n}`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
     states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
@@ -3461,7 +3473,8 @@ const ru = {
     where: {
       codex: "командная строка этого Mac (Codex)",
       notInApp: "в приложении ChatGPT не видно",
-      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity"
+      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity",
+      dimi: "командная строка этого компьютера (Dimi)"
     },
     lands: "результат будет записан в",
     report: "Отчёт",
@@ -3471,8 +3484,8 @@ const ru = {
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
     handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`,
     live: {
-      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
-      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity", dimi: "Dimi" },
+      nicks: { chatgpt: "Sol", gemini: "Neon", dimi: "Dimi" },
       by: { here: "Claude передал из этого чата", chat: "Передал другой чат Claude", owner: "Вы запустили сами" },
       byLabel: "Кто дал",
       step: (n) => n > 0 ? `работает, шаг ${n}` : "работает",
@@ -3485,7 +3498,18 @@ const ru = {
       more: (n) => `и ещё ${n} в работе (в панели агентов)`,
       open: "Открыть в панели агентов ›",
       pinned: "нажмите ещё раз, чтобы закрыть",
-      title: "Работают вне Claude"
+      title: "Работают вне Claude",
+      dimi: {
+        quiet: "более 3 минут нет записей: возможно, идёт долгий шаг или работа зависла",
+        quietShort: "давно молчит",
+        endings: { failed: "завершился с ошибкой", cut: "прерван до конца работы" },
+        where: { worker: "в командной строке этого компьютера", web: "агент Dimi в браузере" },
+        modes: { plan: "только читает", edit: "может менять файлы" },
+        crew: (working, ended) => [working > 0 ? `субагентов в работе: ${working}` : "", ended > 0 ? `${working > 0 ? "завершили" : "субагентов завершили"}: ${ended}` : ""].filter(Boolean).join(", "),
+        moreHelpers: (n) => `и ещё субагентов: ${n} (в панели агентов)`,
+        steps: (n) => `шагов: ${n}`,
+        openLog: "Открыть журнал шагов ›"
+      }
     }
   },
   crab: {
@@ -3513,7 +3537,7 @@ const ofThem = (n) => {
   const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
   return `${n}'${suffix}`;
 };
-const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye", dimi: "Dimi'ye" };
 const STATES$2 = [
   ["running", "çalışıyor"],
   ["waiting", "bekliyor"],
@@ -3691,7 +3715,7 @@ const tr = {
     hubWorks: (n) => `${n} sohbet çalışıyor`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
     states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
@@ -3700,7 +3724,8 @@ const tr = {
     where: {
       codex: "bu Mac'te, komut satırında (Codex)",
       notInApp: "ChatGPT uygulamasında görünmez",
-      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında"
+      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında",
+      dimi: "bu bilgisayarda, komut satırında (Dimi)"
     },
     lands: "sonuç şuraya yazılacak",
     report: "Rapor",
@@ -3710,8 +3735,8 @@ const tr = {
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`,
     live: {
-      names: { chatgpt: "ChatGPT", gemini: "Antigravity" },
-      nicks: { chatgpt: "Sol", gemini: "Neon" },
+      names: { chatgpt: "ChatGPT", gemini: "Antigravity", dimi: "Dimi" },
+      nicks: { chatgpt: "Sol", gemini: "Neon", dimi: "Dimi" },
       by: { here: "Claude bu sohbetten verdi", chat: "Başka bir Claude sohbeti verdi", owner: "Kendin başlattın" },
       byLabel: "Kim verdi",
       step: (n) => n > 0 ? `${n}. adımda çalışıyor` : "çalışıyor",
@@ -3724,7 +3749,18 @@ const tr = {
       more: (n) => `ve ${n} tane daha çalışıyor (Ajanlar panelinde)`,
       open: "Ajan panelinde aç ›",
       pinned: "kapatmak için yine bas",
-      title: "Claude dışında çalışanlar"
+      title: "Claude dışında çalışanlar",
+      dimi: {
+        quiet: "3 dakikadan uzun süredir kayıt yok: uzun bir adımda ya da takılmış olabilir",
+        quietShort: "bir süredir ses yok",
+        endings: { failed: "hatayla bitti", cut: "yarıda kesildi" },
+        where: { worker: "bu bilgisayarda, komut satırında", web: "tarayıcıdaki Dimi ajanı" },
+        modes: { plan: "yalnız okuyor", edit: "dosya değiştirebilir" },
+        crew: (working, ended) => [working > 0 ? `${working} alt ajan çalışıyor` : "", ended > 0 ? `${ended} ${working > 0 ? "" : "alt ajan "}bitti` : ""].filter(Boolean).join(", "),
+        moreHelpers: (n) => `ve ${n} alt ajan daha (Ajanlar panelinde)`,
+        steps: (n) => `${n} adım`,
+        openLog: "Adım günlüğünü aç ›"
+      }
     }
   },
   crab: {
@@ -3983,7 +4019,7 @@ const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B
 const EYES$2 = ["dot", "tall", "wide", "wink"];
 const NAMES$2 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY$1 = SHELLS$2[0] ?? "#D97757";
-const OUTSIDE_SHELL$1 = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const OUTSIDE_SHELL$1 = { chatgpt: "#10A37F", gemini: "#5B8DEF", dimi: "#D8A31A" };
 const hashOf$1 = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const nameAt$1 = (slot) => {
   const name = NAMES$2[slot % NAMES$2.length] ?? "Pip";
@@ -5536,6 +5572,9 @@ const QUIET_MS = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
 const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
 const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
+const DIMI = /dimi-run\.mjs["']?\s+(?:isci\b|claude\b[^\n;&|]*?\s(?:-p|--print)\b)/;
+const DIMI_RECORD = /"dimi_kayit"\s*:\s*\{[^}]*?"id"\s*:\s*"([\w-]+)"/;
+const DIMI_FAILED = /"is_error"\s*:\s*true/;
 const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i;
 const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
 const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
@@ -5544,7 +5583,8 @@ const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
 const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
 const OUTSIDE$1 = [
   { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
-  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
+  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy },
+  { worker: "dimi", prefix: "Dimi", app: "Dimi", isOptIn: true, isCommand: (c) => DIMI.test(c), read: readDimi }
 ];
 const kindOf$1 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
 function argOf(command, flags) {
@@ -5617,6 +5657,14 @@ ${output ?? ""}`, CONVERSATION) ?? o.conversationId;
   const isStarted = conversationId !== undefined && seen.state === "starting";
   return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
 }
+function readDimi(o, { output, at }) {
+  if (output === undefined)
+    return { ...o, state: "running", updatedAt: at };
+  const conversationId = DIMI_RECORD.exec(output)?.[1];
+  if (conversationId === undefined)
+    return { ...o, state: "failed", updatedAt: at };
+  return { ...o, conversationId, state: DIMI_FAILED.test(output) ? "failed" : "done", updatedAt: at };
+}
 const FAMILY = { gpt: "GPT-", gemini: "Gemini " };
 const WORKER_MODEL = /^(gpt|gemini)-(\d+(?:\.\d+)?)((?:-[a-z]+)*)$/i;
 function workerModelName(id) {
@@ -5637,7 +5685,7 @@ function outsideWords(run, t) {
   const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
   const path = o.state === "failed" ? undefined : o.reportPath;
   const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
-  const place = o.worker === "chatgpt" ? words.where.codex : words.where.agy(o.title);
+  const place = o.worker === "gemini" ? words.where.agy(o.title) : o.worker === "dimi" ? words.where.dimi : words.where.codex;
   const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place };
   const isAtWork = o.state === "running" || o.state === "maybe-waiting";
@@ -5832,18 +5880,21 @@ function dressIn(value, name) {
 const LIVE_SHOWN_MAX = 2;
 const CLAIM_EARLY_MS = 5000;
 const CLAIM_LATE_MS = 90000;
+const isNamedByOutput = (worker) => worker !== "chatgpt";
 function claimOf(run, claims, taken) {
   const free = claims.filter((claim) => claim.worker === run.worker && !taken.has(claim));
-  const named = run.worker === "gemini" ? free.find((claim) => claim.conversationId === run.id) : undefined;
+  const named = isNamedByOutput(run.worker) ? free.find((claim) => claim.conversationId === run.id) : undefined;
   if (named !== undefined)
     return named;
   if (run.startedBy !== "claude")
     return;
-  const unnamed = run.worker === "gemini" ? free.filter((claim) => claim.conversationId === undefined) : free;
+  const unnamed = isNamedByOutput(run.worker) ? free.filter((claim) => claim.conversationId === undefined) : free;
   const near = unnamed.filter((claim) => run.startedAt >= claim.at - CLAIM_EARLY_MS && run.startedAt <= claim.at + CLAIM_LATE_MS);
   return near.sort((one, two) => Math.abs(run.startedAt - one.at) - Math.abs(run.startedAt - two.at))[0];
 }
-const isInside$1 = (path, root) => root !== "" && path !== "" && (path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`));
+const DRIVE = /^[a-z]:[\\/]/i;
+const placeOf = (path) => (DRIVE.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path).replace(/\/+$/, "");
+const isInside$1 = (path, root) => root !== "" && path !== "" && (placeOf(path) === placeOf(root) || placeOf(path).startsWith(`${placeOf(root)}/`));
 function joinLive(runs, at) {
   const taken = new Set;
   const enrich = {};
@@ -5852,7 +5903,7 @@ function joinLive(runs, at) {
     const claim = claimOf(run, at.claims, taken);
     if (claim !== undefined)
       taken.add(claim);
-    const courier = at.couriers.find((one) => one.worker === run.worker && (one.id === claim?.by || run.worker === "gemini" && one.conversationId === run.id));
+    const courier = at.couriers.find((one) => one.worker === run.worker && (one.id === claim?.by || isNamedByOutput(run.worker) && one.conversationId === run.id));
     if (courier !== undefined) {
       enrich[courier.id] = run;
       continue;
@@ -5873,7 +5924,10 @@ const homeOf = (crab, list) => {
 const outsideOf = (state) => {
   const couriers = state.list.flatMap((a) => a.outside === undefined || !isOpen(a) ? [] : [{ id: a.id, worker: a.outside.worker, ...a.outside.conversationId === undefined ? {} : { conversationId: a.outside.conversationId } }]);
   const live = state.outside;
-  return live === undefined ? [] : joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY }).figures;
+  if (live === undefined)
+    return { outside: [] };
+  const { figures, enrich } = joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY });
+  return { outside: figures, workerRuns: enrich };
 };
 function paneDataOf(state) {
   const { list } = state;
@@ -5893,7 +5947,7 @@ function paneDataOf(state) {
     types: state.types,
     home: homeOf(state.crab, list),
     chats: state.chats,
-    outside: outsideOf(state),
+    ...outsideOf(state),
     ...state.gone === undefined ? {} : { gone: state.gone }
   };
 }
@@ -5935,7 +5989,7 @@ function headOf$2(d) {
   const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
   return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
 }
-const WORKERS = ["chatgpt", "gemini"];
+const WORKERS = ["chatgpt", "gemini", "dimi"];
 const handedOf = (crew) => {
   const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
   return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
@@ -6774,12 +6828,26 @@ function minutesText(ms) {
 
 function liveName(run) {
   const words = t().outside.live;
-  return run.startedBy === "claude" ? `${words.names[run.worker]} (${words.nicks[run.worker]})` : words.names[run.worker];
+  return run.startedBy === "claude" && words.nicks[run.worker] !== words.names[run.worker] ? `${words.names[run.worker]} (${words.nicks[run.worker]})` : words.names[run.worker];
 }
 function liveWhere(run) {
   const words = t().outside;
-  const place = run.worker === "gemini" ? words.where.agy(run.title) : run.startedBy === "claude" ? words.live.where.exec : words.live.where.codexApp;
+  const dimi = words.live.dimi;
+  const ofDimi = [dimi.where[run.source ?? "worker"], run.mode === undefined ? "" : dimi.modes[run.mode]].filter(Boolean).join(" · ");
+  const place = run.worker === "dimi" ? ofDimi : run.worker === "gemini" ? words.where.agy(run.title) : run.startedBy === "claude" ? words.live.where.exec : words.live.where.codexApp;
   return run.isThisProject || run.folder === "" ? place : `${place} · ${words.live.otherProject(run.folder)}`;
+}
+const liveBy = (run) => run.source === "web" && run.origin === "chat" ? "" : t().outside.live.by[run.origin];
+const helpersOf$1 = (run) => [...run.helpers ?? []].sort((one, two) => Number(two.state === "working") - Number(one.state === "working"));
+const workingOf = (run) => (run.helpers ?? []).filter((helper) => helper.state === "working").length;
+function helpersSay(run) {
+  const count = run.helpers?.length ?? 0;
+  return count === 0 ? "" : t().outside.live.dimi.crew(workingOf(run), count - workingOf(run));
+}
+function helperText(helper) {
+  const words = t().outside.live.dimi;
+  const ending = helper.state === "failed" || helper.state === "cut" ? words.endings[helper.state] : "";
+  return [helper.type, helper.task, words.steps(helper.steps), ending].filter(Boolean).join(" · ");
 }
 
 const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
@@ -6840,7 +6908,32 @@ function outsideTree(ui, a, at) {
   }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
 }
 const LIVE_TONE = { working: "claude", quiet: "warning", done: undefined };
-const LIVE_STATE = (run) => run.state === "working" ? t().outside.states.running : run.state === "quiet" ? t().outside.short.wait : t().outside.states.done;
+const liveTone = (run) => run.ending === undefined ? LIVE_TONE[run.state] : run.ending === "failed" ? "error" : "warning";
+const LIVE_STATE = (run) => {
+  const words = t().outside;
+  if (run.ending !== undefined)
+    return words.live.dimi.endings[run.ending];
+  if (run.state === "working")
+    return words.states.running;
+  if (run.state === "quiet")
+    return run.worker === "dimi" ? words.live.dimi.quietShort : words.short.wait;
+  return words.states.done;
+};
+function helpersTree(ui, run, key) {
+  const { Box, Text } = ui;
+  if (helpersSay(run) === "")
+    return null;
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: "wrap"
+  }, helpersSay(run)), helpersOf$1(run).map((helper) => h(Text, {
+    key: `${key}-${helper.id}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, `${helper.name} · ${helperText(helper)}`)));
+}
 function outsideLiveTree(ui, runs, at) {
   const { Box, Text } = ui;
   if (runs === undefined || runs.length === 0)
@@ -6854,7 +6947,7 @@ function outsideLiveTree(ui, runs, at) {
     dimColor: true,
     weight: "semibold"
   }, words.title), runs.map((run) => {
-    const tone = LIVE_TONE[run.state];
+    const tone = liveTone(run);
     return h(Box, {
       key: `${at.key}-${run.worker}-${run.id}`,
       flexDirection: "column"
@@ -6864,14 +6957,14 @@ function outsideLiveTree(ui, runs, at) {
       bold: true
     }, `↗ ${liveName(run)}`), h(Text, {
       dimColor: true
-    }, ` · ${words.by[run.origin]} · `), h(Text, {
+    }, liveBy(run) === "" ? " · " : ` · ${liveBy(run)} · `), h(Text, {
       ...tone === undefined ? {} : { color: tone }
     }, LIVE_STATE(run))), run.task === "" ? null : h(Text, {
       wrap: "wrap"
     }, run.task), h(Text, {
       dimColor: true,
       wrap: "wrap"
-    }, `${liveWhere(run)} · ${minutesText((run.endedAt ?? at.now) - run.startedAt)}`));
+    }, `${liveWhere(run)} · ${minutesText((run.endedAt ?? at.now) - run.startedAt)}`), helpersTree(ui, run, `${at.key}-${run.id}-helpers`));
   }));
 }
 
@@ -8145,6 +8238,10 @@ function nowSection(ui, a, ctx) {
     return null;
   return sectionTree$1(ui, { key: `now-box-${a.id}`, title: isOpen(a) ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) });
 }
+function workerTree(ui, a, ctx) {
+  const run = ctx.workerRuns?.[a.id];
+  return run === undefined ? null : helpersTree(ui, run, `worker-${a.id}`);
+}
 function resultTree(ui, a, ctx) {
   const { Box } = ui;
   const s = t();
@@ -8176,7 +8273,7 @@ function detailTree(ui, a, ctx) {
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 2 : 1,
     marginTop: 1
-  }, nowSection(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree$1(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree$1(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
+  }, nowSection(ui, a, ctx), workerTree(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree$1(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree$1(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
 }
 
 const FRAME_PX = 34;
@@ -8386,7 +8483,7 @@ function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject, ...d.workerRuns ? { workerRuns: d.workerRuns } : {} };
   const quiet = d.running.filter((a) => isSilent(a, d.at));
   const running = d.running.filter((a) => !isSilent(a, d.at)).slice(0, ROWS_MAX);
   const silent = quiet.slice(0, ROWS_MAX - running.length);
@@ -11456,7 +11553,7 @@ const EN$4 = {
   nextHead: (at, of) => `Next up: step ${at} of ${of}`,
   waitHead: (at, of) => `Waiting at step ${at} of ${of}`,
   quietSince: (duration) => `last moved ${duration} ago`,
-  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
   doneAgo: (span) => `done ${span} ago`,
   helperOn: (task) => `A helper agent is on it: ${task}`,
   helpersOn: (n) => `${n} helper agents are on it:`,
@@ -11504,7 +11601,7 @@ const TR$4 = {
   nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
   waitHead: (at, of) => `Adım ${at}/${of} bekliyor`,
   quietSince: (duration) => `son hareket ${duration} önce`,
-  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini", dimi: "Dimi" },
   doneAgo: (span) => `${span} önce bitti`,
   helperOn: (task) => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
   helpersOn: (n) => `${n} yardımcı ajan bu adımda çalışıyor:`,
@@ -11990,7 +12087,7 @@ const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8"
 const EYES = ["dot", "tall", "wide", "wink"];
 const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS[0] ?? "#D97757";
-const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF", dimi: "#D8A31A" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const nameAt = (slot) => {
   const name = NAMES[slot % NAMES.length] ?? "Pip";
@@ -12383,7 +12480,7 @@ const textOf$2 = (value) => typeof value === "string" ? value : undefined;
 function sourceOf(run) {
   const worker = run.outside?.worker;
   const look = typeof run.look === "number" ? run.look : undefined;
-  return { id: run.id, look, model: textOf$2(run.model), outside: worker === "chatgpt" || worker === "gemini" ? { worker } : undefined };
+  return { id: run.id, look, model: textOf$2(run.model), outside: worker === "chatgpt" || worker === "gemini" || worker === "dimi" ? { worker } : undefined };
 }
 const dressedAs = (run) => ({ ...dressOf({ type: run.type, effort: textOf$2(run.effort), trade: textOf$2(run.trade) }), look: drawnLookOf(sourceOf(run)) });
 const restingDress = (kind) => ({ costume: "other", look: { ...lookAt(0), kind } });
@@ -12500,7 +12597,7 @@ function outsideOfAgents(agents) {
   for (const run of Array.isArray(agents) ? agents : []) {
     const o = run;
     const worker = o?.outside?.worker;
-    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini"))
+    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini" || worker === "dimi"))
       map[o.toolUseId] = { worker, task: String(o.outside?.task ?? "") };
   }
   return map;

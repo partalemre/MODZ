@@ -4,6 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { showPane } from './band-pane'
 import { restingCrab } from './mood'
 import type { StripIo } from './strip'
+import { DIMI_PANE } from './state'
 import { NO_TALLY } from './strip-svg'
 import { placeFromText, placeOfZone } from './sun'
 import type { Place } from './sun'
@@ -105,6 +106,18 @@ export async function isWorldAsked($: EngineInterface): Promise<boolean> {
   }
 }
 
+// Whether a mod showing Dimi's step log is in the hub. Asked only while a run of Dimi's is listed: reading the hub's
+// cards has the scene drawn again at each change of one.
+async function hasDimiLog($: EngineInterface): Promise<boolean> {
+  try {
+    const cards = (await $.state.get({ plugin: 'modz', key: 'cards' })).value ?? {}
+
+    return Object.values(cards).some(card => card.pane === DIMI_PANE)
+  } catch {
+    return false
+  }
+}
+
 // What the session strip asks of the engine (strip.tsx); built here, where `$` is.
 export const stripIo = ($: EngineInterface): StripIo => ({
   usage: () => $.session.usage(),
@@ -117,7 +130,11 @@ export const stripIo = ($: EngineInterface): StripIo => ({
   team: async () => (await $.state.get({ plugin: 'transceiver', key: 'team' })).value,
   tally: () => read($, tally),
   agents: () => read($, agents),
-  outside: async () => ({ ...(await read($, outsideLive)), claims: await read($, outsideClaims) }),
+  outside: async () => {
+    const live = await read($, outsideLive)
+
+    return { ...live, claims: await read($, outsideClaims), hasLog: live.runs.some(run => run.worker === 'dimi') && (await hasDimiLog($)) }
+  },
   mood: async () => (await read($, crab)).mood,
   home: value => $.state.set(HOME, value),
   teamShown: {

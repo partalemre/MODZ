@@ -3,7 +3,7 @@ import type { CrewCount, Strings } from './strings'
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 // The outside workers by the names people know them by.
-export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
+export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini', dimi: 'Dimi' } as const
 
 const STATES = [
   ['running', 'working'],
@@ -183,7 +183,7 @@ export const en: Strings = {
     hubWorks: n => (n === 1 ? '1 chat working' : `${n} chats working`),
   },
   outside: {
-    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
+    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini', dimi: 'Dimi' },
     states: { starting: 'starting', running: 'working', done: 'done', failed: 'failed' },
     maybeWaiting: app => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: app => `the Claude helper left; ${app} was still working when last seen`,
@@ -193,6 +193,7 @@ export const en: Strings = {
       codex: "this Mac's command line (Codex)",
       notInApp: 'it does not show in the ChatGPT app',
       agy: title => (title ? `in the Antigravity app, in the chat '${title}'` : 'in the Antigravity app'),
+      dimi: "this computer's command line (Dimi)",
     },
     lands: 'the result will be written to',
     report: 'Report',
@@ -202,8 +203,8 @@ export const en: Strings = {
     stopNote: app => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: counts => counts.map(([n, worker], i) => (i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`)).join(', '),
     live: {
-      names: { chatgpt: 'ChatGPT', gemini: 'Antigravity' },
-      nicks: { chatgpt: 'Sol', gemini: 'Neon' },
+      names: { chatgpt: 'ChatGPT', gemini: 'Antigravity', dimi: 'Dimi' },
+      nicks: { chatgpt: 'Sol', gemini: 'Neon', dimi: 'Dimi' },
       by: { here: 'Claude handed it over from this chat', chat: 'Another Claude chat handed it over', owner: 'You started it yourself' },
       byLabel: 'Started by',
       step: n => (n > 0 ? `working on step ${n}` : 'working'),
@@ -217,6 +218,17 @@ export const en: Strings = {
       open: 'Open in the Agents panel ›',
       pinned: 'press again to close',
       title: 'Working outside Claude',
+      dimi: {
+        quiet: 'nothing recorded for over 3 minutes: it may be on one long step, or stuck',
+        quietShort: 'quiet for a while',
+        endings: { failed: 'ended with an error', cut: 'cut off before it finished' },
+        where: { worker: "on this computer's command line", web: 'the Dimi agent in the browser' },
+        modes: { plan: 'only reads', edit: 'may change files' },
+        crew: (working, ended) => [working > 0 ? plural(working, 'sub-agent working', 'sub-agents working') : '', ended > 0 ? `${working > 0 ? ended : plural(ended, 'sub-agent', 'sub-agents')} done` : ''].filter(Boolean).join(', '),
+        moreHelpers: n => `and ${plural(n, 'more sub-agent', 'more sub-agents')} (in the Agents panel)`,
+        steps: n => plural(n, 'step', 'steps'),
+        openLog: 'Open the step log ›',
+      },
     },
   },
   crab: {

@@ -42,7 +42,7 @@ export type StripIo = {
   agents: () => Promise<readonly AgentRun[]>
   // The outside workers at work on this machine (outside-watch.ts), the project's folder, and the commands this chat
   // ran that started one: the scene joins them to this chat's couriers (outside-join.ts).
-  outside: () => Promise<{ runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[] }>
+  outside: () => Promise<{ runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[]; hasLog?: boolean }>
   mood: () => Promise<CrabMood>
   // Writes this mod's `teamShown`: the room whose teammate chip is drawn, or null.
   // Drawing is pure (the engine refuses a write made while ui.render runs), so `write` is done just after the draw.
@@ -158,7 +158,7 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
   const helpers = helpersOf(facts.all, facts.now)
   // A courier still in the scene stands for its own run: the run's words go on its card, not on a second figure.
   const couriers = helpers.flatMap(({ run }): Courier[] => (run.outside === undefined ? [] : [{ id: run.id, worker: run.outside.worker, ...(run.outside.conversationId === undefined ? {} : { conversationId: run.outside.conversationId }) }]))
-  const live = await io.outside().catch(() => ({ runs: [], root: '', claims: [] }))
+  const live = await io.outside().catch(() => ({ runs: [], root: '', claims: [], hasLog: false }))
 
   return {
     width,
@@ -170,7 +170,7 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
     ...(from === undefined ? {} : { from }),
     ...talk,
     helpers,
-    outside: joinLive(live.runs, { claims: live.claims, couriers, root: live.root }),
+    outside: { ...joinLive(live.runs, { claims: live.claims, couriers, root: live.root }), hasLog: live.hasLog === true },
     ticked: tickedOf(facts.steps, facts.now),
     // The cards' times move in whole minutes, so the frame keeps its source between them (strip-scene.ts).
     now: Math.floor(facts.now / MINUTE_MS) * MINUTE_MS,

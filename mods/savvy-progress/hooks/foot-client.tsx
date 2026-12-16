@@ -19,7 +19,7 @@ export { FOOT_SAMPLE, nearest } from './foot-lay'
 // (foot-lay.ts) and its card (foot-card.tsx). foot.ts takes its types from here.
 /** One line of a card. `meta`: quiet words after the bold name (model, thinking level); `tone`: a theme key the words
  *  take (the trade's small word); `isLive`: what it is doing right now, led by a dot in the work's ink. `action`: the
- *  card's last line is a press, posted to the hooks module by this name (an outside worker's "open in the panel"). */
+ *  line is a press, posted to the hooks module by this name (an outside worker's "open in the panel"). */
 export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: string; tone?: string; isLive?: boolean; action?: string }
 export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
@@ -78,8 +78,16 @@ export const footClock = {
   },
 }
 
+// A card of up to this many lines fits the tall region; a longer one (Dimi's, with its sub-agents) gets a row for each
+// line more, and these over them for lines that wrap.
+const CARD_FITS = { lines: 8, spare: 2 }
 // Tall only while a card is open: a helper on its way in is hooks/foot-arrive.tsx's to draw.
-const rowsOf = (state: Local): number => (state.hover === '' ? FOOT_ROWS.rest : FOOT_ROWS.tall)
+const rowsOf = (state: Local): number => {
+  if (state.hover === '') return FOOT_ROWS.rest
+  const extra = (crabsOf(state.ref.props).find(crab => `c:${crab.id}` === state.hover)?.lines.length ?? 0) - CARD_FITS.lines
+
+  return FOOT_ROWS.tall + (extra > 0 ? extra + CARD_FITS.spare : 0)
+}
 
 // Whether a crab stands at its place yet: one on its way in is drawn here from the moment it lands. `lands`: that
 // moment for each, by this instance's own clock, set when the crab is first seen.

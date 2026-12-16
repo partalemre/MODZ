@@ -157,7 +157,7 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
       id: helper.run.id,
       size: sizeOf(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
-      lines: enrichedLines(plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }), enrich[helper.run.id]),
+      lines: enrichedLines(plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }), { run: enrich[helper.run.id], hasLog: spec.outside?.hasLog === true }),
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',
       isLeaving: helper.motion === 'leave',

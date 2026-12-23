@@ -6,6 +6,8 @@ import { bashWord } from './shell-word'
 
 const PIECE = /"([^"]*)"|(&&|\|\||[&|])|(\d?>>?(?:&\d)?)|((?:\^.|[^\s"&|>])+)/g
 const FLAG = /^\/[a-z](?::\S*)?$/i
+// `%i`, `%%i`, `%~fi`: what a loop fills in as it runs, so a `$` word here.
+const LOOP_NAME = /%%?(?:~[a-z]*)?([a-z])(?![\w%])/gi
 const NOWHERE = /^nul$/i
 const FOUND_EVERYWHERE = /[*?]/
 
@@ -45,7 +47,8 @@ function unwrapped(words: string[]): string[] {
   const last = own.at(-1) ?? ''
   if (!last.includes('(')) own[own.length - 1] = last.replace(/\)+$/, '')
 
-  return own.filter(word => word !== '')
+  // An empty text that was there from the start (`"%a%"==""`) is a word too.
+  return own.filter((word, at) => word !== '' || words[at] === '')
 }
 
 function sayOne(given: string[]): string {
@@ -59,7 +62,7 @@ function sayOne(given: string[]): string {
   if (verbOf === 'if') return sayOne(afterTest(words)) || 'echo'
   // `for %i in (*) do rd %i`
   const loop = verbOf === 'for' ? words.findIndex(word => word.toLowerCase() === 'do') : -1
-  if (loop > 0) return sayOne(words.slice(loop + 1))
+  if (loop > 0) return sayOne(words.slice(loop + 1).map(word => word.replace(LOOP_NAME, '$$$1')))
   const name = baseName((words[0] ?? '').replace(/\\/g, '/')).replace(/\.(?:exe|cmd|bat)$/i, '')
   const verb = name.toLowerCase()
   const paths = words.slice(1).filter(word => !FLAG.test(word))

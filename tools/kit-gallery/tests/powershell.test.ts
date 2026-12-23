@@ -97,7 +97,10 @@ test('cmd: what stands behind a test, a bracket, a call or a loop is read', () =
     ['if exist b (rd /s /q b) else (del c)', 'rm -rf b\nrm c'],
     ['(rd /s /q x)', 'rm -rf x'],
     ['call rd /s /q x', 'rm -rf x'],
-    ['for %i in (*.log) do del %i', 'rm %i'],
+    ['for %i in (*.log) do del %i', "rm '$i'"],
+    ['for /d %%i in (*) do rd /s /q "%%~fi"', "rm -rf '$i'"],
+    ['if "%a%"=="" rd /s /q x', 'rm -rf x'],
+    ['if ""=="%a%" rd /s /q x', 'rm -rf x'],
     ['rd /s /q "C:\\Program Files (x86)"', "rm -rf 'C:/Program Files (x86)'"],
     ['if exist b echo hi', 'echo'],
   ])

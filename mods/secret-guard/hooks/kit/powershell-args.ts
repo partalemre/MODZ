@@ -6,7 +6,7 @@ import type { PsWord } from './powershell'
 export type PsArgs = { named: Map<string, PsWord[]>; free: PsWord[] }
 
 // The parameters of the file cmdlets, the likelier of two that share a start first.
-const SWITCHES = ['recurse', 'force', 'append', 'whatif', 'confirm', 'noclobber', 'nonewline', 'notypeinformation', 'verbose', 'passthru', 'container', 'directory', 'file', 'raw', 'wait', 'asbytestream', 'usebasicparsing', 'hidden']
+const SWITCHES = ['recurse', 'force', 'append', 'whatif', 'confirm', 'noclobber', 'nonewline', 'notypeinformation', 'verbose', 'passthru', 'container', 'directory', 'file', 'raw', 'wait', 'asbytestream', 'usebasicparsing', 'hidden', 'useculture']
 const VALUED = ['path', 'literalpath', 'destination', 'filepath', 'value', 'itemtype', 'name', 'outfile', 'uri', 'include', 'exclude', 'filter', 'encoding', 'erroraction', 'warningaction', 'informationaction', 'errorvariable', 'outvariable', 'inputobject', 'argumentlist', 'workingdirectory', 'width', 'stream', 'delimiter', 'credential', 'depth', 'tail', 'totalcount', 'readcount', 'method', 'headers', 'body', 'target', 'stackname', 'variable']
 const SHORT: Record<string, string> = { ea: 'erroraction', wa: 'warningaction', ia: 'informationaction', ev: 'errorvariable', ov: 'outvariable', lp: 'literalpath', pspath: 'literalpath', wi: 'whatif', cf: 'confirm', type: 'itemtype', args: 'argumentlist', url: 'uri' }
 const PARAMETER = /^-([a-z]\w*)(?::(.*))?$/i

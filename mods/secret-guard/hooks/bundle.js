@@ -787,6 +787,7 @@ function bashWord(text, isKept = false) {
 
 const PIECE = /"([^"]*)"|(&&|\|\||[&|])|(\d?>>?(?:&\d)?)|((?:\^.|[^\s"&|>])+)/g;
 const FLAG = /^\/[a-z](?::\S*)?$/i;
+const LOOP_NAME = /%%?(?:~[a-z]*)?([a-z])(?![\w%])/gi;
 const NOWHERE = /^nul$/i;
 const FOUND_EVERYWHERE = /[*?]/;
 const plain = (text) => text.replace(/%(\w+)%/g, (_, name) => `$${name.toUpperCase() === "USERPROFILE" ? "HOME" : name.toUpperCase()}`);
@@ -818,7 +819,7 @@ function unwrapped(words) {
   const last = own.at(-1) ?? "";
   if (!last.includes("("))
     own[own.length - 1] = last.replace(/\)+$/, "");
-  return own.filter((word) => word !== "");
+  return own.filter((word, at) => word !== "" || words[at] === "");
 }
 function sayOne(given) {
   const other = given.findIndex((word) => /^\)?else\(?$/i.test(word));
@@ -835,7 +836,7 @@ function sayOne(given) {
     return sayOne(afterTest(words)) || "echo";
   const loop = verbOf === "for" ? words.findIndex((word) => word.toLowerCase() === "do") : -1;
   if (loop > 0)
-    return sayOne(words.slice(loop + 1));
+    return sayOne(words.slice(loop + 1).map((word) => word.replace(LOOP_NAME, "$$$1")));
   const name = baseName$1((words[0] ?? "").replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "");
   const verb = name.toLowerCase();
   const paths = words.slice(1).filter((word) => !FLAG.test(word));
@@ -1117,7 +1118,7 @@ function substitutions(body) {
 const psCommands = (line) => new Reader(line).commands(null);
 const allCommands = (commands) => commands.flatMap((command) => [...[...command.words, ...command.writes.map((write) => write.target)].flatMap((word) => word.groups.flatMap(allCommands)), command]);
 
-const SWITCHES = ["recurse", "force", "append", "whatif", "confirm", "noclobber", "nonewline", "notypeinformation", "verbose", "passthru", "container", "directory", "file", "raw", "wait", "asbytestream", "usebasicparsing", "hidden"];
+const SWITCHES = ["recurse", "force", "append", "whatif", "confirm", "noclobber", "nonewline", "notypeinformation", "verbose", "passthru", "container", "directory", "file", "raw", "wait", "asbytestream", "usebasicparsing", "hidden", "useculture"];
 const VALUED = ["path", "literalpath", "destination", "filepath", "value", "itemtype", "name", "outfile", "uri", "include", "exclude", "filter", "encoding", "erroraction", "warningaction", "informationaction", "errorvariable", "outvariable", "inputobject", "argumentlist", "workingdirectory", "width", "stream", "delimiter", "credential", "depth", "tail", "totalcount", "readcount", "method", "headers", "body", "target", "stackname", "variable"];
 const SHORT = { ea: "erroraction", wa: "warningaction", ia: "informationaction", ev: "errorvariable", ov: "outvariable", lp: "literalpath", pspath: "literalpath", wi: "whatif", cf: "confirm", type: "itemtype", args: "argumentlist", url: "uri" };
 const PARAMETER = /^-([a-z]\w*)(?::(.*))?$/i;

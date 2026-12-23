@@ -90,16 +90,20 @@ export async function dropStale(run: Run, home: string, disk: Disk = unixDisk(ru
 }
 
 // `isProbeOnly` finds a shadow repo made before but never makes one (a look at what exists, not a snapshot).
-export async function locate(run: Run, opts: { cwd: string; home: string; bin: string; isProbeOnly?: boolean; disk?: Disk }): Promise<Repo | null> {
+export async function locate(run: Run, opts: { cwd: string; home: string; bin: string; isProbeOnly?: boolean; diskAt?: (root: string) => Disk | undefined }): Promise<Repo | null> {
   const { cwd, home, bin } = opts
-  const own = opts.disk === undefined ? {} : { disk: opts.disk }
+  const withDisk = (repo: Repo): Repo => {
+    const disk = opts.diskAt?.(repo.root)
+
+    return disk === undefined ? repo : { ...repo, disk }
+  }
   const found = await run([bin, 'rev-parse', '--show-toplevel', '--absolute-git-dir'], { cwd })
   const [root, gitDir] = found.stdout.trim().split('\n')
-  if (found.exitCode === 0 && root !== undefined && gitDir !== undefined) return { root, gitDir, isShadow: false, bin, ...own }
+  if (found.exitCode === 0 && root !== undefined && gitDir !== undefined) return withDisk({ root, gitDir, isShadow: false, bin })
   // A shadow repo of a home folder, the disk root or a catch-all folder would copy far too much.
   if (home === '' || isTooBroad(cwd, home)) return null
   const isWindows = isWindowsPath(cwd)
-  const repo: Repo = { root: slashed(cwd), gitDir: `${storeOf(home)}/${keyOf(isWindows ? samePathKey(cwd) : cwd)}.git`, isShadow: true, bin, ...own }
+  const repo = withDisk({ root: slashed(cwd), gitDir: `${storeOf(home)}/${keyOf(isWindows ? samePathKey(cwd) : cwd)}.git`, isShadow: true, bin })
   const probe = await run([bin, `--git-dir=${repo.gitDir}`, 'rev-parse', '--git-dir'], { cwd })
   if (probe.exitCode !== 0 && opts.isProbeOnly === true) return null
   if (probe.exitCode !== 0) {

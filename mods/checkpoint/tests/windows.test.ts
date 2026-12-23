@@ -123,14 +123,14 @@ test('a folder outside a repository gets a store, but never a drive, the home fo
 
   const { io, files } = diskOf({})
   const fake = newFake({ isRepo: false })
-  const repo = await locate(gitOnly(fake), { cwd: `${home}\\notes`, home, bin: 'git', disk: plainDisk(io, `${home}/notes`) })
+  const repo = await locate(gitOnly(fake), { cwd: `${home}\\notes`, home, bin: 'git', diskAt: root => plainDisk(io, root) })
   expect(repo).toMatchObject({ root: 'C:/Users/x/notes', isShadow: true, gitDir: expect.stringMatching(/^C:\/Users\/x\/\.cache\/claude-checkpoint\/[^\\]+\.git$/) })
   expect([...files.keys()]).toEqual([`${repo?.gitDir}/info/exclude`])
   expect(lines(fake)).toContain(`git --git-dir=${repo?.gitDir} config core.autocrlf false`)
 })
 
 test('a PowerShell command that may write takes the point; one that only reads does not', () => {
-  for (const command of ['Remove-Item a.ts', 'Set-Content a.ts x', 'npm run gen', '(Get-Content a.ts) -replace "a","b" | Set-Content a.ts', 'git checkout -- .']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, true])
+  for (const command of ['Remove-Item a.ts', 'Set-Content a.ts x', 'npm run gen', '(Get-Content a.ts) -replace "a","b" | Set-Content a.ts', 'git checkout -- .', 'Add-Content a x', '"x" >> a', 'New-Item a.ts', 'Move-Item a b', 'ren a b', 'mkdir x', 'Expand-Archive a.zip', 'iwr https://x.dev/a -OutFile a', '$x | Export-Csv a.csv', '[IO.File]::WriteAllText("a", "b")', '$doc.Save("a.xml")', 'gci | % { $_.Delete() }', 'gci | % Delete', '& .\\gen.ps1', '.\\build.cmd', 'Start-Process x.exe', 'Invoke-Expression $s', 'gci | % { Set-Content $_ x }', 'Remove-Item x -Recurse -WhatIf:$false', 'Foo-Bar a', 'cmd /c build']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, true])
   for (const command of ['Get-ChildItem', 'Get-Content a.ts', 'git status', 'Get-ChildItem | Select-String foo']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, false])
 })
 
@@ -203,4 +203,21 @@ test('old points gather a few turns before they are dropped, then all at once', 
   const many = newFake({ refs: refs(35) })
   expect(await prune(gitOnly(many), repo, 4)).toHaveLength(30)
   expect(many.calls.find(call => call.argv.includes('--stdin'))?.stdin?.split('\n').filter(Boolean)).toHaveLength(5)
+})
+
+test('in a plain Windows folder the hooks save a point with git alone, leaving out what tools rebuild', async ($: any, on: any) => {
+  const wrote: string[] = []
+  const fake = newFake({ env: { USERPROFILE: 'C:\\Users\\x', MODZ_LANG: 'tr' }, isRepo: false, cwd: 'C:\\work' })
+  on('fs.write', (_: any, e: any) => (wrote.push(`${e.path}: ${e.text.split('\n')[0]}`), { value: undefined }))
+  on('fs.stat', () => ({ deny: 'fs.stat failed: ENOENT' }))
+  on('fs.remove', () => ({ value: undefined }))
+  on('fs.list', () => ({ value: [] }))
+  await begin($, on, fake)
+  await $.tool.call({ tool: 'PowerShell', command: 'Set-Content a.ts x' })
+  await listed($)
+
+  expect(fake.asked).toEqual([])
+  expect(wrote).toEqual([expect.stringMatching(/claude-checkpoint\/.+\.git\/info\/exclude: node_modules\/$/)])
+  expect(lines(fake).filter(line => !line.startsWith('git '))).toEqual([])
+  expect(lines(fake).some(line => line.includes(' update-ref refs/checkpoints/'))).toBe(true)
 })

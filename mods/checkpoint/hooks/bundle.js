@@ -215,16 +215,19 @@ async function dropStale$1(run, home, disk = unixDisk(run, home)) {
 }
 async function locate(run, opts) {
   const { cwd, home, bin } = opts;
-  const own = opts.disk === undefined ? {} : { disk: opts.disk };
+  const withDisk = (repo) => {
+    const disk = opts.diskAt?.(repo.root);
+    return disk === undefined ? repo : { ...repo, disk };
+  };
   const found = await run([bin, "rev-parse", "--show-toplevel", "--absolute-git-dir"], { cwd });
   const [root, gitDir] = found.stdout.trim().split(`
 `);
   if (found.exitCode === 0 && root !== undefined && gitDir !== undefined)
-    return { root, gitDir, isShadow: false, bin, ...own };
+    return withDisk({ root, gitDir, isShadow: false, bin });
   if (home === "" || isTooBroad(cwd, home))
     return null;
   const isWindows = isWindowsPath(cwd);
-  const repo = { root: slashed(cwd), gitDir: `${storeOf(home)}/${keyOf$1(isWindows ? samePathKey(cwd) : cwd)}.git`, isShadow: true, bin, ...own };
+  const repo = withDisk({ root: slashed(cwd), gitDir: `${storeOf(home)}/${keyOf$1(isWindows ? samePathKey(cwd) : cwd)}.git`, isShadow: true, bin });
   const probe = await run([bin, `--git-dir=${repo.gitDir}`, "rev-parse", "--git-dir"], { cwd });
   if (probe.exitCode !== 0 && opts.isProbeOnly === true)
     return null;
@@ -2590,7 +2593,7 @@ const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|con
 const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
 const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
 const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
-const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
+const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$env:te?mp\b/gi, "/tmp").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
 function textOf(word) {
   if (word.isKnown)
     return word.text;
@@ -2780,6 +2783,8 @@ function psToUnix(command) {
   return text.replace(/ \| $/, "").trimEnd();
 }
 const readableLine = (tool, command) => tool === "PowerShell" ? psToUnix(command) : command;
+const METHOD = /(?:\.|::)\w+\s*\(|(?:%|\bforeach-object)\s+[a-z]/i;
+const callsMethod = (tool, command) => tool === "PowerShell" && METHOD.test(command);
 
 const SHELL_TOOL = /^(?:Bash|PowerShell)$/;
 const isShellTool = (tool) => typeof tool === "string" && SHELL_TOOL.test(tool);
@@ -2802,7 +2807,8 @@ function isWrite(e) {
       turn.files.add(path);
     return true;
   }
-  return isShellTool(call.tool) && !isReadOnly(readableLine(String(call.tool), String(call.command ?? "")));
+  const command = String(call.command ?? "");
+  return isShellTool(call.tool) && (callsMethod(call.tool, command) || !isReadOnly(readableLine(call.tool, command)));
 }
 
 const META_KEY = "checkpoint.meta";
@@ -2874,9 +2880,7 @@ async function repoOf($, isProbeOnly = false) {
     const bin = await gitOf($, cwd);
     if (bin === null)
       return null;
-    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly });
-    if (repo !== null)
-      repo = { ...repo, disk: diskFor($, repo.root) };
+    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly, diskAt: (root) => diskFor($, root) });
     if (repo !== null)
       repos.set(cwd, repo);
   }

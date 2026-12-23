@@ -110,8 +110,7 @@ export async function repoOf($: EngineInterface, isProbeOnly = false): Promise<S
     const home = await homeOf($)
     const bin = await gitOf($, cwd)
     if (bin === null) return null
-    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly })
-    if (repo !== null) repo = { ...repo, disk: diskFor($, repo.root) }
+    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly, diskAt: root => diskFor($, root) })
     if (repo !== null) repos.set(cwd, repo)
   }
 

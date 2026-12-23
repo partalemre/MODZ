@@ -1,5 +1,5 @@
 import { isReadOnly } from './bash'
-import { readableLine } from './kit/powershell-unix'
+import { callsMethod, readableLine } from './kit/powershell-unix'
 import { isShellTool } from './kit/shell-tool'
 import { turnName } from './kit/turn-name'
 import { lang } from './lang'
@@ -33,5 +33,7 @@ export function isWrite(e: object): boolean {
     return true
   }
 
-  return isShellTool(call.tool) && !isReadOnly(readableLine(String(call.tool), String(call.command ?? '')))
+  const command = String(call.command ?? '')
+
+  return isShellTool(call.tool) && (callsMethod(call.tool, command) || !isReadOnly(readableLine(call.tool, command)))
 }

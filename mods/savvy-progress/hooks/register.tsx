@@ -3,8 +3,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentRun, AgentType } from '../types'
 import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
-import { kindOf, withStates } from './crew-state'
-import { crewOf } from './main-run'
+import { crewNow, forgetCrew, isAnyBusy, isCrewBusy, noteCrew, whenBusy } from './crew-memory'
+import { withStates } from './crew-state'
 import { onBackdrop } from './backdrop'
 import { onWeatherAnswer } from './band-io'
 import { onBand } from './band'
@@ -30,7 +30,6 @@ import { learnAddedFolders } from './kit/session-dirs'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
@@ -42,10 +41,10 @@ const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
 
 type On = Parameters<Register>[0]
 
-const TICK_MS = 1000
+const BUSY_TICK_MS = 1000
+// With nothing running, the engine's roster is asked this often: an agent this mod missed still shows within seconds.
+const IDLE_TICK_MS = 5000
 const MINUTE_MS = 60_000
-// With nothing running, the engine's roster is asked every this many beats: an agent this mod missed still shows within seconds.
-const IDLE_ROSTER_BEATS = 5
 // The project's agents folder (from the working directory), and the same folder under $HOME.
 const AGENTS_DIR = '.claude/agents'
 
@@ -165,7 +164,7 @@ async function syncRoster($: EngineInterface): Promise<void> {
     const listed = await $.agent.list().catch(() => null)
     const roster = listed === null ? null : await withoutGone($, listed)
     const at = await $.clock.now()
-    const prev = await read($, agents)
+    const prev = await crewNow($)
     // A failed read is no roster (nobody counted missing for it); the states still move on with the clock.
     const fold = (list: AgentRun[]): AgentRun[] => withStates(roster === null ? list : reconcile(list, roster, at), at)
     // A card write that failed earlier is retried here: the list itself may not move again for hours.
@@ -177,35 +176,45 @@ async function syncRoster($: EngineInterface): Promise<void> {
   }
 }
 
-// One beat a second while a helper works or is silent: the roster is folded in, each state brought up to the clock
-// (a silent one crosses its threshold here, once), and the minute moves. Otherwise (none, or only waiting ones) the
-// roster is asked every few beats; a spawn seen here makes a run at once, so the next beat is busy.
+// One look at the helpers: the roster folded in, each state brought up to the clock (a silent one crosses its
+// threshold here, once), and the minute moved.
+async function look($: EngineInterface): Promise<void> {
+  await syncRoster($)
+  // Only a working or silent loop's words say a time ("12 dk'dır ses yok"): a waiting one moves no minute.
+  if (!isAnyBusy()) return
+  // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
+  const at = await $.clock.now()
+  const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
+  if ((await read($, minute)) !== whole) await update($, minute, () => whole)
+}
+
+// A look a second while a helper works or is silent, started by the write that says so (a spawn seen here makes a run
+// at once); otherwise (none, or only waiting ones) a look every few seconds.
 function startBeat($: EngineInterface): void {
-  let idleBeats = 0
-  $.clock.every(TICK_MS, () => {
-    void (async () => {
-      const isBusy = crewOf(await read($, agents)).some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')
-      idleBeats = isBusy ? 0 : idleBeats + 1
-      if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
-        idleBeats = 0
-        await syncRoster($)
-      }
-      const list = await read($, agents)
-      // Only a working or silent helper's words say a time ("12 dk'dır ses yok"): a waiting one moves no minute.
-      if (!list.some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')) return
-      // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
-      const at = await $.clock.now()
-      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
-      if ((await read($, minute)) !== whole) await update($, minute, () => whole)
-    })()
+  let busy: { cancel: () => void } | null = null
+  const tick = (): void => {
+    if (!isCrewBusy()) {
+      busy?.cancel()
+      busy = null
+    }
+    void look($)
+  }
+  const hurry = (): void => {
+    busy ??= $.clock.every(BUSY_TICK_MS, tick)
+  }
+  whenBusy(hurry)
+  $.clock.every(IDLE_TICK_MS, () => {
+    if (busy === null) tick()
   })
+  // Helpers a reload found at work were written by the engine before it.
+  if (isCrewBusy()) hurry()
 }
 
 // The MODZ hub's card for this mod (DESIGN.md §9): written when its words or tone moved, or always
 // when `isForced` (once per session start, so the card stands from the hub's first look).
 // presence.ts writes it too, after the other chats' beat.
 async function syncHub($: EngineInterface, isForced = false): Promise<void> {
-  const sources = { flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) }
+  const sources = { flow: await read($, flow), agents: await crewNow($), job: await read($, job), tasks: await read($, tasks) }
   const shown = hubCardOf({ ...sources, chats: await read($, chats) })
   await syncVillage($)
   if (!isForced && isShowing(await read($, hub), shown)) return
@@ -223,6 +232,8 @@ function onHubSources(on: On): void {
   }).catch(($, e, next) => next(e))
   on('state.set', { plugin: 'savvy-progress', key: 'agents' }, async ($, e, next) => {
     const done = await next(e)
+    // Heard inside the write itself, before its writer notes the list.
+    noteCrew(e.value)
     await syncHub($)
     return done
   }).catch(($, e, next) => next(e))
@@ -250,6 +261,7 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
   on('session.start', async ($, e, next) => {
+    forgetCrew()
     setLang(await detectLang($, options.language))
     setMainTranscript(await read($, transcriptAtom))
     const started = await next(e)

@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { AgentRun, VillageSelf } from '../types'
 import { sharedOf } from './chats'
+import { crewNow } from './crew-memory'
 import { homeDress, sharedDressOf } from './home-dress'
 import { isSame } from './same'
 
@@ -12,7 +13,6 @@ import { isSame } from './same'
 // its rows flickered (the owner saw it, 2026-12-07). This value is written only when what the village shows changed.
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const village = atom({ plugin: 'savvy-progress', key: 'village' } as const, null)
 
 export const villageSelfOf = (list: AgentRun[]): VillageSelf => ({
@@ -21,6 +21,6 @@ export const villageSelfOf = (list: AgentRun[]): VillageSelf => ({
 })
 
 export async function syncVillage($: EngineInterface): Promise<void> {
-  const next = villageSelfOf(await read($, agents))
+  const next = villageSelfOf(await crewNow($))
   if (!isSame(await read($, village), next)) await update($, village, () => next)
 }

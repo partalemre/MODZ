@@ -429,6 +429,7 @@ const notes$1 = {
   cannotListMigrations: "The database changes waiting to run (migrations) aren't shown here: listing them would run your project's code before you answer.",
   unmeasured: (reason) => `Couldn't measure it: ${reason}`,
   missingFolder: (dir) => `The folder ${dir} wasn't found, so what would change couldn't be measured.`,
+  notOnDisk: (path) => `${path} is not a file or folder but a setting of the computer (its registry, for one), so what would be lost can't be measured.`,
   fromInput: (label) => `${label} acts on what its input lists, so what it would change can't be measured beforehand.`,
   findUnmeasured: "This search also does something besides deleting, so it can't be tried safely first to list what it deletes.",
   device: (path) => `This writes straight to the device ${path}, which can wipe a whole disk.`,
@@ -552,6 +553,7 @@ const notes = {
   cannotListMigrations: "Sırada bekleyen veritabanı değişiklikleri (migration) burada gösterilmiyor: listelemek, sen yanıt vermeden projenin kodunu çalıştırırdı.",
   unmeasured: (reason) => `Ölçülemedi: ${reason}`,
   missingFolder: (dir) => `${dir} klasörü bulunamadı, bu yüzden ne değişeceği ölçülemedi.`,
+  notOnDisk: (path) => `${path} bir dosya ya da klasör değil, bilgisayarın bir ayarı (örneğin Windows kayıt defteri); neyin kaybolacağı ölçülemiyor.`,
   fromInput: (label) => `${label} girdisindeki yollara uygulanıyor; neyi değiştireceği önceden ölçülemiyor.`,
   findUnmeasured: "Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.",
   device: (path) => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,
@@ -808,14 +810,40 @@ function terminalCard(ui, props) {
   }, actions(ui, props, { hasFocus: true })));
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+const baseName$1 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+function absoluteOf(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
+    return null;
+  const drive = DRIVE.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
+  const parts = [];
+  for (const part of whole.slice(drive.length).split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `${drive}/${parts.join("/")}`;
+}
+
 const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z0-9_.-]+)\1/;
 const HEREDOC_SCAN = 256;
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/;
-const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\//;
-const WORD_END = /[\s;|&<>()]/;
-const commandName = (word) => word.replace(/^\\/, "").split("/").pop() ?? "";
+const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TE?MP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/;
+const WORD_END$1 = /[\s;|&<>()]/;
+const commandName = (word) => (slashed(word).replace(/^\\/, "").split("/").pop() ?? "").replace(/\.exe$/i, "");
 function joinDir(dir, arg) {
-  if (arg === undefined || arg === "~" || arg.startsWith("/") || arg.startsWith("~/")) {
+  if (arg === undefined || arg === "~" || isRootedPath(arg) || arg.startsWith("~/")) {
     return arg ?? "~";
   }
   return dir ? `${dir}/${arg}` : arg;
@@ -959,7 +987,7 @@ const isBlank = (text) => text.trim() === "" || text.trim().startsWith("#");
 const joined = (text) => text.replace(/\\\n/g, " ");
 function wordAt(text, at) {
   let i = at;
-  while (i < text.length && !WORD_END.test(text[i] ?? "")) {
+  while (i < text.length && !WORD_END$1.test(text[i] ?? "")) {
     const end = opaqueEnd(text, i);
     i = end > i ? end : i + 1;
   }
@@ -1008,7 +1036,7 @@ function bodySubstitutions(body) {
   }
   return found;
 }
-function substitutions(text) {
+function substitutions$1(text) {
   const found = [];
   let isDouble = false;
   for (let i = 0;i < text.length; i += 1) {
@@ -1130,7 +1158,7 @@ const DATABASE_RESETS = /\bsupabase\s+db\s+reset\b|\bprisma\s+migrate\s+reset\b|
 const KUBE_VALUED = new Set(["-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-l", "--selector", "-f", "--filename"]);
 const RSYNC_DELETE = /^--del(?:ete(?:-[a-z]+)?)?$/;
 const tool = (kind, label, args, dir) => ({ kind: "tool", tool: kind, label, args, dir });
-const baseName$3 = (path) => path.replace(/\/+$/, "").split("/").pop() ?? path;
+const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() ?? path;
 function operands(args, valued) {
   const found = [];
   for (let i = 0;i < args.length; i += 1) {
@@ -1173,7 +1201,7 @@ function classifyCopy(cmd, args, dir) {
   const target = flagged === -1 ? named.pop() : glued ?? args[valueAt];
   if (target === undefined || named.length === 0)
     return null;
-  const inside = named.map((source) => `${target.replace(/\/+$/, "")}/${baseName$3(source)}`);
+  const inside = named.map((source) => `${target.replace(/\/+$/, "")}/${baseName(source)}`);
   return { kind: "overwrite", label: `${cmd} ${[...named, target].join(" ")}`, paths: flagged === -1 ? [target, ...inside] : inside, dir };
 }
 function classifyWrite(cmd, args, dir) {
@@ -1281,6 +1309,540 @@ function classifyTool(words, cmd, dir) {
   return classifyWrite(cmd, args, dir) ?? classifyService(words, cmd, dir);
 }
 
+function bashWord(text, isKept = false) {
+  const own = isKept ? text : text.replace(/\\/g, "/");
+  if (/^[\w./:=@%+-]+$/.test(own))
+    return own;
+  if (!own.includes("'"))
+    return `'${own}'`;
+  return /[$`"\\]/.test(own) ? `'${own.replace(/'/g, "’")}'` : `"${own}"`;
+}
+
+const PIECE = /"([^"]*)"|(&&|\|\||[&|])|(\d?>>?(?:&\d)?)|((?:\^.|[^\s"&|>])+)/g;
+const FLAG = /^\/[a-z](?::\S*)?$/i;
+const NOWHERE = /^nul$/i;
+const FOUND_EVERYWHERE = /[*?]/;
+const plain = (text) => text.replace(/%(\w+)%/g, (_, name) => `$${name.toUpperCase() === "USERPROFILE" ? "HOME" : name.toUpperCase()}`);
+const quoted = (words) => words.map((word) => bashWord(plain(word))).join(" ");
+function sayDelete(paths, flags) {
+  if (!flags.includes("s"))
+    return `${/[qf]/.test(flags) ? "rm -f" : "rm"} ${quoted(paths)}`;
+  return paths.map((path) => {
+    const own = plain(path).replace(/\\/g, "/");
+    const name = baseName$1(own);
+    const folder = own.slice(0, own.length - name.length).replace(/(?<=[^:/])\/$/, "");
+    return FOUND_EVERYWHERE.test(name) ? `find ${bashWord(folder || ".")} -name ${bashWord(name)} -delete` : `rm -rf ${bashWord(own)}`;
+  }).join(`
+`);
+}
+function sayOne(words) {
+  const name = baseName$1((words[0] ?? "").replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "");
+  const verb = name.toLowerCase();
+  const paths = words.slice(1).filter((word) => !FLAG.test(word));
+  const flags = words.slice(1).filter((word) => FLAG.test(word)).join("").toLowerCase();
+  if (verb === "rd" || verb === "rmdir")
+    return `${flags.includes("s") ? "rm -rf" : "rmdir"} ${quoted(paths)}`;
+  if (verb === "del" || verb === "erase")
+    return sayDelete(paths, flags);
+  if (verb === "copy" || verb === "xcopy")
+    return `cp ${quoted(paths)}`;
+  if (verb === "move")
+    return `mv ${quoted(paths)}`;
+  if (verb === "md" || verb === "mkdir")
+    return `mkdir -p ${quoted(paths)}`;
+  if (verb === "cd" || verb === "chdir")
+    return `cd ${quoted(paths)}`;
+  if (verb === "type")
+    return `cat ${quoted(paths)}`;
+  if (verb === "format")
+    return `dd of=/dev/${paths[0]?.replace(":", "") ?? "disk"}`;
+  if (["dir", "echo", "set", "rem", "ver", "where", "cls", "if", "pause"].includes(verb))
+    return "echo";
+  return `${bashWord(name)} ${quoted(words.slice(1))}`.trim();
+}
+function cmdToUnix(given) {
+  const line = given.length === 1 ? given[0] ?? "" : given.map((word) => /\s/.test(word) ? `"${word}"` : word).join(" ");
+  const lines = [];
+  let words = [];
+  let writes = "";
+  let sign = "";
+  const end = () => {
+    if (words.length > 0)
+      lines.push(`${sayOne(words)}${writes}`);
+    words = [];
+    writes = "";
+  };
+  for (const [, text, separator, redirect, bare] of line.matchAll(PIECE)) {
+    const word = text ?? bare?.replace(/\^(.)/g, "$1") ?? "";
+    if (separator !== undefined)
+      end();
+    else if (redirect !== undefined)
+      sign = redirect.includes("&") ? "" : redirect;
+    else if (sign === "")
+      words.push(word);
+    else {
+      if (!sign.startsWith("2") && !NOWHERE.test(word))
+        writes += ` ${sign.replace("1", "")} ${quoted([word])}`;
+      sign = "";
+    }
+  }
+  end();
+  return lines.join(`
+`);
+}
+
+const BLANK = /[ \t\r,]/;
+const WORD_END = /[\s;|&,>)}]/;
+const CLOSER = { "(": ")", "{": "}" };
+const STREAM = /^[1-6*]$/;
+const OUTPUT_STREAMS = new Set(["", "1", "*"]);
+const ESCAPES = { n: `
+`, r: "\r", t: "\t", 0: "\x00" };
+const MAX_DEPTH$1 = 50;
+const blankCommand = () => ({ words: [], isCalled: false, isPiped: false, writes: [] });
+const blankWord = () => ({ text: "", isQuoted: false, isKnown: true, isListed: false, groups: [] });
+
+class Reader {
+  text;
+  at = 0;
+  depth = 0;
+  constructor(text) {
+    this.text = text;
+  }
+  commands(close) {
+    const done = [];
+    let now = blankCommand();
+    const end = (isPiped) => {
+      if (now.words.length > 0 || now.writes.length > 0)
+        done.push({ ...now, isPiped });
+      now = blankCommand();
+    };
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      if (c === close) {
+        this.at += 1;
+        break;
+      }
+      const size = this.separator(now);
+      if (size > 0) {
+        end(c === "|" && size === 1);
+        this.at += size;
+      } else if (this.skipsBlank(now) || this.skipsComment())
+        continue;
+      else if (c === "&") {
+        now.isCalled = true;
+        this.at += 1;
+      } else if (c === ">")
+        this.redirect(now);
+      else if (c === ")" || c === "}")
+        this.at += 1;
+      else
+        now.words.push(this.word());
+    }
+    end(false);
+    return done;
+  }
+  separator(now) {
+    const two = this.text.slice(this.at, this.at + 2);
+    if (two === "&&" || two === "||")
+      return 2;
+    const c = this.text[this.at] ?? "";
+    return c === ";" || c === `
+` || c === "|" || c === "&" && now.words.length > 0 ? 1 : 0;
+  }
+  skipsBlank(now) {
+    const isJoined = this.text[this.at] === "`" && /^`\r?\n/.test(this.text.slice(this.at, this.at + 3));
+    if (!isJoined && !BLANK.test(this.text[this.at] ?? ""))
+      return false;
+    const last = now.words.at(-1);
+    if (this.text[this.at] === "," && last !== undefined)
+      last.isListed = true;
+    this.at += isJoined ? 2 : 1;
+    return true;
+  }
+  skipsComment() {
+    const isBlock = this.text.startsWith("<#", this.at);
+    if (!isBlock && this.text[this.at] !== "#")
+      return false;
+    const end = this.text.indexOf(isBlock ? "#>" : `
+`, this.at);
+    const after = isBlock ? end + 2 : end;
+    this.at = end < 0 ? this.text.length : after;
+    return true;
+  }
+  redirect(now) {
+    const last = now.words.at(-1);
+    const isStream = last !== undefined && !last.isQuoted && STREAM.test(last.text) && this.text[this.at - 1] === last.text;
+    const stream = isStream ? now.words.pop()?.text ?? "" : "";
+    const isAppend = this.text[this.at + 1] === ">";
+    this.at += isAppend ? 2 : 1;
+    if (/^&\d/.test(this.text.slice(this.at, this.at + 2))) {
+      this.at += 2;
+      return;
+    }
+    while (/[ \t]/.test(this.text[this.at] ?? ""))
+      this.at += 1;
+    const target = this.word();
+    if (OUTPUT_STREAMS.has(stream) && target.text !== "")
+      now.writes.push({ target, isAppend });
+  }
+  word() {
+    const word = blankWord();
+    const start = this.at;
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      const next = this.text[this.at + 1] ?? "";
+      if (WORD_END.test(c))
+        break;
+      if (c === "=" && /^\$[\w:]+$/.test(word.text) && !word.isQuoted)
+        break;
+      if (c === "'" || c === '"')
+        this.quoted(word, start);
+      else if (c === "@" && (next === "'" || next === '"'))
+        this.hereString(word);
+      else if (c === "`")
+        this.escape(word);
+      else if (c === "(" || c === "{") {
+        if (this.at > start && !/[$@]$/.test(word.text))
+          break;
+        this.group(word);
+      } else {
+        if (c === "$" && /[\w{:?^$]/.test(next))
+          word.isKnown = false;
+        word.text += c;
+        this.at += 1;
+      }
+    }
+    if (this.at === start)
+      word.text = this.text[this.at++] ?? "";
+    return word;
+  }
+  escape(word) {
+    word.text += this.text[this.at + 1] ?? "";
+    this.at += 2;
+  }
+  group(word) {
+    const start = this.at;
+    const close = CLOSER[this.text[start] ?? ""] ?? ")";
+    this.at += 1;
+    word.isKnown = false;
+    if (this.depth >= MAX_DEPTH$1) {
+      word.text += this.text[start];
+      return;
+    }
+    this.depth += 1;
+    word.groups.push(this.commands(close));
+    this.depth -= 1;
+    word.text += this.text.slice(start, this.at);
+  }
+  quoted(word, start) {
+    if (this.at === start)
+      word.isQuoted = true;
+    const quote = this.text[this.at] ?? "";
+    this.at += 1;
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      if (c === quote && this.text[this.at + 1] === quote) {
+        word.text += quote;
+        this.at += 2;
+      } else if (c === quote) {
+        this.at += 1;
+        return;
+      } else
+        this.quotedLetter(word, quote);
+    }
+  }
+  quotedLetter(word, quote) {
+    const c = this.text[this.at] ?? "";
+    const next = this.text[this.at + 1] ?? "";
+    if (quote === '"' && c === "`") {
+      word.text += ESCAPES[next] ?? next;
+      this.at += 2;
+    } else if (quote === '"' && c === "$" && next === "(") {
+      word.text += c;
+      this.at += 1;
+      this.group(word);
+    } else {
+      if (quote === '"' && c === "$" && /[\w{]/.test(next))
+        word.isKnown = false;
+      word.text += c;
+      this.at += 1;
+    }
+  }
+  hereString(word) {
+    const quote = this.text[this.at + 1] ?? "";
+    const from = this.text.indexOf(`
+`, this.at);
+    const end = from < 0 ? -1 : this.text.indexOf(`
+${quote}@`, from);
+    const body = this.text.slice(from < 0 ? this.at + 2 : from + 1, end < 0 ? this.text.length : Math.max(end, from + 1));
+    word.isQuoted = true;
+    word.isKnown = quote === "'" || !body.includes("$");
+    if (quote === '"' && body.includes("$("))
+      word.groups.push(...substitutions(body));
+    word.text += body.replace(/\r/g, "");
+    this.at = end < 0 ? this.text.length : end + 3;
+  }
+}
+function substitutions(body) {
+  const found = [];
+  for (let at = body.indexOf("$(");at >= 0; at = body.indexOf("$(", at + 2))
+    found.push(new Reader(body.slice(at + 2)).commands(")"));
+  return found;
+}
+const psCommands = (line) => new Reader(line).commands(null);
+const allCommands = (commands) => commands.flatMap((command) => [...[...command.words, ...command.writes.map((write) => write.target)].flatMap((word) => word.groups.flatMap(allCommands)), command]);
+
+const SWITCHES = ["recurse", "force", "append", "whatif", "confirm", "noclobber", "nonewline", "notypeinformation", "verbose", "passthru", "container", "directory", "file", "raw", "wait", "asbytestream", "usebasicparsing", "hidden"];
+const VALUED = ["path", "literalpath", "destination", "filepath", "value", "itemtype", "name", "outfile", "uri", "include", "exclude", "filter", "encoding", "erroraction", "warningaction", "informationaction", "errorvariable", "outvariable", "inputobject", "argumentlist", "workingdirectory", "width", "stream", "delimiter", "credential", "depth", "tail", "totalcount", "readcount", "method", "headers", "body", "target", "stackname", "variable"];
+const SHORT = { ea: "erroraction", wa: "warningaction", ia: "informationaction", ev: "errorvariable", ov: "outvariable", lp: "literalpath", pspath: "literalpath", wi: "whatif", cf: "confirm", type: "itemtype", args: "argumentlist", url: "uri" };
+const PARAMETER = /^-([a-z]\w*)(?::(.*))?$/i;
+function nameOf(typed) {
+  const name = typed.toLowerCase();
+  return SHORT[name] ?? [...SWITCHES, ...VALUED].find((each) => each.startsWith(name)) ?? null;
+}
+function listed(word) {
+  const [only, ...more] = word.groups[0] ?? [];
+  const isList = /^@?\(/.test(word.text) && word.groups.length === 1 && more.length === 0 && only !== undefined && only.writes.length === 0 && !only.isPiped && only.words.every((each, at) => each.isQuoted || each.isListed || only.words[at - 1]?.isListed === true);
+  return isList ? only.words : [word];
+}
+function argsOf(words) {
+  const args = { named: new Map, free: [] };
+  for (let at = 0;at < words.length; at += 1) {
+    const word = words[at];
+    const found = word.isQuoted ? null : PARAMETER.exec(word.text);
+    const name = found === null ? null : nameOf(found[1] ?? "");
+    if (name === null) {
+      args.free.push(...listed(word));
+      continue;
+    }
+    const glued = found?.[2];
+    const value = glued === undefined || glued === "" ? [] : [{ ...word, text: glued }];
+    while (value.length === 0 ? VALUED.includes(name) && at + 1 < words.length : words[at]?.isListed === true && at + 1 < words.length)
+      value.push(words[at += 1]);
+    args.named.set(name, value.flatMap(listed));
+  }
+  return args;
+}
+const valuesOf = (args, ...names) => names.flatMap((name) => args.named.get(name) ?? []);
+const isOn = (args, name) => args.named.has(name) && !/^\$false$/i.test(args.named.get(name)?.[0]?.text ?? "");
+function pathsOf(args, isFirst = false) {
+  const named = valuesOf(args, "path", "literalpath", "filepath");
+  if (named.length > 0)
+    return named;
+  if (isFirst === "but last")
+    return args.free.slice(0, -1);
+  if (!isFirst)
+    return args.free;
+  const end = args.free.findIndex((word) => !word.isListed);
+  return args.free.slice(0, end + 1);
+}
+
+const UNKNOWN = "$(…)";
+const ASSIGNS = /^(?:[-+*/%]|\?\?)?=/;
+const VARIABLE = /^\$(?:env:)?\w+$/i;
+const MEMBER = /^\$[\w:]+[.[]/;
+const EXPRESSION = /^(?:[[(@{]|-?\d[\d.]*$)/;
+const PIPED_ITEM = /^\$(?:_|PSItem)\b/i;
+const DOWNLOADS = /\b(?:DownloadString|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|curl|wget)\b/i;
+const NOT_FILES = /^(?:env|function|variable|alias):/i;
+const DOTNET_IO = /^\[(?:System\.)?IO\.(File|Directory)\]::(\w+)$/i;
+const KEYWORDS$1 = new Set(["if", "elseif", "else", "foreach", "for", "while", "do", "until", "switch", "try", "catch", "finally", "function", "filter", "param", "begin", "process", "end", "trap", "throw", "break", "continue", "exit", "foreach-object", "%", "where-object", "where", "?"]);
+const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|convertto|convert|join|split|resolve|write|read)-\w+|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/;
+const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
+const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
+const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
+const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
+function textOf(word) {
+  if (word.isKnown)
+    return word.text;
+  if (/^\$null$/i.test(word.text))
+    return "/dev/null";
+  return word.groups.length > 0 || !word.isQuoted && MEMBER.test(word.text) ? UNKNOWN : variables(word.text);
+}
+const said = (word) => bashWord(textOf(word));
+const list = (words) => words.map(said).join(" ");
+const line = (...parts) => parts.filter((part) => part !== "").join(" ");
+function sayRemove(args, command) {
+  const flags = args.free.filter((word) => /^(?:\/[a-z]|-[rf]+)$/i.test(word.text)).map((word) => word.text).join("");
+  const letters = `${isOn(args, "recurse") || /[sr]/i.test(flags) ? "r" : ""}${isOn(args, "force") || /[qf]/i.test(flags) ? "f" : ""}`;
+  const rm = letters === "" ? "rm" : `rm -${letters}`;
+  const named = pathsOf(args).filter((word) => !/^(?:\/[a-z]|-[rf]+)$/i.test(word.text));
+  const paths = named.filter((word) => !NOT_FILES.test(word.text));
+  if (isOn(args, "whatif") || named.length > 0 && paths.length === 0)
+    return "echo";
+  const isPicked = command.isFed || paths.some((word) => PIPED_ITEM.test(word.text)) || ["include", "exclude", "filter"].some((name) => args.named.has(name));
+  return isPicked ? `xargs ${rm}` : line(rm, list(paths));
+}
+function sayWrite(args, command) {
+  if (isOn(args, "whatif") || isOn(args, "noclobber"))
+    return "echo";
+  const paths = pathsOf(args, true);
+  const sign = isOn(args, "append") ? ">>" : ">";
+  const values = valuesOf(args, "value", "inputobject");
+  const source = command.isFed ? "cat" : line("echo", values.every((word) => word.isKnown) ? "" : bashWord(UNKNOWN));
+  return line(source, ...paths.map((path) => `${sign} ${said(path)}`));
+}
+function sayCopy(tool) {
+  return (args) => {
+    if (isOn(args, "whatif"))
+      return "echo";
+    const target = valuesOf(args, "destination");
+    const paths = pathsOf(args, target.length > 0 ? false : "but last");
+    const flag = tool === "cp" ? isOn(args, "recurse") ? "-r" : "" : isOn(args, "force") ? "" : "-n";
+    return line(tool, flag, list(paths), list(target.length > 0 ? target : args.free.slice(-1)));
+  };
+}
+function sayNew(args) {
+  const kind = valuesOf(args, "itemtype")[0]?.text.toLowerCase() ?? "file";
+  const name = valuesOf(args, "name")[0];
+  const paths = pathsOf(args);
+  const folder = paths[0];
+  const own = name === undefined ? paths : [{ ...name, text: folder === undefined ? name.text : `${folder.text}/${name.text}`, isKnown: name.isKnown && folder?.isKnown !== false }];
+  if (kind.startsWith("d"))
+    return line("mkdir -p", list(own));
+  if (!kind.startsWith("f"))
+    return line("ln -s", list(own));
+  return isOn(args, "force") ? line("echo", ...own.map((path) => `> ${said(path)}`)) : line("touch", list(own));
+}
+function sayInvoke(args, command) {
+  const code = command.words[1];
+  if (command.isFed)
+    return "bash";
+  if (code === undefined)
+    return "echo";
+  if (DOWNLOADS.test(code.text) && !code.isKnown)
+    return "curl | bash";
+  return code.isKnown ? psToUnix(code.text) : line("eval", said(code));
+}
+const sayFetch = (args) => line("curl", args.named.has("outfile") ? line("-o", list(valuesOf(args, "outfile"))) : "", list([...valuesOf(args, "uri"), ...args.free]));
+const sayStart = (args) => {
+  const [file, ...rest] = [...valuesOf(args, "filepath"), ...args.free, ...valuesOf(args, "argumentlist")].flatMap((word) => word.isKnown ? psCommands(`& ${word.text}`)[0]?.words ?? [] : [word]);
+  return file === undefined ? "echo" : sayNative([file, ...rest]);
+};
+const SAYS = [
+  [["remove-item", "ri", "rm", "rmdir", "rd", "del", "erase"], sayRemove],
+  [["clear-content", "clc", "set-content", "sc", "out-file", "export-csv", "epcsv", "export-clixml"], sayWrite],
+  [["add-content", "ac"], (args, command) => sayWrite({ ...args, named: new Map([...args.named, ["append", []]]) }, command)],
+  [["tee-object", "tee"], (args) => line(isOn(args, "append") ? "tee -a" : "tee", list(pathsOf(args)))],
+  [["copy-item", "cpi", "copy", "cp"], sayCopy("cp")],
+  [["move-item", "mi", "move", "mv"], sayCopy("mv")],
+  [["new-item", "ni"], sayNew],
+  [["mkdir", "md"], (args) => line("mkdir -p", list(pathsOf(args)))],
+  [["set-location", "sl", "cd", "chdir"], (args) => line("cd", list(pathsOf(args)))],
+  [["push-location", "pushd"], (args) => line("( cd", list(pathsOf(args)))],
+  [["pop-location", "popd"], () => ")"],
+  [["get-content", "gc", "cat", "type"], (args) => line("cat", list(pathsOf(args)))],
+  [["get-childitem", "gci", "ls", "dir"], (args) => line("ls", list(pathsOf(args)))],
+  [["select-string", "sls"], () => "grep"],
+  [["invoke-expression", "iex"], sayInvoke],
+  [["invoke-webrequest", "iwr", "invoke-restmethod", "irm"], sayFetch],
+  [["start-process", "saps", "start"], sayStart],
+  [["stop-process", "kill", "spps"], () => "kill"],
+  [["expand-archive"], () => "unzip"],
+  [["rename-item", "ren", "rni"], () => "mv -n"]
+];
+const CMDLETS = new Map(SAYS.flatMap(([names, say]) => names.map((name) => [name, say])));
+function sayNative(words) {
+  const [first, ...rest] = words;
+  if (first === undefined)
+    return "";
+  const name = first.isKnown ? baseName$1(first.text.replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "").toLowerCase() : textOf(first);
+  const inner = innerLine(name, rest.map((word) => word.text));
+  if (inner !== null)
+    return inner === "" ? "echo" : `( ${inner}
+)`;
+  const isShell = /^(?:ba|z|da|k)?sh$/.test(name);
+  return line(bashWord(name), ...rest.map((word) => bashWord(textOf(word), isShell)));
+}
+function innerLine(name, rest) {
+  const shell = name.toLowerCase().replace(/\.exe$/, "");
+  if (shell === "cmd") {
+    const at = rest.findIndex((word) => /^\/{1,2}[ck]$/i.test(word));
+    return at < 0 ? null : cmdToUnix(rest.slice(at + 1));
+  }
+  if (shell !== "powershell" && shell !== "pwsh")
+    return null;
+  const at = rest.findIndex((word) => /^-c(?:o|om|omm|omma|omman|ommand)?$/i.test(word));
+  if (at >= 0)
+    return psToUnix(rest.slice(at + 1).join(" "));
+  return shell === "powershell" && rest[0] !== undefined && !rest[0].startsWith("-") && !/\.ps1$/i.test(rest[0]) ? psToUnix(rest.join(" ")) : null;
+}
+function sayDotnet(words) {
+  const found = DOTNET_IO.exec(words[0]?.text ?? "");
+  if (found === null)
+    return null;
+  const args = words[1]?.groups[0]?.[0]?.words ?? [];
+  const [path, both] = [args.slice(0, 1), args.slice(0, 2)];
+  const method = (found[2] ?? "").toLowerCase();
+  if (method === "delete")
+    return line(/^d/i.test(found[1] ?? "") ? "rm -rf" : "rm -f", list(path));
+  if (/^(?:writeall|create$|createtext)/.test(method))
+    return line("echo", args[1]?.isKnown === false ? bashWord(UNKNOWN) : "", ">", list(path));
+  if (method.startsWith("append"))
+    return line("echo >>", list(path));
+  if (method === "createdirectory")
+    return line("mkdir -p", list(path));
+  if (method === "copy")
+    return line(args.length > 2 ? "cp" : "cp -n", list(both));
+  return method === "move" ? line("mv -n", list(both)) : "echo";
+}
+function sayAssignment(command) {
+  const name = variables(command.words[0]?.text ?? "").slice(1);
+  const value = command.words.slice(2);
+  const only = value[0];
+  if (command.words[1]?.text === "=" && value.length === 1 && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text)))
+    return `${name}=${said(only)}`;
+  const isText = only === undefined || only.isQuoted || !only.isKnown;
+  return line(`${name}=${bashWord(UNKNOWN)}`, isText ? "" : `
+${sayCommand({ ...command, words: value, writes: [] })}`);
+}
+function sayWords(command) {
+  const [first, second] = command.words;
+  if (first === undefined)
+    return "";
+  if (first.text.toLowerCase() === "return")
+    return sayWords({ ...command, words: command.words.slice(1) });
+  if (VARIABLE.test(first.text) && ASSIGNS.test(second?.text ?? ""))
+    return sayAssignment(command);
+  if (command.isCalled)
+    return sayNative(command.words);
+  if (first.isQuoted)
+    return line("echo", said(first));
+  const dotnet = sayDotnet(command.words);
+  if (dotnet !== null)
+    return dotnet;
+  if (!first.isKnown || EXPRESSION.test(first.text))
+    return command.writes.length > 0 ? `echo ${bashWord(UNKNOWN)}` : "";
+  const name = (first.text.split("\\").pop() ?? "").toLowerCase();
+  if (KEYWORDS$1.has(name))
+    return "";
+  if (WIPES_DISK.test(name))
+    return `dd of=/dev/${name}`;
+  const say = CMDLETS.get(name);
+  if (say !== undefined)
+    return say(argsOf(command.words.slice(1)), command);
+  return READS.test(name) || READ_ALIASES.has(name) || SETTINGS.test(name) ? "echo" : sayNative(command.words);
+}
+function sayCommand(command) {
+  const writes = command.writes.map(({ target, isAppend }) => `${isAppend ? ">>" : ">"} ${said(target)}`);
+  const own = sayWords(command);
+  return writes.length === 0 ? own : line(own === "" ? "echo" : own, ...writes);
+}
+function psToUnix(command) {
+  let text = "";
+  let isFed = false;
+  for (const each of allCommands(psCommands(command))) {
+    const own = sayCommand({ ...each, isFed });
+    isFed = each.isPiped;
+    if (own !== "")
+      text += `${own}${each.isPiped ? " | " : `
+`}`;
+  }
+  return text.replace(/ \| $/, "").trimEnd();
+}
+const readableLine = (tool, command) => tool === "PowerShell" ? psToUnix(command) : command;
+
 const SUDO_VALUE_OPTIONS = ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"];
 const WRAPPERS = {
   sudo: { valued: SUDO_VALUE_OPTIONS, skip: 0 },
@@ -1343,7 +1905,7 @@ function classifyLine(command, startDir, depth) {
     for (let k = 0;k < opens; k += 1)
       scopes.push(ctx.dir);
     const segment = expandVars(raw, vars);
-    const inners = [...substitutions(segment), ...bodies.flatMap(bodySubstitutions)];
+    const inners = [...substitutions$1(segment), ...bodies.flatMap(bodySubstitutions)];
     for (const inner of inners)
       ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1));
     const words = commandWords(segment);
@@ -1438,7 +2000,7 @@ function innerCommand(cmd, args) {
   if (cmd === "eval")
     return args.join(" ");
   if (!SHELLS.has(cmd))
-    return null;
+    return innerLine(cmd, args);
   const at = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === "--command");
   const line = args[at + 1] === "--" ? args[at + 2] : args[at + 1];
   return at === -1 ? null : line ?? null;
@@ -1485,7 +2047,6 @@ function classifyMigrate(words, cmd, dir) {
 }
 
 const MINUTE_MS = 60 * 1000;
-const baseName$2 = (path) => path.split("/").filter(Boolean).pop() ?? path;
 const minutesSince = (at, now) => Math.max(0, Math.floor((now - at) / MINUTE_MS));
 function ruleView(card) {
   const said = words();
@@ -1500,7 +2061,7 @@ function ruleView(card) {
     payload: "",
     isPayloadEmpty: true,
     tail: "",
-    context: said.context({ where: null, folder: card.cwd === "" ? "" : baseName$2(card.cwd) }),
+    context: said.context({ where: null, folder: card.cwd === "" ? "" : baseName$1(card.cwd) }),
     fullCommand: null,
     banner: { tone: "warn", text: said.house.banner(rule) },
     rows: [],
@@ -1517,7 +2078,7 @@ function clashView(card) {
     eyebrow: said.eyebrow,
     icon: "pencil",
     command: "",
-    headline: said.headline(baseName$2(card.shown), minutesSince(card.clash.at, card.now)),
+    headline: said.headline(baseName$1(card.shown), minutesSince(card.clash.at, card.now)),
     payload: "",
     isPayloadEmpty: true,
     tail: "",
@@ -1775,20 +2336,19 @@ function editPath(e) {
   const path = args.file_path ?? args.notebook_path;
   return typeof path === "string" ? path : "";
 }
-const baseName$1 = (path) => path.split("/").filter(Boolean).pop() ?? path;
 async function realPathOf($, given) {
-  const path = given.startsWith("/") ? given : `${await $.session.cwd()}/${given}`;
+  const path = isRootedPath(given) ? slashed(given) : `${slashed(await $.session.cwd())}/${given}`;
   const own = await $.fs.stat(path, { resolve: true }).catch(() => {
     return;
   });
   if (own?.realPath !== undefined)
-    return own.realPath;
+    return slashed(own.realPath);
   const cut = path.lastIndexOf("/");
   const folder = cut < 0 ? "." : path.slice(0, cut + 1);
   const dir = await $.fs.stat(folder, { resolve: true }).catch(() => {
     return;
   });
-  return dir?.realPath === undefined ? path : `${dir.realPath.replace(/\/$/, "")}/${path.slice(cut + 1)}`;
+  return dir?.realPath === undefined ? path : `${slashed(dir.realPath).replace(/\/$/, "")}/${path.slice(cut + 1)}`;
 }
 async function diffOf($, real) {
   const folder = real.slice(0, Math.max(1, real.lastIndexOf("/")));
@@ -1799,7 +2359,7 @@ async function diffOf($, real) {
   return first ?? null;
 }
 async function prepare$1($, mine, input) {
-  const cwd = await $.session.cwd();
+  const cwd = slashed(await $.session.cwd());
   const shown = input.real.startsWith(`${cwd}/`) ? input.real.slice(cwd.length + 1) : input.real;
   const card = { clash: input.clash, now: await $.clock.now(), shown, diff: await diffOf($, input.real) };
   mine.view = () => clashView(card);
@@ -1869,6 +2429,64 @@ function whyOf(mine) {
   return WHY$1[mine.decision];
 }
 
+const CD_TIMEOUT_MS = 5000;
+const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`;
+const WINDOWS_CD_SCRIPT = CD_SCRIPT.replace("pwd -P", "{ pwd -W 2>/dev/null || pwd -P; }");
+async function resolveDir(place, dir) {
+  if (dir === "-")
+    return null;
+  const isWindows = isWindowsPath(place.cwd);
+  const ran = await place.run(["bash", "-c", isWindows ? WINDOWS_CD_SCRIPT : CD_SCRIPT, "blast-radius", dir], { cwd: place.cwd, timeoutMs: CD_TIMEOUT_MS }).catch(async (cause) => {
+    const path = isWindows ? absoluteOf(dir, place.cwd) : null;
+    if (path === null)
+      throw cause;
+    return { exitCode: await place.look(path) === null ? 1 : 0, stdout: path, stderr: "" };
+  });
+  const out = fromBash(ran.stdout.trim(), place.cwd);
+  return ran.exitCode === 0 && out !== "" ? out : null;
+}
+
+const PROBE_TIMEOUT_MS = 5000;
+const EXEC_PATH = /(?:\/(?:mingw32|mingw64|ucrt64|clang64|clangarm64|usr))?\/libexec\/git-core\/?$/;
+const PLACES = ["bin/bash.exe", "usr/bin/bash.exe"];
+const IS_GIT_BASH = /^(?:MINGW|MSYS|CYGWIN)/;
+const OWN_TOOLS_FIRST = `PATH=/usr/bin:/mingw64/bin:$PATH
+`;
+const NO_BASH = "Git Bash was not found";
+let found;
+const forgetBash = () => {
+  found = undefined;
+};
+function bashPlaces(execPath) {
+  const path = slashed(execPath.trim());
+  const root = path.replace(EXEC_PATH, "");
+  return [...isWindowsPath(path) && root !== path ? PLACES.map((place) => `${root}/${place}`) : [], "bash"];
+}
+async function lookForBash(run) {
+  const git = await run(["git", "--exec-path"], { timeoutMs: PROBE_TIMEOUT_MS }).catch(() => null);
+  for (const place of bashPlaces(git?.exitCode === 0 ? git.stdout : "")) {
+    const said = await run([place, "-c", "uname -s"], { timeoutMs: PROBE_TIMEOUT_MS }).catch(() => null);
+    if (said?.exitCode === 0 && IS_GIT_BASH.test(said.stdout))
+      return place;
+  }
+  return null;
+}
+function shellRun(run, cwd) {
+  if (!isWindowsPath(cwd))
+    return run;
+  return async (argv, options) => {
+    const isFind = argv[0] === "find";
+    if (argv[0] !== "bash" && !isFind)
+      return run(argv, options);
+    if (found === undefined)
+      found = await lookForBash(run);
+    if (found === null)
+      throw new Error(NO_BASH);
+    const [script = "", ...args] = isFind ? ['find "$@"', "blast-radius", ...argv.slice(1)] : argv.slice(2);
+    return run([found, "-c", `${OWN_TOOLS_FIRST}${script}`, ...args], options);
+  };
+}
+
 const JUDGE_MODEL = "haiku";
 const JUDGE_MODEL_TIMEOUT_MS = 8000;
 const MAX_REPLY_TOKENS = 32;
@@ -1919,6 +2537,8 @@ ${question.text}
     return;
   }
 }
+
+const SHELL_TOOL = /^(?:Bash|PowerShell)$/;
 
 const RULES_FILE = ".claude/house-rules.md";
 const RULES_MAX_CHARS = 4000;
@@ -2053,9 +2673,9 @@ function resetHouse() {
   cache.verdicts.clear();
 }
 function houseHooks(on) {
-  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
+  on("tool.call", { tool: SHELL_TOOL }, async ($, e, next) => {
     const command = String(e.command ?? "");
-    if (takeAnswered(command) || isReadOnly(command))
+    if (takeAnswered(command) || isReadOnly(readableLine(e.tool, command)))
       return next(e);
     const rules = await rulesOf($);
     if (rules.length === 0)
@@ -2113,15 +2733,17 @@ for p in "$@"; do
 done
 if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
 # A relative path gets ./ in front, so find never reads a name like -delete as an action.
-for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
+for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*|[A-Za-z]:/*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
 files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
+# Nothing counted in what is there: only a find that read all of it may say it is empty.
+if [[ "$files" != [1-9]* ]] && ! find "\${paths[@]}" >/dev/null 2>&1; then echo "U"; fi
 # Paths under the folder the command runs in are asked of its repo in one call. One outside it (absolute, or up
 # through ..) is asked of its own repo: it was counted as never saved before.
 # shortcut: only the first 50 outside paths are asked (a git call each, some 16 ms); the rest count as never saved,
 # which only over-warns. Group them by repo if a real command ever needs more.
 tracked=0
 inside=(); outside=()
-for p in "\${paths[@]}"; do case "$p" in /*|./../*) outside+=("$p");; *) inside+=("$p");; esac; done
+for p in "\${paths[@]}"; do case "$p" in /*|./../*|[A-Za-z]:/*) outside+=("$p");; *) inside+=("$p");; esac; done
 if (( \${#inside[@]} )) && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   tracked=$(git ls-files -- "\${inside[@]}" 2>/dev/null | wc -l | tr -d ' ')
 fi
@@ -2149,9 +2771,11 @@ function folderName(dir) {
 }
 const isUnresolved = (path) => /[$`]/.test(path);
 function parseScan(stdout) {
-  const scan = { files: 0, found: 0, tracked: 0, bytes: 0, groups: [] };
+  const scan = { isUnread: false, files: 0, found: 0, tracked: 0, bytes: 0, groups: [] };
   const byDir = new Map;
   for (const line of lines(stdout)) {
+    if (line === "U")
+      scan.isUnread = true;
     if (line.startsWith("H ")) {
       const [files, found, tracked] = line.slice(2).split(" ").map(Number);
       Object.assign(scan, { files: files || 0, found: found || 0, tracked: tracked || 0 });
@@ -2194,19 +2818,26 @@ async function isRebuildable(run, targets, cwd) {
   const listed = new Set(lines(ignored.stdout));
   return ignored.exitCode === 0 && targets.every((path) => listed.has(path));
 }
+const NOT_ON_DISK = /^[A-Za-z]{2,}:/;
 async function measureRm(run, risk, cwd) {
-  const targets = risk.targets.join(" ");
+  const paths = isWindowsPath(cwd) ? risk.targets.map((path) => path.replace(/\\/g, "/")) : risk.targets;
+  const targets = paths.join(" ");
+  const setting = paths.find((path) => NOT_ON_DISK.test(path));
+  if (setting !== undefined && isWindowsPath(cwd))
+    return emptyReport("unknown", `${risk.label} ${targets} (not files on the disk)`, words().notes.notOnDisk(setting));
   if (risk.targets.length === 0)
     return emptyReport("files", "rm with no paths", words().notes.noPaths);
-  const unknown = risk.targets.filter(isUnresolved);
+  const unknown = paths.filter(isUnresolved);
   if (unknown.length > 0)
     return emptyReport("files", `${risk.label} ${targets} (paths decided at run time)`, words().notes.decidedAtRun(unknown.join(" ")));
-  if (await isRebuildable(run, risk.targets, cwd))
+  if (await isRebuildable(run, paths, cwd))
     return nothingReport("files", `delete only git-ignored build output: ${targets}`);
-  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...risk.targets], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
   if (ran.exitCode !== 0)
     throw new Error(`the files scan exited ${ran.exitCode}`);
   const scan = parseScan(ran.stdout);
+  if (scan.isUnread)
+    throw new Error(`what is in ${targets} could not be read`);
   if (!scan.found)
     return nothingReport("files", `delete nothing: no file matches ${targets}`);
   if (!scan.files)
@@ -2332,6 +2963,29 @@ async function measureWorktree(run, risk, cwd) {
   if (rows.length === 0)
     return nothingReport("changes", `remove the worktree ${path}: nothing uncommitted in it`);
   return listReport("changes", rows, `remove the worktree ${path} with ${plural(rows.length, "uncommitted file", "uncommitted files")}`);
+}
+
+const GLOB$1 = /[*?[\]]/;
+async function measurePlain(look, risk, cwd) {
+  if (risk.kind !== "rm" && risk.kind !== "overwrite")
+    return null;
+  const items = [];
+  for (const path of risk.kind === "rm" ? risk.targets : risk.paths) {
+    const at = absoluteOf(path, cwd);
+    if (at === null || GLOB$1.test(path) || isUnresolved(path) || path.startsWith("~"))
+      return null;
+    const seen = await look(at);
+    const isKept = seen === null || seen.kind === "file" && seen.size === 0 || seen.kind !== "file" && risk.kind === "overwrite";
+    if (isKept)
+      continue;
+    if (seen.kind !== "file" || risk.kind === "overwrite")
+      return null;
+    items.push({ name: path, tag: "", meta: words().size(seen.size), weight: seen.size });
+  }
+  if (items.length === 0)
+    return nothingReport(risk.kind === "rm" ? "files" : "overwrites", `${risk.label}: loses nothing, no file with anything in it is there`);
+  const bytes = items.reduce((sum, item) => sum + item.weight, 0);
+  return { ...emptyReport("files", `delete ${plural(items.length, "file", "files")} (about ${size(bytes)})`, null), count: items.length, bytes, items: items.slice(0, LIST_MAX), more: Math.max(0, items.length - LIST_MAX) };
 }
 
 const TIMEOUT_MS$3 = 20000;
@@ -2486,12 +3140,15 @@ function measureKind(run, risk, cwd) {
     return measureTool(run, risk, cwd);
   return GIT[risk.kind](run, risk, cwd);
 }
-async function measure(run, risk, cwd) {
+async function measure(run, risk, cwd, look) {
   if (risk.isFromInput === true)
     return emptyReport("unknown", `${risk.label} (on paths from its input)`, words().notes.fromInput(risk.label));
   try {
     return await measureKind(run, risk, cwd);
   } catch (error) {
+    const plain = look === undefined ? null : await measurePlain(look, risk, cwd).catch(() => null);
+    if (plain !== null)
+      return plain;
     const reason = String(error instanceof Error ? error.message : error).slice(0, ERROR_CHARS);
     return emptyReport("unknown", `${risk.label} (could not measure it)`, words().notes.unmeasured(reason));
   }
@@ -2564,15 +3221,18 @@ function writtenPaths(risk) {
   return null;
 }
 function plainPath(word, base) {
-  if (word === "" || UNSAFE.test(word) || !base.startsWith("/") || UNSAFE.test(base))
+  if (word === "" || UNSAFE.test(word) || !isRootedPath(base) || UNSAFE.test(base))
     return null;
-  const parts = `${word.startsWith("/") ? "" : `${base}/`}${word}`.split("/").filter((part) => part !== "" && part !== ".");
+  const isShare = isWindowsPath(base) && [word, base].some((path) => path.startsWith("//"));
+  if (isShare)
+    return null;
+  const parts = `${isRootedPath(word) ? "" : `${base}/`}${word}`.split("/").filter((part) => part !== "" && part !== ".");
   if (parts.length === 0 || parts.includes("..") || word.endsWith("/"))
     return null;
   const last = parts[parts.length - 1] ?? "";
   if (parts.slice(0, -1).some((part) => GLOB.test(part)) || GLOB.test(last) && last.startsWith("."))
     return null;
-  return `/${parts.join("/")}`;
+  return `${isWindowsPath(base) ? "" : "/"}${parts.join("/")}`;
 }
 const isUnder = (path, root) => path === root || path.startsWith(`${root}/`);
 function isAllInside(stdout, count) {
@@ -2588,11 +3248,12 @@ async function isInScratch($, risk, place) {
   const words = writtenPaths(risk);
   if (words === null)
     return false;
-  const base = risk.dir === null ? place.cwd : plainPath(risk.dir, place.cwd) ?? "";
-  const paths = words.map((word) => plainPath(word, base));
+  const base = risk.dir === null ? place.cwd : plainPath(fromBash(slashed(risk.dir), place.cwd), place.cwd) ?? "";
+  const paths = words.map((word) => plainPath(fromBash(slashed(word), place.cwd), base));
   if (paths.some((path) => path === null))
     return false;
-  const ran = await $.process.run(["bash", "-c", SCRIPT, "blast-radius", place.scratch, ...paths], { timeoutMs: TIMEOUT_MS$1 });
+  const run = (argv, options) => $.process.run(argv, options);
+  const ran = await shellRun(run, place.cwd)(["bash", "-c", SCRIPT, "blast-radius", place.scratch, ...paths], { timeoutMs: TIMEOUT_MS$1 });
   return ran.exitCode === 0 && isAllInside(ran.stdout, paths.length);
 }
 async function outsideScratch($, risks) {
@@ -2602,7 +3263,7 @@ async function outsideScratch($, risks) {
     const scratch = (await $.session.info()).scratchpadDir;
     if (scratch === undefined || scratch === "")
       return risks;
-    const place = { cwd: await $.session.cwd(), scratch };
+    const place = { cwd: slashed(await $.session.cwd()), scratch: slashed(scratch) };
     const kept = [];
     for (const risk of risks)
       if (!await isInScratch($, risk, place))
@@ -2625,7 +3286,7 @@ function pushesOf(command) {
     let at = 0;
     while (ASSIGNMENT.test(words[at] ?? ""))
       at += 1;
-    if (words[at] !== "git")
+    if (commandName(words[at] ?? "") !== "git")
       continue;
     let dir = null;
     at += 1;
@@ -2678,7 +3339,7 @@ async function loginOf($) {
 }
 async function check($, push) {
   const cwd = await $.session.cwd();
-  const dir = push.dir === null ? cwd : push.dir.startsWith("/") ? push.dir : `${cwd}/${push.dir}`;
+  const dir = push.dir === null ? cwd : isRootedPath(push.dir) ? slashed(push.dir) : `${cwd}/${push.dir}`;
   const isUrl = /[:/]/.test(push.remote);
   const ran = isUrl ? null : await $.process.run(["git", "-C", dir, "remote", "get-url", push.remote], { timeoutMs: TIMEOUT_MS });
   if (ran !== null && ran.exitCode !== 0)
@@ -2714,8 +3375,8 @@ function drawWarning($, ui, shown) {
   }));
 }
 function shipHooks(on) {
-  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    const pushes = pushesOf(String(e.command ?? ""));
+  on("tool.call", { tool: SHELL_TOOL }, async ($, e, next) => {
+    const pushes = pushesOf(readableLine(e.tool, String(e.command ?? "")));
     for (const push of pushes) {
       check($, push).catch((cause) => $.ui.log(`blast-radius: could not check the push target: ${String(cause)}`, { to: "debug" }));
     }
@@ -2737,7 +3398,6 @@ function shipHooks(on) {
 const FILES_COLLAPSED = 6;
 const GROUPS_COLLAPSED = 4;
 const ITEMS_COLLAPSED = 6;
-const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
 function shownCommand(risk) {
   if (risk.kind === "rm")
     return [risk.label, ...risk.targets].join(" ");
@@ -2813,7 +3473,7 @@ function viewOf(held) {
     headline: null,
     ...said.headline(report),
     isPayloadEmpty: report.count === 0,
-    context: said.context({ where: report.where, folder: held.cwd === "" ? "" : baseName(held.cwd) }),
+    context: said.context({ where: report.where, folder: held.cwd === "" ? "" : baseName$1(held.cwd) }),
     fullCommand: held.command.trim() === command ? null : held.command.trim(),
     banner: said.banner(report),
     rows: list.rows,
@@ -2823,7 +3483,6 @@ function viewOf(held) {
   };
 }
 
-const CD_TIMEOUT_MS = 5000;
 const COMMAND_CHARS = 300;
 const theme = { isLight: false };
 const holdIo = ($) => ({
@@ -2842,22 +3501,20 @@ async function tellHub($, command) {
     $.ui.log("blast-radius: could not tell the MODZ panel", { to: "debug" });
   }
 }
-const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`;
-async function resolveDir($, sessionCwd, dir) {
-  if (dir === "-")
-    return null;
-  const ran = await $.process.run(["bash", "-c", CD_SCRIPT, "blast-radius", dir], { cwd: sessionCwd, timeoutMs: CD_TIMEOUT_MS });
-  const out = ran.stdout.trim();
-  return ran.exitCode === 0 && out !== "" ? out : null;
-}
 async function survey($, risky) {
   const { mine } = risky;
   const sessionCwd = await $.session.cwd();
-  const run = (argv, options) => $.process.run(argv, options);
+  const run = shellRun((argv, options) => $.process.run(argv, options), sessionCwd);
+  const look = (path) => $.fs.stat(path).catch((cause) => {
+    if (/ENOENT/.test(String(cause)))
+      return null;
+    throw cause;
+  });
+  const place = { run, look, cwd: sessionCwd };
   for (const risk of risky.risks) {
-    const dir = risk.dir ? await resolveDir($, sessionCwd, risk.dir) : sessionCwd;
+    const dir = risk.dir ? await resolveDir(place, risk.dir) : sessionCwd;
     const where = dir ?? (risk.kind === "overwrite" ? sessionCwd : null);
-    const report = where === null ? missingFolder(risk) : await measure(run, risk, where);
+    const report = where === null ? missingFolder(risk) : await measure(run, risk, where, isWindowsPath(sessionCwd) ? look : undefined);
     if (report.isEmpty)
       continue;
     const cwd = dir ?? sessionCwd;
@@ -2926,12 +3583,14 @@ function sayKept($, decision) {
   if (decision === "cancel")
     $.ui.toast(words().kept);
 }
+const commandOf = (e) => String(e.command ?? "");
 function holdHooks(on) {
   on("session.start", async ($, e, next) => {
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
     resetHouse();
+    forgetBash();
     resetShip();
     try {
       await refreshTheme($);
@@ -2940,9 +3599,9 @@ function holdHooks(on) {
     }
     return next(e);
   });
-  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    const command = String(e.command ?? "");
-    const risks = await outsideScratch($, classifyAll(command));
+  on("tool.call", { tool: SHELL_TOOL }, async ($, e, next) => {
+    const command = commandOf(e);
+    const risks = await outsideScratch($, classifyAll(readableLine(e.tool, command)));
     if (risks.length === 0)
       return next(e);
     if (await isUnattended($, e.agentId))
@@ -2970,7 +3629,7 @@ function holdHooks(on) {
   }).catch(($, e, next) => {
     if (String(next.error.kind) !== "re-entry" && next.called)
       return next(e);
-    const risk = classify(String(e.command ?? ""));
+    const risk = classify(readableLine(e.tool, commandOf(e)));
     if (risk === null)
       return next(e);
     return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label);

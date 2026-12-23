@@ -3,6 +3,8 @@
 import { measureClean, measureFind, measureRm } from './measure-files'
 import { measureChanges, measureMigrations, measurePush, measureReset } from './measure-git'
 import { measureBranchDelete, measurePushDelete, measureStash, measureWorktree } from './measure-refs'
+import { measurePlain } from './measure-plain'
+import type { Look } from './measure-plain'
 import { measureTool } from './measure-tools'
 import { measureWrite } from './measure-write'
 import { emptyReport } from './report'
@@ -35,12 +37,15 @@ function measureKind(run: Run, risk: Risk, cwd: string): Promise<Report> {
   return GIT[risk.kind](run, risk, cwd)
 }
 
-export async function measure(run: Run, risk: Risk, cwd: string): Promise<Report> {
+/** `look` reads a path with no shell, for a machine whose scripts cannot run. */
+export async function measure(run: Run, risk: Risk, cwd: string, look?: Look): Promise<Report> {
   // `… | xargs rm`: what it acts on is only known once its input runs.
   if (risk.isFromInput === true) return emptyReport('unknown', `${risk.label} (on paths from its input)`, words().notes.fromInput(risk.label))
   try {
     return await measureKind(run, risk, cwd)
   } catch (error) {
+    const plain = look === undefined ? null : await measurePlain(look, risk, cwd).catch(() => null)
+    if (plain !== null) return plain
     const reason = String(error instanceof Error ? error.message : error).slice(0, ERROR_CHARS)
 
     return emptyReport('unknown', `${risk.label} (could not measure it)`, words().notes.unmeasured(reason))

@@ -22,6 +22,8 @@ export type World = {
   ran: unknown[]
   // Every process the mod started itself (its measuring), by key.
   runs: string[]
+  // The folder each files scan ran in.
+  folders: unknown[]
   toasts: string[]
   clock: MockClock | null
   // This chat's id and project, and the surfaces drawing it (none in a -p run).
@@ -52,7 +54,7 @@ export type World = {
 export const SURFACES = ['terminal', 'desktop'] as const
 
 export function world(over: Partial<World> = {}): World {
-  return { cwd: '/work/demo-app', beneath: { type: 'Text', children: [''] }, hasNoSleep: false, failing: [], isPlaced: true, theme: 'dark', env: { MODZ_LANG: 'tr' }, answers: {}, opened: [], closed: [], panes: [], ran: [], runs: [], toasts: [], clock: null, sessionId: 'chat-a', root: '/work/demo-app', surfaces: ['desktop'], store: {}, links: {}, isToolError: false, logs: [], files: {}, reply: 'allow', asked: [], choice: null, questions: [], ...over }
+  return { cwd: '/work/demo-app', beneath: { type: 'Text', children: [''] }, hasNoSleep: false, failing: [], isPlaced: true, theme: 'dark', env: { MODZ_LANG: 'tr' }, answers: {}, opened: [], closed: [], panes: [], ran: [], runs: [], folders: [], toasts: [], clock: null, sessionId: 'chat-a', root: '/work/demo-app', surfaces: ['desktop'], store: {}, links: {}, isToolError: false, logs: [], files: {}, reply: 'allow', asked: [], choice: null, questions: [], ...over }
 }
 
 const SECOND = 1000
@@ -80,11 +82,14 @@ export async function pass(w: World, ms = SECOND): Promise<void> {
 const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 
 // The key a process run is answered by: `bash` for the files script, else the argv joined.
+// On Windows the shell is Git's own, by its full path, and puts its own tools first.
 function keyOf(argv: string[]): string {
-  if (argv[0] === 'bash' && argv[2]?.startsWith('# blast-radius scratch')) return 'scratch'
-  if (argv[0] === 'bash' && argv[2]?.includes('compgen')) return 'files'
-  if (argv[0] === 'bash' && argv[2]?.includes('ls-files --error-unmatch')) return 'writes'
-  if (argv[0] === 'bash' && argv[2]?.includes('pwd -P')) return `cd ${argv[4]}`
+  const script = /(?:^|\/)bash(?:\.exe)?$/.test(argv[0] ?? '') ? (argv[2] ?? '').replace(/^PATH=.*\n/, '') : ''
+  if (script.startsWith('# blast-radius scratch')) return 'scratch'
+  if (script.includes('compgen')) return 'files'
+  if (script.includes('ls-files --error-unmatch')) return 'writes'
+  if (script.includes('pwd -P')) return `cd ${argv[4]}`
+  if (script.startsWith('find ')) return ['find', ...argv.slice(4)].join(' ')
 
   return argv.join(' ')
 }
@@ -175,6 +180,7 @@ export function stub(on: any, w: World): void {
   on('ui.render', () => w.beneath)
   on('process.run', async (_: any, e: any) => {
     w.runs.push(keyOf(e.argv))
+    if (keyOf(e.argv) === 'files') w.folders.push(e.init?.cwd)
     if (e.argv[0] === 'sleep' && w.hasNoSleep) throw new Error('sleep: not found')
     if (e.argv[0] === 'sleep' || e.argv[0] === 'ping') {
       await w.clock?.sleep((e.argv[0] === 'ping' ? 1 : Number(e.argv[1])) * SECOND)

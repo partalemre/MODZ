@@ -76,6 +76,7 @@ const notes: Notes = {
   cannotListMigrations: 'Sırada bekleyen veritabanı değişiklikleri (migration) burada gösterilmiyor: listelemek, sen yanıt vermeden projenin kodunu çalıştırırdı.',
   unmeasured: reason => `Ölçülemedi: ${reason}`,
   missingFolder: dir => `${dir} klasörü bulunamadı, bu yüzden ne değişeceği ölçülemedi.`,
+  notOnDisk: path => `${path} bir dosya ya da klasör değil, bilgisayarın bir ayarı (örneğin Windows kayıt defteri); neyin kaybolacağı ölçülemiyor.`,
   fromInput: label => `${label} girdisindeki yollara uygulanıyor; neyi değiştireceği önceden ölçülemiyor.`,
   findUnmeasured: 'Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.',
   device: path => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,

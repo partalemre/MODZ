@@ -1,3 +1,5 @@
+import { isRootedPath, slashed } from './kit/os-path'
+
 // Reading a shell line closely enough to find each command in it: quoted text, a backslash's
 // next character and a heredoc's body are text, never a separator or a command. A `$( … )` or
 // backticks are one word of their line; the command inside is read on its own (`substitutions`).
@@ -8,15 +10,15 @@ const HEREDOC_SCAN = 256
 // Redirect targets that keep nothing: writing there loses no file.
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/
 // Temp folders, as written or as the shell will fill them in: nothing there is the person's work.
-export const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\//
+export const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TE?MP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/
 const WORD_END = /[\s;|&<>()]/
 
-/** `\rm` skips aliases and `/bin/rm` names a path; both are still rm. */
-export const commandName = (word: string): string => word.replace(/^\\/, '').split('/').pop() ?? ''
+/** `\rm` skips aliases, `/bin/rm` and `C:\\Git\\usr\\bin\\rm.exe` name a path; all are still rm. */
+export const commandName = (word: string): string => (slashed(word).replace(/^\\/, '').split('/').pop() ?? '').replace(/\.exe$/i, '')
 
 /** A folder a later `cd arg` moves to, given the folder so far (null = the session folder). */
 export function joinDir(dir: string | null, arg: string | undefined): string {
-  if (arg === undefined || arg === '~' || arg.startsWith('/') || arg.startsWith('~/')) {
+  if (arg === undefined || arg === '~' || isRootedPath(arg) || arg.startsWith('~/')) {
     return arg ?? '~'
   }
 

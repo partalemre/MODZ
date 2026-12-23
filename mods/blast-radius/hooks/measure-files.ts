@@ -4,6 +4,7 @@
 import { emptyReport, nothingReport, plural, lines, LIST_MAX } from './report'
 import type { FileRow, Group, Report, Run } from './report'
 import type { GitRisk, Risk } from './classify'
+import { isWindowsPath } from './kit/os-path'
 import { words } from './words'
 
 // Folders and files per folder the script sends back; the rest is only counted.
@@ -21,7 +22,7 @@ const FIND_ACTIONS = new Set(['-exec', '-execdir', '-ok', '-okdir', '-delete', '
 
 // The paths are passed to bash as arguments, never as source, so nothing in
 // them runs. compgen -G expands a glob without command substitution.
-// Prints `H files found tracked`, then `T bytes`, then the biggest folders (G)
+// Prints `U` when what is there could not be read, `H files found tracked`, then `T bytes`, then the biggest folders (G)
 // and files (F), biggest first; a folder's line comes before its files'.
 const FILES_SCRIPT = `
 shopt -s nullglob dotglob
@@ -36,15 +37,17 @@ for p in "$@"; do
 done
 if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
 # A relative path gets ./ in front, so find never reads a name like -delete as an action.
-for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
+for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*|[A-Za-z]:/*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
 files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
+# Nothing counted in what is there: only a find that read all of it may say it is empty.
+if [[ "$files" != [1-9]* ]] && ! find "\${paths[@]}" >/dev/null 2>&1; then echo "U"; fi
 # Paths under the folder the command runs in are asked of its repo in one call. One outside it (absolute, or up
 # through ..) is asked of its own repo: it was counted as never saved before.
 # shortcut: only the first 50 outside paths are asked (a git call each, some 16 ms); the rest count as never saved,
 # which only over-warns. Group them by repo if a real command ever needs more.
 tracked=0
 inside=(); outside=()
-for p in "\${paths[@]}"; do case "$p" in /*|./../*) outside+=("$p");; *) inside+=("$p");; esac; done
+for p in "\${paths[@]}"; do case "$p" in /*|./../*|[A-Za-z]:/*) outside+=("$p");; *) inside+=("$p");; esac; done
 if (( \${#inside[@]} )) && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   tracked=$(git ls-files -- "\${inside[@]}" 2>/dev/null | wc -l | tr -d ' ')
 fi
@@ -67,7 +70,7 @@ find "\${paths[@]}" -type f -exec wc -c {} + 2>/dev/null | awk '
     $1 == "F" && ($3 in keep) && taken[$3] < per { taken[$3]++; print }'
 `
 
-type Scan = { files: number; found: number; tracked: number; bytes: number; groups: Group[] }
+type Scan = { isUnread: boolean; files: number; found: number; tracked: number; bytes: number; groups: Group[] }
 
 /** `./build/assets` → `build/assets/`; the session folder itself is `./`. */
 export function folderName(dir: string): string {
@@ -80,9 +83,10 @@ export function folderName(dir: string): string {
 export const isUnresolved = (path: string): boolean => /[$`]/.test(path)
 
 export function parseScan(stdout: string): Scan {
-  const scan: Scan = { files: 0, found: 0, tracked: 0, bytes: 0, groups: [] }
+  const scan: Scan = { isUnread: false, files: 0, found: 0, tracked: 0, bytes: 0, groups: [] }
   const byDir = new Map<string, Group>()
   for (const line of lines(stdout)) {
+    if (line === 'U') scan.isUnread = true
     if (line.startsWith('H ')) {
       const [files, found, tracked] = line.slice(2).split(' ').map(Number)
       Object.assign(scan, { files: files || 0, found: found || 0, tracked: tracked || 0 })
@@ -130,16 +134,23 @@ async function isRebuildable(run: Run, targets: string[], cwd: string): Promise<
   return ignored.exitCode === 0 && targets.every(path => listed.has(path))
 }
 
+// `HKCU:/Software/x`: a PowerShell drive of settings; a file's drive is one letter.
+const NOT_ON_DISK = /^[A-Za-z]{2,}:/
+
 export async function measureRm(run: Run, risk: Extract<Risk, { kind: 'rm' }>, cwd: string): Promise<Report> {
-  const targets = risk.targets.join(' ')
+  const paths = isWindowsPath(cwd) ? risk.targets.map(path => path.replace(/\\/g, '/')) : risk.targets
+  const targets = paths.join(' ')
+  const setting = paths.find(path => NOT_ON_DISK.test(path))
+  if (setting !== undefined && isWindowsPath(cwd)) return emptyReport('unknown', `${risk.label} ${targets} (not files on the disk)`, words().notes.notOnDisk(setting))
   if (risk.targets.length === 0) return emptyReport('files', 'rm with no paths', words().notes.noPaths)
-  const unknown = risk.targets.filter(isUnresolved)
+  const unknown = paths.filter(isUnresolved)
   if (unknown.length > 0) return emptyReport('files', `${risk.label} ${targets} (paths decided at run time)`, words().notes.decidedAtRun(unknown.join(' ')))
-  if (await isRebuildable(run, risk.targets, cwd)) return nothingReport('files', `delete only git-ignored build output: ${targets}`)
-  const ran = await run(['bash', '-c', FILES_SCRIPT, 'blast-radius', ...risk.targets], { cwd, timeoutMs: TIMEOUT_MS })
+  if (await isRebuildable(run, paths, cwd)) return nothingReport('files', `delete only git-ignored build output: ${targets}`)
+  const ran = await run(['bash', '-c', FILES_SCRIPT, 'blast-radius', ...paths], { cwd, timeoutMs: TIMEOUT_MS })
   // A scan that failed (no such shell, as on some Windows) knows nothing: never read that as "nothing to delete".
   if (ran.exitCode !== 0) throw new Error(`the files scan exited ${ran.exitCode}`)
   const scan = parseScan(ran.stdout)
+  if (scan.isUnread) throw new Error(`what is in ${targets} could not be read`)
   if (!scan.found) return nothingReport('files', `delete nothing: no file matches ${targets}`)
   if (!scan.files) return nothingReport('files', `delete ${plural(scan.found, 'empty path', 'empty paths')}`)
 

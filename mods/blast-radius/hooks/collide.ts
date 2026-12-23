@@ -11,6 +11,7 @@ import { editsKey, findClash, recordEdit } from './edits'
 import type { Edit, EditStore } from './edits'
 import { SLEEP_TIMEOUT_MS, hold, take } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
+import { baseName, isRootedPath, slashed } from './kit/os-path'
 import { parseNumstat } from './measure-git'
 import { words } from './words'
 
@@ -47,18 +48,16 @@ function editPath(e: unknown): string {
   return typeof path === 'string' ? path : ''
 }
 
-const baseName = (path: string): string => path.split('/').filter(Boolean).pop() ?? path
-
 /** Where the path lands, so two spellings of one file (a symlink, `./`) meet; a new file by its folder's. */
 async function realPathOf($: EngineInterface, given: string): Promise<string> {
-  const path = given.startsWith('/') ? given : `${await $.session.cwd()}/${given}`
+  const path = isRootedPath(given) ? slashed(given) : `${slashed(await $.session.cwd())}/${given}`
   const own = await $.fs.stat(path, { resolve: true }).catch(() => undefined)
-  if (own?.realPath !== undefined) return own.realPath
+  if (own?.realPath !== undefined) return slashed(own.realPath)
   const cut = path.lastIndexOf('/')
   const folder = cut < 0 ? '.' : path.slice(0, cut + 1)
   const dir = await $.fs.stat(folder, { resolve: true }).catch(() => undefined)
 
-  return dir?.realPath === undefined ? path : `${dir.realPath.replace(/\/$/, '')}/${path.slice(cut + 1)}`
+  return dir?.realPath === undefined ? path : `${slashed(dir.realPath).replace(/\/$/, '')}/${path.slice(cut + 1)}`
 }
 
 /** Lines the file has uncommitted now, or null outside git or when it has none. */
@@ -74,7 +73,7 @@ async function diffOf($: EngineInterface, real: string): Promise<LineCount | nul
 type Clash = { clash: Edit; real: string; signal: AbortSignal }
 
 async function prepare($: EngineInterface, mine: Held, input: Clash): Promise<boolean> {
-  const cwd = await $.session.cwd()
+  const cwd = slashed(await $.session.cwd())
   const shown = input.real.startsWith(`${cwd}/`) ? input.real.slice(cwd.length + 1) : input.real
   const card = { clash: input.clash, now: await $.clock.now(), shown, diff: await diffOf($, input.real) }
   mine.view = () => clashView(card)

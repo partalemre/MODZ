@@ -1,4 +1,4 @@
-// House rules for the gray zone: a Bash command blast-radius's own rules don't hold and that is
+// House rules for the gray zone: a shell command blast-radius's own rules don't hold and that is
 // not plainly read-only is weighed against `.claude/house-rules.md`, when the person wrote one.
 // One judge call per command at most (kit/judge.ts, haiku on the person's own account), its
 // verdict kept for the session. allow runs it, ask holds it on the Amber
@@ -12,6 +12,8 @@ import { SLEEP_TIMEOUT_MS, hold, take, takeAnswered } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
 import { judge } from './kit/judge'
 import type { JudgeIo } from './kit/judge'
+import { readableLine } from './kit/powershell-unix'
+import { SHELL_TOOL } from './kit/shell-tool'
 import { RULES_FILE, instructionsFor, isReadOnly, labelsFor, parseRules, verdictOf } from './rules'
 import type { Verdict } from './rules'
 import { words } from './words'
@@ -86,10 +88,10 @@ export function resetHouse(): void {
 
 export function houseHooks(on: On): void {
   // A risky command blast-radius held never gets here unless the person ran it; plain reads are never judged.
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const command = String(e.command ?? '')
+  on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
+    const command = String((e as { command?: unknown }).command ?? '')
     // Run from blast-radius's own card a moment ago (register.tsx nests outside this hook): asked once is enough.
-    if (takeAnswered(command) || isReadOnly(command)) return next(e)
+    if (takeAnswered(command) || isReadOnly(readableLine(e.tool, command))) return next(e)
     const rules = await rulesOf($)
     if (rules.length === 0) return next(e)
     const verdict = await judged($, { command, rules })

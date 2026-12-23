@@ -996,12 +996,12 @@ function labelsOf(links) {
   return labels;
 }
 const drawn = new WeakMap;
-function nameOf$3(name, links, say) {
+function nameOf$2(name, links, say) {
   const labels = drawn.get(links) ?? labelsOf(links);
   drawn.set(links, labels);
   return labels.get(name) ?? say.nameless;
 }
-const byShown = (links, say) => (a, b) => nameOf$3(a, links, say).localeCompare(nameOf$3(b, links, say));
+const byShown = (links, say) => (a, b) => nameOf$2(a, links, say).localeCompare(nameOf$2(b, links, say));
 function title(ui, look) {
   const { Text } = ui;
   return h(Text, {
@@ -1031,7 +1031,7 @@ function failedGroup(ui, links, say) {
     return h(Box, {
       key: `failed-${one.name}`,
       flexDirection: "column"
-    }, h(Text, null, `${nameOf$3(one.name, links, say)}: ${say.reasons[reason]}`), shownName(one.name, links.tags) === null ? h(Text, {
+    }, h(Text, null, `${nameOf$2(one.name, links, say)}: ${say.reasons[reason]}`), shownName(one.name, links.tags) === null ? h(Text, {
       dimColor: true,
       size: "footnote"
     }, one.name) : null, one.error === "" ? null : h(Text, {
@@ -1098,7 +1098,7 @@ function namesOf(ui, o) {
   return [
     named.length === 0 ? null : h(Text, {
       key: `${o.key}-names`
-    }, named.map((name) => unbroken(nameOf$3(name, o.links, o.say))).join(" · ")),
+    }, named.map((name) => unbroken(nameOf$2(name, o.links, o.say))).join(" · ")),
     ...unknown.map((id) => nameless(ui, id, o.links.tags[id], o.say))
   ].filter((one) => one !== null);
 }
@@ -3789,6 +3789,19 @@ const langOf$4 = (value) => {
   return "en";
 };
 
+const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const baseName$3 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
 const KILO = 1000;
 const MEGA = 1e6;
 const COST_WIDE = 10;
@@ -3849,7 +3862,7 @@ const modelName = (id) => {
 const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const PATH_DEPTH = 3;
 const shortPath$1 = (path, depth = PATH_DEPTH) => {
-  const parts = path.split("/").filter(Boolean);
+  const parts = slashed(path).split("/").filter(Boolean);
   const tail = parts.slice(-depth).join("/");
   return parts.length > depth ? `…/${tail}` : path;
 };
@@ -5592,7 +5605,7 @@ function argOf(command, flags) {
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
 }
 const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
-const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const resolve = (path, dir) => isRootedPath(path) || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
 const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
 const codexPart = (command) => command.slice(CODEX.exec(command)?.index ?? 0);
 const configFlag = (command, key) => new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1];
@@ -5684,7 +5697,7 @@ function outsideWords(run, t) {
   const words = t.outside;
   const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
   const path = o.state === "failed" ? undefined : o.reportPath;
-  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
+  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path === undefined ? "" : baseName$3(path), reportLabel };
   const place = o.worker === "gemini" ? words.where.agy(o.title) : o.worker === "dimi" ? words.where.dimi : words.where.codex;
   const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place };
@@ -6127,10 +6140,9 @@ const timeOf = (at) => {
   const date = new Date(at);
   return `${pad$2(date.getHours())}:${pad$2(date.getMinutes())}`;
 };
-const nameOf$2 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
-const linkOf$1 = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
-const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf$1).join(" · ");
+const hrefOf$1 = (path) => fileUrl(encodeURI(slashed(path)));
+const linkOf$1 = (path) => `[${baseName$3(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
+const filesMarkdown = (paths) => paths.filter(isRootedPath).map(linkOf$1).join(" · ");
 
 const CLAY_RIM$1 = "#8A5F30";
 const WORK_COLOR$1 = {
@@ -7235,7 +7247,7 @@ function draftTree(ui, view, on) {
 
 let mainTranscript = "";
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
-const linkOf = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const linkOf = (path) => `[${baseName$3(path)}](<${fileUrl(encodeURI(slashed(path)))}>)`;
 function logLink(ui, o) {
   return h(ui.Markdown, {
     key: o.key,
@@ -7456,7 +7468,7 @@ const filesShown = (files) => {
   const latest = [...files].sort((x, y) => y.at - x.at);
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
-const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter((path) => path.startsWith("/"));
+const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter(isRootedPath);
 
 const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);

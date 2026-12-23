@@ -41,7 +41,7 @@ test('the plugins installed from the marketplace make the update commands', () =
   const mods = installedFrom(installed, 'modz')
 
   expect(mods).toEqual(['hud-pro', 'modz'])
-  expect(updateCommands('modz', mods)).toBe('claude plugin marketplace update modz && claude plugin update hud-pro@modz && claude plugin update modz@modz')
+  expect(updateCommands('modz', mods)).toBe('claude plugin marketplace update modz\nclaude plugin update hud-pro@modz\nclaude plugin update modz@modz')
 })
 
 test('the row says a new version first, then whether updates are automatic', () => {

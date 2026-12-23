@@ -887,7 +887,8 @@ function installedFrom(installedText, market) {
   const suffix = `@${market}`;
   return isRecord$2(plugins) ? Object.keys(plugins).filter((key) => key.endsWith(suffix)).map((key) => key.slice(0, -suffix.length)).sort() : [];
 }
-const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
+const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(`
+`);
 function updatesCard(updates, at) {
   const say = updateWords();
   if (updates.hasNew && updates.isAuto)

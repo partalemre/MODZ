@@ -300,11 +300,37 @@ async function claimed(io, path, holdMs, work) {
   return null;
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside$1(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+
 const WORKTREE_CUT = /[\\/](?:\.claude[\\/]worktrees|\.worktrees)[\\/]/;
 const GITDIR = /^gitdir:\s*(.+?)\/\.git\/worktrees\//m;
 const lastSlash = (path) => Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 const parentOf = (path) => path.slice(0, Math.max(0, lastSlash(path)));
 const baseOf = (path) => path.slice(lastSlash(path) + 1);
+function rootName(path) {
+  if (!isWindowsPath(path))
+    return path;
+  const named = slashed(path).replace(/(?<=[^:/])\/+$/, "").replaceAll("/", "\\");
+  return named.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+}
+function oldNames(root) {
+  if (!isWindowsPath(root))
+    return [];
+  const lower = root.replace(/^[A-Z]:/, (drive) => drive.toLowerCase());
+  return [...new Set([slashed(root), lower, slashed(lower)])].filter((name) => name !== root);
+}
+function byRootName(kept) {
+  const renamed = Object.entries(kept).filter(([root]) => rootName(root) !== root).map(([root, value]) => [rootName(root), value]);
+  return renamed.length === 0 ? kept : { ...Object.fromEntries(renamed), ...kept };
+}
 function cutWorktree(cwd) {
   const at = cwd.search(WORKTREE_CUT);
   return at > 0 ? cwd.slice(0, at) : cwd;
@@ -344,11 +370,11 @@ async function resolveRoots(cwds, started, ctx) {
     const cut = cutWorktree(cwd);
     const top = await gitTop(cut, io, home);
     if (top !== "") {
-      out.set(cwd, { root: await mainRepo(top, io), isGit: true, isOnDisk: true });
+      out.set(cwd, { root: rootName(await mainRepo(top, io)), isGit: true, isOnDisk: true });
       continue;
     }
     const root = nearestStarted(cut);
-    out.set(cwd, { root, isGit: false, isOnDisk: await io.exists(root) });
+    out.set(cwd, { root: rootName(root), isGit: false, isOnDisk: await io.exists(root) });
   }
   return mergeMoved(out);
 }
@@ -395,7 +421,7 @@ async function freshLedger(io, path, project) {
 }
 async function changeLedger(io, spec, change) {
   return locked(io, spec.path, async () => {
-    const done = change(await freshLedger(io, spec.path, spec.project));
+    const done = await change(await freshLedger(io, spec.path, spec.project));
     await io.replace(spec.path, ledgerText(done.ledger));
     return done;
   });
@@ -404,11 +430,12 @@ async function projectRootOf(io, spec) {
   const { cwd, home, snapshot } = spec;
   const resolved = (await resolveRoots([cwd], new Set([cwd]), { io, home })).get(cwd)?.root ?? cwd;
   const projects = snapshot?.projects ?? [];
-  const named = projects.find((project) => project.root === resolved || (project.also ?? []).includes(resolved));
+  const key = samePathKey(resolved);
+  const named = projects.find((project) => [project.root, ...project.also ?? []].some((root) => samePathKey(root) === key));
   if (named !== undefined)
-    return named.root;
-  const inside = projects.filter((project) => cwd.startsWith(`${project.root}/`)).sort((a, b) => b.root.length - a.root.length);
-  return inside[0]?.root ?? resolved;
+    return rootName(named.root);
+  const inside = projects.filter((project) => isInside$1(cwd, project.root) && samePathKey(cwd) !== samePathKey(project.root)).sort((a, b) => b.root.length - a.root.length);
+  return rootName(inside[0]?.root ?? resolved);
 }
 
 const HASH_SEED = 5381;
@@ -523,18 +550,24 @@ function boardOfScript(script) {
     return null;
   }
 }
-async function patchRequests(io, own, spec) {
-  const board = boardOfScript(await io.read(dataPath(own)).catch(() => ""));
+function patchedScript(script, spec) {
+  const board = boardOfScript(script);
   if (board === null || !board.projects.some((project) => project.root === spec.root))
-    return false;
+    return null;
   const projects = board.projects.map((project) => {
     if (project.root !== spec.root)
       return project;
     const { requests: _old, ...rest } = project;
     return spec.requests === undefined ? rest : { ...rest, requests: spec.requests };
   });
-  await io.write(dataPath(own), dataScript({ ...board, projects }, lang()));
-  return true;
+  return dataScript({ ...board, projects }, lang());
+}
+async function patchRequests(io, own, spec) {
+  const script = await io.read(dataPath(own)).catch(() => "");
+  const patched = patchedScript(script, spec);
+  if (patched !== null && patched !== script)
+    await io.write(dataPath(own), patched);
+  return patched !== null;
 }
 async function openLink(io, spec) {
   const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
@@ -4736,12 +4769,12 @@ async function saveCache(io, own, spec) {
       await io.write(path, next).catch((error) => io.log?.(`projects: ${path} not written (${error instanceof Error ? error.message : String(error)})`));
   }
 }
-const estimatesOf = async (io) => await io.storeGet(ESTIMATES_KEY).catch(() => {
+const estimatesOf = async (io) => byRootName(await io.storeGet(ESTIMATES_KEY).catch(() => {
   return;
-}) ?? {};
-const hiddenOf = async (io) => await io.storeGet(HIDDEN_KEY).catch(() => {
+}) ?? {});
+const hiddenOf = async (io) => (await io.storeGet(HIDDEN_KEY).catch(() => {
   return;
-}) ?? [];
+}) ?? []).map(rootName);
 const setHidden = (io, roots) => io.storeSet(HIDDEN_KEY, [...roots]);
 const headOf = async (io, path, chars) => (await io.read(path).catch(() => "")).slice(0, chars);
 const tailOf = async (io, path, chars) => (await io.read(path).catch(() => "")).slice(-chars);
@@ -4947,6 +4980,30 @@ async function compileAll(io, spec) {
   return { rows, failed, calls: chunks.length, chars };
 }
 
+const sameRow = (one, other) => one.at === other.at && one.chat === other.chat && normal(one.text) === normal(other.text);
+function withRowsOf(ledger, old) {
+  const missing = old.requests.filter((row) => !ledger.requests.some((held) => sameRow(held, row)));
+  const requests = [...ledger.requests, ...missing.map((row, index) => ({ ...row, id: `R${ledger.nextId + index}` }))];
+  const skipped = [...new Set([...ledger.skipped ?? [], ...old.skipped ?? []])];
+  return { ...ledger, nextId: ledger.nextId + missing.length, requests, ...skipped.length > 0 ? { skipped } : {} };
+}
+async function adoptSpellings(io, own, root) {
+  for (const name of oldNames(root)) {
+    const path = ledgerPath(own, name);
+    try {
+      if (!await io.exists(path) || (await freshLedger(io, path, name)).requests.length === 0)
+        continue;
+      await changeLedger(io, { path, project: name }, async (old) => {
+        await io.write(`${path}.${await io.now()}.moved`, JSON.stringify(old));
+        await changeLedger(io, { path: ledgerPath(own, root), project: root }, (ledger) => ({ ledger: withRowsOf(ledger, old) }));
+        return { ledger: { ...emptyLedger(name), nextId: old.nextId } };
+      });
+    } catch (error) {
+      io.log?.(`projects: requests kept under ${name} not taken over (${error instanceof Error ? error.message : String(error)})`);
+    }
+  }
+}
+
 const BOARD_STALE_MS = 10 * 60000;
 const BOARD_HOLD_MS = 15 * 60000;
 const COMPILE_QUIET_MS = 30 * 60000;
@@ -4989,10 +5046,13 @@ async function freshFiles(io, files, transcript) {
 async function refreshOne(io, ctx) {
   const { own } = ctx.paths;
   await syncPages(io, { own, pluginRoot: ctx.pluginRoot });
-  const onDisk = boardOfScript(await io.read(dataPath(own)).catch(() => ""));
-  const found = onDisk?.projects.find((one) => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find((one) => one.root === ctx.root);
+  const script = await io.read(dataPath(own)).catch(() => "");
+  const found = boardOfScript(script)?.projects.find((one) => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find((one) => one.root === ctx.root);
   const counts = await readCounts(io, own, ctx.root);
-  await boardLocked(io, own, () => patchRequests(io, own, { root: ctx.root, requests: counts }));
+  const patch = { root: ctx.root, requests: counts };
+  const patched = patchedScript(script, patch);
+  if (patched !== null && patched !== script)
+    await boardLocked(io, own, () => patchRequests(io, own, patch));
   await ctx.onCounts(ctx.root, counts);
   if (found === undefined)
     return null;
@@ -5037,9 +5097,12 @@ async function fullRead(io, ctx) {
       if (!await isStale())
         return null;
       await syncPages(io, { own, pluginRoot: ctx.pluginRoot });
-      const snapshot = await otherPages(io, ctx, await collect(io, ctx.paths, () => {
+      const read = await collect(io, ctx.paths, () => {
         return;
-      }));
+      });
+      for (const project of read.projects)
+        await adoptSpellings(io, own, project.root);
+      const snapshot = await otherPages(io, ctx, read);
       await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot));
       await boardLocked(io, own, () => writeData(io, own, snapshot));
       await ctx.onBoard(snapshot);
@@ -7303,6 +7366,7 @@ async function asksOf($, own, root) {
 async function loadHeld($, root) {
   if (chat.paths === null || root === "")
     return;
+  await adoptSpellings(ioOf$1($), chat.paths.own, root);
   const ledger = await readLedger(ioOf$1($), ledgerPath(chat.paths.own, root), root);
   const asks = await asksOf($, chat.paths.own, root);
   if (asks !== null)
@@ -7427,6 +7491,7 @@ async function settle$1($, e) {
   if (chat.paths === null)
     return;
   chat.root = await projectRootOf(ioOf$1($), { cwd, home, snapshot: await snapshotOf($, chat.paths.own) }).catch(() => cwd);
+  await adoptSpellings(ioOf$1($), chat.paths.own, chat.root);
   chat.path = ledgerPath(chat.paths.own, chat.root);
 }
 async function ensureChat($, e = {}) {

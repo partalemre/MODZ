@@ -40,19 +40,30 @@ export function boardOfScript(script: string): Snapshot | null {
   }
 }
 
-/** The board on disk with one project's requests put in; false when there is no board or no such project on it. */
-export async function patchRequests(io: Pick<Io, 'read' | 'write'>, own: string, spec: { root: string; requests: RequestCounts | undefined }): Promise<boolean> {
-  const board = boardOfScript(await io.read(dataPath(own)).catch(() => ''))
-  if (board === null || !board.projects.some(project => project.root === spec.root)) return false
+type Patch = { root: string; requests: RequestCounts | undefined }
+
+/** The board's script with one project's requests put in; null when it is no board or has no such project. */
+export function patchedScript(script: string, spec: Patch): string | null {
+  const board = boardOfScript(script)
+  if (board === null || !board.projects.some(project => project.root === spec.root)) return null
   const projects = board.projects.map(project => {
     if (project.root !== spec.root) return project
     const { requests: _old, ...rest } = project
 
     return spec.requests === undefined ? rest : { ...rest, requests: spec.requests }
   })
-  await io.write(dataPath(own), dataScript({ ...board, projects }, lang()))
 
-  return true
+  return dataScript({ ...board, projects }, lang())
+}
+
+/** The board on disk with one project's requests put in, written only when that changes it; false when there is no
+ * board or no such project on it. */
+export async function patchRequests(io: Pick<Io, 'read' | 'write'>, own: string, spec: Patch): Promise<boolean> {
+  const script = await io.read(dataPath(own)).catch(() => '')
+  const patched = patchedScript(script, spec)
+  if (patched !== null && patched !== script) await io.write(dataPath(own), patched)
+
+  return patched !== null
 }
 
 // Hands the link to the system, which passes it to the desktop app.

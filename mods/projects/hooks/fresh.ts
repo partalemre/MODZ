@@ -1,8 +1,9 @@
-import { boardOfScript, dataPath, patchRequests, syncPages, writeData } from './board'
+import { boardOfScript, dataPath, patchRequests, patchedScript, syncPages, writeData } from './board'
 import { readCounts } from './board-requests'
 import { collect } from './collect'
 import type { Io, Paths } from './collect'
 import { compileAll, itemsFor } from './compile'
+import { adoptSpellings } from './ledger-adopt'
 import { freshLedger, readLedger } from './ledger-io'
 import type { LedgerIo } from './ledger-io'
 import { resolveLinks } from './ledger-links'
@@ -95,10 +96,13 @@ export async function refreshOne(io: FreshIo, ctx: FreshCtx): Promise<{ page: Pr
   const { own } = ctx.paths
   await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
   // The board on disk first: another chat's full read may be newer than what this process holds.
-  const onDisk = boardOfScript(await io.read(dataPath(own)).catch(() => ''))
-  const found = onDisk?.projects.find(one => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find(one => one.root === ctx.root)
+  const script = await io.read(dataPath(own)).catch(() => '')
+  const found = boardOfScript(script)?.projects.find(one => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find(one => one.root === ctx.root)
   const counts = await readCounts(io, own, ctx.root)
-  await boardLocked(io, own, () => patchRequests(io, own, { root: ctx.root, requests: counts }))
+  const patch = { root: ctx.root, requests: counts }
+  const patched = patchedScript(script, patch)
+  // Most turns change no request: the lock, two processes, is taken only for a write.
+  if (patched !== null && patched !== script) await boardLocked(io, own, () => patchRequests(io, own, patch))
   await ctx.onCounts(ctx.root, counts)
   if (found === undefined) return null
   const { requests: _old, ...rest } = found
@@ -152,7 +156,9 @@ export async function fullRead(io: FreshIo, ctx: FreshCtx): Promise<Snapshot | n
     const done = await claimed(io, `${own}/board-read`, BOARD_HOLD_MS, async () => {
       if (!(await isStale())) return null
       await syncPages(io, { own, pluginRoot: ctx.pluginRoot })
-      const snapshot = await otherPages(io, ctx, await collect(io, ctx.paths, () => undefined))
+      const read = await collect(io, ctx.paths, () => undefined)
+      for (const project of read.projects) await adoptSpellings(io, own, project.root)
+      const snapshot = await otherPages(io, ctx, read)
       await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot))
       await boardLocked(io, own, () => writeData(io, own, snapshot))
       await ctx.onBoard(snapshot)

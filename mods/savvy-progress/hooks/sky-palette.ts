@@ -20,31 +20,38 @@ export const TIDEMARK_BASE: Base = { page: PAGE, glass: GLASS }
 
 /** A colour and how strongly it is laid on. */
 export type Tint = readonly [color: string, alpha: number]
-/** The wash of one sky: the upper corners, the band low over the hills, and a haze over the whole window (day only). */
+/** The wash of one sky: the upper corners, the band low over the hills, and the haze over the whole window under both. */
 export type Wash = { top: Tint; horizon: Tint; haze: Tint }
 
-const NONE: Tint = ['#000000', 0]
+type Skies = Record<Kind, Wash>
+/** The kinds of sky a wash is made for: a fair one, one greyed over, and a storm's, darker and bluer. */
+export type Kind = 'clear' | 'dull' | 'storm'
 
-// Night stays deep but not black: a blue-violet top and a faint horizon; day is the lightest, a blue-grey haze;
-// dawn goes from a cool top to a warm low glow, dusk from violet to an orange band. A dull sky greys each hour.
-const DARK: Record<Phase, { clear: Wash; dull: Wash }> = {
-  dawn: { clear: { top: ['#5D6EA6', 0.9], horizon: ['#F2A27C', 0.7], haze: NONE }, dull: { top: ['#77788E', 0.8], horizon: ['#B39A92', 0.9], haze: NONE } },
-  day: { clear: { top: ['#93AACB', 0.8], horizon: ['#CFD3DA', 0.6], haze: ['#A9B5C8', 0.32] }, dull: { top: ['#A3A2AE', 0.8], horizon: ['#B9B7C0', 0.75], haze: ['#A8A6B2', 0.2] } },
-  dusk: { clear: { top: ['#7550AD', 1], horizon: ['#FF7B3A', 1], haze: NONE }, dull: { top: ['#77708C', 0.85], horizon: ['#B88878', 0.9], haze: NONE } },
-  night: { clear: { top: ['#3243A0', 0.85], horizon: ['#5C5AA8', 0.8], haze: NONE }, dull: { top: ['#363A5E', 0.7], horizon: ['#4A4D70', 0.75], haze: NONE } },
+// The haze is the sky's middle, between its top and its horizon, so no bare page shows through as a dark stripe.
+// Night is a deep blue going violet low down; day blue over a pale horizon, the lightest; dawn cool above a rose
+// middle and a warm glow; dusk violet over a plum middle and an orange band. A dull sky greys each hour, snow and
+// rain with it; a storm takes the light away.
+const DARK: Record<Phase, Skies> = {
+  dawn: { clear: { top: ['#4F69B8', 0.9], horizon: ['#FF9C80', 0.82], haze: ['#9A7FB0', 0.4] }, dull: { top: ['#6F7690', 0.8], horizon: ['#B79C92', 0.85], haze: ['#7D7C90', 0.45] }, storm: { top: ['#3B4060', 0.85], horizon: ['#83707A', 0.8], haze: ['#4A4C68', 0.5] } },
+  day: { clear: { top: ['#729CCE', 0.92], horizon: ['#A9CBE8', 0.68], haze: ['#7FA6D8', 0.5] }, dull: { top: ['#8C9DB8', 0.85], horizon: ['#AEBCD0', 0.7], haze: ['#8797AE', 0.5] }, storm: { top: ['#4A5470', 0.9], horizon: ['#8A93A6', 0.7], haze: ['#566079', 0.55] } },
+  dusk: { clear: { top: ['#5F4BB8', 1], horizon: ['#FF7A32', 1], haze: ['#A8508E', 0.5] }, dull: { top: ['#6D6888', 0.85], horizon: ['#BC8674', 0.9], haze: ['#756C86', 0.45] }, storm: { top: ['#3A3658', 0.9], horizon: ['#8A6268', 0.85], haze: ['#4A4360', 0.5] } },
+  night: { clear: { top: ['#2A3C9C', 0.95], horizon: ['#6668C4', 0.75], haze: ['#2B3580', 0.55] }, dull: { top: ['#363C62', 0.75], horizon: ['#50567E', 0.75], haze: ['#343A5C', 0.5] }, storm: { top: ['#262A4C', 0.85], horizon: ['#454C74', 0.75], haze: ['#262B48', 0.6] } },
 }
-const LIGHT: Record<Phase, { clear: Wash; dull: Wash }> = {
-  dawn: { clear: { top: ['#8FA8E6', 0.8], horizon: ['#FFA27A', 0.75], haze: NONE }, dull: { top: ['#A9A9B8', 0.8], horizon: ['#C9AFA6', 0.8], haze: NONE } },
-  day: { clear: { top: ['#7FB3EE', 0.9], horizon: ['#B9DAF6', 0.8], haze: ['#BBD5F0', 0.25] }, dull: { top: ['#9C9AA6', 0.8], horizon: ['#B4B2BC', 0.7], haze: ['#B4B2BC', 0.2] } },
-  dusk: { clear: { top: ['#8F7FD6', 0.85], horizon: ['#FF8A4C', 0.75], haze: NONE }, dull: { top: ['#A49CB8', 0.8], horizon: ['#C9A090', 0.8], haze: NONE } },
-  night: { clear: { top: ['#1E2A66', 0.8], horizon: ['#3B4A8A', 0.8], haze: NONE }, dull: { top: ['#3A3A50', 0.85], horizon: ['#55536A', 0.8], haze: NONE } },
+const LIGHT: Record<Phase, Skies> = {
+  dawn: { clear: { top: ['#86A6EE', 0.85], horizon: ['#FFA57E', 0.8], haze: ['#F3C4C4', 0.45] }, dull: { top: ['#A5A9BC', 0.8], horizon: ['#CDB2A8', 0.8], haze: ['#BDBAC6', 0.4] }, storm: { top: ['#8288A4', 0.85], horizon: ['#B79FA0', 0.8], haze: ['#9DA0B4', 0.5] } },
+  day: { clear: { top: ['#5FA6F2', 0.95], horizon: ['#CBE6FB', 0.8], haze: ['#A5D0F8', 0.5] }, dull: { top: ['#839AB8', 0.85], horizon: ['#BFCDDE', 0.8], haze: ['#AFC0D4', 0.5] }, storm: { top: ['#747C92', 0.9], horizon: ['#A5ACBA', 0.75], haze: ['#939BAC', 0.5] } },
+  dusk: { clear: { top: ['#8C7BDC', 0.9], horizon: ['#FF8E52', 0.8], haze: ['#EFA5BE', 0.45] }, dull: { top: ['#A098B8', 0.8], horizon: ['#CDA090', 0.8], haze: ['#B8AEBE', 0.4] }, storm: { top: ['#7D7698', 0.85], horizon: ['#B08C8A', 0.8], haze: ['#9A92A8', 0.5] } },
+  night: { clear: { top: ['#1F2E78', 0.82], horizon: ['#4A5CA6', 0.75], haze: ['#5E70B8', 0.35] }, dull: { top: ['#3A3E58', 0.8], horizon: ['#585C78', 0.75], haze: ['#70748C', 0.3] }, storm: { top: ['#2C3048', 0.8], horizon: ['#4C5070', 0.75], haze: ['#5C6080', 0.35] } },
 }
 
 // Weather that greys the whole sky: the sun or the moon only glimmers through, and no stars.
 export const isDullOf = (weather: Weather | undefined): boolean => weather !== undefined && weather !== 'clear' && weather !== 'cloudy'
 
+/** The kind of sky `weather` makes. */
+export const kindOf = (weather: Weather | undefined): Kind => (weather === 'storm' ? 'storm' : isDullOf(weather) ? 'dull' : 'clear')
+
 /** The wash of `sky` in `scheme`. */
-export const washOf = (sky: Sky, scheme: Scheme): Wash => (scheme === 'dark' ? DARK : LIGHT)[sky.phase][isDullOf(sky.weather) ? 'dull' : 'clear']
+export const washOf = (sky: Sky, scheme: Scheme): Wash => (scheme === 'dark' ? DARK : LIGHT)[sky.phase][kindOf(sky.weather)]
 
 /** The inks of the weather in each scheme: cloud body, lit rim, shaded belly, the deck of a dull sky, what falls, fog. */
 export type WeatherInk = Readonly<Record<'cloud' | 'rim' | 'belly' | 'deck' | 'storm' | 'drop' | 'flake' | 'fog', Tint>>

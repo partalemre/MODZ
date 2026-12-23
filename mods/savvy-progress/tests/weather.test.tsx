@@ -12,7 +12,7 @@ const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const BACKDROP = { plugin: 'savvy-progress', component: 'Backdrop', viewport: { columns: 140, rows: 40 }, surface: 'desktop', props: { scene: WORLD_SCENE, plugin: 'skins', glass: false } } as const
 const RAIN = 63
 // A falling drop, not the style rule every drawing carries for one.
-const DROP = 'class="b-fall b-drop"'
+const DROP = '<path class="b-drop '
 
 test('the person answers; MODZ_WEATHER on or off wins over the answer either way', () => {
   expect([isWeatherOn(undefined, 'on'), isWeatherOn(undefined, 'off'), isWeatherOn(undefined, 'unasked'), isWeatherOn(undefined, undefined)]).toEqual([true, false, false, false])

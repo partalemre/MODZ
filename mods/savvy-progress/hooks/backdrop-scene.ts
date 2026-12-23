@@ -1,9 +1,11 @@
 import type { CrabMood, SkyGround } from '../types'
 import type { Was } from './backdrop-change'
-import { ARC_STEPS, farY, glowDef, heavens, HORIZON, meteorCss, SKY_FRAME, SUN, washCss } from './backdrop-sky'
+import { hamlets } from './backdrop-life'
+import { glowDef, SUN } from './backdrop-light'
+import { ARC_STEPS, farY, heavens, HORIZON, meteorCss, SKY_FRAME, washCss } from './backdrop-sky'
 import type { Frame } from './backdrop-sky'
 import { fromFoot, WORLD_FRAME } from './backdrop-world'
-import { fogBanks, H, snowCap, W, weatherCss, weatherInkCss } from './backdrop-weather'
+import { cloudDefs, fogBanks, H, snowCap, W, weatherCss, weatherInkCss } from './backdrop-weather'
 import { skyLookOf } from './sky-look'
 import type { SkyLook } from './sky-look'
 import { rnd } from './strip-land'
@@ -62,15 +64,20 @@ const pines = (): string => {
 // What the session's last word leaves on the horizon: the colour of live work, of a finished turn, of a failed one.
 const MOOD: Partial<Record<CrabMood, string>> = { working: '#E58A5F', happy: '#6FC593', worried: '#F2727F' }
 
-const EMBERS = 18
-// Embers rise from behind the hills while a turn runs; at rest (and with motion reduced) none is drawn.
-const embers = (): string =>
-  Array.from({ length: EMBERS }, (_, i) => {
-    const x = (40 + ((i + rnd(i, 31)) * (W - 80)) / EMBERS).toFixed(0)
-    const size = rnd(i, 32) > 0.6 ? 6 : 4
-    const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`
+// Embers rise from behind the hills while a turn runs; at rest (and with motion reduced) none is drawn. They go up
+// in a few sparks together, each lot on a beat of its own.
+const LOTS = 5
+const PER_LOT = 4
+const embers = (at: (share: number) => { x: string; y: number }): string =>
+  Array.from({ length: LOTS }, (_, lot) => {
+    const sparks = Array.from({ length: PER_LOT }, (_, k) => {
+      const i = lot + k * LOTS
+      const { x, y } = at((i + rnd(i, 31)) / (LOTS * PER_LOT))
 
-    return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
+      return `<circle cx="${x}" cy="${y.toFixed(0)}" r="${rnd(i, 32) > 0.6 ? 2.8 : 1.9}"/>`
+    }).join('')
+
+    return `<g class="b-em" style="animation-duration:${(6 + rnd(lot, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(lot, 34) * 11).toFixed(1)}s;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`
   }).join('')
 
 /** How strongly black is laid for each range of hills and for a dull sky's veil, in a light window and a dark one.
@@ -83,16 +90,13 @@ const rangeCss = (scheme: keyof typeof SHADE): string => (['far', 'mid', 'near']
 const css = (sky: Sky, moving: string, look: SkyLook): string => `<style>:root{color-scheme:light dark}
 ${washCss(sky, 'b-s', look)}
 ${rangeCss('light')}.b-pine{fill:#000;opacity:.2}
-.b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:${share(SHADE.light.veil)}}.b-moon{fill:#7C88B0}
-@media (prefers-color-scheme: dark){${rangeCss('dark')}.b-pine{fill:#000;opacity:.55}
+.b-star{fill:none;stroke:#fff;stroke-linecap:round;opacity:0}.b-town{fill:#000;opacity:.13}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:${share(SHADE.light.veil)}}.b-moon{fill:#FDFBF2}
+@media (prefers-color-scheme: dark){${rangeCss('dark')}.b-pine{fill:#000;opacity:.55}.b-town{opacity:.46}
 .b-star{opacity:1}.b-sun{opacity:1}.b-hz{opacity:.26}.b-veil{opacity:${share(SHADE.dark.veil)}}.b-moon{fill:${SUN.moon}}}
-.b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
-.b-tw{animation:b-tw 6s ease-in-out infinite}@keyframes b-tw{50%{opacity:.15}}
+.b-tw{animation:b-tw 6s steps(14,end) infinite}@keyframes b-tw{50%{opacity:.15}}
 .b-breath{animation:b-breath 6s ease-in-out infinite}@keyframes b-breath{50%{opacity:.5}}
-.b-fall{animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
-@keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:1}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 ${meteorCss}
 ${weatherInkCss(look)}${weatherCss}${moving}
@@ -108,7 +112,7 @@ export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | 
 
 /** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Nothing
  *  of the window's layout is in it, so a side panel opening or closing never has it made again. */
-export const backdropKey = ({ sky, mood, ground }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, skyLookOf(ground).key].join(' ')
+export const backdropKey = ({ sky, mood, ground }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', sky.wind ?? 0, sky.phase === 'night' ? (sky.moon ?? '') : '', mood, skyLookOf(ground).key].join(' ')
 
 const SECOND_MS = 1000
 
@@ -118,7 +122,7 @@ function airOf({ sky, at = 0, was, ground }: BackdropSpec, frame: Frame): { styl
   const look = skyLookOf(ground)
   const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame, look })
 
-  return { style: css(sky, drawn.css, look), wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
+  return { style: css(sky, drawn.css, look) + cloudDefs, wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
 }
 
 const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string }): string => {
@@ -128,14 +132,14 @@ const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string })
 }
 
 // The picture (W × H) cropped to fill the window, kept on the window's foot, where the hills are.
-const inView = (inner: string): string => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${inner}</g></svg>`
+const inView = (inner: string): string => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">${inner}</svg>`
 
 /** The window's backdrop under `sky` in `mood`: one drawing for light and dark windows, the same for the same spec.
  *  The light is laid in the window's own pixels, between the air behind it and the clouds and land before it. */
 export function backdropSvg(spec: BackdropSpec): string {
   const { style, wash, back, light, front } = airOf(spec, SKY_FRAME)
   const horizon = moodGlow(spec.mood, { cx: String(W / 2), cy: HORIZON, rx: String(W * 0.6) })
-  const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === 'working' ? embers() : ''}<path class="b-near" d="${under(nearY)}"/>${pines()}`
+  const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === 'working' ? embers(share => ({ x: (40 + share * (W - 80)).toFixed(0), y: midY(40 + share * (W - 80)) - 6 })) : ''}<path class="b-near" d="${under(nearY)}"/>${pines()}`
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${inView(wash + back)}${light}${inView(front + land)}</svg>`
 }
@@ -149,6 +153,8 @@ export function backdropSvg(spec: BackdropSpec): string {
 // (a wider window shows sky there).
 const FOOT = { ground: 150, wide: 3200 }
 const RIDGE_STEP = 24
+// About how wide a window shows of it, for what is placed by a share of the window.
+const WORLD_SEEN = 1500
 
 // Three ranges behind the crabs, heights in px above the window's foot: the near one crests about at their heads.
 const worldFar = (x: number): number => FOOT.ground + 150 + 30 * Math.sin(x / 330 + 2.4) + 11 * Math.sin(x / 140 + 0.9)
@@ -164,26 +170,19 @@ const worldUnder = (y: (x: number) => number): string => {
 const PINE_D = PINE.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')
 const WORLD_PINES = { every: 104, skip: 0.28, size: 2.4, grow: 2.2 }
 
-const worldPines = (): string => {
+// Snow on a pine: the left of the top of each of its tiers, where the light is.
+const PINE_SNOW_D = 'M-1-13h2v1h-2zM-2-11h3v1h-3zM-3-8h4v1h-4zM-4-5h5v1h-5z'
+
+const worldPines = (isSnowy: boolean): string => {
   let out = ''
   for (let i = 0; 30 + i * WORLD_PINES.every < FOOT.wide; i += 1) {
     if (rnd(i, 51) < WORLD_PINES.skip) continue
     const x = 30 + i * WORLD_PINES.every + rnd(i, 52) * 70
-    out += `<path class="b-pine" transform="translate(${x.toFixed(0)},${(2 - worldNear(x)).toFixed(0)}) scale(${(WORLD_PINES.size + rnd(i, 53) * WORLD_PINES.grow).toFixed(2)})" d="${PINE_D}"/>`
+    out += `<g transform="translate(${x.toFixed(0)},${(2 - worldNear(x)).toFixed(0)}) scale(${(WORLD_PINES.size + rnd(i, 53) * WORLD_PINES.grow).toFixed(2)})"><path class="b-pine" d="${PINE_D}"/>${isSnowy ? `<path class="b-pcap" d="${PINE_SNOW_D}"/>` : ''}</g>`
   }
 
   return out
 }
-
-// Embers across the window's width, as shares of it: they rise from behind the middle range.
-const worldEmbers = (): string =>
-  Array.from({ length: EMBERS }, (_, i) => {
-    const size = rnd(i, 32) > 0.6 ? 6 : 4
-    const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`
-
-    return `<rect class="b-em" x="${(((i + rnd(i, 31)) * 100) / EMBERS).toFixed(1)}%" y="${-(worldMid(i * 97) + 4).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
-  }).join('')
-
 
 // What the weather leaves on the land: fog among the ranges, snow on the near crest; while the weather changes,
 // the old one thins away and the new one rolls in.
@@ -202,7 +201,7 @@ export function worldSvg(spec: BackdropSpec): string {
   const glow = moodGlow(spec.mood, { cx: '50%', cy: -worldMid(0), rx: '62%' })
   // The wash (backdrop-world.ts) and the light (backdrop-sky.ts) are laid in the window's own pixels; stars and clouds in the picture's.
   const sky = wash + inView(back) + light + inView(front)
-  const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${spec.mood === 'working' ? worldEmbers() : ''}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>${onLand(spec)}`)
+  const land = fromFoot(`<path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${hamlets(spec.sky, worldMid)}${spec.mood === 'working' ? embers(share => ({ x: `${(share * 100).toFixed(1)}%`, y: -(worldMid(share * WORLD_SEEN) + 4) })) : ''}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines(spec.sky.weather === 'snow')}${onLand(spec)}`)
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${sky}${land}</svg>`
 }

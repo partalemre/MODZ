@@ -64,6 +64,8 @@ test('the hour moving on: the old wash fades over the new, the moon sets as the 
 
 test('what counts as moving on, and when a storm may flash', () => {
   const day = { phase: 'day', at: 0.4 } as const
+  expect(isMoved(day, { ...day, wind: 2 }), 'a wind getting up brings its own clouds').toBe(true)
+  expect(isMoved(day, { ...day, wind: 0 }), 'still air told is still air').toBe(false)
   expect(isMoved(day, { ...day, at: 0.41 }), 'a few minutes of sun are the same step').toBe(false)
   expect(isMoved(day, { ...day, at: 0.5 })).toBe(true)
   expect(isMoved(day, { ...day, weather: 'rain' })).toBe(true)
@@ -91,11 +93,13 @@ const KINDS = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 
 
 test('mid-change the drawing carries two skies and still fits what the desktop takes, a working night included', () => {
   let longest = 0
+  // The hardest wind, which adds its breaths and its leaves to both skies.
+  const wind = 2
   for (const phase of ['day', 'night'] as const) {
     for (const was of KINDS) {
       for (const weather of KINDS) {
-        const to: BackdropSpec = { sky: { phase, at: 0.4, weather }, mood: 'working', at: AT }
-        const from: BackdropSpec = { ...to, sky: { phase: phase === 'day' ? 'night' : 'day', at: 0.3, weather: was } }
+        const to: BackdropSpec = { sky: { phase, at: 0.4, weather, wind }, mood: 'working', at: AT }
+        const from: BackdropSpec = { ...to, sky: { phase: phase === 'day' ? 'night' : 'day', at: 0.3, weather: was, wind } }
         longest = Math.max(longest, worldSvg(moving(from, to)).length, backdropSvg(moving(from, to)).length)
       }
     }
@@ -111,5 +115,5 @@ test('a piece both skies share stays put: through a change of hour under rain, o
   expect(svg).toContain('class="b-was"')
   expect(svg).not.toContain('class="b-cin"')
   expect(svg).not.toContain('class="b-fin"')
-  expect(svg.match(/class="b-deck b-wet"/g)).toHaveLength(1)
+  expect(svg.match(/class="b-ceil"/g)).toHaveLength(1)
 })

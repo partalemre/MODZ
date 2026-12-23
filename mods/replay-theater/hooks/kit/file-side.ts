@@ -5,6 +5,7 @@
 // editor rule (file-open.ts). A link whose real path (a symlink resolved, from the card read) leaves the session
 // counts as outside. The session's own real folder and its added folders are learned by session-dirs.ts and kept
 // here, in this mod's memory; the caller hands in the session folder itself.
+import { absoluteOf, fileUrl, isInside, isWindowsPath } from './os-path'
 
 // A session scratchpad: /private/tmp/claude-<uid>/s/<id>/scratchpad, also reached as /tmp/…. The engine names
 // neither the session's id there nor its scratchpad, so any session's scratchpad matches.
@@ -22,38 +23,26 @@ const LEARNED_KEY = '__modzSessionFolders'
 const holder = globalThis as typeof globalThis & { [LEARNED_KEY]?: Learned }
 const learned: Learned = (holder[LEARNED_KEY] ??= { real: new Map(), added: new Set() })
 
+// One spelling per folder: the engine may hand it with either slash.
+const keyOf = (dir: string): string => absoluteOf(dir, '/') ?? dir
+
 /** Remembers where the session folder really is: its files' real paths are compared with that too. */
-export const learnRealFolder = (cwd: string, real: string): void => void learned.real.set(cwd, real)
+export const learnRealFolder = (cwd: string, real: string): void => void learned.real.set(keyOf(cwd), real)
 
 /** Remembers a folder added to the session: files under it count as inside. */
 export const learnAddedFolder = (dir: string): void => void learned.added.add(dir)
 
-/** `path` made absolute against `cwd` and its `.` and `..` folded; null for an empty one. */
-export function absolutePath(path: string, cwd: string): string | null {
-  const whole = path.startsWith('/') ? path : `${cwd.replace(/\/+$/, '')}/${path}`
-  if (!whole.startsWith('/')) return null
-  const parts: string[] = []
-  for (const part of whole.split('/')) {
-    if (part === '' || part === '.') continue
-    if (part === '..') parts.pop()
-    else parts.push(part)
-  }
-  return `/${parts.join('/')}`
-}
-
-const isUnder = (path: string, dir: string): boolean => {
-  const root = dir.replace(/\/+$/, '')
-  return root !== '' && (path === root || path.startsWith(`${root}/`))
-}
+// The disk's root as a folder of the session would make every file inside.
+const isUnder = (path: string, dir: string): boolean => dir !== '/' && isInside(path, dir)
 
 /** Inside the session (its folder, real or not, an added folder, a scratchpad; the real path too when known). */
 export function fileSide(path: string, at: SideAt): FileSide {
-  const cwd = absolutePath(at.cwd, '/') ?? ''
-  const whole = absolutePath(path, cwd)
+  const cwd = absoluteOf(at.cwd, '/') ?? ''
+  const whole = absoluteOf(path, cwd)
   if (whole === null || cwd === '/' || cwd === '') return 'outside'
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added]
   const isIn = (p: string): boolean => SCRATCHPAD.test(p) || roots.some(root => isUnder(p, root))
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd)
+  const real = at.realPath === undefined ? whole : absoluteOf(at.realPath, cwd)
   return isIn(whole) && real !== null && isIn(real) ? 'inside' : 'outside'
 }
 
@@ -67,4 +56,5 @@ const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g
 export const linkLabel = (label: string): string => label.replace(/[\r\n]+/g, ' ').replace(LABEL_SPECIAL, ch => `\\${ch}`)
 
 /** A Markdown link to a file: `[label](<file:///abs/path>)`, the label escaped, the path's risky characters as %XX. */
-export const fileLink = (label: string, path: string): string => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`
+export const fileLink = (label: string, path: string): string =>
+  `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`

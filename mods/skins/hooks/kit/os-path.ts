@@ -50,8 +50,11 @@ export function isInside(path: string, dir: string): boolean {
   return outer !== '' && (inner === outer || inner.startsWith(outer === '/' ? '/' : `${outer}/`))
 }
 
-/** The person's home folder, read with the mod's own `$.env.get`: HOME, or USERPROFILE, since Windows seldom sets HOME. */
-export const homeFrom = async (get: (name: string) => Promise<string | undefined>): Promise<string> => (await get('HOME')) || (await get('USERPROFILE')) || ''
+/**
+ * The person's home folder: HOME, or USERPROFILE, since Windows seldom sets HOME. `get` spells each `$.env.get` with a
+ * literal name, as the engine asks: `name => (name === 'HOME' ? $.env.get('HOME') : $.env.get('USERPROFILE'))`.
+ */
+export const homeFrom = async (get: (name: 'HOME' | 'USERPROFILE') => Promise<string | undefined>): Promise<string> => (await get('HOME')) || (await get('USERPROFILE')) || ''
 
 /** A `file://` address for an absolute `path`: `file:///C:/proj/a.ts`, `file:///proj/a.ts`; the caller escapes `path`. */
 export const fileUrl = (path: string): string => {

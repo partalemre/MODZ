@@ -2781,10 +2781,10 @@ function usageBand(look, { meters, canCompact, compact }) {
 
 const oneLine = (text) => (text.split(`
 `, 1)[0] ?? "").replace(/\s+/g, " ").trim();
-const slashed = (path) => path.replace(/\\/g, "/");
+const slashed$1 = (path) => path.replace(/\\/g, "/");
 function shortenPath(path, cwd) {
-  const full = slashed(path);
-  const root = slashed(cwd).replace(/\/+$/, "");
+  const full = slashed$1(path);
+  const root = slashed$1(cwd).replace(/\/+$/, "");
   if (root === "" || !full.toLowerCase().startsWith(`${root.toLowerCase()}/`)) {
     return path;
   }
@@ -4049,6 +4049,37 @@ function linkKind(href) {
   }
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+function absoluteOf(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
+    return null;
+  const drive = DRIVE.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
+  const parts = [];
+  for (const part of whole.slice(drive.length).split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `${drive}/${parts.join("/")}`;
+}
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
 const LINK_ROLE = { file: "write", docs: "write", change: "run", code: "read", web: "ok", claude: "web", media: "err", risky: "err" };
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
 const SCHEME$2 = /^[a-z][a-z0-9+.-]+:/i;
@@ -4060,8 +4091,8 @@ const hasColour = (blocks) => blocks.some((block) => block.kind === "rows" && bl
 function fileHref(href, cwd) {
   if (SCHEME$2.test(href) || href.startsWith("~"))
     return href;
-  const path = href.startsWith("/") ? href : `${cwd.replace(/\/$/, "")}/${href.replace(/^\.\//, "")}`;
-  return `file://${encodeURI(path)}`;
+  const path = absoluteOf(href, cwd);
+  return path === null ? href : fileUrl(encodeURI(path));
 }
 function codeMarkdown(text) {
   const ticks = "`".repeat((text.match(/`+/g) ?? [""]).reduce((most, run) => Math.max(most, run.length), 0) + 1);
@@ -7084,7 +7115,7 @@ async function osOf($) {
   return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
 }
 async function openFileOf($, path) {
-  const home = await $.env.get("HOME");
+  const home = await $.env.get("HOME") || await $.env.get("USERPROFILE");
   const io = { os: await osOf($), run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p), ...home ? { home } : {} };
   const done = await openPath(io, { target: path, setting: await $.env.get("MODZ_OPEN_WITH") });
   if (!done.ok)
@@ -7160,7 +7191,12 @@ function storeOf($) {
     cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     prefs: () => read$1($, prefsAtom),
-    setPrefs: (prefs) => update($, prefsAtom, () => prefs),
+    setPrefs: async (prefs) => {
+      const { band } = await read$1($, prefsAtom);
+      await update($, prefsAtom, () => prefs);
+      if (prefs.band && !band)
+        await refreshUsage($);
+    },
     custom: () => read$1($, customAtom),
     setCustom: (custom) => update($, customAtom, () => custom),
     isPinned: () => read$1($, pinnedAtom),
@@ -7183,8 +7219,19 @@ function themeOf($) {
   };
 }
 async function refreshUsage($) {
+  if (!(await read$1($, prefsAtom)).band)
+    return;
   const snap = usageSnap(await $.session.usage({ breakdown: "summary" }));
-  await update($, usageAtom, () => snap);
+  if (JSON.stringify(await read$1($, usageAtom)) !== JSON.stringify(snap))
+    await update($, usageAtom, () => snap);
+}
+async function tickSpinner($, live) {
+  const surfaces = live.isWorking ? await $.session.surfaces().catch(() => ["terminal"]) : [];
+  const isTicking = live.isWorking && surfaces.includes("terminal");
+  if (isTicking === (live.ticker !== undefined))
+    return;
+  live.ticker?.cancel();
+  live.ticker = isTicking ? $.clock.every(FRAME_MS, () => void update($, frameAtom, (frame) => frame + 1)) : undefined;
 }
 async function openSettings($, isAsked) {
   const opened = await opening(settingsMotion, () => $.ui.open({ id: SETTINGS, title: settingsTitle(), closeOnEscape: true, ...{ focus: true }  }));
@@ -7283,12 +7330,13 @@ function onSession(on, live, loaded) {
     await repaint($);
     await refreshUsage($);
     await nudgeWeather($);
-    live.ticker?.cancel();
-    const surfaces = await $.session.surfaces().catch(() => []);
-    const isTicking = surfaces.length === 0 || surfaces.includes("terminal");
-    live.ticker = isTicking ? $.clock.every(FRAME_MS, () => void (live.isWorking && update($, frameAtom, (frame) => frame + 1))) : undefined;
     return next(e);
   });
+  on("session.attach", async ($, e, next) => {
+    const done = await next(e);
+    await tickSpinner($, live);
+    return done;
+  }).catch(($, e, next) => next(e));
   on("classic.SessionStart", { source: ["clear", "resume", "fork"] }, async ($, e, next) => {
     await loaded.start(sessionOf($), typeof e.session_id === "string" && e.session_id !== "" ? e.session_id : undefined);
     await repaint($);
@@ -7301,6 +7349,7 @@ function onTurnStart(on, live, loaded) {
     await repaint($);
     live.stats = NO_STATS;
     live.isWorking = true;
+    await tickSpinner($, live);
     const now = await $.clock.now();
     await update($, startedAtom, () => now);
     return next(e);
@@ -7321,6 +7370,7 @@ function onTurnEnd(on, live) {
     if (e.agentId === undefined) {
       await refreshUsage($);
       live.isWorking = false;
+      await tickSpinner($, live);
       const finished = live.stats;
       await update($, turnsAtom, (turns) => withTurn(turns, e.durationMs, finished));
     }

@@ -1821,9 +1821,9 @@ function carried(kept, servers) {
   const failed = (kept?.failed ?? []).filter((one) => !back.has(one.name)).map((one) => ({ name: one.name, error: one.error }));
   return { result: { failed_mcp_servers: failed } };
 }
-async function linksNow($, asked) {
+async function linksNow($, asked, breakdown) {
   const places = await placesOf$1($);
-  const tools = (await breakdownOf($))?.mcpTools ?? [];
+  const tools = breakdown?.mcpTools ?? [];
   const servers = tools.map((tool) => tool.serverName);
   const now = await $.clock.now().catch(() => Date.now());
   const kept = await read($, linksAtom);
@@ -1838,29 +1838,28 @@ async function linksNow($, asked) {
   await keepCard($, linksCard(links, now));
 }
 let asking = null;
-function refreshLinks($, isAsking) {
+const refreshLinks = ($, breakdown) => asking ?? linksNow($, null, breakdown);
+function askLinks($) {
   if (asking !== null)
     return asking;
-  if (!isAsking)
-    return linksNow($, null);
   const ask = async () => {
     const [search, connectors] = await Promise.all([
       inTime($, () => $.tool.call({ tool: "ToolSearch", query: NO_MATCH, max_results: 1 })),
       inTime($, () => $.mcp.call(CONNECTORS.server, CONNECTORS.tool, {}))
     ]);
-    await linksNow($, { search, connectors });
+    await linksNow($, { search, connectors }, await breakdownOf($));
   };
   asking = ask().finally(() => {
     asking = null;
   });
   return asking;
 }
-async function refreshWeights($) {
+async function refreshWeights($, breakdown) {
   const config = await jsonAt($, (await placesOf$1($))?.json);
   const enabled = (await $.settings.read().catch(() => ({}))).enabledPlugins;
   const now = await $.clock.now().catch(() => Date.now());
   const weights = weightsOf({
-    skills: (await breakdownOf($))?.skills?.skillFrontmatter ?? [],
+    skills: breakdown?.skills?.skillFrontmatter ?? [],
     usage: config?.skillUsage,
     enabled: typeof enabled === "object" && enabled !== null ? enabled : {},
     now
@@ -1895,9 +1894,9 @@ function refreshSide($, pane) {
   if (pane === HUB_PANE)
     fillSideRows($);
   if (pane === LINKS_PANE)
-    refreshLinks($, true).catch(log($, "reading the connections"));
+    askLinks($).catch(log($, "reading the connections"));
   if (pane === WEIGHT_PANE)
-    refreshWeights($).catch(log($, "weighing the plugins"));
+    breakdownOf($).then((breakdown) => refreshWeights($, breakdown)).catch(log($, "weighing the plugins"));
   if (pane === UPDATES_PANE)
     refreshUpdates($, false).catch(log($, "reading the updates"));
 }
@@ -1905,9 +1904,10 @@ async function fill$1($) {
   setLang$6(await $.env.get("MODZ_LANG").catch(() => {
     return;
   }));
-  await refreshLinks($, false);
+  const breakdown = await breakdownOf($);
+  await refreshLinks($, breakdown);
   await refreshUpdates($, false).catch(log($, "reading the updates"));
-  if (!await refreshWeights($))
+  if (!await refreshWeights($, breakdown))
     filledAt = 0;
 }
 function fillSideRows($) {
@@ -1920,7 +1920,7 @@ function fillSideRows($) {
 const folder = ($) => (key, isOpen) => void update($, foldsAtom, (open) => [...open.filter((one) => one !== key), ...isOpen ? [key] : []]).catch(log($, "folding"));
 async function linksPage($, e) {
   const onHome = () => void openHub($).catch(log($, "opening the hub"));
-  const onCheck = () => void refreshLinks($, true).catch(log($, "reading the connections"));
+  const onCheck = () => void askLinks($).catch(log($, "reading the connections"));
   const view = { links: await read($, linksAtom), open: await read($, foldsAtom), onHome, onCheck, onFold: folder($) };
   return pinned(e, linksTree($.ui.resolve(e), view));
 }
@@ -8787,7 +8787,7 @@ function ioOf($) {
     stat: (path) => $.fs.stat(path, { resolve: true }),
     read: (path) => $.fs.read(path),
     readBytes: async (path) => (await $.fs.read(path, { as: "bytes" })).base64,
-    env: { os: () => $.env.get("OS"), home: () => $.env.get("HOME"), tmp: () => $.env.get("TMPDIR"), openWith: () => $.env.get("MODZ_OPEN_WITH") },
+    env: { os: () => $.env.get("OS"), home: async () => await $.env.get("HOME") || await $.env.get("USERPROFILE"), tmp: () => $.env.get("TMPDIR"), openWith: () => $.env.get("MODZ_OPEN_WITH") },
     after: (ms, fn) => void $.clock.after(ms, fn),
     save: (peeks) => $.state.set(PEEKS$1, peeks),
     say: (text) => $.ui.toast(text),
@@ -9745,6 +9745,10 @@ async function checkpointsPage($, ui, site, act) {
 
 const mem = {
   isLooked: false,
+  isStale: false,
+  held: [],
+  isHubClosed: false,
+  isKeptTab: false,
   look: { isWindows: false, isRemote: async () => false },
   quick: { hasRepo: false, changed: 0 },
   blink: null,

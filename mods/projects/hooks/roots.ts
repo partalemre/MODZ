@@ -2,6 +2,8 @@
 // all of those are one project. A folder that was moved leaves its old path behind, so a path gone from disk joins
 // the existing project of the same folder name.
 
+import { isWindowsPath, slashed } from './kit/os-path'
+
 export type RootIo = {
   exists: (path: string) => Promise<boolean>
   read: (path: string) => Promise<string>
@@ -17,6 +19,30 @@ const GITDIR = /^gitdir:\s*(.+?)\/\.git\/worktrees\//m
 const lastSlash = (path: string): number => Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
 const parentOf = (path: string): string => path.slice(0, Math.max(0, lastSlash(path)))
 export const baseOf = (path: string): string => path.slice(lastSlash(path) + 1)
+
+/** A project's folder in the one spelling its files on disk are kept under. Windows names a folder `C:\\w\\app` or
+ * `C:/w/app` (git writes the second) and the drive in either case; any other path is returned as it is. */
+export function rootName(path: string): string {
+  if (!isWindowsPath(path)) return path
+  const named = slashed(path).replace(/(?<=[^:/])\/+$/, '').replaceAll('/', '\\')
+
+  return named.replace(/^[a-z]:/, drive => drive.toUpperCase())
+}
+
+/** The other spellings a Windows folder's files may have been kept under before; none elsewhere. */
+export function oldNames(root: string): string[] {
+  if (!isWindowsPath(root)) return []
+  const lower = root.replace(/^[A-Z]:/, drive => drive.toLowerCase())
+
+  return [...new Set([slashed(root), lower, slashed(lower)])].filter(name => name !== root)
+}
+
+/** What was kept by folder, under each folder's one name; what is already under that name wins over an old spelling. */
+export function byRootName<T>(kept: Record<string, T>): Record<string, T> {
+  const renamed = Object.entries(kept).filter(([root]) => rootName(root) !== root).map(([root, value]) => [rootName(root), value])
+
+  return renamed.length === 0 ? kept : { ...Object.fromEntries(renamed), ...kept }
+}
 
 export function cutWorktree(cwd: string): string {
   const at = cwd.search(WORKTREE_CUT)
@@ -65,11 +91,11 @@ export async function resolveRoots(cwds: readonly string[], started: ReadonlySet
     const cut = cutWorktree(cwd)
     const top = await gitTop(cut, io, home)
     if (top !== '') {
-      out.set(cwd, { root: await mainRepo(top, io), isGit: true, isOnDisk: true })
+      out.set(cwd, { root: rootName(await mainRepo(top, io)), isGit: true, isOnDisk: true })
       continue
     }
     const root = nearestStarted(cut)
-    out.set(cwd, { root, isGit: false, isOnDisk: await io.exists(root) })
+    out.set(cwd, { root: rootName(root), isGit: false, isOnDisk: await io.exists(root) })
   }
 
   return mergeMoved(out)

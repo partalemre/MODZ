@@ -1,7 +1,7 @@
 import type { Timer } from 'claude-code'
 
 import type { Change } from './gitstatus'
-import type { Background } from './gitjobs'
+import type { Background, Job } from './gitjobs'
 import type { PendingRead, Rate, StepSize } from './readcost'
 
 // One model loop (the main one, or a subagent's by its id): its turn, its last request's size, and the reads its
@@ -13,6 +13,13 @@ export type Loop = { turnId: string; size: StepSize | null; pending: PendingRead
 export const mem = {
   // The pane was opened in this session: until then the mod lists nothing, polls nothing and scans nothing.
   isLooked: false,
+  // Nobody saw the tree since it was last read (quiet.ts): the hub's line uses `quick`, the next look reads it again.
+  isStale: false,
+  // This turn's commands that ran meanwhile.
+  held: [] as Job[],
+  isHubClosed: false,
+  // The app draws the pane though the engine lists none: a tab it kept across an engine restart.
+  isKeptTab: false,
   look: { isWindows: false, isRemote: async () => false } as { isWindows: boolean; isRemote: () => Promise<boolean> },
   // What the hub's line needs before then: one `git status`, counted.
   quick: { hasRepo: false, changed: 0 },

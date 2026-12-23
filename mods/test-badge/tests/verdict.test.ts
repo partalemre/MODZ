@@ -15,7 +15,7 @@ const outcome = (over: Partial<CheckOutcome>): CheckOutcome => ({ status: 'pass'
 const ran = (over: object) => ({ ...EMPTY, finishedAt: 1, ...over })
 const check = (state: CiCheck['state']): CiCheck => ({ name: state, state, link: null })
 const ci = (phase: CiWatch['phase'], checks: CiCheck[], polled = true): CiWatch => ({
-  number: 7, url: 'u', title: 't', checks, phase, talkAtStart: 0, talk: 0, startedAt: 0, checkedAt: polled ? 1 : null, polls: 1, isFreshRun: false, hasSeenPending: false,
+  number: 7, url: 'u', title: 't', checks, phase, talkAtStart: 0, talk: 0, startedAt: 0, checkedAt: polled ? 1 : null, polls: 1, sameLooks: 1, isFreshRun: false, hasSeenPending: false,
 })
 const CTX = { root: '/w', goModule: null }
 const NPM = { test: ['npm', 'test'], lint: null }

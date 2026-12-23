@@ -4,8 +4,9 @@ import { mock } from 'claude-code/testing'
 
 // `env` is what $.env.get answers: Turkish unless a test gives its own, as the English ones do.
 // `calls`, when given, collects every process argv and every listed folder (as `list <path>`).
+// `isClosed`: the pane is not open (closed by the person after a look).
 // `texts`: what a file holds, read for its hover card; `apps`: other paths that exist (an editor's .app).
-export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[]; texts?: Record<string, string>; apps?: string[]; links?: Record<string, string>; listings?: Record<string, string[]> }
+export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[]; texts?: Record<string, string>; apps?: string[]; links?: Record<string, string>; listings?: Record<string, string[]>; isClosed?: boolean }
 export const opens: any[] = []
 
 export function world(on: any, w: World) {
@@ -20,7 +21,7 @@ export function world(on: any, w: World) {
     opens.push(e)
     return { value: { isPlaced: true } }
   })
-  on('ui.panes', () => ({ value: [] }))
+  on('ui.panes', () => ({ value: w.isClosed ? [] : [{ id: 'filetree', title: 'Files', isShown: true, isFocused: false, isPlaced: true }] }))
   on('fs.read', (_$: any, e: any) => {
     w.calls?.push(`read ${e.path}`)
     const text = w.texts?.[e.path]

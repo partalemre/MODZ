@@ -32,6 +32,8 @@ export type StateHost = {
   goHome(pane?: string): Promise<void>
   // Whether the hub draws this mod's page in its own pane (modz.drawn): it is then asked for it, no pane opens.
   isHubDrawing(): Promise<boolean>
+  // Whether the hub's own pane is turned to this mod's page (modz.stage).
+  isHubOnPage(): Promise<boolean>
   // The pane, opened when asked, now holds the MODZ panel: the hub and every other pane step aside (kit/stage.ts).
   reportShown(): Promise<void>
 }

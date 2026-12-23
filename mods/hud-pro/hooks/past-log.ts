@@ -126,3 +126,13 @@ export function isLog(value: unknown): value is HudLog {
 
   return Object.values(value.days).every(isDay)
 }
+
+// Two logs of the same transcripts as one: each day from the log that saw more replies in it. A file keeps its stamp
+// only where both read it alike; any other is read again, and a reply already counted counts once.
+export function mergeLogs(one: HudLog, other: HudLog): HudLog {
+  const days = { ...one.days }
+  for (const [key, day] of Object.entries(other.days)) if (day.seen.length > (days[key]?.seen.length ?? 0)) days[key] = day
+  const files = Object.fromEntries(Object.entries(one.files).filter(([path, stamp]) => stamp.join() === other.files[path]?.join()))
+
+  return { version: LOG_VERSION, at: Math.max(one.at, other.at), days, files }
+}

@@ -2,7 +2,8 @@ import type { Io } from './collect'
 import { emptyLedger, parseLedger } from './ledger'
 import { locked } from './ledger-lock'
 import type { LockIo } from './ledger-lock'
-import { resolveRoots } from './roots'
+import { isInside, samePathKey } from './kit/os-path'
+import { resolveRoots, rootName } from './roots'
 import type { RootIo } from './roots'
 import type { Ledger, Snapshot } from '../types'
 
@@ -45,9 +46,9 @@ export async function freshLedger(io: Pick<Io, 'read' | 'exists'>, path: string,
 }
 
 /** Reads the ledger fresh under its lock, applies `change`, puts the result in place; returns what was written. */
-export async function changeLedger<T extends { ledger: Ledger }>(io: LedgerIo, spec: { path: string; project: string }, change: (ledger: Ledger) => T): Promise<T> {
+export async function changeLedger<T extends { ledger: Ledger }>(io: LedgerIo, spec: { path: string; project: string }, change: (ledger: Ledger) => T | Promise<T>): Promise<T> {
   return locked(io, spec.path, async () => {
-    const done = change(await freshLedger(io, spec.path, spec.project))
+    const done = await change(await freshLedger(io, spec.path, spec.project))
     await io.replace(spec.path, ledgerText(done.ledger))
 
     return done
@@ -60,9 +61,10 @@ export async function projectRootOf(io: RootIo, spec: { cwd: string; home: strin
   const { cwd, home, snapshot } = spec
   const resolved = (await resolveRoots([cwd], new Set([cwd]), { io, home })).get(cwd)?.root ?? cwd
   const projects = snapshot?.projects ?? []
-  const named = projects.find(project => project.root === resolved || (project.also ?? []).includes(resolved))
-  if (named !== undefined) return named.root
-  const inside = projects.filter(project => cwd.startsWith(`${project.root}/`)).sort((a, b) => b.root.length - a.root.length)
+  const key = samePathKey(resolved)
+  const named = projects.find(project => [project.root, ...(project.also ?? [])].some(root => samePathKey(root) === key))
+  if (named !== undefined) return rootName(named.root)
+  const inside = projects.filter(project => isInside(cwd, project.root) && samePathKey(cwd) !== samePathKey(project.root)).sort((a, b) => b.root.length - a.root.length)
 
-  return inside[0]?.root ?? resolved
+  return rootName(inside[0]?.root ?? resolved)
 }

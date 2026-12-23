@@ -15,7 +15,8 @@ async function osOf($: EngineInterface): Promise<'linux' | 'darwin' | 'win32'> {
 }
 
 export async function openFileOf($: EngineInterface, path: string): Promise<void> {
-  const home = await $.env.get('HOME')
+  // Windows seldom sets HOME.
+  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
   const io = { os: await osOf($), run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), ...(home ? { home } : {}) }
   const done = await openPath(io, { target: path, setting: await $.env.get('MODZ_OPEN_WITH') })
   if (!done.ok) $.ui.toast(done.why === 'missing' ? say().fileGone(path) : (done.note ?? say().fileNotOpened(path)))

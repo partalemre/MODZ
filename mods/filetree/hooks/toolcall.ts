@@ -5,7 +5,8 @@ import { type GitAction, gitActions, readOnly, readTargets } from './git'
 import { failAll, finishGit, type Job, outcomes, type Pending, pendingOf, proven } from './gitjobs'
 import type { Host } from './host'
 import { cwdOf, followCwd } from './pane'
-import { dropMarks, scheduleScan, touched } from './scan'
+import { isLit, scanOrHold } from './quiet'
+import { dropMarks, touched } from './scan'
 import { mem } from './session'
 import { posix } from './tree'
 import { noteCommit, noteTouches } from './turn'
@@ -34,7 +35,7 @@ export async function beforeCall(h: Host, e: Args<'tool.call'>): Promise<Call> {
   const actions = gitActions(command)
   const quiet = !actions.length && readOnly(command)
   // In a repo the scan reads git status, not `find -newer`, so no marker file is needed.
-  const since = await sinceNow(h, mem.isLooked && e.tool === 'Bash' && !quiet && !(await h.tree()).top)
+  const since = await sinceNow(h, e.tool === 'Bash' && !quiet && (await isLit(h)) && !(await h.tree()).top)
   const pending = actions.length ? await pendingOf(h, { command, actions, cwd: e.agentId ? '' : cwd }) : null
   return { tool: e.tool, command, cwd, file: fileOf(e), actions, quiet, since, pending }
 }
@@ -54,7 +55,7 @@ async function settle(h: Host, call: Call, done: { result: CallResult; out: Bash
   // A pane never opened has no tree to light: its git work above is all the hub needs.
   if (!mem.isLooked) return
   mem.queuedReads.push(...done.reads)
-  scheduleScan(h, { ...done.job, actions: proven(pending, results) })
+  await scanOrHold(h, { ...done.job, actions: proven(pending, results) })
 }
 
 // A background command settles when its task notification arrives (settleBackground), any other one now.
@@ -65,7 +66,13 @@ function afterBash(h: Host, call: Call, result: CallResult): void {
   const job: Job = { actions: [], since: call.since, initRepo: call.actions.some(a => a.init), readOnly: call.quiet || result.isReadOnly === true }
   if (out.backgroundTaskId) mem.background.set(out.backgroundTaskId, { p: pending, job, reads })
   else void settle(h, call, { result, out, job, reads })
-  if (mem.isLooked && mem.follow && /(^|[;&|\s])(cd|pushd|popd)(\s|$)/.test(command)) h.after(CD_FOLLOW_MS, () => void followCwd(h))
+  if (mem.isLooked && mem.follow && /(^|[;&|\s])(cd|pushd|popd)(\s|$)/.test(command)) h.after(CD_FOLLOW_MS, () => void isLit(h).then(lit => (lit ? followCwd(h) : false)))
+}
+
+// A file Claude wrote: lit in a tree on screen, only counted for the hub's line otherwise.
+async function touchedNow(h: Host, file: string): Promise<void> {
+  if (await isLit(h)) await touched(h, [file], { tone: 'orange', isShown: mem.showWrites })
+  else await noteTouches(h, [posix(file)], 'edit')
 }
 
 export function afterCall<R extends CallResult>(h: Host, call: Call, result: R): R {
@@ -79,7 +86,6 @@ export function afterCall<R extends CallResult>(h: Host, call: Call, result: R):
     return result
   }
   if (call.tool === 'Bash') afterBash(h, call, result)
-  else if (call.file && mem.isLooked) void touched(h, [call.file], { tone: 'orange', isShown: mem.showWrites })
-  else if (call.file) void noteTouches(h, [posix(call.file)], 'edit')
+  else if (call.file) void touchedNow(h, call.file)
   return result
 }

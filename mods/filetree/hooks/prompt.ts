@@ -4,7 +4,7 @@ import type { FileTree } from '../types'
 import type { Host } from './host'
 import { exists } from './listing'
 import { cwdOf, followCwd, reveal, sync } from './pane'
-import { settleBackground } from './scan'
+import { isLit, settleBackground } from './quiet'
 import { mem } from './session'
 import { resolve } from './shell'
 import { inside } from './tree'
@@ -40,14 +40,15 @@ export async function promptContext(h: Host, e: Args<'prompt.submit'>) {
   const context = [...(e.context ?? [])]
   if (!mem.isLooked) return context
   // The tree follows the folder in the background: a slow or failing listing never holds the prompt back.
-  void followCwd(h).then(moved => (moved ? undefined : sync(h))).catch(() => undefined)
+  const isSeen = await isLit(h)
+  if (isSeen) void followCwd(h).then(moved => (moved ? undefined : sync(h))).catch(() => undefined)
   const t = await h.tree()
   const isMoving = mem.follow && t.root !== (await cwdOf(h))
   const pick = mem.freshPick
   const isRecent = (await h.now()) - mem.freshPickAt <= PICK_FRESH_MS
   mem.freshPick = ''
   if (!isMoving && isRecent && t.selected && pick === t.selected && (await exists(h, t.selected))) context.push(`The user has this file selected in the file tree; "this" or "it" in the prompt likely refers to it: ${t.selected}`)
-  const mentions = mentionsOf(e.text, t)
+  const mentions = isSeen ? mentionsOf(e.text, t) : []
   if (mentions.length) void revealMentions(h, mentions)
   return context
 }

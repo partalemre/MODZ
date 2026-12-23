@@ -10,7 +10,7 @@ import { ESTIMATE_SYSTEM, estimatePrompt, parseEstimate, percentOf } from './per
 import { readPlans } from './plans'
 import { keepProjectFiles } from './project-files'
 import { refreshOpenPages } from './project-page'
-import { resolveRoots } from './roots'
+import { byRootName, resolveRoots, rootName } from './roots'
 import { isAgentFile, scanFiles, sessionOf } from './scan'
 import type { ScanIo } from './scan'
 import { withRequests } from './board-requests'
@@ -277,8 +277,10 @@ async function saveCache(io: Io, own: string, spec: { cache: Cache; before: read
   }
 }
 
-export const estimatesOf = async (io: Io): Promise<Record<string, Estimate>> => ((await io.storeGet(ESTIMATES_KEY).catch(() => undefined)) ?? {}) as Record<string, Estimate>
-export const hiddenOf = async (io: Io): Promise<string[]> => ((await io.storeGet(HIDDEN_KEY).catch(() => undefined)) ?? []) as string[]
+export const estimatesOf = async (io: Io): Promise<Record<string, Estimate>> =>
+  byRootName(((await io.storeGet(ESTIMATES_KEY).catch(() => undefined)) ?? {}) as Record<string, Estimate>)
+export const hiddenOf = async (io: Io): Promise<string[]> =>
+  (((await io.storeGet(HIDDEN_KEY).catch(() => undefined)) ?? []) as string[]).map(rootName)
 export const setHidden = (io: Io, roots: readonly string[]) => io.storeSet(HIDDEN_KEY, [...roots])
 
 const headOf = async (io: Io, path: string, chars: number): Promise<string> => (await io.read(path).catch(() => '')).slice(0, chars)

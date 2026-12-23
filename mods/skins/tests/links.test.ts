@@ -127,6 +127,13 @@ test('a line with a file link goes back to markdown with its path made whole', (
   expect(fileHref('/abs/x.ts', '/work')).toBe('file:///abs/x.ts')
 })
 
+test('a file link on Windows is one the app can open', () => {
+  expect(fileHref('src/a.ts', 'C:\\p')).toBe('file:///C:/p/src/a.ts')
+  expect(fileHref('.\\src\\a b.ts', 'C:\\p')).toBe('file:///C:/p/src/a%20b.ts')
+  expect(fileHref('D:\\q\\b.ts', 'C:\\p')).toBe('file:///D:/q/b.ts')
+  expect(fileHref('/c/p/a.ts#L3', 'C:\\p')).toBe('file:///C:/p/a.ts#L3')
+})
+
 test('links are on by default, and /skin links off|on switches them', () => {
   expect(DEFAULT_PREFS.links).toBe(true)
   expect(parsePrefs({ skin: 'nord' }, ['nord']).links).toBe(true)

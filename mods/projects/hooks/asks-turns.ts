@@ -32,7 +32,8 @@ export type ChatDigest = { asks: AskDraft[]; dropped: Record<string, number>; jo
 
 type Block = { type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }
 type Building = { draft: AskDraft; workMs: number; usage: Map<string, Usage>; launched: string[] }
-type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; clock: Clock; dropped: Record<string, number>; jobs: JobCall[] }
+/** A chat read so far: more of its rows can be walked on from here (asks-tail.ts). */
+export type Walk = { chat: string; lang: Lang; plan: PlanState; asks: Building[]; seen: Set<string>; clock: Clock; dropped: Record<string, number>; jobs: JobCall[] }
 
 const msOf = (iso: string): number => Date.parse(iso) || 0
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
@@ -40,7 +41,7 @@ const current = (walk: Walk): Building | undefined => walk.asks.at(-1)
 
 function startAsk(walk: Walk, line: UserLine): void {
   const before = current(walk)
-  if (before !== undefined) closeAsk(walk, before)
+  if (before !== undefined) closeAsk(before)
   const draft: AskDraft = {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`, chat: walk.chat, at: line.at, text: clip(line.text, TEXT_MAX), images: line.images, scope: '', follows: '',
     lists: [], tools: 0, ms: 0, tokens: 0, usd: 0, reply: '', helperUses: [], looseUses: [],
@@ -48,7 +49,7 @@ function startAsk(walk: Walk, line: UserLine): void {
   walk.asks.push({ draft, workMs: 0, usage: new Map(), launched: [] })
 }
 
-function closeAsk(walk: Walk, ask: Building): void {
+function closeAsk(ask: Building): void {
   ask.draft.ms = ask.workMs
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output
@@ -141,7 +142,7 @@ function stepOf(track: Track, ties: ReadonlyMap<Track, string[]>): AskStep {
   return {
     subject: track.subject, status: track.status, wasSeenUnderWay: isSeen, startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : '',
     ms: isSeen ? track.workMs : 0,
-    tools: track.tools, subs: track.subs, moreSubs: track.moreSubs, helpers: ties.get(track) ?? [],
+    tools: track.tools, subs: [...track.subs], moreSubs: track.moreSubs, helpers: ties.get(track) ?? [],
   }
 }
 
@@ -149,7 +150,7 @@ const listOf = (list: TrackList, ties: ReadonlyMap<Track, string[]>): AskList =>
 
 // A helper is filed under the ask whose list holds the step it served, so a step's helper ids are always found in its
 // own ask; one that served no step stays with the ask that launched it.
-function fileHelpers(walk: Walk, ties: ReadonlyMap<Track, string[]>): void {
+function fileHelpers(walk: Pick<Walk, 'plan' | 'asks'>, ties: ReadonlyMap<Track, string[]>): void {
   const placed = new Set<string>()
   for (const list of walk.plan.lists) {
     const owner = walk.asks[list.owner]?.draft
@@ -164,19 +165,34 @@ function fileHelpers(walk: Walk, ties: ReadonlyMap<Track, string[]>): void {
   }
 }
 
-/** A chat's asks, oldest first. A live chat's last turn ends only when its answer says so, like any other. */
-export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isLive: boolean }): ChatDigest {
-  const walk: Walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), clock: newClock(), dropped: {}, jobs: [] }
-  for (const event of rows.events) onEvent(walk, event)
-  const last = current(walk)
-  if (last !== undefined) closeAsk(walk, last)
-  fileHelpers(walk, helpersByStep(walk.plan))
+export const newWalk = (spec: { chat: string; lang: Lang }): Walk =>
+  ({ chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set(), clock: newClock(), dropped: {}, jobs: [] })
+
+export function walkOn(walk: Walk, events: readonly Event[]): void {
+  for (const event of events) onEvent(walk, event)
+}
+
+/** What a walk has come to, oldest first. The walk is left as it was, so it can go on: the open ask is closed, and the
+ * helpers filed, on copies. */
+export function digestOf(walk: Walk): ChatDigest {
+  const asks = walk.asks.map(ask => ({ ...ask, draft: { ...ask.draft, lists: [], helperUses: [], looseUses: [] } }))
+  const last = asks.at(-1)
+  if (last !== undefined) closeAsk(last)
+  fileHelpers({ plan: walk.plan, asks }, helpersByStep(walk.plan))
   // The app's rule: a message carries on the chat's current task unless its turn said first_task or new_task. The ask
   // before is itself a start or follows one, so the chain reaches the task's start.
-  walk.asks.forEach((ask, index) => {
+  asks.forEach((ask, index) => {
     const isStart = ask.draft.scope === 'first_task' || ask.draft.scope === 'new_task'
-    if (!isStart && index > 0) ask.draft.follows = walk.asks[index - 1]?.draft.id ?? ''
+    if (!isStart && index > 0) ask.draft.follows = asks[index - 1]?.draft.id ?? ''
   })
 
-  return { asks: walk.asks.map(ask => ask.draft), dropped: walk.dropped, jobs: walk.jobs }
+  return { asks: asks.map(ask => ask.draft), dropped: { ...walk.dropped }, jobs: [...walk.jobs] }
+}
+
+/** A chat's asks, oldest first. A live chat's last turn ends only when its answer says so, like any other. */
+export function digestChat(rows: FileRows, spec: { chat: string; lang: Lang; isLive: boolean }): ChatDigest {
+  const walk = newWalk(spec)
+  walkOn(walk, rows.events)
+
+  return digestOf(walk)
 }

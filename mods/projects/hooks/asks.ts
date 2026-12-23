@@ -3,7 +3,7 @@ import type { FileRows } from './asks-awk'
 import { digestHelper, foldChildren, metaOf } from './asks-helpers'
 import type { HelperDigest } from './asks-helpers'
 import type { JobCall } from './asks-jobs'
-import { digestChat } from './asks-turns'
+import { chatDigest } from './asks-tail'
 import type { AskDraft, ChatDigest } from './asks-turns'
 import { LIVE_MS } from './build'
 import type { Io } from './collect'
@@ -16,7 +16,8 @@ import { isAgentFile, sessionOf } from './scan'
 import type { Ask, FileSum, HelperRun } from '../types'
 
 // A project's asks from all its chats, newest first. Each chat is read once per change of its files: the digests sit
-// in memory and in `<own>/asks/<chat>.json`, so a fresh process starts warm and a refresh reads only the live chat.
+// in memory and in `<own>/asks/<chat>.json`, so a fresh process starts warm and a refresh reads only the live chat, and
+// of that only its new lines (asks-tail.ts).
 
 export type AsksIo = Pick<Io, 'spawn' | 'read' | 'write'>
 type Kept<T> = { stamp: string; digest: T }
@@ -82,7 +83,7 @@ async function refreshChat(io: AsksIo, chat: Chat, spec: ReadSpec): Promise<{ ca
   const known = new Set(chat.helpers.map(file => file.path))
   const isGone = Object.keys(cache.helpers).some(path => !known.has(path))
   if (!isMainStale && staleHelpers.length === 0 && !isGone) return { cache, isRead: true }
-  const read = await readRows(io, [...(isMainStale ? [chat.main.path] : []), ...staleHelpers.map(file => file.path)])
+  const read = await readRows(io, staleHelpers.map(file => file.path))
   const byPath = new Map(read.map(rows => [rows.path, rows]))
   const helpers: ChatCache['helpers'] = {}
   for (const file of chat.helpers) {
@@ -91,12 +92,12 @@ async function refreshChat(io: AsksIo, chat: Chat, spec: ReadSpec): Promise<{ ca
     if (rows !== undefined) helpers[file.path] = { stamp: helperStamp(file), digest: await helperOf(io, rows) }
     else if (kept !== undefined) helpers[file.path] = kept
   }
-  const mainRows = byPath.get(chat.main.path)
-  const main = mainRows === undefined ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest: digestChat(mainRows, { chat: id, lang: spec.lang, isLive: isLiveFile(chat.main, spec.nowMs) }) }
+  const digest = isMainStale ? await chatDigest(io, { path: chat.main.path, chat: id, lang: spec.lang }) : null
+  const main = digest === null ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest }
   const next = { ...cache, main, helpers }
   await saveCache(io, spec.own, { chat: id, cache: next })
 
-  return { cache: next, isRead: !isMainStale || mainRows !== undefined }
+  return { cache: next, isRead: !isMainStale || digest !== null }
 }
 
 function runOf(helper: HelperDigest, file: FileSum | undefined, nowMs: number): HelperRun {

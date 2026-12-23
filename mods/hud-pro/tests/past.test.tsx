@@ -145,6 +145,7 @@ function stubIo(spec: { out: string[]; code?: number; isListable?: boolean }) {
 
       return Object.assign(pieces, { result: Promise.resolve({ code: spec.code ?? 0 }) })
     },
+    read: async () => '',
   }
 
   return { io, runs }

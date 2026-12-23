@@ -1,4 +1,5 @@
 import { plainRows } from './asks-plain'
+import { readLines } from './asks-slices'
 import { LIST_TOOL_NAMES } from './leftoff'
 import type { ScanIo } from './scan'
 import type { Usage } from './prices'
@@ -17,7 +18,7 @@ import type { Usage } from './prices'
 //   K at                a helper's call that is not a list call (counted only)
 //   O at                a helper's prompt or a message sent to it: it opens one of its turns
 //   S at                any other line's time (main files only): a turn lasts until its last line
-//   E first last        the file's first and last time
+//   E first last bytes  the file's first and last time, and how many bytes were read (LC_ALL=C: length counts bytes)
 // JSON never holds a raw tab or newline, so a row is always one line and its JSON can be cut at the first tab.
 
 // One entry of an answer's `usage.iterations`: a call the answer made to an advisor, a second model billed at its own
@@ -29,8 +30,9 @@ const LIST_MATCH = LIST_TOOL_NAMES.map(name => `index($0, "\\"name\\":\\"${name}
 export const ASKS_AWK = String.raw`
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
-FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first = ""; last = ""; agent = index(file, "/subagents/") > 0; print "F\t" file }
+FNR == 1 { if (file != "") print "E\t" first "\t" last "\t" bytes; file = FILENAME; first = ""; last = ""; bytes = 0; agent = index(file, "/subagents/") > 0; print "F\t" file }
 {
+  bytes += length($0) + 1
   p = index($0, "\"timestamp\":\"")
   t = p ? substr($0, p + 13, 24) : ""
   if (p) { if (first == "") first = t; last = t }
@@ -64,7 +66,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   else if (isCall && ((LIST_MATCH) || (index($0, "\"name\":\"Bash\"") && (index($0, "codex") || index($0, "agy") || index($0, "agentapi"))))) print "A\t" $0
   else if (isCall) print "K\t" t
 }
-END { if (file != "") print "E\t" first "\t" last }
+END { if (file != "") print "E\t" first "\t" last "\t" bytes }
 `.replace('LIST_MATCH', () => LIST_MATCH).replaceAll('ADVISOR', () => ADVISOR_AWK)
 
 /** One transcript line the page reads, in file order. */
@@ -77,8 +79,9 @@ export type Event =
   | { kind: 'open'; at: string }
   | { kind: 'time'; at: string }
 
-// `isWhole`: the file's closing `E` row came, so it was read to its end; a run cut short leaves it false.
-export type FileRows = { path: string; first: string; last: string; events: Event[]; isWhole: boolean }
+// `isWhole`: the file's closing `E` row came, so it was read to its end; a run cut short leaves it false. `bytes`: how
+// far that was, so a chat that goes on is read from there (asks-tail.ts).
+export type FileRows = { path: string; first: string; last: string; events: Event[]; isWhole: boolean; bytes?: number }
 
 const TAB = '\t'
 const SYNTHETIC = '<synthetic>'
@@ -115,9 +118,10 @@ export function parseRows(text: string): FileRows[] {
       current = { path: line.slice(2), first: '', last: '', events: [], isWhole: false }
       files.push(current)
     } else if (line.startsWith('E\t') && current !== undefined) {
-      const [, first = '', last = ''] = line.split(TAB)
+      const [, first = '', last = '', bytes = '0'] = line.split(TAB)
       current.first = first
       current.last = last
+      current.bytes = Number(bytes)
       current.isWhole = true
     } else if (current !== undefined) {
       const event = eventOf(line)
@@ -144,12 +148,27 @@ async function runAwk(io: Pick<ScanIo, 'spawn'>, paths: readonly string[]): Prom
   }
 }
 
-// Without awk each file is read here; the engine reads none over 4 MiB, so a long chat stays unread on such a machine.
+// Adds a run of a file's lines to what was read of it before.
+function joinRows(rows: FileRows, more: FileRows | undefined): void {
+  if (more === undefined) return
+  for (const event of more.events) rows.events.push(event)
+  rows.first ||= more.first
+  rows.last = more.last || rows.last
+  rows.bytes = (rows.bytes ?? 0) + (more.bytes ?? 0)
+}
+
+/** A run of whole lines of the transcript `path` as its rows. */
+export const rowsOfLines = (path: string, text: string): FileRows | undefined => parseRows(plainRows(path, text))[0]
+
+// Without awk each file is read here, a slice at a time.
 async function readPlain(io: Pick<ScanIo, 'read'>, paths: readonly string[]): Promise<FileRows[]> {
   const files: FileRows[] = []
   for (const path of paths) {
-    const text = await io.read(path).catch(() => null)
-    if (text !== null) files.push(...parseRows(plainRows(path, text)))
+    const rows: FileRows = { path, first: '', last: '', events: [], isWhole: true, bytes: 0 }
+    const rest = await readLines(io, path, 0, text => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null)
+    if (rest === null) continue
+    if (rest !== '') joinRows(rows, rowsOfLines(path, rest))
+    files.push(rows)
   }
 
   return files

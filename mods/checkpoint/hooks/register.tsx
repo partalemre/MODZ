@@ -14,7 +14,7 @@ import { hookStage } from './stage-hook'
 import { armTurn, isWrite, turn } from './turn'
 import { setLang } from './lang'
 import { themeFrom } from './tidemark'
-import { META_KEY, enabledAtom, gitOf, greetHub, homeOf, isHelperAway, metaAtom, noteFolder, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
+import { META_KEY, diskFor, enabledAtom, gitOf, greetHub, homeOf, isHelperAway, metaAtom, noteFolder, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
 import { ask, confirm } from './undo'
 import { words } from './words'
 import type { CheckpointEntry } from '../types'
@@ -44,6 +44,8 @@ async function toggle($: EngineInterface, arg: string): Promise<void> {
 // What the list shows, read anew as it comes up (its own pane, or the page the hub draws).
 async function refresh($: EngineInterface): Promise<void> {
   try {
+    // A point still being listed would be missing from what is read here.
+    await turn.saved
     const repo = await repoOf($)
     const entries = repo === null ? [] : await list(runnerOf($), repo)
     await setView($, { entries, status: null, pending: null })
@@ -135,7 +137,7 @@ function hookCommands(on: On, settings: Settings): void {
     await greetHub($)
     const home = await homeOf($)
     void retireOld($, settings.keepDays).catch(cause => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: 'debug' }))
-    void dropStale(runnerOf($), home).catch(cause => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: 'debug' }))
+    void dropStale(runnerOf($), home, diskFor($, home)).catch(cause => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: 'debug' }))
 
     return done
   })
@@ -158,7 +160,8 @@ function hookTurns(on: On): void {
     if (!isWrite(e)) return next(e)
     if (turn.isArmed && (await read($, enabledAtom))) {
       turn.isArmed = false
-      turn.pending = take($, turn.label).then(ref => void (turn.ref = ref))
+      const { stored, saved } = take($, { label: turn.label, number: turn.number })
+      Object.assign(turn, { pending: stored, saved })
     }
     if (turn.pending !== null) await turn.pending
 
@@ -167,10 +170,12 @@ function hookTurns(on: On): void {
 
   // The turn's files and tools join its checkpoint once it ends.
   on('turn.complete', async ($, e, next) => {
-    const ref = turn.ref
+    // Read before the wait: the next prompt starts them anew.
+    const { saved } = turn
+    const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) }
     if (e.agentId === undefined) await noteFolder($)
-    if (e.agentId === undefined && ref !== null) {
-      const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) }
+    const ref = e.agentId === undefined ? await saved : null
+    if (ref !== null) {
       await saveMeta($, meta => ({ ...meta, [ref]: { ...meta[ref], ...done } })).catch(() => $.ui.log('checkpoint: could not keep turn notes', { to: 'debug' }))
     }
 

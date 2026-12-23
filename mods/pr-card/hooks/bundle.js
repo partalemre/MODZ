@@ -898,12 +898,15 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
+const SHELL_TOOL = /^(?:Bash|PowerShell)$/;
+const isShellTool = (tool) => typeof tool === "string" && SHELL_TOOL.test(tool);
+
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 const PR_CREATE = /(^|[\s;&|(])gh\s+pr\s+create\b/;
 const PR_COMMAND = /(^|[\s;&|(])gh\s+pr\s+(create|merge|view|checks|ready|edit|close|reopen|review|comment|checkout)\b/;
 const PR_SELECTOR = /\bgh\s+pr\s+\w+\s+(?:(?:-R|--repo)\s+\S+\s+|--?[\w-]+(?:=\S+)?\s+)*(\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)(?=[\s;&|)]|$)/;
 const REPO_FLAG = /(?:\s-R|--repo)[=\s]+([\w.-]+\/[\w.-]+)/;
-const CD_FIRST = /(^|[;&|(]\s*)cd\s/;
+const CD_FIRST = /(^|[;&|(]\s*)(?:cd|chdir|sl|pushd|Set-Location|Push-Location)\s/i;
 const MCP_PR = /(^|__)(create_pull_request|merge_pull_request|update_pull_request|pull_request_read|get_pull_request)$/;
 const STATES = { OPEN: "open", MERGED: "merged", CLOSED: "closed" };
 const REVIEWS = { APPROVED: "approved", CHANGES_REQUESTED: "changes", REVIEW_REQUIRED: "required" };
@@ -925,7 +928,7 @@ const VIEW_FIELDS = "url,title,author,createdAt,mergedAt,closedAt,state,isDraft,
 const isPrCreate = (command) => PR_CREATE.test(command);
 const commandOf = (input) => String(input?.command ?? "");
 const isPrCommand = (command) => PR_COMMAND.test(command);
-const isPrCall = (tool, input) => tool === "Bash" && isPrCommand(commandOf(input)) || MCP_PR.test(tool);
+const isPrCall = (tool, input) => isShellTool(tool) && isPrCommand(commandOf(input)) || MCP_PR.test(tool);
 function selectorOf(command) {
   if (CD_FIRST.test(command))
     return null;
@@ -1080,7 +1083,7 @@ async function follow($, e, output) {
   const ref = prRefOf(output) ?? prRefOf(command) ?? mcpRefOf(e);
   if (ref !== null)
     return track($, ref, { callId: e.tool_use_id, view: null });
-  const found = e.tool === "Bash" && !isPrCreate(command) ? await located($, command) : null;
+  const found = isShellTool(e.tool) && !isPrCreate(command) ? await located($, command) : null;
   if (found !== null)
     await track($, found.ref, { callId: e.tool_use_id, view: found.view });
 }

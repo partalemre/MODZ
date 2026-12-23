@@ -1,9 +1,9 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 //
-// Blast Radius: holds a risky Bash command and shows what it would change.
+// Blast Radius: holds a risky shell command and shows what it would change.
 //
-// tool.call (Bash): if the command is risky, work out its blast radius, draw a
+// tool.call (Bash, PowerShell): if the command is risky, work out its blast radius, draw a
 // card with Run anyway and Keep my work, and hold the call until one is pressed.
 // A command that would change nothing (no such file, no changes) runs with no card.
 // Any other command is weighed against the person's house rules, when they wrote
@@ -26,9 +26,16 @@ import { editHooks } from './collide'
 import { PANE_ID, SLEEP_TIMEOUT_MS, current, dropStaleTab, hold, markAnswered, take, unheld } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
 import { WHY, brokeWhy, refusal, whyOf } from './refuse'
+import { resolveDir } from './folder'
+import type { Place } from './folder'
+import { forgetBash, shellRun } from './git-bash'
 import { houseHooks, resetHouse } from './house'
+import { isWindowsPath } from './kit/os-path'
+import { readableLine } from './kit/powershell-unix'
+import { SHELL_TOOL } from './kit/shell-tool'
 import { setLang } from './lang'
 import { measure, missingFolder } from './measure'
+import type { Look } from './measure-plain'
 import type { Report, Run } from './report'
 import { pinned } from './pin'
 import { outsideScratch } from './scratch'
@@ -37,7 +44,6 @@ import { resolveLight } from './theme'
 import { viewOf } from './view'
 import { words } from './words'
 
-const CD_TIMEOUT_MS = 5000
 // How much of the command a refusal quotes back.
 const COMMAND_CHARS = 300
 
@@ -65,18 +71,6 @@ async function tellHub($: EngineInterface, command: string | null): Promise<void
   }
 }
 
-// Resolves a `cd` target to an absolute folder, or null if it doesn't exist.
-// The target is passed as an argument, never as source.
-const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`
-
-async function resolveDir($: EngineInterface, sessionCwd: string, dir: string): Promise<string | null> {
-  if (dir === '-') return null // `cd -` depends on the shell's history
-  const ran = await $.process.run(['bash', '-c', CD_SCRIPT, 'blast-radius', dir], { cwd: sessionCwd, timeoutMs: CD_TIMEOUT_MS })
-  const out = ran.stdout.trim()
-
-  return ran.exitCode === 0 && out !== '' ? out : null
-}
-
 type Risky = { mine: Held; risks: Risk[]; summary: string }
 
 /**
@@ -86,13 +80,19 @@ type Risky = { mine: Held; risks: Risk[]; summary: string }
 async function survey($: EngineInterface, risky: Risky): Promise<boolean> {
   const { mine } = risky
   const sessionCwd = await $.session.cwd()
-  const run: Run = (argv, options) => $.process.run(argv, options)
+  const run = shellRun((argv, options) => $.process.run(argv, options), sessionCwd)
+  // Only a path that is surely not there reads as nothing; any other failure is one to report.
+  const look: Look = path => $.fs.stat(path).catch(cause => {
+    if (/ENOENT/.test(String(cause))) return null
+    throw cause
+  })
+  const place: Place = { run, look, cwd: sessionCwd }
   for (const risk of risky.risks) {
-    const dir = risk.dir ? await resolveDir($, sessionCwd, risk.dir) : sessionCwd
+    const dir = risk.dir ? await resolveDir(place, risk.dir) : sessionCwd
     // A write under a folder that is not there yet (`mkdir -p out && cd out && … > file`) lands in a new
     // folder or, if the cd fails, here: measure it here.
     const where = dir ?? (risk.kind === 'overwrite' ? sessionCwd : null)
-    const report: Report = where === null ? missingFolder(risk) : await measure(run, risk, where)
+    const report: Report = where === null ? missingFolder(risk) : await measure(run, risk, where, isWindowsPath(sessionCwd) ? look : undefined)
     if (report.isEmpty) continue
     const cwd = dir ?? sessionCwd
     risky.summary = report.summary
@@ -189,10 +189,13 @@ function sayKept($: EngineInterface, decision: Decision | null): void {
 
 type On = Parameters<Register>[0]
 
+const commandOf = (e: object): string => String((e as { command?: unknown }).command ?? '')
+
 function holdHooks(on: On): void {
   on('session.start', async ($, e, next) => {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     resetHouse()
+    forgetBash()
     resetShip()
     try {
       await refreshTheme($)
@@ -203,9 +206,9 @@ function holdHooks(on: On): void {
     return next(e)
   })
 
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const command = String(e.command ?? '')
-    const risks = await outsideScratch($, classifyAll(command))
+  on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
+    const command = commandOf(e)
+    const risks = await outsideScratch($, classifyAll(readableLine(e.tool, command)))
     if (risks.length === 0) return next(e)
     if (await isUnattended($, e.agentId)) return (await refuseUnattended($, { command, risks, isSubagent: e.agentId !== undefined })) ?? next(e)
     const mine = await take(holdIo($), { command, signal: next.signal, canStrike: true })
@@ -230,7 +233,7 @@ function holdHooks(on: On): void {
   }).catch(($, e, next) => {
     // Fail closed: a hook that threw, overran or was re-entered refuses a risky command.
     if (String(next.error.kind) !== 're-entry' && next.called) return next(e)
-    const risk = classify(String(e.command ?? ''))
+    const risk = classify(readableLine(e.tool, commandOf(e)))
     if (risk === null) return next(e)
 
     return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label)

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { scopeOf } from '../hooks/key'
-import { newFake, paneOf, stub } from './stubs'
+import { listed, newFake, paneOf, stub } from './stubs'
 import type { Fake } from './stubs'
 
 // Files too large for a restore point: left out of it, kept by name, and named on the undo card.
@@ -18,6 +18,7 @@ async function saveTurn($: any, on: any, fake: Fake) {
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await $.prompt.submit({ text: 'cut the clip', ...PROMPT })
   await $.tool.call({ tool: 'Write', file_path: '/w/notes.md' })
+  await listed($)
 
   return stored
 }

@@ -43,7 +43,11 @@ const DAY_MS = 86_400_000
 const MONTH_DAYS = 30
 const YEAR_DAYS = 365
 
-export const isSecretPath = (path: string): boolean => SECRET_NAME.test(path.split('/').pop() ?? path) || SECRET_DIR.test(path)
+/** Whether a path names a file that may hold keys; a backslash counts as a slash, so a Windows one is told too. */
+export function isSecretPath(path: string): boolean {
+  const plain = path.replace(/\\/g, '/')
+  return SECRET_NAME.test(plain.split('/').pop() ?? plain) || SECRET_DIR.test(plain)
+}
 export const isImagePath = (path: string): boolean => IMAGE.test(path)
 export const isKnownBinary = (path: string): boolean => KNOWN_BINARY.test(path)
 // A NUL in the first bytes, or many replacement characters: bytes, not text.

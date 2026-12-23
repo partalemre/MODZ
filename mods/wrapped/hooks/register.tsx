@@ -10,20 +10,21 @@ import { linesOf, stateTree } from './states'
 import { openVideo } from './open-video'
 import { withHome } from './kit/home'
 import { setLang } from './kit/lang'
+import { homeFrom } from './kit/os-path'
 import { pinned } from './kit/pin'
 import { isAskedFor, isOffStage, shownOf } from './kit/stage'
 import { copyImage, sharedLine, shareOnX } from './share'
 import type { ShareIo } from './share'
 import { pagePic, pageWidth, slidesFor } from './story'
 import { panelWords } from './story-words'
-import { AWK, parseOutput, rootOf, transcriptPaths, yearBounds } from './scan'
+import { parseOutput, rootOf, transcriptPaths } from './scan'
+import { yearRows, type ScanIo } from './scan-run'
 import { dayKey, isWrapped, wrappedOf } from './stats'
 import { dayText, words } from './words'
 import type { Film, Shared, Wrapped, WrappedView } from '../types'
 
 const PANE = 'wrapped'
 const IDLE: WrappedView = { status: 'idle' }
-const SCAN_TIMEOUT_MS = 600_000
 const FILM_STEP_TIMEOUT_MS = 180_000
 const YEAR = /^20\d\d$/
 const DEFAULT_COLUMNS = 40
@@ -48,15 +49,21 @@ async function writeHub($: EngineInterface, wrapped: Wrapped | null): Promise<vo
   )
 }
 
+const scanIo = ($: EngineInterface): ScanIo => ({
+  run: (argv, init) => $.process.run(argv, init),
+  sizeOf: async path => (await $.fs.stat(path)).size,
+  read: (path, range) => $.fs.read(path, range),
+})
+
+// Where the person's Downloads folder is.
+const homeOf = ($: EngineInterface): Promise<string> =>
+  homeFrom(name => (name === 'HOME' ? $.env.get('HOME') : $.env.get('USERPROFILE')))
+
 async function scanYear($: EngineInterface, year: number): Promise<Wrapped | null> {
   const root = await read($, rootAtom)
   if (root === '') throw new Error(words().noRoot)
   const paths = await transcriptPaths(dir => $.fs.list(dir), root, new Date(year, 0, 1).getTime())
-  // shortcut: needs awk on PATH, so Windows without Git Bash lands in the failed state; a JS reader would need streaming file reads.
-  const ran = await $.process.run(['awk', '-v', `YEAR=${year}`, '-v', `BOUNDS=${yearBounds(year).join(',')}`, AWK], { stdin: paths.join('\n'), timeoutMs: SCAN_TIMEOUT_MS })
-  if (ran.exitCode !== 0) throw new Error(ran.stderr.trim().slice(0, 200) || `awk ended with ${ran.exitCode}`)
-
-  const raw = parseOutput(ran.stdout)
+  const raw = parseOutput(await yearRows(scanIo($), { paths, year }))
   const wrapped = wrappedOf(raw, { year, readAt: await $.clock.now() })
   if (wrapped === null) return null
   const shown = new Set([...wrapped.projects.map(row => row.name), ...wrapped.months.flatMap(month => (month.project === null ? [] : [month.project]))])
@@ -135,7 +142,7 @@ function filmIo($: EngineInterface) {
 
 // Half a minute of drawing and encoding, in its own dispatch; its frames' folder goes either way; the video opens.
 async function runFilm($: EngineInterface, spec: CardSpec): Promise<void> {
-  const home = await $.env.get('HOME')
+  const home = await homeOf($)
   const temp = await $.env.get('TMPDIR')
   const dir = `${(typeof temp === 'string' && temp !== '' ? temp : '/tmp').replace(/\/+$/, '')}/wrapped-film-${spec.wrapped.year}`
   const out = `${home}/Downloads/wrapped-${spec.wrapped.year}.mp4`
@@ -181,7 +188,7 @@ function navTree($: EngineInterface, ui: Table, view: ReadyView, count: number) 
 }
 
 const shareIo = ($: EngineInterface): ShareIo => ({
-  home: () => $.env.get('HOME'),
+  home: () => homeOf($),
   write: (path, text) => $.fs.write(path, text),
   run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
 })

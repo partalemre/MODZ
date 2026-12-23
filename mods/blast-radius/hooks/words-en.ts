@@ -67,6 +67,7 @@ const notes: Notes = {
   cannotListMigrations: 'The database changes waiting to run (migrations) aren\'t shown here: listing them would run your project\'s code before you answer.',
   unmeasured: reason => `Couldn't measure it: ${reason}`,
   missingFolder: dir => `The folder ${dir} wasn't found, so what would change couldn't be measured.`,
+  notOnDisk: path => `${path} is not a file or folder but a setting of the computer (its registry, for one), so what would be lost can't be measured.`,
   fromInput: label => `${label} acts on what its input lists, so what it would change can't be measured beforehand.`,
   findUnmeasured: 'This search also does something besides deleting, so it can\'t be tried safely first to list what it deletes.',
   device: path => `This writes straight to the device ${path}, which can wipe a whole disk.`,

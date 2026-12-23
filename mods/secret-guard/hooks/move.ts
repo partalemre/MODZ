@@ -1,4 +1,5 @@
 import type { Secret } from './detect'
+import { isInside } from './kit/os-path'
 import { resolvePath } from './tools'
 
 export type EnvEntry = { name: string; value: string; isNew: boolean }
@@ -104,6 +105,8 @@ export function withTokens(entries: EnvEntry[], tokens: (string | undefined)[]):
   return [...entries, ...spelled]
 }
 
+// The top of a Windows disk: nothing is above it.
+const DRIVE_ONLY = /^[A-Za-z]:$/
 const dirOf = (path: string): string => path.slice(0, path.lastIndexOf('/')) || '/'
 
 // The .env goes to the root of the repository holding the file (a worktree's own root, whose `.git` is a file),
@@ -112,9 +115,9 @@ export async function envRootOf(spec: { path: string; cwd: string; exists: (path
   const start = dirOf(resolvePath(spec.cwd, spec.path))
   for (let dir = start; ; dir = dirOf(dir)) {
     if (await spec.exists(`${dir}/.git`)) return { root: dir, isRepo: true }
-    if (dir === '/') break
+    if (dir === '/' || DRIVE_ONLY.test(dir)) break
   }
-  const isInSession = spec.cwd !== '' && `${start}/`.startsWith(`${spec.cwd}/`)
+  const isInSession = spec.cwd !== '/' && isInside(start, spec.cwd)
 
   return { root: isInSession ? spec.cwd : start, isRepo: false }
 }

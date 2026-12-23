@@ -5,6 +5,7 @@ import { biggestFirst, factsOf, metaOf, noteOf, shortName, stateOf, withCi } fro
 import { cardSvg } from './card-svg'
 import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
+import { isShellTool } from './kit/shell-tool'
 import { VIEW_FIELDS, isPrCall, isPrCreate, mcpRefOf, outputText, prRefOf, selectorOf, viewOf } from './parse'
 import type { PrRef } from './parse'
 import { words } from './words'
@@ -82,7 +83,7 @@ async function follow($: EngineInterface, e: { tool: unknown; command?: unknown;
   const ref = prRefOf(output) ?? prRefOf(command) ?? mcpRefOf(e)
   if (ref !== null) return track($, ref, { callId: e.tool_use_id, view: null })
   // A create that printed no link failed: the branch's other PR is not the one it meant.
-  const found = e.tool === 'Bash' && !isPrCreate(command) ? await located($, command) : null
+  const found = isShellTool(e.tool) && !isPrCreate(command) ? await located($, command) : null
   if (found !== null) await track($, found.ref, { callId: e.tool_use_id, view: found.view })
 }
 

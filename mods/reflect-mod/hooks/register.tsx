@@ -10,9 +10,10 @@ import { SYSTEM, checkPrompt, parseVerdict } from './policy'
 import { MAX_PROMPT, cleanRule, hasTrigger, isTrivial, looksSecret, remembered, standingExcerpt, withRule } from './rules'
 import { noteDecision } from './trace'
 import { setLang } from './lang'
+import { slashed } from './kit/os-path'
 import { wireCommands } from './commands'
 import { noteWritten } from './undo'
-import { MINE_COMMAND, wireMine } from './mine-wire'
+import { MINE_COMMAND, homeOf, wireMine } from './mine-wire'
 import { mineWords } from './mine-words'
 import { pinned } from './pin'
 import { words } from './words'
@@ -59,12 +60,12 @@ function io($: EngineInterface): Io {
 }
 
 async function fileFor($: EngineInterface, scope: Scope, root: string): Promise<string> {
-  return claudePaths((await $.env.get('HOME')) ?? '', root)[scope]
+  return claudePaths(await homeOf($), root)[scope]
 }
 
 /** The paths as the card shows them: the project's by its folder name, the global one from home. */
 function shownPaths(root: string): Record<Scope, string> {
-  return { project: `${root.split('/').filter(Boolean).at(-1) ?? '.'}/CLAUDE.md`, global: GLOBAL_DISPLAY }
+  return { project: `${slashed(root).split('/').filter(Boolean).at(-1) ?? '.'}/CLAUDE.md`, global: GLOBAL_DISPLAY }
 }
 
 async function refreshBand($: EngineInterface) {

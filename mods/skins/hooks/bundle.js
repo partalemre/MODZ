@@ -4073,6 +4073,11 @@ function absoluteOf(path, cwd) {
   }
   return `${drive}/${parts.join("/")}`;
 }
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
 const fileUrl = (path) => {
   const own = slashed(path);
   if (own.startsWith("//"))
@@ -4233,40 +4238,24 @@ const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)
 const LEARNED_KEY = "__modzSessionFolders";
 const holder = globalThis;
 const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const keyOf = (dir) => absoluteOf(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf(cwd), real);
 const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
-    return null;
-  const parts = [];
-  for (const part of whole.split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-}
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
-};
+const isUnder = (path, dir) => dir !== "/" && isInside(path, dir);
 function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
+  const cwd = absoluteOf(at.cwd, "/") ?? "";
+  const whole = absoluteOf(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
   const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  const real = at.realPath === undefined ? whole : absoluteOf(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const SCHEME$1 = /^file:\/\/(localhost)?(?=\/)/i;
+const DRIVE_SLASH = /^\/(?=[A-Za-z]:\/)/;
 const MAX_LINKS = 256;
 const MAX_HREF = 2048;
 const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
@@ -4279,7 +4268,7 @@ function pathOfHref(href) {
     return null;
   try {
     const path = decodeURIComponent(href.replace(SCHEME$1, ""));
-    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+    return path.startsWith("/") && !path.includes("\x00") ? path.replace(DRIVE_SLASH, "") : null;
   } catch {
     return null;
   }

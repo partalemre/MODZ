@@ -1,6 +1,138 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
 import { atom, update, read } from 'claude-code';
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+const baseName$1 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+function absoluteOf(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
+    return null;
+  const drive = DRIVE.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
+  const parts = [];
+  for (const part of whole.slice(drive.length).split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `${drive}/${parts.join("/")}`;
+}
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+const homeFrom = async (get) => await get("HOME") || await get("USERPROFILE") || "";
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
+const BROAD = ["", "Downloads", "Desktop", "Documents"];
+const BROAD_WINDOWS = [...BROAD, "OneDrive", "OneDrive/Desktop", "OneDrive/Documents"];
+const DRIVE_ROOT = /^[a-z]:$/;
+function isTooBroad(cwd, home) {
+  if (!isWindowsPath(cwd))
+    return cwd === "/" || BROAD.some((name) => cwd === (name === "" ? home : `${home}/${name}`));
+  const key = samePathKey(cwd);
+  if (DRIVE_ROOT.test(key) || isInside(home, cwd))
+    return true;
+  return BROAD_WINDOWS.some((name) => key === samePathKey(`${slashed(home)}/${name}`));
+}
+
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -n "$(find "$f" -mmin -720 2>/dev/null)" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`;
+const GC_WAIT_MS = 180000;
+const GC_STALE_MS = 43200000;
+const GC_LOOK_MS = 1000;
+const DAY_MS$2 = 86400000;
+function unixDisk(run, cwd) {
+  return {
+    copy: async (from, to) => (await run(["cp", from, to], { cwd })).exitCode === 0,
+    drop: async (path) => void await run(["rm", "-f", path], { cwd }),
+    removeFiles: async (paths) => void await run(["rm", "-f", "--", ...paths.map((path) => `${cwd}/${path}`)], { cwd }),
+    larger: async (paths, kb) => {
+      const out = await run(["find", ...paths.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", `+${kb}k`, "-print"], { cwd });
+      return out.stdout.split(`
+`).filter((line) => line !== "").map((line) => line.replace(/^\.\//, ""));
+    },
+    write: async (path, text) => void await run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "sh", path], { cwd, stdin: text }),
+    waitForGc: async (gitDir) => void await run(["sh", "-c", WAIT_FOR_GC, "sh", gitDir], { cwd, timeoutMs: GC_WAIT_MS }).catch(() => null),
+    dropOld: async (dir, days) => void await run(["find", dir, "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "*.git", "-mtime", `+${days}`, "-exec", "rm", "-rf", "{}", "+"], { cwd })
+  };
+}
+function orMissing(cause) {
+  if (/ENOENT/.test(String(cause)))
+    return null;
+  throw cause;
+}
+async function isCollecting(io, gitDir) {
+  const path = `${gitDir}/gc.pid`;
+  const found = await io.stat(path).catch(orMissing);
+  if (found === null || await io.now() - found.mtimeMs > GC_STALE_MS)
+    return false;
+  const pid = /^\d+/.exec(await io.read(path))?.[0];
+  return pid !== undefined && /^git/im.test((await io.run(["tasklist", "/FI", `PID eq ${pid}`, "/NH"])).stdout);
+}
+async function waitForGc(io, gitDir) {
+  const until = await io.now() + GC_WAIT_MS;
+  while (await isCollecting(io, gitDir) && await io.now() < until)
+    await io.sleep(GC_LOOK_MS);
+}
+async function removeTree(io, dir) {
+  for (const entry of await io.list(dir)) {
+    const path = `${dir}/${entry.name}`;
+    if (entry.kind === "dir")
+      await removeTree(io, path);
+    else
+      await io.remove(path);
+  }
+  await io.remove(dir);
+}
+function plainDisk(io, root) {
+  const remove = async (path) => void await io.remove(path).catch(orMissing);
+  const at = (path) => `${root}/${path}`;
+  return {
+    copy: async (from, to) => {
+      if (await io.stat(from).catch(orMissing) === null)
+        return false;
+      await io.copy(from, to);
+      return true;
+    },
+    drop: remove,
+    removeFiles: async (paths) => {
+      for (const path of paths)
+        await remove(at(path));
+    },
+    larger: async (paths, kb) => {
+      const sizes = await Promise.all(paths.map((path) => io.stat(at(path)).then(({ kind, size }) => kind === "file" ? size : 0, () => 0)));
+      return paths.filter((_, i) => (sizes[i] ?? 0) > kb * 1024);
+    },
+    write: io.write,
+    waitForGc: (gitDir) => waitForGc(io, gitDir).catch(() => {
+      return;
+    }),
+    dropOld: async (dir, days) => {
+      const cut = await io.now() - days * DAY_MS$2;
+      for (const { name, kind } of await io.list(dir).catch(orMissing) ?? []) {
+        const isOld = kind === "dir" && name.endsWith(".git") && (await io.stat(`${dir}/${name}`)).mtimeMs < cut;
+        if (isOld)
+          await removeTree(io, `${dir}/${name}`);
+      }
+    }
+  };
+}
+
 const SLUG_MAX = 120;
 const SLUG_TAIL = 60;
 const SEED_A = 3735928559;
@@ -27,18 +159,17 @@ function hash53(text) {
   b = Math.imul(b ^ b >>> 16, FOLD_A) ^ Math.imul(a ^ a >>> 13, FOLD_B);
   return TWO_32 * (HIGH_BITS & b) + (a >>> 0);
 }
-const keyOf = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX$1)}`;
-const scopeOf = (root, session) => `refs/checkpoints/${keyOf(root)}/${slug(session)}/`;
+const keyOf$1 = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX$1)}`;
+const scopeOf = (root, session) => `refs/checkpoints/${keyOf$1(root)}/${slug(session)}/`;
 
 const KEEP = 30;
+const PRUNE_SLACK = 4;
 const HEAD_TRAILER = "Checkpoint-Head";
 const INDEX_TRAILER = "Checkpoint-Index";
 const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/", ".nuxt/", "dist/", "build/", "target/", ".gradle/", ".dart_tool/", "Pods/", ".cache/", ".DS_Store"];
 const DEFAULT_FILE_MB = 5;
 const limits = { fileMb: DEFAULT_FILE_MB };
 const KB_PER_MB$1 = 1024;
-const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -n "$(find "$f" -mmin -720 2>/dev/null)" ] && ps -p "$(cut -d' ' -f1 "$f")" -o comm= 2>/dev/null | grep -q git; do sleep 1; done`;
-const GC_WAIT_MS = 180000;
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
 const RADIX = 36;
@@ -73,34 +204,41 @@ function chunks(items) {
     out.push(items.slice(i, i + ARGV_CHUNK));
   return out;
 }
+const diskOf = (run, repo) => repo.disk ?? unixDisk(run, repo.root);
 const literal = (path) => `:(literal)${path}`;
-const BROAD = ["", "Downloads", "Desktop", "Documents"];
 const STORE_DAYS = 30;
-const storeOf = (home) => `${home}/.cache/claude-checkpoint`;
-async function dropStale$1(run, home) {
+const storeOf = (home) => `${slashed(home)}/.cache/claude-checkpoint`;
+async function dropStale$1(run, home, disk = unixDisk(run, home)) {
   if (home === "")
     return;
-  await run(["find", storeOf(home), "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "*.git", "-mtime", `+${STORE_DAYS}`, "-exec", "rm", "-rf", "{}", "+"], { cwd: home });
+  await disk.dropOld(storeOf(home), STORE_DAYS);
 }
 async function locate(run, opts) {
   const { cwd, home, bin } = opts;
+  const withDisk = (repo) => {
+    const disk = opts.diskAt?.(repo.root);
+    return disk === undefined ? repo : { ...repo, disk };
+  };
   const found = await run([bin, "rev-parse", "--show-toplevel", "--absolute-git-dir"], { cwd });
   const [root, gitDir] = found.stdout.trim().split(`
 `);
   if (found.exitCode === 0 && root !== undefined && gitDir !== undefined)
-    return { root, gitDir, isShadow: false, bin };
-  if (home === "" || cwd === "/" || BROAD.some((name) => cwd === (name === "" ? home : `${home}/${name}`)))
+    return withDisk({ root, gitDir, isShadow: false, bin });
+  if (home === "" || isTooBroad(cwd, home))
     return null;
-  const repo = { root: cwd, gitDir: `${storeOf(home)}/${keyOf(cwd)}.git`, isShadow: true, bin };
+  const isWindows = isWindowsPath(cwd);
+  const repo = withDisk({ root: slashed(cwd), gitDir: `${storeOf(home)}/${keyOf$1(isWindows ? samePathKey(cwd) : cwd)}.git`, isShadow: true, bin });
   const probe = await run([bin, `--git-dir=${repo.gitDir}`, "rev-parse", "--git-dir"], { cwd });
   if (probe.exitCode !== 0 && opts.isProbeOnly === true)
     return null;
   if (probe.exitCode !== 0) {
     await git(run, { ...repo, isShadow: false }, ["init", "-q", "--bare", repo.gitDir]);
     await git(run, { ...repo, isShadow: false }, [`--git-dir=${repo.gitDir}`, "config", "core.bare", "false"]);
-    await run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "sh", `${repo.gitDir}/info/exclude`], { cwd, stdin: SHADOW_SKIP.join(`
+    if (isWindows)
+      await git(run, { ...repo, isShadow: false }, [`--git-dir=${repo.gitDir}`, "config", "core.autocrlf", "false"]);
+    await diskOf(run, repo).write(`${repo.gitDir}/info/exclude`, SHADOW_SKIP.join(`
 `) + `
-` });
+`);
   }
   return repo;
 }
@@ -108,49 +246,68 @@ async function bigFiles(run, repo, env) {
   const listed = await run(argvOf(repo, ["ls-files", "-o", "--exclude-standard", "-z"]), { cwd: repo.root, env });
   const untracked = listed.stdout.split("\x00").filter((path) => path !== "");
   const big = [];
-  for (const part of chunks(untracked)) {
-    const out = await run(["find", ...part.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", `+${Math.round(limits.fileMb * KB_PER_MB$1)}k`, "-print"], { cwd: repo.root });
-    big.push(...out.stdout.split(`
-`).filter((line) => line !== "").map((line) => line.replace(/^\.\//, "")));
-  }
+  for (const part of chunks(untracked))
+    big.push(...await diskOf(run, repo).larger(part, Math.round(limits.fileMb * KB_PER_MB$1)));
   return big;
 }
-async function writeTree(run, repo) {
+async function headOf(run, repo) {
+  const found = await run(argvOf(repo, ["rev-parse", "--verify", "-q", "HEAD"]), { cwd: repo.root });
+  return found.exitCode === 0 ? found.stdout.trim() : null;
+}
+async function storeTree(run, repo) {
+  const disk = diskOf(run, repo);
   const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`;
   const env = { GIT_INDEX_FILE: index };
-  await run(["rm", "-f", index], { cwd: repo.root });
+  const drop = () => disk.drop(index).catch(() => {
+    return;
+  });
   try {
-    const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
-    const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
-    const big = await bigFiles(run, repo, env);
+    const isCopied = !repo.isShadow && await disk.copy(`${repo.gitDir}/index`, index);
+    const [staged, big, head] = await Promise.all([
+      isCopied ? run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null,
+      bigFiles(run, repo, env),
+      headOf(run, repo)
+    ]);
     if (repo.isShadow)
-      await run(["sh", "-c", WAIT_FOR_GC, "sh", repo.gitDir], { cwd: repo.root, timeoutMs: GC_WAIT_MS }).catch(() => null);
+      await disk.waitForGc(repo.gitDir);
     await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
     for (const part of chunks(big)) {
       await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
     }
     const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
-    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null, big };
-  } finally {
-    await run(["rm", "-f", index], { cwd: repo.root });
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null, big, head, drop };
+  } catch (error) {
+    await drop();
+    throw error;
   }
 }
+async function writeTree(run, repo) {
+  const { tree, index, big, drop } = await storeTree(run, repo);
+  await drop();
+  return { tree, index, big };
+}
 async function commitOf(run, repo, spec) {
-  const found = await run(argvOf(repo, ["rev-parse", "--verify", "-q", "HEAD"]), { cwd: repo.root });
-  const head = found.exitCode === 0 ? found.stdout.trim() : null;
+  const { tree, index, head } = spec.stored;
   const commitTree = (args) => gitWith(run, repo, { args: ["commit-tree", ...args], init: { env: IDENTITY } });
-  const staged = spec.index === null ? null : await commitTree([spec.index, "-m", "checkpoint index"]);
+  const staged = index === null ? null : await commitTree([index, "-m", "checkpoint index"]);
   const parents = [head, staged].flatMap((parent) => parent === null ? [] : ["-p", parent]);
-  const trailers = [head === null ? "" : `${HEAD_TRAILER}: ${head}`, staged === null ? "" : `${INDEX_TRAILER}: ${spec.index}`].filter(Boolean);
+  const trailers = [head === null ? "" : `${HEAD_TRAILER}: ${head}`, staged === null ? "" : `${INDEX_TRAILER}: ${index}`].filter(Boolean);
   const message = trailers.length === 0 ? [] : ["-m", trailers.join(`
 `)];
-  return commitTree([spec.tree, ...parents, "-m", spec.label, ...message]);
+  return commitTree([tree, ...parents, "-m", spec.label, ...message]);
+}
+async function pointAt(run, repo, spec) {
+  try {
+    const commit = await commitOf(run, repo, spec);
+    await git(run, repo, ["update-ref", `${repo.scope}${spec.ref}`, commit]);
+    return commit;
+  } finally {
+    await spec.stored.drop();
+  }
 }
 async function snapshot(run, repo, opts) {
-  const written = await writeTree(run, repo);
-  const commit = await commitOf(run, repo, { label: opts.label, ...written });
-  await git(run, repo, ["update-ref", `${repo.scope}${opts.ref}`, commit]);
-  return { commit, big: written.big };
+  const stored = await storeTree(run, repo);
+  return { commit: await pointAt(run, repo, { ...opts, stored }), big: stored.big };
 }
 async function takenWith(run, repo, commit) {
   const body = await run(argvOf(repo, ["log", "-1", "--format=%B", commit]), { cwd: repo.root });
@@ -163,7 +320,7 @@ async function madeSince(run, repo, head) {
   const out = await run(argvOf(repo, ["rev-list", "--count", head === null ? "HEAD" : `${head}..HEAD`]), { cwd: repo.root });
   return out.exitCode === 0 ? Number(out.stdout.trim()) || 0 : 0;
 }
-async function list(run, repo) {
+async function list$1(run, repo) {
   const format = "%(refname)%09%(objectname)%09%(committerdate:unix)%09%(subject)";
   const out = await git(run, repo, ["for-each-ref", "--sort=-committerdate", `--format=${format}`, repo.scope]);
   return out.split(`
@@ -172,17 +329,17 @@ async function list(run, repo) {
     return { ref, commit, at: Number(unix) * 1000, label: rest.join("\t") };
   });
 }
-async function prune(run, repo, keep = KEEP) {
-  const all = await list(run, repo);
-  const stale = all.slice(keep);
-  if (stale.length === 0)
+async function prune(run, repo, slack = 0) {
+  const all = await list$1(run, repo);
+  const stale = all.slice(KEEP);
+  if (stale.length <= slack)
     return all;
   const stdin = stale.map((entry) => `delete ${entry.ref}
 `).join("");
   await gitWith(run, repo, { args: ["update-ref", "--stdin"], init: { stdin } });
   if (repo.isShadow)
     await run(argvOf(repo, ["gc", "--auto", "--quiet"]), { cwd: repo.root });
-  return all.slice(0, keep);
+  return all.slice(0, KEEP);
 }
 function parseNameStatus(out) {
   const parts = out.split("\x00").filter((part) => part !== "");
@@ -220,7 +377,7 @@ async function apply(run, repo, opts) {
     await git(run, repo, ["restore", `--source=${opts.commit}`, "--worktree", "--", ...part.map(literal)]);
   }
   for (const part of chunks(opts.plan.remove)) {
-    await run(["rm", "-f", "--", ...part.map((path) => `${repo.root}/${path}`)], { cwd: repo.root });
+    await diskOf(run, repo).removeFiles(part);
   }
   if (opts.index !== null && !repo.isShadow)
     await git(run, repo, ["read-tree", opts.index]);
@@ -247,7 +404,7 @@ function rowOf(line) {
 }
 const rowsOf = (out) => out.split(`
 `).flatMap((line) => rowOf(line) ?? []);
-async function listed(run, git) {
+async function listed$1(run, git) {
   const out = await run([...git.argv, "for-each-ref", `--format=${FORMAT}`, "refs/checkpoints"], { cwd: git.cwd });
   return out.exitCode === 0 && !out.isStdoutTruncated ? rowsOf(out.stdout) : null;
 }
@@ -269,7 +426,7 @@ async function sizeKb(run, dir) {
   return out.exitCode === 0 ? Number(out.stdout.split("\t")[0]) || 0 : 0;
 }
 async function dropStale(run, git, cut) {
-  const stale = staleRefs(await listed(run, git) ?? [], cut);
+  const stale = staleRefs(await listed$1(run, git) ?? [], cut);
   if (stale.refs.length === 0)
     return { points: 0, chats: 0 };
   const out = await run([...git.argv, "update-ref", "--stdin"], { cwd: git.cwd, stdin: stale.refs.map((ref) => `delete ${ref}
@@ -376,6 +533,7 @@ const EN = {
   undoing: "Undoing…",
   noRepo: "This folder has no version history (git).",
   alreadyThere: "The files already match this restore point.",
+  notSaved: "Couldn't save a restore point: what Claude changes now can't be undone from here.",
   failed: "Couldn't undo; the reason is in Claude Code's log (debug log).",
   planChanged: "The files changed after you were asked, so nothing was undone. Check the new count below and press again.",
   failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
@@ -422,6 +580,7 @@ const TR = {
   undoing: "Geri alınıyor…",
   noRepo: "Bu klasörün sürüm geçmişi (git) yok.",
   alreadyThere: "Dosyalar zaten bu noktadaki gibi.",
+  notSaved: "Geri dönüş noktası kaydedilemedi: Claude'un şimdi yaptığı değişiklikler buradan geri alınamaz.",
   failed: "Geri alınamadı; nedeni Claude Code günlüğünde (debug log).",
   planChanged: "Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.",
   failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
@@ -456,6 +615,7 @@ const TOOL_GLYPH = {
   NotebookEdit: "E",
   Write: "W",
   Bash: "$",
+  PowerShell: "$",
   Read: "R",
   Grep: "S",
   Glob: "S",
@@ -918,7 +1078,7 @@ function rect(spec) {
   const cls = spec.className === undefined ? "" : ` class="${spec.className}"`;
   return `<rect${cls} x="${px(spec.x)}" y="${px(spec.y)}" width="${px(spec.w)}" height="${px(spec.h)}" rx="${spec.rx ?? 0}" style="${fill}${stroke}"/>`;
 }
-function line(spec) {
+function line$1(spec) {
   const dash = spec.dash === undefined ? "" : ` stroke-dasharray="${spec.dash}"`;
   return `<line x1="${px(spec.x1)}" y1="${px(spec.y1)}" x2="${px(spec.x2)}" y2="${px(spec.y2)}" stroke-width="1"${dash} style="stroke:var(--${spec.ink})"/>`;
 }
@@ -983,8 +1143,8 @@ function dotOf(spec) {
 }
 const DOT_CLEAR = 6;
 function railOf(spec) {
-  const above = spec.isFirst ? "" : line({ x1: DOT_X, y1: 0, x2: DOT_X, y2: DOT_Y - DOT_CLEAR, ink: "line" });
-  const below = spec.isLast ? "" : line({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: "line" });
+  const above = spec.isFirst ? "" : line$1({ x1: DOT_X, y1: 0, x2: DOT_X, y2: DOT_Y - DOT_CLEAR, ink: "line" });
+  const below = spec.isLast ? "" : line$1({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: "line" });
   return above + below;
 }
 function railSvg(frame, spec) {
@@ -1502,7 +1662,10 @@ const MIB = KIB * KIB;
 const DAY_MS = 86400000;
 const MONTH_DAYS = 30;
 const YEAR_DAYS = 365;
-const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+function isSecretPath(path) {
+  const plain = path.replace(/\\/g, "/");
+  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
+}
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const BAD_CHAR_SHARE = 50;
@@ -1582,41 +1745,24 @@ const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)
 const LEARNED_KEY = "__modzSessionFolders";
 const holder = globalThis;
 const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const keyOf = (dir) => absoluteOf(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf(cwd), real);
 const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
-    return null;
-  const parts = [];
-  for (const part of whole.split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-}
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
-};
+const isUnder = (path, dir) => dir !== "/" && isInside(path, dir);
 function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
+  const cwd = absoluteOf(at.cwd, "/") ?? "";
+  const whole = absoluteOf(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
   const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  const real = at.realPath === undefined ? whole : absoluteOf(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
@@ -2104,12 +2250,551 @@ function isReadingSegment(segment) {
 }
 const isReadOnly = (command) => command.split(SEPARATORS).every(isReadingSegment);
 
+function bashWord(text, isKept = false) {
+  const own = isKept ? text : text.replace(/\\/g, "/");
+  if (/^[\w./:=@%+-]+$/.test(own))
+    return own;
+  if (!own.includes("'"))
+    return `'${own}'`;
+  return /[$`"\\]/.test(own) ? `'${own.replace(/'/g, "’")}'` : `"${own}"`;
+}
+
+const PIECE = /"([^"]*)"|(&&|\|\||[&|])|(\d?>>?(?:&\d)?)|((?:\^.|[^\s"&|>])+)/g;
+const FLAG = /^\/[a-z](?::\S*)?$/i;
+const NOWHERE = /^nul$/i;
+const FOUND_EVERYWHERE = /[*?]/;
+const plain = (text) => text.replace(/%(\w+)%/g, (_, name) => `$${name.toUpperCase() === "USERPROFILE" ? "HOME" : name.toUpperCase()}`);
+const quoted = (words) => words.map((word) => bashWord(plain(word))).join(" ");
+function sayDelete(paths, flags) {
+  if (!flags.includes("s"))
+    return `${/[qf]/.test(flags) ? "rm -f" : "rm"} ${quoted(paths)}`;
+  return paths.map((path) => {
+    const own = plain(path).replace(/\\/g, "/");
+    const name = baseName$1(own);
+    const folder = own.slice(0, own.length - name.length).replace(/(?<=[^:/])\/$/, "");
+    return FOUND_EVERYWHERE.test(name) ? `find ${bashWord(folder || ".")} -name ${bashWord(name)} -delete` : `rm -rf ${bashWord(own)}`;
+  }).join(`
+`);
+}
+function sayOne(words) {
+  const name = baseName$1((words[0] ?? "").replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "");
+  const verb = name.toLowerCase();
+  const paths = words.slice(1).filter((word) => !FLAG.test(word));
+  const flags = words.slice(1).filter((word) => FLAG.test(word)).join("").toLowerCase();
+  if (verb === "rd" || verb === "rmdir")
+    return `${flags.includes("s") ? "rm -rf" : "rmdir"} ${quoted(paths)}`;
+  if (verb === "del" || verb === "erase")
+    return sayDelete(paths, flags);
+  if (verb === "copy" || verb === "xcopy")
+    return `cp ${quoted(paths)}`;
+  if (verb === "move")
+    return `mv ${quoted(paths)}`;
+  if (verb === "md" || verb === "mkdir")
+    return `mkdir -p ${quoted(paths)}`;
+  if (verb === "cd" || verb === "chdir")
+    return `cd ${quoted(paths)}`;
+  if (verb === "type")
+    return `cat ${quoted(paths)}`;
+  if (verb === "format")
+    return `dd of=/dev/${paths[0]?.replace(":", "") ?? "disk"}`;
+  if (["dir", "echo", "set", "rem", "ver", "where", "cls", "if", "pause"].includes(verb))
+    return "echo";
+  return `${bashWord(name)} ${quoted(words.slice(1))}`.trim();
+}
+function cmdToUnix(given) {
+  const line = given.length === 1 ? given[0] ?? "" : given.map((word) => /\s/.test(word) ? `"${word}"` : word).join(" ");
+  const lines = [];
+  let words = [];
+  let writes = "";
+  let sign = "";
+  const end = () => {
+    if (words.length > 0)
+      lines.push(`${sayOne(words)}${writes}`);
+    words = [];
+    writes = "";
+  };
+  for (const [, text, separator, redirect, bare] of line.matchAll(PIECE)) {
+    const word = text ?? bare?.replace(/\^(.)/g, "$1") ?? "";
+    if (separator !== undefined)
+      end();
+    else if (redirect !== undefined)
+      sign = redirect.includes("&") ? "" : redirect;
+    else if (sign === "")
+      words.push(word);
+    else {
+      if (!sign.startsWith("2") && !NOWHERE.test(word))
+        writes += ` ${sign.replace("1", "")} ${quoted([word])}`;
+      sign = "";
+    }
+  }
+  end();
+  return lines.join(`
+`);
+}
+
+const BLANK = /[ \t\r,]/;
+const WORD_END = /[\s;|&,>)}]/;
+const CLOSER = { "(": ")", "{": "}" };
+const STREAM = /^[1-6*]$/;
+const OUTPUT_STREAMS = new Set(["", "1", "*"]);
+const ESCAPES = { n: `
+`, r: "\r", t: "\t", 0: "\x00" };
+const MAX_DEPTH = 50;
+const blankCommand = () => ({ words: [], isCalled: false, isPiped: false, writes: [] });
+const blankWord = () => ({ text: "", isQuoted: false, isKnown: true, isListed: false, groups: [] });
+
+class Reader {
+  text;
+  at = 0;
+  depth = 0;
+  constructor(text) {
+    this.text = text;
+  }
+  commands(close) {
+    const done = [];
+    let now = blankCommand();
+    const end = (isPiped) => {
+      if (now.words.length > 0 || now.writes.length > 0)
+        done.push({ ...now, isPiped });
+      now = blankCommand();
+    };
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      if (c === close) {
+        this.at += 1;
+        break;
+      }
+      const size = this.separator(now);
+      if (size > 0) {
+        end(c === "|" && size === 1);
+        this.at += size;
+      } else if (this.skipsBlank(now) || this.skipsComment())
+        continue;
+      else if (c === "&") {
+        now.isCalled = true;
+        this.at += 1;
+      } else if (c === ">")
+        this.redirect(now);
+      else if (c === ")" || c === "}")
+        this.at += 1;
+      else
+        now.words.push(this.word());
+    }
+    end(false);
+    return done;
+  }
+  separator(now) {
+    const two = this.text.slice(this.at, this.at + 2);
+    if (two === "&&" || two === "||")
+      return 2;
+    const c = this.text[this.at] ?? "";
+    return c === ";" || c === `
+` || c === "|" || c === "&" && now.words.length > 0 ? 1 : 0;
+  }
+  skipsBlank(now) {
+    const isJoined = this.text[this.at] === "`" && /^`\r?\n/.test(this.text.slice(this.at, this.at + 3));
+    if (!isJoined && !BLANK.test(this.text[this.at] ?? ""))
+      return false;
+    const last = now.words.at(-1);
+    if (this.text[this.at] === "," && last !== undefined)
+      last.isListed = true;
+    this.at += isJoined ? 2 : 1;
+    return true;
+  }
+  skipsComment() {
+    const isBlock = this.text.startsWith("<#", this.at);
+    if (!isBlock && this.text[this.at] !== "#")
+      return false;
+    const end = this.text.indexOf(isBlock ? "#>" : `
+`, this.at);
+    const after = isBlock ? end + 2 : end;
+    this.at = end < 0 ? this.text.length : after;
+    return true;
+  }
+  redirect(now) {
+    const last = now.words.at(-1);
+    const isStream = last !== undefined && !last.isQuoted && STREAM.test(last.text) && this.text[this.at - 1] === last.text;
+    const stream = isStream ? now.words.pop()?.text ?? "" : "";
+    const isAppend = this.text[this.at + 1] === ">";
+    this.at += isAppend ? 2 : 1;
+    if (/^&\d/.test(this.text.slice(this.at, this.at + 2))) {
+      this.at += 2;
+      return;
+    }
+    while (/[ \t]/.test(this.text[this.at] ?? ""))
+      this.at += 1;
+    const target = this.word();
+    if (OUTPUT_STREAMS.has(stream) && target.text !== "")
+      now.writes.push({ target, isAppend });
+  }
+  word() {
+    const word = blankWord();
+    const start = this.at;
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      const next = this.text[this.at + 1] ?? "";
+      if (WORD_END.test(c))
+        break;
+      if (c === "=" && /^\$[\w:]+$/.test(word.text) && !word.isQuoted)
+        break;
+      if (c === "'" || c === '"')
+        this.quoted(word, start);
+      else if (c === "@" && (next === "'" || next === '"'))
+        this.hereString(word);
+      else if (c === "`")
+        this.escape(word);
+      else if (c === "(" || c === "{") {
+        if (this.at > start && !/[$@]$/.test(word.text))
+          break;
+        this.group(word);
+      } else {
+        if (c === "$" && /[\w{:?^$]/.test(next))
+          word.isKnown = false;
+        word.text += c;
+        this.at += 1;
+      }
+    }
+    if (this.at === start)
+      word.text = this.text[this.at++] ?? "";
+    return word;
+  }
+  escape(word) {
+    word.text += this.text[this.at + 1] ?? "";
+    this.at += 2;
+  }
+  group(word) {
+    const start = this.at;
+    const close = CLOSER[this.text[start] ?? ""] ?? ")";
+    this.at += 1;
+    word.isKnown = false;
+    if (this.depth >= MAX_DEPTH) {
+      word.text += this.text[start];
+      return;
+    }
+    this.depth += 1;
+    word.groups.push(this.commands(close));
+    this.depth -= 1;
+    word.text += this.text.slice(start, this.at);
+  }
+  quoted(word, start) {
+    if (this.at === start)
+      word.isQuoted = true;
+    const quote = this.text[this.at] ?? "";
+    this.at += 1;
+    while (this.at < this.text.length) {
+      const c = this.text[this.at] ?? "";
+      if (c === quote && this.text[this.at + 1] === quote) {
+        word.text += quote;
+        this.at += 2;
+      } else if (c === quote) {
+        this.at += 1;
+        return;
+      } else
+        this.quotedLetter(word, quote);
+    }
+  }
+  quotedLetter(word, quote) {
+    const c = this.text[this.at] ?? "";
+    const next = this.text[this.at + 1] ?? "";
+    if (quote === '"' && c === "`") {
+      word.text += ESCAPES[next] ?? next;
+      this.at += 2;
+    } else if (quote === '"' && c === "$" && next === "(") {
+      word.text += c;
+      this.at += 1;
+      this.group(word);
+    } else {
+      if (quote === '"' && c === "$" && /[\w{]/.test(next))
+        word.isKnown = false;
+      word.text += c;
+      this.at += 1;
+    }
+  }
+  hereString(word) {
+    const quote = this.text[this.at + 1] ?? "";
+    const from = this.text.indexOf(`
+`, this.at);
+    const end = from < 0 ? -1 : this.text.indexOf(`
+${quote}@`, from);
+    const body = this.text.slice(from < 0 ? this.at + 2 : from + 1, end < 0 ? this.text.length : Math.max(end, from + 1));
+    word.isQuoted = true;
+    word.isKnown = quote === "'" || !body.includes("$");
+    if (quote === '"' && body.includes("$("))
+      word.groups.push(...substitutions(body));
+    word.text += body.replace(/\r/g, "");
+    this.at = end < 0 ? this.text.length : end + 3;
+  }
+}
+function substitutions(body) {
+  const found = [];
+  for (let at = body.indexOf("$(");at >= 0; at = body.indexOf("$(", at + 2))
+    found.push(new Reader(body.slice(at + 2)).commands(")"));
+  return found;
+}
+const psCommands = (line) => new Reader(line).commands(null);
+const allCommands = (commands) => commands.flatMap((command) => [...[...command.words, ...command.writes.map((write) => write.target)].flatMap((word) => word.groups.flatMap(allCommands)), command]);
+
+const SWITCHES = ["recurse", "force", "append", "whatif", "confirm", "noclobber", "nonewline", "notypeinformation", "verbose", "passthru", "container", "directory", "file", "raw", "wait", "asbytestream", "usebasicparsing", "hidden"];
+const VALUED = ["path", "literalpath", "destination", "filepath", "value", "itemtype", "name", "outfile", "uri", "include", "exclude", "filter", "encoding", "erroraction", "warningaction", "informationaction", "errorvariable", "outvariable", "inputobject", "argumentlist", "workingdirectory", "width", "stream", "delimiter", "credential", "depth", "tail", "totalcount", "readcount", "method", "headers", "body", "target", "stackname", "variable"];
+const SHORT = { ea: "erroraction", wa: "warningaction", ia: "informationaction", ev: "errorvariable", ov: "outvariable", lp: "literalpath", pspath: "literalpath", wi: "whatif", cf: "confirm", type: "itemtype", args: "argumentlist", url: "uri" };
+const PARAMETER = /^-([a-z]\w*)(?::(.*))?$/i;
+function nameOf(typed) {
+  const name = typed.toLowerCase();
+  return SHORT[name] ?? [...SWITCHES, ...VALUED].find((each) => each.startsWith(name)) ?? null;
+}
+function listed(word) {
+  const [only, ...more] = word.groups[0] ?? [];
+  const isList = /^@?\(/.test(word.text) && word.groups.length === 1 && more.length === 0 && only !== undefined && only.writes.length === 0 && !only.isPiped && only.words.every((each, at) => each.isQuoted || each.isListed || only.words[at - 1]?.isListed === true);
+  return isList ? only.words : [word];
+}
+function argsOf(words) {
+  const args = { named: new Map, free: [] };
+  for (let at = 0;at < words.length; at += 1) {
+    const word = words[at];
+    const found = word.isQuoted ? null : PARAMETER.exec(word.text);
+    const name = found === null ? null : nameOf(found[1] ?? "");
+    if (name === null) {
+      args.free.push(...listed(word));
+      continue;
+    }
+    const glued = found?.[2];
+    const value = glued === undefined || glued === "" ? [] : [{ ...word, text: glued }];
+    while (value.length === 0 ? VALUED.includes(name) && at + 1 < words.length : words[at]?.isListed === true && at + 1 < words.length)
+      value.push(words[at += 1]);
+    args.named.set(name, value.flatMap(listed));
+  }
+  return args;
+}
+const valuesOf = (args, ...names) => names.flatMap((name) => args.named.get(name) ?? []);
+const isOn = (args, name) => args.named.has(name) && !/^\$false$/i.test(args.named.get(name)?.[0]?.text ?? "");
+function pathsOf(args, isFirst = false) {
+  const named = valuesOf(args, "path", "literalpath", "filepath");
+  if (named.length > 0)
+    return named;
+  if (isFirst === "but last")
+    return args.free.slice(0, -1);
+  if (!isFirst)
+    return args.free;
+  const end = args.free.findIndex((word) => !word.isListed);
+  return args.free.slice(0, end + 1);
+}
+
+const UNKNOWN = "$(…)";
+const ASSIGNS = /^(?:[-+*/%]|\?\?)?=/;
+const VARIABLE = /^\$(?:env:)?\w+$/i;
+const MEMBER = /^\$[\w:]+[.[]/;
+const EXPRESSION = /^(?:[[(@{]|-?\d[\d.]*$)/;
+const PIPED_ITEM = /^\$(?:_|PSItem)\b/i;
+const DOWNLOADS = /\b(?:DownloadString|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|curl|wget)\b/i;
+const NOT_FILES = /^(?:env|function|variable|alias):/i;
+const DOTNET_IO = /^\[(?:System\.)?IO\.(File|Directory)\]::(\w+)$/i;
+const KEYWORDS = new Set(["if", "elseif", "else", "foreach", "for", "while", "do", "until", "switch", "try", "catch", "finally", "function", "filter", "param", "begin", "process", "end", "trap", "throw", "break", "continue", "exit", "foreach-object", "%", "where-object", "where", "?"]);
+const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|convertto|convert|join|split|resolve|write|read)-\w+|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/;
+const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
+const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
+const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
+const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$env:te?mp\b/gi, "/tmp").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
+function textOf(word) {
+  if (word.isKnown)
+    return word.text;
+  if (/^\$null$/i.test(word.text))
+    return "/dev/null";
+  return word.groups.length > 0 || !word.isQuoted && MEMBER.test(word.text) ? UNKNOWN : variables(word.text);
+}
+const said = (word) => bashWord(textOf(word));
+const list = (words) => words.map(said).join(" ");
+const line = (...parts) => parts.filter((part) => part !== "").join(" ");
+function sayRemove(args, command) {
+  const flags = args.free.filter((word) => /^(?:\/[a-z]|-[rf]+)$/i.test(word.text)).map((word) => word.text).join("");
+  const letters = `${isOn(args, "recurse") || /[sr]/i.test(flags) ? "r" : ""}${isOn(args, "force") || /[qf]/i.test(flags) ? "f" : ""}`;
+  const rm = letters === "" ? "rm" : `rm -${letters}`;
+  const named = pathsOf(args).filter((word) => !/^(?:\/[a-z]|-[rf]+)$/i.test(word.text));
+  const paths = named.filter((word) => !NOT_FILES.test(word.text));
+  if (isOn(args, "whatif") || named.length > 0 && paths.length === 0)
+    return "echo";
+  const isPicked = command.isFed || paths.some((word) => PIPED_ITEM.test(word.text)) || ["include", "exclude", "filter"].some((name) => args.named.has(name));
+  return isPicked ? `xargs ${rm}` : line(rm, list(paths));
+}
+function sayWrite(args, command) {
+  if (isOn(args, "whatif") || isOn(args, "noclobber"))
+    return "echo";
+  const paths = pathsOf(args, true);
+  const sign = isOn(args, "append") ? ">>" : ">";
+  const values = valuesOf(args, "value", "inputobject");
+  const source = command.isFed ? "cat" : line("echo", values.every((word) => word.isKnown) ? "" : bashWord(UNKNOWN));
+  return line(source, ...paths.map((path) => `${sign} ${said(path)}`));
+}
+function sayCopy(tool) {
+  return (args) => {
+    if (isOn(args, "whatif"))
+      return "echo";
+    const target = valuesOf(args, "destination");
+    const paths = pathsOf(args, target.length > 0 ? false : "but last");
+    const flag = tool === "cp" ? isOn(args, "recurse") ? "-r" : "" : isOn(args, "force") ? "" : "-n";
+    return line(tool, flag, list(paths), list(target.length > 0 ? target : args.free.slice(-1)));
+  };
+}
+function sayNew(args) {
+  const kind = valuesOf(args, "itemtype")[0]?.text.toLowerCase() ?? "file";
+  const name = valuesOf(args, "name")[0];
+  const paths = pathsOf(args);
+  const folder = paths[0];
+  const own = name === undefined ? paths : [{ ...name, text: folder === undefined ? name.text : `${folder.text}/${name.text}`, isKnown: name.isKnown && folder?.isKnown !== false }];
+  if (kind.startsWith("d"))
+    return line("mkdir -p", list(own));
+  if (!kind.startsWith("f"))
+    return line("ln -s", list(own));
+  return isOn(args, "force") ? line("echo", ...own.map((path) => `> ${said(path)}`)) : line("touch", list(own));
+}
+function sayInvoke(args, command) {
+  const code = command.words[1];
+  if (command.isFed)
+    return "bash";
+  if (code === undefined)
+    return "echo";
+  if (DOWNLOADS.test(code.text) && !code.isKnown)
+    return "curl | bash";
+  return code.isKnown ? psToUnix(code.text) : line("eval", said(code));
+}
+const sayFetch = (args) => line("curl", args.named.has("outfile") ? line("-o", list(valuesOf(args, "outfile"))) : "", list([...valuesOf(args, "uri"), ...args.free]));
+const sayStart = (args) => {
+  const [file, ...rest] = [...valuesOf(args, "filepath"), ...args.free, ...valuesOf(args, "argumentlist")].flatMap((word) => word.isKnown ? psCommands(`& ${word.text}`)[0]?.words ?? [] : [word]);
+  return file === undefined ? "echo" : sayNative([file, ...rest]);
+};
+const SAYS = [
+  [["remove-item", "ri", "rm", "rmdir", "rd", "del", "erase"], sayRemove],
+  [["clear-content", "clc", "set-content", "sc", "out-file", "export-csv", "epcsv", "export-clixml"], sayWrite],
+  [["add-content", "ac"], (args, command) => sayWrite({ ...args, named: new Map([...args.named, ["append", []]]) }, command)],
+  [["tee-object", "tee"], (args) => line(isOn(args, "append") ? "tee -a" : "tee", list(pathsOf(args)))],
+  [["copy-item", "cpi", "copy", "cp"], sayCopy("cp")],
+  [["move-item", "mi", "move", "mv"], sayCopy("mv")],
+  [["new-item", "ni"], sayNew],
+  [["mkdir", "md"], (args) => line("mkdir -p", list(pathsOf(args)))],
+  [["set-location", "sl", "cd", "chdir"], (args) => line("cd", list(pathsOf(args)))],
+  [["push-location", "pushd"], (args) => line("( cd", list(pathsOf(args)))],
+  [["pop-location", "popd"], () => ")"],
+  [["get-content", "gc", "cat", "type"], (args) => line("cat", list(pathsOf(args)))],
+  [["get-childitem", "gci", "ls", "dir"], (args) => line("ls", list(pathsOf(args)))],
+  [["select-string", "sls"], () => "grep"],
+  [["invoke-expression", "iex"], sayInvoke],
+  [["invoke-webrequest", "iwr", "invoke-restmethod", "irm"], sayFetch],
+  [["start-process", "saps", "start"], sayStart],
+  [["stop-process", "kill", "spps"], () => "kill"],
+  [["expand-archive"], () => "unzip"],
+  [["rename-item", "ren", "rni"], () => "mv -n"]
+];
+const CMDLETS = new Map(SAYS.flatMap(([names, say]) => names.map((name) => [name, say])));
+function sayNative(words) {
+  const [first, ...rest] = words;
+  if (first === undefined)
+    return "";
+  const name = first.isKnown ? baseName$1(first.text.replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "").toLowerCase() : textOf(first);
+  const inner = innerLine(name, rest.map((word) => word.text));
+  if (inner !== null)
+    return inner === "" ? "echo" : `( ${inner}
+)`;
+  const isShell = /^(?:ba|z|da|k)?sh$/.test(name);
+  return line(bashWord(name), ...rest.map((word) => bashWord(textOf(word), isShell)));
+}
+function innerLine(name, rest) {
+  const shell = name.toLowerCase().replace(/\.exe$/, "");
+  if (shell === "cmd") {
+    const at = rest.findIndex((word) => /^\/{1,2}[ck]$/i.test(word));
+    return at < 0 ? null : cmdToUnix(rest.slice(at + 1));
+  }
+  if (shell !== "powershell" && shell !== "pwsh")
+    return null;
+  const at = rest.findIndex((word) => /^-c(?:o|om|omm|omma|omman|ommand)?$/i.test(word));
+  if (at >= 0)
+    return psToUnix(rest.slice(at + 1).join(" "));
+  return shell === "powershell" && rest[0] !== undefined && !rest[0].startsWith("-") && !/\.ps1$/i.test(rest[0]) ? psToUnix(rest.join(" ")) : null;
+}
+function sayDotnet(words) {
+  const found = DOTNET_IO.exec(words[0]?.text ?? "");
+  if (found === null)
+    return null;
+  const args = words[1]?.groups[0]?.[0]?.words ?? [];
+  const [path, both] = [args.slice(0, 1), args.slice(0, 2)];
+  const method = (found[2] ?? "").toLowerCase();
+  if (method === "delete")
+    return line(/^d/i.test(found[1] ?? "") ? "rm -rf" : "rm -f", list(path));
+  if (/^(?:writeall|create$|createtext)/.test(method))
+    return line("echo", args[1]?.isKnown === false ? bashWord(UNKNOWN) : "", ">", list(path));
+  if (method.startsWith("append"))
+    return line("echo >>", list(path));
+  if (method === "createdirectory")
+    return line("mkdir -p", list(path));
+  if (method === "copy")
+    return line(args.length > 2 ? "cp" : "cp -n", list(both));
+  return method === "move" ? line("mv -n", list(both)) : "echo";
+}
+function sayAssignment(command) {
+  const name = variables(command.words[0]?.text ?? "").slice(1);
+  const value = command.words.slice(2);
+  const only = value[0];
+  if (command.words[1]?.text === "=" && value.length === 1 && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text)))
+    return `${name}=${said(only)}`;
+  const isText = only === undefined || only.isQuoted || !only.isKnown;
+  return line(`${name}=${bashWord(UNKNOWN)}`, isText ? "" : `
+${sayCommand({ ...command, words: value, writes: [] })}`);
+}
+function sayWords(command) {
+  const [first, second] = command.words;
+  if (first === undefined)
+    return "";
+  if (first.text.toLowerCase() === "return")
+    return sayWords({ ...command, words: command.words.slice(1) });
+  if (VARIABLE.test(first.text) && ASSIGNS.test(second?.text ?? ""))
+    return sayAssignment(command);
+  if (command.isCalled)
+    return sayNative(command.words);
+  if (first.isQuoted)
+    return line("echo", said(first));
+  const dotnet = sayDotnet(command.words);
+  if (dotnet !== null)
+    return dotnet;
+  if (!first.isKnown || EXPRESSION.test(first.text))
+    return command.writes.length > 0 ? `echo ${bashWord(UNKNOWN)}` : "";
+  const name = (first.text.split("\\").pop() ?? "").toLowerCase();
+  if (KEYWORDS.has(name))
+    return "";
+  if (WIPES_DISK.test(name))
+    return `dd of=/dev/${name}`;
+  const say = CMDLETS.get(name);
+  if (say !== undefined)
+    return say(argsOf(command.words.slice(1)), command);
+  return READS.test(name) || READ_ALIASES.has(name) || SETTINGS.test(name) ? "echo" : sayNative(command.words);
+}
+function sayCommand(command) {
+  const writes = command.writes.map(({ target, isAppend }) => `${isAppend ? ">>" : ">"} ${said(target)}`);
+  const own = sayWords(command);
+  return writes.length === 0 ? own : line(own === "" ? "echo" : own, ...writes);
+}
+function psToUnix(command) {
+  let text = "";
+  let isFed = false;
+  for (const each of allCommands(psCommands(command))) {
+    const own = sayCommand({ ...each, isFed });
+    isFed = each.isPiped;
+    if (own !== "")
+      text += `${own}${each.isPiped ? " | " : `
+`}`;
+  }
+  return text.replace(/ \| $/, "").trimEnd();
+}
+const readableLine = (tool, command) => tool === "PowerShell" ? psToUnix(command) : command;
+const METHOD = /(?:\.|::)\w+\s*\(|(?:%|\bforeach-object)\s+[a-z]/i;
+const callsMethod = (tool, command) => tool === "PowerShell" && METHOD.test(command);
+
+const SHELL_TOOL = /^(?:Bash|PowerShell)$/;
+const isShellTool = (tool) => typeof tool === "string" && SHELL_TOOL.test(tool);
+
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const PROMPT_LABEL_MAX = 100;
-const turn = { isArmed: false, label: "", pending: null, number: 0, ref: null, files: new Set, tools: new Set };
+const turn = { isArmed: false, label: "", pending: null, number: 0, saved: null, files: new Set, tools: new Set };
 function armTurn(text) {
   Object.assign(turn, { isArmed: true, label: clip(turnName(text, lang()).split(`
-`)[0]?.trim() || words().promptFallback, PROMPT_LABEL_MAX), ref: null });
+`)[0]?.trim() || words().promptFallback, PROMPT_LABEL_MAX), saved: null });
   turn.number += 1;
   turn.files.clear();
   turn.tools.clear();
@@ -2122,7 +2807,8 @@ function isWrite(e) {
       turn.files.add(path);
     return true;
   }
-  return call.tool === "Bash" && !isReadOnly(String(call.command ?? ""));
+  const command = String(call.command ?? "");
+  return isShellTool(call.tool) && (callsMethod(call.tool, command) || !isReadOnly(readableLine(call.tool, command)));
 }
 
 const META_KEY = "checkpoint.meta";
@@ -2163,10 +2849,25 @@ async function isHelperAway($, e) {
     return false;
   const [myRoot, theirRoot] = [await rootOf($, mine), await rootOf($, theirs)];
   if (theirRoot === null)
-    return !theirs.startsWith(`${myRoot ?? mine}/`);
+    return !isInside(theirs, myRoot ?? mine);
   return theirRoot !== myRoot;
 }
-const homeOf = async ($) => await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
+const homeOf = ($) => homeFrom((name) => name === "HOME" ? $.env.get("HOME") : $.env.get("USERPROFILE"));
+function diskFor($, root) {
+  if (!isWindowsPath(root))
+    return;
+  return plainDisk({
+    copy: (from, to) => $.fs.copy(from, to),
+    remove: (path) => $.fs.remove(path),
+    write: (path, text) => $.fs.write(path, text),
+    read: (path) => $.fs.read(path),
+    stat: (path) => $.fs.stat(path),
+    list: (path) => $.fs.list(path),
+    run: runnerOf($),
+    now: () => $.clock.now(),
+    sleep: (ms) => $.clock.sleep(ms)
+  }, slashed(root));
+}
 async function gitOf($, cwd) {
   tools.git ??= await gitBinary(runnerOf($), cwd);
   return tools.git;
@@ -2179,7 +2880,7 @@ async function repoOf($, isProbeOnly = false) {
     const bin = await gitOf($, cwd);
     if (bin === null)
       return null;
-    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly });
+    repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly, diskAt: (root) => diskFor($, root) });
     if (repo !== null)
       repos.set(cwd, repo);
   }
@@ -2197,7 +2898,7 @@ async function writeHub($, entries) {
 async function greetHub($) {
   try {
     const repo = await repoOf($, true);
-    await writeHub($, repo === null ? [] : await list(runnerOf($), repo));
+    await writeHub($, repo === null ? [] : await list$1(runnerOf($), repo));
   } catch (error) {
     $.ui.log(`checkpoint: could not count checkpoints (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
@@ -2210,27 +2911,43 @@ async function saveMeta($, change) {
   await update($, metaAtom, (meta) => change(meta ?? {}));
   await $.store.set(META_KEY, await read($, metaAtom));
 }
-async function take($, label) {
-  try {
-    const repo = await repoOf($);
-    if (repo === null) {
-      $.ui.log("checkpoint: no working git, or folder too broad for a shadow copy; skipped", { to: "debug" });
-      return null;
-    }
-    const ref = await refName($);
-    const { big } = await snapshot(runnerOf($), repo, { ref, label });
-    const full = `${repo.scope}${ref}`;
-    const entries = await prune(runnerOf($), repo);
-    const number = turn.number;
-    const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } };
-    await saveMeta($, (meta) => ({ ...keepListed(meta, entries), [full]: { turn: number, ...left } }));
-    await setView($, { entries });
-    await writeHub($, entries);
-    return full;
-  } catch (error) {
-    $.ui.log(`checkpoint: snapshot failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+const told = { isFailed: false };
+function reportFailed($, error) {
+  $.ui.log(`checkpoint: snapshot failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+  if (!told.isFailed)
+    $.ui.toast(words().notSaved);
+  told.isFailed = true;
+  return null;
+}
+async function store($) {
+  const repo = await repoOf($);
+  if (repo === null) {
+    $.ui.log("checkpoint: no working git, or folder too broad for a shadow copy; skipped", { to: "debug" });
     return null;
   }
+  const ref = await refName($);
+  return { repo, ref, stored: await storeTree(runnerOf($), repo) };
+}
+async function nameAndShow($, kept, spec) {
+  const { repo, ref, stored } = kept;
+  const { big } = stored;
+  await pointAt(runnerOf($), repo, { ref, label: spec.label, stored });
+  const full = `${repo.scope}${ref}`;
+  const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } };
+  const entries = await prune(runnerOf($), repo, PRUNE_SLACK);
+  await saveMeta($, (meta) => ({ ...keepListed(meta, entries), [full]: { turn: spec.number, ...left } }));
+  await setView($, { entries });
+  await writeHub($, entries);
+  return full;
+}
+function take($, spec) {
+  const kept = store($).catch((error) => reportFailed($, error));
+  return {
+    stored: kept.then(() => {
+      return;
+    }),
+    saved: kept.then((point) => point === null ? null : nameAndShow($, point, spec)).catch((error) => reportFailed($, error))
+  };
 }
 
 async function planned($, repo, entry) {
@@ -2254,6 +2971,7 @@ async function ask($, entry) {
   await setView($, { isBusy: true, pending: null, status: { text: words().checking, tone: "busy" } });
   let change = { status: failed() };
   try {
+    await turn.saved;
     const repo = await repoOf($);
     const pending = repo === null ? undefined : (await planned($, repo, entry)).pending;
     if (pending === undefined)
@@ -2304,6 +3022,7 @@ async function confirm($) {
   await setView($, { isBusy: true, status: { text: words().undoing, tone: "busy" } });
   let change = { status: failed() };
   try {
+    await turn.saved;
     change = await restore($, view.pending);
   } catch (error) {
     $.ui.log(`checkpoint: undo failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
@@ -2579,8 +3298,9 @@ async function toggle($, arg) {
 }
 async function refresh($) {
   try {
+    await turn.saved;
     const repo = await repoOf($);
-    const entries = repo === null ? [] : await list(runnerOf($), repo);
+    const entries = repo === null ? [] : await list$1(runnerOf($), repo);
     await setView($, { entries, status: null, pending: null });
     await writeHub($, entries);
   } catch {
@@ -2666,7 +3386,7 @@ function hookCommands(on, settings) {
     await greetHub($);
     const home = await homeOf($);
     retireOld($, settings.keepDays).catch((cause) => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: "debug" }));
-    dropStale$1(runnerOf($), home).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
+    dropStale$1(runnerOf($), home, diskFor($, home)).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
     return done;
   });
   on("command.run", { command: TOGGLE }, async ($, e) => (await toggle($, e.args.trim().toLowerCase()), {}));
@@ -2686,18 +3406,20 @@ function hookTurns(on) {
       return next(e);
     if (turn.isArmed && await read($, enabledAtom)) {
       turn.isArmed = false;
-      turn.pending = take($, turn.label).then((ref) => void (turn.ref = ref));
+      const { stored, saved } = take($, { label: turn.label, number: turn.number });
+      Object.assign(turn, { pending: stored, saved });
     }
     if (turn.pending !== null)
       await turn.pending;
     return next(e);
   }).catch(($, e, next) => next(e));
   on("turn.complete", async ($, e, next) => {
-    const ref = turn.ref;
+    const { saved } = turn;
+    const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) };
     if (e.agentId === undefined)
       await noteFolder($);
-    if (e.agentId === undefined && ref !== null) {
-      const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) };
+    const ref = e.agentId === undefined ? await saved : null;
+    if (ref !== null) {
       await saveMeta($, (meta) => ({ ...meta, [ref]: { ...meta[ref], ...done } })).catch(() => $.ui.log("checkpoint: could not keep turn notes", { to: "debug" }));
     }
     return next(e);

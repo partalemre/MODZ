@@ -7,6 +7,7 @@
 
 import { classifyGit } from './classify-git'
 import { classifyTool, fetchedRun, isFetcher, pipedShell } from './classify-tools'
+import { innerLine } from './kit/powershell-unix'
 import { bodySubstitutions, commandName, joinDir, redirectTargets, splitParts, substitutions, tokenize } from './shell'
 
 export type GitKind = 'git-reset' | 'git-clean' | 'git-push-force' | 'git-checkout' | 'git-stash' | 'git-branch-delete' | 'git-push-delete' | 'git-worktree'
@@ -203,10 +204,10 @@ function classifyWords(words: string[], ctx: Context): Move | null {
   return null
 }
 
-/** The command line `bash -c "…"` or `eval "…"` runs, or null. */
+/** The command line `bash -c "…"`, `eval "…"`, `cmd /c …` or `powershell -Command …` runs, or null. */
 function innerCommand(cmd: string, args: string[]): string | null {
   if (cmd === 'eval') return args.join(' ')
-  if (!SHELLS.has(cmd)) return null
+  if (!SHELLS.has(cmd)) return innerLine(cmd, args)
   const at = args.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === '--command')
   // `bash -c -- "…"`: the `--` only ends the options.
   const line = args[at + 1] === '--' ? args[at + 2] : args[at + 1]

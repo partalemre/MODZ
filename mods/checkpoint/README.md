@@ -55,7 +55,7 @@ Set `MODZ_THEME=light` or `MODZ_THEME=dark` in the `env` block of `~/.claude/set
 
 ## Limits
 
-- Bash commands that write files do not trigger a snapshot. The next turn's snapshot captures their result.
+- A Bash or PowerShell command that only reads takes no restore point; any other command takes the turn's, as a file write does.
 - If Claude runs `git log --all` in a real repo, the `refs/checkpoints/*` commits are listed like any other ref.
 
 Uses no model tokens: it runs plain `git` and adds nothing to the conversation.

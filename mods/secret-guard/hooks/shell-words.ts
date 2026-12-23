@@ -1,6 +1,9 @@
+import { baseName } from './kit/os-path'
+
 // One command's words, read closely enough to find git and its arguments: quotes taken off, a comment and
 // redirects left out, the words that only change how it runs (`sudo -u me`, `env A=1`, `then`) skipped.
 
+const EXE = '.exe'
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 // A redirect with its target in a word of its own (`>`, `2>`, `>>`, `&>`, `<`, `>|`)…
 const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<|>\|)$/
@@ -56,6 +59,10 @@ export function commandStart(tokens: string[]): number {
 
   return at
 }
+
+/** The command's words with a Windows program under its own name: `"C:\Program Files\Git\bin\git.exe"` is git. */
+export const plainCommand = (command: string[]): string[] =>
+  /\.exe$/i.test(command[0] ?? '') ? [baseName((command[0] ?? '').replace(/\\/g, '/')).slice(0, -EXE.length).toLowerCase(), ...command.slice(1)] : command
 
 /** The folder `env -C dir`, `env --chdir=dir` or `sudo -D dir` runs its command in, from the words before it. */
 export function wrapperDir(prefix: string[]): string | undefined {

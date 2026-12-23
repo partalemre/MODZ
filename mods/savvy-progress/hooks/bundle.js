@@ -754,10 +754,34 @@ const isLang = (v) => v === "tr" || v === "en" || v === "ru";
 
 const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
 const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
 const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
 const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
 const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
 const baseName$2 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+function absoluteOf(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
+    return null;
+  const drive = DRIVE$1.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
+  const parts = [];
+  for (const part of whole.slice(drive.length).split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `${drive}/${parts.join("/")}`;
+}
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside$1(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
 const homeFrom = async (get) => await get("HOME") || await get("USERPROFILE") || "";
 const fileUrl = (path) => {
   const own = slashed(path);
@@ -3336,7 +3360,7 @@ const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
 const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
 const STATES$1 = ["working", "waiting", "idle"];
 const RANK = { waiting: 0, working: 1, idle: 2 };
-const keyOf = (id) => `${KEY_PREFIX}${id}`;
+const keyOf$1 = (id) => `${KEY_PREFIX}${id}`;
 const stateOf$2 = (self) => {
   if (self.asks.length > 0)
     return "waiting";
@@ -8397,44 +8421,28 @@ const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)
 const LEARNED_KEY = "__modzSessionFolders";
 const holder = globalThis;
 const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const keyOf = (dir) => absoluteOf(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf(cwd), real);
 const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
-    return null;
-  const parts = [];
-  for (const part of whole.split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-}
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
-};
+const isUnder = (path, dir) => dir !== "/" && isInside$1(path, dir);
 function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
+  const cwd = absoluteOf(at.cwd, "/") ?? "";
+  const whole = absoluteOf(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
   const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  const real = at.realPath === undefined ? whole : absoluteOf(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
+const DRIVE_SLASH = /^\/(?=[A-Za-z]:\/)/;
 const MAX_LINKS = 256;
 const MAX_HREF = 2048;
 const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
@@ -8447,7 +8455,7 @@ function pathOfHref(href) {
     return null;
   try {
     const path = decodeURIComponent(href.replace(SCHEME, ""));
-    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+    return path.startsWith("/") && !path.includes("\x00") ? path.replace(DRIVE_SLASH, "") : null;
   } catch {
     return null;
   }
@@ -8958,7 +8966,10 @@ const MIB = KIB * KIB;
 const DAY_MS = 86400000;
 const MONTH_DAYS = 30;
 const YEAR_DAYS = 365;
-const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+function isSecretPath(path) {
+  const plain = path.replace(/\\/g, "/");
+  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
+}
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const BAD_CHAR_SHARE = 50;
@@ -10736,7 +10747,7 @@ const isChatBusy = async ($) => {
 };
 async function readAll($) {
   last = { ...last, at: await $.clock.now() };
-  const own = keyOf(await $.session.id());
+  const own = keyOf$1(await $.session.id());
   const entries = [];
   for (const key of await $.store.keys())
     if (key.startsWith(KEY_PREFIX) && key !== own)
@@ -10803,8 +10814,8 @@ async function publish($, isBeat) {
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)
-    await $.store.delete(keyOf(mine.id));
-  await $.store.set(keyOf(id), beat);
+    await $.store.delete(keyOf$1(mine.id));
+  await $.store.set(keyOf$1(id), beat);
   wroteAt = beat.at;
   await update($, self, (current) => current ? { ...current, id, sent: bodyOf(beat) } : current);
 }
@@ -10929,7 +10940,7 @@ function onSession(on) {
   }).catch(($, e, next) => next(e));
   on("session.end", async ($, e, next) => {
     try {
-      await $.store.delete(keyOf(e.sessionId));
+      await $.store.delete(keyOf$1(e.sessionId));
       const at = await $.clock.now();
       await update($, self, (prev) => ({ ...blankSelf(at), project: prev?.project ?? "", endedId: e.sessionId }));
     } catch (error) {

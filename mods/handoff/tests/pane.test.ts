@@ -42,7 +42,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const [path] = Object.keys(world.files)
     await pane.press({ key: 'handoff-delete' })
     expect(world.files[path!]).toBeUndefined()
-    expect(world.argv.at(-1)).toEqual(['rm', '-f', '--', path])
+    expect(world.argv.some(argv => argv[0] === 'rm')).toBe(false)
     expect(world.store['latest:/w']).toBeUndefined()
     expect(buttonsOf(await pane.drawn())).toEqual(['handoff-write-now'])
   })

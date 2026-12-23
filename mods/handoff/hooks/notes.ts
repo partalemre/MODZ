@@ -1,6 +1,6 @@
 import { reasonOf } from './io'
 import type { Io } from './io'
-import { NOTES_MAX, NOTES_MAX_AGE_MS, PROCESS_TIMEOUT_MS } from './limits'
+import { NOTES_MAX, NOTES_MAX_AGE_MS } from './limits'
 import { noteDir } from './note'
 import { forgetNote } from './state'
 import type { NoteEntry } from '../types'
@@ -33,12 +33,18 @@ async function readList(io: Io, repo: string): Promise<NoteEntry[]> {
   return Array.isArray(raw) ? raw.filter(isEntry) : []
 }
 
-// A note file goes, but only one this mod wrote, inside its own folder.
+const GONE = /ENOENT/
+
+// A note file goes, but only one this mod wrote, inside its own folder. One that will not go is left behind and only
+// logged: the list it was on must still load.
 export async function deleteFile(io: Io, repo: string, path: string): Promise<void> {
   const isOurs = path.startsWith(`${noteDir(repo)}/`) && path.endsWith('.md') && !path.includes('/../')
   if (!isOurs) return
-  const out = await io.run(['rm', '-f', '--', path], { timeoutMs: PROCESS_TIMEOUT_MS })
-  if (out.exitCode !== 0) io.log(`note file kept (rm exited ${out.exitCode})`)
+  try {
+    await io.removeFile(path)
+  } catch (error) {
+    if (!GONE.test(reasonOf(error))) io.log(`note file kept (${reasonOf(error)})`)
+  }
 }
 
 async function saveList(io: Io, repo: string, entries: NoteEntry[]): Promise<void> {
@@ -62,7 +68,7 @@ export async function addEntry(io: Io, repo: string, entry: NoteEntry): Promise<
 
 // The note's file and its row go; the handoff waiting for the next chat too, when it is that note.
 export async function dropEntry(io: Io, repo: string, path: string): Promise<void> {
-  await deleteFile(io, repo, path).catch(error => io.log(`note file kept (${reasonOf(error)})`))
+  await deleteFile(io, repo, path)
   await saveList(io, repo, (await readList(io, repo)).filter(e => e.path !== path))
   if ((await io.get('latest'))?.path === path) await forgetNote(io, repo)
 }

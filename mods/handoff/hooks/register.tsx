@@ -102,6 +102,7 @@ function ioOf($: EngineInterface): Io {
     complete: request => $.model.complete(request),
     run: (argv, options) => $.process.run(argv, options),
     writeFile: (path, text) => $.fs.write(path, text),
+    removeFile: path => $.fs.remove(path),
     compact: () => $.session.compact(),
     autoCompact: async () => {
       const { context } = await $.session.usage({ breakdown: 'summary' })

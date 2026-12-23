@@ -13,7 +13,7 @@ Or in one step: `/plugin install secret-guard --marketplace partalemre/MODZ`.
 
 ## What it checks
 
-It runs before every `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, and before Bash `git add`, `git commit` and `git push`, in every permission mode.
+It runs before every `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, and before Bash or PowerShell `git add`, `git commit` and `git push`, in every permission mode.
 
 - `sk-...` keys (Anthropic `sk-ant-...`, OpenAI-style), Stripe `sk_live_` and `rk_live_`, AWS `AKIA...` and `ASIA...` ids and `aws_secret_access_key = ...`, GitHub `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_`, and `-----BEGIN ... PRIVATE KEY-----`.
 - Supabase `service_role` JWTs. The payload is decoded locally; `anon` keys pass.
@@ -50,7 +50,7 @@ While a write waits on the question, the MODZ panel says so at its top (`secret 
 
 A key, token or private key you paste into a prompt never reaches the model. The prompt goes out with `⟦secret:1⟧` in its place (the same value always gets the same number), and the system prompt gets one short note telling Claude that each placeholder is a real secret it uses verbatim and never asks for.
 
-- **Bash**: right before a command runs, each placeholder is replaced with the real value. Any echo of a value in a tool's output is turned back into its placeholder before Claude reads it.
+- **Bash and PowerShell**: right before a command runs, each placeholder is replaced with the real value. Any echo of a value in a tool's output is turned back into its placeholder before Claude reads it.
 - **Files**: a placeholder is never replaced inside a file. A write that holds one shows the card (the placeholder itself, not the value's first characters); **Move keys to .env** writes the real value to `.env` and the file reads it from the environment. **Allow once**, or a write to a `.env` file, keeps the placeholder as written, and Claude is told so.
 - A quiet line under the prompt says `1 secret kept out of the chat`; no toast.
 - The values live only in the mod's memory for this session: never in `$.store`, `$.state`, a file or a log. `/clear` forgets them; so does a reload of the mod, after which a command that still names a placeholder is stopped with the reason.
@@ -73,7 +73,7 @@ There are no plugin options.
 - It fails closed: if the scan itself crashes on a call that could carry a secret (a file write, `git add`, `git commit`, `git push`), that call is refused with the reason, so a key never slips through a broken check. Any other call goes through.
 - Only the text a call adds is scanned (`Edit`'s new string, not the old one).
 - Of other shell commands, only text written into a file by a heredoc fed to `cat` or `tee`, or by `echo`/`printf` with `>` or `| tee`, is scanned. A program that writes the file itself (`node -e`, `python -c`, `sed -i`, `cp`) is not.
-- A placeholder is replaced in Bash commands only, as raw text: Claude quotes it as it would the value (a `$` inside double quotes would still expand). Other tools get the placeholder.
+- A placeholder is replaced in Bash and PowerShell commands only, as raw text: Claude quotes it as it would the value (a `$` inside double quotes would still expand). Other tools get the placeholder.
 - The screen still draws a tool's own output record as it came (for example a command that prints the real value); recording mode masks it, and Claude only reads the placeholder.
 - Recording mode masks what it can see in one string: a key split across differently colored pieces of a row may stay visible.
 - Git runs where the command would run it: the session's folder, a `cd dir` earlier on the same line (`~`, `$HOME` and `$(git rev-parse --show-toplevel)` included; a `cd` inside `( … )` ends with it), or `git -C dir`, and through `sudo`, `env` or `VAR=value`. Text in quotes or a heredoc (a commit message) is never read as a command. A `cd` to a folder named by another variable (`cd "$REPO"`) or `cd -` can't be followed, so that git command is refused with the reason; Claude can run it again with `git -C` and the full path. `git commit` with paths (`git commit -m x src/a.ts`) also scans what those paths hold unstaged.

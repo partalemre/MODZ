@@ -2,6 +2,7 @@
 // the button that runs it. Pure, so the pane, the band and the terminal share it.
 
 import type { Risk } from './classify'
+import { baseName } from './kit/os-path'
 import type { IconName } from './svg-kit'
 import type { Report } from './report'
 import { words } from './words'
@@ -38,8 +39,6 @@ export type View = {
 const FILES_COLLAPSED = 6
 const GROUPS_COLLAPSED = 4
 const ITEMS_COLLAPSED = 6
-
-const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || path
 
 function shownCommand(risk: Risk): string {
   if (risk.kind === 'rm') return [risk.label, ...risk.targets].join(' ')

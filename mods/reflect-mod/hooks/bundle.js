@@ -704,6 +704,12 @@ async function noteDecision(io, d) {
   await io.set(KEY$1, [...await decisions(io), { at: await io.now(), ...d }].slice(-MAX_DECISIONS));
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const homeFrom = async (get) => await get("HOME") || await get("USERPROFILE") || "";
+
 const KEY = "written";
 const MAX_WRITTEN = 50;
 async function writtenList(io) {
@@ -1563,12 +1569,13 @@ async function refreshBand$1($, root) {
   const waiting = waitingHere(await items(ioOf($)), root);
   await update($, pending$1, () => waiting);
 }
+const homeOf = ($) => homeFrom((name) => name === "HOME" ? $.env.get("HOME") : $.env.get("USERPROFILE"));
 function hasFriction(text) {
   const s = signalsOf(text);
   return s.prompts.length + s.holds.length + s.failures.length > 0;
 }
 async function readChats($) {
-  const home = await $.env.get("HOME") ?? "";
+  const home = await homeOf($);
   const configDir = await $.env.get("CLAUDE_CONFIG_DIR").catch(() => {
     return;
   });
@@ -1623,7 +1630,7 @@ async function offerRule($, i) {
   const root = await $.session.root();
   const io = ioOf($);
   const verdict = { isRule: true, rule: idea.text, scope: "project", confidence: 1 };
-  const paths = claudePaths(await $.env.get("HOME") ?? "", root);
+  const paths = claudePaths(await homeOf($), root);
   await record(io, { verdict, root, isExplicit: true, said: "", files: [paths.project, paths.global] });
   const kept = (await items(io)).find((l) => isHere(l, root) && l.status !== "skipped" && isSameRule(l.rule, idea.text));
   const offer = kept?.status === "saved" ? "known" : "waiting";
@@ -1712,10 +1719,10 @@ function io($) {
   return { get: (key) => $.store.get(key), set: (key, value) => $.store.set(key, value), now: () => $.clock.now(), read: (path) => readText($, path) };
 }
 async function fileFor($, scope, root) {
-  return claudePaths(await $.env.get("HOME") ?? "", root)[scope];
+  return claudePaths(await homeOf($), root)[scope];
 }
 function shownPaths(root) {
-  return { project: `${root.split("/").filter(Boolean).at(-1) ?? "."}/CLAUDE.md`, global: GLOBAL_DISPLAY };
+  return { project: `${slashed(root).split("/").filter(Boolean).at(-1) ?? "."}/CLAUDE.md`, global: GLOBAL_DISPLAY };
 }
 async function refreshBand($) {
   const root = await $.session.root();

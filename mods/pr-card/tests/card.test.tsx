@@ -38,6 +38,14 @@ test('a PR merged by its number gets its card, read through gh, merged and colou
   expect(await sourceOf(ui)).toContain('f-run-tint')
 })
 
+test('a PR merged through PowerShell is read like one merged through Bash', async ($: any, on: any) => {
+  const gh = newGh({ bashOut: 'merged' })
+  const clock = await setup($, on, { gh })
+  await openThePr($, clock, 'gh pr merge 7 --squash', CALL_ID, 'PowerShell')
+
+  expect(gh.calls.at(-1)?.slice(0, 4)).toEqual(['gh', 'pr', 'view', '7'])
+})
+
 test('one PR keeps one card, under its latest call', async ($: any, on: any) => {
   const gh = newGh()
   const clock = await setup($, on, { gh })

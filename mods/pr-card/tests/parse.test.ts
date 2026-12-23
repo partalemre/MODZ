@@ -14,6 +14,8 @@ test('only a real gh pr create counts', () => {
 test('every gh command on one PR counts, and the MCP PR tools', () => {
   for (const command of ['gh pr merge 7 --squash', 'git push && gh pr checks', 'gh pr view https://github.com/a/b/pull/1']) expect(isPrCall('Bash', { command })).toBe(true)
   for (const command of ['gh pr list', 'gh pr diff 3', 'gh issue view 3']) expect(isPrCall('Bash', { command })).toBe(false)
+  expect(isPrCall('PowerShell', { command: 'git push; gh pr create --fill' })).toBe(true)
+  expect(isPrCall('PowerShell', { command: 'gh pr list' })).toBe(false)
   expect(isPrCall('mcp__github__merge_pull_request', {})).toBe(true)
 })
 
@@ -23,6 +25,7 @@ test('a command names its PR by number, link or repo, or names the branch’s ow
   expect(selectorOf('gh pr checks')).toEqual([])
   expect(selectorOf('gh pr checks --watch && echo 5')).toEqual([])
   expect(selectorOf('cd ../x && gh pr merge 7')).toBe(null)
+  expect(selectorOf('Set-Location ..\\x; gh pr merge 7')).toBe(null)
   expect(mcpRefOf({ owner: 'acme', repo: 'shop', pullNumber: 7 })?.url).toBe('https://github.com/acme/shop/pull/7')
   expect(mcpRefOf({ owner: 'acme', repo: 'shop' })).toBe(null)
 })

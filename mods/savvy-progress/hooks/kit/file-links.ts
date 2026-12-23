@@ -10,6 +10,8 @@ import { fileSide } from './file-side'
 // `](<file:///a b.swift>)`, `](file:///a.swift)`, either with a title after it (`"…"`, `'…'` or `(…)`).
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g
 const SCHEME = /^file:\/\/(localhost)?(?=\/)/i
+// A drive path's address has one slash more than the path: `file:///C:/a.ts`.
+const DRIVE_SLASH = /^\/(?=[A-Za-z]:\/)/
 // The engine takes at most this many pressable links in one Markdown, each at most this long.
 const MAX_LINKS = 256
 const MAX_HREF = 2048
@@ -28,7 +30,7 @@ export function pathOfHref(href: string): string | null {
   if (!SCHEME.test(href)) return null
   try {
     const path = decodeURIComponent(href.replace(SCHEME, ''))
-    return path.startsWith('/') && !path.includes('\0') ? path : null
+    return path.startsWith('/') && !path.includes('\0') ? path.replace(DRIVE_SLASH, '') : null
   } catch {
     // A malformed escape: not a link this mod wrote, so it is not opened.
     return null

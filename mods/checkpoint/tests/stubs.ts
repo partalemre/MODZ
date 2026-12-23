@@ -37,9 +37,10 @@ export function fakeFor(fake: Fake) {
 
 export const newFake = (over: Partial<Fake> = {}): Fake => ({ env: { HOME: '/Users/x', MODZ_LANG: 'tr' }, calls: [], isRepo: true, big: '', refs: '', diff: '', asked: [], answer: 'Restore', ...over })
 
-// `seen` collects the prompts and tool calls that reach the engine, `stored` the store's writes.
-export function stub(on: any, fake: Fake, record: { seen?: any[]; stored?: Record<string, unknown> } = {}) {
-  const { seen = [], stored = {} } = record
+// `seen` collects the prompts and tool calls that reach the engine, `stored` the store's writes. `onRun` sees each
+// process first, and may answer it.
+export function stub(on: any, fake: Fake, record: { seen?: any[]; stored?: Record<string, unknown>; onRun?: (argv: string[]) => unknown } = {}) {
+  const { seen = [], stored = {}, onRun } = record
   const clock = mock.clock(on)
   on('session.start', () => ({ cwd: '/w' }))
   on('env.get', (_: any, e: any) => ({ value: fake.env[e.name] }))
@@ -52,11 +53,14 @@ export function stub(on: any, fake: Fake, record: { seen?: any[]; stored?: Recor
   on('store.set', (_: any, e: any) => ((stored[e.key] = e.value), { value: undefined }))
   on('command.register', () => ({ value: undefined }))
   on('prompt.submit', (_: any, e: any) => (seen.push(e), { text: e.text }))
-  on('process.run', (_: any, e: any) => ({ value: fakeFor(fake)(e.argv, e.init) }))
+  on('process.run', async (_: any, e: any) => ({ value: (await onRun?.(e.argv)) ?? fakeFor(fake)(e.argv, e.init) }))
   on('tool.call', (_: any, e: any) => (seen.push(e), { result: 'written' }))
 
   return clock
 }
+
+// A write waits only for the tree; the point is named and listed behind it, and opening the list waits for that.
+export const listed = ($: any) => $.command.run({ command: 'checkpoints', args: '' })
 
 export const paneOf = (surface: string) => ({
   plugin: 'checkpoint', component: 'Pane', requestId: 'checkpoints', surface,

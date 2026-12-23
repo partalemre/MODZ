@@ -16,7 +16,7 @@ export const CARDS_ON: Record<string, unknown> = { prefs: { tables: true }, [TAB
 
 export function stubEngine(on: On, theme = 'dark', hasCards = false) {
   const clock = mock.clock(on, { now: 10_000 })
-  const world = { opens: [] as Opened[], closes: [] as string[], cards: [] as unknown[], clock }
+  const world = { opens: [] as Opened[], closes: [] as string[], cards: [] as unknown[], usages: 0, clock }
   on('session.cwd', () => ({ value: '/work' }))
   on('env.get', ($, e) => ({ value: e.name === 'MODZ_LANG' ? 'tr' : undefined }))
   on('store.get', ($, e) => ({ value: hasCards ? CARDS_ON[e.key] : undefined }))
@@ -33,7 +33,7 @@ export function stubEngine(on: On, theme = 'dark', hasCards = false) {
 
     return { value: { isPlaced: true } }
   })
-  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 42 }, rateLimits: [] } }))
+  on('session.usage', () => ((world.usages += 1), { value: { startedAt: 0, context: { window: 200000, percent: 42 }, rateLimits: [] } }))
   on('session.start', () => ({ cwd: '/work' }))
   on('command.register', () => ({ value: { command: 'skin' } }))
   on('tool.register', () => ({ value: { tool: 'mcp__skins__design' } }))

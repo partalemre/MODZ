@@ -7,6 +7,7 @@ import type { RenderElement } from 'claude-code'
 
 import { linkKind } from './kit/link-kind'
 import type { LinkKind } from './kit/link-kind'
+import { absoluteOf, fileUrl } from './kit/os-path'
 import type { Piece } from './inline'
 import type { Block, Row } from './link-blocks'
 import { hardBreaks } from './markdown'
@@ -37,9 +38,9 @@ export const hasColour = (blocks: readonly Block[]): boolean => blocks.some(bloc
 // A file link as the desktop opens it: a whole `file://` address, a path read from the session's folder.
 export function fileHref(href: string, cwd: string): string {
   if (SCHEME.test(href) || href.startsWith('~')) return href
-  const path = href.startsWith('/') ? href : `${cwd.replace(/\/$/, '')}/${href.replace(/^\.\//, '')}`
+  const path = absoluteOf(href, cwd)
 
-  return `file://${encodeURI(path)}`
+  return path === null ? href : fileUrl(encodeURI(path))
 }
 
 // Code as markdown: a fence longer than any tick run in it, padded where CommonMark would strip a space or a tick.

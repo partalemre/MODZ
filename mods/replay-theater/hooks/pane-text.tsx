@@ -8,6 +8,7 @@ import type { ReplayStep } from '../types'
 import { words } from './words'
 import type { StepFiles } from './buttons'
 import { fileRef } from './kit/file-ref'
+import { isRootedPath } from './kit/os-path'
 
 // The replay's words on the desktop: native text that wraps to the column and can be selected, never an Svg line cut
 // to "…" (DESIGN.md §10.5). Above the list of edits: what the turn did and what was asked; above the change: which
@@ -49,7 +50,7 @@ function noteOf(ui: Ui, model: PaneModel, step: ReplayStep) {
 }
 
 /** The edit's file as an absolute path: a step keeps it relative to the session's folder. */
-export const stepPath = (file: string, cwd: string): string => (file.startsWith('/') ? file : `${cwd.replace(/\/$/, '')}/${file}`)
+export const stepPath = (file: string, cwd: string): string => (isRootedPath(file) ? file : `${cwd.replace(/[\\/]$/, '')}/${file}`)
 
 // The file's name: a press that opens it with its hover card where the page gives a way (the desktop), else words.
 function fileName(ui: Ui, step: ReplayStep, files: StepFiles | undefined) {

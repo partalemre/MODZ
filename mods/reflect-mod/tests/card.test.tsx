@@ -76,6 +76,15 @@ test('picking the global row moves the recommended button, and saving writes the
   await ui.unmount()
 })
 
+test('with no HOME set, as on Windows, the global rule goes to the person\'s own folder', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR }, home: { USERPROFILE: '/profiles/u' } })
+  await start($)
+  await say($, w, TR)
+  await pressKey($, 'pick-global:')
+  await pressKey($, 'save-global:')
+  expect(Object.keys(w.files)).toEqual(['/profiles/u/.claude/CLAUDE.md'])
+})
+
 test('a rule either CLAUDE.md already holds is never proposed', async ($, on) => {
   const w = world(on, { verdicts: { [TR]: PNPM_TR }, files: { '/home/u/.claude/CLAUDE.md': `## Rules\n- ${PNPM_TR.rule}\n` } })
   await start($)

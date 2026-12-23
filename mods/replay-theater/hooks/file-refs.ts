@@ -19,7 +19,7 @@ function ioOf($: EngineInterface): GlueIo {
     stat: path => $.fs.stat(path, { resolve: true }),
     read: path => $.fs.read(path),
     readBytes: async path => (await $.fs.read(path, { as: 'bytes' })).base64,
-    env: { os: () => $.env.get('OS'), home: () => $.env.get('HOME'), tmp: () => $.env.get('TMPDIR'), openWith: () => $.env.get('MODZ_OPEN_WITH') },
+    env: { os: () => $.env.get('OS'), home: async () => (await $.env.get('HOME')) || $.env.get('USERPROFILE'), tmp: () => $.env.get('TMPDIR'), openWith: () => $.env.get('MODZ_OPEN_WITH') },
     after: (ms, fn) => void $.clock.after(ms, fn),
     save: peeks => $.state.set(PEEKS, peeks),
     say: text => $.ui.toast(text),

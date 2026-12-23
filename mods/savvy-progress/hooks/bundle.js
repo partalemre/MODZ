@@ -1080,7 +1080,7 @@ const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after &
 function openChildOf(a, list) {
   if (a.agentId === undefined)
     return;
-  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  const child = list.findLast((kid) => kid.status === "running" && kid.parentId === a.agentId);
   return child === undefined ? undefined : lookOf$3(child).name;
 }
 function afterAnswer(a, answered, o) {
@@ -1133,8 +1133,9 @@ function stateOf$3(a, at, list = []) {
 }
 function withStates(list, at) {
   let isMoved = false;
+  const running = list.filter((a) => a.status === "running");
   const next = list.map((a) => {
-    const crew = stateOf$3(a, at, list);
+    const crew = stateOf$3(a, at, running);
     if (isSame(crew, a.crew))
       return a;
     isMoved = true;
@@ -3171,12 +3172,14 @@ const adopt = (a, info) => ({ ...a, agentId: info.id, parentId: a.parentId ?? in
 const reopen = (a) => a.status === "running" || a.endReason === "aborted" ? a : { ...a, status: "running", endReason: undefined, endedAt: undefined };
 function reconcile(list, roster, at) {
   let next = list;
+  const known = new Set(list.flatMap((a) => a.agentId === undefined ? [a.id] : [a.agentId, a.id]));
   for (const info of roster) {
-    const known = next.find((a) => a.agentId === info.id || a.id === info.id);
-    const waiting = known ? undefined : next.find((a) => sameWords(a, info));
+    if (known.has(info.id))
+      continue;
+    const waiting = next.find((a) => sameWords(a, info));
     if (waiting)
       next = next.map((a) => a === waiting ? adopt(a, info) : a);
-    else if (!known && !isEnded(info))
+    else if (!isEnded(info))
       next = [...next, arrival(info, next, at)];
   }
   const listed = new Map(roster.map((info) => [info.id, info]));

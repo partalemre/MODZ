@@ -24,6 +24,7 @@ export type Io = {
   complete: (request: ModelCompleteRequest) => Promise<ModelCompleteResult>
   run: (argv: string[], options: { cwd?: string; timeoutMs: number }) => Promise<RunOut>
   writeFile: (path: string, text: string) => Promise<void>
+  removeFile: (path: string) => Promise<void>
   compact: () => Promise<SessionCompactResult>
   // Where auto-compaction fires, in tokens (null: off), and the window the fill is measured against.
   autoCompact: () => Promise<{ tokens: number | null; window: number }>

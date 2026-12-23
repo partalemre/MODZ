@@ -11,6 +11,8 @@ test('a done ping: outcome in the title, the project as subtitle, facts in the b
   expect(durationText(3_720_000)).toBe('1 sa 2 dk')
   expect(durationText(45_000)).toBe('45 sn')
   expect(projectOf('/Users/me/code/eliti')).toBe('eliti')
+  expect(projectOf('C:\\work\\eliti')).toBe('eliti')
+  expect(projectOf('/')).toBe('Claude')
   expect(donePing({ project: 'eliti', durationMs: 134_000, files: 3, tests: 'pass' })).toEqual({
     kind: 'done', project: 'eliti', title: 'Tur bitti', subtitle: 'eliti', body: 'testler geçti · 3 dosya', detail: 'testler geçti · 3 dosya değişti · 2 dk 14 sn',
   })
@@ -95,4 +97,12 @@ test('thresholds parse as seconds or minutes, and only edit tools count as chang
   expect(parseSeconds('soon')).toBeNull()
   expect(editedPath({ tool: 'Edit', file_path: 'a.ts' })).toBe('a.ts')
   expect(editedPath({ tool: 'Read', file_path: 'a.ts' })).toBeNull()
+})
+
+test('a permission to run a command reads the same in either shell, and a Windows file by its name', () => {
+  setLang('en')
+  const bash = permissionPing('eliti', 'Bash', { command: 'dir' })
+  expect(permissionPing('eliti', 'PowerShell', { command: 'dir' })).toEqual(bash)
+  expect(permissionPing('eliti', 'Write', { file_path: 'C:\\work\\eliti\\a.ts' }).body).toContain('a.ts')
+  expect(permissionPing('eliti', 'Write', { file_path: 'C:\\work\\eliti\\a.ts' }).body).not.toContain('work')
 })

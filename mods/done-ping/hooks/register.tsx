@@ -12,6 +12,7 @@ import type { RingIo, Rung } from './ring'
 import { packAsset } from './pack'
 import { pinned } from './pin'
 import { setLang } from './lang'
+import { isShellTool } from './kit/shell-tool'
 import { words } from './words'
 
 const COMMAND = 'done-ping'
@@ -218,7 +219,7 @@ function registerWaiting(on: On, config: PingConfig): void {
     const path = editedPath(e as unknown as Record<string, unknown>)
     const isRun = ran.deny === undefined
     if (path !== null && isRun && ran.isError !== true) session.files.add(path)
-    if (e.tool === 'Bash' && isRun && isTestCommand((e as { command?: unknown }).command)) session.tests = ran.isError === true ? 'fail' : 'pass'
+    if (isShellTool(e.tool) && isRun && isTestCommand((e as { command?: unknown }).command)) session.tests = ran.isError === true ? 'fail' : 'pass'
 
     return ran
   }).catch(async ($, e, next) => next(e))

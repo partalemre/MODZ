@@ -96,5 +96,5 @@ test('Bash keeps its own line, and what it hands to another shell is read', () =
 })
 
 test('a line with an unclosed quote, bracket or here-string still ends', () => {
-  for (const command of ['"abc', "'abc", '$(abc', '{ rm', "@'\nabc", '(((', ')))', '`', '<# abc', '> ', '-', '@', '$']) expect(typeof psToUnix(command)).toBe('string')
+  for (const command of ['"abc', "'abc", '$(abc', '{ rm', "@'\nabc", '(((', ')))', '`', '<# abc', '('.repeat(9000), '$('.repeat(9000), '> ', '-', '@', '$']) expect(typeof psToUnix(command)).toBe('string')
 })

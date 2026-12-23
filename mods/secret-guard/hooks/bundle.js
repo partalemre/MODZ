@@ -865,12 +865,14 @@ const STREAM = /^[1-6*]$/;
 const OUTPUT_STREAMS = new Set(["", "1", "*"]);
 const ESCAPES = { n: `
 `, r: "\r", t: "\t", 0: "\x00" };
+const MAX_DEPTH = 50;
 const blankCommand = () => ({ words: [], isCalled: false, isPiped: false, writes: [] });
 const blankWord = () => ({ text: "", isQuoted: false, isKnown: true, isListed: false, groups: [] });
 
 class Reader {
   text;
   at = 0;
+  depth = 0;
   constructor(text) {
     this.text = text;
   }
@@ -990,9 +992,15 @@ class Reader {
     const start = this.at;
     const close = CLOSER[this.text[start] ?? ""] ?? ")";
     this.at += 1;
-    word.groups.push(this.commands(close));
-    word.text += this.text.slice(start, this.at);
     word.isKnown = false;
+    if (this.depth >= MAX_DEPTH) {
+      word.text += this.text[start];
+      return;
+    }
+    this.depth += 1;
+    word.groups.push(this.commands(close));
+    this.depth -= 1;
+    word.text += this.text.slice(start, this.at);
   }
   quoted(word, start) {
     if (this.at === start)

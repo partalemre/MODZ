@@ -1090,7 +1090,7 @@ const VENDOR_TOOLS = ["phpunit", "phpstan"];
 const EMPTY = { tests: null, lint: null, root: null, finishedAt: null, durationMs: 0, isRunning: false };
 const CI_POLL_MS = 60000;
 const CI_SLOW_POLL_MS = 180000;
-const CI_BACKOFF_AFTER_POLLS = 10;
+const CI_BACKOFF_AFTER_SAME = 10;
 const CI_SHARE_MS = 30000;
 const CI_MAX_WATCH_MS = 90 * 60000;
 const CI_GRACE_POLLS = 3;
@@ -1109,6 +1109,7 @@ function newWatch(pr, spec) {
     startedAt: spec.now,
     checkedAt: null,
     polls: 0,
+    sameLooks: 0,
     isFreshRun: spec.isFreshRun,
     hasSeenPending: false
   };
@@ -1120,8 +1121,8 @@ function countsOf(checks) {
   const pending = count("pending");
   return { passed, failing, pending, total: passed + failing + pending };
 }
-const intervalOf = (polls) => CI_POLL_MS ;
-const isBackoffPoll = (polls) => polls === CI_BACKOFF_AFTER_POLLS;
+const intervalOf = (sameLooks) => sameLooks < CI_BACKOFF_AFTER_SAME ? CI_POLL_MS : CI_SLOW_POLL_MS;
+const isUnchanged = (watch, now) => watch.talk === now.talk && JSON.stringify(watch.checks) === JSON.stringify(now.checks);
 const done = (watch, phase, heard = null) => ({ watch: { ...watch, phase }, isDone: true, heard });
 function finished(watch) {
   const counts = countsOf(watch.checks);
@@ -1141,6 +1142,7 @@ function stepOf(watch, poll) {
     ...watch,
     checks,
     polls: watch.polls + 1,
+    sameLooks: isUnchanged(watch, { checks, talk }) ? watch.sameLooks + 1 : 1,
     checkedAt: poll.now,
     talk,
     talkAtStart: isFirst ? talk : watch.talkAtStart,
@@ -2039,7 +2041,7 @@ async function shareLook($, url, look) {
 }
 async function lookAt($, watch, cwd) {
   const shared = (await keptLooks($, await $.clock.now()))[watch.url];
-  if (shared !== undefined && (!watch.isFreshRun || shared.at > watch.startedAt))
+  if (shared !== undefined)
     return { checks: shared.checks, pr: shared.pr };
   const out = await run($, ["gh", "pr", "view", String(watch.number), "--json", LOOK_FIELDS], cwd);
   if (out === null || out.exitCode !== 0)
@@ -2096,7 +2098,7 @@ async function startWatch($, start) {
   await update($, ciAtom$2, () => watch);
   await writeHub$1($);
   await clearCard($);
-  every($, { ms: intervalOf(), generation, cwd });
+  every($, { ms: intervalOf(0), generation, cwd });
   const look = lookOf(out?.stdout ?? "");
   if (start.isFreshRun)
     return;
@@ -2122,8 +2124,8 @@ async function take($, spec, found) {
   await writeHub$1($);
   if (step.isDone)
     stop();
-  else if (isBackoffPoll(step.watch.polls))
-    every($, { ...spec, ms: CI_SLOW_POLL_MS });
+  else if (intervalOf(step.watch.sameLooks) !== intervalOf(found.watch.sameLooks))
+    every($, { ...spec, ms: intervalOf(step.watch.sameLooks) });
   await finish$1($, step);
 }
 async function poll($, spec) {

@@ -107,7 +107,7 @@ test('a gh call that fails keeps the last checks rather than forgetting them', (
   expect(lost.watch.title).toBe('Add the checkout page')
 })
 
-test('polls come a minute apart, then three after ten polls', () => {
+test('polls come a minute apart, then three once ten in a row found the same', () => {
   expect(intervalOf(0)).toBe(MINUTE)
   expect(intervalOf(9)).toBe(MINUTE)
   expect(intervalOf(10)).toBe(3 * MINUTE)

@@ -161,6 +161,18 @@ test('a long run backs off to a poll every three minutes after ten, and stops wh
   expect(gh.notes).toEqual([])
 })
 
+test('a check that finishes brings a slowed watch back to a look a minute', async ($: any, on: any) => {
+  const gh = newGh()
+  const clock = await setupCi($, on, { gh })
+  await clock.advance(12 * MINUTE)
+  expect(looksOf(gh)).toHaveLength(11)
+  gh.checks = [passed('lint'), pending('test')]
+  await clock.advance(3 * MINUTE)
+  expect(looksOf(gh)).toHaveLength(12)
+  await clock.advance(2 * MINUTE)
+  expect(looksOf(gh)).toHaveLength(14)
+})
+
 test('/test-badge off stops the watch; on looks for the branch PR again', async ($: any, on: any) => {
   const gh = newGh()
   const clock = await setupCi($, on, { gh })
@@ -192,7 +204,7 @@ test('a look another chat just took at the same PR stands for this one, with no 
   expect(gh.notes).toEqual(['Automatic checks on GitHub failed: lint · #7'])
 })
 
-test('a look from before the push, or an old one, is not taken for this one', async ($: any, on: any) => {
+test('an old look of another chat is not taken for this one', async ($: any, on: any) => {
   const gh = newGh()
   const clock = await setupCi($, on, { gh })
   const opened = await clock.now()

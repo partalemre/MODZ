@@ -78,6 +78,8 @@ export type CiWatch = {
   startedAt: number
   checkedAt: number | null
   polls: number
+  // How many looks in a row found the same: what the watch slows down by.
+  sameLooks: number
   // A push or a new PR expects a fresh run: a finish counts only once a check was seen pending, or after a grace.
   isFreshRun: boolean
   hasSeenPending: boolean

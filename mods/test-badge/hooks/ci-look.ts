@@ -40,8 +40,8 @@ export async function shareLook($: EngineInterface, url: string, look: Look): Pr
 /** The PR as it is now: another chat's look where one is fresh enough, else asked for. */
 export async function lookAt($: EngineInterface, watch: CiWatch, cwd: string): Promise<Look> {
   const shared = (await keptLooks($, await $.clock.now()))[watch.url]
-  // After a push only what was seen since counts: an older look is of the last commit.
-  if (shared !== undefined && (!watch.isFreshRun || shared.at > watch.startedAt)) return { checks: shared.checks, pr: shared.pr }
+  // Never the last commit's after a push: the first look comes a minute later, past the age a look is shared at.
+  if (shared !== undefined) return { checks: shared.checks, pr: shared.pr }
   const out = await run($, ['gh', 'pr', 'view', String(watch.number), '--json', LOOK_FIELDS], cwd)
   if (out === null || out.exitCode !== 0) return { checks: null, pr: null }
   const look = lookOf(out.stdout)

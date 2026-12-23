@@ -4,11 +4,11 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 import { LOOK_FIELDS, lookAt, lookOf, run, shareLook } from './ci-look'
 import type { Look } from './ci-look'
 import { isGitPush, isPrCreate, prInfoOf, prRefOf } from './ci-parse'
-import { intervalOf, isBackoffPoll, newWatch, stepOf } from './ci-state'
+import { intervalOf, newWatch, stepOf } from './ci-state'
 import type { Step } from './ci-state'
 import { notifyText } from './ci-text'
 import { hubCardOf } from './hub'
-import { CI_SLOW_POLL_MS, EMPTY } from './limits'
+import { EMPTY } from './limits'
 import { words } from './words'
 import type { CiCard, CiWatch } from '../types'
 
@@ -99,7 +99,7 @@ async function take($: EngineInterface, spec: Spec, found: { watch: CiWatch; loo
   await update($, ciAtom, () => step.watch)
   await writeHub($)
   if (step.isDone) stop()
-  else if (isBackoffPoll(step.watch.polls)) every($, { ...spec, ms: CI_SLOW_POLL_MS })
+  else if (intervalOf(step.watch.sameLooks) !== intervalOf(found.watch.sameLooks)) every($, { ...spec, ms: intervalOf(step.watch.sameLooks) })
   await finish($, step)
 }
 

@@ -18,12 +18,13 @@ const NOW = Date.parse('2026-10-29T12:00:00Z')
 const day = (seen: string[]): HudDay => ({ tokens: seen.length * 10, cache: 0, models: { 'claude-opus-5-5': seen.length }, sessions: ['s'], seen })
 const logOf = (at: number, days: HudLog['days'], files: HudLog['files'] = {}): HudLog => ({ version: 2, at, days, files })
 
-function engine(on: any, files: Record<string, string>, canWrite = true) {
+function engine(on: any, files: Record<string, string>, canWrite = true, beforeRead: () => Promise<void> = async () => undefined) {
   const clock = stubSession(on)
   on('classic.SessionStart', () => ({}))
   on('ui.panes', () => ({ value: [] }))
   on('fs.list', () => ({ value: [] }))
-  on('fs.read', (_: any, e: any) => {
+  on('fs.read', async (_: any, e: any) => {
+    if (e.path === FILE) await beforeRead()
     if (files[e.path] === undefined) throw new Error('ENOENT')
 
     return { value: files[e.path] }
@@ -77,6 +78,21 @@ test('what an older version of the mod still writes to the store joins the file'
   expect(Object.keys(kept.days).sort()).toEqual(['2026-10-27', '2026-10-28', '2026-10-29'])
   expect(kept.days['2026-10-29']?.seen).toEqual(['c', 'd'])
   expect(KEY in store.saved).toBe(false)
+})
+
+test('the pane opened while the old log is still moving does not start over from nothing', async ($: any, on: any) => {
+  const files: Record<string, string> = {}
+  const gate: { open?: () => void } = {}
+  const clock = engine(on, files, true, () => new Promise<void>(resolve => (gate.open = resolve)))
+  const log = logOf(5, { '2026-10-28': day(['a', 'b']) })
+  await begin($, clock, log)
+  const opening = $.command.run({ command: 'hud', args: 'full' })
+  await clock.advance(10)
+  gate.open?.()
+  await opening
+  await clock.advance(10)
+  await clock.settle()
+  expect(Object.keys((JSON.parse(files[FILE] ?? 'null') as HudLog).days)).toEqual(['2026-10-28'])
 })
 
 test('a file that cannot be written leaves the log in the store', async ($: any, on: any) => {

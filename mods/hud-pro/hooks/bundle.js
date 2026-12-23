@@ -2621,7 +2621,7 @@ const PAST_REFRESH_MS = 300000;
 const MOVE_AFTER_MS = 5000;
 const pastAtom = atom({ plugin: "hud-pro", key: "past" }, null);
 const rootAtom = atom({ plugin: "hud-pro", key: "pastRoot" }, "");
-const kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
+const kept = { log: null, loading: null, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
 function stopTicking() {
   kept.timer?.cancel();
   kept.timer = null;
@@ -2633,9 +2633,12 @@ function scanIo($) {
   return { list: (dir) => $.fs.list(dir), spawn: (argv) => $.process.spawn({ argv }), read: (path, range) => $.fs.read(path, range) };
 }
 async function loadLog($, root) {
-  if (kept.isLoaded || root === "")
+  if (root === "")
     return;
-  kept.isLoaded = true;
+  kept.loading ??= showKept($, root);
+  await kept.loading;
+}
+async function showKept($, root) {
   const saved = await keptLog($, root);
   if (saved === null)
     return;
@@ -2692,7 +2695,7 @@ async function startReading($) {
   }
 }
 async function moveLog($, root) {
-  if (!kept.isLoaded && await hasStoredLog($))
+  if (kept.loading === null && await hasStoredLog($))
     await loadLog($, root);
 }
 function onPast(on) {

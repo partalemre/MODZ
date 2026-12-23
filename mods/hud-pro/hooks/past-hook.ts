@@ -10,8 +10,9 @@ import { HUB_PANE } from './hub'
 import type { HudLog } from '../types'
 
 // The Usage pane's history: the transcripts' folder from the session's own transcript path, the log kept in a
-// file of its own across sessions (past-keep.ts), and a read of the changed transcripts as the pane opens and then at most every few
-// minutes while it stays open, in a dispatch of its own and one at a time. Until a read has worked nothing shows.
+// file of its own across sessions (past-keep.ts), and a read of the changed transcripts as the pane opens and then
+// at most every few minutes while it stays open, in a dispatch of its own and one at a time. Until a read has worked
+// nothing shows.
 
 const PANE = 'hud-pro'
 // The transcripts are read again at most this often, and only while the pane is open.
@@ -22,8 +23,8 @@ const MOVE_AFTER_MS = 5_000
 const pastAtom = atom({ plugin: 'hud-pro', key: 'past' } as const, null)
 const rootAtom = atom({ plugin: 'hud-pro', key: 'pastRoot' } as const, '')
 
-type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number }
-const kept: Kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY }
+type Kept = { log: HudLog | null; loading: Promise<void> | null; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number }
+const kept: Kept = { log: null, loading: null, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY }
 
 function stopTicking(): void {
   kept.timer?.cancel()
@@ -42,10 +43,15 @@ function scanIo($: EngineInterface): ScanIo {
   return { list: dir => $.fs.list(dir), spawn: argv => $.process.spawn({ argv }), read: (path, range) => $.fs.read(path, range) }
 }
 
-// The last log a read came to, from an earlier session: shown until the next read.
+// Once a session, and waited for by all who ask: a read started from a log still on its way would begin from nothing.
 async function loadLog($: EngineInterface, root: string): Promise<void> {
-  if (kept.isLoaded || root === '') return
-  kept.isLoaded = true
+  if (root === '') return
+  kept.loading ??= showKept($, root)
+  await kept.loading
+}
+
+// The last log a read came to, from an earlier session: shown until the next read.
+async function showKept($: EngineInterface, root: string): Promise<void> {
   const saved = await keptLog($, root)
   if (saved === null) return
   kept.log = saved
@@ -106,7 +112,7 @@ export async function startReading($: EngineInterface): Promise<void> {
 
 // A log still in the store weighs on every write of a limit, whether or not the pane is ever opened.
 async function moveLog($: EngineInterface, root: string): Promise<void> {
-  if (!kept.isLoaded && (await hasStoredLog($))) await loadLog($, root)
+  if (kept.loading === null && (await hasStoredLog($))) await loadLog($, root)
 }
 
 type On = Parameters<Register>[0]

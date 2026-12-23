@@ -3,6 +3,7 @@ import { EDGE, INK, WHITE, WOOD, crabBody, stamp } from './crab-parts'
 import type { Box, Fill } from './crab-parts'
 import type { CrabRect } from './crabs'
 import { drawnLookOf } from './looks'
+import { paneSvg } from './theme'
 
 // An outside worker on the scene (Codex's Sol, Antigravity's Neon, Dimi, or a chat the owner runs in those apps): a crab in
 // its maker's shell, in a dark messenger's cap with a satchel on a strap, holding up a sign with the maker's mark. No
@@ -53,4 +54,21 @@ export function outsideRects(worker: OutsideWorker, at: { id: string; isDone: bo
   }
 
   return rects
+}
+
+/** Its size on the Agents page: one and a half a helper's, so the mark on its sign reads. */
+export const OUTSIDE_PIC = { w: 48, h: 42, scale: 1.5 } as const
+
+/** The same figure as the Agents page's picture of it, standing still. Boxes of one colour in a row share a path. */
+export function outsideCrabSvg(worker: OutsideWorker, at: { id: string; isDone: boolean }): string {
+  const paths: { c: string; d: string }[] = []
+  for (const [x, y, w, h, c] of outsideRects(worker, at)) {
+    const last = paths.at(-1)
+    const d = `M${x} ${y}h${w}v${h}h-${w}z`
+    if (last?.c === c) last.d += d
+    else paths.push({ c, d })
+  }
+  const body = paths.map(one => `<path fill="${one.c}" d="${one.d}"/>`).join('')
+
+  return paneSvg(OUTSIDE_PIC.w, OUTSIDE_PIC.h, `<g transform="scale(${OUTSIDE_PIC.scale})">${body}</g>`)
 }

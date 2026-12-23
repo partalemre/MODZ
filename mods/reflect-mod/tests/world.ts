@@ -23,6 +23,8 @@ export type Opts = {
   canCopy?: boolean
   /** What `tail -c <n> -- <path>` prints, by path; absent, it fails. */
   tails?: Record<string, string>
+  /** The variables that name the home folder; HOME when absent. */
+  home?: Record<string, string>
 }
 
 export function world(on: On, opts: Opts = {}) {
@@ -40,7 +42,7 @@ export function world(on: On, opts: Opts = {}) {
   })
   on('store.keys', async () => ok(Object.keys(store)))
   const lang = opts.lang === undefined ? 'tr' : opts.lang
-  mock.env(on, { HOME: '/home/u', ...(lang === null ? {} : { MODZ_LANG: lang }) })
+  mock.env(on, { ...(opts.home ?? { HOME: '/home/u' }), ...(lang === null ? {} : { MODZ_LANG: lang }) })
   const files: Record<string, string> = { ...(opts.files ?? {}) }
   const asked: string[] = []
   const systems: string[] = []

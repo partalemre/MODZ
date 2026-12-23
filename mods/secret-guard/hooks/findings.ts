@@ -2,17 +2,21 @@ import { chipOf, optionsOf } from './card'
 import { isTestPath, mask } from './detect'
 import type { Secret } from './detect'
 import { BLIND_PUSH, MISSING_FOLDER, UNKNOWN_FOLDER, UNSCANNED_PUSH, gitSteps } from './git'
+import { isInside, isRootedPath, isWindowsPath, slashed } from './kit/os-path'
 import { pick } from './lang'
 import { words } from './words'
 import type { GuardPending } from '../types'
 
 // What one scan found, and how the card and the denial messages say it.
 
+// `line`: the bash line `command` was read as, when PowerShell runs it.
 // `token`: a finding that is one of this session's placeholders, `value` the real secret behind it.
 export type Finding = Secret & { where: string; token?: string }
-export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string; notes?: string[] }
+export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string; line?: string; notes?: string[] }
 
 function relative(path: string, cwd: string): string {
+  if (isWindowsPath(cwd)) return isInside(path, cwd) ? slashed(path).slice(slashed(cwd).replace(/\/+$/, '').length + 1) : path
+
   return cwd !== '' && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
 }
 
@@ -20,7 +24,7 @@ function relative(path: string, cwd: string): string {
 function sourceOf(found: Found): GuardPending['source'] {
   if (found.path !== null) return 'write'
 
-  const steps = gitSteps(found.command)
+  const steps = gitSteps(found.line ?? found.command)
   if (steps.some(step => step.kind === 'commit' || step.kind === 'push')) return 'commit'
 
   return steps.length > 0 ? 'add' : 'write'
@@ -65,7 +69,7 @@ export const moveYourselfDeny = (found: Found): string =>
 // Where to push from once the rest has run: the shell's folder is reset between calls, so the full path is named.
 // A mktemp folder has no name before the line runs.
 function pushFrom(folder: string): string {
-  if (!folder.startsWith('/')) return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
+  if (!isRootedPath(folder)) return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
 
   return `git -C ${/\s/.test(folder) ? `'${folder}'` : folder} push`
 }

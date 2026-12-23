@@ -17,8 +17,8 @@ import { pageActOf, runPageAct } from './page-act'
 import type { Ui } from './rows'
 import type { PaneHandlers } from './sections'
 import { pinned } from './pin'
-import { HUB_PANE, PANE } from './state'
-import { shownOf } from './stage'
+import { reopenPane } from './band-pane'
+import { PANE } from './state'
 import { drawSafely, plainPane, reopenKeptTab } from './kit/pane-keep'
 import { paneHeld } from './pane-held'
 import { deliveryText } from './steer'
@@ -35,6 +35,7 @@ import { touchedPaths } from './touched'
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
+const paneBeat = atom({ plugin: 'savvy-progress', key: 'paneBeat' } as const, 0)
 const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, {} as Panel)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
@@ -94,6 +95,8 @@ async function paneData($: EngineInterface): Promise<PaneData> {
   const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone, outside, claims] = await Promise.all([
     read($, agents), read($, flow), read($, minute), $.clock.now(), read($, panel), read($, limit), read($, types), read($, crab), read($, chats), read($, crewGone),
     read($, outsidePane), read($, outsideClaims),
+    // Read for its beat alone (band-pane.ts): it draws this pane again, and nothing else.
+    read($, paneBeat),
   ])
 
   return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone, outside: { ...outside, claims } })
@@ -184,14 +187,6 @@ async function plainOf($: EngineInterface, ui: Ui) {
 
 const logOf = ($: EngineInterface) => (text: string) => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' })
 
-// Opens the pane again for a tab the desktop kept from before a restart, and tells the hub. Asked by
-// kit/pane-keep.tsx once the render is over: no open or state write runs while a hook draws.
-async function reopenPane($: EngineInterface): Promise<void> {
-  const opened = await $.ui.open({ id: PANE, title: t().pane })
-  if (!opened.isPlaced || (await $.state.get({ plugin: 'modz', key: 'isOn' })).value !== true) return
-  await $.state.set({ plugin: 'savvy-progress', key: 'shown' }, shownOf(HUB_PANE, await $.clock.now()))
-}
-
 async function handOn($: EngineInterface, press: { action: string; arg?: string }): Promise<void> {
   if (!runPageAct(handlersOf($, await paneData($)), press.action, press.arg)) $.ui.log(`savvy-progress: unknown hub press ${press.action}`, { to: 'debug' })
 }
@@ -201,6 +196,7 @@ export function onPane(on: On): void {
     const ui = $.ui.resolve(e) as Ui
     reopenKeptTab(paneHeld, {
       isListed: async () => (await $.ui.panes()).some(p => p.id === PANE),
+      // Asked by kit/pane-keep.tsx once the render is over: no open or state write runs while a hook draws.
       reopen: () => reopenPane($),
       soon: work => $.clock.after(0, work),
       log: logOf($),

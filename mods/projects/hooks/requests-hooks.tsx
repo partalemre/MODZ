@@ -9,6 +9,7 @@ import { compileGate, compileLocked, wanted } from './fresh'
 import type { FreshCtx } from './fresh'
 import { record } from './ledger'
 import type { Entry } from './ledger'
+import { adoptSpellings } from './ledger-adopt'
 import { changeLedger, freshLedger, LedgerBroken, projectRootOf, readLedger } from './ledger-io'
 import { resolveLinks } from './ledger-links'
 import { LedgerBusy } from './ledger-lock'
@@ -64,7 +65,7 @@ async function canRename($: EngineInterface, path: string): Promise<boolean> {
 function ioOf($: EngineInterface): Io & LedgerIo {
   return {
     list: dir => $.fs.list(dir),
-    read: path => $.fs.read(path),
+    read: (path, range) => (range === undefined ? $.fs.read(path) : $.fs.read(path, range)),
     write: (path, text) => $.fs.write(path, text),
     log: text => $.ui.log(text, { to: 'debug' }),
     exists: path => $.fs.exists(path),
@@ -125,6 +126,7 @@ async function asksOf($: EngineInterface, own: string, root: string): Promise<re
 
 async function loadHeld($: EngineInterface, root: string): Promise<void> {
   if (chat.paths === null || root === '') return
+  await adoptSpellings(ioOf($), chat.paths.own, root)
   const ledger = await readLedger(ioOf($), ledgerPath(chat.paths.own, root), root)
   const asks = await asksOf($, chat.paths.own, root)
   if (asks !== null) requestsHeld.uncompiled.set(root, uncompiledCount(asks, resolveLinks(ledger, asks)))
@@ -255,6 +257,7 @@ async function settle($: EngineInterface, e: { transcript_path?: unknown; cwd?: 
   if (chat.paths === null) return
   // A folder that cannot be looked at still names a project: itself.
   chat.root = await projectRootOf(ioOf($), { cwd, home, snapshot: await snapshotOf($, chat.paths.own) }).catch(() => cwd)
+  await adoptSpellings(ioOf($), chat.paths.own, chat.root)
   chat.path = ledgerPath(chat.paths.own, chat.root)
 }
 

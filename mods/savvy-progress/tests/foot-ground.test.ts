@@ -7,12 +7,20 @@ import type { Sky } from '../hooks/sun'
 
 const sky = (phase: Sky['phase'], weather?: Sky['weather']): Sky => ({ phase, at: 0.5, weather })
 
-test('the ground is the colour the backdrop shows at the window\'s foot: the app drew 23,23,35 there on a clear night', () => {
-  // Read off a capture of the real window (2026-12-13, Tidemark, dark, night): flat from the message box up 130 pt.
-  const MEASURED = '#171723'
+test('the ground is the colour the backdrop shows at the window\'s foot, by hour and weather', () => {
+  // Read off worldSvg drawn by Chrome at 1440 x 900 under the app's glass, 60 px up from its foot (2026-12-23,
+  // Tidemark, dark). The mix was first held against the real window (2026-12-13, the sky before this one) and met it
+  // within one step of a channel.
+  const DRAWN: [Sky, string][] = [
+    [sky('day'), '#1E2229'],
+    [{ phase: 'dusk', at: 0.98 }, '#2D1C17'],
+    [sky('night'), '#181826'],
+    [{ phase: 'dusk', at: 0.98, weather: 'rain' }, '#211B1E'],
+    [sky('day', 'snow'), '#292A30'],
+    [sky('night', 'storm'), '#14151C'],
+  ]
 
-  expect(rgbOf(groundSeen(sky('night'), 'dark', null))).toEqual([23, 22, 34])
-  expect(gapOf(groundSeen(sky('night'), 'dark', null), MEASURED)).toBeLessThanOrEqual(1)
+  for (const [at, drawn] of DRAWN) expect(gapOf(groundSeen(at, 'dark', null), drawn), `${at.phase} ${at.weather}`).toBeLessThanOrEqual(1)
 })
 
 test('the ground moves with the hour, the weather and the window, as the backdrop does', () => {

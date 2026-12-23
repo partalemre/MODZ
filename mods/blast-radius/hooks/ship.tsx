@@ -1,13 +1,16 @@
 // A push to a repository that is not the person's own: a quiet line above the prompt, never a hold. /ship and
-// Claude push through Bash, so the push's own call is where this looks. "Trusted" means the remote's GitHub
+// Claude push through Bash or PowerShell, so the push's own call is where this looks. "Trusted" means the remote's GitHub
 // owner is the login `gh` is signed in as; anything else (another owner, an organisation, a non-GitHub remote,
 // no gh login) is untrusted and said once per repository per session. The check runs beside the push: it never
 // delays or refuses it.
 
 import type { EngineInterface, Register } from 'claude-code'
 
+import { isRootedPath, slashed } from './kit/os-path'
+import { readableLine } from './kit/powershell-unix'
+import { SHELL_TOOL } from './kit/shell-tool'
 import { pick } from './lang'
-import { splitCommands, tokenize } from './shell'
+import { commandName, splitCommands, tokenize } from './shell'
 
 type On = Parameters<Register>[0]
 
@@ -26,7 +29,7 @@ export function pushesOf(command: string): Push[] {
     const words = tokenize(segment.trim())
     let at = 0
     while (ASSIGNMENT.test(words[at] ?? '')) at += 1
-    if (words[at] !== 'git') continue
+    if (commandName(words[at] ?? '') !== 'git') continue
     let dir: string | null = null
     at += 1
     while ((words[at] ?? '').startsWith('-')) {
@@ -88,7 +91,7 @@ async function loginOf($: EngineInterface): Promise<string | null> {
 
 async function check($: EngineInterface, push: Push): Promise<void> {
   const cwd = await $.session.cwd()
-  const dir = push.dir === null ? cwd : push.dir.startsWith('/') ? push.dir : `${cwd}/${push.dir}`
+  const dir = push.dir === null ? cwd : isRootedPath(push.dir) ? slashed(push.dir) : `${cwd}/${push.dir}`
   const isUrl = /[:/]/.test(push.remote)
   const ran = isUrl ? null : await $.process.run(['git', '-C', dir, 'remote', 'get-url', push.remote], { timeoutMs: TIMEOUT_MS })
   if (ran !== null && ran.exitCode !== 0) return // no such remote: git refuses the push itself
@@ -119,8 +122,8 @@ function drawWarning($: EngineInterface, ui: Ui, shown: Warning) {
 }
 
 export function shipHooks(on: On): void {
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const pushes = pushesOf(String(e.command ?? ''))
+  on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
+    const pushes = pushesOf(readableLine(e.tool, String((e as { command?: unknown }).command ?? '')))
     for (const push of pushes) {
       void check($, push).catch(cause => $.ui.log(`blast-radius: could not check the push target: ${String(cause)}`, { to: 'debug' }))
     }

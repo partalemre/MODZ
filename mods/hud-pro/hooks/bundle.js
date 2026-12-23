@@ -1659,6 +1659,14 @@ function isLog(value) {
     return false;
   return Object.values(value.days).every(isDay);
 }
+function mergeLogs(one, other) {
+  const days = { ...one.days };
+  for (const [key, day] of Object.entries(other.days))
+    if (day.seen.length > (days[key]?.seen.length ?? 0))
+      days[key] = day;
+  const files = Object.fromEntries(Object.entries(one.files).filter(([path, stamp]) => stamp.join() === other.files[path]?.join()));
+  return { version: LOG_VERSION, at: Math.max(one.at, other.at), days, files };
+}
 
 const RANGES = [7, 30];
 function pastViewOf(pasts, spec) {
@@ -2219,11 +2227,18 @@ const openAtom = atom({ plugin: "hud-pro", key: "open" }, []);
 async function forecastsOf$1($, usage) {
   return forecastsFrom({ history: await read($, historyAtom$1), turns: await read($, contextTurnsAtom$2), usage });
 }
+let reading = null;
 async function breakdownView($) {
   const nowMs = await $.clock.now();
   const fresh = freshBreakdown(nowMs);
   if (fresh !== undefined)
     return fresh;
+  reading ??= readBreakdown($, nowMs).finally(() => {
+    reading = null;
+  });
+  return reading;
+}
+async function readBreakdown($, nowMs) {
   try {
     return keepBreakdown(nowMs, (await $.session.usage({ breakdown: "summary" })).context.breakdown);
   } catch {
@@ -2413,6 +2428,108 @@ function onDraw(on) {
   onBand(on);
 }
 
+const LOG_KEY = "hud-pro.past";
+const FOLDER = "modz-hud";
+const why$1 = (error) => error instanceof Error ? error.message : String(error);
+const pastPath = (root) => `${root.replace(/[\\/][^\\/]*$/, "")}/${FOLDER}/past.json`;
+async function fileLog($, path) {
+  try {
+    const log = JSON.parse(await $.fs.read(path));
+    return isLog(log) ? log : null;
+  } catch {
+    return null;
+  }
+}
+let renames = null;
+async function canRename($, path) {
+  if (renames !== null)
+    return renames;
+  try {
+    await $.fs.rename(`${path}.probe`, `${path}.probe`);
+    renames = true;
+  } catch (error) {
+    renames = !(error instanceof TypeError);
+  }
+  return renames;
+}
+async function replace($, path, text) {
+  if (!await canRename($, path))
+    return $.fs.write(path, text);
+  const temp = `${path}.${await $.clock.now()}.tmp`;
+  await $.fs.write(temp, text);
+  await $.fs.rename(temp, path);
+}
+async function keepLog($, root, log) {
+  try {
+    await replace($, pastPath(root), JSON.stringify(log));
+  } catch (error) {
+    $.ui.log(`hud-pro: history file not written (${why$1(error)})`, { to: "debug" });
+    await $.store.set(LOG_KEY, log).catch((cause) => $.ui.log(`hud-pro: history not kept (${why$1(cause)})`, { to: "debug" }));
+  }
+}
+const isKept = (stored) => stored !== undefined && stored !== null;
+const hasStoredLog = async ($) => isKept(await $.store.get(LOG_KEY).catch(() => {
+  return;
+}));
+async function keptLog($, root) {
+  const [filed, stored] = await Promise.all([fileLog($, pastPath(root)), $.store.get(LOG_KEY).catch(() => {
+    return;
+  })]);
+  if (!isLog(stored)) {
+    if (isKept(stored))
+      await $.store.delete(LOG_KEY).catch((error) => $.ui.log(`hud-pro: old history not dropped (${why$1(error)})`, { to: "debug" }));
+    return filed;
+  }
+  const log = filed === null ? stored : mergeLogs(filed, stored);
+  try {
+    await replace($, pastPath(root), JSON.stringify(log));
+    await $.store.delete(LOG_KEY);
+  } catch (error) {
+    $.ui.log(`hud-pro: history not moved to its file (${why$1(error)})`, { to: "debug" });
+  }
+  return log;
+}
+
+const SLICE_BYTES = 2 * 1024 * 1024;
+const CUT_END = /\uFFFD+$/;
+const CUT_MAX_BYTES = 3;
+const ASSISTANT = '"type":"assistant"';
+const bytesOf = (text) => new TextEncoder().encode(text).length;
+function rowOfRecord(path, line) {
+  if (!line.includes(ASSISTANT))
+    return null;
+  try {
+    const { message, timestamp } = JSON.parse(line);
+    return parseLine(`${path}	${JSON.stringify({ model: message?.model, id: message?.id, usage: message?.usage, timestamp })}`);
+  } catch {
+    return null;
+  }
+}
+async function readReplies(read, path, onRow) {
+  const take = (line) => {
+    const row = rowOfRecord(path, line);
+    if (row !== null)
+      onRow(row);
+  };
+  let offset = 0;
+  let rest = "";
+  for (;; ) {
+    const raw = await read(path, { offset, length: SLICE_BYTES });
+    const size = bytesOf(raw);
+    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
+    const text = isLast ? raw : raw.replace(CUT_END, "");
+    offset += bytesOf(text);
+    const lines = (rest + text).split(`
+`);
+    rest = lines.pop() ?? "";
+    lines.forEach(take);
+    if (isLast || text === "")
+      break;
+  }
+  if (rest !== "")
+    take(rest);
+}
+
 const JSONL = ".jsonl";
 const BATCH = 200;
 const AWK = [
@@ -2451,21 +2568,31 @@ async function transcriptFiles(io, root, sinceMs) {
     files.push(...await projectFiles(io, `${root}/${project.name}`, sinceMs));
   return files;
 }
+
+class NoAwk extends Error {
+}
 async function extract(io, paths, onRow) {
-  const stream = io.spawn(["awk", AWK, ...paths]);
+  let stream;
   let rest = "";
   const take = (line) => {
     const row = parseLine(line);
     if (row !== null)
       onRow(row);
   };
-  for await (const chunk of stream) {
-    if (chunk.stream !== "stdout")
-      continue;
-    const lines = (rest + chunk.text).split(`
+  let hasOutput = false;
+  try {
+    stream = io.spawn(["awk", AWK, ...paths]);
+    for await (const chunk of stream) {
+      hasOutput = true;
+      if (chunk.stream !== "stdout")
+        continue;
+      const lines = (rest + chunk.text).split(`
 `);
-    rest = lines.pop() ?? "";
-    lines.forEach(take);
+      rest = lines.pop() ?? "";
+      lines.forEach(take);
+    }
+  } catch (cause) {
+    throw hasOutput ? cause : new NoAwk("awk did not start", { cause });
   }
   if (rest !== "")
     take(rest);
@@ -2473,24 +2600,33 @@ async function extract(io, paths, onRow) {
   if (code !== 0)
     throw new Error(`awk ended with ${code ?? "a signal"}`);
 }
+async function readAll(io, paths, onRow) {
+  try {
+    for (let index = 0;index < paths.length; index += BATCH)
+      await extract(io, paths.slice(index, index + BATCH), onRow);
+  } catch (error) {
+    if (!(error instanceof NoAwk))
+      throw error;
+    for (const path of paths)
+      await readReplies(io.read, path, onRow);
+  }
+}
 const isSame$1 = (kept, file) => kept !== undefined && kept[0] === file.size && kept[1] === file.mtimeMs;
 async function scanLog(io, spec) {
   const sinceMs = dayStart(spec.nowMs, DAYS_KEPT - 1);
   const files = await transcriptFiles(io, spec.root, sinceMs);
   const changed = files.filter((file) => !isSame$1(spec.log.files[file.path], file));
   const open = openLog(spec.log.days);
-  for (let index = 0;index < changed.length; index += BATCH) {
-    await extract(io, changed.slice(index, index + BATCH).map((file) => file.path), (row) => addRow(open, row));
-  }
+  await readAll(io, changed.map((file) => file.path), (row) => addRow(open, row));
   return { version: LOG_VERSION, at: spec.nowMs, days: closeLog(open, dayKey(sinceMs)), files: Object.fromEntries(files.map((file) => [file.path, [file.size, file.mtimeMs]])) };
 }
 
 const PANE = "hud-pro";
-const LOG_KEY = "hud-pro.past";
 const PAST_REFRESH_MS = 300000;
+const MOVE_AFTER_MS = 5000;
 const pastAtom = atom({ plugin: "hud-pro", key: "past" }, null);
 const rootAtom = atom({ plugin: "hud-pro", key: "pastRoot" }, "");
-const kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
+const kept = { log: null, loading: null, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
 function stopTicking() {
   kept.timer?.cancel();
   kept.timer = null;
@@ -2499,16 +2635,17 @@ const folderOf = (path) => path.slice(0, Math.max(0, Math.max(path.lastIndexOf("
 const rootOf = (transcript) => transcript.endsWith(".jsonl") ? folderOf(folderOf(transcript)) : "";
 const why = (error) => error instanceof Error ? error.message : String(error);
 function scanIo($) {
-  return { list: (dir) => $.fs.list(dir), spawn: (argv) => $.process.spawn({ argv }) };
+  return { list: (dir) => $.fs.list(dir), spawn: (argv) => $.process.spawn({ argv }), read: (path, range) => $.fs.read(path, range) };
 }
-async function loadLog($) {
-  if (kept.isLoaded)
+async function loadLog($, root) {
+  if (root === "")
     return;
-  kept.isLoaded = true;
-  const saved = await $.store.get(LOG_KEY).catch(() => {
-    return;
-  });
-  if (!isLog(saved))
+  kept.loading ??= showKept($, root);
+  await kept.loading;
+}
+async function showKept($, root) {
+  const saved = await keptLog($, root);
+  if (saved === null)
     return;
   kept.log = saved;
   const nowMs = await $.clock.now();
@@ -2520,7 +2657,7 @@ async function readTranscripts($, root) {
     const log = await scanLog(scanIo($), { root, log: kept.log ?? EMPTY_LOG, nowMs });
     kept.log = log;
     await update($, pastAtom, () => pastsOf(log.days, nowMs));
-    await $.store.set(LOG_KEY, log).catch((error) => $.ui.log(`hud-pro: history not kept (${why(error)})`, { to: "debug" }));
+    await keepLog($, root, log);
   } catch (error) {
     $.ui.log(`hud-pro: transcripts not readable (${why(error)})`, { to: "debug" });
   } finally {
@@ -2528,8 +2665,8 @@ async function readTranscripts($, root) {
   }
 }
 async function readIfOld($) {
-  await loadLog($);
   const root = await read($, rootAtom);
+  await loadLog($, root);
   const nowMs = await $.clock.now();
   const lastMs = Math.max(kept.log?.at ?? Number.NEGATIVE_INFINITY, kept.triedAt);
   if (root === "" || kept.isReading || nowMs - lastMs < PAST_REFRESH_MS)
@@ -2562,11 +2699,17 @@ async function startReading($) {
     $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: "debug" });
   }
 }
+async function moveLog($, root) {
+  if (kept.loading === null && await hasStoredLog($))
+    await loadLog($, root);
+}
 function onPast(on) {
   on("classic.SessionStart", async ($, e, next) => {
     const root = rootOf(typeof e.transcript_path === "string" ? e.transcript_path : "");
-    if (root !== "")
+    if (root !== "") {
       await update($, rootAtom, () => root);
+      $.clock.after(MOVE_AFTER_MS, () => void moveLog($, root));
+    }
     return next(e);
   }).catch(($, e, next) => next(e));
   on("session.end", ($, e, next) => {

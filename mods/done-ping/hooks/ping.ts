@@ -1,3 +1,5 @@
+import { baseName, slashed } from './kit/os-path'
+import { isShellTool } from './kit/shell-tool'
 import { packOf } from './pack'
 import type { SoundPack } from './pack'
 import { words } from './words'
@@ -61,7 +63,7 @@ export function durationText(ms: number): string {
 }
 
 export function projectOf(cwd: string): string {
-  const parts = cwd.split('/').filter(part => part !== '')
+  const parts = slashed(cwd).split('/').filter(part => part !== '')
 
   return parts[parts.length - 1] ?? 'Claude'
 }
@@ -135,10 +137,6 @@ function stoppedPing(spec: { project: string; durationMs: number; reason: 'error
   return { kind: 'fail', project: spec.project, title, subtitle: spec.project, body, detail: body }
 }
 
-function baseName(path: string): string {
-  return path.split('/').filter(part => part !== '').pop() ?? path
-}
-
 // A tool as a person reads it: a built-in by what it does, an MCP tool ("mcp__server__do_thing") by its own
 // words ("do thing"); anything else as it is named.
 export function toolName(tool: string): string {
@@ -151,7 +149,7 @@ export function toolName(tool: string): string {
 
 // What the tool wants, without its input: a command is never shown, a file by its name, a page by its host.
 export function toolDetail(tool: string, input: Record<string, unknown>): string {
-  if (tool === 'Bash') return words().bashCommand
+  if (isShellTool(tool)) return words().bashCommand
   const name = toolName(tool)
   for (const key of FILE_KEYS) {
     const value = input[key]

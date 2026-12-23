@@ -14,6 +14,8 @@ export type Spy = {
   push: Record<string, unknown> | null
   files: Set<string>
   // The turn's test command fails.
+  // The shell the turn's tests run in; Bash when absent.
+  shell?: 'Bash' | 'PowerShell'
   isTestFailing?: boolean
   // The clips $.audio.play was asked for, and the debug lines the mod wrote.
   plays: string[]
@@ -55,7 +57,7 @@ function processAnswer(spy: Spy, argv: string[]) {
 }
 
 function toolAnswer(spy: Spy, e: any) {
-  if (e.tool === 'Bash' && spy.isTestFailing === true) return { result: 'FAIL', isError: true }
+  if (e.tool === (spy.shell ?? 'Bash') && spy.isTestFailing === true) return { result: 'FAIL', isError: true }
   if (e.tool !== 'PushNotification') return { result: 'ok' }
   spy.calls.push(e)
 
@@ -112,7 +114,7 @@ const ANSWER = 'Testler geçti, sürüm hazır.'
 
 export async function turn($: any, spy: Spy, durationMs: number, end: { reason?: string; answer?: string } = {}) {
   await $.turn.start({ text: 'go', turnId: 't' })
-  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  await $.tool.call({ tool: spy.shell ?? 'Bash', command: 'npm test' })
   await $.tool.call({ tool: 'Write', file_path: 'a.ts', content: 'x' })
   await $.tool.call({ tool: 'Edit', file_path: 'b.ts', old_string: 'a', new_string: 'b' })
   await $.turn.complete({ answer: end.answer ?? ANSWER, durationMs, isAborted: false, turnId: 't', reason: end.reason ?? 'answer' })

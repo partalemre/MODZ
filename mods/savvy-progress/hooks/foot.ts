@@ -2,7 +2,7 @@ import type { AgentRun } from '../types'
 import { isWorking } from './crew-state'
 import { crabRects } from './crabs'
 import { modelName } from './format'
-import { FOOT_CELL, FOOT_SAMPLE } from './foot-client'
+import { airOf } from './foot-air'
 import { enrichedLines, outsideCrabs } from './foot-outside'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import { jobWord, t } from './i18n'
@@ -11,7 +11,6 @@ import { hasModelName } from './pane-svg'
 import { LEAD_SIZE, sizeOf } from './species'
 import type { CardLine } from './strip-card'
 import { linesOf } from './strip-crew'
-import { riseAt } from './strip-land'
 import { layoutOf, leadCard, leadDress } from './strip-scene'
 import type { SceneSpec } from './strip-scene'
 import { isDone, stoneLines } from './strip-stones'
@@ -26,8 +25,6 @@ export const FOOT_STEPS_MAX = 24
 /** The helpers drawn beside the session crab, the newest; the others are named in the Agents pane. An outside worker's
  *  figure (foot-outside.ts) takes one of these places, so the scene's trees stay as small. */
 export const FOOT_HELPERS_MAX = 5
-// The sky's phases in which fireflies are out on the ground; in the others, butterflies.
-const NIGHT: readonly string[] = ['night', 'dusk']
 
 // The strip's own land across the scene's width: the ground's shape sampled along it, and what grows on it.
 // A crab's boxes joined into as few as paint the same picture: a Client's drawn tree may be 100000 characters at most,
@@ -104,11 +101,6 @@ export function merged(rects: readonly FootRect[]): FootRect[] {
   })
 }
 
-// The strip's land, lower: here the tallest crab on the highest ground must stay under the conversation's last line
-// (FOOT_CEIL in foot-client.tsx), so the waves rise about six points, not twelve.
-const FOOT_RISE = 0
-const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2)
-
 // Who a card is about, for its hierarchy: the name the head line starts with, its model and thinking level, its job,
 // and what it is doing right now in its own words (the latest call in plain words), else the card's word for it.
 type Who = { name: string; run?: AgentRun; isLive: boolean }
@@ -147,11 +139,11 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
 
   return {
     cols,
-    rise: riseOf(cols * FOOT_CELL.w),
-    isNight: NIGHT.includes(spec.sky.phase),
+    air: airOf(spec.sky),
     isLively: spec.mood === 'working',
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
+    ...(spec.steps.length === 0 ? {} : { count: `${lay.standIndex + 1}/${spec.steps.length}` }),
     lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map(helper => ({
       id: helper.run.id,

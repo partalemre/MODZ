@@ -14,11 +14,11 @@ const TOOL_DOORS = new Set(['tool-result', 'tool-message'])
 
 const NOTE = [
   'Some values in this conversation appear as ⟦secret:N⟧ placeholders. Each stands for a real secret the person shared; secret-guard keeps the value out of the chat.',
-  'In a Bash command write the placeholder verbatim, quoted as you would quote the value: it is replaced with the real value just before the command runs, and output that echoes the value shows the placeholder again.',
+  'In a Bash or PowerShell command write the placeholder verbatim, quoted as you would quote the value: it is replaced with the real value just before the command runs, and output that echoes the value shows the placeholder again.',
   'Never ask the person for the value. Files get the placeholder as written, not the value: code should read the secret from the environment (.env).',
 ].join(' ')
 
-export const TOKEN_NOTE = 'secret-guard: the file keeps each ⟦secret:N⟧ placeholder as written; real values are put in only for Bash commands.'
+export const TOKEN_NOTE = 'secret-guard: the file keeps each ⟦secret:N⟧ placeholder as written; real values are put in only for Bash and PowerShell commands.'
 
 // The system prompt gets one short section while the session holds any placeholder.
 export function withNote<S extends Section>(sections: readonly S[]): (S | Section)[] {

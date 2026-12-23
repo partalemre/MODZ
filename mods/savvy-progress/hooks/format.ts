@@ -1,5 +1,6 @@
 // Text helpers shared by the band, the panel and the terminal rows.
 import { t } from './i18n'
+import { slashed } from './kit/os-path'
 
 const TARGET_MAX = 40
 const KILO = 1e3
@@ -96,7 +97,7 @@ export const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}
 // `mcp__server__tool` reads as `tool`; built-ins keep their name.
 export const toolName = (tool: string): string => (tool.startsWith('mcp__') ? tool.split('__').at(-1) || tool : tool)
 
-const lastSegments = (path: string): string => path.split('/').filter(Boolean).slice(-2).join('/')
+const lastSegments = (path: string): string => slashed(path).split('/').filter(Boolean).slice(-2).join('/')
 
 const TARGET_KEYS = ['command', 'pattern', 'query', 'description', 'subject', 'skill', 'prompt'] as const
 // The open card has room for a whole path or a long command line; the history row has not.
@@ -133,7 +134,7 @@ export const toolDetail = (input: Record<string, unknown>): string => {
 
 /** A path's last few folders and its name: enough to tell two files apart in a narrow card. */
 export const shortPath = (path: string, depth = PATH_DEPTH): string => {
-  const parts = path.split('/').filter(Boolean)
+  const parts = slashed(path).split('/').filter(Boolean)
   const tail = parts.slice(-depth).join('/')
   return parts.length > depth ? `…/${tail}` : path
 }

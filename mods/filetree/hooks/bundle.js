@@ -669,6 +669,10 @@ function patch(h, fn) {
 
 const mem = {
   isLooked: false,
+  isStale: false,
+  held: [],
+  isHubClosed: false,
+  isKeptTab: false,
   look: { isWindows: false, isRemote: async () => false },
   quick: { hasRepo: false, changed: 0 },
   blink: null,
@@ -804,7 +808,7 @@ function resolve(cwd, p, home = "") {
   return tidy(parts.join("/"));
 }
 
-const HUB_PANE = "files";
+const HUB_PANE$1 = "files";
 function hubOf(s) {
   const edited = s.edited ?? 0;
   const w = words();
@@ -911,13 +915,14 @@ const TOUCH_LIMIT = 200;
 async function syncHub(h) {
   const t = await h.tree();
   const turn = await h.turn();
-  const changed = mem.isLooked ? (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : mem.quick.changed;
-  const hasRepo = mem.isLooked ? Boolean(t.top) : mem.quick.hasRepo;
+  const hasTree = mem.isLooked && !mem.isStale;
+  const changed = hasTree ? (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : mem.quick.changed;
+  const hasRepo = hasTree ? Boolean(t.top) : mem.quick.hasRepo;
   const edited = turn.touches.filter((x) => x.role !== "read").length;
   const shown = hubOf({ isRunning: turn.isRunning, touched: turn.touches.length, hasRepo, changed, edited, sha: turn.sha });
   if (isSameCard(await h.hubCard(), shown))
     return;
-  await h.setHubCard({ pane: HUB_PANE, ...shown, at: await h.now() });
+  await h.setHubCard({ pane: HUB_PANE$1, ...shown, at: await h.now() });
 }
 async function noteTouches(h, ids, role) {
   if (ids.length === 0)
@@ -1014,7 +1019,7 @@ async function readGit(h) {
 }
 const STATUS_ENTRY = /^[ MTADRCU?!]{2} /;
 async function quickStatus(h) {
-  if (mem.isLooked)
+  if (mem.isLooked && !mem.isStale)
     return;
   try {
     const run = await git(h, posix(await h.cwd()), { args: ["status", "--porcelain=v1", "-z", "--untracked-files=normal"], timeoutMs: QUICK_MS });
@@ -1024,7 +1029,7 @@ async function quickStatus(h) {
   }
   await syncHub(h);
 }
-const hubAfterTurn = (h) => mem.isLooked ? syncHub(h) : quickStatus(h);
+const hubAfterTurn = (h) => mem.isLooked && !mem.isStale ? syncHub(h) : quickStatus(h);
 function refreshGit(h) {
   if (!gitRun) {
     gitRun = readGit(h).finally(() => {
@@ -3417,7 +3422,7 @@ async function saveFeel(h) {
 }
 async function showPane(h, isAsked) {
   if (isAsked && await h.isHubDrawing())
-    await h.goHome(HUB_PANE);
+    await h.goHome(HUB_PANE$1);
   else if (isAsked) {
     if ((await h.openPane(true)).isPlaced)
       await h.reportShown();
@@ -3435,6 +3440,8 @@ async function reset(h, root, focus = false) {
   const prev = await h.tree();
   cancelFlash();
   mem.lastRoot = root;
+  mem.isStale = false;
+  mem.held = [];
   dropIndex();
   forgetSizes();
   await h.putTree(() => ({ ...emptyTree(root), showHidden: prev.showHidden, showTools: prev.showTools, showSize: prev.root ? prev.showSize : mem.sizeDefault }));
@@ -3986,7 +3993,10 @@ const MIB = KIB * KIB;
 const DAY_MS = 86400000;
 const MONTH_DAYS = 30;
 const YEAR_DAYS = 365;
-const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+function isSecretPath(path) {
+  const plain = path.replace(/\\/g, "/");
+  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
+}
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const BAD_CHAR_SHARE = 50;
@@ -4062,18 +4072,21 @@ function noteOf(peek) {
 }
 const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
 
-const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
-const LEARNED_KEY = "__modzSessionFolders";
-const holder = globalThis;
-const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
-const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+function absoluteOf(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
     return null;
+  const drive = DRIVE.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
   const parts = [];
-  for (const part of whole.split("/")) {
+  for (const part of whole.slice(drive.length).split("/")) {
     if (part === "" || part === ".")
       continue;
     if (part === "..")
@@ -4081,26 +4094,42 @@ function absolutePath(path, cwd) {
     else
       parts.push(part);
   }
-  return `/${parts.join("/")}`;
+  return `${drive}/${parts.join("/")}`;
 }
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
 };
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const keyOf$1 = (dir) => absoluteOf(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf$1(cwd), real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+const isUnder = (path, dir) => dir !== "/" && isInside(path, dir);
 function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
+  const cwd = absoluteOf(at.cwd, "/") ?? "";
+  const whole = absoluteOf(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
   const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  const real = at.realPath === undefined ? whole : absoluteOf(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
@@ -5002,7 +5031,7 @@ function ioOf$1($) {
     },
     tmpdir: () => $.env.get("TMPDIR"),
     osEnv: () => $.env.get("OS"),
-    homeEnv: () => $.env.get("HOME"),
+    homeEnv: async () => await $.env.get("HOME") || await $.env.get("USERPROFILE"),
     openWithEnv: () => $.env.get("MODZ_OPEN_WITH"),
     previewEnv: () => $.env.get("MODZ_PREVIEW"),
     herdrEnv: () => $.env.get("HERDR_ENV"),
@@ -5100,7 +5129,7 @@ function actOf(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const { page, action, arg } = value;
-  if (page !== HUB_PANE || typeof action !== "string")
+  if (page !== HUB_PANE$1 || typeof action !== "string")
     return null;
   return { action, arg: typeof arg === "string" ? arg : "" };
 }
@@ -5336,8 +5365,59 @@ async function touched(h, paths, how) {
     tones[p] = how.tone;
   await flash(h, tones);
 }
-async function readTouched(h, path) {
+
+async function isSeen(h) {
+  return mem.isKeptTab || await h.isPaneOpen() || !mem.isHubClosed && await h.isHubOnPage() && await h.isHubDrawing();
+}
+async function isLit(h) {
   if (!mem.isLooked)
+    return false;
+  if (await isSeen(h))
+    return true;
+  if (!mem.isStale) {
+    const t = await h.tree();
+    mem.quick = { hasRepo: Boolean(t.top), changed: (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) };
+    mem.isStale = true;
+  }
+  return false;
+}
+async function scanOrHold(h, job) {
+  if (await isLit(h))
+    scheduleScan(h, job);
+  else
+    mem.held.push(job);
+}
+async function cwdMoved(h) {
+  if (await isLit(h))
+    await followCwd(h);
+  else
+    await quickStatus(h);
+}
+async function gitMoved(h) {
+  if (await isLit(h))
+    await sync(h, true);
+  else if (!(await h.turn()).isRunning)
+    await quickStatus(h);
+}
+async function catchUp(h) {
+  if (!mem.isStale)
+    return;
+  mem.isStale = false;
+  const jobs = mem.held;
+  mem.held = [];
+  if (await followCwd(h))
+    return;
+  if (!(await h.tree()).top)
+    await detectRepo(h);
+  if (jobs.every((job) => job.readOnly)) {
+    await staleSizes(h);
+    await sync(h, true);
+  }
+  for (const job of jobs)
+    scheduleScan(h, job);
+}
+async function readTouched(h, path) {
+  if (!await isLit(h))
     await noteTouches(h, [path], "read");
   else if (mem.showReads)
     await touched(h, [path], { tone: "purple", isShown: true });
@@ -5356,7 +5436,7 @@ async function settleBackground(h, text) {
       await finishGit(h, task.p, results);
     if (mem.showReads)
       mem.queuedReads.push(...task.reads);
-    scheduleScan(h, { ...task.job, actions: proven(task.p, results) });
+    await scanOrHold(h, { ...task.job, actions: proven(task.p, results) });
   }
 }
 
@@ -5382,9 +5462,11 @@ async function promptContext(h, e) {
   const context = [...e.context ?? []];
   if (!mem.isLooked)
     return context;
-  followCwd(h).then((moved) => moved ? undefined : sync(h)).catch(() => {
-    return;
-  });
+  const isSeen = await isLit(h);
+  if (isSeen)
+    followCwd(h).then((moved) => moved ? undefined : sync(h)).catch(() => {
+      return;
+    });
   const t = await h.tree();
   const isMoving = mem.follow && t.root !== await cwdOf(h);
   const pick = mem.freshPick;
@@ -5392,7 +5474,7 @@ async function promptContext(h, e) {
   mem.freshPick = "";
   if (!isMoving && isRecent && t.selected && pick === t.selected && await exists(h, t.selected))
     context.push(`The user has this file selected in the file tree; "this" or "it" in the prompt likely refers to it: ${t.selected}`);
-  const mentions = mentionsOf(e.text, t);
+  const mentions = isSeen ? mentionsOf(e.text, t) : [];
   if (mentions.length)
     revealMentions(h, mentions);
   return context;
@@ -5444,6 +5526,7 @@ async function loopDone(h, agentId) {
   await measure(h, { reads, agentId, grown: 0 });
 }
 
+const HUB_PANE = "modz";
 const paneOf = (value) => {
   if (typeof value !== "object" || value === null)
     return null;
@@ -5698,6 +5781,8 @@ function ioOf(h) {
   };
 }
 async function wantPeeks(h) {
+  if (mem.isStale)
+    return;
   const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()]);
   if (t.root)
     glue.want(ioOf(h), peekPaths(t, turn), now);
@@ -5733,16 +5818,25 @@ async function prepareLook(h) {
   }
   await loadTheme(h);
   mem.themePoll?.cancel();
-  mem.themePoll = mem.themeMtime ? h.every(THEME_POLL_MS, () => void loadTheme(h)) : null;
+  mem.themePoll = mem.themeMtime ? h.every(THEME_POLL_MS, () => void isLit(h).then((lit) => lit ? loadTheme(h) : undefined)) : null;
   return true;
 }
 async function startPane(h) {
   if (await prepareLook(h))
     await settleTree(h);
 }
+async function drawnAgain(h) {
+  mem.isKeptTab = !await h.isPaneOpen();
+  if (!mem.isLooked)
+    await startPane(h);
+  else
+    await catchUp(h);
+}
 async function resumePane(h) {
   if (!mem.isLooked)
     return;
+  if (!await isLit(h))
+    return quickStatus(h);
   await loadTheme(h);
   const root = mem.follow || !mem.lastRoot ? await cwdOf(h) : mem.lastRoot;
   const t = await h.tree();
@@ -5771,6 +5865,8 @@ async function showInHub(h) {
     await settleTree(h);
   else if ((await h.tree()).nodes.length === 0)
     await reset(h, await cwdOf(h));
+  else
+    await catchUp(h);
   await saveFeel(h);
 }
 async function openForHub(h) {
@@ -5976,7 +6072,7 @@ async function beforeCall(h, e) {
   const cwd = e.tool === "Bash" ? await cwdOf(h) : "";
   const actions = gitActions(command);
   const quiet = !actions.length && readOnly(command);
-  const since = await sinceNow(h, mem.isLooked && e.tool === "Bash" && !quiet && !(await h.tree()).top);
+  const since = await sinceNow(h, e.tool === "Bash" && !quiet && await isLit(h) && !(await h.tree()).top);
   const pending = actions.length ? await pendingOf(h, { command, actions, cwd: e.agentId ? "" : cwd }) : null;
   return { tool: e.tool, command, cwd, file: fileOf(e), actions, quiet, since, pending };
 }
@@ -5998,7 +6094,7 @@ async function settle(h, call, done) {
   if (!mem.isLooked)
     return;
   mem.queuedReads.push(...done.reads);
-  scheduleScan(h, { ...done.job, actions: proven(pending, results) });
+  await scanOrHold(h, { ...done.job, actions: proven(pending, results) });
 }
 function afterBash(h, call, result) {
   const { command, cwd, pending } = call;
@@ -6010,7 +6106,13 @@ function afterBash(h, call, result) {
   else
     settle(h, call, { result, out, job, reads });
   if (mem.isLooked && mem.follow && /(^|[;&|\s])(cd|pushd|popd)(\s|$)/.test(command))
-    h.after(CD_FOLLOW_MS, () => void followCwd(h));
+    h.after(CD_FOLLOW_MS, () => void isLit(h).then((lit) => lit ? followCwd(h) : false));
+}
+async function touchedNow(h, file) {
+  if (await isLit(h))
+    await touched(h, [file], { tone: "orange", isShown: mem.showWrites });
+  else
+    await noteTouches(h, [posix(file)], "edit");
 }
 function afterCall(h, call, result) {
   const { pending, since } = call;
@@ -6025,10 +6127,8 @@ function afterCall(h, call, result) {
   }
   if (call.tool === "Bash")
     afterBash(h, call, result);
-  else if (call.file && mem.isLooked)
-    touched(h, [call.file], { tone: "orange", isShown: mem.showWrites });
   else if (call.file)
-    noteTouches(h, [posix(call.file)], "edit");
+    touchedNow(h, call.file);
   return result;
 }
 
@@ -6086,7 +6186,8 @@ function stateOf($) {
       await $.state.set(PEEKS, peeks);
     },
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
-    isHubDrawing: async () => [(await $.state.get({ plugin: "modz", key: "drawn" })).value].flat().includes(HUB_PANE),
+    isHubDrawing: async () => [(await $.state.get({ plugin: "modz", key: "drawn" })).value].flat().includes(HUB_PANE$1),
+    isHubOnPage: async () => isAskedFor((await $.state.get({ plugin: "modz", key: "stage" })).value, HUB_PANE$1),
     goHome: (pane) => $.clock.now().then((at) => $.state.set({ plugin: "filetree", key: "home" }, { at, ...pane ? { pane } : {} })).then(() => {
       return;
     }, (error) => $.ui.log(`filetree: home failed (${String(error)})`, { to: "debug" })),
@@ -6094,7 +6195,7 @@ function stateOf($) {
       try {
         if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
           return;
-        await $.state.set({ plugin: "filetree", key: "shown" }, shownOf(HUB_PANE, await $.clock.now()));
+        await $.state.set({ plugin: "filetree", key: "shown" }, shownOf(HUB_PANE$1, await $.clock.now()));
       } catch (error) {
         $.ui.log(`filetree: shown failed (${String(error)})`, { to: "debug" });
       }
@@ -6133,17 +6234,32 @@ function hostOf($) {
 function onStart(on) {
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
     const done = await next(e);
-    if (isOpenFor(e.value, HUB_PANE))
+    if (isOpenFor(e.value, HUB_PANE$1))
       await openForHub(hostOf($));
     return done;
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
     const done = await next(e);
-    const isInHub = isAskedFor(e.value, HUB_PANE) && await hostOf($).isHubDrawing();
-    if (isOffStage(e.value, HUB_PANE) || isInHub)
+    const isInHub = isAskedFor(e.value, HUB_PANE$1) && await hostOf($).isHubDrawing();
+    if (isOffStage(e.value, HUB_PANE$1) || isInHub)
       await $.ui.close({ id: PANE });
     if (isInHub)
       $.clock.after(0, () => void showInHub(hostOf($)));
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("ui.close", { id: HUB_PANE }, async (_$, e, next) => {
+    mem.isHubClosed = true;
+    return next(e);
+  }).catch((_$, e, next) => next(e));
+  on("ui.close", { id: PANE }, async (_$, e, next) => {
+    mem.isKeptTab = false;
+    return next(e);
+  }).catch((_$, e, next) => next(e));
+  on("ui.open", { id: HUB_PANE }, async ($, e, next) => {
+    const done = await next(e);
+    mem.isHubClosed = false;
+    if (mem.isStale)
+      $.clock.after(0, () => void hostOf($).isHubOnPage().then((isOn) => isOn ? catchUp(hostOf($)) : undefined));
     return done;
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
@@ -6205,6 +6321,7 @@ function onTools(on) {
 function onTurns(on) {
   on("turn.start", async ($, e, next) => {
     const host = hostOf($);
+    mem.held = [];
     await host.setTurn(() => ({ ...NO_TURN, isRunning: true, hasRun: true }));
     await syncHub(host);
     return next(e);
@@ -6238,13 +6355,13 @@ function onClassic(on) {
   on("classic.CwdChanged", async ($, e, next) => {
     const result = await next(e);
     if (mem.isLooked)
-      followCwd(hostOf($));
+      cwdMoved(hostOf($));
     return result;
   });
   on("classic.FileChanged", async ($, e, next) => {
     const result = await next(e);
     if (mem.isLooked && /[\\/]\.git[\\/]|[\\/](index|HEAD)$/.test(e.file_path))
-      $.clock.after(GIT_SETTLE_MS, () => void sync(hostOf($), true));
+      $.clock.after(GIT_SETTLE_MS, () => void gitMoved(hostOf($)));
     return result;
   });
 }
@@ -6285,8 +6402,7 @@ function onRender(on) {
       return h(Empty, null);
     }
     const host = hostOf($);
-    if (!mem.isLooked)
-      startPane(host);
+    drawnAgain(host);
     const [s, isHubOn] = await Promise.all([sceneOf(host, e.surface === "desktop"), host.isHubOn()]);
     const room = { width: Math.max(MIN_WIDTH, e.props.bodyColumns), bodyRows: (e.props.scroll?.bodyRows ?? DEFAULT_ROWS) - (isHubOn ? HOME_ROWS : 0) };
     const act = filesActs(host, s.t);

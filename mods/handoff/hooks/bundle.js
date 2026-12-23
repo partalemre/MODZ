@@ -419,13 +419,17 @@ async function readList(io, repo) {
   const raw = await io.store.get(listKey(repo));
   return Array.isArray(raw) ? raw.filter(isEntry) : [];
 }
+const GONE = /ENOENT/;
 async function deleteFile(io, repo, path) {
   const isOurs = path.startsWith(`${noteDir(repo)}/`) && path.endsWith(".md") && !path.includes("/../");
   if (!isOurs)
     return;
-  const out = await io.run(["rm", "-f", "--", path], { timeoutMs: PROCESS_TIMEOUT_MS });
-  if (out.exitCode !== 0)
-    io.log(`note file kept (rm exited ${out.exitCode})`);
+  try {
+    await io.removeFile(path);
+  } catch (error) {
+    if (!GONE.test(reasonOf(error)))
+      io.log(`note file kept (${reasonOf(error)})`);
+  }
 }
 async function saveList(io, repo, entries) {
   await io.store.set(listKey(repo), entries);
@@ -444,7 +448,7 @@ async function addEntry(io, repo, entry) {
   await saveList(io, repo, withEntry(await readList(io, repo), entry));
 }
 async function dropEntry(io, repo, path) {
-  await deleteFile(io, repo, path).catch((error) => io.log(`note file kept (${reasonOf(error)})`));
+  await deleteFile(io, repo, path);
   await saveList(io, repo, (await readList(io, repo)).filter((e) => e.path !== path));
   if ((await io.get("latest"))?.path === path)
     await forgetNote(io, repo);
@@ -2150,6 +2154,7 @@ function ioOf($) {
     complete: (request) => $.model.complete(request),
     run: (argv, options) => $.process.run(argv, options),
     writeFile: (path, text) => $.fs.write(path, text),
+    removeFile: (path) => $.fs.remove(path),
     compact: () => $.session.compact(),
     autoCompact: async () => {
       const { context } = await $.session.usage({ breakdown: "summary" });

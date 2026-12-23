@@ -53,7 +53,7 @@ export function filesSection(ctx: Ctx): RenderElement {
   return Section(ctx, { title: 'Dosya rozetleri', meta: 'tür · etkinlik', children: Card(ctx, { children: [Row(ctx, badges), Row(ctx, active)] }) })
 }
 
-const LABELS: Record<(typeof ROLES)[number], string> = { read: 'Okunuyor', edit: 'Düzenlendi', run: '2 ajan', ok: '3 geçti', warn: 'Bekliyor', danger: '1 başarısız', plan: '3/5' }
+const LABELS: Record<(typeof ROLES)[number], string> = { read: 'Okunuyor', edit: 'Düzenlendi', run: '2 ajan', search: 'Aranıyor', ok: '3 geçti', warn: 'Bekliyor', danger: '1 başarısız', plan: '3/5' }
 
 export function pillsSection(ctx: Ctx): RenderElement {
   const { ui } = ctx

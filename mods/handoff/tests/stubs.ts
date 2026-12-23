@@ -22,6 +22,8 @@ export type World = {
   logs: string[]
   // fs.write rejects with this, when set.
   writeError: string | null
+  // fs.remove rejects with this, when set.
+  removeError: string | null
   // The session's folder, and what `git rev-parse --git-common-dir` says there (null: not a repo).
   root: string
   commonDir: string | null
@@ -36,7 +38,7 @@ export type World = {
 
 export const newWorld = (over: Partial<World> = {}): World => ({
   env: {}, sessionId: 's1', messages: [], store: {}, files: {}, argv: [], asked: [], opened: [], compacts: 0,
-  reply: 'Login form is done.\nNext: wire the API call.', git: { exitCode: 0, stdout: '## main\n M src/app.ts\n' }, tasks: undefined, logs: [], writeError: null,
+  reply: 'Login form is done.\nNext: wire the API call.', git: { exitCode: 0, stdout: '## main\n M src/app.ts\n' }, tasks: undefined, logs: [], writeError: null, removeError: null,
   root: ROOT, commonDir: `${ROOT}/.git`, autoTokens: 180_000, sizes: {}, filesAtCompact: [], appended: [], ...over,
 })
 
@@ -54,13 +56,15 @@ function engineIo(on: any, w: World) {
 
     return { value: undefined }
   })
+  on('fs.remove', (_: any, e: any) => {
+    if (w.removeError !== null) return Promise.reject(new Error(w.removeError))
+    if (!(e.path in w.files)) return Promise.reject(new Error(`remove ${e.path} failed: ENOENT`))
+    delete w.files[e.path]
+
+    return { value: undefined }
+  })
   on('process.run', (_: any, e: any) => {
     w.argv.push([...e.argv])
-    if (e.argv[0] === 'rm') {
-      delete w.files[e.argv.at(-1)]
-
-      return runOut(0, '')
-    }
     if (e.argv.includes('rev-parse')) return w.commonDir === null ? runOut(128, '') : runOut(0, `${w.commonDir}\n`)
 
     return runOut(w.git.exitCode, w.git.stdout)

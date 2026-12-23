@@ -1,4 +1,4 @@
-import type { Place } from './sun'
+import type { Place, Wind } from './sun'
 
 // The weather over the strip's scene, asked of Open-Meteo (free, no key, no account). Only the place rounded to
 // a tenth of a degree (about a town's width) leaves the machine, and only once the person said yes (the skins
@@ -10,7 +10,7 @@ export type Weather = 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' 
 export const WEATHER_EVERY_MS = 30 * 60_000
 
 export const weatherUrl = (place: Place): string =>
-  `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`
+  `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m`
 
 // The WMO weather codes Open-Meteo answers with, by where each kind starts.
 const KINDS: readonly [from: number, kind: Weather][] = [
@@ -26,14 +26,29 @@ const KINDS: readonly [from: number, kind: Weather][] = [
 ]
 const CODE_MAX = 99
 
-/** The weather in Open-Meteo's answer `text`, or undefined when it is not one. */
-export function weatherOfText(text: string): Weather | undefined {
-  let code: unknown
+function currentOf(text: string): { weather_code?: unknown; wind_speed_10m?: unknown } | undefined {
   try {
-    code = (JSON.parse(text) as { current?: { weather_code?: unknown } } | null)?.current?.weather_code
+    return (JSON.parse(text) as { current?: { weather_code?: unknown; wind_speed_10m?: unknown } } | null)?.current
   } catch {
     return undefined
   }
+}
+
+// Where a breeze that moves small trees starts, and a strong wind that sways whole ones (Beaufort 4 and 6), in km/h.
+const WIND_FROM = { breeze: 20, strong: 39 }
+
+/** How hard it blows by Open-Meteo's answer `text` (km/h ten metres up), or undefined when it does not say. */
+export function windOfText(text: string): Wind | undefined {
+  const speed = currentOf(text)?.wind_speed_10m
+  if (typeof speed !== 'number' || !(speed >= 0)) return undefined
+  if (speed >= WIND_FROM.strong) return 2
+
+  return speed >= WIND_FROM.breeze ? 1 : 0
+}
+
+/** The weather in Open-Meteo's answer `text`, or undefined when it is not one. */
+export function weatherOfText(text: string): Weather | undefined {
+  const code = currentOf(text)?.weather_code
   if (typeof code !== 'number' || !(code >= 0 && code <= CODE_MAX)) return undefined
 
   return KINDS.findLast(([from]) => code >= from)?.[1]

@@ -16,8 +16,11 @@ export const SETTLE_MS = 16_000
 const ARC_STEPS = 24
 const stepOf = (sky: Sky): number => Math.round(sky.at * ARC_STEPS)
 
+// The weather, the wind with it, is another: clouds go at the wind's pace, so a new wind brings new ones.
+const isOther = (from: Sky, to: Sky): boolean => from.weather !== to.weather || (from.wind ?? 0) !== (to.wind ?? 0)
+
 /** Whether going from `from` to `to` is something to show moving: the hour's phase, the weather or the sun's step. */
-export const isMoved = (from: Sky, to: Sky): boolean => from.phase !== to.phase || from.weather !== to.weather || stepOf(from) !== stepOf(to)
+export const isMoved = (from: Sky, to: Sky): boolean => from.phase !== to.phase || isOther(from, to) || stepOf(from) !== stepOf(to)
 
 /** The light's kind: two suns ease from place to place, a sun and the moon set and rise. */
 export const lightKind = (sky: Sky): 'sun' | 'moon' => (sky.phase === 'night' ? 'moon' : 'sun')
@@ -41,7 +44,7 @@ export type ChangeParts = {
 /** The css of a change: each class names the piece it moves. */
 export function changeCss({ from, to, elapsed, shift, isWash }: ChangeParts): string {
   const isPhase = from.phase !== to.phase
-  const isWeather = from.weather !== to.weather
+  const isWeather = isOther(from, to)
   // Clouds and stars belong to the hour as well as the weather.
   const isScene = isPhase || isWeather
   const isSameLight = lightKind(from) === lightKind(to)

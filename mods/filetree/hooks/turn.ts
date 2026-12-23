@@ -12,9 +12,10 @@ const TOUCH_LIMIT = 200
 export async function syncHub(h: Host): Promise<void> {
   const t = await h.tree()
   const turn = await h.turn()
-  // Until the pane is opened there is no tree: the hub reads the one counted status instead.
-  const changed = mem.isLooked ? (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : mem.quick.changed
-  const hasRepo = mem.isLooked ? Boolean(t.top) : mem.quick.hasRepo
+  // Until the pane is opened, and while nobody sees it, no tree is kept: the hub reads the one counted status instead.
+  const hasTree = mem.isLooked && !mem.isStale
+  const changed = hasTree ? (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : mem.quick.changed
+  const hasRepo = hasTree ? Boolean(t.top) : mem.quick.hasRepo
   const edited = turn.touches.filter(x => x.role !== 'read').length
   const shown = hubOf({ isRunning: turn.isRunning, touched: turn.touches.length, hasRepo, changed, edited, sha: turn.sha })
   if (isSameCard(await h.hubCard(), shown)) return

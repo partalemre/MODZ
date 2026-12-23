@@ -45,7 +45,7 @@ const WITH_HUB = { timeoutMs: 20_000, plugins: [modz] } as any
 async function start($: any, on: any, closed: unknown[] = []) {
   on('ui.close', (_: any, e: any) => (closed.push(e.id), { value: undefined }))
   on('ui.log', (_: any, e: any) => (logs.push(e.text ?? JSON.stringify(e)), { value: undefined }))
-  const clock = world(on, { ...WORLD })
+  const clock = world(on, { ...WORLD, isClosed: true })
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
   await $.command.run({ command: 'hub-draws', args: '' })

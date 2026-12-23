@@ -178,3 +178,11 @@ test('with the hub on the opened Ideas pane reports itself shown, and steps asid
   await $.command.run({ command: 'hub-stage', args: 'modz' })
   expect(closed).toEqual(['reflect-ideas'])
 })
+
+test('past chats are found from USERPROFILE where HOME is not set', async ($, on) => {
+  const folder = '/profiles/u/.claude/projects/C--work-shop'
+  const w = world(on, { home: { USERPROFILE: '/profiles/u' }, root: () => 'C:\\work\\shop', files: { [`${folder}/a.jsonl`]: CHAT_A }, dirs: { [folder]: [{ name: 'a.jsonl', mtimeMs: 1 }] }, ideas: IDEAS })
+  await start($)
+  await mine($, w)
+  expect(w.mined.length).toBe(1)
+})

@@ -10,6 +10,7 @@ import { withHome } from './home'
 import { SYSTEM, ideasPrompt, parseIdeas } from './ideas'
 import { ideasPane, motion } from './ideas-pane'
 import type { PaneActions, RowState } from './ideas-pane'
+import { homeFrom } from './kit/os-path'
 import { claudePaths, isHere, items, record, waitingHere } from './learn'
 import type { Io } from './learn'
 import { TOP_CANDIDATES, candidatesOf } from './mine'
@@ -72,6 +73,9 @@ async function refreshBand($: EngineInterface, root: string) {
   await update($, pending, () => waiting)
 }
 
+export const homeOf = ($: EngineInterface): Promise<string> =>
+  homeFrom(name => (name === 'HOME' ? $.env.get('HOME') : $.env.get('USERPROFILE')))
+
 /** A chat counts when it holds anything to learn from; a scripted run with none does not take a chat's place. */
 function hasFriction(text: string): boolean {
   const s = signalsOf(text)
@@ -79,7 +83,7 @@ function hasFriction(text: string): boolean {
 }
 
 async function readChats($: EngineInterface) {
-  const home = (await $.env.get('HOME')) ?? ''
+  const home = await homeOf($)
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR').catch(() => undefined)
   const folder = await findFolder(disk($), { base: projectsBase({ home, configDir }), root: await $.session.root() })
   return readRecent(disk($), { folder, currentId: await $.session.id(), isTalk: hasFriction })
@@ -134,7 +138,7 @@ async function offerRule($: EngineInterface, i: number) {
   const root = await $.session.root()
   const io = ioOf($)
   const verdict = { isRule: true, rule: idea.text, scope: 'project' as const, confidence: 1 }
-  const paths = claudePaths((await $.env.get('HOME')) ?? '', root)
+  const paths = claudePaths(await homeOf($), root)
   await record(io, { verdict, root, isExplicit: true, said: '', files: [paths.project, paths.global] })
   const kept = (await items(io)).find(l => isHere(l, root) && l.status !== 'skipped' && isSameRule(l.rule, idea.text))
   const offer: Idea['offer'] = kept?.status === 'saved' ? 'known' : 'waiting'

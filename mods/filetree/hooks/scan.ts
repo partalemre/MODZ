@@ -3,7 +3,7 @@ import { changedInRepo, changedSince, type Since } from './changes'
 import type { Change } from './gitstatus'
 import { BRANCH_ROW, flash } from './flash'
 import type { GitAction } from './git'
-import { finishGit, type Job, outcomes, proven, taskEnds } from './gitjobs'
+import type { Job } from './gitjobs'
 import { detectRepo, gitPaths, refreshGit } from './gitread'
 import { type Host, patch } from './host'
 import { exists, loadDirs, openDirs, revealPaths } from './listing'
@@ -172,25 +172,4 @@ export async function touched(h: Host, paths: string[], how: { tone: string; isS
   const tones: Record<string, string> = {}
   for (const p of within) tones[p] = how.tone
   await flash(h, tones)
-}
-
-// A file Claude read: lit in an opened tree, only counted for the hub's line before that.
-export async function readTouched(h: Host, path: string): Promise<void> {
-  if (!mem.isLooked) await noteTouches(h, [path], 'read')
-  else if (mem.showReads) await touched(h, [path], { tone: 'purple', isShown: true })
-}
-
-// Background commands Claude started end in a task notification: their git work and files settle then.
-export async function settleBackground(h: Host, text: string): Promise<void> {
-  if (mem.background.size === 0 || !text.includes('<task-notification>')) return
-  for (const [id, status] of taskEnds(text)) {
-    const task = mem.background.get(id)
-    if (!task) continue
-    mem.background.delete(id)
-    const ok = status === 'completed'
-    const results = task.p ? await outcomes(h, task.p, { ok, op: undefined, text: '' }) : []
-    if (task.p) await finishGit(h, task.p, results)
-    if (mem.showReads) mem.queuedReads.push(...task.reads)
-    scheduleScan(h, { ...task.job, actions: proven(task.p, results) })
-  }
 }

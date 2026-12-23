@@ -55,8 +55,8 @@ export async function setup($: any, on: any, spec: { gh: Gh; surface?: string; l
   return clock
 }
 
-export async function openThePr($: any, clock: any, command = 'git push && gh pr create --fill', id = CALL_ID) {
-  await $.tool.call({ tool: 'Bash', command, tool_use_id: id })
+export async function openThePr($: any, clock: any, command = 'git push && gh pr create --fill', id = CALL_ID, tool = 'Bash') {
+  await $.tool.call({ tool, command, tool_use_id: id })
   await clock.settle()
 }
 

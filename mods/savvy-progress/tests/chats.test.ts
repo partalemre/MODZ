@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { HEARTBEAT_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, sharedPlanOf, titleOf } from '../hooks/chats'
+import { HEARTBEAT_MS, IDLE_BEAT_MS, READ_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, sharedPlanOf, titleOf } from '../hooks/chats'
 import { test, SECOND, finish, mainEnd, mainStart, setup, spawn, tool } from './fixtures'
 
 // Other chats on this machine: each session's heartbeat in the shared store, who waits on the
@@ -42,8 +42,51 @@ test('the heartbeat is written again only when it changes, and on each beat', as
   await clock.advance(10 * SECOND)
   await tool($, { tool: 'Read', file_path: '/w/a.ts' })
   expect(world.store.get(OWN)).toMatchObject({ at: 0 })
-  await clock.advance(HEARTBEAT_MS - 10 * SECOND)
-  expect(world.store.get(OWN)).toMatchObject({ at: HEARTBEAT_MS, state: 'idle' })
+  await clock.advance(IDLE_BEAT_MS - 10 * SECOND)
+  expect(world.store.get(OWN)).toMatchObject({ at: IDLE_BEAT_MS, state: 'idle' })
+  // At work its cost and plan ride on the beats, so they come twice as often.
+  await mainStart($, 'Deploy')
+  await clock.advance(HEARTBEAT_MS)
+  expect(world.store.get(OWN)).toMatchObject({ at: IDLE_BEAT_MS + HEARTBEAT_MS, state: 'working' })
+})
+
+test('an idle chat never goes near the age at which another prunes it, whenever its last change was written', async ($, on) => {
+  const { world, clock } = await setup($, on)
+  const at = () => (world.store.get(OWN) as { at: number }).at
+  let [now, oldest] = [0, 0]
+  for (let i = 1; i <= 120; i++) {
+    await clock.advance(SCAN_MS)
+    now += SCAN_MS
+    if (i === 7) {
+      await mainStart($, 'Short')
+      await mainEnd($)
+    }
+    oldest = Math.max(oldest, now - at())
+  }
+  expect(oldest).toBeLessThan(STALE_MS - HEARTBEAT_MS)
+})
+
+const othersRead = (world: { storeReads: string[] }): number => world.storeReads.filter(key => key.startsWith('sessions/') && key !== OWN).length
+const CROWD = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`sessions/S${i + 2}`, beat({ at: 10 * MINUTE })]))
+
+test('the others are read once a minute by an idle chat, every 15 seconds while on screen, at once when they come on it', async ($, on) => {
+  const { world, clock } = await setup($, on, { store: CROWD })
+  world.storeReads.length = 0
+  await clock.advance(READ_MS.idle)
+  expect(othersRead(world)).toBe(10)
+  world.panes.push({ id: 'savvy-agents' })
+  await clock.advance(SCAN_MS)
+  expect(othersRead(world)).toBe(20)
+  await clock.advance(MINUTE)
+  expect(othersRead(world)).toBe(60)
+})
+
+test('with nothing drawing the chat, the others are read every other minute', async ($, on) => {
+  on('session.surfaces', () => ({ value: [] }))
+  const { world, clock } = await setup($, on, { store: CROWD })
+  world.storeReads.length = 0
+  await clock.advance(2 * MINUTE)
+  expect(othersRead(world)).toBe(10)
 })
 
 test('a permission ask makes the chat wait until the turn is over', async ($, on) => {
@@ -103,7 +146,7 @@ test('the others are read back on the beat; the gone and the unreadable are prun
 test('a session that stopped beating drops off after the stale age', WITH_READER, async ($, on) => {
   const { world, clock } = await setup($, on, { store: { 'sessions/S2': beat() } })
   expect(await chatsOf($)).toHaveLength(1)
-  await clock.advance(STALE_MS + HEARTBEAT_MS)
+  await clock.advance(STALE_MS + READ_MS.idle)
   expect(await chatsOf($)).toEqual([])
   expect(world.store.has('sessions/S2')).toBe(false)
   expect(world.store.has(OWN)).toBe(true)
@@ -173,7 +216,7 @@ test('the plan rides on the next beat that goes out, and never adds a write of i
   await $.command.run({ command: 'plan-set', args: JSON.stringify([{ subject: 'Read', status: 'completed' }, { subject: 'Draw the village', status: 'in_progress' }, { subject: 'Ship', status: 'pending' }]) } as never)
   await clock.advance(SCAN_MS)
   expect((world.store.get(OWN) as { plan?: unknown }).plan).toBeUndefined()
-  await clock.advance(HEARTBEAT_MS - SCAN_MS)
+  await clock.advance(IDLE_BEAT_MS - SCAN_MS)
   expect((world.store.get(OWN) as { plan?: unknown }).plan).toEqual({ done: 1, total: 3, at: 2, step: 'Draw the village' })
 })
 

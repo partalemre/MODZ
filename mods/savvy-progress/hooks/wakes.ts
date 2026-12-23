@@ -1,8 +1,8 @@
-import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { endRun, patchRun, wake } from './agents'
+import { crewNow } from './crew-memory'
 import { writeAgents } from './crew-view'
 import { answeredOf, isInFlight, lastEventOf } from './crew-state'
 import { ROSTER_LAG_MS } from './roster'
@@ -12,16 +12,13 @@ import { ROSTER_LAG_MS } from './roster'
 
 type On = Parameters<Register>[0]
 
-// State refs live in each file that reads them: the scan follows literals, not imports.
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
-
 /** The helper a SendMessage `to` or a TaskStop `task_id` names: its agent id, its name in the engine, or its row's id. */
 export const runNamed = (list: readonly AgentRun[], to: string): AgentRun | undefined =>
   list.find(a => a.isMain !== true && (a.agentId === to || a.engineName === to || a.id === to))
 
 // A name the list has not learned yet (the beat has not read it): the engine's own list knows it.
 async function agentIdOf($: EngineInterface, to: string): Promise<string | undefined> {
-  const known = runNamed(await read($, agents), to)
+  const known = runNamed(await crewNow($), to)
   if (known?.agentId !== undefined) return known.agentId
   const roster = await $.agent.list().catch(() => [])
   return roster.find(info => info.name === to || info.id === to)?.id

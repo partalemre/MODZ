@@ -109,12 +109,14 @@ export const reopen = (a: AgentRun): AgentRun =>
 /** The list with the roster folded in; the same array when nothing moved. A failed read is no roster: call none. */
 export function reconcile(list: AgentRun[], roster: AgentInfo[], at: number): AgentRun[] {
   let next = list
+  // Asked once a second of every run in a long session: each entry is looked up, not searched for.
+  const known = new Set(list.flatMap(a => (a.agentId === undefined ? [a.id] : [a.agentId, a.id])))
   for (const info of roster) {
-    const known = next.find(a => a.agentId === info.id || a.id === info.id)
-    const waiting = known ? undefined : next.find(a => sameWords(a, info))
+    if (known.has(info.id)) continue
+    const waiting = next.find(a => sameWords(a, info))
     if (waiting) next = next.map(a => (a === waiting ? adopt(a, info) : a))
     // An ended agent never seen before is not added: its card would show a duration nobody observed.
-    else if (!known && !isEnded(info)) next = [...next, arrival(info, next, at)]
+    else if (!isEnded(info)) next = [...next, arrival(info, next, at)]
   }
   const listed = new Map(roster.map(info => [info.id, info]))
   const folded = next.map(a => foldOne(a, listed.get(a.agentId ?? a.id), at))

@@ -12,17 +12,17 @@ import { setLang as setKitLang } from './kit/lang'
 import { setLang } from './lang'
 import { isPageTaller, onRows, type RowsMessage, scrollBy } from './keys'
 import { refreshLook } from './look'
-import { followCwd, sync } from './pane'
+import { sync } from './pane'
 import { promptContext } from './prompt'
 import { loopDone, noteRead, stepDone, takeReads } from './readstep'
-import { readTouched, settleBackground } from './scan'
 import { sceneOf } from './scene'
-import { isAskedFor, isOffStage, shownOf } from './stage'
+import { HUB_PANE as HUB_ID, isAskedFor, isOffStage, shownOf } from './stage'
 import { mem } from './session'
 import { pinned } from './pin'
 import { isPreviewOff } from './kit/file-peek'
 import { peekEditor, wantPeeks } from './peeks'
-import { openByCommand, openForHub, resumePane, showInHub, startPane } from './start'
+import { catchUp, cwdMoved, gitMoved, readTouched, settleBackground } from './quiet'
+import { drawnAgain, openByCommand, openForHub, resumePane, showInHub } from './start'
 import { drawTerminal } from './terminal'
 import { afterCall, beforeCall, callFailed, isWatched } from './toolcall'
 import { emptyTree, join, posix, useDrives } from './tree'
@@ -70,6 +70,7 @@ function stateOf($: EngineInterface): StateHost {
     setPeeks: async peeks => { await $.state.set(PEEKS, peeks) },
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     isHubDrawing: async () => [(await $.state.get({ plugin: 'modz', key: 'drawn' })).value].flat().includes(HUB_PANE),
+    isHubOnPage: async () => isAskedFor((await $.state.get({ plugin: 'modz', key: 'stage' } as any)).value, HUB_PANE),
     goHome: pane =>
       $.clock.now().then(at => $.state.set({ plugin: 'filetree', key: 'home' }, { at, ...(pane ? { pane } : {}) })).then(
         () => undefined,
@@ -129,6 +130,21 @@ function onStart(on: On): void {
     if (isOffStage(e.value, HUB_PANE) || isInHub) await $.ui.close({ id: PANE })
     if (isInHub) $.clock.after(0, () => void showInHub(hostOf($)))
 
+    return done
+  }).catch(($, e, next) => next(e))
+  // The hub's pane closed with this page on it: nobody sees the tree until that pane opens again.
+  on('ui.close', { id: HUB_ID }, async (_$, e, next) => {
+    mem.isHubClosed = true
+    return next(e)
+  }).catch((_$, e, next) => next(e))
+  on('ui.close', { id: PANE }, async (_$, e, next) => {
+    mem.isKeptTab = false
+    return next(e)
+  }).catch((_$, e, next) => next(e))
+  on('ui.open', { id: HUB_ID }, async ($, e, next) => {
+    const done = await next(e)
+    mem.isHubClosed = false
+    if (mem.isStale) $.clock.after(0, () => void hostOf($).isHubOnPage().then(isOn => (isOn ? catchUp(hostOf($)) : undefined)))
     return done
   }).catch(($, e, next) => next(e))
   // A press on the Files page the hub draws: what the same control does here, once the hub's write has settled.
@@ -192,6 +208,7 @@ function onTools(on: On): void {
 function onTurns(on: On): void {
   on('turn.start', async ($, e, next) => {
     const host = hostOf($)
+    mem.held = []
     await host.setTurn(() => ({ ...NO_TURN, isRunning: true, hasRun: true }))
     await syncHub(host)
     return next(e)
@@ -221,12 +238,12 @@ function onClassic(on: On): void {
   })
   on('classic.CwdChanged', async ($, e, next) => {
     const result = await next(e)
-    if (mem.isLooked) void followCwd(hostOf($))
+    if (mem.isLooked) void cwdMoved(hostOf($))
     return result
   })
   on('classic.FileChanged', async ($, e, next) => {
     const result = await next(e)
-    if (mem.isLooked && /[\\/]\.git[\\/]|[\\/](index|HEAD)$/.test(e.file_path)) $.clock.after(GIT_SETTLE_MS, () => void sync(hostOf($), true))
+    if (mem.isLooked && /[\\/]\.git[\\/]|[\\/](index|HEAD)$/.test(e.file_path)) $.clock.after(GIT_SETTLE_MS, () => void gitMoved(hostOf($)))
     return result
   })
 }
@@ -266,7 +283,7 @@ function onRender(on: On): void {
       return <Empty />
     }
     const host = hostOf($)
-    if (!mem.isLooked) void startPane(host)
+    void drawnAgain(host)
     const [s, isHubOn] = await Promise.all([sceneOf(host, e.surface === 'desktop'), host.isHubOn()])
     const room = { width: Math.max(MIN_WIDTH, e.props.bodyColumns), bodyRows: (e.props.scroll?.bodyRows ?? DEFAULT_ROWS) - (isHubOn ? HOME_ROWS : 0) }
     const act = filesActs(host, s.t)

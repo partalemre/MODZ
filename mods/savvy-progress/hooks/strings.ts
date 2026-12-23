@@ -97,6 +97,8 @@ export type DimiWords = {
   moreHelpers: (n: number) => string
   steps: (n: number) => string
   openLog: string
+  /** The Agents pane's heading over the jobs it finished lately. */
+  recent: string
 }
 
 /** The home crab: a word for each mood (the drawing's alt and the terminal). */

@@ -2,6 +2,7 @@
 // and an edit to a file another chat changed within the window. Pure, so every surface shares it.
 
 import type { Edit } from './edits'
+import { baseName } from './kit/os-path'
 import type { View } from './view'
 import { words } from './words'
 
@@ -17,8 +18,6 @@ export type ClashCard = {
   // Uncommitted lines in the file now (`git diff --numstat`), or null outside git or unchanged.
   diff: LineCount | null
 }
-
-const baseName = (path: string): string => path.split('/').filter(Boolean).pop() ?? path
 
 /** Whole minutes since the other chat's edit; a clock that went back reads as just now. */
 export const minutesSince = (at: number, now: number): number => Math.max(0, Math.floor((now - at) / MINUTE_MS))

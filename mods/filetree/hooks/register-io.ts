@@ -23,7 +23,8 @@ export function ioOf($: EngineInterface): IoHost {
     },
     tmpdir: () => $.env.get('TMPDIR'),
     osEnv: () => $.env.get('OS'),
-    homeEnv: () => $.env.get('HOME'),
+    // Windows seldom sets HOME.
+    homeEnv: async () => (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')),
     openWithEnv: () => $.env.get('MODZ_OPEN_WITH'),
     previewEnv: () => $.env.get('MODZ_PREVIEW'),
     herdrEnv: () => $.env.get('HERDR_ENV'),

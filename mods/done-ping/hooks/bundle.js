@@ -336,6 +336,15 @@ function othersWatcher(io) {
   };
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const baseName = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+
+const SHELL_TOOL = /^(?:Bash|PowerShell)$/;
+const isShellTool = (tool) => typeof tool === "string" && SHELL_TOOL.test(tool);
+
 const SOUND_PACKS = ["off", "chime", "soft", "retro"];
 function packOf(value) {
   return SOUND_PACKS.find((pack) => pack === value) ?? "off";
@@ -382,7 +391,7 @@ function durationText(ms) {
   return words().seconds(seconds);
 }
 function projectOf(cwd) {
-  const parts = cwd.split("/").filter((part) => part !== "");
+  const parts = slashed(cwd).split("/").filter((part) => part !== "");
   return parts[parts.length - 1] ?? "Claude";
 }
 function editedPath(input) {
@@ -431,9 +440,6 @@ function stoppedPing(spec) {
   const body = plainSnippet(spec.answer) || says.took(durationText(spec.durationMs));
   return { kind: "fail", project: spec.project, title, subtitle: spec.project, body, detail: body };
 }
-function baseName(path) {
-  return path.split("/").filter((part) => part !== "").pop() ?? path;
-}
 function toolName(tool) {
   const known = words().tools[tool];
   if (known !== undefined)
@@ -442,7 +448,7 @@ function toolName(tool) {
   return mcp === undefined ? tool : mcp.replace(/[_-]+/g, " ").trim() || tool;
 }
 function toolDetail(tool, input) {
-  if (tool === "Bash")
+  if (isShellTool(tool))
     return words().bashCommand;
   const name = toolName(tool);
   for (const key of FILE_KEYS) {
@@ -850,7 +856,7 @@ function registerWaiting(on, config) {
     const isRun = ran.deny === undefined;
     if (path !== null && isRun && ran.isError !== true)
       session.files.add(path);
-    if (e.tool === "Bash" && isRun && isTestCommand(e.command))
+    if (isShellTool(e.tool) && isRun && isTestCommand(e.command))
       session.tests = ran.isError === true ? "fail" : "pass";
     return ran;
   }).catch(async ($, e, next) => next(e));

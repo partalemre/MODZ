@@ -1,8 +1,12 @@
 import type { ClientModule, ClientSurface } from 'claude-code'
 
 // The scene's paint and the crab's grid, loaded with this module as its own imports (hooks/foot-ink.tsx says why).
+import { dotOf } from './foot-grain'
+import { thing } from './foot-grove'
 import { FOOT_CELL as CELL, INK, cells, ink } from './foot-ink'
-import { DOT, GRID } from './foot-lay'
+import { FOOT_ROWS, GRID, crabPlaces } from './foot-lay'
+import type { LaidFacts } from './foot-lay'
+import { spriteBoxes } from './foot-sprite'
 
 // The helpers on their way in to the foot scene (hooks/foot-hook.tsx): each comes to its place in a way of its own
 // (down under a canopy or a balloon, on a little cloud, falling with a bounce, in hops, flying in on an arc, skidding
@@ -11,28 +15,28 @@ import { DOT, GRID } from './foot-lay'
 // smoothly. The motion goes by the clock, not by frames, so a frame that is late moves further, not later.
 
 type Rect = [x: number, y: number, wide: number, tall: number, color: string, part: string]
-/** One helper coming in: its boxes and its size (1 being the grid at DOT points a pixel), its place and the way to the scene's nearer end (points, negative to the left),
+/** One helper coming in: its boxes, its size (species.ts) and its turn among the scene's helpers (`seat`), which its place goes by,
  *  which way it comes (`way`, taken in turn) and for how long it has been coming (`age`, milliseconds). */
-export type Comer = { id: string; size: number; rects: Rect[]; x: number; lift: number; edge: number; way: number; age: number }
-export type ArriveProps = { cols: number; crabs: Comer[] }
+export type Comer = { id: string; size: number; rects: Rect[]; seat: number; way: number; age: number }
+export type ArriveProps = { cols: number; laid: LaidFacts; crabs: Comer[] }
 
 /** How long a helper takes to come in, in milliseconds. */
 export const ARRIVE_MS = 2600
 // It is drawn standing for this long after it lands, while the scene's own module takes it over: the same boxes at
 // the same place, so nothing blinks.
 const OVERLAP_MS = 500
-// As foot-client.tsx's FOOT_ROWS.tall: the region a helper comes in through.
-const ROWS = 14
-const FRAME_MS = 16
+// The region a helper comes in through.
+const ROWS = FOOT_ROWS.tall
+const FRAME_MS = 33
 const WAYS = ['glide', 'fall', 'balloon', 'hop', 'fly', 'slide', 'cloud', 'pop'] as const
 type Way = (typeof WAYS)[number] | 'rise'
 const FROM = { above: 150, side: 240, under: 52 }
-const DISC = { ch: '⬤', cx: 8.75, cy: 7 }
+const BALLOON = { boxes: spriteBoxes(['..ppppp..', '.pwppppp.', 'pwpppppdd', 'pwpppppdd', 'ppppppddd', 'ppppppddd', '.pppppdd.', '..ppddd..', '...ddd...', '....d....'], { p: '#E07BC0', w: '#F3B9DD', d: '#B4588F' }), tall: 10, wide: 9, dot: 2 }
 // The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
 const LAND_PT = 30
 
 // `came`: for each helper, the moment it set out by this instance's clock and how it comes.
-type Local = { frame: number; ref: { props: ArriveProps; came: Record<string, { at: number; way: Way }> } }
+type Local = { frame: number; ref: { props: ArriveProps; stop?: (() => void) | undefined; came: Record<string, { at: number; way: Way }> } }
 type Covered = { x: number; y: number; columns: number; rows: number; kind: string }
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean; beneath?: readonly Covered[] }
 type Ui = Record<string, any>
@@ -50,17 +54,6 @@ export const arriveClock = {
 
     return Number.isFinite(at) && at > 0 ? at : frames * FRAME_MS
   },
-}
-
-// A disc set in type, placed by where its middle lies in its cell (measured in the app).
-function glyph(ui: Ui, rows: number, at: Place & { key: string; of: 'disc'; c: string }) {
-  const { Box, Text } = ui
-
-  return (
-    <Box key={at.key} position="absolute" left={cells((at.x - DISC.cx) / CELL.w)} top={cells(rows - (at.lift - DISC.cy) / CELL.h - 1)} width={2} height={1}>
-      <Text color={at.c}>{DISC.ch}</Text>
-    </Box>
-  )
 }
 
 const easeOut = (t: number): number => 1 - (1 - t) ** 3
@@ -178,8 +171,7 @@ function balloon(ui: Ui, rows: number, at: Stood & { key: string; t: number }) {
 
   return [
     ...(gone > 0 ? [] : [ink(ui, rows, { key: `${at.key}bs`, x: x - 0.4, lift: at.lift + at.tall - 4, w: 0.8, h: 22, c: 'inactive' })]),
-    glyph(ui, rows, { key: `${at.key}bb`, x, lift: top, of: 'disc', c: '#E07BC0' }),
-    ink(ui, rows, { key: `${at.key}bh`, x: x - 3.4, lift: top + 1.5, w: 1.6, h: 2.4, c: 'rgba(255,255,255,0.7)' }),
+    ...thing(ui, { key: `${at.key}bb`, x, lift: top - 3, boxes: BALLOON.boxes, tall: BALLOON.tall, wide: BALLOON.wide, dot: dotOf(BALLOON.dot), rows }),
   ]
 }
 
@@ -228,10 +220,11 @@ function extras(ui: Ui, rows: number, at: Stood & { key: string; way: Way; t: nu
 
 
 // One helper as it comes: its boxes stretched or pressed about its feet, and what comes with it.
-function coming(ui: Ui, crab: Comer, at: { way: Way; t: number }) {
+type Placed = Comer & Place & { edge: number }
+function coming(ui: Ui, crab: Placed, at: { way: Way; t: number }) {
   const off = at.t < 1 ? arriving(at.way, at.t, crab.edge) : STILL
   const wide = 1 / Math.sqrt(off.tall)
-  const dot = DOT * crab.size
+  const dot = dotOf(crab.size)
   const body = crab.rects.map(([x, y, w, tall, c], i) =>
     ink(ui, ROWS, { key: `${crab.id}-${i}`, x: crab.x + off.dx + (x - GRID.w / 2) * dot * wide, lift: crab.lift + off.dy + (GRID.feet - y - tall) * dot * off.tall, w: w * dot * wide, h: tall * dot * off.tall, c }),
   )
@@ -246,15 +239,24 @@ const isScrolledUp = (surface: Surface, cols: number): boolean =>
 
 const isComing = (ref: Local['ref'], now: number): boolean => ref.props.crabs.some(crab => now - (ref.came[crab.id]?.at ?? now) < ARRIVE_MS + OVERLAP_MS)
 
-function seat(props: ArriveProps, surface: Surface): Local {
-  const state: Local = { frame: 0, ref: { props, came: {} } }
-  surface.setState(state)
-  surface.every(FRAME_MS, () => {
+// The frames run only while someone is on the way: a scene whose helpers all stand asks for none.
+function run(surface: Surface, ref: Local['ref']): void {
+  if (ref.stop !== undefined) return
+  ref.stop = surface.every(FRAME_MS, () => {
     const cur = surface.state
     frames += 1
     if (cur === undefined || surface.isWindowFocused === false) return
-    if (isComing(cur.ref, arriveClock.now())) surface.setState({ ...cur, frame: cur.frame + 1 })
+    if (!isComing(cur.ref, arriveClock.now())) {
+      cur.ref.stop?.()
+      cur.ref.stop = undefined
+    }
+    surface.setState({ ...cur, frame: cur.frame + 1 })
   })
+}
+
+function seat(props: ArriveProps, surface: Surface): Local {
+  const state: Local = { frame: 0, ref: { props, came: {} } }
+  surface.setState(state)
 
   return state
 }
@@ -262,13 +264,15 @@ function seat(props: ArriveProps, surface: Surface): Local {
 const Arrive: ClientModule<ArriveProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
   const { Box } = ui
-  const cols = surface.columns || props.cols
+  const { cols } = props
   const { ref } = surface.state ?? seat(props, surface)
   const now = arriveClock.now()
   ref.props = props
   // A helper first seen sets out now, less the time it has been coming: up from under the box when the person has
   // scrolled up, else in the way its turn gives it.
   for (const crab of props.crabs) ref.came[crab.id] ??= { at: now - crab.age, way: isScrolledUp(surface, cols) ? 'rise' : (WAYS[crab.way % WAYS.length] ?? 'fall') }
+  if (surface.isMotionReduced !== true && isComing(ref, now)) run(surface, ref)
+  const places = crabPlaces(props.laid, cols)
 
   return (
     <Box width={cols} height={ROWS}>
@@ -276,9 +280,10 @@ const Arrive: ClientModule<ArriveProps, Local> = (props, surface: Surface) => {
         ? null
         : props.crabs.map(crab => {
             const came = ref.came[crab.id]
+            const place = places[crab.seat + 1]
             const age = now - (came?.at ?? now)
 
-            return came === undefined || age >= ARRIVE_MS + OVERLAP_MS ? null : coming(ui, crab, { way: came.way, t: age / ARRIVE_MS })
+            return came === undefined || place === undefined || age >= ARRIVE_MS + OVERLAP_MS ? null : coming(ui, { ...crab, ...place }, { way: came.way, t: age / ARRIVE_MS })
           })}
     </Box>
   )

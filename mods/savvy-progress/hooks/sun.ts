@@ -6,7 +6,24 @@ import type { Weather } from './weather'
 export type Place = { lat: number; lon: number }
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
 /** `at`: how far the sun (by night, the moon) is across the sky, 0 at its rising and 1 at its setting. */
-export type Sky = { phase: Phase; at: number; weather?: Weather | undefined }
+export type Sky = { phase: Phase; at: number; weather?: Weather | undefined; season?: Season; wind?: Wind; moon?: number }
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+/** How hard it blows: 0 still or a breath, 1 a breeze that moves the trees, 2 a strong wind. */
+export type Wind = 0 | 1 | 2
+
+// A quarter each from March on; south of the equator the year runs half a turn ahead.
+const SEASONS: readonly Season[] = ['winter', 'spring', 'summer', 'autumn']
+export function seasonOf(now: number, place: Place | undefined): Season {
+  const quarter = Math.floor(((new Date(now).getMonth() + 1) % 12) / 3)
+
+  return SEASONS[(quarter + ((place?.lat ?? 0) < 0 ? 2 : 0)) % SEASONS.length] ?? 'summer'
+}
+
+// The moon's month and one new moon to count from (2000-01-06 18:14 UTC); good to a few hours, and the sky shows it
+// in eighths.
+const MOON = { month: 29.530588853 * 86_400_000, isNewAt: Date.UTC(2000, 0, 6, 18, 14), steps: 8 }
+/** The moon's phase in eighths of its month: 0 new, 2 the first quarter, 4 full, 6 the last quarter. */
+export const moonOf = (now: number): number => Math.round(((((now - MOON.isNewAt) % MOON.month) + MOON.month) % MOON.month) / MOON.month * MOON.steps) % MOON.steps
 
 const DAY_MS = 86_400_000
 const RAD = Math.PI / 180

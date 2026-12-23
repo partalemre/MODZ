@@ -19,6 +19,15 @@ test('a long turn shows a banner: outcome title, project subtitle, files and tes
   expect(spy.runs.some(run => run[0] === 'afplay')).toBe(false)
 })
 
+test('tests run through PowerShell are seen like the ones run through Bash', async ($, on) => {
+  const spy = spyOf({ shell: 'PowerShell' })
+  await setup($, on, spy)
+
+  await turn($, spy, 75_000)
+
+  expect(banners(spy)[0]?.at(-4)).toBe('testler geçti · 2 dosya')
+})
+
 test('a short turn stays quiet, and the threshold is configurable', async ($, on) => {
   const spy = spyOf()
   await setup($, on, spy)

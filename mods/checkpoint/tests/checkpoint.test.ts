@@ -6,7 +6,7 @@ import { markUndone, pendingOf } from '../hooks/meta'
 import { setLang } from '../hooks/lang'
 import { diffstatSvg } from '../hooks/pane-svg'
 import type { Run } from '../hooks/git'
-import { fakeFor, newFake, ok, paneOf, stub } from './stubs'
+import { fakeFor, listed, newFake, ok, paneOf, stub } from './stubs'
 import type { Fake } from './stubs'
 
 const runOf = (fake: Fake): Run => async (argv, init) => fakeFor(fake)([...argv], init as never)
@@ -53,7 +53,7 @@ test('a snapshot that fails still removes its private index, so failures leave n
   const repo = (await locate(runOf(fake), { cwd: '/w', home: '/Users/x', bin: 'git' }))!
   const index = (await writeTree(failing, repo).catch(() => null), fake.calls.find(call => call.argv[0] === 'cp')!.argv[2])
 
-  expect(fake.calls.filter(call => call.argv.join(' ') === `rm -f ${index}`)).toHaveLength(2)
+  expect(fake.calls.filter(call => call.argv.join(' ') === `rm -f ${index}`)).toHaveLength(1)
 })
 
 test('a folder that is not a repo gets a shadow repo, but never the home folder', async () => {
@@ -128,6 +128,7 @@ test('the first write of a turn takes one snapshot; later writes and other tools
   await $.tool.call({ tool: 'Read', file_path: '/w/a.ts' })
   await $.tool.call({ tool: 'Edit', file_path: '/w/a.ts', old_string: 'x', new_string: 'y' })
   await $.tool.call({ tool: 'Write', file_path: '/w/b.ts', content: 'z' })
+  await listed($)
   expect(commits(fake)).toEqual(['git commit-tree tree1 -p head1 -p commit1 -m add a feature -m Checkpoint-Head: head1\nCheckpoint-Index: tree1'])
 })
 
@@ -139,6 +140,7 @@ test('the repository is looked up once per folder, not again on every snapshot',
     await $.prompt.submit({ text, ...PROMPT })
     await $.tool.call({ tool: 'Write', file_path: '/w/a.ts', content: text })
   }
+  await listed($)
   expect(commits(fake)).toHaveLength(2)
   expect(lines(fake).filter(line => line.startsWith('git rev-parse --show-toplevel')).length).toBeLessThanOrEqual(1)
 })
@@ -174,6 +176,7 @@ test('/checkpoint off stops snapshots and says so in a toast, not the transcript
   expect(fake.asked).toEqual(['toast:geri dönüş noktaları kapalı'])
   await $.prompt.submit({ text: 'go', ...PROMPT })
   await $.tool.call({ tool: 'Write', file_path: '/w/a.ts', content: 'x' })
+  await listed($)
   expect(commits(fake)).toHaveLength(0)
 })
 

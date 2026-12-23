@@ -10,7 +10,8 @@ export type ScanStream = AsyncIterable<{ stream: string; text: string }> & { rea
 export type ScanIo = {
   list: (dir: string) => Promise<ScanEntry[]>
   spawn: (argv: readonly string[]) => ScanStream
-  read: (path: string) => Promise<string>
+  // `range`: those bytes alone, up to 4 MiB; an engine too old to know ranges gives the whole file.
+  read: (path: string, range?: { offset: number; length: number }) => Promise<string>
 }
 
 type Stamp = { path: string; size: number; mtimeMs: number }

@@ -1,8 +1,9 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
 import { ghPush } from './gh-push'
+import { isRootedPath, slashed } from './kit/os-path'
 import { GIT_VALUE_OPTIONS, madeBy, tidy } from './made'
-import { commandStart, expandVars, readAssignments, wrapperDir, words } from './shell-words'
+import { commandStart, expandVars, plainCommand, readAssignments, wrapperDir, words } from './shell-words'
 import { segments } from './split'
 import { resolvePath } from './tools'
 import { writesUnseen } from './unseen'
@@ -77,8 +78,8 @@ function commitPaths(rest: string[]): string[] {
   return paths
 }
 
-// Folders named from a fixed point: home (`~`, `$HOME`), the repository's top, or the disk's root.
-const ROOTED = /^(?:\/|~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/
+// Folders named from a fixed point other than the disk's root: home (`~`, `$HOME`) or the repository's top.
+const ROOTED = /^(?:~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/
 const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/
 const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/
 
@@ -88,7 +89,7 @@ function movedTo(dir: string | null, arg: string | undefined, vars: Map<string, 
   const path = expandVars(arg, vars)
   // The repository's top as seen from a folder the line moved to, not from the session's: known only as it runs.
   if (dir !== null && TOPLEVEL_WORD.test(path)) return `$(cd ${dir} && git rev-parse --show-toplevel)${path.replace(TOPLEVEL_WORD, '')}`
-  if (ROOTED.test(path) || dir === null) return path
+  if (isRootedPath(path) || ROOTED.test(path) || dir === null) return path
 
   return `${dir}/${path}`
 }
@@ -145,7 +146,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const tokens = words(body.slice(0, body.length - trailing.length))
   readAssignments(tokens, line.vars)
   const start = commandStart(tokens)
-  const command = tokens.slice(start)
+  const command = plainCommand(tokens.slice(start))
   noteMade(command, line)
   if (command[0] === 'cd') {
     line.moved = { before: line.dir, made: [...line.made], isDoubtful: line.isDoubtful }
@@ -189,7 +190,7 @@ export function baseName(path: string): string {
 }
 
 export function isEnvFile(path: string): boolean {
-  const name = baseName(path)
+  const name = baseName(slashed(path))
 
   return ENV_FILE.test(name) && !ENV_TEMPLATE.test(name)
 }

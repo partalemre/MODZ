@@ -7,6 +7,9 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Risk } from './classify'
+import { shellRun } from './git-bash'
+import { fromBash, isRootedPath, isWindowsPath, slashed } from './kit/os-path'
+import type { Run } from './report'
 
 const TIMEOUT_MS = 5000
 // A variable, a substitution, home, an escape or a brace (`{..,x}` expands to a parent).
@@ -37,13 +40,15 @@ export function writtenPaths(risk: Risk): string[] | null {
 
 /** The absolute path a word names, from `base`; null when it is not read plainly (`..`, `$X`, `~`, a glob before the last part). */
 export function plainPath(word: string, base: string): string | null {
-  if (word === '' || UNSAFE.test(word) || !base.startsWith('/') || UNSAFE.test(base)) return null
-  const parts = `${word.startsWith('/') ? '' : `${base}/`}${word}`.split('/').filter(part => part !== '' && part !== '.')
+  if (word === '' || UNSAFE.test(word) || !isRootedPath(base) || UNSAFE.test(base)) return null
+  const isShare = isWindowsPath(base) && [word, base].some(path => path.startsWith('//'))
+  if (isShare) return null
+  const parts = `${isRootedPath(word) ? '' : `${base}/`}${word}`.split('/').filter(part => part !== '' && part !== '.')
   if (parts.length === 0 || parts.includes('..') || word.endsWith('/')) return null
   const last = parts[parts.length - 1] ?? ''
   if (parts.slice(0, -1).some(part => GLOB.test(part)) || (GLOB.test(last) && last.startsWith('.'))) return null
 
-  return `/${parts.join('/')}`
+  return `${isWindowsPath(base) ? '' : '/'}${parts.join('/')}`
 }
 
 const isUnder = (path: string, root: string): boolean => path === root || path.startsWith(`${root}/`)
@@ -61,10 +66,11 @@ export function isAllInside(stdout: string, count: number): boolean {
 async function isInScratch($: EngineInterface, risk: Risk, place: { cwd: string; scratch: string }): Promise<boolean> {
   const words = writtenPaths(risk)
   if (words === null) return false
-  const base = risk.dir === null ? place.cwd : (plainPath(risk.dir, place.cwd) ?? '')
-  const paths = words.map(word => plainPath(word, base))
+  const base = risk.dir === null ? place.cwd : (plainPath(fromBash(slashed(risk.dir), place.cwd), place.cwd) ?? '')
+  const paths = words.map(word => plainPath(fromBash(slashed(word), place.cwd), base))
   if (paths.some(path => path === null)) return false
-  const ran = await $.process.run(['bash', '-c', SCRIPT, 'blast-radius', place.scratch, ...(paths as string[])], { timeoutMs: TIMEOUT_MS })
+  const run: Run = (argv, options) => $.process.run(argv, options)
+  const ran = await shellRun(run, place.cwd)(['bash', '-c', SCRIPT, 'blast-radius', place.scratch, ...(paths as string[])], { timeoutMs: TIMEOUT_MS })
 
   return ran.exitCode === 0 && isAllInside(ran.stdout, paths.length)
 }
@@ -76,7 +82,7 @@ export async function outsideScratch($: EngineInterface, risks: Risk[]): Promise
     // `info` arrived after 2.1.296, whose types some checkouts still hold; an engine without it throws here.
     const scratch = (await ($.session as typeof $.session & { info: () => Promise<{ scratchpadDir?: string }> }).info()).scratchpadDir
     if (scratch === undefined || scratch === '') return risks
-    const place = { cwd: await $.session.cwd(), scratch }
+    const place = { cwd: slashed(await $.session.cwd()), scratch: slashed(scratch) }
     const kept: Risk[] = []
     for (const risk of risks) if (!(await isInScratch($, risk, place))) kept.push(risk)
 

@@ -80,12 +80,21 @@ function checked(rows: readonly ReplayRow[], start: number, model: EngineModel):
   const facts = new Map<string, string>()
   const changes = new Map<string, number>()
   let total = 0
+  let list: World['list'] | undefined
+  let over: World['list'] = []
   const onPoll = (world: World, poll: { at: number; isEvent: boolean; row?: ReplayRow }): void => {
+    // Read at the beats: two events of one moment (a reply and the next request) land one poll apart.
+    const compareClock = (): void => {
+      if (!poll.isEvent) for (const a of over) if (isTrulyWorking(truth, a.id, poll.at)) check.overWhileWorking.push(`${a.id}@${new Date(poll.at).toISOString()}`)
+    }
+    // The same list as at the last poll holds the same states: only the clock is left to hold against them.
+    if (world.list === list) return compareClock()
+    list = world.list
+    over = list.filter(a => isOver(a.crew?.kind))
+    compareClock()
     const moved = movedRuns(world, facts)
     for (const a of world.list) {
       const kind = a.crew?.kind ?? ''
-      // Read at the beats: two events of one moment (a reply and the next request) land one poll apart.
-      if (!poll.isEvent && isTrulyWorking(truth, a.id, poll.at) && isOver(a.crew?.kind)) check.overWhileWorking.push(`${a.id}@${new Date(poll.at).toISOString()}`)
       const was = kinds.get(a.id)
       if (was !== undefined && was !== kind) {
         changes.set(a.id, (changes.get(a.id) ?? 0) + 1)

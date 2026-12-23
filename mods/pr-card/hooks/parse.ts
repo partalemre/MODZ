@@ -1,6 +1,7 @@
+import { isShellTool } from './kit/shell-tool'
 import type { ChangedFile, Checks, Merge, PrState, PrView, Review } from '../types'
 
-// Reading what the Bash tool and `gh` print. Everything here is untrusted text, checked field by field.
+// Reading what a shell tool and `gh` print. Everything here is untrusted text, checked field by field.
 
 export type PrRef = { url: string; repo: string; number: number }
 
@@ -12,7 +13,7 @@ const PR_COMMAND = /(^|[\s;&|(])gh\s+pr\s+(create|merge|view|checks|ready|edit|c
 // apart, except the repo flag.
 const PR_SELECTOR = /\bgh\s+pr\s+\w+\s+(?:(?:-R|--repo)\s+\S+\s+|--?[\w-]+(?:=\S+)?\s+)*(\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)(?=[\s;&|)]|$)/
 const REPO_FLAG = /(?:\s-R|--repo)[=\s]+([\w.-]+\/[\w.-]+)/
-const CD_FIRST = /(^|[;&|(]\s*)cd\s/
+const CD_FIRST = /(^|[;&|(]\s*)(?:cd|chdir|sl|pushd|Set-Location|Push-Location)\s/i
 // The GitHub MCP server's PR tools, under whatever name the session mounted the server.
 const MCP_PR = /(^|__)(create_pull_request|merge_pull_request|update_pull_request|pull_request_read|get_pull_request)$/
 const STATES: Record<string, PrState> = { OPEN: 'open', MERGED: 'merged', CLOSED: 'closed' }
@@ -40,8 +41,8 @@ const commandOf = (input: unknown): string => String((input as { command?: unkno
 
 export const isPrCommand = (command: string): boolean => PR_COMMAND.test(command)
 
-// A call that works on one PR: a gh pr command in Bash, or one of the GitHub MCP server's PR tools.
-export const isPrCall = (tool: string, input: unknown): boolean => (tool === 'Bash' && isPrCommand(commandOf(input))) || MCP_PR.test(tool)
+// A call that works on one PR: a gh pr command in a shell, or one of the GitHub MCP server's PR tools.
+export const isPrCall = (tool: string, input: unknown): boolean => (isShellTool(tool) && isPrCommand(commandOf(input))) || MCP_PR.test(tool)
 
 // What `gh pr view` needs to find the PR a command named without its link: its number and repo, or the branch's
 // own PR when it named none. Null when the command first moved to another folder, where the session's folder

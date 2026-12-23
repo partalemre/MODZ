@@ -1,4 +1,4 @@
-import { CI_BACKOFF_AFTER_POLLS, CI_GRACE_POLLS, CI_MAX_WATCH_MS, CI_NO_CHECKS_POLLS, CI_POLL_MS, CI_SLOW_POLL_MS } from './limits'
+import { CI_BACKOFF_AFTER_SAME, CI_GRACE_POLLS, CI_MAX_WATCH_MS, CI_NO_CHECKS_POLLS, CI_POLL_MS, CI_SLOW_POLL_MS } from './limits'
 import type { PrInfo, PrPoll } from './ci-parse'
 import type { CiCheck, CiPhase, CiWatch } from '../types'
 
@@ -12,7 +12,7 @@ export type CiCounts = { passed: number; failing: number; pending: number; total
 export function newWatch(pr: PrInfo, spec: { now: number; isFreshRun: boolean }): CiWatch {
   return {
     number: pr.number, url: pr.url, title: pr.title, checks: [], phase: 'watching', talkAtStart: 0, talk: 0,
-    startedAt: spec.now, checkedAt: null, polls: 0, isFreshRun: spec.isFreshRun, hasSeenPending: false,
+    startedAt: spec.now, checkedAt: null, polls: 0, sameLooks: 0, isFreshRun: spec.isFreshRun, hasSeenPending: false,
   }
 }
 
@@ -26,8 +26,11 @@ export function countsOf(checks: CiCheck[]): CiCounts {
   return { passed, failing, pending, total: passed + failing + pending }
 }
 
-export const intervalOf = (polls: number): number => (polls < CI_BACKOFF_AFTER_POLLS ? CI_POLL_MS : CI_SLOW_POLL_MS)
-export const isBackoffPoll = (polls: number): boolean => polls === CI_BACKOFF_AFTER_POLLS
+export const intervalOf = (sameLooks: number): number => (sameLooks < CI_BACKOFF_AFTER_SAME ? CI_POLL_MS : CI_SLOW_POLL_MS)
+
+// A look with no answer found nothing new either.
+const isUnchanged = (watch: CiWatch, now: { checks: CiCheck[]; talk: number }): boolean =>
+  watch.talk === now.talk && JSON.stringify(watch.checks) === JSON.stringify(now.checks)
 
 const done = (watch: CiWatch, phase: CiPhase, heard: Step['heard'] = null): Step => ({ watch: { ...watch, phase }, isDone: true, heard })
 
@@ -46,7 +49,7 @@ export function stepOf(watch: CiWatch, poll: Poll): Step {
   const isFirst = watch.checkedAt === null
   const talk = poll.pr?.talk ?? watch.talk
   const next: CiWatch = {
-    ...watch, checks, polls: watch.polls + 1, checkedAt: poll.now, talk,
+    ...watch, checks, polls: watch.polls + 1, sameLooks: isUnchanged(watch, { checks, talk }) ? watch.sameLooks + 1 : 1, checkedAt: poll.now, talk,
     talkAtStart: isFirst ? talk : watch.talkAtStart,
     title: poll.pr !== null && poll.pr.title !== '' ? poll.pr.title : watch.title,
     hasSeenPending: watch.hasSeenPending || checks.some(check => check.state === 'pending'),

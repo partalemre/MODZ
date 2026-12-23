@@ -1,4 +1,5 @@
 import type { OutsideHelper } from '../types'
+import { findingOf } from './finding'
 import { baseName, oneLine } from './outside-live'
 import type { LiveRun } from './outside-live'
 
@@ -61,11 +62,12 @@ export function dimiRecord(text: string): DimiRecord | undefined {
   const model = oneLine(wordsOf(raw.model), NAME_MAX * 2)
   const used = isRaw(raw.token) ? raw.token : {}
   const tokens = numberOf(used.girdi) + numberOf(used.cikti)
+  const result = said === 'working' ? '' : findingOf(wordsOf(raw.sonuc))
 
   return {
     worker: 'dimi', id, startedBy: 'claude', task: oneLine(wordsOf(raw.etiket).trim() || firstSentence(wordsOf(raw.gorev))), now: oneLine(wordsOf(raw.son)), folder: baseName(path), path,
     startedAt, updatedAt, steps: numberOf(raw.adim), said, source: raw.kaynak === 'web' ? 'web' : 'worker', helpers: helpersOf(raw.ajanlar, said),
-    ...(raw.mod === 'plan' ? { mode: 'plan' as const } : raw.mod === 'acceptEdits' ? { mode: 'edit' as const } : {}), ...(model === '' ? {} : { model }), ...(tokens === 0 ? {} : { tokens }),
+    ...(raw.mod === 'plan' ? { mode: 'plan' as const } : raw.mod === 'acceptEdits' ? { mode: 'edit' as const } : {}), ...(model === '' ? {} : { model }), ...(tokens === 0 ? {} : { tokens }), ...(result === '' ? {} : { result }),
   }
 }
 

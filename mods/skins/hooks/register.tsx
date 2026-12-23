@@ -68,7 +68,12 @@ function storeOf($: EngineInterface): PrefsHost {
     cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     prefs: () => read($, prefsAtom),
-    setPrefs: prefs => update($, prefsAtom, () => prefs),
+    setPrefs: async prefs => {
+      const { band } = await read($, prefsAtom)
+      await update($, prefsAtom, () => prefs)
+      // Its numbers are kept only while it is on: the first draw after the switch needs them.
+      if (prefs.band && !band) await refreshUsage($)
+    },
     custom: () => read($, customAtom),
     setCustom: custom => update($, customAtom, () => custom),
     isPinned: () => read($, pinnedAtom),
@@ -94,10 +99,23 @@ function themeOf($: EngineInterface): ThemeHost {
   }
 }
 
+// The band's numbers; with the band off nobody reads them, and the count behind them is not free.
 async function refreshUsage($: EngineInterface): Promise<void> {
+  if (!(await read($, prefsAtom)).band) return
   // A summary breakdown is counted locally; it is asked for only for its window.
   const snap = usageSnap(await $.session.usage({ breakdown: 'summary' }))
-  await update($, usageAtom, () => snap)
+  if (JSON.stringify(await read($, usageAtom)) !== JSON.stringify(snap)) await update($, usageAtom, () => snap)
+}
+
+// Only the terminal's spinner reads the frame, and only while Claude works: a desktop animates its own vector. Asked
+// again at each turn and as a client joins, since a terminal may come to a session the desktop opened.
+async function tickSpinner($: EngineInterface, live: Live): Promise<void> {
+  // An engine that cannot say is taken for a terminal.
+  const surfaces: readonly string[] = live.isWorking ? await $.session.surfaces().catch(() => ['terminal']) : []
+  const isTicking = live.isWorking && surfaces.includes('terminal')
+  if (isTicking === (live.ticker !== undefined)) return
+  live.ticker?.cancel()
+  live.ticker = isTicking ? $.clock.every(FRAME_MS, () => void update($, frameAtom, frame => frame + 1)) : undefined
 }
 
 // Opened by the person (/skin, or a press on its MODZ hub row) it asks for the keyboard: the hub
@@ -230,14 +248,15 @@ function onSession(on: On, live: Live, loaded: SessionLoad): void {
     await refreshUsage($)
     await nudgeWeather($)
 
-    // Only the terminal spinner reads the frame; a desktop-only session animates its own vector and never ticks.
-    live.ticker?.cancel()
-    const surfaces = await $.session.surfaces().catch(() => [] as readonly string[])
-    const isTicking = surfaces.length === 0 || surfaces.includes('terminal')
-    live.ticker = isTicking ? $.clock.every(FRAME_MS, () => void (live.isWorking && update($, frameAtom, frame => frame + 1))) : undefined
-
     return next(e)
   })
+
+  on('session.attach', async ($, e, next) => {
+    const done = await next(e)
+    await tickSpinner($, live)
+
+    return done
+  }).catch(($, e, next) => next(e))
 
   // /clear, /resume and /branch reset $.state to its defaults and skip session.start; /resume loads for its own id.
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
@@ -254,6 +273,7 @@ function onTurnStart(on: On, live: Live, loaded: SessionLoad): void {
     await repaint($)
     live.stats = NO_STATS
     live.isWorking = true
+    await tickSpinner($, live)
     const now = await $.clock.now()
     await update($, startedAtom, () => now)
 
@@ -280,6 +300,7 @@ function onTurnEnd(on: On, live: Live): void {
     if (e.agentId === undefined) {
       await refreshUsage($)
       live.isWorking = false
+      await tickSpinner($, live)
       const finished = live.stats
       await update($, turnsAtom, turns => withTurn(turns, e.durationMs, finished))
     }

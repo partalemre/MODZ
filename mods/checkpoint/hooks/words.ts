@@ -41,6 +41,8 @@ export type Words = {
   noRepo: string
   alreadyThere: string
   failed: string
+  // Said once: a turn whose restore point could not be saved.
+  notSaved: string
   // The files changed after the person was asked: nothing was done, the new card asks again.
   planChanged: string
   // An undo that stopped partway: the state before it was saved first, and Redo brings it back.
@@ -132,6 +134,7 @@ const EN: Words = {
   undoing: 'Undoing…',
   noRepo: 'This folder has no version history (git).',
   alreadyThere: 'The files already match this restore point.',
+  notSaved: 'Couldn\'t save a restore point: what Claude changes now can\'t be undone from here.',
   failed: 'Couldn\'t undo; the reason is in Claude Code\'s log (debug log).',
   planChanged: 'The files changed after you were asked, so nothing was undone. Check the new count below and press again.',
   failedHalfway: 'The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.',
@@ -179,6 +182,7 @@ const TR: Words = {
   undoing: 'Geri alınıyor…',
   noRepo: 'Bu klasörün sürüm geçmişi (git) yok.',
   alreadyThere: 'Dosyalar zaten bu noktadaki gibi.',
+  notSaved: 'Geri dönüş noktası kaydedilemedi: Claude\'un şimdi yaptığı değişiklikler buradan geri alınamaz.',
   failed: 'Geri alınamadı; nedeni Claude Code günlüğünde (debug log).',
   planChanged: 'Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.',
   failedHalfway: 'Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele\'ye basın.',

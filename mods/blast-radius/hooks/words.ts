@@ -73,6 +73,8 @@ export type Notes = {
   cannotListMigrations: string
   unmeasured: (reason: string) => string
   missingFolder: (dir: string) => string
+  // A setting in the Windows registry, or another PowerShell drive that holds no files.
+  notOnDisk: (path: string) => string
   // `… | xargs rm`: what it acts on comes from its input.
   fromInput: (label: string) => string
   // A find with another action besides the delete can't be dry-run.

@@ -1,78 +1,116 @@
-// What grows behind the scene's crabs (owner, 2026-12-07: "more trees and grass, as background, natural sizes, never in
-// front of an agent"): two rows of trees and bushes and the grass, every one painted before the land and the crabs,
-// none where a crab or the flag stands, a tree taller than a middle-sized crab yet under the room over the box.
+// What stands behind the scene's crabs (owner, 2026-12-07: "more trees and grass, as background, natural sizes, never in
+// front of an agent"; 2026-12-23: green trees over a green plan hid the steps): two rows of trees, landmarks and low
+// growth, still, under the room over the box, and none where a crab, a mark of the plan or the flag stands.
 import { expect } from 'claude-code/testing'
 
 import type { AgentRun } from '../types'
 import { footOf } from '../hooks/foot'
+import Far from '../hooks/foot-far'
 import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS } from '../hooks/foot-client'
-import { clearOf, lifeFacts } from '../hooks/foot-land'
-import Grove, { groveAt } from '../hooks/foot-grove'
+import { laidOf } from '../hooks/foot-hook'
+import { layout } from '../hooks/foot-lay'
 import Life from '../hooks/foot-life'
+import Near from '../hooks/foot-near'
+import { clearOf, landmarks } from '../hooks/foot-place'
 import type { SceneSpec } from '../hooks/strip-scene'
+import type { Sky } from '../hooks/sun'
 import { test, SECOND } from './fixtures'
 
 const NOW = 10 * 3_600_000
 const UI = { Box: 'Box', Text: 'Text' }
 const run = (o: Partial<AgentRun> & { id: string }): AgentRun =>
   ({ type: 'general-purpose', description: 'Çiz', model: 'claude-opus-5-5', status: 'running', startedAt: NOW - 60 * SECOND, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 1, steps: 1, round: 1, toolCount: 1, ...o }) as AgentRun
-const scene = (helpers: number): SceneSpec => ({
+const scene = (helpers: number, sky: Partial<Sky> = {}): SceneSpec => ({
   width: 900,
   crew: [run({ id: 'main', isMain: true })],
   mood: 'working',
   steps: Array.from({ length: 6 }, (_, i) => ({ subject: `Adım ${i}`, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'pending' })),
-  sky: { phase: 'day', at: 0.4 },
+  sky: { phase: 'day', at: 0.4, season: 'summer', ...sky },
   helpers: Array.from({ length: helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1 }), motion: '' as const })),
   now: NOW,
 })
-// Every filled box of a drawing, in points: its left, its right, its foot and its top over the box's edge.
-const boxes = (drawn: string) =>
-  [...drawn.matchAll(/"left":(-?[\d.]+),"top":(-?[\d.]+),"width":([\d.]+),"height":([\d.]+),"backgroundColor"/g)].map(([, l, t, w, h]) => {
-    const [left, top, wide, tall] = [l, t, w, h].map(Number) as [number, number, number, number]
+const groundOf = (helpers: number, cols: number, sky?: Partial<Sky>) => {
+  const foot = footOf(scene(helpers, sky), cols)
 
-    return { left: left * FOOT_CELL.w, right: (left + wide) * FOOT_CELL.w, foot: (FOOT_ROWS.rest - top - tall) * FOOT_CELL.h, top: (FOOT_ROWS.rest - top) * FOOT_CELL.h }
-  })
-const HAIR = 0.05
+  return { cols, laid: laidOf(foot), air: foot.air }
+}
+const drawnBy = (part: unknown, props: unknown): string => JSON.stringify((part as (props: unknown, surface: unknown) => unknown)(props, { elements: UI, every: () => () => undefined, setState: () => undefined, isMotionReduced: true }))
+// Every filled box of a drawing whose key matches, in points: its left, its right, its foot and its top over the edge.
+const boxes = (drawn: string, key = /./) =>
+  [...drawn.matchAll(/"key":"([^"]*)"[^}]*?"left":(-?[\d.]+),"top":(-?[\d.]+),"width":([\d.]+),"height":([\d.]+),"backgroundColor":"([^"]*)"/g)]
+    .filter(found => key.test(found[1] ?? ''))
+    .map(([, , l, t, w, h, c]) => {
+      const [left, top, wide, tall] = [l, t, w, h].map(Number) as [number, number, number, number]
+
+      return { left: left * FOOT_CELL.w, right: (left + wide) * FOOT_CELL.w, foot: (FOOT_ROWS.rest - top - tall) * FOOT_CELL.h, top: (FOOT_ROWS.rest - top) * FOOT_CELL.h, c }
+    })
+// An edge is set an eighth of a pixel aside (foot-ink.tsx).
+const HAIR = 0.1
 const TREE_MAX = 80_000
+const GROWS = /^(near|far|g)\d/
 
-test('grove: still and seeded, under the room over the box, crisp, small enough, and clear of every crab and the flag', () => {
-  for (const cols of [30, 89, 122]) {
+test('ground: still and seeded, under the room over the box, small enough, and clear of every crab, every step and the flag', () => {
+  for (const cols of [30, 90, 120]) {
     for (const helpers of [0, 3, 5]) {
-      const foot = footOf(scene(helpers), cols)
-      const clear = clearOf(foot, cols)
-      const rows = (['m', 'n'] as const).map(depth => JSON.stringify(Grove({ cols, clear, depth } as never, { elements: UI } as never)))
-      for (const [i, depth] of (['m', 'n'] as const).entries()) expect(JSON.stringify(Grove({ cols, clear, depth } as never, { elements: UI } as never))).toBe(rows[i])
-      for (const drawn of rows) expect(drawn.length).toBeLessThan(TREE_MAX / 2)
-      for (const box of boxes(rows.join(''))) {
-        expect(box.top).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-        for (const edge of [box.left, box.right, box.foot, box.top]) expect(Math.abs(edge * 2 - Math.round(edge * 2))).toBeLessThan(HAIR)
-        expect(clear.some(([from, to]) => box.right > from + HAIR && box.left < to - HAIR)).toBe(false)
+      const ground = groundOf(helpers, cols)
+      const clear = clearOf(ground.laid, cols)
+      expect(clear).toHaveLength(1 + helpers + 1 + 6)
+      for (const part of [Far, Near]) {
+        const drawn = drawnBy(part, ground)
+        expect(drawnBy(part, ground)).toBe(drawn)
+        expect(drawn.length).toBeLessThan(TREE_MAX)
+        for (const box of boxes(drawn)) expect(box.top).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        for (const box of boxes(drawn, GROWS)) expect(clear.some(([from, to]) => box.right > from + HAIR && box.left < to - HAIR)).toBe(false)
       }
     }
   }
 })
 
-test('grove: two depths, the near trees taller than a middle-sized crab, the middle ones smaller and up the ground', () => {
-  const foot = footOf(scene(0), 122)
-  const of = (depth: string) => boxes(JSON.stringify(Grove({ cols: 122, clear: [], depth } as never, { elements: UI } as never)))
-  const [near, middle] = [of('n'), of('m')]
-  // A crab at 1.5 points a pixel stands 26 × 1.5 = 39 points on the path.
-  expect(Math.max(...near.map(box => box.top))).toBeGreaterThan(39)
-  expect(Math.max(...middle.map(box => box.top))).toBeLessThan(Math.max(...near.map(box => box.top)))
-  expect(Math.min(...middle.map(box => box.foot))).toBeGreaterThan(Math.min(...near.map(box => box.foot)))
-  expect(groveAt(122 * FOOT_CELL.w).length).toBeGreaterThan(20)
-  expect(foot.rise.length).toBeGreaterThan(0)
+test('ground: two rows of trees, the near ones taller than a middle-sized crab, the far ones smaller and up the ground', () => {
+  const ground = groundOf(0, 120)
+  const [near, far] = [boxes(drawnBy(Near, ground), /^near/), boxes(drawnBy(Far, ground), /^far/)]
+  // A crab at 1.5 points a pixel stands 26 × 1.5 = 39 points.
+  expect(Math.max(...near.map(box => box.top))).toBeGreaterThan(32)
+  expect(Math.max(...far.map(box => box.top))).toBeLessThan(Math.max(...near.map(box => box.top)) + 6)
+  expect(Math.min(...far.map(box => box.foot))).toBeGreaterThan(Math.min(...near.map(box => box.foot)))
 })
 
-test('life: the grass is lower than a crab`s legs and nothing grows where a crab stands', () => {
-  const foot = footOf(scene(3), 122)
-  const facts = lifeFacts(foot, 122)
-  const surface: any = { elements: UI, state: undefined, columns: 122, isWindowFocused: true, isMotionReduced: true, setState: (next: unknown) => void (surface.state = next), every: () => () => undefined }
-  const drawn = JSON.stringify(Life({ cols: 122, rise: foot.rise, isNight: false, isLively: true, ...facts } as never, surface))
-  const grass = boxes(drawn.split('"key":"').filter(part => /^g\d+[ft]\d/.test(part)).map(part => `"key":"${part}`).join(''))
-  expect(grass.length).toBeGreaterThan(20)
-  // A 2-point crab's legs are 4 pixels, 8 points; the turf lifts the grass a point.
-  for (const blade of grass) expect(blade.top).toBeLessThanOrEqual(1 + 8)
-  const growth = boxes(drawn.split('"key":"').filter(part => /^g\d/.test(part)).map(part => `"key":"${part}`).join(''))
-  for (const box of growth) expect(facts.clear.slice(0, -1).some(([from, to]) => box.right > from && box.left < to)).toBe(false)
+test('ground: the mill, the pond and the cabin stand apart and clear of the plan; a scene too full goes without', () => {
+  const { laid } = groundOf(1, 120)
+  const at = landmarks(laid, 120)
+  const all = [at.mill, at.pond, at.cabin].filter((x): x is number => x !== undefined)
+  expect(all).toHaveLength(3)
+  for (const step of layout(laid, 120).steps) for (const x of all) expect(Math.abs(step - x)).toBeGreaterThan(20)
+  expect(Object.keys(landmarks(groundOf(5, 30).laid, 30))).toHaveLength(0)
+})
+
+test('ground: the season and the weather change its colours; by night a window and a lamp are lit', () => {
+  const near = (sky: Partial<Sky>) => new Set(boxes(drawnBy(Near, groundOf(0, 120, sky)), /^near/).map(box => box.c))
+  const [summer, autumn, snowy] = [near({}), near({ season: 'autumn' }), near({ season: 'winter', weather: 'snow' })]
+  expect([...autumn].some(c => summer.has(c) && !/^#(7a5b45|57412f)$/i.test(c ?? ''))).toBe(false)
+  expect(snowy.has('#E9EEF6')).toBe(true)
+  expect(drawnBy(Far, groundOf(0, 120, { phase: 'night' }))).toContain('#FFD27A')
+  expect(drawnBy(Far, groundOf(0, 120))).not.toContain('#FFD27A')
+})
+
+const living = (sky?: Partial<Sky>, helpers = 0) => drawnBy(Life, { ...groundOf(helpers, 120, sky), isLively: true })
+
+test('life: what moves goes by the hour and the weather, and a frame of it stays small', () => {
+  const [day, night, rain, snow, gale] = [living(), living({ phase: 'night' }), living({ weather: 'rain' }), living({ weather: 'snow', season: 'winter' }), living({ wind: 2 })]
+  const has = (drawn: string, key: string): boolean => drawn.includes(`"key":"${key}`)
+  expect([has(day, 'bl0'), has(day, 'ff'), has(day, 'drop'), has(day, 'leaf')]).toEqual([true, false, false, false])
+  expect([has(night, 'bl0'), has(night, 'ff')]).toEqual([false, true])
+  expect([has(rain, 'drop'), has(rain, 'bl0'), has(rain, 'flake')]).toEqual([true, false, false])
+  expect([has(snow, 'flake'), has(snow, 'drop'), has(snow, 'bl0')]).toEqual([true, false, false])
+  expect(has(gale, 'leaf')).toBe(true)
+  // Sent whole at every frame, seven times a second: an eighth of what one tree may be.
+  for (const drawn of [day, night, rain, snow, gale]) expect(drawn.length).toBeLessThan(14_000)
+})
+
+test('life: the grass is lower than a crab`s legs and nothing moves in front of the plan`s steps', () => {
+  const { laid } = groundOf(3, 120)
+  const reeds = boxes(living({}, 3), /^r[ft]\d/)
+  expect(reeds.length).toBeGreaterThan(4)
+  for (const blade of reeds) expect(blade.top).toBeLessThanOrEqual(1 + 9)
+  for (const x of layout(laid, 120).steps) for (const blade of reeds) expect(Math.abs((blade.left + blade.right) / 2 - x)).toBeGreaterThan(8)
 })

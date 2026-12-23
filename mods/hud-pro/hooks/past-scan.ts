@@ -1,5 +1,7 @@
 import { addRow, closeLog, dayKey, dayStart, DAYS_KEPT, LOG_VERSION, openLog, parseLine } from './past-log'
 import type { LogRow } from './past-log'
+import { readReplies } from './past-plain'
+import type { ReadRange } from './past-plain'
 import type { HudLog } from '../types'
 
 // Reading the session transcripts under `<config>/projects`, the cheap way: only files touched within the range,
@@ -13,6 +15,7 @@ export type ScanStream = AsyncIterable<{ stream: string; text: string }> & { rea
 export type ScanIo = {
   list: (dir: string) => Promise<ScanEntry[]>
   spawn: (argv: readonly string[]) => ScanStream
+  read: ReadRange
 }
 
 type Stamp = { path: string; size: number; mtimeMs: number }
@@ -66,23 +69,43 @@ export async function transcriptFiles(io: ScanIo, root: string, sinceMs: number)
   return files
 }
 
+// awk could not be started at all: on Windows it seldom is on the path.
+class NoAwk extends Error {}
+
 // One awk run over some files, each reply it prints handed on; rejects unless awk read them all.
 async function extract(io: ScanIo, paths: readonly string[], onRow: (row: LogRow) => void): Promise<void> {
-  const stream = io.spawn(['awk', AWK, ...paths])
+  let stream: ScanStream
   let rest = ''
   const take = (line: string) => {
     const row = parseLine(line)
     if (row !== null) onRow(row)
   }
-  for await (const chunk of stream) {
-    if (chunk.stream !== 'stdout') continue
-    const lines = (rest + chunk.text).split('\n')
-    rest = lines.pop() ?? ''
-    lines.forEach(take)
+  let hasOutput = false
+  try {
+    stream = io.spawn(['awk', AWK, ...paths])
+    for await (const chunk of stream) {
+      hasOutput = true
+      if (chunk.stream !== 'stdout') continue
+      const lines = (rest + chunk.text).split('\n')
+      rest = lines.pop() ?? ''
+      lines.forEach(take)
+    }
+  } catch (cause) {
+    // A program that cannot be started rejects the first pull.
+    throw hasOutput ? cause : new NoAwk('awk did not start', { cause })
   }
   if (rest !== '') take(rest)
   const { code } = await stream.result
   if (code !== 0) throw new Error(`awk ended with ${code ?? 'a signal'}`)
+}
+
+async function readAll(io: ScanIo, paths: readonly string[], onRow: (row: LogRow) => void): Promise<void> {
+  try {
+    for (let index = 0; index < paths.length; index += BATCH) await extract(io, paths.slice(index, index + BATCH), onRow)
+  } catch (error) {
+    if (!(error instanceof NoAwk)) throw error
+    for (const path of paths) await readReplies(io.read, path, onRow)
+  }
 }
 
 const isSame = (kept: readonly number[] | undefined, file: Stamp): boolean => kept !== undefined && kept[0] === file.size && kept[1] === file.mtimeMs
@@ -94,9 +117,7 @@ export async function scanLog(io: ScanIo, spec: { root: string; log: HudLog; now
   const files = await transcriptFiles(io, spec.root, sinceMs)
   const changed = files.filter(file => !isSame(spec.log.files[file.path], file))
   const open = openLog(spec.log.days)
-  for (let index = 0; index < changed.length; index += BATCH) {
-    await extract(io, changed.slice(index, index + BATCH).map(file => file.path), row => addRow(open, row))
-  }
+  await readAll(io, changed.map(file => file.path), row => addRow(open, row))
 
   return { version: LOG_VERSION, at: spec.nowMs, days: closeLog(open, dayKey(sinceMs)), files: Object.fromEntries(files.map(file => [file.path, [file.size, file.mtimeMs]])) }
 }

@@ -228,6 +228,7 @@ export const en: Strings = {
         moreHelpers: n => `and ${plural(n, 'more sub-agent', 'more sub-agents')} (in the Agents panel)`,
         steps: n => plural(n, 'step', 'steps'),
         openLog: 'Open the step log ›',
+        recent: "Dimi's latest jobs",
       },
     },
   },

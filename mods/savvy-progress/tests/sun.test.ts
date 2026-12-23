@@ -1,7 +1,7 @@
 import { expect } from 'claude-code/testing'
 
 import { sceneSvg } from '../hooks/strip-scene'
-import { placeFromText, placeOfZone, skyOf, sunTimes } from '../hooks/sun'
+import { moonOf, placeFromText, placeOfZone, seasonOf, skyOf, sunTimes } from '../hooks/sun'
 import { weatherOfText, weatherUrl } from '../hooks/weather'
 import type { Weather } from '../hooks/weather'
 import { test } from './fixtures'
@@ -70,7 +70,7 @@ test('weather: Open-Meteo codes become what the scene draws; anything else is no
 })
 
 test('weather: only a rounded place is sent', async () => {
-  expect(weatherUrl({ lat: 41.016666, lon: 28.966666 })).toBe('https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=29.0&current=weather_code')
+  expect(weatherUrl({ lat: 41.016666, lon: 28.966666 })).toBe('https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=29.0&current=weather_code,wind_speed_10m')
 })
 
 test('weather: rain falls in the scene, a clear sky has no clouds, no weather draws the fair sky', async () => {
@@ -83,4 +83,19 @@ test('weather: rain falls in the scene, a clear sky has no clouds, no weather dr
   expect(count(drawn('clear'), 'cloud')).toBe(0)
   expect(count(drawn(), 'drop') + count(drawn(), 'veil')).toBe(0)
   expect(count(drawn('overcast'), 'veil')).toBe(1)
+})
+
+test('moon: new on the days of two solar eclipses, full on the full moon before Christmas 2026, half a week between', () => {
+  expect([at('2024-04-08T18:20:00Z'), at('2026-08-12T17:40:00Z')].map(moonOf)).toEqual([0, 0])
+  expect(moonOf(at('2026-12-24T01:28:00Z'))).toBe(4)
+  expect([moonOf(at('2026-12-17T06:00:00Z')), moonOf(at('2026-12-31T06:00:00Z'))]).toEqual([2, 6])
+  // Before the new moon it counts from, too.
+  expect(moonOf(at('1999-12-22T17:30:00Z'))).toBe(4)
+})
+
+test('season: by the month, and half a year on south of the equator', () => {
+  const months = ['01', '04', '07', '10', '12'].map(month => at(`2026-${month}-15T12:00:00Z`))
+  expect(months.map(now => seasonOf(now, ISTANBUL))).toEqual(['winter', 'spring', 'summer', 'autumn', 'winter'])
+  expect(months.map(now => seasonOf(now, { lat: -33.9, lon: 18.4 }))).toEqual(['summer', 'autumn', 'winter', 'spring', 'summer'])
+  expect(seasonOf(months[0] ?? 0, undefined)).toBe('winter')
 })

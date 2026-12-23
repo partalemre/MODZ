@@ -5,6 +5,8 @@ import { cwdOf, inApp, openFromHub, reset, saveFeel, showPane } from './pane'
 import { finePointerOk, fontState } from './platform'
 import { mem } from './session'
 import { shortPath } from './listing'
+import { catchUp, isLit } from './quiet'
+import { quickStatus } from './gitread'
 import { resolve } from './shell'
 import { syncHub } from './turn'
 import { words } from './words'
@@ -40,7 +42,7 @@ async function prepareLook(h: Host): Promise<boolean> {
   }
   await loadTheme(h)
   mem.themePoll?.cancel()
-  mem.themePoll = mem.themeMtime ? h.every(THEME_POLL_MS, () => void loadTheme(h)) : null
+  mem.themePoll = mem.themeMtime ? h.every(THEME_POLL_MS, () => void isLit(h).then(lit => (lit ? loadTheme(h) : undefined))) : null
   return true
 }
 
@@ -49,9 +51,17 @@ export async function startPane(h: Host): Promise<void> {
   if (await prepareLook(h)) await settleTree(h)
 }
 
+/** The pane was drawn: the first look, or what changed since the last one. */
+export async function drawnAgain(h: Host): Promise<void> {
+  mem.isKeptTab = !(await h.isPaneOpen())
+  if (!mem.isLooked) await startPane(h)
+  else await catchUp(h)
+}
+
 // A cleared, resumed or forked session: the tree comes back where it was, or to the working folder it follows.
 export async function resumePane(h: Host): Promise<void> {
   if (!mem.isLooked) return
+  if (!(await isLit(h))) return quickStatus(h)
   await loadTheme(h)
   const root = mem.follow || !mem.lastRoot ? await cwdOf(h) : mem.lastRoot
   const t = await h.tree()
@@ -78,6 +88,7 @@ export async function showInHub(h: Host): Promise<void> {
   mem.noDock = false
   if (await prepareLook(h)) await settleTree(h)
   else if ((await h.tree()).nodes.length === 0) await reset(h, await cwdOf(h))
+  else await catchUp(h)
   await saveFeel(h)
 }
 

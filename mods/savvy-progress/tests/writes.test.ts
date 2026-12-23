@@ -1,5 +1,5 @@
 import { expect } from 'claude-code/testing'
-import { SECOND, modelStep, setup, spawn, test, tool } from './fixtures'
+import { SECOND, finish, modelStep, setup, spawn, test, tool } from './fixtures'
 
 import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
 import { reconcile } from '../hooks/roster'
@@ -61,6 +61,43 @@ test('while a helper works, the beat writes no clock that moves each second', { 
   const before = await versions($)
   await clock.advance(3 * SECOND)
   expect(((await versions($))[4] ?? 0) - (before[4] ?? 0)).toBe(0)
+})
+
+test('a request of a helper at work and its reply are one write of the list between them', { plugins: [VERSIONS] }, async ($, on) => {
+  await setup($, on)
+  await spawn($, 'Work')
+  await modelStep($, 'a1')
+  const before = await versions($)
+  await modelStep($, 'a1')
+  expect(((await versions($))[0] ?? 0) - (before[0] ?? 0)).toBe(1)
+})
+
+const LIST = {
+  name: 'list',
+  register(on: any) {
+    on('command.run', { command: 'list' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'savvy-progress', key: 'agents' })).value) }))
+  },
+}
+const listOf = async ($: any): Promise<AgentRun[]> => JSON.parse((await $.command.run({ command: 'list', args: '' })).text)
+
+test('a request whose reply takes minutes never reads as silent, and wakes a helper that had ended at once', { plugins: [LIST] }, async ($, on) => {
+  const { clock, world } = await setup($, on)
+  await spawn($, 'Work')
+  await modelStep($, 'a1')
+  const send = () => $.turn.step({ turnId: 'turn-a1', index: 1, model: 'claude-opus-5-5', messageCount: 1, agentId: 'a1' })
+  let release: () => void = () => undefined
+  world.stepWait = new Promise<void>(resolve => { release = resolve })
+  const reply = send().next()
+  await clock.advance(5 * 60 * SECOND)
+  expect((await listOf($))[0]?.crew?.kind).toBe('working')
+  release()
+  await reply
+  world.stepWait = undefined
+
+  await finish($, 'a1')
+  expect((await listOf($))[0]?.crew?.kind).toBe('done')
+  await modelStep($, 'a1')
+  expect((await listOf($))[0]).toMatchObject({ status: 'running', round: 2, crew: { kind: 'working' } })
 })
 
 // A store that refuses one card write: the list is stored, the queue says it is behind, the next write catches up.

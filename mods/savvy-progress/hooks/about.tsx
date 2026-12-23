@@ -3,6 +3,7 @@ import { t } from './i18n'
 import type { Ui } from './rows'
 import { isWorking } from './crew-state'
 import { fileLinkProps, type LinkAt } from './kit/file-links'
+import { baseName, fileUrl, slashed } from './kit/os-path'
 
 // The open card's plain answer to three questions a person asks of a helper: what is it for, where is
 // its record kept, and does it learn. Said the same for every helper, with this one's own facts.
@@ -18,7 +19,7 @@ export const setMainTranscript = (path: string): void => {
 export const agentLogPath = (transcript: string, agentId: string | undefined): string =>
   transcript.endsWith('.jsonl') && agentId ? `${transcript.slice(0, -'.jsonl'.length)}/subagents/agent-${agentId}.jsonl` : ''
 
-const linkOf = (path: string): string => `[${path.split('/').at(-1) ?? path}](<file://${encodeURI(path)}>)`
+const linkOf = (path: string): string => `[${baseName(path)}](<${fileUrl(encodeURI(slashed(path)))}>)`
 
 // The helper's own record as a link; a press opens it by the owner's rule where the page gives a way (kit/file-links.ts).
 function logLink(ui: Ui, o: { key: string; text: string; links?: LinkAt }) {

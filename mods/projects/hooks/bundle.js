@@ -300,11 +300,37 @@ async function claimed(io, path, holdMs, work) {
   return null;
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside$1(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+
 const WORKTREE_CUT = /[\\/](?:\.claude[\\/]worktrees|\.worktrees)[\\/]/;
 const GITDIR = /^gitdir:\s*(.+?)\/\.git\/worktrees\//m;
 const lastSlash = (path) => Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
 const parentOf = (path) => path.slice(0, Math.max(0, lastSlash(path)));
 const baseOf = (path) => path.slice(lastSlash(path) + 1);
+function rootName(path) {
+  if (!isWindowsPath(path))
+    return path;
+  const named = slashed(path).replace(/(?<=[^:/])\/+$/, "").replaceAll("/", "\\");
+  return named.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+}
+function oldNames(root) {
+  if (!isWindowsPath(root))
+    return [];
+  const lower = root.replace(/^[A-Z]:/, (drive) => drive.toLowerCase());
+  return [...new Set([slashed(root), lower, slashed(lower)])].filter((name) => name !== root);
+}
+function byRootName(kept) {
+  const renamed = Object.entries(kept).filter(([root]) => rootName(root) !== root).map(([root, value]) => [rootName(root), value]);
+  return renamed.length === 0 ? kept : { ...Object.fromEntries(renamed), ...kept };
+}
 function cutWorktree(cwd) {
   const at = cwd.search(WORKTREE_CUT);
   return at > 0 ? cwd.slice(0, at) : cwd;
@@ -344,11 +370,11 @@ async function resolveRoots(cwds, started, ctx) {
     const cut = cutWorktree(cwd);
     const top = await gitTop(cut, io, home);
     if (top !== "") {
-      out.set(cwd, { root: await mainRepo(top, io), isGit: true, isOnDisk: true });
+      out.set(cwd, { root: rootName(await mainRepo(top, io)), isGit: true, isOnDisk: true });
       continue;
     }
     const root = nearestStarted(cut);
-    out.set(cwd, { root, isGit: false, isOnDisk: await io.exists(root) });
+    out.set(cwd, { root: rootName(root), isGit: false, isOnDisk: await io.exists(root) });
   }
   return mergeMoved(out);
 }
@@ -395,7 +421,7 @@ async function freshLedger(io, path, project) {
 }
 async function changeLedger(io, spec, change) {
   return locked(io, spec.path, async () => {
-    const done = change(await freshLedger(io, spec.path, spec.project));
+    const done = await change(await freshLedger(io, spec.path, spec.project));
     await io.replace(spec.path, ledgerText(done.ledger));
     return done;
   });
@@ -404,11 +430,12 @@ async function projectRootOf(io, spec) {
   const { cwd, home, snapshot } = spec;
   const resolved = (await resolveRoots([cwd], new Set([cwd]), { io, home })).get(cwd)?.root ?? cwd;
   const projects = snapshot?.projects ?? [];
-  const named = projects.find((project) => project.root === resolved || (project.also ?? []).includes(resolved));
+  const key = samePathKey(resolved);
+  const named = projects.find((project) => [project.root, ...project.also ?? []].some((root) => samePathKey(root) === key));
   if (named !== undefined)
-    return named.root;
-  const inside = projects.filter((project) => cwd.startsWith(`${project.root}/`)).sort((a, b) => b.root.length - a.root.length);
-  return inside[0]?.root ?? resolved;
+    return rootName(named.root);
+  const inside = projects.filter((project) => isInside$1(cwd, project.root) && samePathKey(cwd) !== samePathKey(project.root)).sort((a, b) => b.root.length - a.root.length);
+  return rootName(inside[0]?.root ?? resolved);
 }
 
 const HASH_SEED = 5381;
@@ -523,18 +550,24 @@ function boardOfScript(script) {
     return null;
   }
 }
-async function patchRequests(io, own, spec) {
-  const board = boardOfScript(await io.read(dataPath(own)).catch(() => ""));
+function patchedScript(script, spec) {
+  const board = boardOfScript(script);
   if (board === null || !board.projects.some((project) => project.root === spec.root))
-    return false;
+    return null;
   const projects = board.projects.map((project) => {
     if (project.root !== spec.root)
       return project;
     const { requests: _old, ...rest } = project;
     return spec.requests === undefined ? rest : { ...rest, requests: spec.requests };
   });
-  await io.write(dataPath(own), dataScript({ ...board, projects }, lang()));
-  return true;
+  return dataScript({ ...board, projects }, lang());
+}
+async function patchRequests(io, own, spec) {
+  const script = await io.read(dataPath(own)).catch(() => "");
+  const patched = patchedScript(script, spec);
+  if (patched !== null && patched !== script)
+    await io.write(dataPath(own), patched);
+  return patched !== null;
 }
 async function openLink(io, spec) {
   const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
@@ -1530,6 +1563,56 @@ function filesFromCache(cacheText, project) {
   return files.filter((file) => isMine(isAgentFile(file.path) ? sessions.get(sessionOf(file.path)) ?? file.cwd : file.cwd));
 }
 
+const SLICE_BYTES = 2 * 1024 * 1024;
+const CUT_END = /\uFFFD+$/;
+const CUT_START = /^\uFFFD+/;
+const CUT_MAX_BYTES = 3;
+const MARK_CHARS = 200;
+function bytesOf(text) {
+  let bytes = text.length;
+  for (let index = 0;index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 128)
+      continue;
+    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  }
+  return bytes;
+}
+function markOf(text) {
+  const mark = text.slice(-MARK_CHARS);
+  const first = mark.charCodeAt(0);
+  return first >= 56320 && first <= 57343 ? mark.slice(1) : mark;
+}
+async function readLines(io, path, offset, onLines) {
+  let at = offset;
+  let rest = "";
+  for (;; ) {
+    const raw = await io.read(path, { offset: at, length: SLICE_BYTES });
+    const size = bytesOf(raw);
+    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
+    const text = isLast ? raw : raw.replace(CUT_END, "");
+    at += bytesOf(text);
+    rest += text;
+    const cut = rest.lastIndexOf(`
+`) + 1;
+    if (cut > 0) {
+      if (!onLines(rest.slice(0, cut)))
+        return "";
+      rest = rest.slice(cut);
+    }
+    if (isLast || text === "")
+      return rest;
+  }
+}
+async function markAt(io, path, end) {
+  const length = Math.min(end, MARK_CHARS);
+  if (length <= 0)
+    return "";
+  const text = (await io.read(path, { offset: end - length, length }).catch(() => "")).replace(CUT_START, "");
+  return text.endsWith(`
+`) && bytesOf(text) <= length ? text : "";
+}
+
 const TAB$2 = "\t";
 const STAMP = '"timestamp":"';
 const STAMP_CHARS = 24;
@@ -1607,7 +1690,8 @@ function plainRows(path, text) {
         rows.push(row);
     }
   }
-  rows.push(["E", first, last].join(TAB$2));
+  rows.push(["E", first, last, bytesOf(text) + (text === "" || text.endsWith(`
+`) ? 0 : 1)].join(TAB$2));
   return `${rows.join(`
 `)}
 `;
@@ -1618,8 +1702,9 @@ const LIST_MATCH = LIST_TOOL_NAMES.map((name) => `index($0, "\\"name\\":\\"${nam
 const ASKS_AWK = String.raw`
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
-FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first = ""; last = ""; agent = index(file, "/subagents/") > 0; print "F\t" file }
+FNR == 1 { if (file != "") print "E\t" first "\t" last "\t" bytes; file = FILENAME; first = ""; last = ""; bytes = 0; agent = index(file, "/subagents/") > 0; print "F\t" file }
 {
+  bytes += length($0) + 1
   p = index($0, "\"timestamp\":\"")
   t = p ? substr($0, p + 13, 24) : ""
   if (p) { if (first == "") first = t; last = t }
@@ -1653,7 +1738,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   else if (isCall && ((LIST_MATCH) || (index($0, "\"name\":\"Bash\"") && (index($0, "codex") || index($0, "agy") || index($0, "agentapi"))))) print "A\t" $0
   else if (isCall) print "K\t" t
 }
-END { if (file != "") print "E\t" first "\t" last }
+END { if (file != "") print "E\t" first "\t" last "\t" bytes }
 `.replace("LIST_MATCH", () => LIST_MATCH).replaceAll("ADVISOR", () => ADVISOR_AWK);
 const TAB$1 = "\t";
 const SYNTHETIC = "<synthetic>";
@@ -1691,9 +1776,10 @@ function parseRows(text) {
       current = { path: line.slice(2), first: "", last: "", events: [], isWhole: false };
       files.push(current);
     } else if (line.startsWith("E\t") && current !== undefined) {
-      const [, first = "", last = ""] = line.split(TAB$1);
+      const [, first = "", last = "", bytes = "0"] = line.split(TAB$1);
       current.first = first;
       current.last = last;
+      current.bytes = Number(bytes);
       current.isWhole = true;
     } else if (current !== undefined) {
       const event = eventOf(line);
@@ -1716,12 +1802,26 @@ async function runAwk(io, paths) {
     return { files: [], isOk: false, didStart: false };
   }
 }
+function joinRows(rows, more) {
+  if (more === undefined)
+    return;
+  for (const event of more.events)
+    rows.events.push(event);
+  rows.first ||= more.first;
+  rows.last = more.last || rows.last;
+  rows.bytes = (rows.bytes ?? 0) + (more.bytes ?? 0);
+}
+const rowsOfLines = (path, text) => parseRows(plainRows(path, text))[0];
 async function readPlain(io, paths) {
   const files = [];
   for (const path of paths) {
-    const text = await io.read(path).catch(() => null);
-    if (text !== null)
-      files.push(...parseRows(plainRows(path, text)));
+    const rows = { path, first: "", last: "", events: [], isWhole: true, bytes: 0 };
+    const rest = await readLines(io, path, 0, (text) => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null);
+    if (rest === null)
+      continue;
+    if (rest !== "")
+      joinRows(rows, rowsOfLines(path, rest));
+    files.push(rows);
   }
   return files;
 }
@@ -3536,7 +3636,7 @@ const current = (walk) => walk.asks.at(-1);
 function startAsk(walk, line) {
   const before = current(walk);
   if (before !== undefined)
-    closeAsk(walk, before);
+    closeAsk(before);
   const draft = {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`,
     chat: walk.chat,
@@ -3556,7 +3656,7 @@ function startAsk(walk, line) {
   };
   walk.asks.push({ draft, workMs: 0, usage: new Map, launched: [] });
 }
-function closeAsk(walk, ask) {
+function closeAsk(ask) {
   ask.draft.ms = ask.workMs;
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output;
@@ -3650,7 +3750,7 @@ function stepOf(track, ties) {
     startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : "",
     ms: isSeen ? track.workMs : 0,
     tools: track.tools,
-    subs: track.subs,
+    subs: [...track.subs],
     moreSubs: track.moreSubs,
     helpers: ties.get(track) ?? []
   };
@@ -3675,20 +3775,71 @@ function fileHelpers(walk, ties) {
     ask.draft.looseUses = loose;
   }
 }
-function digestChat(rows, spec) {
-  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {}, jobs: [] };
-  for (const event of rows.events)
+const newWalk = (spec) => ({ chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {}, jobs: [] });
+function walkOn(walk, events) {
+  for (const event of events)
     onEvent(walk, event);
-  const last = current(walk);
+}
+function digestOf(walk) {
+  const asks = walk.asks.map((ask) => ({ ...ask, draft: { ...ask.draft, lists: [], helperUses: [], looseUses: [] } }));
+  const last = asks.at(-1);
   if (last !== undefined)
-    closeAsk(walk, last);
-  fileHelpers(walk, helpersByStep(walk.plan));
-  walk.asks.forEach((ask, index) => {
+    closeAsk(last);
+  fileHelpers({ plan: walk.plan, asks }, helpersByStep(walk.plan));
+  asks.forEach((ask, index) => {
     const isStart = ask.draft.scope === "first_task" || ask.draft.scope === "new_task";
     if (!isStart && index > 0)
-      ask.draft.follows = walk.asks[index - 1]?.draft.id ?? "";
+      ask.draft.follows = asks[index - 1]?.draft.id ?? "";
   });
-  return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped, jobs: walk.jobs };
+  return { asks: asks.map((ask) => ask.draft), dropped: { ...walk.dropped }, jobs: [...walk.jobs] };
+}
+
+const KEPT$1 = 8;
+const tails = new Map;
+function keep(path, tail) {
+  tails.delete(path);
+  tails.set(path, tail);
+  const [oldest] = tails.keys();
+  if (tails.size > KEPT$1 && oldest !== undefined)
+    tails.delete(oldest);
+}
+async function goOn(io, path, tail) {
+  let isKnown = false;
+  await readLines(io, path, tail.offset - bytesOf(tail.mark), (text) => {
+    const isFirst = !isKnown;
+    if (isFirst && !text.startsWith(tail.mark))
+      return false;
+    isKnown = true;
+    const added = isFirst ? text.slice(tail.mark.length) : text;
+    if (added === "")
+      return true;
+    walkOn(tail.walk, rowsOfLines(path, added)?.events ?? []);
+    tail.offset += bytesOf(added);
+    tail.mark = markOf(text);
+    return true;
+  });
+  return isKnown;
+}
+async function readWhole(io, spec) {
+  const rows = (await readRows(io, [spec.path])).find((one) => one.path === spec.path);
+  if (rows === undefined)
+    return null;
+  const walk = newWalk(spec);
+  walkOn(walk, rows.events);
+  const offset = rows.bytes ?? 0;
+  const mark = await markAt(io, spec.path, offset);
+  if (mark !== "")
+    keep(spec.path, { lang: spec.lang, offset, mark, walk });
+  return digestOf(walk);
+}
+async function chatDigest(io, spec) {
+  const tail = tails.get(spec.path);
+  tails.delete(spec.path);
+  if (tail !== undefined && tail.lang === spec.lang && await goOn(io, spec.path, tail).catch(() => false)) {
+    keep(spec.path, tail);
+    return digestOf(tail.walk);
+  }
+  return readWhole(io, spec);
 }
 
 const SOL_ORIGINATOR = "codex_exec";
@@ -4229,7 +4380,7 @@ async function refreshChat(io, chat, spec) {
   const isGone = Object.keys(cache.helpers).some((path) => !known.has(path));
   if (!isMainStale && staleHelpers.length === 0 && !isGone)
     return { cache, isRead: true };
-  const read = await readRows(io, [...isMainStale ? [chat.main.path] : [], ...staleHelpers.map((file) => file.path)]);
+  const read = await readRows(io, staleHelpers.map((file) => file.path));
   const byPath = new Map(read.map((rows) => [rows.path, rows]));
   const helpers = {};
   for (const file of chat.helpers) {
@@ -4240,11 +4391,11 @@ async function refreshChat(io, chat, spec) {
     else if (kept !== undefined)
       helpers[file.path] = kept;
   }
-  const mainRows = byPath.get(chat.main.path);
-  const main = mainRows === undefined ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest: digestChat(mainRows, { chat: id, lang: spec.lang, isLive: isLiveFile(chat.main, spec.nowMs) }) };
+  const digest = isMainStale ? await chatDigest(io, { path: chat.main.path, chat: id, lang: spec.lang }) : null;
+  const main = digest === null ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest };
   const next = { ...cache, main, helpers };
   await saveCache$1(io, spec.own, { chat: id, cache: next });
-  return { cache: next, isRead: !isMainStale || mainRows !== undefined };
+  return { cache: next, isRead: !isMainStale || digest !== null };
 }
 function runOf(helper, file, nowMs) {
   const { first, last: _last, meta, answers: _answers, jobs: _jobs, ...rest } = helper;
@@ -4618,12 +4769,12 @@ async function saveCache(io, own, spec) {
       await io.write(path, next).catch((error) => io.log?.(`projects: ${path} not written (${error instanceof Error ? error.message : String(error)})`));
   }
 }
-const estimatesOf = async (io) => await io.storeGet(ESTIMATES_KEY).catch(() => {
+const estimatesOf = async (io) => byRootName(await io.storeGet(ESTIMATES_KEY).catch(() => {
   return;
-}) ?? {};
-const hiddenOf = async (io) => await io.storeGet(HIDDEN_KEY).catch(() => {
+}) ?? {});
+const hiddenOf = async (io) => (await io.storeGet(HIDDEN_KEY).catch(() => {
   return;
-}) ?? [];
+}) ?? []).map(rootName);
 const setHidden = (io, roots) => io.storeSet(HIDDEN_KEY, [...roots]);
 const headOf = async (io, path, chars) => (await io.read(path).catch(() => "")).slice(0, chars);
 const tailOf = async (io, path, chars) => (await io.read(path).catch(() => "")).slice(-chars);
@@ -4829,6 +4980,30 @@ async function compileAll(io, spec) {
   return { rows, failed, calls: chunks.length, chars };
 }
 
+const sameRow = (one, other) => one.at === other.at && one.chat === other.chat && normal(one.text) === normal(other.text);
+function withRowsOf(ledger, old) {
+  const missing = old.requests.filter((row) => !ledger.requests.some((held) => sameRow(held, row)));
+  const requests = [...ledger.requests, ...missing.map((row, index) => ({ ...row, id: `R${ledger.nextId + index}` }))];
+  const skipped = [...new Set([...ledger.skipped ?? [], ...old.skipped ?? []])];
+  return { ...ledger, nextId: ledger.nextId + missing.length, requests, ...skipped.length > 0 ? { skipped } : {} };
+}
+async function adoptSpellings(io, own, root) {
+  for (const name of oldNames(root)) {
+    const path = ledgerPath(own, name);
+    try {
+      if (!await io.exists(path) || (await freshLedger(io, path, name)).requests.length === 0)
+        continue;
+      await changeLedger(io, { path, project: name }, async (old) => {
+        await io.write(`${path}.${await io.now()}.moved`, JSON.stringify(old));
+        await changeLedger(io, { path: ledgerPath(own, root), project: root }, (ledger) => ({ ledger: withRowsOf(ledger, old) }));
+        return { ledger: { ...emptyLedger(name), nextId: old.nextId } };
+      });
+    } catch (error) {
+      io.log?.(`projects: requests kept under ${name} not taken over (${error instanceof Error ? error.message : String(error)})`);
+    }
+  }
+}
+
 const BOARD_STALE_MS = 10 * 60000;
 const BOARD_HOLD_MS = 15 * 60000;
 const COMPILE_QUIET_MS = 30 * 60000;
@@ -4871,10 +5046,13 @@ async function freshFiles(io, files, transcript) {
 async function refreshOne(io, ctx) {
   const { own } = ctx.paths;
   await syncPages(io, { own, pluginRoot: ctx.pluginRoot });
-  const onDisk = boardOfScript(await io.read(dataPath(own)).catch(() => ""));
-  const found = onDisk?.projects.find((one) => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find((one) => one.root === ctx.root);
+  const script = await io.read(dataPath(own)).catch(() => "");
+  const found = boardOfScript(script)?.projects.find((one) => one.root === ctx.root) ?? (await ctx.snapshot())?.projects.find((one) => one.root === ctx.root);
   const counts = await readCounts(io, own, ctx.root);
-  await boardLocked(io, own, () => patchRequests(io, own, { root: ctx.root, requests: counts }));
+  const patch = { root: ctx.root, requests: counts };
+  const patched = patchedScript(script, patch);
+  if (patched !== null && patched !== script)
+    await boardLocked(io, own, () => patchRequests(io, own, patch));
   await ctx.onCounts(ctx.root, counts);
   if (found === undefined)
     return null;
@@ -4919,9 +5097,12 @@ async function fullRead(io, ctx) {
       if (!await isStale())
         return null;
       await syncPages(io, { own, pluginRoot: ctx.pluginRoot });
-      const snapshot = await otherPages(io, ctx, await collect(io, ctx.paths, () => {
+      const read = await collect(io, ctx.paths, () => {
         return;
-      }));
+      });
+      for (const project of read.projects)
+        await adoptSpellings(io, own, project.root);
+      const snapshot = await otherPages(io, ctx, read);
       await io.write(`${own}/snapshot.json`, JSON.stringify(snapshot));
       await boardLocked(io, own, () => writeData(io, own, snapshot));
       await ctx.onBoard(snapshot);
@@ -7132,7 +7313,7 @@ async function canRename($, path) {
 function ioOf$1($) {
   return {
     list: (dir) => $.fs.list(dir),
-    read: (path) => $.fs.read(path),
+    read: (path, range) => range === undefined ? $.fs.read(path) : $.fs.read(path, range),
     write: (path, text) => $.fs.write(path, text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),
@@ -7185,6 +7366,7 @@ async function asksOf($, own, root) {
 async function loadHeld($, root) {
   if (chat.paths === null || root === "")
     return;
+  await adoptSpellings(ioOf$1($), chat.paths.own, root);
   const ledger = await readLedger(ioOf$1($), ledgerPath(chat.paths.own, root), root);
   const asks = await asksOf($, chat.paths.own, root);
   if (asks !== null)
@@ -7309,6 +7491,7 @@ async function settle$1($, e) {
   if (chat.paths === null)
     return;
   chat.root = await projectRootOf(ioOf$1($), { cwd, home, snapshot: await snapshotOf($, chat.paths.own) }).catch(() => cwd);
+  await adoptSpellings(ioOf$1($), chat.paths.own, chat.root);
   chat.path = ledgerPath(chat.paths.own, chat.root);
 }
 async function ensureChat($, e = {}) {
@@ -7406,7 +7589,7 @@ const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
   return {
     list: (dir) => $.fs.list(dir),
-    read: (path) => $.fs.read(path),
+    read: (path, range) => range === undefined ? $.fs.read(path) : $.fs.read(path, range),
     write: (path, text) => $.fs.write(path, text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),

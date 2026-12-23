@@ -3,6 +3,7 @@
 // on the draw that opens it: stepped in over the timer's frames it showed three positions in a fifth of a second, each
 // a resend of the whole tree, and the owner saw it open at "about 5 fps" (2026-12-07). Loaded with the scene's Client,
 // as its own import (hooks/foot-ink.tsx says why that holds).
+import { cellWidth } from './foot-grain'
 import { FOOT_CELL, INK, cells, ink } from './foot-ink'
 import type { FootLine } from './foot-client'
 import type { Spot } from './foot-lay'
@@ -72,7 +73,7 @@ function said(ui: Ui, { line, key, rows, labels }: Said) {
 
 // The notch under the card, over its crab's middle and never past the card's own rounded corners.
 function notch(ui: Ui, rows: number, at: { x: number; bottom: number; left: number; wide: number }) {
-  const x = Math.max((at.left + 2) * FOOT_CELL.w, Math.min((at.left + at.wide - 2) * FOOT_CELL.w, at.x))
+  const x = Math.max((at.left + 2) * cellWidth(), Math.min((at.left + at.wide - 2) * cellWidth(), at.x))
 
   return NOTCH.map((bar, i) => ink(ui, rows, { key: `n${i}`, x: x - bar.w / 2, lift: at.bottom - bar.down, w: bar.w, h: bar.h, c: 'subtle' }))
 }
@@ -86,7 +87,7 @@ export function cardBox(spot: Spot, at: Room): CardBox {
   const natural = Math.max(CARD_MIN_COLS, ...spot.lines.map(line => cellsOf(line) + (line.label === undefined ? 0 : labels))) + CARD_FRAME.cols
   const wide = Math.min(CARD_COLS, at.cols, natural)
 
-  return { left: Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2)), wide, bottom: cells(spot.over / FOOT_CELL.h), rows: cardRows(spot, wide, at) }
+  return { left: Math.max(0, Math.min(at.cols - wide, spot.x / cellWidth() - wide / 2)), wide, bottom: cells(spot.over / FOOT_CELL.h), rows: cardRows(spot, wide, at) }
 }
 
 /** What a press at (x, y), cells from the region's top left, lands on: a line that is an action (its `action`), the

@@ -68,6 +68,7 @@ async function jsonAt($: EngineInterface, path: string | undefined): Promise<unk
 async function breakdownOf($: EngineInterface) {
   return (await $.session.usage({ breakdown: 'summary' }).catch(() => undefined))?.context.breakdown
 }
+type Breakdown = Awaited<ReturnType<typeof breakdownOf>>
 
 // A row's card, kept only when its words changed: a fresh `at` alone would redraw the hub.
 async function keepCard($: EngineInterface, card: HubCard): Promise<void> {
@@ -106,9 +107,9 @@ export function carried(kept: Links | null, servers: readonly string[]): unknown
   return { result: { failed_mcp_servers: failed } }
 }
 
-async function linksNow($: EngineInterface, asked: Asked | null): Promise<void> {
+async function linksNow($: EngineInterface, asked: Asked | null, breakdown: Breakdown): Promise<void> {
   const places = await placesOf($)
-  const tools = (await breakdownOf($))?.mcpTools ?? []
+  const tools = breakdown?.mcpTools ?? []
   const servers = tools.map(tool => tool.serverName)
   const now = await $.clock.now().catch(() => Date.now())
   const kept = await read($, linksAtom)
@@ -126,17 +127,19 @@ async function linksNow($: EngineInterface, asked: Asked | null): Promise<void> 
 // The ask now under way: a second press, or a quiet refresh, waits for it instead of asking again.
 let asking: Promise<void> | null = null
 
-// `isAsking` also asks the engine which servers failed and the desktop what its connectors are called. Those are
+// The quiet refresh: what the breakdown and the disk say. A real ask under way has the newer answer coming.
+const refreshLinks = ($: EngineInterface, breakdown: Breakdown): Promise<void> => asking ?? linksNow($, null, breakdown)
+
+// Also asks the engine which servers failed and the desktop what its connectors are called. Those are
 // real calls other mods' hooks see, so they are made only when the person opens the pane or presses "Look again".
-function refreshLinks($: EngineInterface, isAsking: boolean): Promise<void> {
+function askLinks($: EngineInterface): Promise<void> {
   if (asking !== null) return asking
-  if (!isAsking) return linksNow($, null)
   const ask = async () => {
     const [search, connectors] = await Promise.all([
       inTime($, () => $.tool.call({ tool: 'ToolSearch', query: NO_MATCH, max_results: 1 })),
       inTime($, () => $.mcp.call(CONNECTORS.server, CONNECTORS.tool, {})),
     ])
-    await linksNow($, { search, connectors })
+    await linksNow($, { search, connectors }, await breakdownOf($))
   }
   asking = ask().finally(() => {
     asking = null
@@ -146,12 +149,12 @@ function refreshLinks($: EngineInterface, isAsking: boolean): Promise<void> {
 }
 
 // False when there was nothing to weigh by yet.
-async function refreshWeights($: EngineInterface): Promise<boolean> {
+async function refreshWeights($: EngineInterface, breakdown: Breakdown): Promise<boolean> {
   const config = (await jsonAt($, (await placesOf($))?.json)) as { skillUsage?: unknown } | undefined
   const enabled = (await $.settings.read().catch(() => ({} as Record<string, unknown>))).enabledPlugins
   const now = await $.clock.now().catch(() => Date.now())
   const weights = weightsOf({
-    skills: (await breakdownOf($))?.skills?.skillFrontmatter ?? [],
+    skills: breakdown?.skills?.skillFrontmatter ?? [],
     usage: config?.skillUsage,
     enabled: typeof enabled === 'object' && enabled !== null ? (enabled as Record<string, unknown>) : {},
     now,
@@ -188,8 +191,8 @@ async function setAuto($: EngineInterface, isOn: boolean): Promise<void> {
 // One of the hub's own panes was put in the panel: what it shows is read anew.
 export function refreshSide($: EngineInterface, pane: string): void {
   if (pane === HUB_PANE) fillSideRows($)
-  if (pane === LINKS_PANE) void refreshLinks($, true).catch(log($, 'reading the connections'))
-  if (pane === WEIGHT_PANE) void refreshWeights($).catch(log($, 'weighing the plugins'))
+  if (pane === LINKS_PANE) void askLinks($).catch(log($, 'reading the connections'))
+  if (pane === WEIGHT_PANE) void breakdownOf($).then(breakdown => refreshWeights($, breakdown)).catch(log($, 'weighing the plugins'))
   if (pane === UPDATES_PANE) void refreshUpdates($, false).catch(log($, 'reading the updates'))
 }
 
@@ -198,10 +201,12 @@ export function refreshSide($: EngineInterface, pane: string): void {
 // A mod can report before session.start has read the language, so it is read here too.
 async function fill($: EngineInterface): Promise<void> {
   setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
-  await refreshLinks($, false)
+  // Counted once for both rows: the count walks every tool and skill.
+  const breakdown = await breakdownOf($)
+  await refreshLinks($, breakdown)
   await refreshUpdates($, false).catch(log($, 'reading the updates'))
   // A session still listing its skills is weighed at the next call, not a minute on.
-  if (!(await refreshWeights($))) filledAt = 0
+  if (!(await refreshWeights($, breakdown))) filledAt = 0
 }
 
 export function fillSideRows($: EngineInterface): void {
@@ -217,7 +222,7 @@ const folder = ($: EngineInterface) => (key: string, isOpen: boolean) =>
 
 async function linksPage($: EngineInterface, e: any) {
   const onHome = () => void openHub($).catch(log($, 'opening the hub'))
-  const onCheck = () => void refreshLinks($, true).catch(log($, 'reading the connections'))
+  const onCheck = () => void askLinks($).catch(log($, 'reading the connections'))
   const view = { links: await read($, linksAtom), open: await read($, foldsAtom), onHome, onCheck, onFold: folder($) }
 
   return pinned(e, linksTree($.ui.resolve(e), view))

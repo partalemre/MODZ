@@ -1,238 +1,128 @@
+import { cloudCss, cloudDefs, W } from './backdrop-cloud'
 import type { SkyLook } from './sky-look'
-import { isDullOf } from './sky-palette'
 import type { Scheme } from './sky-palette'
 import { rnd } from './strip-land'
-import type { Sky } from './sun'
+import type { Sky, Wind } from './sun'
 import type { Weather } from './weather'
 
-// The weather behind the chat (backdrop-scene.ts): clouds by the kind of sky, what falls through the air, and in the
-// world the fog among the hills and snow on their crests. Pixel cut like the strip, in the Mürekkep greys: words
-// lie over all of it, so nothing is loud. Coordinates are the air's viewBox (W × H); the foot parts are px from the
-// window's bottom edge, as the world's land is.
+// What the weather does in the air behind the chat (backdrop-scene.ts): rain, snow, wind, lightning, and in the world
+// the fog among the hills and the snow on their crests. Words lie over all of it, so nothing is loud. What falls is
+// drawn once on a tile and laid over the window in two or three sheets, near and far, and each sheet moves as one:
+// seventy drops each on a clock of its own were seventy things to move at every frame (the owner's laptop lagged).
+// Coordinates are the air's viewBox (W × H); the foot parts are px from the window's bottom edge, as the land is.
 
-export const W = 1600
 export const H = 1000
 
-export { isDullOf }
+// A sheet of what falls: its tile, how many of them on it, how long a tile's fall takes, and how it is drawn.
+type Sheet = { wide: number; tall: number; count: number; seconds: number; draw: string; size: readonly [least: number, more: number] }
+const RAIN: readonly Sheet[] = [
+  { wide: 370, tall: 470, count: 24, seconds: 0.95, draw: 'b-drop b-rfar', size: [13, 9] },
+  { wide: 590, tall: 640, count: 16, seconds: 0.8, draw: 'b-drop b-rnear', size: [26, 16] },
+]
+const STORM: readonly Sheet[] = [
+  { wide: 330, tall: 470, count: 30, seconds: 0.72, draw: 'b-drop b-rfar', size: [16, 10] },
+  { wide: 530, tall: 640, count: 24, seconds: 0.6, draw: 'b-drop b-rnear', size: [32, 20] },
+]
+const SNOW: readonly Sheet[] = [
+  { wide: 310, tall: 420, count: 26, seconds: 26, draw: 'b-flake b-sfar', size: [0, 0] },
+  { wide: 450, tall: 560, count: 19, seconds: 21, draw: 'b-flake b-smid', size: [0, 0] },
+  { wide: 690, tall: 740, count: 13, seconds: 17, draw: 'b-flake b-snear', size: [0, 0] },
+]
+const FALLS: Partial<Record<Weather, readonly Sheet[]>> = { rain: RAIN, storm: STORM, snow: SNOW }
+// How far the wind pushes what falls aside for each px it falls; a flake goes further than a drop.
+const LEAN: Record<Wind, { drop: number; flake: number }> = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } }
 
-// One cell of a cloud, in viewBox units: the strip's pixel cut at the window's scale.
-const CELL = 6
-const rect = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${w}v${h}h${-w}z`
+// Every drop of a tile as one path: straight down, since the whole sheet leans; a flake is a stroke of no length,
+// which a round cap makes a dot.
+const tilePath = ({ wide, tall, count, size }: Sheet, salt: number): string =>
+  Array.from({ length: count }, (_, i) => {
+    const long = Math.round(size[0] + rnd(i, salt + 2) * size[1])
 
-const cloudReach = (cells: number): number => Math.ceil(cells / 2) + 1
-
-// A cumulus about `cells` wide, from the middle of its flat bottom: a few round puffs, big in the middle, cut in
-// cells. Its top edge is the lit rim, its lowest row the shaded belly. The same seed always gives the same cloud.
-function cumulus(cells: number, seed: number): { body: string; belly: string; lit: string } {
-  const count = 3 + Math.floor(rnd(seed, 61) * 2)
-  const puffs = Array.from({ length: count }, (_, i) => {
-    const t = count === 1 ? 0.5 : i / (count - 1)
-    const r = cells * 0.23 * (0.55 + 0.45 * Math.sin(Math.PI * (0.15 + 0.7 * t))) * (0.85 + rnd(seed + i, 62) * 0.35)
-
-    return { cx: (t - 0.5) * cells * 0.58, cy: -r * 0.4, r }
-  })
-  const isIn = (x: number, y: number): boolean => y < 0 && puffs.some(p => (x + 0.5 - p.cx) ** 2 + (y + 0.5 - p.cy) ** 2 <= p.r * p.r)
-  const top = Math.floor(Math.min(...puffs.map(p => p.cy - p.r)))
-  const reach = cloudReach(cells)
-  const out = { body: '', belly: '', lit: '' }
-  for (let y = top; y < 0; y += 1) {
-    for (let x = -reach; x < reach; x += 1) {
-      if (!isIn(x, y)) continue
-      // Runs of one ink along the row are one rect: fewer tags, the same picture.
-      const ink = y === -1 ? 'belly' : isIn(x, y - 1) ? 'body' : 'lit'
-      let run = 1
-      while (x + run < reach && isIn(x + run, y) && (y === -1 ? 'belly' : isIn(x + run, y - 1) ? 'body' : 'lit') === ink) run += 1
-      out[ink] += rect(x * CELL, y * CELL, run * CELL, CELL)
-      x += run - 1
-    }
-  }
-
-  return out
-}
-
-// How long a cloud takes to cross the window and come round again: slow enough to sit under words. The nearer a
-// cloud hangs (the lower it is drawn), the faster it goes, so the sky has depth: one high up takes under five minutes,
-// low scud under a deck under two and a half; slow enough to sit under words, quick enough to be seen moving.
-export const CROSS_S = 240
-const DEPTH = { base: 1.4, per: 500 }
-const roundOf = (y: number): number => Math.round(CROSS_S * (DEPTH.base - y / DEPTH.per))
-
-/** A drifting cloud: its place as a share of the width, its height, how many cells wide. */
-type Drift = readonly [at: number, y: number, cells: number]
-// A fair day keeps the strip's three small clouds; a cloudy one more and bigger; under a deck, low dark scud.
-const DRIFTS: Record<'fair' | 'low' | 'cloudy' | 'scud', readonly Drift[]> = {
-  fair: [[0.12, 170, 17], [0.47, 120, 17], [0.8, 215, 17]],
-  low: [[0.28, 250, 17], [0.72, 180, 17]],
-  cloudy: [[0.04, 150, 30], [0.3, 236, 22], [0.52, 128, 36], [0.74, 210, 26], [0.9, 120, 20]],
-  scud: [[0.1, 372, 26], [0.42, 404, 34], [0.7, 360, 22], [0.92, 398, 28]],
-}
-
-// A cloud drifts right, leaves the window and comes back in from the left to where it is drawn: its resting place.
-// The step back happens in one stroke while it is out of sight on both sides. `seconds`: the clock, which places it
-// on its own round.
-function drift(place: Drift, i: number, timing: { seconds: number; name: string; isScud: boolean }): { css: string; svg: string } {
-  const x = Math.round(W * place[0])
-  // The puffs reach a cell past half the cloud's cells on each side: its whole width steps out of sight.
-  const reach = cloudReach(place[2])
-  const width = 2 * reach * CELL
-  const out = (((W - x) / (W + width)) * 100).toFixed(2)
-  const shape = cumulus(place[2], i * 7 + place[2])
-
-  const name = `${timing.name}${i}`
-  const round = roundOf(place[1])
-
-  return {
-    css: `.${name}{animation:${name} ${round}s linear -${timing.seconds % round}s infinite}@keyframes ${name}{${out}%{transform:translateX(${W - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - width}px)}}`,
-    svg: `<g class="${name}${timing.isScud ? ' b-scud' : ''}"><g transform="translate(${x + reach * CELL},${place[1]})"><path class="b-cloud" d="${shape.body}"/><path class="b-cb" d="${shape.belly}"/><path class="b-ct" d="${shape.lit}"/></g></g>`,
-  }
-}
-
-// The deck a dull sky hangs under: one band across the top whose lower edge steps down in puffs, how low by the weather.
-const DECK: Partial<Record<Weather, { low: number; cls: string }>> = {
-  overcast: { low: 230, cls: 'b-deck' },
-  fog: { low: 150, cls: 'b-deck b-thin' },
-  rain: { low: 280, cls: 'b-deck b-wet' },
-  snow: { low: 250, cls: 'b-deck b-pale' },
-  storm: { low: 330, cls: 'b-deck b-dark' },
-}
-// The deck fades out from this far over its line to this far under it: its lowest puffs and the steps of its edge go soft.
-const DECK_FADE = { above: 150, below: 40 }
-// The deck's underside hangs in round puffs about this wide, each a little different.
-const PUFF = 150
-const OVERHANG = 300
-
-// The deck sways slowly from side to side, well inside its overhang; placed on its round by the clock like the clouds.
-const DECK_SWAY_S = 160
-
-function deck(weather: Weather, seconds: number): string {
-  const shape = DECK[weather]
-  if (shape === undefined) return ''
-  // How far the puff over `x` hangs below the deck's line: a half disc, cut in cells.
-  const hang = (x: number): number => {
-    const i = Math.floor(x / PUFF)
-    const r = (PUFF / 2) * (0.6 + rnd(i, 63) * 0.4)
-    const off = x - (i + 0.5) * PUFF
-
-    return Math.abs(off) >= r ? 0 : r * 0.45 * Math.sqrt(1 - (off / r) ** 2)
-  }
-  const edge = (x: number): number => Math.round((shape.low + 30 * Math.sin(x / 230 + 1.1) + hang(x)) / CELL) * CELL
-  // Wider than the window by OVERHANG on each side, so a deck drifting in never shows its end.
-  // The edge right to left, one step per change of height: a run of cells at one height is one stretch.
-  const runs: { x: number; y: number; w: number }[] = []
-  for (let x = W + OVERHANG; x > -OVERHANG; x -= CELL) {
-    const y = edge(x - CELL / 2)
-    const last = runs.at(-1)
-    if (last?.y === y) last.w += CELL
-    else runs.push({ x, y, w: CELL })
-  }
-  const d = `M${-OVERHANG} -${CELL}H${W + OVERHANG}${runs.map(run => `V${run.y}H${run.x - run.w}`).join('')}`
-  const lip = runs.map(run => rect(run.x - run.w, run.y - CELL, run.w, CELL)).join('')
-  // The deck's lower part fades out downward: its puffs soften into the sky, with no hard line through the words.
-  const id = `b-dfade-${weather}`
-  const fade = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${shape.low - DECK_FADE.above}" x2="0" y2="${shape.low + DECK_FADE.below}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}"><rect x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}" fill="url(#${id}-g)"/></mask>`
-
-  return `${fade}<g class="b-sway" style="animation-delay:-${seconds % DECK_SWAY_S}s"><g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/></g></g>`
-}
-
-// Clouds by the hour on a fair day (none by night), by the weather where it says, and under a dull sky's deck low
-// scud with a few clouds over it.
-const FAIR: Record<Sky['phase'], readonly Drift[]> = { night: [], day: DRIFTS.fair, dawn: DRIFTS.low, dusk: DRIFTS.low }
-const BY_WEATHER: Partial<Record<Weather, readonly Drift[]>> = { clear: [], fog: [], cloudy: DRIFTS.cloudy }
-const DULL = [...DRIFTS.scud, ...DRIFTS.low]
-
-/** The drifting clouds of `sky`: their css and their drawing, placed on their rounds by the clock `seconds`; `name` leads their classes. */
-export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string; svg: string } {
-  const weather = sky.weather
-  const places = (weather === undefined ? undefined : BY_WEATHER[weather]) ?? (isDullOf(weather) ? DULL : FAIR[sky.phase])
-  const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: isDullOf(weather) && i < DRIFTS.scud.length }))
-
-  return { css: drawn.map(one => one.css).join(''), svg: drawn.map(one => one.svg).join('') }
-}
-
-/** The cloud deck a dull `weather` hangs under, swaying on its round by the clock `seconds`; none for a fair sky. */
-export const deckOf = (weather: Weather | undefined, seconds = 0): string => (weather === undefined ? '' : deck(weather, seconds))
-
-// What falls through the air: a far layer, thin and faint, and a near one; sparse and slow, words lie over it.
-const FALLS: Partial<Record<Weather, { far: number; near: number; seconds: number; isSnow: boolean }>> = {
-  rain: { far: 44, near: 24, seconds: 1.4, isSnow: false },
-  storm: { far: 60, near: 40, seconds: 1.0, isSnow: false },
-  snow: { far: 44, near: 22, seconds: 11, isSnow: true },
-}
-const FALL_TOP = 300
-
-function fallsOf(count: number, seconds: number, layer: { salt: number; isNear: boolean; isSnow: boolean }): string {
-  return Array.from({ length: count }, (_, i) => {
-    const x = (((i + rnd(i, layer.salt)) * W) / count).toFixed(0)
-    const y = (FALL_TOP + rnd(i, layer.salt + 1) * (H - FALL_TOP - 60)).toFixed(0)
-    const pace = seconds * (layer.isNear ? 0.8 : 1.15) * (0.8 + rnd(i, layer.salt + 2) * 0.4)
-    const beat = `style="animation-duration:${pace.toFixed(2)}s;animation-delay:-${(rnd(i, layer.salt + 3) * pace).toFixed(2)}s"`
-    if (layer.isSnow) {
-      const size = layer.isNear ? 7 : 4
-
-      return `<rect class="b-fall b-flake${layer.isNear ? ' b-fn' : ''}" x="${x}" y="${y}" width="${size}" height="${size}" ${beat}/>`
-    }
-
-    return `<path class="b-fall b-drop${layer.isNear ? ' b-dn' : ''}" d="M${x} ${y}l${layer.isNear ? '-7 26' : '-4 15'}" ${beat}/>`
+    return `M${Math.round(((i + rnd(i, salt)) * wide) / count)} ${Math.round(12 + rnd(i, salt + 1) * (tall - long - 24))}v${long}`
   }).join('')
+
+/** What falls from `sky`, in sheets that each move by one tile and begin again unseen; '' when nothing does. */
+export function falling({ weather, wind = 0 }: Sky, name = 'b-f'): string {
+  const sheets = weather === undefined ? undefined : FALLS[weather]
+  if (sheets === undefined) return ''
+  const isSnow = weather === 'snow'
+  const lean = LEAN[wind][isSnow ? 'flake' : 'drop']
+
+  return sheets
+    .map((sheet, i) => {
+      const id = `${name}-${i}`
+      const { wide, tall } = sheet
+      const aside = Math.round(lean * tall)
+      // The tile leans by a skew, so falling along the lean by one tile's height lands on the same picture.
+      const pattern = `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)"><path class="${sheet.draw}" d="${tilePath(sheet, 41 + i * 5)}"/></pattern>`
+      const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation-duration:${sheet.seconds}s" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`
+
+      return pattern + (isSnow ? `<g class="b-float" style="animation-duration:${7 + i * 3}s">${sheetRect}</g>` : sheetRect)
+    })
+    .join('')
 }
 
-export function falling(weather: Weather | undefined): string {
-  const fall = weather === undefined ? undefined : FALLS[weather]
-  if (fall === undefined) return ''
+// The wind itself, where one sees it: a few long breaths that curl and are gone, more of them the harder it blows.
+const BREATHS = [['M0 330q150-34 270-6t190-16q34-20 14-38t-34 4', 7, 0], ['M0 560q210-30 330 2t240-22', 9, 3.1], ['M0 210q120 26 250 2t170 14q40 14 26 36t-36-2', 8, 5.4], ['M0 700q180-26 300-4t210-18', 10, 6.8]] as const
+/** The breaths of a wind over the window; none in still air. */
+export const breathsOf = ({ wind = 0 }: Sky): string =>
+  BREATHS.slice(0, wind * 2)
+    .map(([d, seconds, late]) => `<path class="b-breeze" style="animation-duration:${seconds / wind + 2}s;animation-delay:-${late}s" d="${d}"/>`)
+    .join('')
 
-  return fallsOf(fall.far, fall.seconds, { salt: 41, isNear: false, isSnow: fall.isSnow }) + fallsOf(fall.near, fall.seconds, { salt: 45, isNear: true, isSnow: fall.isSnow })
-}
-
-// A storm lights its deck from inside now and then: faint, far, never the whole window.
+// A storm lights its clouds from inside now and then: faint, far, never the whole window.
 export const sheetLightning = (weather: Weather | undefined, id = 'b-g-flash'): string =>
-  weather === 'storm' ? `<radialGradient id="${id}"><stop offset="0" stop-color="#ECE8E1" stop-opacity=".5"/><stop offset="1" stop-color="#ECE8E1" stop-opacity="0"/></radialGradient><ellipse class="b-sheet" cx="${W * 0.68}" cy="240" rx="520" ry="200" fill="url(#${id})"/>` : ''
+  weather === 'storm' ? `<radialGradient id="${id}"><stop offset="0" stop-color="#ECE8E1" stop-opacity=".55"/><stop offset="1" stop-color="#ECE8E1" stop-opacity="0"/></radialGradient><ellipse class="b-sheet" cx="${W * 0.68}" cy="240" rx="560" ry="230" fill="url(#${id})"/>` : ''
 
 // Fog banks among the hills in the world, px up from the window's foot over its whole width (`wide`).
-const BANKS = [[70, 120], [200, 110], [330, 90]] as const
+const BANKS = [[70, 150], [190, 150], [330, 130]] as const
 // Banks reach this far past both edges, so their drift never shows an end.
 const FOG_REACH = 400
 // A haze over the whole land under the banks, thickest at the foot.
-const HAZE_UP = 460
+const HAZE_UP = 520
+// Each bank is a row of long soft swells rather than a stripe.
+const SWELL = { every: 520, wide: 480 }
 
 export function fogBanks(wide: number): string {
-  const banks = BANKS.map(([up, tall], i) => `<rect class="b-bank" style="animation-duration:${(46 + i * 11).toFixed(0)}s;animation-delay:-${(i * 13).toFixed(0)}s" x="${-FOG_REACH}" y="${-up - tall / 2}" width="${wide + 2 * FOG_REACH}" height="${tall}" fill="url(#b-fog)"/>`).join('')
+  const swells = (up: number, tall: number, salt: number): string =>
+    Array.from({ length: Math.ceil((wide + 2 * FOG_REACH) / SWELL.every) }, (_, i) => `<ellipse cx="${Math.round(-FOG_REACH + (i + rnd(i, salt) * 0.5) * SWELL.every)}" cy="${Math.round(-up + (rnd(i, salt + 1) - 0.5) * 40)}" rx="${SWELL.wide}" ry="${Math.round(tall * (0.45 + rnd(i, salt + 2) * 0.3))}" fill="url(#b-fog)"/>`).join('')
+  const banks = BANKS.map(([up, tall], i) => `<g class="b-bank" style="animation-duration:${46 + i * 11}s;animation-delay:-${i * 13}s">${swells(up, tall, 71 + i * 3)}</g>`).join('')
+  const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset=".6" class="b-fogc" stop-opacity=".5"/><stop offset="1" class="b-fogc" stop-opacity=".9"/></linearGradient><rect class="b-bank b-haze" x="0" y="${-HAZE_UP}" width="${wide}" height="${HAZE_UP}" fill="url(#b-haze)"/>`
 
-  const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset="1" class="b-fogc" stop-opacity=".9"/></linearGradient><rect class="b-bank b-haze" x="0" y="${-HAZE_UP}" width="${wide}" height="${HAZE_UP}" fill="url(#b-haze)"/>`
-
-  return `<linearGradient id="b-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset=".5" class="b-fogc"/><stop offset="1" class="b-fogc" stop-opacity="0"/></linearGradient>${haze}${banks}`
+  return `<radialGradient id="b-fog"><stop offset="0" class="b-fogc" stop-opacity=".9"/><stop offset=".5" class="b-fogc" stop-opacity=".5"/><stop offset="1" class="b-fogc" stop-opacity="0"/></radialGradient>${haze}${banks}`
 }
 
 /** Snow lying on a ridge: its crest drawn again as a pale line, `y` px up from the foot at `x`. */
 export const snowCap = (y: (x: number) => number, wide: number, step: number): string =>
   `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join('')}"/>`
 
-// How much of its ink each faint piece takes: a fog's thin deck, the snow on a crest, the snow lying on the land.
-export const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 }
+// How much of its ink each faint piece takes: the snow on a crest and on a pine, the snow lying on the land.
+export const SHARE = { cap: 0.5, pine: 0.7, snowfield: 0.2 }
 // The snow on a crest, a line this wide.
 const CAP_W = 6
-// The deck's lit edge in a dark window: faint, so its steps draw no line through the words.
-const LIP_DARK = 0.12
 
-// The weather's inks in one scheme (sky-palette.ts, shared with the panel's village): through the glass a cloud is
-// a pale form with a lit rim and a shaded belly, the deck of a dull sky a grey band with puffs, fog a haze.
+// The weather's inks in one scheme (sky-palette.ts, shared with the panel's village).
 function inks(scheme: Scheme, look: SkyLook): string {
   const ink = look.ink[scheme]
-  const fill = (cls: string, [color, alpha]: readonly [string, number]): string => `.${cls}{fill:${color};opacity:${alpha}}`
+  const stop = (cls: string, [color]: readonly [string, number]): string => `.${cls}{stop-color:${color}}`
 
-  return [fill('b-cloud', ink.cloud), fill('b-ct', ink.rim), fill('b-cb', ink.belly), fill('b-deck', ink.deck), fill('b-wet', ink.deck), fill('b-pale', ink.deck), fill('b-dark', ink.storm),
-    `.b-thin{opacity:${(ink.deck[1] * SHARE.thin).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
-    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`].join('')
+  return [stop('b-cloud', ink.cloud), stop('b-ct', ink.rim), stop('b-cb', ink.belly), stop('b-deck', ink.deck), `.b-storm{stop-color:${ink.storm[0]}}.b-ceil{opacity:${ink.deck[1]}}.b-ceil.b-dark{opacity:${ink.storm[1]}}.b-heaps{opacity:${ink.cloud[1]}}`,
+    `.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{stroke:${ink.flake[0]};stroke-opacity:${ink.flake[1]}}.b-breeze{stroke:${ink.rim[0]}}.b-bank{opacity:${ink.fog[1]}}`,
+    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-pcap{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.pine).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`].join('')
 }
 
 /** The weather's inks in `look`, for a light window and, under the media rule, a dark one. */
-export const weatherInkCss = (look: SkyLook): string => `${inks('light', look)}.b-lip{fill:#000;opacity:.06}
-@media (prefers-color-scheme: dark){${inks('dark', look)}.b-lip{fill:${look.ink.dark.rim[0]};opacity:${LIP_DARK}}}
+export const weatherInkCss = (look: SkyLook): string => `${inks('light', look)}
+@media (prefers-color-scheme: dark){${inks('dark', look)}}
 `
 
 /** The weather's loops. */
-export const weatherCss = `.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
-@keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
+export const weatherCss = `${cloudCss}.b-drop,.b-flake,.b-breeze{fill:none;stroke-linecap:round}.b-rfar{stroke-width:1.4;opacity:.6}.b-rnear{stroke-width:2;opacity:.9}
+.b-sfar{stroke-width:3;opacity:.5}.b-smid{stroke-width:4.6;opacity:.75}.b-snear{stroke-width:7;opacity:.9}
+.b-fall{animation:b-fall 1s linear infinite}@keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
+.b-float{animation:b-float 9s ease-in-out infinite alternate}@keyframes b-float{from{transform:translateX(-13px)}to{transform:translateX(13px)}}
+.b-breeze{stroke-width:2.4;opacity:0;animation:b-breeze 8s ease-in-out infinite}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%,60%{opacity:.4}100%{transform:translateX(1500px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
-.b-sway{animation:b-sway ${DECK_SWAY_S}s ease-in-out infinite}@keyframes b-sway{50%{transform:translateX(-140px)}}
-.b-bank{animation:b-bank 50s ease-in-out infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(120px)}}
+.b-bank{animation:b-bank 50s steps(150,end) infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(150px)}}
 `
+export { cloudDefs, W }

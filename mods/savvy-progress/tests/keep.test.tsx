@@ -4,6 +4,7 @@
 // back gets a fresh drawing, and the notes and names the heartbeat keeps follow the session as it is now.
 import { expect } from 'claude-code/testing'
 
+import { READ_MS } from '../hooks/chats'
 import { PANE, SECOND, SURFACES, finish, setup, spawn, test } from './fixtures'
 
 const DESKTOP = { surface: 'desktop', clientId: 'desktop:default' }
@@ -77,7 +78,7 @@ test('a failed draw is asked for again on the next look, and a good one is left 
   expect(seen.count).toBeGreaterThan(before)
 
   await $.command.run({ command: 'mend', args: '' })
-  await clock.advance(WATCH_MS)
+  await clock.advance(READ_MS.shown)
   await ui.redraw(PANE.props)
   expect(await drawnText(ui)).not.toContain('Panel çizilemedi')
   const settled = seen.count
@@ -85,7 +86,15 @@ test('a failed draw is asked for again on the next look, and a good one is left 
   expect(seen.count).toBe(settled)
 })
 
-test('a pane the engine lists is drawn again on every slow beat, and a desktop that attaches gets a redraw', async ($: any, on: any) => {
+// Counts how often the value only the pane reads is written.
+const BEATS = {
+  name: 'beats',
+  register(on: any) {
+    on('command.run', { command: 'beats' }, async ($: any) => ({ text: String((await $.state.get({ plugin: 'savvy-progress', key: 'paneBeat' })).value ?? 0) }))
+  },
+}
+
+test('a drawn pane is drawn again on every slow beat by its own value, never by a redraw of every row', { plugins: [BEATS] }, async ($: any, on: any) => {
   const seen = redraws(on)
   on('session.attach', (_: any, e: any) => ({ clientId: e.clientId }))
   const { clock } = await setup($, on)
@@ -95,8 +104,28 @@ test('a pane the engine lists is drawn again on every slow beat, and a desktop t
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.redraw(PANE.props)
   const before = seen.count
-  await clock.advance(30 * SECOND)
-  expect(seen.count).toBeGreaterThan(before)
+  await clock.advance(60 * SECOND)
+  expect(seen.count).toBe(before)
+  expect((await $.command.run({ command: 'beats', args: '' })).text).toBe('2')
+})
+
+test('the pane is watched only while it is open: closed, its note goes and nothing is read; opened, it is watched again', async ($: any, on: any) => {
+  on('session.attach', (_: any, e: any) => ({ clientId: e.clientId }))
+  const { clock, world } = await setup($, on)
+  const toggle = () => $.command.run({ command: 'agents-info', args: '' })
+  await toggle()
+  await $.session.attach(DESKTOP)
+  await clock.advance(WATCH_MS)
+  expect(typeof world.store.get('pane-open/S1')).toBe('number')
+  await toggle()
+  await clock.advance(WATCH_MS)
+  expect(world.store.has('pane-open/S1')).toBe(false)
+  world.storeReads.length = 0
+  await clock.advance(60 * SECOND)
+  expect(world.storeReads.filter(key => key === 'pane-open/S1')).toEqual([])
+  await toggle()
+  await clock.advance(WATCH_MS)
+  expect(typeof world.store.get('pane-open/S1')).toBe('number')
 })
 
 test('notes of panes left open by sessions long gone are dropped; a recent one and this session\'s stay', async ($: any, on: any) => {

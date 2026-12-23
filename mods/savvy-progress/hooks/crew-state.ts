@@ -72,7 +72,7 @@ const isHeld = (a: AgentRun, after: number): boolean =>
 /** The name of a sub-agent of `a` still at work, the newest first; none when it has none. */
 export function openChildOf(a: AgentRun, list: readonly AgentRun[]): string | undefined {
   if (a.agentId === undefined) return undefined
-  const child = list.filter(kid => kid.parentId === a.agentId && kid.status === 'running').at(-1)
+  const child = list.findLast(kid => kid.status === 'running' && kid.parentId === a.agentId)
   return child === undefined ? undefined : lookOf(child).name
 }
 
@@ -138,8 +138,10 @@ export function stateOf(a: AgentRun, at: number, list: readonly AgentRun[] = [])
 /** The list with each run's `crew` brought up to `at`; the same array when no run's state moved. */
 export function withStates(list: AgentRun[], at: number): AgentRun[] {
   let isMoved = false
+  // Only a sub-agent at work is ever asked for: with those alone, a long list is not walked once for each run in it.
+  const running = list.filter(a => a.status === 'running')
   const next = list.map(a => {
-    const crew = stateOf(a, at, list)
+    const crew = stateOf(a, at, running)
     if (isSame(crew, a.crew)) return a
     isMoved = true
     return { ...a, crew }

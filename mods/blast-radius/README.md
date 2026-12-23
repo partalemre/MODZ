@@ -13,7 +13,7 @@ Or in one step: `/plugin install blast-radius --marketplace partalemre/MODZ`.
 
 ## What you see
 
-When Claude calls Bash with one of the commands below, the call stops and a card opens. It shows the command, one plain sentence about what it would throw away, a banner saying whether that can be undone, and the affected files grouped by folder with their sizes. Two buttons answer it:
+When Claude calls Bash (or PowerShell, on Windows) with one of the commands below, the call stops and a card opens. It shows the command, one plain sentence about what it would throw away, a banner saying whether that can be undone, and the affected files grouped by folder with their sizes. Two buttons answer it:
 
 - **Run anyway** (`r`) lets the command run as written.
 - **Keep my work** (`k`) refuses it. It has the focus, so Enter is always the safe answer. Esc and the pane's close mark do the same, and a toast confirms nothing was thrown away.
@@ -91,7 +91,7 @@ The notes live in the plugin's own store under `~/.claude`, one entry per chat, 
 - Only the first risky part of a command line is measured. **Run anyway** runs the whole line as written.
 - One command is held at a time; a second risky call (a subagent's) waits for the first answer.
 - If nobody answers within 10 minutes, or you interrupt the turn, the command is refused. If the hook itself fails, a risky command is refused too.
-- Only Bash commands and file edits are watched. Other tools are not held.
+- Only Bash and PowerShell commands and file edits are watched. Other tools are not held.
 - The edit guard sees chats on this machine only, and only edits made through Claude's file tools; a file another chat changed with a shell command is not noted.
 - Counts are approximate. Sizes come from `du -k` and `wc -c`; a very large tree can take a few seconds to measure.
 - The force-push list uses your last fetch of the remote branch; without one it says it can't list the dropped commits.

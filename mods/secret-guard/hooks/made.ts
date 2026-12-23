@@ -1,3 +1,5 @@
+import { slashed } from './kit/os-path'
+
 // What a command earlier on a line may make: a folder git runs in later may not be there yet when the hook reads it.
 
 // git's own options that take a value as the next word.
@@ -43,7 +45,7 @@ export function madeBy(command: string[]): Made {
 /** A path as the line names it, with `./` steps and trailing slashes taken off, so `./app/` and `app` are one folder. */
 export function tidy(path: string): string {
   // An empty part is a doubled or trailing slash, except the first: that one is the root.
-  const parts = path.split('/').filter((part, at) => part !== '.' && (part !== '' || at === 0))
+  const parts = slashed(path).split('/').filter((part, at) => part !== '.' && (part !== '' || at === 0))
 
   return parts.join('/') || path
 }

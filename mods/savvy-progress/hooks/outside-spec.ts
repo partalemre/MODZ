@@ -1,16 +1,16 @@
-import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { AgentRun, Outside } from '../types'
+import type { Outside } from '../types'
 import { patchRun } from './agents'
+import { homeOf } from './home-dir'
+import { isRootedPath } from './kit/os-path'
+import { crewNow } from './crew-memory'
 import { writeAgents } from './crew-view'
 
 // Which model and thinking level an outside worker runs on, for the facts its command leaves out. Codex: the profile
 // file `-p <name>` names (`<codex home>/<name>.config.toml`), then the default `config.toml`. Antigravity's `agy is`:
 // the `--model=` its wrapper script pins. Read once per run, when the command opens, never on a draw. These files may
 // hold keys and tokens: only two top-level keys are ever taken, as plain names, and nothing else is kept or shown.
-
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 
 type Facts = { model?: string; effort?: string; title?: string }
 type Engine = Pick<EngineInterface, 'env' | 'fs'>
@@ -57,8 +57,6 @@ async function factsAt($: Engine, path: string, at: number, parse: (text: string
   return facts
 }
 
-const homeOf = async ($: Engine): Promise<string | undefined> => (await $.env.get('HOME')) || undefined
-
 async function codexFacts($: Engine, profile: string | undefined, at: number): Promise<Facts> {
   const home = (await $.env.get('CODEX_HOME')) || ((await homeOf($)) && `${await homeOf($)}/.codex`)
   if (!home) return {}
@@ -70,7 +68,7 @@ async function codexFacts($: Engine, profile: string | undefined, at: number): P
 async function agyFacts($: Engine, script: string, at: number): Promise<Facts> {
   const home = await homeOf($)
   const path = script.startsWith('~/') ? (home ? `${home}${script.slice(1)}` : '') : script
-  return path.startsWith('/') ? factsAt($, path, at, scriptFacts) : {}
+  return isRootedPath(path) ? factsAt($, path, at, scriptFacts) : {}
 }
 
 const defined = (facts: Facts): Facts => Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined))
@@ -87,7 +85,7 @@ export async function configOf($: Engine, o: Outside, at: number): Promise<Facts
 /** A courier's command just opened: fill in what it left out, once per run. A failure only leaves the facts absent. */
 export async function settleOutside($: EngineInterface, agentId: string): Promise<void> {
   try {
-    const o = ((await read($, agents)) as AgentRun[]).find(a => a.agentId === agentId)?.outside
+    const o = (await crewNow($)).find(a => a.agentId === agentId)?.outside
     if (!o?.configFrom || o.isConfigRead) return
     const facts = await configOf($, o, await $.clock.now())
     await writeAgents($, list => patchRun(list, agentId, a => (a.outside ? { ...a, outside: { ...a.outside, ...facts, isConfigRead: true } } : a)))

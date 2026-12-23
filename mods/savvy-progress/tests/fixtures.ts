@@ -47,6 +47,12 @@ export type World = {
   stepError?: string
   /** The plugin's store, shared as every session on the machine shares it; a test may write the others' keys. */
   store: Map<string, unknown>
+  /** Each key read from the store, in order. */
+  storeReads: string[]
+  /** How often the engine's agent list was asked for. */
+  rosterAsks: number
+  /** Set: the next model requests get their reply once this settles. */
+  stepWait?: Promise<void>
 }
 
 /**
@@ -80,8 +86,8 @@ export type SetupOptions = {
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
-function storeHooks(on: any, store: Map<string, unknown>) {
-  on('store.get', (_: any, e: any) => ({ value: store.get(e.key) }))
+function storeHooks(on: any, { store, storeReads }: World) {
+  on('store.get', (_: any, e: any) => (storeReads.push(e.key), { value: store.get(e.key) }))
   on('store.set', (_: any, e: any) => (store.set(e.key, e.value), { value: undefined }))
   on('store.delete', (_: any, e: any) => (store.delete(e.key), { value: undefined }))
   on('store.keys', () => ({ value: [...store.keys()] }))
@@ -99,7 +105,7 @@ function fsHooks(on: any, files: Record<string, Record<string, string>>) {
 
 export async function setup($: any, on: any, opts: SetupOptions = {}) {
   const store = new Map<string, unknown>(Object.entries(opts.store ?? {}))
-  const world: World = { opened: [], closed: [], panes: [], toasts: [], sent: [], calls: [], spawns: [], roster: [], store }
+  const world: World = { opened: [], closed: [], panes: [], toasts: [], sent: [], calls: [], spawns: [], roster: [], store, storeReads: [], rosterAsks: 0 }
   const clock = mock.clock(on, opts.now === undefined ? undefined : { now: opts.now })
   let spawned = 0
   let created = 0
@@ -128,16 +134,17 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
     world.sent.push({ to: e.to, text: e.text })
     return opts.undelivered ? { isDelivered: false, reason: opts.undelivered } : { isDelivered: true }
   })
-  on('agent.list', () => ({ value: world.roster }))
+  on('agent.list', () => ((world.rosterAsks += 1), { value: world.roster }))
   on('agent.offer', () => ({ isOffered: true }))
   if (opts.isOwnFs !== true) fsHooks(on, opts.files ?? {})
-  storeHooks(on, store)
+  storeHooks(on, world)
   on('session.id', () => ({ value: opts.sid ?? 'S1' }))
   on('session.repo', () => ({ value: null }))
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   if (opts.ask) on('tool.check', (_: any, e: any) => ({ decision: opts.ask?.includes(e.tool) ? 'ask' : 'allow' }))
   on('turn.step', async function* (_: any, e: any) {
+    await world.stepWait
     if (world.stepError !== undefined) throw new Error(world.stepError)
     return { turnId: e.turnId, index: e.index, answer: world.stepAnswer ?? '', toolUses: [], stopReason: world.stepStop ?? 'tool_use', usage: { ...USAGE, model: e.model } }
   })

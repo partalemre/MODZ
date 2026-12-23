@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import { stepPath } from '../hooks/pane-text'
 import { changedSpans, countChanges, diffLines } from '../hooks/diff'
 import { buildPrompt, notesFromMessages, parseReply, shortLine, unexplained } from '../hooks/explain'
 import { currentStep, planAfter } from '../hooks/plan'
@@ -136,4 +137,11 @@ test('wrapped rows rejoin into the line, never break in its indentation or insid
   const split = piecesOf(emoji, 30)
   expect(split.map(row => row.text).join('')).toBe(emoji)
   expect(split.every(row => !/[\uD800-\uDBFF]$/.test(row.text))).toBe(true)
+})
+
+test('an edit outside the session keeps its own path, a Windows one too', () => {
+  expect(stepPath('src/a.ts', '/w/')).toBe('/w/src/a.ts')
+  expect(stepPath('/other/a.ts', '/w')).toBe('/other/a.ts')
+  expect(stepPath('C:\\p\\a.ts', 'C:\\p')).toBe('C:\\p\\a.ts')
+  expect(stepPath('src\\a.ts', 'C:\\p\\')).toBe('C:\\p/src\\a.ts')
 })

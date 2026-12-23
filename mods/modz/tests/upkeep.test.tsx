@@ -170,7 +170,8 @@ test('the hub fills both rows as the session starts, and asks the engine about f
   })
   const tool = (name: string, serverName: string) => ({ name, serverName, tokens: 9, isLoaded: false })
   const mcpTools = [tool('mcp__omega__x', 'omega'), tool(`mcp__${ID_NAMED}__send`, ID_NAMED), tool(`mcp__${ID_MIXED}__kappa_make`, ID_MIXED), tool(`mcp__${ID_MIXED}__kappa_list`, ID_MIXED), tool(`mcp__${ID_MIXED}__lambda_run`, ID_MIXED)]
-  on('session.usage', () => ({ value: { context: { breakdown: { mcpTools, skills: { skillFrontmatter: [skill('ui', 2100, 'iota')] } } } } }))
+  let counts = 0
+  on('session.usage', () => ((counts += 1), { value: { context: { breakdown: { mcpTools, skills: { skillFrontmatter: [skill('ui', 2100, 'iota')] } } } } }))
   on('tool.call', (_: unknown, e: any) => {
     asked.push(e.tool)
 
@@ -186,6 +187,8 @@ test('the hub fills both rows as the session starts, and asks the engine about f
   expect(await texts(hub)).toContain('1 giriş bekliyor')
   expect(await texts(hub)).toContain('1 eklenti ve beceri kullanılmıyor · her sohbette ~2,1 bin token')
   expect(asked).toEqual([])
+  // Both rows come from one count of the window.
+  expect(counts).toBe(1)
 
   await hub.press({ key: 'open-modz-links' })
   await settle($)

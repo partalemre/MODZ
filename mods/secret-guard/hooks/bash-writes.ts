@@ -1,6 +1,9 @@
 import { findSecrets } from './detect'
 import type { Finding } from './findings'
 import { gitSteps, isEnvFile } from './git'
+import { readableLine } from './kit/powershell-unix'
+import { isShellTool } from './kit/shell-tool'
+import { psWrites } from './ps-writes'
 import { words } from './shell-words'
 import { fileText, isFileTool, pathOf } from './tools'
 import { tokenHits } from './vault'
@@ -57,30 +60,31 @@ export function bashWrites(command: string): BashWrite[] {
   return writes
 }
 
-// The findings in what a Bash command writes; a .env file is where secrets belong, as for a file write.
-export function bashWriteHits(command: string, vault: Vault): Finding[] {
-  return bashWrites(command)
+const writesOf = (input: Record<string, unknown>): BashWrite[] => (input.tool === 'PowerShell' ? psWrites(String(input.command)) : bashWrites(String(input.command)))
+
+// The findings in what a shell command writes; a .env file is where secrets belong, as for a file write.
+export function shellWriteHits(input: Record<string, unknown>, vault: Vault): Finding[] {
+  return writesOf(input)
     .filter(write => !isEnvFile(write.path))
     .flatMap(write => [...findSecrets(write.text, write.path), ...tokenHits(vault, write.text)].map(secret => ({ ...secret, where: `${write.path}:${secret.line}` })))
 }
 
-// The calls the guard reads before they run: a file write outside .env, a Bash command that stages, commits or writes.
+// The calls the guard reads before they run: a file write outside .env, a shell command that stages, commits or writes.
 export function isGuarded(input: Record<string, unknown>): boolean {
   if (isFileTool(input)) {
     const path = pathOf(input)
 
     return path !== null && !isEnvFile(path)
   }
-  if (input.tool !== 'Bash' || typeof input.command !== 'string') return false
+  if (!isShellTool(input.tool) || typeof input.command !== 'string') return false
 
-  return gitSteps(input.command).length > 0 || bashWrites(input.command).length > 0
+  return gitSteps(readableLine(input.tool, input.command)).length > 0 || writesOf(input).length > 0
 }
 
 // Raised inside another hook's call no `$` call can run: only the text itself is read, and git is never checked.
 export function isRiskyAsIs(input: Record<string, unknown>, vault: Vault): boolean {
   if (!isGuarded(input)) return false
   if (isFileTool(input)) return findSecrets(fileText(input), pathOf(input) ?? '').length + tokenHits(vault, fileText(input)).length > 0
-  const command = String(input.command)
 
-  return gitSteps(command).length > 0 || bashWriteHits(command, vault).length > 0
+  return gitSteps(readableLine(input.tool, String(input.command))).length > 0 || shellWriteHits(input, vault).length > 0
 }

@@ -6,12 +6,14 @@ import { footOf } from './foot'
 import { OPEN_AGENTS, OPEN_LOG } from './foot-outside'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
-import { FOOT_ROWS, crabPlaces } from './foot-client'
+import { FOOT_ROWS } from './foot-client'
 import { groundCover, groundSeen } from './foot-ground'
-import { land, lifeFacts } from './foot-land'
 import type { FootProps } from './foot-client'
-import type { GroveProps } from './foot-grove'
+import type { GroundProps } from './foot-far'
+import type { LaidFacts } from './foot-lay'
 import type { LifeProps } from './foot-life'
+import type { PlanProps } from './foot-plan'
+import { COLS_MIN, sceneBand, turf } from './foot-turf'
 import { groundIn } from './sky-look'
 import { sceneFacts } from './strip'
 import type { SceneSpec } from './strip-scene'
@@ -27,8 +29,6 @@ type Ui = Record<string, any>
 // The message box is at most this wide and never nearer the chat pane's edges than this, both sides together; the
 // cell the scene floats from starts this far right of the box's edge (columns, measured in the app 2026-12-07).
 const BOX = { max: 122, margin: 8, right: 1.3 }
-// The scene is never laid out narrower than this; a narrower pane cuts it.
-const COLS_MIN = 30
 // The width the scene's facts are laid out for; the cells are placed by the client, so only the order matters.
 const SPEC_PX = 720
 
@@ -39,29 +39,38 @@ let isSeated = false
 
 // The scene as one crab's instance needs it: every crab's place and size, its own boxes, and, for the session crab's
 // instance (the one that hears the pointer and draws the one card), every crab's card lines.
-const bare = (crab: FootProps['lead'], isHeard: boolean): FootProps['lead'] => ({ ...crab, rects: [], lines: isHeard ? crab.lines : [] })
+// The others' own doings are left out for an instance that does not hear, so a helper's step is told to that helper.
+const bare = (crab: FootProps['lead'], isHeard: boolean): FootProps['lead'] => (isHeard ? { ...crab, rects: [] } : { ...crab, rects: [], lines: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
 export const sceneOf = (props: FootProps, only: string): FootProps => {
   const isHeard = only === props.lead.id
   const own = (crab: FootProps['lead']): FootProps['lead'] => (crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard))
 
-  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : [] }
+  // The steps' number is kept for every instance: the crabs' places go by it.
+  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : props.steps.map(step => ({ ...step, lines: [] })) }
 }
+
+/** What every place in the scene goes by (foot-lay.ts), and nothing that changes while a helper only thinks. */
+export const laidOf = (props: FootProps): LaidFacts => ({
+  stand: props.stand,
+  ...(props.count === undefined ? {} : { count: props.count }),
+  steps: props.steps.map(step => step.state),
+  lead: { size: props.lead.size },
+  helpers: props.helpers.map(helper => ({ size: helper.size })),
+})
 
 // Sets out the helpers not seen before, tells each crab how long until it stands, and names those still coming.
 function comers(props: FootProps, cols: number, now: number): ArriveProps {
   for (const crab of props.helpers) if (!came.has(crab.id)) came.set(crab.id, { at: isSeated || crab.isNew ? now : 0, turn: came.size })
   isSeated = true
-  const places = crabPlaces(props, cols)
   const crabs = props.helpers.flatMap((crab, i) => {
     const set = came.get(crab.id)
-    const place = places[i + 1]
     const age = now - (set?.at ?? 0)
     crab.landsIn = Math.max(0, ARRIVE_MS - age)
 
-    return set === undefined || place === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, ...place, way: set.turn, age }]
+    return set === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, seat: i, way: set.turn, age }]
   })
 
-  return { cols, crabs }
+  return { cols, laid: laidOf(props), crabs }
 }
 
 // The scene's facts last drawn whole in this session, for a draw that fails. Only data is kept, never the tree: the
@@ -90,45 +99,62 @@ async function groundOf($: EngineInterface, spec: SceneSpec): Promise<string> {
   }
 }
 
-const colsOf = (room: { floatColumns?: number }): number => Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)))
+// The message box's width in columns. A window on its way to or from being minimised reports no width at all: the last
+// real one stands, so the scene does not shrink to its least and back.
+let lastCols = COLS_MIN
+const colsOf = (room: { floatColumns?: number }): number => {
+  if ((room.floatColumns ?? 0) > 0) lastCols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)))
 
-// The scene on the box's edge from its facts, `cols` wide: the same tree for a whole draw and for its fallback.
+  return lastCols
+}
+
+// The scene on the box's edge from its facts, for a box `cols` wide: the same tree for a whole draw and its fallback.
 function footTree(ui: Ui, spec: SceneSpec, room: { cols: number; now: number; ground: string | null }) {
-  const { cols, now } = room
   const { Box, Client } = ui
+  const { cols, from } = sceneBand(room.cols)
   const props = footOf(spec, cols)
-  const coming = comers(props, cols, now)
-  const life: LifeProps = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) }
-  const groves: GroveProps[] = (['m', 'n'] as const).map(depth => ({ cols, clear: life.clear ?? [], depth }))
+  const coming = comers(props, cols, room.now)
+  const laid = laidOf(props)
+  const ground: GroundProps = { cols, laid, air: props.air }
+  const life: LifeProps = { ...ground, isLively: props.isLively }
+  const plan: PlanProps = { cols, laid, isAllDone: laid.steps.length > 0 && laid.steps.every(state => state === 'done') }
+  const layer = { position: 'absolute', left: from, bottom: 0, width: cols }
 
+  // Painted in this order: the scene's own ground, so the conversation's words pass beneath it and not through it; the
+  // turf; the far ground and the near one (Clients that only draw, still, each by the pixels of the screen it is on);
+  // what moves; each helper; the plan's road and badges, over the helpers' feet; the session crab, last: it alone hears
+  // the pointer over every crab and badge (unseen pads) and draws the one card; and over it the helpers on their way
+  // in, only while there are any.
   return (
     <Box width={0} height={1}>
-      <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
-        {/* Under it all the scene's own ground, so the conversation's words pass beneath it and not through it. */}
-        {room.ground === null ? null : groundCover(ui, room.ground, { cols, rows: FOOT_ROWS.rest })}
-        {/* Painted in this order: the far hills (a Client that only draws, still), the trees and bushes behind the path (another, still, once for the middle row and once for the near one), the grass, flowers and flag (another that only draws), the land and the plan's marks on it, the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. All that grows is under every crab and mark. */}
-        <Box position="absolute" left={0} bottom={0} width={cols}>
-          <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
+      <Box position="absolute" anchor="above" right={BOX.right} width={room.cols} height={FOOT_ROWS.rest}>
+        {room.ground === null ? null : groundCover(ui, room.ground, { cols: room.cols, rows: FOOT_ROWS.rest })}
+        {turf(ui, room.cols)}
+        <Box key="far" {...layer}>
+          <Client key="savvy-foot-far" module="./foot-far.tsx" props={ground} width={cols} />
         </Box>
-        {groves.map(grove => (
-          <Box key={grove.depth} position="absolute" left={0} bottom={0} width={cols}>
-            <Client key={`savvy-foot-grove-${grove.depth}`} module="./foot-grove.tsx" props={grove} width={cols} />
-          </Box>
-        ))}
-        <Box position="absolute" left={0} bottom={0} width={cols}>
+        <Box key="near" {...layer}>
+          <Client key="savvy-foot-near" module="./foot-near.tsx" props={ground} width={cols} />
+        </Box>
+        <Box key="life" {...layer}>
           <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
         </Box>
-        <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
-          {land(ui, props, cols)}
-        </Box>
-        {[...props.helpers, props.lead].map(crab => (
-          <Box key={crab.id} position="absolute" left={0} bottom={0} width={cols}>
-            <Client key={crab.id === props.lead.id ? 'savvy-foot' : `savvy-foot-${crab.id}`} module="./foot-client.tsx" props={sceneOf(props, crab.id)} width={cols} />
+        {props.helpers.map(crab => (
+          <Box key={crab.id} {...layer}>
+            <Client key={`savvy-foot-${crab.id}`} module="./foot-client.tsx" props={sceneOf(props, crab.id)} width={cols} />
           </Box>
         ))}
-        <Box position="absolute" left={0} bottom={0} width={cols}>
-          <Client key="savvy-foot-arrive" module="./foot-arrive.tsx" props={coming} width={cols} />
+        <Box key="plan" {...layer}>
+          <Client key="savvy-foot-plan" module="./foot-plan.tsx" props={plan} width={cols} />
         </Box>
+        <Box key="lead" {...layer}>
+          <Client key="savvy-foot" module="./foot-client.tsx" props={sceneOf(props, props.lead.id)} width={cols} />
+        </Box>
+        {coming.crabs.length === 0 ? null : (
+          <Box key="arrive" {...layer}>
+            <Client key="savvy-foot-arrive" module="./foot-arrive.tsx" props={coming} width={cols} />
+          </Box>
+        )}
       </Box>
     </Box>
   )

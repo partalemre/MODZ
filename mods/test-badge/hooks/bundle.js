@@ -1090,7 +1090,8 @@ const VENDOR_TOOLS = ["phpunit", "phpstan"];
 const EMPTY = { tests: null, lint: null, root: null, finishedAt: null, durationMs: 0, isRunning: false };
 const CI_POLL_MS = 60000;
 const CI_SLOW_POLL_MS = 180000;
-const CI_BACKOFF_AFTER_POLLS = 10;
+const CI_BACKOFF_AFTER_SAME = 10;
+const CI_SHARE_MS = 30000;
 const CI_MAX_WATCH_MS = 90 * 60000;
 const CI_GRACE_POLLS = 3;
 const CI_NO_CHECKS_POLLS = 5;
@@ -1108,6 +1109,7 @@ function newWatch(pr, spec) {
     startedAt: spec.now,
     checkedAt: null,
     polls: 0,
+    sameLooks: 0,
     isFreshRun: spec.isFreshRun,
     hasSeenPending: false
   };
@@ -1119,8 +1121,8 @@ function countsOf(checks) {
   const pending = count("pending");
   return { passed, failing, pending, total: passed + failing + pending };
 }
-const intervalOf = (polls) => CI_POLL_MS ;
-const isBackoffPoll = (polls) => polls === CI_BACKOFF_AFTER_POLLS;
+const intervalOf = (sameLooks) => sameLooks < CI_BACKOFF_AFTER_SAME ? CI_POLL_MS : CI_SLOW_POLL_MS;
+const isUnchanged = (watch, now) => watch.talk === now.talk && JSON.stringify(watch.checks) === JSON.stringify(now.checks);
 const done = (watch, phase, heard = null) => ({ watch: { ...watch, phase }, isDone: true, heard });
 function finished(watch) {
   const counts = countsOf(watch.checks);
@@ -1140,6 +1142,7 @@ function stepOf(watch, poll) {
     ...watch,
     checks,
     polls: watch.polls + 1,
+    sameLooks: isUnchanged(watch, { checks, talk }) ? watch.sameLooks + 1 : 1,
     checkedAt: poll.now,
     talk,
     talkAtStart: isFirst ? talk : watch.talkAtStart,
@@ -1937,7 +1940,16 @@ const PR_URL = /https:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/(\d+)/;
 const PR_CREATE = /(^|[\s;&|(])gh\s+pr\s+create\b/;
 const GIT_PUSH = /(^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?push\b/;
 const STATES = { OPEN: "open", MERGED: "merged", CLOSED: "closed" };
-const BUCKETS = { pass: "pass", fail: "fail", cancel: "fail", pending: "pending", skipping: "skipped" };
+const OUTCOMES = {
+  SUCCESS: "pass",
+  SKIPPED: "skipped",
+  NEUTRAL: "skipped",
+  FAILURE: "fail",
+  ERROR: "fail",
+  TIMED_OUT: "fail",
+  ACTION_REQUIRED: "fail",
+  CANCELLED: "fail"
+};
 const MAX_NAME = 120;
 const isPrCreate = (command) => PR_CREATE.test(command);
 const isGitPush = (command) => GIT_PUSH.test(command);
@@ -1976,17 +1988,67 @@ function prPollOf(text) {
     return null;
   return { title: typeof json.title === "string" ? json.title : "", state, talk: countOf(json.reviews) + countOf(json.comments) };
 }
-function checkOf(item) {
-  if (!isRecord(item) || typeof item.name !== "string")
+function reportedOf(item) {
+  if (!isRecord(item))
     return null;
-  const link = typeof item.link === "string" && item.link.startsWith("https://") ? item.link : null;
-  return { name: item.name.slice(0, MAX_NAME), state: BUCKETS[String(item.bucket)] ?? "pending", link };
+  const isRun = typeof item.name === "string";
+  const name = isRun ? item.name : item.context;
+  if (typeof name !== "string")
+    return null;
+  const runOutcome = item.status === "COMPLETED" ? item.conclusion : item.status;
+  const url = isRun ? item.detailsUrl : item.targetUrl;
+  const link = typeof url === "string" && url.startsWith("https://") ? url : null;
+  const check = { name: name.slice(0, MAX_NAME), state: OUTCOMES[String(isRun ? runOutcome : item.state)] ?? "pending", link };
+  return { key: `${String(item.workflowName ?? "")}/${name}`, startedAt: String(item.startedAt ?? ""), check };
 }
 function checksOf(text) {
   const json = jsonOf(text);
-  if (!Array.isArray(json))
+  if (!isRecord(json) || !Array.isArray(json.statusCheckRollup) || json.statusCheckRollup.length === 0)
     return null;
-  return json.map(checkOf).filter((check) => check !== null);
+  const latest = new Map;
+  for (const item of json.statusCheckRollup.map(reportedOf)) {
+    if (item === null)
+      continue;
+    const known = latest.get(item.key);
+    if (known === undefined || item.startedAt >= known.startedAt)
+      latest.set(item.key, item);
+  }
+  return [...latest.values()].map((item) => item.check);
+}
+
+const LOOKS_KEY = "ci-looks";
+const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
+const LOOK_FIELDS = "state,title,reviews,comments,statusCheckRollup";
+async function run($, argv, cwd) {
+  return $.process.run(argv, { cwd, env: GH_ENV, timeoutMs: GH_TIMEOUT_MS }).catch(() => null);
+}
+const lookOf = (stdout) => ({ checks: checksOf(stdout), pr: prPollOf(stdout) });
+async function keptLooks($, now) {
+  const kept = await $.store.get(LOOKS_KEY).catch(() => {
+    return;
+  });
+  if (typeof kept !== "object" || kept === null)
+    return {};
+  return Object.fromEntries(Object.entries(kept).filter(([, look]) => look.at <= now && now - look.at < CI_SHARE_MS));
+}
+async function shareLook($, url, look) {
+  if (look.pr === null)
+    return;
+  const at = await $.clock.now();
+  await $.store.set(LOOKS_KEY, { ...await keptLooks($, at), [url]: { ...look, at } }).catch(() => {
+    return;
+  });
+}
+async function lookAt($, watch, cwd) {
+  const shared = (await keptLooks($, await $.clock.now()))[watch.url];
+  if (shared !== undefined)
+    return { checks: shared.checks, pr: shared.pr };
+  const out = await run($, ["gh", "pr", "view", String(watch.number), "--json", LOOK_FIELDS], cwd);
+  if (out === null || out.exitCode !== 0)
+    return { checks: null, pr: null };
+  const look = lookOf(out.stdout);
+  await shareLook($, watch.url, look);
+  return look;
 }
 
 const badgeAtom$2 = atom({ plugin: "test-badge", key: "badge" }, EMPTY);
@@ -1994,15 +2056,9 @@ const ciAtom$2 = atom({ plugin: "test-badge", key: "ci" }, null);
 const ciCardAtom = atom({ plugin: "test-badge", key: "ciCard" }, null);
 const enabledAtom$2 = atom({ plugin: "test-badge", key: "isEnabled" }, true);
 const hubRef$1 = { plugin: "test-badge", key: "hub" };
-const GH_ENV = { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
-const PR_FIELDS = "number,url,headRefName,state,title";
-const CHECK_FIELDS = "name,state,bucket,link";
-const POLL_FIELDS = "state,title,reviews,comments";
+const PR_FIELDS = `number,url,${LOOK_FIELDS}`;
 const live$1 = { timer: null, generation: 0, isPolling: false, cardId: 0 };
 const debug$1 = ($, text) => $.ui.log(`test-badge: ${text}`, { to: "debug" });
-async function run($, argv, cwd) {
-  return $.process.run(argv, { cwd, env: GH_ENV, timeoutMs: GH_TIMEOUT_MS }).catch(() => null);
-}
 async function isGitRepo($, cwd) {
   const out = await run($, ["git", "rev-parse", "--is-inside-work-tree"], cwd);
   return out !== null && out.exitCode === 0 && out.stdout.trim() === "true";
@@ -2042,9 +2098,13 @@ async function startWatch($, start) {
   await update($, ciAtom$2, () => watch);
   await writeHub$1($);
   await clearCard($);
-  every($, { ms: intervalOf(), generation, cwd });
-  if (!start.isFreshRun)
-    await poll($, { generation, cwd });
+  every($, { ms: intervalOf(0), generation, cwd });
+  const look = lookOf(out?.stdout ?? "");
+  if (start.isFreshRun)
+    return;
+  await shareLook($, watch.url, look);
+  if (generation === live$1.generation)
+    await take($, { generation, cwd }, { watch, look });
 }
 async function finish$1($, step) {
   if (step.heard === null)
@@ -2058,11 +2118,15 @@ async function finish$1($, step) {
   if (sent === null || !sent.isSent)
     debug$1($, "CI notification not sent");
 }
-async function answers($, watch, cwd) {
-  const n = String(watch.number);
-  const checks = await run($, ["gh", "pr", "checks", n, "--json", CHECK_FIELDS], cwd);
-  const pr = await run($, ["gh", "pr", "view", n, "--json", POLL_FIELDS], cwd);
-  return { checks: checks === null ? null : checksOf(checks.stdout), pr: pr === null || pr.exitCode !== 0 ? null : prPollOf(pr.stdout) };
+async function take($, spec, found) {
+  const step = stepOf(found.watch, { ...found.look, now: await $.clock.now() });
+  await update($, ciAtom$2, () => step.watch);
+  await writeHub$1($);
+  if (step.isDone)
+    stop();
+  else if (intervalOf(step.watch.sameLooks) !== intervalOf(found.watch.sameLooks))
+    every($, { ...spec, ms: intervalOf(step.watch.sameLooks) });
+  await finish$1($, step);
 }
 async function poll($, spec) {
   if (live$1.isPolling)
@@ -2074,17 +2138,10 @@ async function poll($, spec) {
       return;
     if (!await read($, enabledAtom$2))
       return stop();
-    const got = await answers($, watch, spec.cwd);
+    const look = await lookAt($, watch, spec.cwd);
     if (spec.generation !== live$1.generation)
       return;
-    const step = stepOf(watch, { ...got, now: await $.clock.now() });
-    await update($, ciAtom$2, () => step.watch);
-    await writeHub$1($);
-    if (step.isDone)
-      stop();
-    else if (isBackoffPoll(step.watch.polls))
-      every($, { generation: spec.generation, cwd: spec.cwd, ms: CI_SLOW_POLL_MS });
-    await finish$1($, step);
+    await take($, { generation: spec.generation, cwd: spec.cwd }, { watch, look });
   } finally {
     live$1.isPolling = false;
   }
@@ -2107,7 +2164,7 @@ function hookCi(on) {
       stop();
     return done;
   }).catch(($, e, next) => next(e));
-  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
+  on("tool.call", { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
     const result = await next(e);
     const command = String(e.command ?? "");
     if (result.deny !== undefined || result.isError === true)
@@ -3112,7 +3169,10 @@ const MIB = KIB * KIB;
 const DAY_MS = 86400000;
 const MONTH_DAYS = 30;
 const YEAR_DAYS = 365;
-const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
+function isSecretPath(path) {
+  const plain = path.replace(/\\/g, "/");
+  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
+}
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const BAD_CHAR_SHARE = 50;
@@ -3188,18 +3248,21 @@ function noteOf(peek) {
 }
 const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
 
-const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
-const LEARNED_KEY = "__modzSessionFolders";
-const holder = globalThis;
-const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
-const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+function absoluteOf$1(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
     return null;
+  const drive = DRIVE.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
   const parts = [];
-  for (const part of whole.split("/")) {
+  for (const part of whole.slice(drive.length).split("/")) {
     if (part === "" || part === ".")
       continue;
     if (part === "..")
@@ -3207,26 +3270,42 @@ function absolutePath(path, cwd) {
     else
       parts.push(part);
   }
-  return `/${parts.join("/")}`;
+  return `${drive}/${parts.join("/")}`;
 }
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside$1(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
 };
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const keyOf = (dir) => absoluteOf$1(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf(cwd), real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+const isUnder = (path, dir) => dir !== "/" && isInside$1(path, dir);
 function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
+  const cwd = absoluteOf$1(at.cwd, "/") ?? "";
+  const whole = absoluteOf$1(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
   const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
   const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  const real = at.realPath === undefined ? whole : absoluteOf$1(at.realPath, cwd);
   return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 
 const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
@@ -3864,7 +3943,7 @@ function ioOf($) {
     stat: (path) => $.fs.stat(path, { resolve: true }),
     read: (path) => $.fs.read(path),
     readBytes: async (path) => (await $.fs.read(path, { as: "bytes" })).base64,
-    env: { os: () => $.env.get("OS"), home: () => $.env.get("HOME"), tmp: () => $.env.get("TMPDIR"), openWith: () => $.env.get("MODZ_OPEN_WITH") },
+    env: { os: () => $.env.get("OS"), home: async () => await $.env.get("HOME") || await $.env.get("USERPROFILE"), tmp: () => $.env.get("TMPDIR"), openWith: () => $.env.get("MODZ_OPEN_WITH") },
     after: (ms, fn) => void $.clock.after(ms, fn),
     save: (peeks) => $.state.set(PEEKS, peeks),
     say: (text) => $.ui.toast(text),

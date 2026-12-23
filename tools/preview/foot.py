@@ -141,7 +141,8 @@ def main():
             if line.startswith(tag):
                 label, _, body = line[len(tag):].partition("@@")
                 target = out_dir / f"{label}-{theme}.png"
-                shoot(draw(json.loads(body), theme), str(target), theme, zoom)
+                # "@1.25" at a label's end: the scene laid out for a screen of that scale, shot on one.
+                shoot(draw(json.loads(body), theme), str(target), theme, label.partition("@")[2] or zoom)
                 print(target)
 
 

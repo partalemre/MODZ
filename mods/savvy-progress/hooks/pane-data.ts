@@ -37,6 +37,8 @@ export type PaneData = {
   gone?: CrewTally
   /** The outside workers at work on this machine that no courier of this chat stands for (outside-join.ts). */
   outside?: LiveFigure[]
+  /** The jobs Dimi finished lately, the newest first. */
+  recent?: readonly OutsideRun[]
   /** The run each open courier's worker keeps a record of, by the courier's id. */
   workerRuns?: Record<string, LiveRun>
 }
@@ -52,7 +54,7 @@ export type PaneState = {
   crab: HomeCrab
   chats: OtherChat[]
   gone?: CrewTally
-  outside?: { runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[] }
+  outside?: { runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[]; recent?: readonly OutsideRun[] }
 }
 
 // The home crab stands still: it is the page's host, not a loop to watch.
@@ -63,14 +65,14 @@ const homeOf = (crab: HomeCrab, list: readonly AgentRun[]): HomeMark => {
 }
 
 // Every outside run no open courier of this chat stands for: the pane lists them all (a courier's row says its own).
-const outsideOf = (state: PaneState): Pick<PaneData, 'outside' | 'workerRuns'> => {
+const outsideOf = (state: PaneState): Pick<PaneData, 'outside' | 'workerRuns' | 'recent'> => {
   const couriers = state.list.flatMap((a): Courier[] => (a.outside === undefined || !isOpen(a) ? [] : [{ id: a.id, worker: a.outside.worker, ...(a.outside.conversationId === undefined ? {} : { conversationId: a.outside.conversationId }) }]))
   const live = state.outside
 
   if (live === undefined) return { outside: [] }
   const { figures, enrich } = joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY })
 
-  return { outside: figures, workerRuns: enrich }
+  return { outside: figures, workerRuns: enrich, recent: live.recent ?? [] }
 }
 
 export function paneDataOf(state: PaneState): PaneData {

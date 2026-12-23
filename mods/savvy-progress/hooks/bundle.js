@@ -238,7 +238,8 @@ const en = {
         crew: (working, ended) => [working > 0 ? plural(working, "sub-agent working", "sub-agents working") : "", ended > 0 ? `${working > 0 ? ended : plural(ended, "sub-agent", "sub-agents")} done` : ""].filter(Boolean).join(", "),
         moreHelpers: (n) => `and ${plural(n, "more sub-agent", "more sub-agents")} (in the Agents panel)`,
         steps: (n) => plural(n, "step", "steps"),
-        openLog: "Open the step log ›"
+        openLog: "Open the step log ›",
+        recent: "Dimi's latest jobs"
       }
     }
   },
@@ -466,7 +467,8 @@ const ru = {
         crew: (working, ended) => [working > 0 ? `субагентов в работе: ${working}` : "", ended > 0 ? `${working > 0 ? "завершили" : "субагентов завершили"}: ${ended}` : ""].filter(Boolean).join(", "),
         moreHelpers: (n) => `и ещё субагентов: ${n} (в панели агентов)`,
         steps: (n) => `шагов: ${n}`,
-        openLog: "Открыть журнал шагов ›"
+        openLog: "Открыть журнал шагов ›",
+        recent: "Последние задачи Dimi"
       }
     }
   },
@@ -717,7 +719,8 @@ const tr = {
         crew: (working, ended) => [working > 0 ? `${working} alt ajan çalışıyor` : "", ended > 0 ? `${ended} ${working > 0 ? "" : "alt ajan "}bitti` : ""].filter(Boolean).join(", "),
         moreHelpers: (n) => `ve ${n} alt ajan daha (Ajanlar panelinde)`,
         steps: (n) => `${n} adım`,
-        openLog: "Adım günlüğünü aç ›"
+        openLog: "Adım günlüğünü aç ›",
+        recent: "Dimi'nin son işleri"
       }
     }
   },
@@ -919,7 +922,7 @@ const sizeOf$1 = (who) => {
   const family = familyOf(who.model);
   return family === undefined ? PLAIN : CELL$1[family];
 };
-const toned = (hex, amount) => {
+const toned$1 = (hex, amount) => {
   const to = amount > 0 ? 255 : 0;
   const part = (at) => {
     const value = Number.parseInt(hex.slice(at, at + 2), 16);
@@ -927,7 +930,7 @@ const toned = (hex, amount) => {
   };
   return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
 };
-const tonesOf = (shell) => ({ c: shell, hi: toned(shell, 0.24), lo: toned(shell, -0.26) });
+const tonesOf = (shell) => ({ c: shell, hi: toned$1(shell, 0.24), lo: toned$1(shell, -0.26) });
 function core(f, { c, hi, lo }) {
   f([8, 10, 14, 1], hi);
   f([7, 11, 16, 10], c);
@@ -976,7 +979,7 @@ const BODIES = {
     legs(f, tones.c);
   },
   opus: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned(tones.c, -0.6) };
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned$1(tones.c, -0.6) };
     stamp$1(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$1 });
     stamp$1(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$1 });
     stamp$1(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$1 });
@@ -2840,7 +2843,7 @@ function workerModelName(id) {
   return [`${FAMILY[family.toLowerCase()]}${version}`, ...names].join(" ");
 }
 const specOf$1 = (o, t) => [o.model === undefined ? "" : workerModelName(o.model), o.effort === undefined ? "" : t.efforts[o.effort] ?? ""].filter(Boolean).join(" · ");
-const TONE = { starting: "work", running: "work", done: "done", failed: "failed" };
+const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
   const kind = o && kindOf$2(o.worker);
@@ -2858,7 +2861,7 @@ function outsideWords(run, t) {
     return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: "left" };
   if (o.state === "maybe-waiting")
     return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: "wait" };
-  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE[o.state] };
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE$1[o.state] };
 }
 
 const PRICES_5 = {
@@ -3624,7 +3627,7 @@ const outsideOf = (state) => {
   if (live === undefined)
     return { outside: [] };
   const { figures, enrich } = joinLive(live.runs, { claims: live.claims, couriers, root: live.root, max: Number.POSITIVE_INFINITY });
-  return { outside: figures, workerRuns: enrich };
+  return { outside: figures, workerRuns: enrich, recent: live.recent ?? [] };
 };
 function paneDataOf(state) {
   const { list } = state;
@@ -3854,7 +3857,7 @@ const MAX_RUNS = 200;
 
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
-const toneOf = (view) => {
+const toneOf$1 = (view) => {
   if (!view)
     return "idle";
   if (!view.isFinished)
@@ -3918,7 +3921,7 @@ const hubCardOf = (src) => {
   const view = deriveJob({ flow: src.flow, agents: src.agents, job: src.job, tasks: src.tasks });
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter((chat) => chat.state === "working").length };
   const live = hubLiveOf(src.agents, view !== null);
-  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf(view);
+  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf$1(view);
   const crew = view === null ? [] : crewOf$1(jobAgents(src));
   return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isWorking$1).length, others, crew), tone, ...live ? { live } : {} };
 };
@@ -6268,7 +6271,7 @@ const costOf = (usage) => {
   const usd = usage?.cost?.usd;
   return typeof usd === "number" && Number.isFinite(usd) ? usd : null;
 };
-async function factsOf$1(io) {
+async function factsOf$2(io) {
   const usage = await io.usage().catch(() => {
     return;
   });
@@ -6314,7 +6317,7 @@ async function sayShown(io, roomId) {
   io.teamShown.write(null );
 }
 async function stripFacts(io) {
-  const seen = await factsOf$1(io);
+  const seen = await factsOf$2(io);
   return { ...seen, steps: withCrew(seen.steps, seen.crew) };
 }
 const leadOf = (facts, spec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost, limits: facts.limits });
@@ -7148,6 +7151,76 @@ function rolloutStart(name) {
   return m === null ? Number.NaN : new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`).getTime();
 }
 
+const SENTENCES = 1;
+const MAX_CHARS = 200;
+const ROOTED = /(?<![\p{L}\p{N}_.:/-])(?:~|\.{1,2})?\/(?:[\p{L}\p{N}_.@*{},-]+\/)+[\p{L}\p{N}_.@*{},-]+/gu;
+const RELATIVE = /(?<![\p{L}\p{N}_.:/-])(?:[\p{L}\p{N}_.@-]+\/){2,}[\p{L}\p{N}_@-]+\.[\p{L}\p{N}]+/gu;
+const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
+const SENTENCE_END = /[.!?…](?=\s|$)/g;
+const plainOf$1 = (text) => text.split(`
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|(\*\*|__)?\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+const atWord = (text, max) => {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
+};
+function findingOf(answer) {
+  const text = shortenPaths(plainOf$1(answer ?? ""));
+  if (text === "")
+    return "";
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends[SENTENCES - 1] ?? text.length;
+  return atWord(text.slice(0, end), MAX_CHARS);
+}
+const LONG_RUN = /[^\s]{28,}/g;
+const WRAP_AFTER = /([/,_=&])/g;
+const ZERO_WIDTH_SPACE = "​";
+const breakable = (text) => text.replace(LONG_RUN, (run) => run.replace(WRAP_AFTER, `$1${ZERO_WIDTH_SPACE}`));
+const BRIEF_LINES = 3;
+const BRIEF_CHARS = 240;
+function briefFold(brief) {
+  const lines = brief.split(`
+`).filter((line) => line.trim() !== "");
+  const head = lines.slice(0, BRIEF_LINES).join(`
+`);
+  if (head.length <= BRIEF_CHARS && lines.length <= BRIEF_LINES)
+    return { text: brief, isFolded: false };
+  if (head.length <= BRIEF_CHARS)
+    return { text: head, isFolded: true };
+  const ends = [...head.slice(0, BRIEF_CHARS).matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends.at(-1) ?? 0;
+  return { text: end > BRIEF_CHARS / 2 ? head.slice(0, end) : atWord(head, BRIEF_CHARS), isFolded: true };
+}
+const REPORT_CHARS = 420;
+const REPORT_BLOCKS = 3;
+function reportFold(report) {
+  const blocks = [];
+  for (const part of report.trim().split(/\n\s*\n/)) {
+    const last = blocks.at(-1);
+    const isOpenFence = last !== undefined && (last.match(/^```/gm)?.length ?? 0) % 2 === 1;
+    if (isOpenFence)
+      blocks[blocks.length - 1] = `${last}
+
+${part}`;
+    else
+      blocks.push(part);
+  }
+  const kept = [];
+  let size = 0;
+  for (const block of blocks) {
+    if (kept.length > 0 && (size + block.length > REPORT_CHARS || kept.length >= REPORT_BLOCKS))
+      break;
+    kept.push(block);
+    size += block.length;
+  }
+  return kept.length < blocks.length ? { text: kept.join(`
+
+`), isFolded: true } : { text: report, isFolded: false };
+}
+
 const DIMI_JOB = /^\d{8}-\d{6}-[\w-]+$/;
 const DIMI_FILE = "durum.json";
 const DIMI_QUIET_MS = 3 * 60000;
@@ -7196,6 +7269,7 @@ function dimiRecord(text) {
   const model = oneLine(wordsOf$1(raw.model), NAME_MAX * 2);
   const used = isRaw(raw.token) ? raw.token : {};
   const tokens = numberOf(used.girdi) + numberOf(used.cikti);
+  const result = said === "working" ? "" : findingOf(wordsOf$1(raw.sonuc));
   return {
     worker: "dimi",
     id,
@@ -7212,7 +7286,8 @@ function dimiRecord(text) {
     helpers: helpersOf$1(raw.ajanlar, said),
     ...raw.mod === "plan" ? { mode: "plan" } : raw.mod === "acceptEdits" ? { mode: "edit" } : {},
     ...model === "" ? {} : { model },
-    ...tokens === 0 ? {} : { tokens }
+    ...tokens === 0 ? {} : { tokens },
+    ...result === "" ? {} : { result }
   };
 }
 function dimiRun({ said, ...facts }, now) {
@@ -7231,7 +7306,7 @@ function dimiRoot(dir, localAppData) {
 }
 
 const live = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], root: "" });
-const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
+const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "", recent: [] });
 const RUN = { timeoutMs: 4000 };
 const FIND_EVERY_MS = 60000;
 const IDLE_LOOK_MS = 15000;
@@ -7240,6 +7315,8 @@ const SETTLED_LOOK_MS = 60000;
 const NEON_EVERY_MS = 4000;
 const MIDNIGHT_MS = 60 * 60000;
 const DIMI_LOOKED = 20;
+const RECENT_MS = 12 * 60 * 60000;
+const RECENT_MAX = 5;
 const STEPS_EVERY_MS = 30000;
 const ROUND = { at: 30000, tokens: 1000 };
 const memory = {
@@ -7364,14 +7441,14 @@ async function dimiOne($, file, job, now) {
   const stat = await $.fs.stat(file).catch(() => {
     return;
   });
-  const isFresh = stat !== undefined && now - stat.mtimeMs <= DIMI_GONE_MS;
+  const age = stat === undefined ? Number.POSITIVE_INFINITY : now - stat.mtimeMs;
   const stamp = stat === undefined ? "" : `${stat.mtimeMs}:${stat.size}`;
-  const facts = isFresh && stamp !== kept?.stamp ? await $.fs.read(file).then((text) => dimiRecord(String(text)), () => {
+  const facts = age <= RECENT_MS && stamp !== kept?.stamp ? await $.fs.read(file).then((text) => dimiRecord(String(text)), () => {
     return;
   }) : undefined;
   const known = facts ?? kept?.facts;
   const run = known && dimiRun(known, now);
-  const isUnread = isFresh && facts === undefined && stamp !== kept?.stamp;
+  const isUnread = age <= DIMI_GONE_MS && facts === undefined && stamp !== kept?.stamp;
   const isSettled = !isUnread && (run === undefined ? now - (stat?.mtimeMs ?? job.madeAt) > DIMI_GONE_MS : run.state === "done");
   memory.dimi.set(job.name, { stamp: facts === undefined ? kept?.stamp ?? "" : stamp, ...known ? { facts: known } : {}, ...isSettled ? { settledAt: now } : {} });
   return run;
@@ -7429,8 +7506,13 @@ const steady = (run) => ({
   updatedAt: Math.floor(run.updatedAt / ROUND.at) * ROUND.at,
   ...run.tokens === undefined ? {} : { tokens: Math.round(run.tokens / ROUND.tokens) * ROUND.tokens }
 });
-const stillOf = ({ now: _now, tokens: _tokens, updatedAt: _at, ...run }) => ({ ...run, now: "", updatedAt: 0 });
-const stepless = (runs) => runs.map((run) => ({ ...run, steps: 0, helpers: run.helpers?.map((helper) => ({ ...helper, steps: 0 })) }));
+const stillOf = (run) => ({ ...run, updatedAt: 0 });
+function recentOf(shown, now) {
+  const isShown = new Set(shown.map((run) => run.id));
+  const over = [...memory.dimi.values()].flatMap(({ facts }) => facts === undefined || isShown.has(facts.id) || now - facts.updatedAt > RECENT_MS ? [] : dimiRun(facts, now) ?? []);
+  return over.filter((run) => run.state === "done").sort((one, two) => two.updatedAt - one.updatedAt).slice(0, RECENT_MAX).map(({ helpers: _helpers, ...run }) => ({ ...run, now: "" }));
+}
+const stepless = (runs) => runs.map(({ tokens: _tokens, ...run }) => ({ ...run, now: "", steps: 0, helpers: run.helpers?.map((helper) => ({ ...helper, steps: 0 })) }));
 async function rootOf($) {
   const repo = await $.session.repo().catch(() => null);
   return repo?.root ?? await $.session.cwd().catch(() => "");
@@ -7453,9 +7535,9 @@ async function watchOutside($) {
     memory.hasRuns = next.runs.length > 0;
     if (!isSame(next, prev))
       await update($, live, () => next);
-    const still = { root: next.root, runs: next.runs.map(stillOf) };
+    const still = { root: next.root, runs: next.runs.map(stillOf), recent: recentOf(next.runs, now) };
     const shown = await read($, pane);
-    const isOnlySteps = shown.root === still.root && isSame(stepless(still.runs), stepless(shown.runs));
+    const isOnlySteps = shown.root === still.root && isSame(still.recent, shown.recent) && isSame(stepless(still.runs), stepless(shown.runs));
     if (!isSame(still, shown) && (!isOnlySteps || now - memory.paneAt >= STEPS_EVERY_MS)) {
       memory.paneAt = now;
       await update($, pane, () => still);
@@ -7718,92 +7800,6 @@ function HomeButton(ui, onPress, title) {
   }), null );
 }
 
-const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
-const LEARNED_KEY = "__modzSessionFolders";
-const holder = globalThis;
-const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
-const learnAddedFolder = (dir) => void learned.added.add(dir);
-function absolutePath(path, cwd) {
-  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
-  if (!whole.startsWith("/"))
-    return null;
-  const parts = [];
-  for (const part of whole.split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `/${parts.join("/")}`;
-}
-const isUnder = (path, dir) => {
-  const root = dir.replace(/\/+$/, "");
-  return root !== "" && (path === root || path.startsWith(`${root}/`));
-};
-function fileSide(path, at) {
-  const cwd = absolutePath(at.cwd, "/") ?? "";
-  const whole = absolutePath(path, cwd);
-  if (whole === null || cwd === "/" || cwd === "")
-    return "outside";
-  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
-  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
-  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
-}
-const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
-const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-
-const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
-const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
-const MAX_LINKS = 256;
-const MAX_HREF = 2048;
-const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
-function fileHrefs(text) {
-  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
-  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
-}
-function pathOfHref(href) {
-  if (!SCHEME.test(href))
-    return null;
-  try {
-    const path = decodeURIComponent(href.replace(SCHEME, ""));
-    return path.startsWith("/") && !path.includes("\x00") ? path : null;
-  } catch {
-    return null;
-  }
-}
-function fileLinkProps(text, at) {
-  const hrefs = fileHrefs(text).filter((href) => {
-    const path = pathOfHref(href);
-    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
-  });
-  if (hrefs.length === 0)
-    return {};
-  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
-  return {
-    pressableLinks: hrefs,
-    onLinkPress: (link) => {
-      const path = pathOfHref(link.href);
-      if (path !== null && paths.has(path))
-        at.open(path);
-    }
-  };
-}
-
-const pad = (n) => String(n).padStart(2, "0");
-const timeOf$1 = (at) => {
-  const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
-const hrefOf = (path) => fileUrl(encodeURI(slashed(path)));
-const linkOf$1 = (path) => `[${baseName$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
-const filesMarkdown = (paths) => paths.filter(isRootedPath).map(linkOf$1).join(" · ");
-
 const OUTSIDE_SIZE = 1.5;
 const MARKS = {
   chatgpt: { rows: [".mmm.", "m.m.m", "mmmmm", "m.m.m", ".mmm."], c: "#0B6E55" },
@@ -7842,6 +7838,20 @@ function outsideRects(worker, at) {
     stamp$1(f, { x: 1, y: 6, rows: digit, map: { m: WHITE } });
   }
   return rects;
+}
+const OUTSIDE_PIC = { w: 48, h: 42, scale: 1.5 };
+function outsideCrabSvg(worker, at) {
+  const paths = [];
+  for (const [x, y, w, h, c] of outsideRects(worker, at)) {
+    const last = paths.at(-1);
+    const d = `M${x} ${y}h${w}v${h}h-${w}z`;
+    if (last?.c === c)
+      last.d += d;
+    else
+      paths.push({ c, d });
+  }
+  const body = paths.map((one) => `<path fill="${one.c}" d="${one.d}"/>`).join("");
+  return paneSvg(OUTSIDE_PIC.w, OUTSIDE_PIC.h, `<g transform="scale(${OUTSIDE_PIC.scale})">${body}</g>`);
 }
 
 const OPEN_AGENTS = "open-agents";
@@ -7890,7 +7900,7 @@ function helperLines(run) {
   ];
 }
 const logLines = (run, hasLog) => run.worker === "dimi" && hasLog ? [{ text: t().outside.live.dimi.openLog, tone: "suggestion", action: OPEN_LOG }] : [];
-const timeOf = (run, now) => {
+const timeOf$1 = (run, now) => {
   const span = minutesText((run.endedAt ?? now) - run.startedAt);
   return run.tokens === undefined ? span : `${span} · ${t().outside.live.tokens(fmtTokens(run.tokens))}`;
 };
@@ -7904,7 +7914,7 @@ function liveLines(run, at) {
     ...run.task === "" ? [] : [{ label: card.task, text: run.task }],
     { label: card.doing, text: liveNow(run), isLive: run.state === "working" },
     ...helperLines(run),
-    { label: card.time, text: timeOf(run, at.now) },
+    { label: card.time, text: timeOf$1(run, at.now) },
     { label: card.where, text: liveWhere(run) },
     ...at.more > 0 ? [{ text: words.more(at.more) }] : [],
     ...logLines(run, at.hasLog === true),
@@ -7931,123 +7941,14 @@ function enrichedLines(lines, { run, hasLog }) {
   return [...lines.flatMap((line) => line.label === doing ? [{ ...line, text: liveNow(run), isLive: run.state === "working" }, ...helperLines(run)] : [line]), ...logLines(run, hasLog)];
 }
 
-const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
-function reportTree(ui, view, at) {
-  const { Text } = ui;
-  const { key } = at;
-  if (view.reportPath === undefined)
-    return null;
-  const link = filesMarkdown([view.reportPath]);
-  const text = `${view.reportLabel}: ${link}`;
-  const press = at.links ? fileLinkProps(text, at.links) : {};
-  if (ui.Markdown && link !== "")
-    return h(ui.Markdown, {
-      key,
-      dimColor: true,
-      text,
-      ...press
-    });
-  return h(Text, {
-    key,
-    dimColor: true
-  }, `${view.reportLabel}: ${view.reportName}`);
-}
-function outsideState(ui, a) {
-  const { Text } = ui;
-  const view = outsideWords(a, t());
-  if (view === undefined)
-    return null;
-  const tone = TONE_KEY[view.tone];
-  return h(Text, {
-    ...tone === undefined ? {} : { color: tone }
-  }, view.short);
-}
-function outsideTree(ui, a, at) {
-  const { Box, Text } = ui;
-  const { key } = at;
-  const isStateSaid = at.isStateSaid === true;
-  const view = outsideWords(a, t());
-  if (view === undefined)
-    return null;
-  const words = t().outside;
-  const tone = TONE_KEY[view.tone];
-  return h(Box, {
-    key,
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    dimColor: true
-  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
-    dimColor: true
-  }, " · "), isStateSaid ? null : h(Text, {
-    ...tone === undefined ? {} : { color: tone }
-  }, view.short)), view.hint === "" ? null : h(Text, {
-    dimColor: true
-  }, view.hint), view.tokens === undefined ? null : h(Text, {
-    dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
-}
-const LIVE_TONE = { working: "claude", quiet: "warning", done: undefined };
-const liveTone = (run) => run.ending === undefined ? LIVE_TONE[run.state] : run.ending === "failed" ? "error" : "warning";
-const LIVE_STATE = (run) => {
-  const words = t().outside;
-  if (run.ending !== undefined)
-    return words.live.dimi.endings[run.ending];
-  if (run.state === "working")
-    return words.states.running;
-  if (run.state === "quiet")
-    return run.worker === "dimi" ? words.live.dimi.quietShort : words.short.wait;
-  return words.states.done;
+const pad = (n) => String(n).padStart(2, "0");
+const timeOf = (at) => {
+  const date = new Date(at);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
-function helpersTree(ui, run, key) {
-  const { Box, Text } = ui;
-  if (helpersSay(run) === "")
-    return null;
-  return h(Box, {
-    key,
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "wrap"
-  }, helpersSay(run)), helpersOf(run).map((helper) => h(Text, {
-    key: `${key}-${helper.id}`,
-    dimColor: true,
-    wrap: "wrap"
-  }, `${helper.name} · ${helperText(helper)}`)));
-}
-function outsideLiveTree(ui, runs, at) {
-  const { Box, Text } = ui;
-  if (runs === undefined || runs.length === 0)
-    return null;
-  const words = t().outside.live;
-  return h(Box, {
-    key: at.key,
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true,
-    weight: "semibold"
-  }, words.title), runs.map((run) => {
-    const tone = liveTone(run);
-    return h(Box, {
-      key: `${at.key}-${run.worker}-${run.id}`,
-      flexDirection: "column"
-    }, h(Text, {
-      wrap: "wrap"
-    }, h(Text, {
-      bold: true
-    }, `↗ ${liveName(run)}`), h(Text, {
-      dimColor: true
-    }, liveBy(run) === "" ? " · " : ` · ${liveBy(run)} · `), h(Text, {
-      ...tone === undefined ? {} : { color: tone }
-    }, LIVE_STATE(run))), run.task === "" ? null : h(Text, {
-      wrap: "wrap"
-    }, run.task), h(Text, {
-      dimColor: true,
-      wrap: "wrap"
-    }, `${liveWhere(run)} · ${minutesText((run.endedAt ?? at.now) - run.startedAt)}`), helpersTree(ui, run, `${at.key}-${run.id}-helpers`));
-  }));
-}
+const hrefOf = (path) => fileUrl(encodeURI(slashed(path)));
+const linkOf$1 = (path) => `[${baseName$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
+const filesMarkdown = (paths) => paths.filter(isRootedPath).map(linkOf$1).join(" · ");
 
 const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}`;
 function headTree(ui, view) {
@@ -8163,6 +8064,190 @@ function emptyTree(ui, view) {
     label: `＋ ${s.newTask}`,
     onPress: on.onNewTask
   }))));
+}
+
+const TONE = { working: "claude", quiet: "warning", done: undefined };
+const ENDING_TONE = { failed: "error", cut: "warning" };
+const toneOf = (run) => run.ending === undefined ? TONE[run.state] : ENDING_TONE[run.ending];
+const toned = (tone) => tone === undefined ? { dimColor: true } : { color: tone };
+const HELPER_GLYPH = { working: "●", done: "✓", failed: "✗", cut: "–" };
+const HELPER_TONE = { working: "claude", done: undefined, failed: "error", cut: "warning" };
+const stateWord = (run) => {
+  const words = t().outside;
+  if (run.ending !== undefined)
+    return words.live.dimi.endings[run.ending];
+  if (run.state === "working")
+    return words.states.running;
+  if (run.state === "quiet")
+    return run.worker === "dimi" ? words.live.dimi.quietShort : words.short.wait;
+  return words.states.done;
+};
+const pulse = () => ({ source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE });
+function helpersTree(ui, run, key) {
+  const { Box, Text } = ui;
+  if (helpersSay(run) === "")
+    return null;
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, helpersSay(run)), helpersOf(run).map((helper) => h(Box, {
+    key: `${key}-${helper.id}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    ...toned(HELPER_TONE[helper.state])
+  }, HELPER_GLYPH[helper.state])), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    dimColor: helper.state !== "working",
+    wrap: "wrap"
+  }, `${helper.name} · ${helperText(helper)}`)))));
+}
+function markOf$1(ui, run, isDesktop) {
+  const { Box, Text } = ui;
+  if (!isDesktop)
+    return h(Text, {
+      ...toned(toneOf(run))
+    }, run.state === "done" ? HELPER_GLYPH[run.ending ?? "done"] : "●");
+  const isDone = run.state === "done" && run.ending === undefined;
+  const pic = { source: outsideCrabSvg(run.worker, { id: run.id, isDone }), alt: liveName(run), width: OUTSIDE_PIC.w, height: OUTSIDE_PIC.h };
+  return h(Box, {
+    flexShrink: 0
+  }, picture(ui, { key: "crab", at: `out-crab-${run.id}`, pic }));
+}
+function nameLine$1(ui, run, isDesktop) {
+  const { Box, Text } = ui;
+  const by = liveBy(run);
+  return h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, liveName(run)), h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, isDesktop && run.state === "working" ? picture(ui, { key: "live", at: `out-live-${run.id}`, pic: pulse() }) : null, h(Text, {
+    ...toned(toneOf(run))
+  }, stateWord(run))), by === "" ? null : h(Text, {
+    dimColor: true
+  }, `· ${by}`));
+}
+function nowLine(ui, run) {
+  const { Text } = ui;
+  if (run.state === "done")
+    return run.result === undefined ? null : h(Text, {
+      maxLines: 3,
+      wrap: "wrap"
+    }, run.result);
+  if (run.state === "quiet")
+    return h(Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, liveNow(run));
+  if (run.now === "")
+    return null;
+  return h(Text, {
+    maxLines: 2,
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${t().saysNow}: `), run.now);
+}
+function factsOf$1(run, now) {
+  const s = t();
+  const model = run.model === undefined ? "" : workerModelName(run.model);
+  return [
+    [s.time.toLocaleLowerCase(), minutesText((run.endedAt ?? now) - run.startedAt)],
+    ...run.steps ? [[s.stepsWord, String(run.steps)]] : [],
+    ...run.tokens ? [[s.tokensWord, fmtTokens(run.tokens)]] : [],
+    ...model === "" ? [] : [[s.modelWord, model]]
+  ];
+}
+function runRow(ui, run, at) {
+  const { Box, Text } = ui;
+  const key = `${at.key}-${run.worker}-${run.id}`;
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    columnGap: at.isDesktop ? 2 : 1
+  }, markOf$1(ui, run, at.isDesktop), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, nameLine$1(ui, run, at.isDesktop), run.task === "" ? null : h(Text, {
+    wrap: "wrap"
+  }, run.task), nowLine(ui, run), factsRow(ui, { key: "facts", facts: factsOf$1(run, at.now) }), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, liveWhere(run)), helpersTree(ui, run, `${key}-helpers`)));
+}
+function recentRow(ui, run, at) {
+  const { Box, Text } = ui;
+  const words = t().outside.live.dimi;
+  const isOk = run.ending === undefined;
+  const facts = [timeOf(run.updatedAt), minutesText(run.updatedAt - run.startedAt), ...run.steps ? [words.steps(run.steps)] : [], ...run.folder === "" ? [] : [run.folder]];
+  return h(Box, {
+    key: `${at.key}-past-${run.id}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    ...toned(toneOf(run))
+  }, HELPER_GLYPH[run.ending ?? "done"])), h(Box, {
+    flexDirection: "column",
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    maxLines: 2,
+    wrap: "wrap"
+  }, run.task === "" ? liveName(run) : run.task), run.result === undefined ? null : h(Text, {
+    dimColor: true,
+    maxLines: 2,
+    wrap: "wrap"
+  }, run.result), h(Text, {
+    wrap: "wrap"
+  }, isOk ? null : h(Text, {
+    ...toned(toneOf(run))
+  }, `${stateWord(run)} · `), h(Text, {
+    dimColor: true
+  }, facts.join(" · ")))));
+}
+function outsideLiveTree(ui, runs, at) {
+  const { Box, Text } = ui;
+  const { live = [], recent = [] } = runs;
+  if (live.length === 0 && recent.length === 0)
+    return null;
+  const words = t().outside.live;
+  return h(Box, {
+    key: at.key,
+    flexDirection: "column",
+    rowGap: at.isDesktop ? 2 : 1
+  }, live.length === 0 ? null : h(Box, {
+    key: "live",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold"
+  }, words.title), live.map((run) => runRow(ui, run, at))), recent.length === 0 ? null : h(Box, {
+    key: "recent",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold"
+  }, words.dimi.recent), recent.map((run) => recentRow(ui, run, at))));
 }
 
 function toggleTree(ui, o) {
@@ -8305,6 +8390,83 @@ function draftTree(ui, view, on) {
   })));
 }
 
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
+};
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+const SCHEME = /^file:\/\/(localhost)?(?=\/)/i;
+const MAX_LINKS = 256;
+const MAX_HREF = 2048;
+const spellings = (href) => href.includes(" ") ? [href, href.replace(/ /g, "%20")] : [href];
+function fileHrefs(text) {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap((match) => spellings(match[1] ?? match[2] ?? ""));
+  return [...new Set(hrefs)].filter((href) => href !== "" && href.length <= MAX_HREF).slice(0, MAX_LINKS);
+}
+function pathOfHref(href) {
+  if (!SCHEME.test(href))
+    return null;
+  try {
+    const path = decodeURIComponent(href.replace(SCHEME, ""));
+    return path.startsWith("/") && !path.includes("\x00") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, at) {
+  const hrefs = fileHrefs(text).filter((href) => {
+    const path = pathOfHref(href);
+    return path !== null && fileSide(path, { cwd: at.cwd }) === "outside";
+  });
+  if (hrefs.length === 0)
+    return {};
+  const paths = new Set(hrefs.map(pathOfHref).filter((path) => path !== null));
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = pathOfHref(link.href);
+      if (path !== null && paths.has(path))
+        at.open(path);
+    }
+  };
+}
+
 let mainTranscript = "";
 const setMainTranscript = (path) => {
   mainTranscript = path;
@@ -8339,76 +8501,6 @@ function aboutTree(ui, a, at = {}) {
     flexDirection: "column",
     rowGap: 0
   }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`, ...at.links ? { links: at.links } : {} }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
-}
-
-const SENTENCES = 1;
-const MAX_CHARS = 200;
-const ROOTED = /(?<![\p{L}\p{N}_.:/-])(?:~|\.{1,2})?\/(?:[\p{L}\p{N}_.@*{},-]+\/)+[\p{L}\p{N}_.@*{},-]+/gu;
-const RELATIVE = /(?<![\p{L}\p{N}_.:/-])(?:[\p{L}\p{N}_.@-]+\/){2,}[\p{L}\p{N}_@-]+\.[\p{L}\p{N}]+/gu;
-const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
-const SENTENCE_END = /[.!?…](?=\s|$)/g;
-const plainOf$1 = (text) => text.split(`
-`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|(\*\*|__)?\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
-const atWord = (text, max) => {
-  if (text.length <= max)
-    return text;
-  const cut = text.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
-};
-function findingOf(answer) {
-  const text = shortenPaths(plainOf$1(answer ?? ""));
-  if (text === "")
-    return "";
-  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
-  const end = ends[SENTENCES - 1] ?? text.length;
-  return atWord(text.slice(0, end), MAX_CHARS);
-}
-const LONG_RUN = /[^\s]{28,}/g;
-const WRAP_AFTER = /([/,_=&])/g;
-const ZERO_WIDTH_SPACE = "​";
-const breakable = (text) => text.replace(LONG_RUN, (run) => run.replace(WRAP_AFTER, `$1${ZERO_WIDTH_SPACE}`));
-const BRIEF_LINES = 3;
-const BRIEF_CHARS = 240;
-function briefFold(brief) {
-  const lines = brief.split(`
-`).filter((line) => line.trim() !== "");
-  const head = lines.slice(0, BRIEF_LINES).join(`
-`);
-  if (head.length <= BRIEF_CHARS && lines.length <= BRIEF_LINES)
-    return { text: brief, isFolded: false };
-  if (head.length <= BRIEF_CHARS)
-    return { text: head, isFolded: true };
-  const ends = [...head.slice(0, BRIEF_CHARS).matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
-  const end = ends.at(-1) ?? 0;
-  return { text: end > BRIEF_CHARS / 2 ? head.slice(0, end) : atWord(head, BRIEF_CHARS), isFolded: true };
-}
-const REPORT_CHARS = 420;
-const REPORT_BLOCKS = 3;
-function reportFold(report) {
-  const blocks = [];
-  for (const part of report.trim().split(/\n\s*\n/)) {
-    const last = blocks.at(-1);
-    const isOpenFence = last !== undefined && (last.match(/^```/gm)?.length ?? 0) % 2 === 1;
-    if (isOpenFence)
-      blocks[blocks.length - 1] = `${last}
-
-${part}`;
-    else
-      blocks.push(part);
-  }
-  const kept = [];
-  let size = 0;
-  for (const block of blocks) {
-    if (kept.length > 0 && (size + block.length > REPORT_CHARS || kept.length >= REPORT_BLOCKS))
-      break;
-    kept.push(block);
-    size += block.length;
-  }
-  return kept.length < blocks.length ? { text: kept.join(`
-
-`), isFolded: true } : { text: report, isFolded: false };
 }
 
 function sectionTree(ui, o) {
@@ -9114,7 +9206,7 @@ function stepTree(ui, e, ctx) {
   }, h(Text, {
     dimColor: true,
     size: "footnote"
-  }, timeOf$1(e.at))), h(Box, {
+  }, timeOf(e.at))), h(Box, {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
@@ -9336,6 +9428,64 @@ function detailTree(ui, a, ctx) {
     rowGap: ctx.isDesktop ? 2 : 1,
     marginTop: 1
   }, nowSection(ui, a, ctx), workerTree(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree$1(ui, a, ctx));
+}
+
+const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
+function reportTree(ui, view, at) {
+  const { Text } = ui;
+  const { key } = at;
+  if (view.reportPath === undefined)
+    return null;
+  const link = filesMarkdown([view.reportPath]);
+  const text = `${view.reportLabel}: ${link}`;
+  const press = at.links ? fileLinkProps(text, at.links) : {};
+  if (ui.Markdown && link !== "")
+    return h(ui.Markdown, {
+      key,
+      dimColor: true,
+      text,
+      ...press
+    });
+  return h(Text, {
+    key,
+    dimColor: true
+  }, `${view.reportLabel}: ${view.reportName}`);
+}
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short);
+}
+function outsideTree(ui, a, at) {
+  const { Box, Text } = ui;
+  const { key } = at;
+  const isStateSaid = at.isStateSaid === true;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const words = t().outside;
+  const tone = TONE_KEY[view.tone];
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
+    dimColor: true
+  }, " · "), isStateSaid ? null : h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short)), view.hint === "" ? null : h(Text, {
+    dimColor: true
+  }, view.hint), view.tokens === undefined ? null : h(Text, {
+    dimColor: true
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.links ? { links: at.links } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -9593,7 +9743,7 @@ function agentsTree(ui, view) {
     flexDirection: "column",
     rowGap: 1,
     paddingBottom: on.files ? CARD_ROOM : 0
-  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), outsideLiveTree(ui, d.outside, { key: "outside-live", now: d.at }), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
+  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), outsideLiveTree(ui, { live: d.outside, recent: d.recent }, { key: "outside-live", now: d.at, isDesktop: layout.isDesktop }), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
     key: "chats-more",
     dimColor: true
   }, t().chats.more(listed.more)));

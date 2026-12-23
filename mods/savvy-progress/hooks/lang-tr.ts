@@ -262,6 +262,7 @@ export const tr: Strings = {
         moreHelpers: n => `ve ${n} alt ajan daha (Ajanlar panelinde)`,
         steps: n => `${n} adım`,
         openLog: 'Adım günlüğünü aç ›',
+        recent: "Dimi'nin son işleri",
       },
     },
   },

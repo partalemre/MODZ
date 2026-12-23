@@ -156,6 +156,8 @@ export type OutsideRun = {
   endedAt?: number
   /** How it ended when it did not finish its work (Dimi's record says so): an error, or cut off. */
   ending?: 'failed' | 'cut'
+  /** Dimi: what it came to, its first sentence, once it is over. */
+  result?: string
   /** Dimi: where it runs (its command, or its agent in the browser) and whether it may change files. */
   source?: 'worker' | 'web'
   mode?: 'plan' | 'edit'
@@ -432,7 +434,7 @@ declare module 'claude-code' {
       outsideLive: { runs: OutsideRun[]; root: string }
       // The same runs for the Agents pane, with what changes as they work left out (`now`, tokens, times), so the
       // pane is drawn again only when a run starts, ends or changes state (hover-redraw-flicker).
-      outsidePane: { runs: OutsideRun[]; root: string }
+      outsidePane: { runs: OutsideRun[]; root: string; recent?: OutsideRun[] }
       outsideClaims: OutsideClaim[]
       // This chat for the hub's village, written only when what it shows changed (hooks/village-self.ts).
       village: VillageSelf | null

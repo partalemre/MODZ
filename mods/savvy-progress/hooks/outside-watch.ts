@@ -23,7 +23,7 @@ import { isSame } from './same'
 // Windows, which has no head, tail, find or sqlite3, so the other two are not looked for there.
 
 const live = atom({ plugin: 'savvy-progress', key: 'outsideLive' } as const, { runs: [], root: '' })
-const pane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { runs: [], root: '' })
+const pane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { runs: [], root: '', recent: [] })
 
 type Engine = EngineInterface
 const RUN = { timeoutMs: 4000 } as const
@@ -42,7 +42,11 @@ const MIDNIGHT_MS = 60 * 60_000
 // shortcut: a job still at work after this many newer ones is missed by a chat opened since; keeping finished jobs'
 // folders out of the root would lift it.
 const DIMI_LOOKED = 20
-// The Agents pane is redrawn for its sub-agents' step counts alone at most this often (hover-redraw-flicker).
+// The Agents pane lists the jobs Dimi finished within this long, the newest this many.
+const RECENT_MS = 12 * 60 * 60_000
+const RECENT_MAX = 5
+// The Agents pane is redrawn for what moves at every step (the words of now, steps, tokens) at most this often: a page
+// redrawn more often loses the hover under the pointer.
 const STEPS_EVERY_MS = 30_000
 // What the card's facts are rounded to, so the stored value (and every page that reads it) changes less often.
 const ROUND = { at: 30_000, tokens: 1000 }
@@ -176,13 +180,13 @@ async function dimiOne($: Engine, file: string, job: { name: string; madeAt: num
   const kept = memory.dimi.get(job.name)
   if (kept?.settledAt !== undefined && now - kept.settledAt < SETTLED_LOOK_MS) return kept.facts && dimiRun(kept.facts, now)
   const stat = await $.fs.stat(file).catch(() => undefined)
-  const isFresh = stat !== undefined && now - stat.mtimeMs <= DIMI_GONE_MS
+  const age = stat === undefined ? Number.POSITIVE_INFINITY : now - stat.mtimeMs
   const stamp = stat === undefined ? '' : `${stat.mtimeMs}:${stat.size}`
-  const facts = isFresh && stamp !== kept?.stamp ? await $.fs.read(file).then(text => dimiRecord(String(text)), () => undefined) : undefined
+  const facts = age <= RECENT_MS && stamp !== kept?.stamp ? await $.fs.read(file).then(text => dimiRecord(String(text)), () => undefined) : undefined
   const known = facts ?? kept?.facts
   const run = known && dimiRun(known, now)
   // Not yet settled: at work, a record that could not be read this time, or a folder too new to have its record.
-  const isUnread = isFresh && facts === undefined && stamp !== kept?.stamp
+  const isUnread = age <= DIMI_GONE_MS && facts === undefined && stamp !== kept?.stamp
   const isSettled = !isUnread && (run === undefined ? now - (stat?.mtimeMs ?? job.madeAt) > DIMI_GONE_MS : run.state === 'done')
   memory.dimi.set(job.name, { stamp: facts === undefined ? (kept?.stamp ?? '') : stamp, ...(known ? { facts: known } : {}), ...(isSettled ? { settledAt: now } : {}) })
 
@@ -249,11 +253,19 @@ const steady = (run: LiveRun): LiveRun => ({
   ...(run.tokens === undefined ? {} : { tokens: Math.round(run.tokens / ROUND.tokens) * ROUND.tokens }),
 })
 
-// A run as the Agents pane lists it: what moves while it works is left out.
-const stillOf = ({ now: _now, tokens: _tokens, updatedAt: _at, ...run }: LiveRun): LiveRun => ({ ...run, now: '', updatedAt: 0 })
+// A run as the Agents pane lists it: the time of its last word, which moves at every look, is left out.
+const stillOf = (run: LiveRun): LiveRun => ({ ...run, updatedAt: 0 })
 
-// The same runs with their sub-agents' step counts set aside.
-const stepless = (runs: readonly LiveRun[]) => runs.map(run => ({ ...run, steps: 0, helpers: run.helpers?.map(helper => ({ ...helper, steps: 0 })) }))
+// The jobs Dimi finished lately, the newest first; one still shown as a run of its own is not listed twice.
+function recentOf(shown: readonly LiveRun[], now: number): LiveRun[] {
+  const isShown = new Set(shown.map(run => run.id))
+  const over = [...memory.dimi.values()].flatMap(({ facts }) => (facts === undefined || isShown.has(facts.id) || now - facts.updatedAt > RECENT_MS ? [] : (dimiRun(facts, now) ?? [])))
+
+  return over.filter(run => run.state === 'done').sort((one, two) => two.updatedAt - one.updatedAt).slice(0, RECENT_MAX).map(({ helpers: _helpers, ...run }) => ({ ...run, now: '' }))
+}
+
+// The same runs with what moves at every step set aside.
+const stepless = (runs: readonly LiveRun[]) => runs.map(({ tokens: _tokens, ...run }) => ({ ...run, now: '', steps: 0, helpers: run.helpers?.map(helper => ({ ...helper, steps: 0 })) }))
 
 async function rootOf($: Engine): Promise<string> {
   const repo = await $.session.repo().catch(() => null)
@@ -277,9 +289,9 @@ export async function watchOutside($: Engine): Promise<void> {
     const next = { runs: heldRuns(prev.runs, seen, now), root: await rootOf($) }
     memory.hasRuns = next.runs.length > 0
     if (!isSame(next, prev)) await update($, live, () => next)
-    const still = { root: next.root, runs: next.runs.map(stillOf) }
+    const still = { root: next.root, runs: next.runs.map(stillOf), recent: recentOf(next.runs, now) }
     const shown = await read($, pane)
-    const isOnlySteps = shown.root === still.root && isSame(stepless(still.runs), stepless(shown.runs))
+    const isOnlySteps = shown.root === still.root && isSame(still.recent, shown.recent) && isSame(stepless(still.runs), stepless(shown.runs))
     if (!isSame(still, shown) && (!isOnlySteps || now - memory.paneAt >= STEPS_EVERY_MS)) {
       memory.paneAt = now
       await update($, pane, () => still)

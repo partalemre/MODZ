@@ -39,7 +39,7 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
     speakHubLang($), $.state.get(AGENTS), $.state.get(FLOW), $.state.get(PANEL), $.state.get(LIMIT), $.state.get(TYPES),
     $.state.get(CRAB), $.state.get(CHATS), $.state.get(GONE), $.clock.now(), readFileRefs($), $.state.get(OUTSIDE), $.state.get(CLAIMS),
   ])
-  const live = (outside.value ?? { runs: [], root: '' }) as { runs: NonNullable<Kept['outside']>['runs']; root: string }
+  const live = (outside.value ?? { runs: [], root: '' }) as { runs: NonNullable<Kept['outside']>['runs']; root: string; recent?: NonNullable<Kept['outside']>['recent'] }
   const kept: Kept = {
     list: (list.value ?? []) as Kept['list'],
     flow: (flow.value ?? null) as Kept['flow'],
@@ -53,7 +53,7 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
     // Helpers dropped from a long list: still in the chat's total, as on savvy-progress' own page.
     gone: (gone.value ?? undefined) as Kept['gone'],
     // ChatGPT and Antigravity at work on this machine: the card on the scene sends the person here to read them.
-    outside: { runs: live.runs, root: live.root, claims: (claims.value ?? []) as NonNullable<Kept['outside']>['claims'] },
+    outside: { runs: live.runs, root: live.root, claims: (claims.value ?? []) as NonNullable<Kept['outside']>['claims'], ...(live.recent ? { recent: live.recent } : {}) },
   }
   const isDesktop = site.surface === 'desktop' && 'Svg' in ui
 

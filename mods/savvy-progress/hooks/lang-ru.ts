@@ -225,6 +225,7 @@ export const ru: Strings = {
         moreHelpers: n => `и ещё субагентов: ${n} (в панели агентов)`,
         steps: n => `шагов: ${n}`,
         openLog: 'Открыть журнал шагов ›',
+        recent: 'Последние задачи Dimi',
       },
     },
   },

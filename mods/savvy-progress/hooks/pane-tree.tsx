@@ -1,5 +1,5 @@
 import { listedChats } from './chats'
-import { outsideLiveTree } from './outside-view'
+import { outsideLiveTree } from './outside-rows'
 import { headStepOf } from './pane-data'
 import { isSilent } from './insight'
 import { crewTree, quietTree, waitingTree } from './chats-tree'
@@ -86,7 +86,7 @@ export function agentsTree(ui: Ui, view: PaneView) {
     <Box flexDirection="column" rowGap={1} paddingBottom={on.files ? CARD_ROOM : 0}>
       {waitingTree(ui, d.chats, layout)}
       {paneTree(ui, view)}
-      {outsideLiveTree(ui, d.outside, { key: 'outside-live', now: d.at })}
+      {outsideLiveTree(ui, { live: d.outside, recent: d.recent }, { key: 'outside-live', now: d.at, isDesktop: layout.isDesktop })}
       {crewTree(ui, listed.chats, layout)}
       {quiet}
       {listed.more > 0 && <Text key="chats-more" dimColor>{t().chats.more(listed.more)}</Text>}

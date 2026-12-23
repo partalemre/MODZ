@@ -307,6 +307,39 @@ test('scene: the run stands on the message box; the log line is there only while
   expect(JSON.parse((await $.command.run({ command: 'asked', args: '' })).text ?? '')).toMatchObject([{ pane: 'dimi' }])
 })
 
+test('pane: the jobs finished lately are listed with what they came to, the newest first, one still shown not twice', WITH_READER, async ($, on) => {
+  const old = (name: string, o: Record<string, unknown>, ago: number) => [name, jobOf({ id: name, durum: 'tamam', guncellendi: UPDATED - ago, basladi: UPDATED - ago - 4 * MINUTE, ...o }, UPDATED - ago)] as const
+  const jobs = Object.fromEntries([
+    old('20270105-080000-aa01', { etiket: 'menü metinleri', sonuc: '## Sonuç\n\nÜç metin düzeltildi. Testler geçiyor.' }, 2 * 60 * MINUTE),
+    old('20270105-090000-aa02', { etiket: 'liman taraması', durum: 'hata', sonuc: '' }, 60 * MINUTE),
+    old('20270103-090000-aa03', { etiket: 'geçen günkü iş' }, 40 * 60 * MINUTE),
+  ])
+  const disk: Disk = { jobs: { ...jobs, [ID]: jobOf() }, isThere: true, asked: [] }
+  const { beat } = await machine($, on, { disk })
+  await beat()
+  const pageNow = async () => {
+    const drawn = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const text = await pageText(drawn)
+    await drawn.unmount()
+
+    return text
+  }
+  const page = await pageNow()
+  expect(page).toContain("Dimi'nin son işleri")
+  expect(page.indexOf('liman taraması')).toBeLessThan(page.indexOf('menü metinleri'))
+  expect(page).toContain('Üç metin düzeltildi.')
+  expect(page).not.toContain('geçen günkü iş')
+  expect((await stateOf($, 'outsideLive')).runs).toHaveLength(1)
+  // The one at work ends: first in its own row, then, once that leaves, at the head of the list.
+  disk.jobs[ID] = jobOf({ durum: 'tamam', sonuc: 'Kırk iki test dosyası var.', guncellendi: UPDATED + 8 * SECOND }, UPDATED + 8 * SECOND)
+  await beat()
+  expect((await pageNow()).split('Kırk iki test dosyası var.')).toHaveLength(2)
+  await beat(25 * SECOND)
+  const after = await pageNow()
+  expect(after.split('Kırk iki test dosyası var.')).toHaveLength(2)
+  expect(after.indexOf('test sayımı')).toBeLessThan(after.indexOf('liman taraması'))
+})
+
 test('watch: a record caught half written leaves the one read before, and is read again at the next look', WITH_READER, async ($, on) => {
   const disk: Disk = { jobs: { [ID]: jobOf() }, isThere: true, asked: [] }
   const { beat } = await machine($, on, { disk })

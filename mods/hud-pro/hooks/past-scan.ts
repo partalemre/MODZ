@@ -74,7 +74,7 @@ class NoAwk extends Error {}
 
 // One awk run over some files, each reply it prints handed on; rejects unless awk read them all.
 async function extract(io: ScanIo, paths: readonly string[], onRow: (row: LogRow) => void): Promise<void> {
-  const stream = io.spawn(['awk', AWK, ...paths])
+  let stream: ScanStream
   let rest = ''
   const take = (line: string) => {
     const row = parseLine(line)
@@ -82,6 +82,7 @@ async function extract(io: ScanIo, paths: readonly string[], onRow: (row: LogRow
   }
   let hasOutput = false
   try {
+    stream = io.spawn(['awk', AWK, ...paths])
     for await (const chunk of stream) {
       hasOutput = true
       if (chunk.stream !== 'stdout') continue

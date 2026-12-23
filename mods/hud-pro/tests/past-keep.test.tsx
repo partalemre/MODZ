@@ -103,6 +103,12 @@ test('a file that cannot be written leaves the log in the store', async ($: any,
   expect(store.saved[KEY]).toEqual(log)
 })
 
+test('a store key that holds no log this version reads is dropped, not carried along', async ($: any, on: any) => {
+  const clock = engine(on, {})
+  await begin($, clock, { version: 1 } as unknown as HudLog)
+  expect(KEY in store.saved).toBe(false)
+})
+
 test('two logs merge by the fuller day, and a file they do not agree on is read again', () => {
   const merged = mergeLogs(logOf(1, { d1: day(['a']) }, { x: [1, 1], y: [2, 2] }), logOf(3, { d1: day(['a', 'b']) }, { x: [1, 1], y: [3, 3] }))
   expect(merged).toEqual(logOf(3, { d1: day(['a', 'b']) }, { x: [1, 1] }))

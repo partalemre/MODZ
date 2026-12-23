@@ -2467,15 +2467,19 @@ async function keepLog($, root, log) {
     await $.store.set(LOG_KEY, log).catch((cause) => $.ui.log(`hud-pro: history not kept (${why$1(cause)})`, { to: "debug" }));
   }
 }
-const hasStoredLog = async ($) => isLog(await $.store.get(LOG_KEY).catch(() => {
+const isKept = (stored) => stored !== undefined && stored !== null;
+const hasStoredLog = async ($) => isKept(await $.store.get(LOG_KEY).catch(() => {
   return;
 }));
 async function keptLog($, root) {
   const [filed, stored] = await Promise.all([fileLog($, pastPath(root)), $.store.get(LOG_KEY).catch(() => {
     return;
   })]);
-  if (!isLog(stored))
+  if (!isLog(stored)) {
+    if (isKept(stored))
+      await $.store.delete(LOG_KEY).catch((error) => $.ui.log(`hud-pro: old history not dropped (${why$1(error)})`, { to: "debug" }));
     return filed;
+  }
   const log = filed === null ? stored : mergeLogs(filed, stored);
   try {
     await replace($, pastPath(root), JSON.stringify(log));
@@ -2568,7 +2572,7 @@ async function transcriptFiles(io, root, sinceMs) {
 class NoAwk extends Error {
 }
 async function extract(io, paths, onRow) {
-  const stream = io.spawn(["awk", AWK, ...paths]);
+  let stream;
   let rest = "";
   const take = (line) => {
     const row = parseLine(line);
@@ -2577,6 +2581,7 @@ async function extract(io, paths, onRow) {
   };
   let hasOutput = false;
   try {
+    stream = io.spawn(["awk", AWK, ...paths]);
     for await (const chunk of stream) {
       hasOutput = true;
       if (chunk.stream !== "stdout")

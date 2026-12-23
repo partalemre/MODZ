@@ -59,12 +59,18 @@ export async function keepLog($: EngineInterface, root: string, log: HudLog): Pr
   }
 }
 
-export const hasStoredLog = async ($: EngineInterface): Promise<boolean> => isLog(await $.store.get(LOG_KEY).catch(() => undefined))
+const isKept = (stored: unknown): boolean => stored !== undefined && stored !== null
+export const hasStoredLog = async ($: EngineInterface): Promise<boolean> => isKept(await $.store.get(LOG_KEY).catch(() => undefined))
 
 /** The log the last read came to, from whichever place holds it; a store key found is moved into the file. */
 export async function keptLog($: EngineInterface, root: string): Promise<HudLog | null> {
   const [filed, stored] = await Promise.all([fileLog($, pastPath(root)), $.store.get(LOG_KEY).catch(() => undefined)])
-  if (!isLog(stored)) return filed
+  if (!isLog(stored)) {
+    // Of a shape no longer read: it would only weigh on every write of the store.
+    if (isKept(stored)) await $.store.delete(LOG_KEY).catch((error: unknown) => $.ui.log(`hud-pro: old history not dropped (${why(error)})`, { to: 'debug' }))
+
+    return filed
+  }
   const log = filed === null ? stored : mergeLogs(filed, stored)
   try {
     await replace($, pastPath(root), JSON.stringify(log))

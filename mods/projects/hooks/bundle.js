@@ -1530,6 +1530,56 @@ function filesFromCache(cacheText, project) {
   return files.filter((file) => isMine(isAgentFile(file.path) ? sessions.get(sessionOf(file.path)) ?? file.cwd : file.cwd));
 }
 
+const SLICE_BYTES = 2 * 1024 * 1024;
+const CUT_END = /\uFFFD+$/;
+const CUT_START = /^\uFFFD+/;
+const CUT_MAX_BYTES = 3;
+const MARK_CHARS = 200;
+function bytesOf(text) {
+  let bytes = text.length;
+  for (let index = 0;index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 128)
+      continue;
+    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  }
+  return bytes;
+}
+function markOf(text) {
+  const mark = text.slice(-MARK_CHARS);
+  const first = mark.charCodeAt(0);
+  return first >= 56320 && first <= 57343 ? mark.slice(1) : mark;
+}
+async function readLines(io, path, offset, onLines) {
+  let at = offset;
+  let rest = "";
+  for (;; ) {
+    const raw = await io.read(path, { offset: at, length: SLICE_BYTES });
+    const size = bytesOf(raw);
+    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
+    const text = isLast ? raw : raw.replace(CUT_END, "");
+    at += bytesOf(text);
+    rest += text;
+    const cut = rest.lastIndexOf(`
+`) + 1;
+    if (cut > 0) {
+      if (!onLines(rest.slice(0, cut)))
+        return "";
+      rest = rest.slice(cut);
+    }
+    if (isLast || text === "")
+      return rest;
+  }
+}
+async function markAt(io, path, end) {
+  const length = Math.min(end, MARK_CHARS);
+  if (length <= 0)
+    return "";
+  const text = (await io.read(path, { offset: end - length, length }).catch(() => "")).replace(CUT_START, "");
+  return text.endsWith(`
+`) && bytesOf(text) <= length ? text : "";
+}
+
 const TAB$2 = "\t";
 const STAMP = '"timestamp":"';
 const STAMP_CHARS = 24;
@@ -1607,7 +1657,8 @@ function plainRows(path, text) {
         rows.push(row);
     }
   }
-  rows.push(["E", first, last].join(TAB$2));
+  rows.push(["E", first, last, bytesOf(text) + (text === "" || text.endsWith(`
+`) ? 0 : 1)].join(TAB$2));
   return `${rows.join(`
 `)}
 `;
@@ -1618,8 +1669,9 @@ const LIST_MATCH = LIST_TOOL_NAMES.map((name) => `index($0, "\\"name\\":\\"${nam
 const ASKS_AWK = String.raw`
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
-FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first = ""; last = ""; agent = index(file, "/subagents/") > 0; print "F\t" file }
+FNR == 1 { if (file != "") print "E\t" first "\t" last "\t" bytes; file = FILENAME; first = ""; last = ""; bytes = 0; agent = index(file, "/subagents/") > 0; print "F\t" file }
 {
+  bytes += length($0) + 1
   p = index($0, "\"timestamp\":\"")
   t = p ? substr($0, p + 13, 24) : ""
   if (p) { if (first == "") first = t; last = t }
@@ -1653,7 +1705,7 @@ FNR == 1 { if (file != "") print "E\t" first "\t" last; file = FILENAME; first =
   else if (isCall && ((LIST_MATCH) || (index($0, "\"name\":\"Bash\"") && (index($0, "codex") || index($0, "agy") || index($0, "agentapi"))))) print "A\t" $0
   else if (isCall) print "K\t" t
 }
-END { if (file != "") print "E\t" first "\t" last }
+END { if (file != "") print "E\t" first "\t" last "\t" bytes }
 `.replace("LIST_MATCH", () => LIST_MATCH).replaceAll("ADVISOR", () => ADVISOR_AWK);
 const TAB$1 = "\t";
 const SYNTHETIC = "<synthetic>";
@@ -1691,9 +1743,10 @@ function parseRows(text) {
       current = { path: line.slice(2), first: "", last: "", events: [], isWhole: false };
       files.push(current);
     } else if (line.startsWith("E\t") && current !== undefined) {
-      const [, first = "", last = ""] = line.split(TAB$1);
+      const [, first = "", last = "", bytes = "0"] = line.split(TAB$1);
       current.first = first;
       current.last = last;
+      current.bytes = Number(bytes);
       current.isWhole = true;
     } else if (current !== undefined) {
       const event = eventOf(line);
@@ -1716,12 +1769,26 @@ async function runAwk(io, paths) {
     return { files: [], isOk: false, didStart: false };
   }
 }
+function joinRows(rows, more) {
+  if (more === undefined)
+    return;
+  for (const event of more.events)
+    rows.events.push(event);
+  rows.first ||= more.first;
+  rows.last = more.last || rows.last;
+  rows.bytes = (rows.bytes ?? 0) + (more.bytes ?? 0);
+}
+const rowsOfLines = (path, text) => parseRows(plainRows(path, text))[0];
 async function readPlain(io, paths) {
   const files = [];
   for (const path of paths) {
-    const text = await io.read(path).catch(() => null);
-    if (text !== null)
-      files.push(...parseRows(plainRows(path, text)));
+    const rows = { path, first: "", last: "", events: [], isWhole: true, bytes: 0 };
+    const rest = await readLines(io, path, 0, (text) => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null);
+    if (rest === null)
+      continue;
+    if (rest !== "")
+      joinRows(rows, rowsOfLines(path, rest));
+    files.push(rows);
   }
   return files;
 }
@@ -3536,7 +3603,7 @@ const current = (walk) => walk.asks.at(-1);
 function startAsk(walk, line) {
   const before = current(walk);
   if (before !== undefined)
-    closeAsk(walk, before);
+    closeAsk(before);
   const draft = {
     id: `${walk.chat}:${line.uuid.slice(0, ID_CHARS)}`,
     chat: walk.chat,
@@ -3556,7 +3623,7 @@ function startAsk(walk, line) {
   };
   walk.asks.push({ draft, workMs: 0, usage: new Map, launched: [] });
 }
-function closeAsk(walk, ask) {
+function closeAsk(ask) {
   ask.draft.ms = ask.workMs;
   for (const usage of ask.usage.values()) {
     ask.draft.tokens += usage.input + usage.cacheWrite + usage.output;
@@ -3650,7 +3717,7 @@ function stepOf(track, ties) {
     startedAt: isSeen ? new Date(track.startedMs ?? 0).toISOString() : "",
     ms: isSeen ? track.workMs : 0,
     tools: track.tools,
-    subs: track.subs,
+    subs: [...track.subs],
     moreSubs: track.moreSubs,
     helpers: ties.get(track) ?? []
   };
@@ -3675,20 +3742,71 @@ function fileHelpers(walk, ties) {
     ask.draft.looseUses = loose;
   }
 }
-function digestChat(rows, spec) {
-  const walk = { chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {}, jobs: [] };
-  for (const event of rows.events)
+const newWalk = (spec) => ({ chat: spec.chat, lang: spec.lang, plan: emptyPlan(), asks: [], seen: new Set, clock: newClock(), dropped: {}, jobs: [] });
+function walkOn(walk, events) {
+  for (const event of events)
     onEvent(walk, event);
-  const last = current(walk);
+}
+function digestOf(walk) {
+  const asks = walk.asks.map((ask) => ({ ...ask, draft: { ...ask.draft, lists: [], helperUses: [], looseUses: [] } }));
+  const last = asks.at(-1);
   if (last !== undefined)
-    closeAsk(walk, last);
-  fileHelpers(walk, helpersByStep(walk.plan));
-  walk.asks.forEach((ask, index) => {
+    closeAsk(last);
+  fileHelpers({ plan: walk.plan, asks }, helpersByStep(walk.plan));
+  asks.forEach((ask, index) => {
     const isStart = ask.draft.scope === "first_task" || ask.draft.scope === "new_task";
     if (!isStart && index > 0)
-      ask.draft.follows = walk.asks[index - 1]?.draft.id ?? "";
+      ask.draft.follows = asks[index - 1]?.draft.id ?? "";
   });
-  return { asks: walk.asks.map((ask) => ask.draft), dropped: walk.dropped, jobs: walk.jobs };
+  return { asks: asks.map((ask) => ask.draft), dropped: { ...walk.dropped }, jobs: [...walk.jobs] };
+}
+
+const KEPT$1 = 8;
+const tails = new Map;
+function keep(path, tail) {
+  tails.delete(path);
+  tails.set(path, tail);
+  const [oldest] = tails.keys();
+  if (tails.size > KEPT$1 && oldest !== undefined)
+    tails.delete(oldest);
+}
+async function goOn(io, path, tail) {
+  let isKnown = false;
+  await readLines(io, path, tail.offset - bytesOf(tail.mark), (text) => {
+    const isFirst = !isKnown;
+    if (isFirst && !text.startsWith(tail.mark))
+      return false;
+    isKnown = true;
+    const added = isFirst ? text.slice(tail.mark.length) : text;
+    if (added === "")
+      return true;
+    walkOn(tail.walk, rowsOfLines(path, added)?.events ?? []);
+    tail.offset += bytesOf(added);
+    tail.mark = markOf(text);
+    return true;
+  });
+  return isKnown;
+}
+async function readWhole(io, spec) {
+  const rows = (await readRows(io, [spec.path])).find((one) => one.path === spec.path);
+  if (rows === undefined)
+    return null;
+  const walk = newWalk(spec);
+  walkOn(walk, rows.events);
+  const offset = rows.bytes ?? 0;
+  const mark = await markAt(io, spec.path, offset);
+  if (mark !== "")
+    keep(spec.path, { lang: spec.lang, offset, mark, walk });
+  return digestOf(walk);
+}
+async function chatDigest(io, spec) {
+  const tail = tails.get(spec.path);
+  tails.delete(spec.path);
+  if (tail !== undefined && tail.lang === spec.lang && await goOn(io, spec.path, tail).catch(() => false)) {
+    keep(spec.path, tail);
+    return digestOf(tail.walk);
+  }
+  return readWhole(io, spec);
 }
 
 const SOL_ORIGINATOR = "codex_exec";
@@ -4229,7 +4347,7 @@ async function refreshChat(io, chat, spec) {
   const isGone = Object.keys(cache.helpers).some((path) => !known.has(path));
   if (!isMainStale && staleHelpers.length === 0 && !isGone)
     return { cache, isRead: true };
-  const read = await readRows(io, [...isMainStale ? [chat.main.path] : [], ...staleHelpers.map((file) => file.path)]);
+  const read = await readRows(io, staleHelpers.map((file) => file.path));
   const byPath = new Map(read.map((rows) => [rows.path, rows]));
   const helpers = {};
   for (const file of chat.helpers) {
@@ -4240,11 +4358,11 @@ async function refreshChat(io, chat, spec) {
     else if (kept !== undefined)
       helpers[file.path] = kept;
   }
-  const mainRows = byPath.get(chat.main.path);
-  const main = mainRows === undefined ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest: digestChat(mainRows, { chat: id, lang: spec.lang, isLive: isLiveFile(chat.main, spec.nowMs) }) };
+  const digest = isMainStale ? await chatDigest(io, { path: chat.main.path, chat: id, lang: spec.lang }) : null;
+  const main = digest === null ? cache.main : { stamp: mainStamp(chat.main, spec.nowMs), digest };
   const next = { ...cache, main, helpers };
   await saveCache$1(io, spec.own, { chat: id, cache: next });
-  return { cache: next, isRead: !isMainStale || mainRows !== undefined };
+  return { cache: next, isRead: !isMainStale || digest !== null };
 }
 function runOf(helper, file, nowMs) {
   const { first, last: _last, meta, answers: _answers, jobs: _jobs, ...rest } = helper;
@@ -7132,7 +7250,7 @@ async function canRename($, path) {
 function ioOf$1($) {
   return {
     list: (dir) => $.fs.list(dir),
-    read: (path) => $.fs.read(path),
+    read: (path, range) => range === undefined ? $.fs.read(path) : $.fs.read(path, range),
     write: (path, text) => $.fs.write(path, text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),
@@ -7406,7 +7524,7 @@ const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
   return {
     list: (dir) => $.fs.list(dir),
-    read: (path) => $.fs.read(path),
+    read: (path, range) => range === undefined ? $.fs.read(path) : $.fs.read(path, range),
     write: (path, text) => $.fs.write(path, text),
     log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),

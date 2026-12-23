@@ -1,7 +1,8 @@
+import { bytesOf } from './asks-slices'
 import { LIST_TOOL_NAMES } from './leftoff'
 
 // ASKS_AWK (asks-awk.ts) line for line in TypeScript: the rows a machine with no awk (a stock Windows) reads instead,
-// slower and only for files the engine will read whole (under 4 MiB). Keep the two in step; tests run this one on
+// slower, a slice of the file at a time. Keep the two in step; tests run this one on
 // real JSONL lines, and a real-data check compares both.
 
 const TAB = '\t'
@@ -57,7 +58,7 @@ function assistantRows(line: string, spec: { isAgent: boolean; at: string; hasSt
   return rows
 }
 
-/** One transcript's rows, as ASKS_AWK prints them for it. */
+/** One transcript's rows (or a run of its whole lines'), as ASKS_AWK prints them for it. */
 export function plainRows(path: string, text: string): string {
   const isAgent = path.includes('/subagents/')
   const rows = [`F${TAB}${path}`]
@@ -76,7 +77,8 @@ export function plainRows(path: string, text: string): string {
       if (row !== null) rows.push(row)
     }
   }
-  rows.push(['E', first, last].join(TAB))
+  // awk counts a line break after every line, a last one without it too.
+  rows.push(['E', first, last, bytesOf(text) + (text === '' || text.endsWith('\n') ? 0 : 1)].join(TAB))
 
   return `${rows.join('\n')}\n`
 }

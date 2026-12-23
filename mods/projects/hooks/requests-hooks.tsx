@@ -64,7 +64,7 @@ async function canRename($: EngineInterface, path: string): Promise<boolean> {
 function ioOf($: EngineInterface): Io & LedgerIo {
   return {
     list: dir => $.fs.list(dir),
-    read: path => $.fs.read(path),
+    read: (path, range) => (range === undefined ? $.fs.read(path) : $.fs.read(path, range)),
     write: (path, text) => $.fs.write(path, text),
     log: text => $.ui.log(text, { to: 'debug' }),
     exists: path => $.fs.exists(path),

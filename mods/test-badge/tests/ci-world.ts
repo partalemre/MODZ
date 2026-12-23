@@ -3,7 +3,7 @@ import { mock } from 'claude-code/testing'
 // The host the CI watch runs against: a git repo whose branch has PR #7, and a fake `gh` answering from
 // what the test sets. Only process.run is faked for git and gh: the boundary the watch talks across.
 
-export type Check = { name: string; state: string; bucket: string; link: string }
+export type Check = { name: string; status: string; conclusion: string; detailsUrl: string; workflowName: string; startedAt: string }
 export type Gh = {
   calls: string[][]
   notes: string[]
@@ -19,17 +19,19 @@ export type Gh = {
   // The Bash tool's output for the next command, and whether it failed.
   bashOut: string
   isBashError: boolean
+  // What the chats of this machine share.
+  store: Record<string, unknown>
 }
 
 export const PR_URL = 'https://github.com/acme/shop/pull/7'
-export const pending = (name: string): Check => ({ name, state: 'IN_PROGRESS', bucket: 'pending', link: `https://github.com/acme/shop/actions/runs/1/job/${encodeURIComponent(name)}` })
-export const passed = (name: string): Check => ({ ...pending(name), state: 'SUCCESS', bucket: 'pass' })
-export const failed = (name: string): Check => ({ ...pending(name), state: 'FAILURE', bucket: 'fail' })
+export const pending = (name: string): Check => ({ name, status: 'IN_PROGRESS', conclusion: '', workflowName: 'CI', startedAt: '2026-10-29T12:00:00Z', detailsUrl: `https://github.com/acme/shop/actions/runs/1/job/${encodeURIComponent(name)}` })
+export const passed = (name: string): Check => ({ ...pending(name), status: 'COMPLETED', conclusion: 'SUCCESS' })
+export const failed = (name: string): Check => ({ ...pending(name), status: 'COMPLETED', conclusion: 'FAILURE' })
 
 export const newGh = (over: Partial<Gh> = {}): Gh => ({
   calls: [], notes: [], prompts: [], opened: [], isRepo: true, hasGh: true,
   branchPr: { number: 7, url: PR_URL, title: 'Add the checkout page', state: 'OPEN' },
-  checks: [pending('lint'), pending('test')], prState: 'OPEN', talk: 0, bashOut: '', isBashError: false, ...over,
+  checks: [pending('lint'), pending('test')], prState: 'OPEN', talk: 0, bashOut: '', isBashError: false, store: {}, ...over,
 })
 
 const out = (stdout: string, exitCode = 0) => ({ value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
@@ -39,19 +41,19 @@ function ghAnswer(gh: Gh, argv: string[]) {
   if (!gh.hasGh) throw new Error('gh: not found')
   const [, noun, verb, arg] = argv
   if (noun !== 'pr') return out('', 1)
-  if (verb === 'checks') return gh.checks === null ? out('no checks reported', 1) : out(JSON.stringify(gh.checks), 8)
-  const fields = argv[argv.indexOf('--json') + 1] ?? ''
-  if (fields.includes('reviews')) return out(JSON.stringify({ state: gh.prState, title: 'Add the checkout page', reviews: [], comments: commentsOf(gh.talk) }))
-  const pr = arg === '--json' ? gh.branchPr : { ...gh.branchPr, number: Number(arg) }
+  if (verb !== 'view' || gh.branchPr === null) return out('no pull requests found', 1)
+  const number = arg === '--json' ? gh.branchPr.number : Number(arg)
 
-  return gh.branchPr === null ? out('no pull requests found', 1) : out(JSON.stringify(pr))
+  return out(JSON.stringify({ ...gh.branchPr, number, state: gh.prState, reviews: [], comments: commentsOf(gh.talk), statusCheckRollup: gh.checks ?? [] }))
 }
 
 export async function setupCi($: any, on: any, spec: { gh: Gh; surface?: string; theme?: string; lang?: string; hasTests?: boolean }) {
   const { gh } = spec
   const clock = mock.clock(on)
   mock.env(on, { MODZ_LANG: spec.lang ?? 'en', ...(spec.theme === undefined ? {} : { MODZ_THEME: spec.theme }) })
-  for (const name of ['store.get', 'store.set', 'command.register', 'ui.log', 'ui.status', 'ui.toast']) on(name, () => ({ value: undefined }))
+  on('store.get', (_: any, e: any) => ({ value: gh.store[e.key] }))
+  on('store.set', (_: any, e: any) => ((gh.store[e.key] = e.value), { value: undefined }))
+  for (const name of ['command.register', 'ui.log', 'ui.status', 'ui.toast']) on(name, () => ({ value: undefined }))
   on('ui.open', (_: any, e: any) => (gh.opened.push(e.id), { value: { isPlaced: true } }))
   on('ui.notify', (_: any, e: any) => (gh.notes.push(e.text), { value: { isSent: true, channel: 'kitty' } }))
   on('prompt.submit', (_: any, e: any) => (gh.prompts.push(e.text), { text: e.text }))
@@ -84,12 +86,13 @@ export const modz = {
 export const hubOf = async ($: any) => JSON.parse((await $.command.run({ command: 'modz-hub', args: '' })).text)
 export const hrefsOf = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Link' })).map((link: any) => link.props.href)
 
-export const ghCalls = (gh: Gh, verb: string) => gh.calls.filter(argv => argv[0] === 'gh' && argv[2] === verb)
+// The looks at PR #7's checks: every `gh` the watch runs.
+export const looksOf = (gh: Gh) => gh.calls.filter(argv => argv[0] === 'gh')
 
-export async function bash($: any, gh: Gh, spec: { command: string; out?: string; isError?: boolean }) {
+export async function bash($: any, gh: Gh, spec: { command: string; out?: string; isError?: boolean; tool?: string }) {
   gh.bashOut = spec.out ?? ''
   gh.isBashError = spec.isError === true
-  await $.tool.call({ tool: 'Bash', command: spec.command })
+  await $.tool.call({ tool: spec.tool ?? 'Bash', command: spec.command })
 }
 
 export const bandOf = (surface: string) => ({

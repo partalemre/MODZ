@@ -1,12 +1,14 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, On, ProcessRunResult, Timer } from 'claude-code'
+import type { EngineInterface, On, Timer } from 'claude-code'
 
-import { checksOf, isGitPush, isPrCreate, prInfoOf, prPollOf, prRefOf } from './ci-parse'
+import { LOOK_FIELDS, lookAt, lookOf, run, shareLook } from './ci-look'
+import type { Look } from './ci-look'
+import { isGitPush, isPrCreate, prInfoOf, prRefOf } from './ci-parse'
 import { intervalOf, isBackoffPoll, newWatch, stepOf } from './ci-state'
 import type { Step } from './ci-state'
 import { notifyText } from './ci-text'
 import { hubCardOf } from './hub'
-import { CI_SLOW_POLL_MS, EMPTY, GH_TIMEOUT_MS } from './limits'
+import { CI_SLOW_POLL_MS, EMPTY } from './limits'
 import { words } from './words'
 import type { CiCard, CiWatch } from '../types'
 
@@ -21,21 +23,13 @@ const ciCardAtom = atom({ plugin: 'test-badge', key: 'ciCard' } as const, null a
 const enabledAtom = atom({ plugin: 'test-badge', key: 'isEnabled' } as const, true)
 const hubRef = { plugin: 'test-badge', key: 'hub' } as const
 
-const GH_ENV = { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' }
-const PR_FIELDS = 'number,url,headRefName,state,title'
-const CHECK_FIELDS = 'name,state,bucket,link'
-const POLL_FIELDS = 'state,title,reviews,comments'
+const PR_FIELDS = `number,url,${LOOK_FIELDS}`
 
 // A new watch bumps the generation, so a poll still out for the last one is dropped when it answers.
 const live = { timer: null as Timer | null, generation: 0, isPolling: false, cardId: 0 }
 type Start = { selector: string | null; isFreshRun: boolean }
 
 const debug = ($: EngineInterface, text: string) => $.ui.log(`test-badge: ${text}`, { to: 'debug' })
-
-// A command that cannot start (no gh, no git) or overruns is no answer: the watch stays quiet.
-async function run($: EngineInterface, argv: string[], cwd: string): Promise<ProcessRunResult | null> {
-  return $.process.run(argv, { cwd, env: GH_ENV, timeoutMs: GH_TIMEOUT_MS }).catch(() => null)
-}
 
 async function isGitRepo($: EngineInterface, cwd: string): Promise<boolean> {
   const out = await run($, ['git', 'rev-parse', '--is-inside-work-tree'], cwd)
@@ -79,7 +73,11 @@ async function startWatch($: EngineInterface, start: Start): Promise<void> {
   await writeHub($)
   await clearCard($)
   every($, { ms: intervalOf(0), generation, cwd })
-  if (!start.isFreshRun) await poll($, { generation, cwd })
+  const look = lookOf(out?.stdout ?? '')
+  // Right after a push the answer is still the last commit's: the first look is a minute later.
+  if (start.isFreshRun) return
+  await shareLook($, watch.url, look)
+  if (generation === live.generation) await take($, { generation, cwd }, { watch, look })
 }
 
 async function finish($: EngineInterface, step: Step): Promise<void> {
@@ -93,31 +91,29 @@ async function finish($: EngineInterface, step: Step): Promise<void> {
   if (sent === null || !sent.isSent) debug($, 'CI notification not sent')
 }
 
-async function answers($: EngineInterface, watch: CiWatch, cwd: string) {
-  const n = String(watch.number)
-  const checks = await run($, ['gh', 'pr', 'checks', n, '--json', CHECK_FIELDS], cwd)
-  const pr = await run($, ['gh', 'pr', 'view', n, '--json', POLL_FIELDS], cwd)
+type Spec = { generation: number; cwd: string }
 
-  // gh pr checks exits 8 while checks are pending and 1 when one failed: its JSON is read whatever the code.
-  return { checks: checks === null ? null : checksOf(checks.stdout), pr: pr === null || pr.exitCode !== 0 ? null : prPollOf(pr.stdout) }
+// What a look found, written; the watch then ends, slows down or goes on.
+async function take($: EngineInterface, spec: Spec, found: { watch: CiWatch; look: Look }): Promise<void> {
+  const step = stepOf(found.watch, { ...found.look, now: await $.clock.now() })
+  await update($, ciAtom, () => step.watch)
+  await writeHub($)
+  if (step.isDone) stop()
+  else if (isBackoffPoll(step.watch.polls)) every($, { ...spec, ms: CI_SLOW_POLL_MS })
+  await finish($, step)
 }
 
 // One poll at a time: a tick that comes while one is out is skipped, not queued.
-async function poll($: EngineInterface, spec: { generation: number; cwd: string }): Promise<void> {
+async function poll($: EngineInterface, spec: Spec): Promise<void> {
   if (live.isPolling) return
   live.isPolling = true
   try {
     const watch = await read($, ciAtom)
     if (watch === null || watch.phase !== 'watching' || spec.generation !== live.generation) return
     if (!(await read($, enabledAtom))) return stop()
-    const got = await answers($, watch, spec.cwd)
+    const look = await lookAt($, watch, spec.cwd)
     if (spec.generation !== live.generation) return
-    const step = stepOf(watch, { ...got, now: await $.clock.now() })
-    await update($, ciAtom, () => step.watch)
-    await writeHub($)
-    if (step.isDone) stop()
-    else if (isBackoffPoll(step.watch.polls)) every($, { generation: spec.generation, cwd: spec.cwd, ms: CI_SLOW_POLL_MS })
-    await finish($, step)
+    await take($, { generation: spec.generation, cwd: spec.cwd }, { watch, look })
   } finally {
     live.isPolling = false
   }
@@ -145,7 +141,8 @@ export function hookCi(on: On): void {
     return done
   }).catch(($, e, next) => next(e))
 
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+  // Windows has PowerShell beside Bash.
+  on('tool.call', { tool: /^(Bash|PowerShell)$/ }, async ($, e, next) => {
     const result = await next(e)
     const command = String((e as { command?: unknown }).command ?? '')
     if (result.deny !== undefined || result.isError === true) return result

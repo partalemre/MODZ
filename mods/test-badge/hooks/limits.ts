@@ -18,6 +18,8 @@ export const EMPTY: TestBadge = { tests: null, lint: null, root: null, finishedA
 export const CI_POLL_MS = 60_000
 export const CI_SLOW_POLL_MS = 180_000
 export const CI_BACKOFF_AFTER_POLLS = 10
+// How old another chat's look at the same PR may be to stand for one's own: half a poll, so no chat hears late.
+export const CI_SHARE_MS = 30_000
 export const CI_MAX_WATCH_MS = 90 * 60_000
 // After a push the first polls may still show the last commit's finished run: such a finish counts only
 // once a check was seen pending, or after this many polls (then quietly, as nothing was heard finishing).

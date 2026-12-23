@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { fixedInks } from './inks'
 
-import { PR_URL, bandOf, bash, failed, ghCalls, hrefsOf, hubOf, modz, newGh, paneOf, passed, pending, setupCi, shownText } from './ci-world'
+import { PR_URL, bandOf, bash, failed, hrefsOf, hubOf, looksOf, modz, newGh, paneOf, passed, pending, setupCi, shownText } from './ci-world'
 
 const SURFACES = ['terminal', 'desktop'] as const
 const MINUTE = 60_000
@@ -12,11 +12,11 @@ test('a session that opens on a branch with an open PR polls its checks at once,
   const gh = newGh()
   const clock = await setupCi($, on, { gh })
 
-  expect(ghCalls(gh, 'view')[0]).toEqual(['gh', 'pr', 'view', '--json', 'number,url,headRefName,state,title'])
-  expect(ghCalls(gh, 'checks')).toEqual([['gh', 'pr', 'checks', '7', '--json', 'name,state,bucket,link']])
+  // One process for the PR and its checks, not one each.
+  expect(looksOf(gh)).toEqual([['gh', 'pr', 'view', '--json', 'number,url,state,title,reviews,comments,statusCheckRollup']])
   expect((await hubOf($)).detail).toBe('GitHub 0/2 · 2 running')
   await clock.advance(MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(2)
+  expect(looksOf(gh).slice(1)).toEqual([['gh', 'pr', 'view', '7', '--json', 'state,title,reviews,comments,statusCheckRollup']])
 })
 
 const QUIET = { 'no git repo': { isRepo: false }, 'no gh': { hasGh: false }, 'no PR on the branch': { branchPr: null } }
@@ -25,10 +25,12 @@ for (const [why, over] of Object.entries(QUIET)) {
     const gh = newGh(over)
     const clock = await setupCi($, on, { gh })
     await bash($, gh, { command: 'git push' })
+    await clock.settle()
+    const asked = looksOf(gh).length
     await clock.advance(5 * MINUTE)
 
-    expect(ghCalls(gh, 'checks')).toEqual([])
-    if (why === 'no git repo') expect(gh.calls.filter(argv => argv[0] === 'gh')).toEqual([])
+    expect(looksOf(gh)).toHaveLength(asked)
+    if (why === 'no git repo') expect(asked).toBe(0)
     expect((await hubOf($))?.detail ?? '').toBe('')
   })
 }
@@ -40,10 +42,10 @@ test('Claude opening a PR starts a watch on the PR its output names, first poll 
 
   await bash($, gh, { command: 'gh pr create --fill', out: `Creating pull request\n${PR_URL}\n` })
   await clock.settle()
-  expect(ghCalls(gh, 'view').at(-1)).toEqual(['gh', 'pr', 'view', '7', '--json', 'number,url,headRefName,state,title'])
-  expect(ghCalls(gh, 'checks')).toEqual([])
+  expect(looksOf(gh).at(-1)?.slice(0, 5)).toEqual(['gh', 'pr', 'view', '7', '--json'])
+  const asked = looksOf(gh).length
   await clock.advance(MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(1)
+  expect(looksOf(gh)).toHaveLength(asked + 1)
 })
 
 test('a git push restarts the watch on the branch PR; a failed push or another command does not', async ($: any, on: any) => {
@@ -51,16 +53,17 @@ test('a git push restarts the watch on the branch PR; a failed push or another c
   const clock = await setupCi($, on, { gh })
   // The run at session open was already over: the watch stopped quietly.
   await clock.advance(5 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(1)
+  expect(looksOf(gh)).toHaveLength(1)
   await bash($, gh, { command: 'git push --force', out: 'rejected', isError: true })
   await bash($, gh, { command: 'git status' })
   await clock.advance(2 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(1)
+  expect(looksOf(gh)).toHaveLength(1)
 
   gh.checks = [pending('lint')]
   await bash($, gh, { command: 'git push' })
+  // The push asks which PR this is; its checks a minute later.
   await clock.advance(MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(2)
+  expect(looksOf(gh)).toHaveLength(3)
   expect(gh.notes).toEqual([])
 })
 
@@ -90,7 +93,7 @@ for (const surface of SURFACES) {
     expect(await band.find({ key: 'tb-ci-ask' })).toBeUndefined()
     // Finished: the watch stops polling and never notifies again.
     await clock.advance(10 * MINUTE)
-    expect(ghCalls(gh, 'checks')).toHaveLength(2)
+    expect(looksOf(gh)).toHaveLength(2)
     expect(gh.notes).toHaveLength(1)
   })
 
@@ -108,7 +111,7 @@ for (const surface of SURFACES) {
   })
 
   test(`${surface}: the Tests pane's CI section lists each check with its state and links`, async ($: any, on: any) => {
-    const gh = newGh({ checks: [passed('lint'), pending('test'), { ...failed('e2e'), link: '' }], talk: 1 })
+    const gh = newGh({ checks: [passed('lint'), pending('test'), { ...failed('e2e'), detailsUrl: '' }], talk: 1 })
     const clock = await setupCi($, on, { gh, surface })
     gh.talk = 3
     await clock.advance(MINUTE)
@@ -144,17 +147,17 @@ test('a long run backs off to a poll every three minutes after ten, and stops wh
   const gh = newGh()
   const clock = await setupCi($, on, { gh })
   await clock.advance(9 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(10)
+  expect(looksOf(gh)).toHaveLength(10)
   await clock.advance(2 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(10)
+  expect(looksOf(gh)).toHaveLength(10)
   await clock.advance(MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(11)
+  expect(looksOf(gh)).toHaveLength(11)
 
   gh.prState = 'MERGED'
   await clock.advance(3 * MINUTE)
   expect((await hubOf($)).detail).toBe('Change request #7 merged')
   await clock.advance(30 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(12)
+  expect(looksOf(gh)).toHaveLength(12)
   expect(gh.notes).toEqual([])
 })
 
@@ -163,8 +166,38 @@ test('/test-badge off stops the watch; on looks for the branch PR again', async 
   const clock = await setupCi($, on, { gh })
   await $.command.run({ command: 'test-badge', args: 'off' })
   await clock.advance(5 * MINUTE)
-  expect(ghCalls(gh, 'checks')).toHaveLength(1)
+  expect(looksOf(gh)).toHaveLength(1)
   await $.command.run({ command: 'test-badge', args: 'on' })
   await clock.settle()
-  expect(ghCalls(gh, 'checks')).toHaveLength(2)
+  expect(looksOf(gh)).toHaveLength(2)
+})
+
+test('a push from the PowerShell tool restarts the watch too', async ($: any, on: any) => {
+  const gh = newGh({ checks: [passed('lint')] })
+  const clock = await setupCi($, on, { gh })
+  await bash($, gh, { command: 'git push', tool: 'PowerShell' })
+  await clock.settle()
+  expect(looksOf(gh)).toHaveLength(2)
+})
+
+const sharedAt = (at: number) => ({ 'ci-looks': { [PR_URL]: { at, checks: [{ name: 'lint', state: 'fail', link: null }], pr: { title: 'Add the checkout page', state: 'open', talk: 0 } } } })
+
+test('a look another chat just took at the same PR stands for this one, with no process', WITH_HUB, async ($: any, on: any) => {
+  const gh = newGh()
+  const clock = await setupCi($, on, { gh })
+  await clock.advance(50_000)
+  gh.store = sharedAt(await clock.now())
+  await clock.advance(10_000)
+  expect(looksOf(gh)).toHaveLength(1)
+  expect(gh.notes).toEqual(['Automatic checks on GitHub failed: lint · #7'])
+})
+
+test('a look from before the push, or an old one, is not taken for this one', async ($: any, on: any) => {
+  const gh = newGh()
+  const clock = await setupCi($, on, { gh })
+  const opened = await clock.now()
+  gh.store = sharedAt(opened)
+  await clock.advance(MINUTE)
+  expect(looksOf(gh)).toHaveLength(2)
+  expect(gh.notes).toEqual([])
 })

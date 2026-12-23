@@ -34,19 +34,27 @@ test('gh pr create and git push start a watch; look-alikes do not', () => {
   expect(isGitPush('git status')).toBe(false)
 })
 
-test('gh JSON is read field by field: buckets map to four states, links only over https', () => {
-  const json = JSON.stringify([
-    { name: 'lint', state: 'SUCCESS', bucket: 'pass', link: 'https://github.com/acme/shop/actions/runs/1' },
-    { name: 'test', state: 'FAILURE', bucket: 'fail', link: 'javascript:alert(1)' },
-    { name: 'deploy', state: 'SKIPPED', bucket: 'skipping' },
-    { name: 'e2e', state: 'CANCELLED', bucket: 'cancel' },
-    { name: 'build', state: 'QUEUED', bucket: 'pending' },
-    { state: 'nameless' },
-  ])
+test('gh JSON is read field by field: outcomes map to four states, links only over https', () => {
+  const ran = (name: string, conclusion: string, rest = {}) => ({ name, status: 'COMPLETED', conclusion, workflowName: 'CI', startedAt: '2026-10-29T12:00:00Z', ...rest })
+  const json = JSON.stringify({ statusCheckRollup: [
+    ran('lint', 'SUCCESS', { detailsUrl: 'https://github.com/acme/shop/actions/runs/1' }),
+    ran('test', 'FAILURE', { detailsUrl: 'javascript:alert(1)' }),
+    ran('deploy', 'SKIPPED'),
+    ran('e2e', 'CANCELLED'),
+    { name: 'build', status: 'QUEUED', conclusion: '' },
+    { context: 'preview', state: 'SUCCESS', targetUrl: 'https://preview.example.com' },
+    { context: 'cover', state: 'PENDING' },
+    { status: 'nameless' },
+  ] })
   expect(checksOf(json)).toEqual([
     check('lint', 'pass', 'https://github.com/acme/shop/actions/runs/1'), check('test', 'fail'), check('deploy', 'skipped'), check('e2e', 'fail'), check('build', 'pending'),
+    check('preview', 'pass', 'https://preview.example.com'), check('cover', 'pending'),
   ])
-  expect(checksOf("no checks reported on the 'main' branch")).toBeNull()
+  // A run again stands for the one before it, in whichever order gh lists them; another workflow's job is its own.
+  const again = [ran('test', 'SUCCESS', { startedAt: '2026-10-29T13:00:00Z' }), ran('test', 'FAILURE'), ran('test', 'FAILURE', { workflowName: 'Nightly' })]
+  expect(checksOf(JSON.stringify({ statusCheckRollup: again }))).toEqual([check('test', 'pass'), check('test', 'fail')])
+  expect(checksOf('{"statusCheckRollup":[]}')).toBeNull()
+  expect(checksOf('no pull requests found')).toBeNull()
   expect(prInfoOf(JSON.stringify({ number: 7, url: PR.url, title: 'x', state: 'MERGED', headRefName: 'b' }))).toMatchObject({ number: 7, state: 'merged' })
   expect(prInfoOf('{"number":"7"}')).toBeNull()
   expect(prPollOf(JSON.stringify({ state: 'OPEN', title: 't', reviews: [{}, {}], comments: [{}] }))).toEqual({ title: 't', state: 'open', talk: 3 })

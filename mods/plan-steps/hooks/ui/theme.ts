@@ -14,7 +14,7 @@ const DARK: Base = {
 }
 const LIGHT: Base = {
   line: 'rgba(0,0,0,.14)', lineStrong: 'rgba(0,0,0,.22)', track: 'rgba(0,0,0,.08)',
-  hi: 'rgba(0,0,0,.90)', mid: 'rgba(0,0,0,.68)', lo: 'rgba(0,0,0,.52)', on: '#FFFFFF',
+  hi: 'rgba(0,0,0,.90)', mid: 'rgba(0,0,0,.68)', lo: 'rgba(0,0,0,.56)', on: '#FFFFFF',
 }
 
 const HEX_RADIX = 16
@@ -27,12 +27,12 @@ const tone = (fg: string): Tone => ({ fg, tint: alphaOf(fg, TINT), line: alphaOf
 // Role fgs per scheme (DESIGN.md rule C); tint and line are the fg at a low alpha, so they sit on any ground.
 const ROLES = {
   run: { dark: tone('#B19CF3'), light: tone('#6243C4') },
-  ok: { dark: tone('#6FC593'), light: tone('#1F6E43') },
-  danger: { dark: tone('#F2727F'), light: tone('#C0263A') },
-  edit: { dark: tone('#E58A5F'), light: tone('#A94A26') },
-  amber: { dark: tone('#E9B949'), light: tone('#8A6000') },
-  tide: { dark: tone('#7FB6E8'), light: tone('#2464A0') },
-  plan: { dark: tone('#E07BC0'), light: tone('#A8337F') },
+  ok: { dark: tone('#6FC593'), light: tone('#1F6C42') },
+  danger: { dark: tone('#F2727F'), light: tone('#B32336') },
+  edit: { dark: tone('#E58A5F'), light: tone('#9C4423') },
+  amber: { dark: tone('#E9B949'), light: tone('#7F5800') },
+  tide: { dark: tone('#7FB6E8'), light: tone('#23629C') },
+  plan: { dark: tone('#E07BC0'), light: tone('#A2317B') },
 } satisfies Record<string, { dark: Tone; light: Tone }>
 
 type RoleName = keyof typeof ROLES

@@ -2584,8 +2584,8 @@ const LIGHT$1 = {
 };
 const ROLES$1 = {
   run: { dark: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" }, light: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" } },
-  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" } },
-  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" } }
+  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6C42", tint: "#E4F4EA", line: "#B5DEC4" } },
+  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#B32336", tint: "#FCE8EA", line: "#F1B9C0" } }
 };
 function palette$1(isLight) {
   const mode = isLight ? "light" : "dark";
@@ -3565,21 +3565,21 @@ function opensWith(path, editor) {
 
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
 const HEX_RADIX = 16;
 function alphaOf(hex, alpha) {
   const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
   return `rgba(${channels.join(",")},${alpha})`;
 }
 const ROLE_FG = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
   run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
 };
 function paletteOf(isLight) {
   const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;

@@ -9,16 +9,16 @@ export type RoleName = 'read' | 'edit' | 'run' | 'ok' | 'warn' | 'danger' | 'pla
 // on the app's navy as on a warm grey. The same values kit's neutrals take; this mod keeps its own copy.
 const ink = (rgb: string, a: number): string => `rgba(${rgb},${a})`
 const DARK: Neutrals = { sheet: 'transparent', card: ink('255,255,255', 0.05), inset: ink('255,255,255', 0.05), line: ink('255,255,255', 0.14), lineStrong: ink('255,255,255', 0.24), track: ink('255,255,255', 0.1), hi: ink('255,255,255', 0.92), mid: ink('255,255,255', 0.72), lo: ink('255,255,255', 0.52) }
-const LIGHT: Neutrals = { sheet: 'transparent', card: ink('0,0,0', 0.04), inset: ink('0,0,0', 0.04), line: ink('0,0,0', 0.14), lineStrong: ink('0,0,0', 0.22), track: ink('0,0,0', 0.08), hi: ink('0,0,0', 0.9), mid: ink('0,0,0', 0.68), lo: ink('0,0,0', 0.52) }
+const LIGHT: Neutrals = { sheet: 'transparent', card: ink('0,0,0', 0.04), inset: ink('0,0,0', 0.04), line: ink('0,0,0', 0.14), lineStrong: ink('0,0,0', 0.22), track: ink('0,0,0', 0.08), hi: ink('0,0,0', 0.9), mid: ink('0,0,0', 0.68), lo: ink('0,0,0', 0.56) }
 
 const ROLES: Record<RoleName, { dark: Role; light: Role }> = {
-  read: { dark: { fg: '#7FB6E8', tint: '#1E2B37', line: '#2F4A63' }, light: { fg: '#2464A0', tint: '#E7F0F9', line: '#B9D3EC' } },
-  edit: { dark: { fg: '#E58A5F', tint: '#38251D', line: '#6A3E2D' }, light: { fg: '#A94A26', tint: '#FBEDE6', line: '#EFC6B4' } },
+  read: { dark: { fg: '#7FB6E8', tint: '#1E2B37', line: '#2F4A63' }, light: { fg: '#23629C', tint: '#E7F0F9', line: '#B9D3EC' } },
+  edit: { dark: { fg: '#E58A5F', tint: '#38251D', line: '#6A3E2D' }, light: { fg: '#9C4423', tint: '#FBEDE6', line: '#EFC6B4' } },
   run: { dark: { fg: '#B19CF3', tint: '#29243D', line: '#4A3F75' }, light: { fg: '#6243C4', tint: '#F0ECFC', line: '#CFC3F3' } },
-  ok: { dark: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' }, light: { fg: '#1F6E43', tint: '#E4F4EA', line: '#B5DEC4' } },
-  warn: { dark: { fg: '#E9B949', tint: '#332D19', line: '#66552A' }, light: { fg: '#8A6000', tint: '#FBF2D9', line: '#EBD48F' } },
-  danger: { dark: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' }, light: { fg: '#C0263A', tint: '#FCE8EA', line: '#F1B9C0' } },
-  plan: { dark: { fg: '#E07BC0', tint: '#351F2E', line: '#6B3A5C' }, light: { fg: '#A8337F', tint: '#FBE9F4', line: '#EDBFDC' } },
+  ok: { dark: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' }, light: { fg: '#1F6C42', tint: '#E4F4EA', line: '#B5DEC4' } },
+  warn: { dark: { fg: '#E9B949', tint: '#332D19', line: '#66552A' }, light: { fg: '#7F5800', tint: '#FBF2D9', line: '#EBD48F' } },
+  danger: { dark: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' }, light: { fg: '#B32336', tint: '#FCE8EA', line: '#F1B9C0' } },
+  plan: { dark: { fg: '#E07BC0', tint: '#351F2E', line: '#6B3A5C' }, light: { fg: '#A2317B', tint: '#FBE9F4', line: '#EDBFDC' } },
 }
 
 export const palette = (isLight: boolean): Neutrals => (isLight ? LIGHT : DARK)

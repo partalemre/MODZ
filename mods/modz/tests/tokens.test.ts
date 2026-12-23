@@ -27,7 +27,7 @@ test('every role, search too, has a hex fg and alpha tint and line in both schem
       expect([role, HEX.test(fg), ALPHA.test(tint), ALPHA.test(line)]).toEqual([role, true, true, true])
     }
   }
-  expect([DARK.roles.search.fg, LIGHT.roles.search.fg]).toEqual(['#5CC8C2', '#12757A'])
+  expect([DARK.roles.search.fg, LIGHT.roles.search.fg]).toEqual(['#5CC8C2', '#10696E'])
 })
 
 test('a kit drawing that uses a live loop carries its keyframes, once, with reduced motion last', () => {

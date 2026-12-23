@@ -2,20 +2,22 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { pastsOf } from './past'
-import { EMPTY_LOG, isLog } from './past-log'
+import { hasStoredLog, keepLog, keptLog } from './past-keep'
+import { EMPTY_LOG } from './past-log'
 import { scanLog } from './past-scan'
 import type { ScanIo } from './past-scan'
 import { HUB_PANE } from './hub'
 import type { HudLog } from '../types'
 
-// The Usage pane's history: the transcripts' folder from the session's own transcript path, the log kept in the
-// store across sessions, and a read of the changed transcripts as the pane opens and then at most every few
+// The Usage pane's history: the transcripts' folder from the session's own transcript path, the log kept in a
+// file of its own across sessions (past-keep.ts), and a read of the changed transcripts as the pane opens and then at most every few
 // minutes while it stays open, in a dispatch of its own and one at a time. Until a read has worked nothing shows.
 
 const PANE = 'hud-pro'
-const LOG_KEY = 'hud-pro.past'
 // The transcripts are read again at most this often, and only while the pane is open.
 export const PAST_REFRESH_MS = 300_000
+// After the start's own work: moving a log left in the store reads and writes megabytes, once.
+const MOVE_AFTER_MS = 5_000
 
 const pastAtom = atom({ plugin: 'hud-pro', key: 'past' } as const, null)
 const rootAtom = atom({ plugin: 'hud-pro', key: 'pastRoot' } as const, '')
@@ -37,15 +39,15 @@ export const rootOf = (transcript: string): string => (transcript.endsWith('.jso
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 function scanIo($: EngineInterface): ScanIo {
-  return { list: dir => $.fs.list(dir), spawn: argv => $.process.spawn({ argv }) }
+  return { list: dir => $.fs.list(dir), spawn: argv => $.process.spawn({ argv }), read: (path, range) => $.fs.read(path, range) }
 }
 
 // The last log a read came to, from an earlier session: shown until the next read.
-async function loadLog($: EngineInterface): Promise<void> {
-  if (kept.isLoaded) return
+async function loadLog($: EngineInterface, root: string): Promise<void> {
+  if (kept.isLoaded || root === '') return
   kept.isLoaded = true
-  const saved = await $.store.get(LOG_KEY).catch(() => undefined)
-  if (!isLog(saved)) return
+  const saved = await keptLog($, root)
+  if (saved === null) return
   kept.log = saved
   const nowMs = await $.clock.now()
   await update($, pastAtom, () => pastsOf(saved.days, nowMs))
@@ -57,7 +59,7 @@ async function readTranscripts($: EngineInterface, root: string): Promise<void> 
     const log = await scanLog(scanIo($), { root, log: kept.log ?? EMPTY_LOG, nowMs })
     kept.log = log
     await update($, pastAtom, () => pastsOf(log.days, nowMs))
-    await $.store.set(LOG_KEY, log).catch((error: unknown) => $.ui.log(`hud-pro: history not kept (${why(error)})`, { to: 'debug' }))
+    await keepLog($, root, log)
   } catch (error) {
     $.ui.log(`hud-pro: transcripts not readable (${why(error)})`, { to: 'debug' })
   } finally {
@@ -67,8 +69,8 @@ async function readTranscripts($: EngineInterface, root: string): Promise<void> 
 
 // A read starts when the last one is old.
 export async function readIfOld($: EngineInterface): Promise<void> {
-  await loadLog($)
   const root = await read($, rootAtom)
+  await loadLog($, root)
   const nowMs = await $.clock.now()
   const lastMs = Math.max(kept.log?.at ?? Number.NEGATIVE_INFINITY, kept.triedAt)
   if (root === '' || kept.isReading || nowMs - lastMs < PAST_REFRESH_MS) return
@@ -102,13 +104,21 @@ export async function startReading($: EngineInterface): Promise<void> {
   }
 }
 
+// A log still in the store weighs on every write of a limit, whether or not the pane is ever opened.
+async function moveLog($: EngineInterface, root: string): Promise<void> {
+  if (!kept.isLoaded && (await hasStoredLog($))) await loadLog($, root)
+}
+
 type On = Parameters<Register>[0]
 
 export function onPast(on: On) {
   // Every classic event carries the transcript's path; the start is enough.
   on('classic.SessionStart', async ($, e, next) => {
     const root = rootOf(typeof e.transcript_path === 'string' ? e.transcript_path : '')
-    if (root !== '') await update($, rootAtom, () => root)
+    if (root !== '') {
+      await update($, rootAtom, () => root)
+      $.clock.after(MOVE_AFTER_MS, () => void moveLog($, root))
+    }
 
     return next(e)
   }).catch(($, e, next) => next(e))

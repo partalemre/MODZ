@@ -42,12 +42,23 @@ async function forecastsOf($: EngineInterface, usage: HudUsage | null): Promise<
   return forecastsFrom({ history: await read($, historyAtom), turns: await read($, contextTurnsAtom), usage })
 }
 
+// One count at a time: a draw and a reading that come together share it.
+let reading: Promise<ContextView | null> | null = null
+
 // The window by category: the local estimate, read again once it is stale. The pane reads it while it draws, and
 // each reading reads it too, so the memory meter above the prompt says the same figure (memory.ts).
 export async function breakdownView($: EngineInterface): Promise<ContextView | null> {
   const nowMs = await $.clock.now()
   const fresh = freshBreakdown(nowMs)
   if (fresh !== undefined) return fresh
+  reading ??= readBreakdown($, nowMs).finally(() => {
+    reading = null
+  })
+
+  return reading
+}
+
+async function readBreakdown($: EngineInterface, nowMs: number): Promise<ContextView | null> {
   try {
     return keepBreakdown(nowMs, (await $.session.usage({ breakdown: 'summary' })).context.breakdown)
   } catch {

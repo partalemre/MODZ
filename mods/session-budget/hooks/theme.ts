@@ -20,7 +20,7 @@ const NEUTRALS = {
   track: ink(0.1, 0.08),
   hi: ink(0.92, 0.9),
   mid: ink(0.72, 0.68),
-  lo: ink(0.52, 0.52),
+  lo: ink(0.52, 0.56),
 } as const satisfies Record<string, Pair>
 
 const HEX_RADIX = 16
@@ -36,13 +36,13 @@ const role = ([dark, light]: [string, string]): RoleColors => ({
 })
 
 const ROLES: Readonly<Record<Role, RoleColors>> = {
-  read: role(['#7FB6E8', '#2464A0']),
-  edit: role(['#E58A5F', '#A94A26']),
+  read: role(['#7FB6E8', '#23629C']),
+  edit: role(['#E58A5F', '#9C4423']),
   run: role(['#B19CF3', '#6243C4']),
-  ok: role(['#6FC593', '#1F6E43']),
-  warn: role(['#E9B949', '#8A6000']),
-  danger: role(['#F2727F', '#C0263A']),
-  plan: role(['#E07BC0', '#A8337F']),
+  ok: role(['#6FC593', '#1F6C42']),
+  warn: role(['#E9B949', '#7F5800']),
+  danger: role(['#F2727F', '#B32336']),
+  plan: role(['#E07BC0', '#A2317B']),
 }
 
 export const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`

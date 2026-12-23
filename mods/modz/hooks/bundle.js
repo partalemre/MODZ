@@ -887,7 +887,8 @@ function installedFrom(installedText, market) {
   const suffix = `@${market}`;
   return isRecord$2(plugins) ? Object.keys(plugins).filter((key) => key.endsWith(suffix)).map((key) => key.slice(0, -suffix.length)).sort() : [];
 }
-const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
+const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(`
+`);
 function updatesCard(updates, at) {
   const say = updateWords();
   if (updates.hasNew && updates.isAuto)
@@ -2174,14 +2175,14 @@ function pixelWord(word, o) {
 const HEX_RADIX$6 = 16;
 const alphaOf$6 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$6)).join(",")},${alpha})`;
 const ROLE_FG$3 = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
   run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
 };
 function paletteOf$4(isLight, inks) {
   const n = Object.fromEntries(Object.entries(inks.alphas).map(([key, alpha]) => [key, `rgba(${inks.base},${alpha})`]));
@@ -2201,7 +2202,7 @@ const LIGHT$7 = paletteOf$4(true, {
   base: "0,0,0",
   tint: 0.1,
   line: 0.32,
-  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52 }
+  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56 }
 });
 const ROLE_NAMES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const FONT$3 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
@@ -3923,14 +3924,14 @@ const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
       f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
   }
 });
-const TIDE$2 = { m: "#7FB6E8", d: "#2464A0" };
-const KILN$2 = { m: "#E58A5F", d: "#A94A26" };
+const TIDE$2 = { m: "#7FB6E8", d: "#23629C" };
+const KILN$2 = { m: "#E58A5F", d: "#9C4423" };
 const IRIS$2 = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON$2 = { m: "#5CC8C2", d: "#12757A" };
-const MOSS$2 = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID$2 = { m: "#E07BC0", d: "#A8337F" };
-const AMBER$2 = { m: "#E9B949", d: "#8A6000" };
-const FLARE$3 = { m: "#F2727F", d: "#C0263A" };
+const LAGOON$2 = { m: "#5CC8C2", d: "#10696E" };
+const MOSS$2 = { m: "#6FC593", d: "#1F6C42" };
+const ORCHID$2 = { m: "#E07BC0", d: "#A2317B" };
+const AMBER$2 = { m: "#E9B949", d: "#7F5800" };
+const FLARE$3 = { m: "#F2727F", d: "#B32336" };
 const WHITE$1 = "#F4F3EE";
 const EDGE$4 = "#B4B2A6";
 const STEEL$1 = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
@@ -6346,7 +6347,7 @@ const FONT$2 = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,s
 const ink$1 = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
 const HI = ink$1(0.9, 0.92);
 const MID = ink$1(0.68, 0.72);
-const LO = ink$1(0.52, 0.52);
+const LO = ink$1(0.56, 0.52);
 const TRACK$1 = ink$1(0.08, 0.1);
 const NEUTRALS$3 = {
   t: HI,
@@ -6372,14 +6373,14 @@ const role$1 = (light, dark) => ({
   line: [alphaOf$5(light, LINE$2[0]), alphaOf$5(dark, LINE$2[1])]
 });
 const ROLES$5 = {
-  read: role$1("#2464A0", "#7FB6E8"),
-  edit: role$1("#A94A26", "#E58A5F"),
-  plan: role$1("#A8337F", "#E07BC0"),
+  read: role$1("#23629C", "#7FB6E8"),
+  edit: role$1("#9C4423", "#E58A5F"),
+  plan: role$1("#A2317B", "#E07BC0"),
   run: role$1("#6243C4", "#B19CF3"),
-  search: role$1("#12757A", "#5CC8C2"),
-  ok: role$1("#1F6E43", "#6FC593"),
-  warn: role$1("#8A6000", "#E9B949"),
-  danger: role$1("#C0263A", "#F2727F")
+  search: role$1("#10696E", "#5CC8C2"),
+  ok: role$1("#1F6C42", "#6FC593"),
+  warn: role$1("#7F5800", "#E9B949"),
+  danger: role$1("#B32336", "#F2727F")
 };
 const rulesOf = (side) => {
   const fills = Object.entries(NEUTRALS$3).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
@@ -6593,7 +6594,7 @@ const CARD_CSS = `<style>
 .hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
 .cd{opacity:0;translate:0 6px;pointer-events:none;transition:opacity .14s ease-out,translate .22s cubic-bezier(.2,.8,.2,1)}.hk:hover+.cd{opacity:1;translate:0 0;transition-delay:.06s}
 .lift{transition:translate .2s cubic-bezier(.2,.8,.2,1)}
-.cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.52)}
+.cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.56)}
 @media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:rgba(12,14,20,.9);stroke:rgba(255,255,255,.14)}.ct{fill:rgba(255,255,255,.92)}.cl{fill:rgba(255,255,255,.52)}}
 </style>`;
 const hopCss = (keys) => `<style>${keys.map((key) => `g:has(>.hk:hover+.cd-${key}) .lift-${key}{translate:0 -5px}`).join("")}</style>`;
@@ -7785,21 +7786,21 @@ function opensWith(path, editor) {
 
 const ROLES$4 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
 const HEX_RADIX$4 = 16;
 function alphaOf$4(hex, alpha) {
   const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4));
   return `rgba(${channels.join(",")},${alpha})`;
 }
 const ROLE_FG$2 = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
   run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
 };
 function paletteOf$3(isLight) {
   const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
@@ -9204,13 +9205,13 @@ const AUTO$1 = { mode: "auto", isLight: false };
 const NEUTRALS$2 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
 const ROLES$3 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
 const ROLE_FG$1 = {
-  tide: ["#7FB6E8", "#2464A0"],
-  kiln: ["#E58A5F", "#A94A26"],
+  tide: ["#7FB6E8", "#23629C"],
+  kiln: ["#E58A5F", "#9C4423"],
   iris: ["#B19CF3", "#6243C4"],
-  moss: ["#6FC593", "#1F6E43"],
-  amber: ["#E9B949", "#8A6000"],
-  flare: ["#F2727F", "#C0263A"],
-  orchid: ["#E07BC0", "#A8337F"]
+  moss: ["#6FC593", "#1F6C42"],
+  amber: ["#E9B949", "#7F5800"],
+  flare: ["#F2727F", "#B32336"],
+  orchid: ["#E07BC0", "#A2317B"]
 };
 const HEX_RADIX$3 = 16;
 const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
@@ -9221,7 +9222,7 @@ function paletteOf$2(isLight) {
     const fg = ROLE_FG$1[role][isLight ? 1 : 0];
     return { fg, tint: alphaOf$3(fg, tint), line: alphaOf$3(fg, line) };
   };
-  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$3.map((role) => [role, swatch(role)])) };
 }
 const DARK$4 = paletteOf$2(false);
@@ -10798,13 +10799,13 @@ const LIGHT$3 = {
   mid: "#4F4B44",
   lo: LIGHT_LO,
   roles: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    read: { fg: "#23629C", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#9C4423", tint: "#FBEDE6", line: "#EFC6B4" },
     run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
+    ok: { fg: "#1F6C42", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#7F5800", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#B32336", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A2317B", tint: "#FBE9F4", line: "#EDBFDC" },
     note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
     neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
   }
@@ -12164,14 +12165,14 @@ const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
       f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
   }
 });
-const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
-const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
+const TIDE$1 = { m: "#7FB6E8", d: "#23629C" };
+const KILN$1 = { m: "#E58A5F", d: "#9C4423" };
 const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
-const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
-const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
-const FLARE$2 = { m: "#F2727F", d: "#C0263A" };
+const LAGOON$1 = { m: "#5CC8C2", d: "#10696E" };
+const MOSS$1 = { m: "#6FC593", d: "#1F6C42" };
+const ORCHID$1 = { m: "#E07BC0", d: "#A2317B" };
+const AMBER$1 = { m: "#E9B949", d: "#7F5800" };
+const FLARE$2 = { m: "#F2727F", d: "#B32336" };
 const WHITE = "#F4F3EE";
 const EDGE$2 = "#B4B2A6";
 const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
@@ -12497,7 +12498,7 @@ const LIGHT$2 = {
   track: "rgba(0,0,0,.08)",
   hi: "rgba(0,0,0,.90)",
   mid: "rgba(0,0,0,.68)",
-  lo: "rgba(0,0,0,.52)",
+  lo: "rgba(0,0,0,.56)",
   on: "#FFFFFF"
 };
 const HEX_RADIX$2 = 16;
@@ -12507,12 +12508,12 @@ const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.sli
 const tone = (fg) => ({ fg, tint: alphaOf$2(fg, TINT$1), line: alphaOf$2(fg, LINE) });
 const ROLES$2 = {
   run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
-  ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
-  danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
-  edit: { dark: tone("#E58A5F"), light: tone("#A94A26") },
-  amber: { dark: tone("#E9B949"), light: tone("#8A6000") },
-  tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
-  plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
+  ok: { dark: tone("#6FC593"), light: tone("#1F6C42") },
+  danger: { dark: tone("#F2727F"), light: tone("#B32336") },
+  edit: { dark: tone("#E58A5F"), light: tone("#9C4423") },
+  amber: { dark: tone("#E9B949"), light: tone("#7F5800") },
+  tide: { dark: tone("#7FB6E8"), light: tone("#23629C") },
+  plan: { dark: tone("#E07BC0"), light: tone("#A2317B") }
 };
 const ROLE_NAMES = Object.keys(ROLES$2);
 function palette(isLight) {
@@ -13558,13 +13559,13 @@ const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS$1 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo", "on"];
 const ROLES$1 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
 const ROLE_FG = {
-  tide: ["#7FB6E8", "#2464A0"],
-  kiln: ["#E58A5F", "#A94A26"],
+  tide: ["#7FB6E8", "#23629C"],
+  kiln: ["#E58A5F", "#9C4423"],
   iris: ["#B19CF3", "#6243C4"],
-  moss: ["#6FC593", "#1F6E43"],
-  amber: ["#E9B949", "#8A6000"],
-  flare: ["#F2727F", "#C0263A"],
-  orchid: ["#E07BC0", "#A8337F"]
+  moss: ["#6FC593", "#1F6C42"],
+  amber: ["#E9B949", "#7F5800"],
+  flare: ["#F2727F", "#B32336"],
+  orchid: ["#E07BC0", "#A2317B"]
 };
 const HEX_RADIX$1 = 16;
 const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
@@ -13575,7 +13576,7 @@ function paletteOf(isLight) {
     const fg = ROLE_FG[role][isLight ? 1 : 0];
     return { fg, tint: alphaOf$1(fg, tint), line: alphaOf$1(fg, line) };
   };
-  const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$1.map((role) => [role, swatch(role)])) };
 }
 const DARK$1 = paletteOf(false);
@@ -15038,7 +15039,7 @@ const NEUTRALS = {
   track: ink(0.1, 0.08),
   hi: ink(0.92, 0.9),
   mid: ink(0.72, 0.68),
-  lo: ink(0.52, 0.52)
+  lo: ink(0.52, 0.56)
 };
 const HEX_RADIX = 16;
 const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
@@ -15050,13 +15051,13 @@ const role = ([dark, light]) => ({
   line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) }
 });
 const ROLES = {
-  read: role(["#7FB6E8", "#2464A0"]),
-  edit: role(["#E58A5F", "#A94A26"]),
+  read: role(["#7FB6E8", "#23629C"]),
+  edit: role(["#E58A5F", "#9C4423"]),
   run: role(["#B19CF3", "#6243C4"]),
-  ok: role(["#6FC593", "#1F6E43"]),
-  warn: role(["#E9B949", "#8A6000"]),
-  danger: role(["#F2727F", "#C0263A"]),
-  plan: role(["#E07BC0", "#A8337F"])
+  ok: role(["#6FC593", "#1F6C42"]),
+  warn: role(["#E9B949", "#7F5800"]),
+  danger: role(["#F2727F", "#B32336"]),
+  plan: role(["#E07BC0", "#A2317B"])
 };
 const TERMINAL_KEY = {
   read: "suggestion",
@@ -17039,15 +17040,15 @@ function workCss(work, grid) {
 }
 
 const ICON = 16;
-const TIDE = ["#7FB6E8", "#2464A0"];
-const KILN = ["#E58A5F", "#A94A26"];
+const TIDE = ["#7FB6E8", "#23629C"];
+const KILN = ["#E58A5F", "#9C4423"];
 const IRIS = ["#B19CF3", "#6243C4"];
-const LAGOON = ["#5CC8C2", "#12757A"];
-const MOSS = ["#6FC593", "#1F6E43"];
-const ORCHID = ["#E07BC0", "#A8337F"];
-const AMBER = ["#E9B949", "#8A6000"];
-const FLARE$1 = ["#F2727F", "#C0263A"];
-const QUIET = ["rgba(255,255,255,.52)", "rgba(0,0,0,.52)"];
+const LAGOON = ["#5CC8C2", "#10696E"];
+const MOSS = ["#6FC593", "#1F6C42"];
+const ORCHID = ["#E07BC0", "#A2317B"];
+const AMBER = ["#E9B949", "#7F5800"];
+const FLARE$1 = ["#F2727F", "#B32336"];
+const QUIET = ["rgba(255,255,255,.52)", "rgba(0,0,0,.56)"];
 const KIND_HUE = {
   read: TIDE,
   edit: KILN,

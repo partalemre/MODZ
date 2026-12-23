@@ -42,13 +42,13 @@ const LIGHT = {
   mid: "#4F4B44",
   lo: "#77726A",
   role: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    read: { fg: "#23629C", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#9C4423", tint: "#FBEDE6", line: "#EFC6B4" },
     run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
+    ok: { fg: "#1F6C42", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#7F5800", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#B32336", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A2317B", tint: "#FBE9F4", line: "#EDBFDC" }
   }
 };
 const palette = (isLight) => isLight ? LIGHT : DARK;

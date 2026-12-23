@@ -934,13 +934,13 @@ const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
 const ROLES$1 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
 const ROLE_FG$1 = {
-  tide: ["#7FB6E8", "#2464A0"],
-  kiln: ["#E58A5F", "#A94A26"],
+  tide: ["#7FB6E8", "#23629C"],
+  kiln: ["#E58A5F", "#9C4423"],
   iris: ["#B19CF3", "#6243C4"],
-  moss: ["#6FC593", "#1F6E43"],
-  amber: ["#E9B949", "#8A6000"],
-  flare: ["#F2727F", "#C0263A"],
-  orchid: ["#E07BC0", "#A8337F"]
+  moss: ["#6FC593", "#1F6C42"],
+  amber: ["#E9B949", "#7F5800"],
+  flare: ["#F2727F", "#B32336"],
+  orchid: ["#E07BC0", "#A2317B"]
 };
 const HEX_RADIX$1 = 16;
 const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
@@ -951,7 +951,7 @@ function paletteOf$1(isLight) {
     const fg = ROLE_FG$1[role][isLight ? 1 : 0];
     return { fg, tint: alphaOf$1(fg, tint), line: alphaOf$1(fg, line) };
   };
-  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$1.map((role) => [role, swatch(role)])) };
 }
 const DARK$1 = paletteOf$1(false);
@@ -1503,21 +1503,21 @@ function opensWith(path, editor) {
 
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
 const HEX_RADIX = 16;
 function alphaOf(hex, alpha) {
   const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
   return `rgba(${channels.join(",")},${alpha})`;
 }
 const ROLE_FG = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
   run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
 };
 function paletteOf(isLight) {
   const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;

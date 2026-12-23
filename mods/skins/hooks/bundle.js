@@ -1713,21 +1713,21 @@ const skin$1 = {
     warn: "#e9b949"
   },
   light: {
-    read: "#2464a0",
-    write: "#a94a26",
+    read: "#23629c",
+    write: "#9c4423",
     run: "#6243c4",
-    search: "#2464a0",
-    web: "#a8337f",
-    mcp: "#1f6e43",
+    search: "#23629c",
+    web: "#a2317b",
+    mcp: "#1f6c42",
     other: "#4f4b44",
-    user: "#a94a26",
+    user: "#9c4423",
     fg: "#1c1b19",
     muted: "#77726a",
     surface: "#f6f4ef",
     zebra: "#faf8f3",
-    ok: "#1f6e43",
-    err: "#c0263a",
-    warn: "#8a6000"
+    ok: "#1f6c42",
+    err: "#b32336",
+    warn: "#7f5800"
   },
   app: {
     dark: { "surface-0": "#0e0d12", "surface-1": "#14131a", "surface-2": "#1c1a24", "surface-3": "#23212d", "text-primary": "#ece8e1", "text-secondary": "#bfb9c4", "text-muted": "#958fa2" },

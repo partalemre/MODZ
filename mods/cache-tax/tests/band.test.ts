@@ -12,7 +12,7 @@ const WORD = /^(hazır|süresi doldu|bilinmiyor|durdu)$/
 const ROW = { type: 'Text', text: 'Sohbet · ' } as const
 const LO = palette(false).lo
 const MOSS = '#6FC593'
-const AMBER_LIGHT = '#8A6000'
+const AMBER_LIGHT = '#7F5800'
 // The state word takes its theme key on both surfaces (rule A); only the cube's lid is drawn in hex.
 const MOSS_OF = { terminal: 'success', desktop: 'success' } as const
 // A cold cache is a warning: Amber, never the live accent.

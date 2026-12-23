@@ -13,7 +13,7 @@ const ink = (light: number, dark: number): Pair => [`rgba(0,0,0,${light})`, `rgb
 
 const HI = ink(0.9, 0.92)
 const MID = ink(0.68, 0.72)
-const LO = ink(0.52, 0.52)
+const LO = ink(0.56, 0.52)
 const TRACK = ink(0.08, 0.1)
 
 const NEUTRALS: Record<string, Pair> = {
@@ -48,14 +48,14 @@ const role = (light: string, dark: string): { fg: Pair; tint: Pair; line: Pair }
 // Role colours: `f-<role>` the fill (fg), `b-<role>` its tint, `l-<role>` its line as a stroke,
 // `i-<role>` the fg as a stroke for line icons.
 const ROLES: Record<string, { fg: Pair; tint: Pair; line: Pair }> = {
-  read: role('#2464A0', '#7FB6E8'),
-  edit: role('#A94A26', '#E58A5F'),
-  plan: role('#A8337F', '#E07BC0'),
+  read: role('#23629C', '#7FB6E8'),
+  edit: role('#9C4423', '#E58A5F'),
+  plan: role('#A2317B', '#E07BC0'),
   run: role('#6243C4', '#B19CF3'),
-  search: role('#12757A', '#5CC8C2'),
-  ok: role('#1F6E43', '#6FC593'),
-  warn: role('#8A6000', '#E9B949'),
-  danger: role('#C0263A', '#F2727F'),
+  search: role('#10696E', '#5CC8C2'),
+  ok: role('#1F6C42', '#6FC593'),
+  warn: role('#7F5800', '#E9B949'),
+  danger: role('#B32336', '#F2727F'),
 }
 
 const rulesOf = (side: 0 | 1): string => {

@@ -57,9 +57,10 @@ export function installedFrom(installedText: string | undefined, market: string)
   return isRecord(plugins) ? Object.keys(plugins).filter(key => key.endsWith(suffix)).map(key => key.slice(0, -suffix.length)).sort() : []
 }
 
-// What updating by hand takes: refresh the marketplace, then each plugin installed from it.
+// What updating by hand takes: refresh the marketplace, then each plugin installed from it. One command a line:
+// Windows PowerShell 5.1 refuses `&&`, and every shell runs pasted lines in turn.
 export const updateCommands = (market: string, mods: string[]): string =>
-  [`claude plugin marketplace update ${market}`, ...mods.map(mod => `claude plugin update ${mod}@${market}`)].join(' && ')
+  [`claude plugin marketplace update ${market}`, ...mods.map(mod => `claude plugin update ${mod}@${market}`)].join('\n')
 
 // The row's one line; only a new version the person must fetch asks for attention: with automatic updates on, the
 // app brings it in at its next start and there is nothing to do.

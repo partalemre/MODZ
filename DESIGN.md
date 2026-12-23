@@ -101,7 +101,7 @@ Nötrler alfa mürekkeptir (kural B): koyuda `rgba(255,255,255,a)`, açıkta `rg
 |---|---|---|---|
 | hi | .92 | .90 | başlık, değer |
 | mid | .72 | .68 | gövde, nötr ikon |
-| lo | .52 | .52 | meta |
+| lo | .52 | .56 | meta |
 | line | .14 | .14 | ayraç, kenar |
 | line.strong | .24 | .22 | bekleyen adım halkası, ray |
 | track | .10 | .08 | ölçer izi, rozet zemini |
@@ -113,14 +113,14 @@ Rol renkleri (fg hex; `tint` = fg'nin koyuda %16, açıkta %10 alfası; `line` =
 
 | Rol | iş | Koyu | Açık | Text anahtarı |
 |---|---|---|---|---|
-| read · Tide | okuma, bakma | #7FB6E8 | #2464A0 | `suggestion` |
-| edit · Kiln (marka) | düzenleme, yazma | #E58A5F | #A94A26 | `claude` |
+| read · Tide | okuma, bakma | #7FB6E8 | #23629C | `suggestion` |
+| edit · Kiln (marka) | düzenleme, yazma | #E58A5F | #9C4423 | `claude` |
 | run · Iris | komut çalıştırma | #B19CF3 | #6243C4 | `permission` |
-| search · Lagoon | arama, internet | #5CC8C2 | #12757A | `suggestion` |
-| ok · Moss | test, bitti | #6FC593 | #1F6E43 | `success` |
-| plan · Orchid | ajan, plan | #E07BC0 | #A8337F | `merged` |
-| warn · Amber | bekleme, maliyet | #E9B949 | #8A6000 | `warning` |
-| danger · Flare | tehlike, hata | #F2727F | #C0263A | `error` |
+| search · Lagoon | arama, internet | #5CC8C2 | #10696E | `suggestion` |
+| ok · Moss | test, bitti | #6FC593 | #1F6C42 | `success` |
+| plan · Orchid | ajan, plan | #E07BC0 | #A2317B | `merged` |
+| warn · Amber | bekleme, maliyet | #E9B949 | #7F5800 | `warning` |
+| danger · Flare | tehlike, hata | #F2727F | #B32336 | `error` |
 
 **Bağlantı renkleri (sahibin isteği, 2026-12-07; kural A ve §1'deki "gökkuşağı yazı yok"un tek istisnası).** Claude'un
 yanıtındaki bir bağlantı gittiği yerin rengini alır; aynı tür hep aynı renktir, böylece renk bir şey söyler
@@ -131,14 +131,14 @@ skin zaten açık ya da koyu tonunu taşır): uygulamanın tema anahtarları far
 
 | Tür | nereye gider | skin rolü · terminal anahtarı | Tidemark koyu · açık |
 |---|---|---|---|
-| file | dosya (şemasız yol, `file:`) | write · `claude` | #E58A5F · #A94A26 |
-| docs | belge sayfası (docs.*, developer.*, wiki, `/docs/…`, Wikipedia, MDN, npm, PyPI): dosya gibi okunacak şey, onun rengi | write · `claude` | #E58A5F · #A94A26 |
+| file | dosya (şemasız yol, `file:`) | write · `claude` | #E58A5F · #9C4423 |
+| docs | belge sayfası (docs.*, developer.*, wiki, `/docs/…`, Wikipedia, MDN, npm, PyPI): dosya gibi okunacak şey, onun rengi | write · `claude` | #E58A5F · #9C4423 |
 | change | değişiklik isteği, konu (GitHub/GitLab/Bitbucket/Codeberg) | run · `permission` | #B19CF3 · #6243C4 |
-| code | aynı sitelerde başka kod (depo, commit, dal) | read · `suggestion` | #7FB6E8 · #2464A0 |
-| web | öteki web sayfaları, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6E43 |
-| claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | web · `merged` | #E07BC0 · #A8337F |
-| media | video ya da sosyal medya (YouTube, Vimeo, Twitch, X, Reddit, Instagram, TikTok) | err · `error` | #F2727F · #C0263A |
-| risky | düz `http:`, bilinmeyen şema, bozuk adres | err · `error` | #F2727F · #C0263A |
+| code | aynı sitelerde başka kod (depo, commit, dal) | read · `suggestion` | #7FB6E8 · #23629C |
+| web | öteki web sayfaları, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6C42 |
+| claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | web · `merged` | #E07BC0 · #A2317B |
+| media | video ya da sosyal medya (YouTube, Vimeo, Twitch, X, Reddit, Instagram, TikTok) | err · `error` | #F2727F · #B32336 |
+| risky | düz `http:`, bilinmeyen şema, bozuk adres | err · `error` | #F2727F · #B32336 |
 
 Tidemark'ta altı ton birbirinden farklıdır ve kendi zemininde (koyu #0E0D12, açık #F4F2EC) en az 4.5:1 okunur (`mods/skins/tests/links.test.ts`
 denetler; başka skin'ler ve kendi yapılan skin'ler denetlenmez).

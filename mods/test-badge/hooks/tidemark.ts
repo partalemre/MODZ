@@ -21,13 +21,13 @@ const ROLES: Role[] = ['tide', 'kiln', 'iris', 'moss', 'amber', 'flare', 'orchid
 // Rule B (v4 "Canlı"): neutrals are alpha inks (white on dark, black on light) and a role's tint and line are its
 // fg at a low alpha, so every Svg takes on the hue of whatever ground the app paints. The values kit/tokens.ts uses.
 const ROLE_FG: Record<Role, readonly [dark: string, light: string]> = {
-  tide: ['#7FB6E8', '#2464A0'],
-  kiln: ['#E58A5F', '#A94A26'],
+  tide: ['#7FB6E8', '#23629C'],
+  kiln: ['#E58A5F', '#9C4423'],
   iris: ['#B19CF3', '#6243C4'],
-  moss: ['#6FC593', '#1F6E43'],
-  amber: ['#E9B949', '#8A6000'],
-  flare: ['#F2727F', '#C0263A'],
-  orchid: ['#E07BC0', '#A8337F'],
+  moss: ['#6FC593', '#1F6C42'],
+  amber: ['#E9B949', '#7F5800'],
+  flare: ['#F2727F', '#B32336'],
+  orchid: ['#E07BC0', '#A2317B'],
 }
 const HEX_RADIX = 16
 const alphaOf = (hex: string, alpha: number): string =>
@@ -42,7 +42,7 @@ function paletteOf(isLight: boolean): Palette {
     return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) }
   }
   const neutrals = isLight
-    ? { on: '#FFFFFF', card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) }
+    ? { on: '#FFFFFF', card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) }
     : { on: 'rgba(0,0,0,.84)', card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) }
 
   return { ...neutrals, ...(Object.fromEntries(ROLES.map(role => [role, swatch(role)])) as Record<Role, Swatch>) }

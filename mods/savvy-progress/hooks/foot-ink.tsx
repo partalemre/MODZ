@@ -9,7 +9,7 @@ export { FOOT_CELL } from './foot-grain'
 type Ui = Record<string, any>
 
 /** The kinds of work's inks the scene uses (theme.ts): done, under way, and the path walked. */
-export const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
+export const INK = { ok: '#6FC593', okDeep: '#1F6C42', run: '#B19CF3' }
 
 /** A place in cells to a ten-thousandth, a fiftieth of a screen pixel: a Client's drawn tree may be 100000 characters
  *  at most, and a long fraction on each of a box's four sides is a third of a box. */

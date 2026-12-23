@@ -25,14 +25,14 @@ export const stamp = (f: Fill, { x, y, rows, map, cls }: Sprite): void =>
   })
 
 // The kinds of work's colours (DESIGN rule C, the dark-scheme shade as the face, the light-scheme shade as the rim).
-export const TIDE = { m: '#7FB6E8', d: '#2464A0' }
-export const KILN = { m: '#E58A5F', d: '#A94A26' }
+export const TIDE = { m: '#7FB6E8', d: '#23629C' }
+export const KILN = { m: '#E58A5F', d: '#9C4423' }
 export const IRIS = { m: '#B19CF3', d: '#6243C4' }
-export const LAGOON = { m: '#5CC8C2', d: '#12757A' }
-export const MOSS = { m: '#6FC593', d: '#1F6E43' }
-export const ORCHID = { m: '#E07BC0', d: '#A8337F' }
-export const AMBER = { m: '#E9B949', d: '#8A6000' }
-export const FLARE = { m: '#F2727F', d: '#C0263A' }
+export const LAGOON = { m: '#5CC8C2', d: '#10696E' }
+export const MOSS = { m: '#6FC593', d: '#1F6C42' }
+export const ORCHID = { m: '#E07BC0', d: '#A2317B' }
+export const AMBER = { m: '#E9B949', d: '#7F5800' }
+export const FLARE = { m: '#F2727F', d: '#B32336' }
 export const WHITE = '#F4F3EE'
 // The rim of a white thing, so it keeps its outline on a light card.
 export const EDGE = '#B4B2A6'

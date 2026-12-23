@@ -16,8 +16,8 @@ const LIGHT: Base = {
 
 const ROLES = {
   run: { dark: { fg: '#B19CF3', tint: '#29243D', line: '#4A3F75' }, light: { fg: '#6243C4', tint: '#F0ECFC', line: '#CFC3F3' } },
-  ok: { dark: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' }, light: { fg: '#1F6E43', tint: '#E4F4EA', line: '#B5DEC4' } },
-  danger: { dark: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' }, light: { fg: '#C0263A', tint: '#FCE8EA', line: '#F1B9C0' } },
+  ok: { dark: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' }, light: { fg: '#1F6C42', tint: '#E4F4EA', line: '#B5DEC4' } },
+  danger: { dark: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' }, light: { fg: '#B32336', tint: '#FCE8EA', line: '#F1B9C0' } },
 } satisfies Record<string, { dark: Tone; light: Tone }>
 
 export type Palette = Base & { ok: Tone; danger: Tone; run: Tone }

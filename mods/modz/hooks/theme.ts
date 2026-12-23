@@ -27,14 +27,14 @@ const alphaOf = (hex: string, alpha: number): string =>
 
 // Role fgs per scheme; tint and line are the fg at a low alpha, so they sit on any ground (DESIGN.md §2, rule B).
 const ROLE_FG: Record<RoleName, readonly [dark: string, light: string]> = {
-  read: ['#7FB6E8', '#2464A0'],
-  edit: ['#E58A5F', '#A94A26'],
+  read: ['#7FB6E8', '#23629C'],
+  edit: ['#E58A5F', '#9C4423'],
   run: ['#B19CF3', '#6243C4'],
-  search: ['#5CC8C2', '#12757A'],
-  ok: ['#6FC593', '#1F6E43'],
-  warn: ['#E9B949', '#8A6000'],
-  danger: ['#F2727F', '#C0263A'],
-  plan: ['#E07BC0', '#A8337F'],
+  search: ['#5CC8C2', '#10696E'],
+  ok: ['#6FC593', '#1F6C42'],
+  warn: ['#E9B949', '#7F5800'],
+  danger: ['#F2727F', '#B32336'],
+  plan: ['#E07BC0', '#A2317B'],
 }
 
 type Inks = { base: string; tint: number; line: number; alphas: Record<Exclude<keyof Palette, 'roles'>, number> }
@@ -57,7 +57,7 @@ export const DARK: Palette = paletteOf(false, {
 
 export const LIGHT: Palette = paletteOf(true, {
   base: '0,0,0', tint: 0.1, line: 0.32,
-  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52 },
+  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56 },
 })
 
 export const ROLE_NAMES: RoleName[] = ['read', 'edit', 'run', 'search', 'ok', 'warn', 'danger', 'plan']

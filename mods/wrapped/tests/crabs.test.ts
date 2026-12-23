@@ -6,7 +6,7 @@ import { parseOutput } from '../hooks/scan'
 
 // Rule G: no crab in the film is a bare shell. One with no job of its own wears the everyday outfit.
 const BEANIE = '#F2727F'
-const DUNGAREES = '#2464A0'
+const DUNGAREES = '#23629C'
 const MUG = '#6B3E1F'
 
 test('a crab with no job of its own wears the everyday beanie, dungarees and mug', () => {

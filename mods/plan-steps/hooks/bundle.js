@@ -1152,21 +1152,21 @@ Object.values(RULES).join("");
 
 const ROLES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
 const HEX_RADIX$1 = 16;
 function alphaOf$1(hex, alpha) {
   const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1));
   return `rgba(${channels.join(",")},${alpha})`;
 }
 const ROLE_FG = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
   run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
 };
 function paletteOf(isLight) {
   const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
@@ -2199,14 +2199,14 @@ const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
       f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
   }
 });
-const TIDE = { m: "#7FB6E8", d: "#2464A0" };
-const KILN = { m: "#E58A5F", d: "#A94A26" };
+const TIDE = { m: "#7FB6E8", d: "#23629C" };
+const KILN = { m: "#E58A5F", d: "#9C4423" };
 const IRIS = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON = { m: "#5CC8C2", d: "#12757A" };
-const MOSS = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID = { m: "#E07BC0", d: "#A8337F" };
-const AMBER = { m: "#E9B949", d: "#8A6000" };
-const FLARE = { m: "#F2727F", d: "#C0263A" };
+const LAGOON = { m: "#5CC8C2", d: "#10696E" };
+const MOSS = { m: "#6FC593", d: "#1F6C42" };
+const ORCHID = { m: "#E07BC0", d: "#A2317B" };
+const AMBER = { m: "#E9B949", d: "#7F5800" };
+const FLARE = { m: "#F2727F", d: "#B32336" };
 const WHITE = "#F4F3EE";
 const EDGE$1 = "#B4B2A6";
 const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
@@ -2532,7 +2532,7 @@ const LIGHT = {
   track: "rgba(0,0,0,.08)",
   hi: "rgba(0,0,0,.90)",
   mid: "rgba(0,0,0,.68)",
-  lo: "rgba(0,0,0,.52)",
+  lo: "rgba(0,0,0,.56)",
   on: "#FFFFFF"
 };
 const HEX_RADIX = 16;
@@ -2542,12 +2542,12 @@ const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice
 const tone = (fg) => ({ fg, tint: alphaOf(fg, TINT), line: alphaOf(fg, LINE) });
 const ROLES = {
   run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
-  ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
-  danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
-  edit: { dark: tone("#E58A5F"), light: tone("#A94A26") },
-  amber: { dark: tone("#E9B949"), light: tone("#8A6000") },
-  tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
-  plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
+  ok: { dark: tone("#6FC593"), light: tone("#1F6C42") },
+  danger: { dark: tone("#F2727F"), light: tone("#B32336") },
+  edit: { dark: tone("#E58A5F"), light: tone("#9C4423") },
+  amber: { dark: tone("#E9B949"), light: tone("#7F5800") },
+  tide: { dark: tone("#7FB6E8"), light: tone("#23629C") },
+  plan: { dark: tone("#E07BC0"), light: tone("#A2317B") }
 };
 const ROLE_NAMES = Object.keys(ROLES);
 function palette(isLight) {

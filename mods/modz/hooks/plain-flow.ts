@@ -23,16 +23,16 @@ export type StepPic = SvgPic & { isInteractive?: true }
 
 type Hue = readonly [dark: string, light: string]
 
-const TIDE: Hue = ['#7FB6E8', '#2464A0']
-const KILN: Hue = ['#E58A5F', '#A94A26']
+const TIDE: Hue = ['#7FB6E8', '#23629C']
+const KILN: Hue = ['#E58A5F', '#9C4423']
 const IRIS: Hue = ['#B19CF3', '#6243C4']
-const LAGOON: Hue = ['#5CC8C2', '#12757A']
-const MOSS: Hue = ['#6FC593', '#1F6E43']
-const ORCHID: Hue = ['#E07BC0', '#A8337F']
-const AMBER: Hue = ['#E9B949', '#8A6000']
-const FLARE: Hue = ['#F2727F', '#C0263A']
+const LAGOON: Hue = ['#5CC8C2', '#10696E']
+const MOSS: Hue = ['#6FC593', '#1F6C42']
+const ORCHID: Hue = ['#E07BC0', '#A2317B']
+const AMBER: Hue = ['#E9B949', '#7F5800']
+const FLARE: Hue = ['#F2727F', '#B32336']
 // Rule B: a quiet ink is white or black with alpha, so it takes the hue of whatever ground is behind it.
-const QUIET: Hue = ['rgba(255,255,255,.52)', 'rgba(0,0,0,.52)']
+const QUIET: Hue = ['rgba(255,255,255,.52)', 'rgba(0,0,0,.56)']
 
 // Every kind its colour; the table is whole, so a new kind cannot fall back to grey unnoticed.
 export const KIND_HUE: Record<Kind, Hue> = {

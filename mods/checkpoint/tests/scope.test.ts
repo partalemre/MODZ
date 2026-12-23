@@ -4,7 +4,7 @@ import { isReadOnly } from '../hooks/bash'
 import { list, locate, prune, snapshot } from '../hooks/git'
 import type { Run } from '../hooks/git'
 import { keyOf, scopeOf } from '../hooks/key'
-import { fakeFor, newFake, ok, paneOf, stub } from './stubs'
+import { fakeFor, listed, newFake, ok, paneOf, stub } from './stubs'
 import type { Fake } from './stubs'
 
 // Whose checkpoints a pane offers, what an undo brings back beside the files, and which calls take a snapshot.
@@ -115,6 +115,7 @@ test('a Bash call that may write takes the turn\'s snapshot; a read-only one doe
   await $.prompt.submit({ text: 'rename', ...PROMPT })
   await $.tool.call({ tool: 'Bash', command: "sed -i '' 's/a/b/' src/a.ts" })
   await $.tool.call({ tool: 'Bash', command: 'rm old.ts' })
+  await listed($)
   expect(commits(fake)).toHaveLength(1)
   expect(lines(fake).some(line => line.startsWith(`git update-ref ${scopeOf('/w', 'sess-1')}`))).toBe(true)
 })
@@ -139,6 +140,7 @@ test('a helper agent in its own copy of the project takes no restore point; the 
 
   fake.cwd = '/w'
   await $.tool.call({ tool: 'Write', file_path: '/w/b.ts' })
+  await listed($)
   expect(commits(fake)).toHaveLength(1)
   expect(lines(fake).filter(line => line.startsWith('git update-ref'))).toEqual([expect.stringContaining(`git update-ref ${scopeOf('/w', 'sess-1')}`)])
 })
@@ -181,6 +183,7 @@ test('a helper in a subfolder of the chat\'s own project is still the chat\'s: i
 
   fake.cwd = '/w/packages/app'
   await $.tool.call({ tool: 'Write', file_path: '/w/packages/app/a.ts', agentId: 'a1' })
+  await listed($)
   expect(commits(fake)).toHaveLength(1)
   expect(lines(fake).some(line => line.startsWith(`git update-ref ${scopeOf('/w', 'sess-1')}`))).toBe(true)
 })

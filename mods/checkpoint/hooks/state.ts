@@ -1,14 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import { gitBinary, limits, list, locate, prune, snapshot } from './git'
-import type { Repo, Run, Scoped } from './git'
+import { plainDisk } from './disk'
+import type { Disk } from './disk'
+import { PRUNE_SLACK, gitBinary, limits, list, locate, pointAt, prune, storeTree } from './git'
+import type { Repo, Run, Scoped, Stored } from './git'
 import { HUB_PANE, hubOf } from './hub'
 import { scopeOf } from './key'
+import { homeFrom, isInside, isWindowsPath, slashed } from './kit/os-path'
 import { keepListed } from './meta'
 import type { MetaMap } from './meta'
 import { AUTO } from './tidemark'
-import { turn } from './turn'
 import { words } from './words'
 import type { CheckpointEntry, CheckpointStatus, CheckpointView, HubCard } from '../types'
 
@@ -69,12 +71,29 @@ export async function isHelperAway($: EngineInterface, e: object): Promise<boole
   const theirs = await $.session.cwd()
   if (theirs === mine) return false
   const [myRoot, theirRoot] = [await rootOf($, mine), await rootOf($, theirs)]
-  if (theirRoot === null) return !theirs.startsWith(`${myRoot ?? mine}/`)
+  if (theirRoot === null) return !isInside(theirs, myRoot ?? mine)
 
   return theirRoot !== myRoot
 }
 
-export const homeOf = async ($: EngineInterface): Promise<string> => (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
+export const homeOf = ($: EngineInterface): Promise<string> => homeFrom(name => (name === 'HOME' ? $.env.get('HOME') : $.env.get('USERPROFILE')))
+
+/** How files in `root` are handled where there are no Unix tools; undefined elsewhere. */
+export function diskFor($: EngineInterface, root: string): Disk | undefined {
+  if (!isWindowsPath(root)) return undefined
+
+  return plainDisk({
+    copy: (from, to) => $.fs.copy(from, to),
+    remove: path => $.fs.remove(path),
+    write: (path, text) => $.fs.write(path, text),
+    read: path => $.fs.read(path),
+    stat: path => $.fs.stat(path),
+    list: path => $.fs.list(path),
+    run: runnerOf($),
+    now: () => $.clock.now(),
+    sleep: ms => $.clock.sleep(ms),
+  }, slashed(root))
+}
 
 /** The git that works on this machine, looked for once; null when none does. */
 export async function gitOf($: EngineInterface, cwd: string): Promise<string | null> {
@@ -92,6 +111,7 @@ export async function repoOf($: EngineInterface, isProbeOnly = false): Promise<S
     const bin = await gitOf($, cwd)
     if (bin === null) return null
     repo = await locate(runnerOf($), { cwd, home, bin, isProbeOnly })
+    if (repo !== null) repo = { ...repo, disk: diskFor($, repo.root) }
     if (repo !== null) repos.set(cwd, repo)
   }
 
@@ -129,29 +149,54 @@ export async function saveMeta($: EngineInterface, change: (meta: MetaMap) => Me
   await $.store.set(META_KEY, await read($, metaAtom))
 }
 
-// The turn's checkpoint ref, or null when none was taken.
-export async function take($: EngineInterface, label: string): Promise<string | null> {
-  try {
-    const repo = await repoOf($)
-    if (repo === null) {
-      $.ui.log('checkpoint: no working git, or folder too broad for a shadow copy; skipped', { to: 'debug' })
+// One failure is told: the next ones would say the same, and each is in the debug log.
+const told = { isFailed: false }
 
-      return null
-    }
-    const ref = await refName($)
-    const { big } = await snapshot(runnerOf($), repo, { ref, label })
-    const full = `${repo.scope}${ref}`
-    const entries = await prune(runnerOf($), repo)
-    const number = turn.number
-    const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } }
-    await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: number, ...left } }))
-    await setView($, { entries })
-    await writeHub($, entries)
+function reportFailed($: EngineInterface, error: unknown): null {
+  $.ui.log(`checkpoint: snapshot failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
+  if (!told.isFailed) $.ui.toast(words().notSaved)
+  told.isFailed = true
 
-    return full
-  } catch (error) {
-    $.ui.log(`checkpoint: snapshot failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
+  return null
+}
+
+type Kept = { repo: Scoped; ref: string; stored: Stored }
+
+async function store($: EngineInterface): Promise<Kept | null> {
+  const repo = await repoOf($)
+  if (repo === null) {
+    $.ui.log('checkpoint: no working git, or folder too broad for a shadow copy; skipped', { to: 'debug' })
 
     return null
+  }
+  const ref = await refName($)
+
+  return { repo, ref, stored: await storeTree(runnerOf($), repo) }
+}
+
+async function nameAndShow($: EngineInterface, kept: Kept, spec: { label: string; number: number }): Promise<string> {
+  const { repo, ref, stored } = kept
+  const { big } = stored
+  await pointAt(runnerOf($), repo, { ref, label: spec.label, stored })
+  const full = `${repo.scope}${ref}`
+  const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } }
+  const entries = await prune(runnerOf($), repo, PRUNE_SLACK)
+  await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: spec.number, ...left } }))
+  await setView($, { entries })
+  await writeHub($, entries)
+
+  return full
+}
+
+/**
+ * Takes the turn's restore point. `stored` settles once everything an undo needs is in git's store, which is all a
+ * write has to wait for; `saved` once the point is named and listed, with its ref, or null when none was taken.
+ */
+export function take($: EngineInterface, spec: { label: string; number: number }): { stored: Promise<void>; saved: Promise<string | null> } {
+  const kept = store($).catch(error => reportFailed($, error))
+
+  return {
+    stored: kept.then(() => undefined),
+    saved: kept.then(point => (point === null ? null : nameAndShow($, point, spec))).catch(error => reportFailed($, error)),
   }
 }

@@ -5,6 +5,7 @@ import { apply, madeSince, numstat, plan, prune, snapshot, takenWith } from './g
 import { keepListed, markUndone, pendingOf } from './meta'
 import { clip, targetOf } from './pane'
 import { failed, metaAtom, refName, repoOf, runnerOf, saveMeta, setView, viewAtom, writeHub } from './state'
+import { turn } from './turn'
 import { words } from './words'
 import type { RestorePlan, Scoped } from './git'
 import type { CheckpointEntry, CheckpointView, PendingUndo } from '../types'
@@ -39,6 +40,7 @@ export async function ask($: EngineInterface, entry: CheckpointEntry): Promise<v
   await setView($, { isBusy: true, pending: null, status: { text: words().checking, tone: 'busy' } })
   let change: Partial<CheckpointView> = { status: failed() }
   try {
+    await turn.saved
     const repo = await repoOf($)
     const pending = repo === null ? undefined : (await planned($, repo, entry)).pending
     if (pending === undefined) change = { status: { text: words().noRepo, tone: 'error' } }
@@ -88,6 +90,7 @@ export async function confirm($: EngineInterface): Promise<void> {
   await setView($, { isBusy: true, status: { text: words().undoing, tone: 'busy' } })
   let change: Partial<CheckpointView> = { status: failed() }
   try {
+    await turn.saved
     change = await restore($, view.pending)
   } catch (error) {
     $.ui.log(`checkpoint: undo failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })

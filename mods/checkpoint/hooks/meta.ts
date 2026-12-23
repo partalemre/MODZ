@@ -7,7 +7,7 @@ export type MetaMap = Record<string, CheckpointMeta>
 export const SAMPLE_MAX = 5
 
 const TOOL_GLYPH: Record<string, string> = {
-  Edit: 'E', MultiEdit: 'E', NotebookEdit: 'E', Write: 'W', Bash: '$', Read: 'R', Grep: 'S', Glob: 'S',
+  Edit: 'E', MultiEdit: 'E', NotebookEdit: 'E', Write: 'W', Bash: '$', PowerShell: '$', Read: 'R', Grep: 'S', Glob: 'S',
   WebFetch: 'G', WebSearch: 'G', Task: 'A', Agent: 'A', TodoWrite: 'T',
 }
 const GLYPH_ORDER = ['E', 'W', '$', 'R', 'S', 'G', 'A', 'T']

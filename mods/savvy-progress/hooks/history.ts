@@ -1,6 +1,7 @@
 import type { AgentRun, ToolEvent } from '../types'
 import { toolName, toolTarget } from './format'
 import { plainLang } from './i18n'
+import { isRootedPath } from './kit/os-path'
 import { plainCall, purposeOf, reasonOf } from './kit/plain'
 
 // Each agent's work history: one entry per tool call, opened at the call and closed by its result.
@@ -27,7 +28,7 @@ export type CallFacts = { call: Record<string, unknown>; at: number; id?: string
 
 const pathOf = (call: Record<string, unknown>): string | undefined => {
   const value = call.file_path ?? call.notebook_path
-  return typeof value === 'string' && value.startsWith('/') ? value : undefined
+  return typeof value === 'string' && isRootedPath(value) ? value : undefined
 }
 
 export const openEvent = (a: AgentRun, facts: CallFacts): AgentRun => {

@@ -25,6 +25,7 @@ import { setMainTranscript } from './about'
 import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
 import { onFoot } from './foot-hook'
 import { syncVillage } from './village-self'
+import { homeOf } from './home-dir'
 import { learnAddedFolders } from './kit/session-dirs'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -148,7 +149,7 @@ async function scanDir($: EngineInterface, dir: string, source: string): Promise
 
 // The agent types "Yeni görev" can start from files: the project's, then the user's.
 async function scanTypes($: EngineInterface): Promise<void> {
-  const home = await $.env.get('HOME')
+  const home = await homeOf($)
   const project = await scanDir($, AGENTS_DIR, 'project')
   const user = home ? await scanDir($, `${home}/${AGENTS_DIR}`, 'user') : []
   const found = [...project, ...user]

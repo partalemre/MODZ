@@ -1,6 +1,7 @@
 import type { AgentRun, TouchedFile } from '../types'
 import { toolName } from './format'
 import type { CallFacts } from './history'
+import { isRootedPath } from './kit/os-path'
 
 // The files an agent's calls read or changed. Only tools that name one file count: a Grep's
 // `path` is a folder to search, not a file it touched.
@@ -43,4 +44,4 @@ export const extOf = (path: string): string => (EXT.exec(path)?.[1] ?? '').toUpp
 
 /** The files whose hover cards are read: the open agent's, as its card lists them, absolute paths only. */
 export const touchedPaths = (d: { list: AgentRun[]; panel: { selected?: string } }): string[] =>
-  filesShown(d.list.find(a => a.id === d.panel.selected)?.files ?? []).map(f => f.path).filter(path => path.startsWith('/'))
+  filesShown(d.list.find(a => a.id === d.panel.selected)?.files ?? []).map(f => f.path).filter(isRootedPath)

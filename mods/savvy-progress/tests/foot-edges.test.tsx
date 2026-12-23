@@ -6,15 +6,13 @@ import type { AgentRun } from '../types'
 import { footOf } from '../hooks/foot'
 import { FOOT_CELL, crabPlaces } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
-import { lifeFacts } from '../hooks/foot-land'
+import { flagWide, layout } from '../hooks/foot-lay'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, SECOND } from './fixtures'
 
 const NOW = 10 * 3_600_000
 const WIDTHS = [30, 45, 60, 80, 97, 122, 144]
 const CLASSES = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-5']
-// The flag's width as foot-life.tsx draws it: its pole and five strips.
-const FLAG_W = 14
 const run = (o: Partial<AgentRun> & { id: string }): AgentRun =>
   ({ type: 'general-purpose', description: 'x', model: 'claude-opus-5-5', status: 'running', startedAt: NOW - 60 * SECOND, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 0, steps: 1, round: 1, toolCount: 1, lastKind: 'read', ...o }) as AgentRun
 const steps = (n: number, at: number) => Array.from({ length: n }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < at ? 'completed' : i === at ? 'in_progress' : 'pending' }))
@@ -62,9 +60,9 @@ test('the flag past the last step shows beside the session crab standing on it, 
     for (const at of [5, 6]) {
       const foot = footOf(scene(0, 'claude-opus-5-5', at), cols)
       const [lead] = spans(foot, cols)
-      const { flag } = lifeFacts(foot, cols)
+      const { flag } = layout(foot, cols)
       expect([cols, at, flag >= (lead?.x ?? 0) + (lead?.half ?? 0)]).toEqual([cols, at, true])
-      expect([cols, at, flag + FLAG_W <= cols * FOOT_CELL.w]).toEqual([cols, at, true])
+      expect([cols, at, flag + flagWide(foot.count) <= cols * FOOT_CELL.w]).toEqual([cols, at, true])
     }
   }
 })

@@ -10,7 +10,7 @@ import { ARC_STEPS } from './backdrop-sky'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
-import { skyOf } from './sun'
+import { skyNow } from './sky-now'
 import type { Sky } from './sun'
 
 // The backdrop behind the conversation (backdrop-scene.ts), drawn where the skins mod's look names this mod's scene
@@ -38,9 +38,8 @@ const LOOK_MS = 5 * 60_000
 const specOf = async ($: EngineInterface): Promise<BackdropSpec> => {
   const io = stripIo($)
   const at = await io.now()
-  const sky = { ...skyOf(at, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
 
-  return { sky, mood: (await read($, crab)).mood, at, ground: await read($, ground) }
+  return { sky: await skyNow(io, at), mood: (await read($, crab)).mood, at, ground: await read($, ground) }
 }
 
 // The drawing last made: kept while what it shows is the same, so the app keeps its frame and the loops go on.

@@ -8,13 +8,14 @@ import { setLang } from '../hooks/i18n'
 import { footOf, merged } from '../hooks/foot'
 import { crabRects } from '../hooks/crabs'
 import { FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
-import { sceneOf } from '../hooks/foot-hook'
-import { land, lifeFacts } from '../hooks/foot-land'
+import { laidOf, sceneOf } from '../hooks/foot-hook'
 import { lookAt } from '../hooks/looks'
 import Far from '../hooks/foot-far'
-import Grove from '../hooks/foot-grove'
 import Life from '../hooks/foot-life'
-import type { LifeProps } from '../hooks/foot-life'
+import Near from '../hooks/foot-near'
+import Plan from '../hooks/foot-plan'
+import { turf } from '../hooks/foot-turf'
+import type { Sky } from '../hooks/sun'
 import type { LiveFigure } from '../hooks/outside-join'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
@@ -44,22 +45,54 @@ const scene = (helpers: number, isNight: boolean): SceneSpec => ({
 const still = (surface: Record<string, unknown> = {}) => ({ elements: UI, state: undefined, columns: COLS, isWindowFocused: false, isMotionReduced: true, setState: () => undefined, every: () => () => undefined, ...surface })
 
 // Every layer in the hook's order, each with the rows it stands in; the session crab's last, with a card when asked.
-function layers(helpers: number, opts: { isNight: boolean; hover?: string; outside?: SceneSpec['outside'] }) {
-  const foot = footOf({ ...scene(helpers, opts.isNight), outside: opts.outside }, COLS)
-  const life: LifeProps = { cols: COLS, rise: foot.rise, isNight: opts.isNight, isLively: true, ...lifeFacts(foot, COLS) }
-  const crabs = [...foot.helpers, foot.lead].map(crab => {
-    const one = seated(sceneOf(foot, crab.id))
-    one.draw()
-    if (crab.id === foot.lead.id && opts.hover !== undefined) one.surface.state = { ...one.surface.state, hover: opts.hover }
+type Shown = { isNight: boolean; hover?: string; outside?: SceneSpec['outside']; sky?: Partial<Sky>; steps?: SceneSpec['steps'] }
+function layers(helpers: number, opts: Shown) {
+  const base = scene(helpers, opts.isNight)
+  const foot = footOf({ ...base, ...(opts.steps === undefined ? {} : { steps: opts.steps }), sky: { ...base.sky, season: 'summer', ...opts.sky }, outside: opts.outside }, COLS)
+  const facts = { cols: COLS, laid: laidOf(foot), air: foot.air }
+  const life: any = { ...still(), setState: (next: unknown) => (life.state = next) }
+  Life({ ...facts, isLively: true } as never, life)
+  life.state = { ...life.state, t: 40 }
+  const crab = (one: typeof foot.lead) => {
+    const seat = seated(sceneOf(foot, one.id))
+    seat.draw()
+    if (one.id === foot.lead.id && opts.hover !== undefined) seat.surface.state = { ...seat.surface.state, hover: opts.hover }
 
-    return JSON.parse(one.draw())
-  })
-  const ground = { type: 'Box', props: { width: COLS, height: FOOT_ROWS.rest, children: land(UI, foot, COLS) } }
+    return JSON.parse(seat.draw())
+  }
+  const ground = { type: 'Box', props: { width: COLS, height: FOOT_ROWS.rest, children: [turf(UI, COLS)] } }
+  const plan = { cols: COLS, laid: facts.laid, isAllDone: foot.steps.every(step => step.state === 'done') }
 
-  const groves = (['m', 'n'] as const).map(depth => Grove({ cols: COLS, clear: life.clear ?? [], depth } as never, still() as never))
-
-  return [Far({ cols: COLS } as never, still() as never), ...groves, Life(life as never, still() as never), ground, ...crabs].map(tree => JSON.parse(JSON.stringify(tree)))
+  return [ground, Far(facts as never, still() as never), Near(facts as never, still() as never), Life({ ...facts, isLively: true } as never, life), ...foot.helpers.map(crab), Plan(plan as never, still() as never), crab(foot.lead)].map(tree => JSON.parse(JSON.stringify(tree)))
 }
+
+const steps = (n: number, at: number) => Array.from({ length: n }, (_, i) => ({ subject: `Adım ${i + 1}`, status: i < at ? 'completed' : i === at ? 'in_progress' : 'pending' }))
+const say = (label: string, drawn: unknown[]): void => console.log(`@@FOOT@@${label}@@${JSON.stringify({ cols: COLS, layers: drawn })}`)
+
+// `@<scale>` in a label has tools/preview/foot.py shoot it on a screen of that scale, for which the scene was laid out.
+test('preview: the scene on screens of every scale, and in every weather and season', () => {
+  setLang('tr')
+  const screen = globalThis as { devicePixelRatio?: number }
+  const was = screen.devicePixelRatio
+  try {
+    for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+      screen.devicePixelRatio = scale
+      say(`scale@${scale}`, layers(3, { isNight: false }))
+    }
+  } finally {
+    if (was === undefined) delete screen.devicePixelRatio
+    else screen.devicePixelRatio = was
+  }
+  say('air-rain', layers(1, { isNight: false, sky: { weather: 'rain', wind: 1, season: 'spring' } }))
+  say('air-snow', layers(1, { isNight: false, sky: { weather: 'snow', season: 'winter' } }))
+  say('air-wind', layers(1, { isNight: false, sky: { weather: 'cloudy', wind: 2, season: 'autumn' } }))
+  say('air-winter-night', layers(1, { isNight: true, sky: { season: 'winter' } }))
+  say('plan-done', layers(0, { isNight: false, steps: steps(5, 5) }))
+  say('plan-long', layers(2, { isNight: false, steps: steps(20, 11) }))
+  say('plan-twelve', layers(2, { isNight: true, steps: steps(12, 10) }))
+  say('plan-none', layers(1, { isNight: false, steps: [] }))
+  expect(layers(0, { isNight: false }).length).toBe(6)
+})
 
 test('preview: the scene with none to five helpers, by day and night, and with a card open', () => {
   setLang('tr')

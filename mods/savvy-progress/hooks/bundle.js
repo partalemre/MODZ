@@ -847,7 +847,7 @@ const offered = (e) => ({
   source: e.source
 });
 
-const INK$2 = "#1F1E1D";
+const INK$1 = "#1F1E1D";
 const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   for (const run of row.matchAll(/(.)\1*/g)) {
     const c = map[run[0][0] ?? ""];
@@ -872,11 +872,11 @@ const eyesOf = (f, kind) => {
   const isTall = kind === "tall";
   const y = isTall ? 11 : 12;
   const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$2);
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
   if (kind === "wink")
-    f([19, 13, 2, 1], INK$2);
+    f([19, 13, 2, 1], INK$1);
   else
-    f([isWide ? 20 : 19, y, 2, h], INK$2);
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
 };
 const crabBody = (f, arm, look) => {
   if (look.kind !== undefined)
@@ -887,7 +887,7 @@ const crabBody = (f, arm, look) => {
   f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
   const face = arm.face ?? look.face;
   if (face)
-    face.forEach((box) => f(box, INK$2));
+    face.forEach((box) => f(box, INK$1));
   else
     eyesOf(f, look.eyes);
   f([7, 22, 2, 4], c, "la");
@@ -921,17 +921,17 @@ function core(f, { c, hi, lo }) {
 }
 function eyes(f, at) {
   if (at.face)
-    return at.face.forEach((box) => f(box, INK$2));
+    return at.face.forEach((box) => f(box, INK$1));
   const isWide = at.kind === "wide";
   const y = at.kind === "tall" ? 11 : 12;
   const h = at.kind === "tall" ? 3 : 2;
   const left = isWide ? 8 : 9;
   const right = isWide ? 20 : 19;
-  f([left, y, 2, h], INK$2);
+  f([left, y, 2, h], INK$1);
   f([left, y, at.lid, 1], at.glint);
   if (at.kind === "wink")
-    return f([19, 13, 2, 1], INK$2);
-  f([right, y, 2, h], INK$2);
+    return f([19, 13, 2, 1], INK$1);
+  f([right, y, 2, h], INK$1);
   f([right, y, at.lid, 1], at.glint);
 }
 function legs(f, c) {
@@ -3997,14 +3997,14 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const INK$1 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
   "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
   "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
-  "m-flash": `${INK$1("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
@@ -4014,7 +4014,7 @@ const RULES = {
   "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
   "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
   "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
-  "m-wash": `${INK$1("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
@@ -4267,6 +4267,13 @@ const spanText = (ms) => {
   return words.seconds(s);
 };
 
+const SEASONS = ["winter", "spring", "summer", "autumn"];
+function seasonOf(now, place) {
+  const quarter = Math.floor((new Date(now).getMonth() + 1) % 12 / 3);
+  return SEASONS[(quarter + ((place?.lat ?? 0) < 0 ? 2 : 0)) % SEASONS.length] ?? "summer";
+}
+const MOON = { month: 29.530588853 * 86400000, isNewAt: Date.UTC(2000, 0, 6, 18, 14), steps: 8 };
+const moonOf = (now) => Math.round(((now - MOON.isNewAt) % MOON.month + MOON.month) % MOON.month / MOON.month * MOON.steps) % MOON.steps;
 const DAY_MS$1 = 86400000;
 const RAD = Math.PI / 180;
 const J2000 = 2451545;
@@ -4331,7 +4338,7 @@ function placeOfZone(zoneTab, zone) {
 }
 
 const WEATHER_EVERY_MS = 30 * 60000;
-const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
+const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m`;
 const KINDS = [
   [0, "clear"],
   [2, "cloudy"],
@@ -4344,13 +4351,24 @@ const KINDS = [
   [95, "storm"]
 ];
 const CODE_MAX = 99;
-function weatherOfText(text) {
-  let code;
+function currentOf(text) {
   try {
-    code = JSON.parse(text)?.current?.weather_code;
+    return JSON.parse(text)?.current;
   } catch {
     return;
   }
+}
+const WIND_FROM = { breeze: 20, strong: 39 };
+function windOfText(text) {
+  const speed = currentOf(text)?.wind_speed_10m;
+  if (typeof speed !== "number" || !(speed >= 0))
+    return;
+  if (speed >= WIND_FROM.strong)
+    return 2;
+  return speed >= WIND_FROM.breeze ? 1 : 0;
+}
+function weatherOfText(text) {
+  const code = currentOf(text)?.weather_code;
   if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
     return;
   return KINDS.findLast(([from]) => code >= from)?.[1];
@@ -4421,15 +4439,16 @@ async function placeOf$1($) {
   });
 }
 const NEVER = Number.NEGATIVE_INFINITY;
-let weatherSeen = { at: NEVER, kind: undefined };
+let weatherSeen = { at: NEVER, kind: undefined, wind: undefined };
 async function askWeather($) {
   const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$1($)) : undefined;
   if (place === undefined)
     placeFound = undefined;
-  const kind = place === undefined ? undefined : weatherOfText((await $.http.fetch(weatherUrl(place))).text);
-  if (kind === weatherSeen.kind)
+  const text = place === undefined ? "" : (await $.http.fetch(weatherUrl(place))).text;
+  const [kind, wind] = [weatherOfText(text), windOfText(text)];
+  if (kind === weatherSeen.kind && wind === weatherSeen.wind)
     return;
-  weatherSeen = { ...weatherSeen, kind };
+  weatherSeen = { ...weatherSeen, kind, wind };
   await $.ui.invalidate("ui.render");
 }
 const weatherOf = ($, now) => {
@@ -4442,7 +4461,7 @@ const weatherOf = ($, now) => {
 function onWeatherAnswer(on) {
   on("state.set", { plugin: "skins", key: "weather" }, async ($, e, next) => {
     const done = await next(e);
-    weatherSeen = { at: NEVER, kind: weatherSeen.kind };
+    weatherSeen = { ...weatherSeen, at: NEVER };
     placeFound = undefined;
     await $.ui.invalidate("ui.render");
     return done;
@@ -4469,6 +4488,7 @@ const stripIo = ($) => ({
   now: () => $.clock.now(),
   place: () => placeFound ??= placeOf$1($),
   weather: async () => weatherOf($, await $.clock.now()),
+  wind: async () => weatherSeen.wind,
   plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
   isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
   pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
@@ -4574,9 +4594,6 @@ const contrast = (a, b) => {
   return ((hi ?? 0) + FLARE) / ((lo ?? 0) + FLARE);
 };
 
-const BASE = 92;
-const groundY = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
-const riseAt$1 = (x) => BASE + 4 + 2.2 - groundY(x);
 const rnd = (i, salt) => {
   const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
   return v - Math.floor(v);
@@ -4905,7 +4922,7 @@ const NOW = { cloud: "b-c", glow: "b-g-sun", flash: "b-g-flash" };
 const OLD = { cloud: "b-o", glow: "b-g-was", flash: "b-g-wflash" };
 const COMES_IN = { stars: "b-new", veil: "b-new", deck: "b-cin", drifts: "b-cin", sheet: "b-cin", falls: "b-fin" };
 const BACK = ["stars", "veil"];
-function airOf$1(sky, timing) {
+function airOf$2(sky, timing) {
   const isDull = isDullOf(sky.weather);
   const drifts = cloudsOf(sky, timing.seconds, timing.names.cloud);
   return {
@@ -4929,12 +4946,12 @@ const split = (each) => ({
 });
 function heavens(sky, timing) {
   const { frame, was, seconds } = timing;
-  const now = airOf$1(sky, { seconds, names: NOW, frame });
+  const now = airOf$2(sky, { seconds, names: NOW, frame });
   if (was === undefined)
     return { css: now.css, was: "", light: now.light, ...split((piece) => now.pieces[piece]) };
   const from = was.sky;
-  const same = airOf$1(from, { seconds, names: NOW, frame }).pieces;
-  const old = airOf$1(from, { seconds, names: OLD, frame });
+  const same = airOf$2(from, { seconds, names: NOW, frame }).pieces;
+  const old = airOf$2(from, { seconds, names: OLD, frame });
   const isShared = (piece) => same[piece] === now.pieces[piece];
   const isWash = from.phase !== sky.phase || isDullOf(from.weather) !== isDullOf(sky.weather);
   const css = changeCss({ from, to: sky, elapsed: (timing.at - was.at) / 1000, shift: frame.shift(from, sky), isWash });
@@ -4952,9 +4969,9 @@ function heavens(sky, timing) {
 
 const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`;
 const TOP_FADE = 0.32;
-const BAND = { top: 560, peak: 350 };
+const BAND$1 = { top: 560, peak: 350 };
 const WORLD_FRAME = {
-  wash: (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${washStops(name, [[0, "0"], [TOP_FADE, "0z"]])}</linearGradient><rect width="100%" height="100%" fill="url(#${id})"/><rect class="${name}h" width="100%" height="100%"/>` + fromFoot(`<linearGradient id="${id}-hz" gradientUnits="userSpaceOnUse" x1="0" y1="${-BAND.top}" x2="0" y2="${-BAND.peak}">${washStops(name, [[0, "1z"], [0.5, "1q"], [1, "1"]])}</linearGradient><rect y="${-BAND.top}" width="100%" height="${BAND.top}" fill="url(#${id}-hz)"/>`),
+  wash: (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${washStops(name, [[0, "0"], [TOP_FADE, "0z"]])}</linearGradient><rect width="100%" height="100%" fill="url(#${id})"/><rect class="${name}h" width="100%" height="100%"/>` + fromFoot(`<linearGradient id="${id}-hz" gradientUnits="userSpaceOnUse" x1="0" y1="${-BAND$1.top}" x2="0" y2="${-BAND$1.peak}">${washStops(name, [[0, "1z"], [0.5, "1q"], [1, "1"]])}</linearGradient><rect y="${-BAND$1.top}" width="100%" height="${BAND$1.top}" fill="url(#${id}-hz)"/>`),
   ...WINDOW_LIGHT
 };
 
@@ -5018,7 +5035,7 @@ ${weatherInkCss(look)}${weatherCss}${moving}
 </style>`;
 const backdropKey = ({ sky, mood, ground }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood, skyLookOf(ground).key].join(" ");
 const SECOND_MS = 1000;
-function airOf({ sky, at = 0, was, ground }, frame) {
+function airOf$1({ sky, at = 0, was, ground }, frame) {
   const look = skyLookOf(ground);
   const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame, look });
   return { style: css(sky, drawn.css, look), wash: frame.wash("b-sky", "b-s") + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front };
@@ -5029,7 +5046,7 @@ const moodGlow = (mood, place) => {
 };
 const inView = (inner) => `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${inner}</g></svg>`;
 function backdropSvg(spec) {
-  const { style, wash, back, light, front } = airOf(spec, SKY_FRAME);
+  const { style, wash, back, light, front } = airOf$1(spec, SKY_FRAME);
   const horizon = moodGlow(spec.mood, { cx: String(W / 2), cy: HORIZON, rx: String(W * 0.6) });
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === "working" ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${inView(wash + back)}${light}${inView(front + land)}</svg>`;
@@ -5068,11 +5085,23 @@ function onLand({ sky, was }) {
   return `<g class="b-wold">${lying(was.sky.weather)}</g><g class="${sky.weather === "fog" ? "b-fogin" : "b-new"}">${now}</g>`;
 }
 function worldSvg(spec) {
-  const { style, wash, back, light, front } = airOf(spec, WORLD_FRAME);
+  const { style, wash, back, light, front } = airOf$1(spec, WORLD_FRAME);
   const glow = moodGlow(spec.mood, { cx: "50%", cy: -worldMid(0), rx: "62%" });
   const sky = wash + inView(back) + light + inView(front);
   const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${spec.mood === "working" ? worldEmbers() : ""}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>${onLand(spec)}`);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}${sky}${land}</svg>`;
+}
+
+async function skyNow(io, now) {
+  const place = await io.place().catch(() => {
+    return;
+  });
+  const wind = await io.wind().catch(() => {
+    return;
+  });
+  return { ...skyOf(now, place), season: seasonOf(now, place), moon: moonOf(now), weather: await io.weather().catch(() => {
+    return;
+  }), ...wind === undefined ? {} : { wind } };
 }
 
 const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -5084,12 +5113,7 @@ const LOOK_MS = 5 * 60000;
 const specOf = async ($) => {
   const io = stripIo($);
   const at = await io.now();
-  const sky = { ...skyOf(at, await io.place().catch(() => {
-    return;
-  })), weather: await io.weather().catch(() => {
-    return;
-  }) };
-  return { sky, mood: (await read($, crab$4)).mood, at, ground: await read($, ground) };
+  return { sky: await skyNow(io, at), mood: (await read($, crab$4)).mood, at, ground: await read($, ground) };
 };
 let drawn;
 let was;
@@ -5179,13 +5203,13 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN.d, l: "#C8673F", b: KILN.m, d: "#6E2C12", w: WHITE, t } });
     stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN.m, d: KILN.d, w: WHITE } });
-    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$2 }, cls: "it" });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$1 }, cls: "it" });
     stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$1, t: KILN.d } });
   },
   test: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$1 } });
-    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$2 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$1 } });
     stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$1, m: MOSS.m, t } });
     stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS.m }, cls: "it" });
     f([25, 1, 1, 1], MOSS.m, "bub");
@@ -5212,7 +5236,7 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$1, n: ORCHID.d, y: t, k: "#5E1A45" } });
     stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID.m, d: ORCHID.d, w: WHITE, a: AMBER.m } });
-    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$2 }, cls: "it" });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$1 }, cls: "it" });
     stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
@@ -5336,18 +5360,18 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$2 } });
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$1 } });
     f([7, 15, 2, 7], IRIS.m);
     f([21, 15, 2, 7], IRIS.m);
     stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$1, w: WHITE, k: t } });
     f([25, 0, 1, 10], STEEL.s);
-    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$2 }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON.d, w: WHITE, g: AMBER.m } });
-    f([8, 10, 14, 1], INK$2);
-    f([18, 11, 4, 3], INK$2);
+    f([8, 10, 14, 1], INK$1);
+    f([18, 11, 4, 3], INK$1);
     stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON.m, t } });
     f([27, 5, 1, 9], STEEL.h, "it");
     f([28, 6, 1, 8], STEEL.d, "it");
@@ -5412,21 +5436,21 @@ const crab$3 = (x, y, opts) => {
 };
 
 const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
-const ink$1 = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
-const HI = ink$1(0.9, 0.92);
-const MID = ink$1(0.68, 0.72);
-const LO = ink$1(0.52, 0.52);
-const TRACK = ink$1(0.08, 0.1);
+const ink = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
+const HI = ink(0.9, 0.92);
+const MID = ink(0.68, 0.72);
+const LO = ink(0.52, 0.52);
+const TRACK = ink(0.08, 0.1);
 const NEUTRALS = {
   t: HI,
   s: MID,
   m: LO,
   k: TRACK,
-  card: ink$1(0.04, 0.05),
-  chip: ink$1(0.04, 0.05)
+  card: ink(0.04, 0.05),
+  chip: ink(0.04, 0.05)
 };
 const STROKES = {
-  ln: ink$1(0.14, 0.14),
+  ln: ink(0.14, 0.14),
   "i-m": LO,
   "i-s": MID,
   rk: TRACK
@@ -5999,7 +6023,7 @@ function stoneLines(step, i, lay) {
 }
 
 const PAD = 14;
-const GRID$2 = { w: 30, feet: 26 };
+const GRID$1 = { w: 30, feet: 26 };
 const LEAD_SCALE = 1.3;
 const standIndexOf = (steps) => {
   const current = steps.findIndex((step) => step.status === "in_progress");
@@ -6029,11 +6053,11 @@ function leadDress(spec) {
 function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
-    const body = crab$3(0, -GRID$2.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: isWalkingIn, scale: LEAD_SCALE });
+    const body = crab$3(0, -GRID$1.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: isWalkingIn, scale: LEAD_SCALE });
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: "sl" };
   }
   const kind = main.lastKind ?? "other";
-  const body = crab$3(0, -GRID$2.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
+  const body = crab$3(0, -GRID$1.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
 const FULL$1 = 100;
@@ -6132,11 +6156,7 @@ async function stripFacts(io) {
 const leadOf = (facts, spec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost, limits: facts.limits });
 async function sceneSpecOf(io, facts, width) {
   const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
-  const sky = { ...skyOf(facts.now, await io.place().catch(() => {
-    return;
-  })), weather: await io.weather().catch(() => {
-    return;
-  }) };
+  const sky = await skyNow(io, facts.now);
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
   const home = homeKind(facts.all);
   const helpers = helpersOf$2(facts.all, facts.now);
@@ -7069,7 +7089,7 @@ function outsideRects(worker, at) {
   stamp$1(f, { x: 9, y: 15, rows: ["..........ww", "........ww..", "......ww....", "....ww......", "..ww........"], map: { w: WHITE } });
   stamp$1(f, { x: 4, y: 18, rows: ["eeeeee", "ewwwwe", "ewmmwe", "eeeeee"], map: { e: EDGE$1, w: WHITE, m: mark.c } });
   f([26, 6, 1, 9], WOOD.d, "it");
-  stamp$1(f, { x: 22, y: 0, rows: ["eeeeeeeee", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "eeeeeeeee"], map: { e: INK$2, w: WHITE }, cls: "it" });
+  stamp$1(f, { x: 22, y: 0, rows: ["eeeeeeeee", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "eeeeeeeee"], map: { e: INK$1, w: WHITE }, cls: "it" });
   stamp$1(f, { x: 24, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
   const digit = DIGITS[Math.min(at.helpers ?? 0, DIGITS.length) - 1];
   if (digit !== undefined) {
@@ -8575,7 +8595,7 @@ function detailTree(ui, a, ctx) {
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GLYPH$1 = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const GLYPH = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
 const statusWord = (a, stuck) => {
   const s = t();
   if (stuck)
@@ -8649,7 +8669,7 @@ function markOf(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
+    }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$3(a) });
   const alt = [lookOf$3(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -9378,103 +9398,16 @@ const keepTitles = (ids) => {
       titles.delete(id);
 };
 
-const FOOT_CELL = { w: 8.4, h: 17 };
-const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
-const HALF = 0.5;
-const cells = (n) => Math.round(n * 1000) / 1000;
-const half = (n) => Math.round(n * 2) / 2;
-function ink(ui, rows, box) {
-  const { Box } = ui;
-  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))];
-  return h(Box, {
-    key: box.key,
-    position: "absolute",
-    left: cells(x / FOOT_CELL.w),
-    top: cells(rows - (lift + high) / FOOT_CELL.h),
-    width: cells(wide / FOOT_CELL.w),
-    height: cells(high / FOOT_CELL.h),
-    backgroundColor: box.c
-  });
-}
-
-const FOOT_SAMPLE = 4;
-const LIFT = { path: 0, ground: 1 };
-const INSET = { from: 26, to: 48, flag: 16 };
-const GRID$1 = { w: 30, feet: 26 };
-const DOT = 1;
-const CRAB_PT = GRID$1.w * DOT;
-const GAP = { most: 1.1, least: 0.3, by: 0.1 };
-const EDGE_ROOM = 2;
-const FLAG = { w: 14, clear: 1 };
-const CARD_OVER = 6;
-const STEP_SPOT = { down: 6, tall: 12, half: 12 };
-const crabsOf = (props) => [props.lead, ...props.helpers];
-const halfOf = (size) => CRAB_PT * size / 2;
-const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
-const pathAt = (props, x) => LIFT.path + riseAt(props, x);
-const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
-function seated(lead, sizes, room) {
-  const last = { [room.side]: lead, [-room.side]: lead };
-  const placed = [];
-  for (const size of sizes) {
-    const fits = [room.side, -room.side].map((side) => ({ side, x: (last[side]?.x ?? lead.x) + side * room.gap * CRAB_PT * ((last[side]?.size ?? lead.size) + size) / 2 })).find((at) => at.x - halfOf(size) >= room.lo && at.x + halfOf(size) <= room.hi);
-    if (fits === undefined)
-      return;
-    last[fits.side] = { x: fits.x, size };
-    placed.push(fits.x);
-  }
-  return placed;
-}
-function helpersBeside(lead, sizes, room) {
-  const steps = Math.round((GAP.most - GAP.least) / GAP.by);
-  for (let k = 0;k <= steps; k++) {
-    const placed = seated(lead, sizes, { ...room, gap: GAP.most - k * GAP.by });
-    if (placed !== undefined)
-      return placed;
-  }
-  const loose = seated(lead, sizes, { ...room, lo: -1 / 0, hi: 1 / 0, gap: GAP.least }) ?? [];
-  return loose.map((x, i) => Math.max(room.lo + halfOf(sizes[i] ?? 1), Math.min(room.hi - halfOf(sizes[i] ?? 1), x)));
-}
-function layout(props, cols) {
-  const wide = cols * FOOT_CELL.w;
-  const from = INSET.from;
-  const to = Math.max(from, wide - INSET.to);
-  const last = props.steps.length - 1;
-  const steps = props.steps.map((_, i) => last <= 0 ? (from + to) / 2 : from + (to - from) * i / last);
-  const leadSize = props.lead.size;
-  const want = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
-  const lead = Math.max(EDGE_ROOM + halfOf(leadSize), Math.min(wide - EDGE_ROOM - halfOf(leadSize), want));
-  const side = lead > (from + to) / 2 ? -1 : 1;
-  const helpers = helpersBeside({ x: lead, size: leadSize }, props.helpers.map((crab) => crab.size), { lo: EDGE_ROOM, hi: wide - EDGE_ROOM, side });
-  const crabs = [lead, ...helpers];
-  const rightest = Math.max(...crabs.map((x, i) => x + halfOf(crabsOf(props)[i]?.size ?? 1)).filter((right) => right > to));
-  const flag = Math.min(wide - EDGE_ROOM - FLAG.w, Math.max(to + INSET.flag, rightest + FLAG.clear));
-  return { from, to, steps, crabs, flag };
-}
-function spots(props, cols) {
-  const lay = layout(props, cols);
-  const over = GRID$1.feet * DOT * Math.max(...crabsOf(props).map((crab) => crab.size)) + CARD_OVER;
-  return {
-    crabs: crabsOf(props).map((crab, i) => {
-      const x = half(lay.crabs[i] ?? 0);
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID$1.feet * DOT * crab.size, half: halfOf(crab.size), over: groundAt(props, x) + over };
-    }),
-    steps: props.steps.map((step, i) => {
-      const x = lay.steps[i] ?? 0;
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over };
-    })
-  };
-}
-
-const FOOT_ROWS = { rest: 4, tall: 14 };
-function crabPlaces(props, cols) {
-  const middle = cols * FOOT_CELL.w / 2;
-  return spots(props, cols).crabs.map((at) => ({ x: at.x, lift: at.lift, edge: at.x < middle ? at.half - at.x : middle * 2 - at.x - at.half }));
-}
+const NIGHT = ["night", "dusk"];
+const airOf = (sky) => ({
+  isNight: NIGHT.includes(sky.phase),
+  season: sky.season ?? "summer",
+  wind: sky.wind ?? 0,
+  ...sky.weather === undefined ? {} : { weather: sky.weather }
+});
 
 const FOOT_STEPS_MAX = 24;
 const FOOT_HELPERS_MAX = 5;
-const NIGHT = ["night", "dusk"];
 const BODY = "bd";
 const SPAN = 64;
 const OFF = 8;
@@ -9534,8 +9467,6 @@ function merged(rects) {
     return covered(top, part);
   });
 }
-const FOOT_RISE = 0;
-const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2);
 const metaOf = (run) => run === undefined ? "" : [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ");
 function plain(lines, who = { name: "", isLive: false }) {
   const card = t().stripCard;
@@ -9563,11 +9494,11 @@ function footOf(spec, cols) {
   const enrich = spec.outside?.enrich ?? {};
   return {
     cols,
-    rise: riseOf(cols * FOOT_CELL.w),
-    isNight: NIGHT.includes(spec.sky.phase),
+    air: airOf(spec.sky),
     isLively: spec.mood === "working",
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
+    ...spec.steps.length === 0 ? {} : { count: `${lay.standIndex + 1}/${spec.steps.length}` },
     lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map((helper) => ({
       id: helper.run.id,
@@ -9582,7 +9513,35 @@ function footOf(spec, cols) {
   };
 }
 
+const FOOT_CELL = { w: 8.4, h: 17 };
+
+const cells = (n) => Math.round(n * 1e4) / 1e4;
+
+const FOOT_ROWS = { rest: 4, tall: 14 };
+const GROUND = 1;
+
+function spriteBoxes(rows, map) {
+  const boxes = [];
+  rows.forEach((row, y) => {
+    const inks = [...row].map((ch) => map[ch]);
+    for (let x = 0;x < inks.length; ) {
+      const c = inks[x];
+      let w = 1;
+      while (inks[x + w] === c && c !== undefined)
+        w++;
+      const above = boxes.find(([bx, by, bw, bh, bc]) => bx === x && bw === w && by + bh === y && bc === c);
+      if (c !== undefined && above === undefined)
+        boxes.push([x, y, w, 1, c]);
+      else if (above !== undefined)
+        above[3] += 1;
+      x += w;
+    }
+  });
+  return boxes;
+}
+
 const ARRIVE_MS = 2600;
+({ boxes: spriteBoxes(["..ppppp..", ".pwppppp.", "pwpppppdd", "pwpppppdd", "ppppppddd", "ppppppddd", ".pppppdd.", "..ppddd..", "...ddd...", "....d...."], { p: "#E07BC0", w: "#F3B9DD", d: "#B4588F" }), tall: 10, wide: 9, dot: 2 });
 
 const BLACK = "#000000";
 function groundSeen(sky, scheme, ground) {
@@ -9625,98 +9584,55 @@ function groundCover(ui, colour, room) {
   ];
 }
 
-const GLYPH = {
-  disc: { ch: "⬤", cx: 8.75, cy: 7 },
-  tick: { ch: "✓", cx: 4.75, cy: 8.5 },
-  dot: { ch: "●", cx: 4.5, cy: 8.5 }
-};
-function glyph(ui, rows, at) {
-  const { Box, Text } = ui;
-  const { ch, cx, cy } = GLYPH[at.of];
-  const [x, lift] = [half(at.x - cx), half(at.lift - cy)];
+const TURF = { c: "rgba(122,116,128,0.55)" };
+function turf(ui, cols) {
+  const { Box } = ui;
   return h(Box, {
-    key: at.key,
+    key: "turf",
     position: "absolute",
-    left: cells(x / FOOT_CELL.w),
-    top: cells(rows - lift / FOOT_CELL.h - 1),
-    width: 2,
-    height: 1
-  }, h(Text, {
-    color: at.c
-  }, ch));
-}
-const MARKS_FULL_MAX = 12;
-const MARK_UP = 7;
-function marks(ui, props, room) {
-  const lay = layout(props, room.cols);
-  const isPlain = props.steps.length > MARKS_FULL_MAX;
-  return props.steps.flatMap((step, i) => {
-    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) + MARK_UP };
-    const set = (part, of, c) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c });
-    if (step.state === "now")
-      return [set("", "dot", INK.run)];
-    if (step.state === "next")
-      return [set("", "dot", "inactive")];
-    return isPlain ? [set("", "dot", INK.ok)] : [set("", "disc", INK.okDeep), set("t", "tick", INK.ok)];
+    left: 0,
+    bottom: 0,
+    width: cols,
+    height: cells(GROUND / FOOT_CELL.h),
+    backgroundColor: TURF.c
   });
 }
-const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
-function runsOf(props, span, fine) {
-  const runs = [];
-  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
-    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
-    const last = runs.at(-1);
-    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
-      last.w += FOOT_SAMPLE;
-    else
-      runs.push({ x, w: FOOT_SAMPLE, ...next });
-  }
-  return runs;
-}
-const TURF = { h: 1, walked: INK.ok, ahead: "rgba(120,150,135,0.55)" };
-function land(ui, props, cols) {
-  const rows = FOOT_ROWS.rest;
-  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
-  return [
-    ...runsOf(props, span, TURF.h).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift, h: TURF.h, c: run.isWalked ? TURF.walked : TURF.ahead })),
-    ...marks(ui, props, { cols, rows })
-  ];
-}
-const FLAG_REACH = 16;
-const clearOf = (props, cols) => [
-  ...spots(props, cols).crabs.map((at) => [at.x - at.half, at.x + at.half]),
-  [layout(props, cols).flag, layout(props, cols).flag + FLAG_REACH]
-];
-function lifeFacts(props, cols) {
-  const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), clear: clearOf(props, cols), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+const COLS_MIN = 30;
+const BAND = 6;
+function sceneBand(cols) {
+  const wide = Math.max(COLS_MIN, COLS_MIN + Math.floor((cols - COLS_MIN) / BAND) * BAND);
+  return { cols: wide, from: Math.floor(Math.max(0, cols - wide) / 2) };
 }
 
 const BOX = { max: 122, margin: 8, right: 1.3 };
-const COLS_MIN = 30;
 const SPEC_PX = 720;
 const came = new Map;
 let isSeated = false;
-const bare = (crab, isHeard) => ({ ...crab, rects: [], lines: isHeard ? crab.lines : [] });
+const bare = (crab, isHeard) => isHeard ? { ...crab, rects: [] } : { ...crab, rects: [], lines: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 };
 const sceneOf = (props, only) => {
   const isHeard = only === props.lead.id;
   const own = (crab) => crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard);
-  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : [] };
+  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : props.steps.map((step) => ({ ...step, lines: [] })) };
 };
+const laidOf = (props) => ({
+  stand: props.stand,
+  ...props.count === undefined ? {} : { count: props.count },
+  steps: props.steps.map((step) => step.state),
+  lead: { size: props.lead.size },
+  helpers: props.helpers.map((helper) => ({ size: helper.size }))
+});
 function comers(props, cols, now) {
   for (const crab of props.helpers)
     if (!came.has(crab.id))
       came.set(crab.id, { at: isSeated || crab.isNew ? now : 0, turn: came.size });
   isSeated = true;
-  const places = crabPlaces(props, cols);
   const crabs = props.helpers.flatMap((crab, i) => {
     const set = came.get(crab.id);
-    const place = places[i + 1];
     const age = now - (set?.at ?? 0);
     crab.landsIn = Math.max(0, ARRIVE_MS - age);
-    return set === undefined || place === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, ...place, way: set.turn, age }];
+    return set === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, seat: i, way: set.turn, age }];
   });
-  return { cols, crabs };
+  return { cols, laid: laidOf(props), crabs };
 }
 let lastSpec = null;
 let lastGround = null;
@@ -9733,14 +9649,22 @@ async function groundOf($, spec) {
     return groundSeen(spec.sky, "dark", null);
   }
 }
-const colsOf = (room) => Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)));
+let lastCols = COLS_MIN;
+const colsOf = (room) => {
+  if ((room.floatColumns ?? 0) > 0)
+    lastCols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)));
+  return lastCols;
+};
 function footTree(ui, spec, room) {
-  const { cols, now } = room;
   const { Box, Client } = ui;
+  const { cols, from } = sceneBand(room.cols);
   const props = footOf(spec, cols);
-  const coming = comers(props, cols, now);
-  const life = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) };
-  const groves = ["m", "n"].map((depth) => ({ cols, clear: life.clear ?? [], depth }));
+  const coming = comers(props, cols, room.now);
+  const laid = laidOf(props);
+  const ground = { cols, laid, air: props.air };
+  const life = { ...ground, isLively: props.isLively };
+  const plan = { cols, laid, isAllDone: laid.steps.length > 0 && laid.steps.every((state) => state === "done") };
+  const layer = { position: "absolute", left: from, bottom: 0, width: cols };
   return h(Box, {
     width: 0,
     height: 1
@@ -9748,61 +9672,59 @@ function footTree(ui, spec, room) {
     position: "absolute",
     anchor: "above",
     right: BOX.right,
-    width: cols,
+    width: room.cols,
     height: FOOT_ROWS.rest
-  }, room.ground === null ? null : groundCover(ui, room.ground, { cols, rows: FOOT_ROWS.rest }), h(Box, {
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: cols
+  }, room.ground === null ? null : groundCover(ui, room.ground, { cols: room.cols, rows: FOOT_ROWS.rest }), turf(ui, room.cols), h(Box, {
+    key: "far",
+    ...layer
   }, h(Client, {
     key: "savvy-foot-far",
     module: "./foot-far.tsx",
-    props: { cols },
+    props: ground,
     width: cols
-  })), groves.map((grove) => h(Box, {
-    key: grove.depth,
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: cols
+  })), h(Box, {
+    key: "near",
+    ...layer
   }, h(Client, {
-    key: `savvy-foot-grove-${grove.depth}`,
-    module: "./foot-grove.tsx",
-    props: grove,
+    key: "savvy-foot-near",
+    module: "./foot-near.tsx",
+    props: ground,
     width: cols
-  }))), h(Box, {
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: cols
+  })), h(Box, {
+    key: "life",
+    ...layer
   }, h(Client, {
     key: "savvy-foot-life",
     module: "./foot-life.tsx",
     props: life,
     width: cols
-  })), h(Box, {
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: cols,
-    height: FOOT_ROWS.rest
-  }, land(ui, props, cols)), [...props.helpers, props.lead].map((crab) => h(Box, {
+  })), props.helpers.map((crab) => h(Box, {
     key: crab.id,
-    position: "absolute",
-    left: 0,
-    bottom: 0,
-    width: cols
+    ...layer
   }, h(Client, {
-    key: crab.id === props.lead.id ? "savvy-foot" : `savvy-foot-${crab.id}`,
+    key: `savvy-foot-${crab.id}`,
     module: "./foot-client.tsx",
     props: sceneOf(props, crab.id),
     width: cols
   }))), h(Box, {
-    position: "absolute",
-    left: 0,
-    bottom: 0,
+    key: "plan",
+    ...layer
+  }, h(Client, {
+    key: "savvy-foot-plan",
+    module: "./foot-plan.tsx",
+    props: plan,
     width: cols
+  })), h(Box, {
+    key: "lead",
+    ...layer
+  }, h(Client, {
+    key: "savvy-foot",
+    module: "./foot-client.tsx",
+    props: sceneOf(props, props.lead.id),
+    width: cols
+  })), coming.crabs.length === 0 ? null : h(Box, {
+    key: "arrive",
+    ...layer
   }, h(Client, {
     key: "savvy-foot-arrive",
     module: "./foot-arrive.tsx",

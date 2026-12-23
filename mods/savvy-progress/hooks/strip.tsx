@@ -11,7 +11,8 @@ import { talkOf, teamFrom } from './strip-team'
 import type { Team } from './strip-team'
 import { NO_TALLY, spanText } from './strip-svg'
 import type { Tally } from './strip-svg'
-import { skyOf } from './sun'
+import { skyNow } from './sky-now'
+import type { Wind } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
 import { isWorking } from './crew-state'
@@ -31,6 +32,8 @@ export type StripIo = {
   place: () => Promise<Place | undefined>
   // The weather there as last heard; undefined until it is known, or where it is not asked for.
   weather: () => Promise<Weather | undefined>
+  // How hard it blows there, heard with the weather.
+  wind: () => Promise<Wind | undefined>
   // plan-steps' task list and whether the modz hub runs; undefined where that mod is not loaded.
   plan: () => Promise<unknown>
   isHubOn: () => Promise<boolean>
@@ -151,7 +154,7 @@ const leadOf = (facts: Facts, spec: SceneSpec) => ({ busyMs: busyOf(facts.tally,
 // The session's scene at `width` px from the strip's facts, the session crab's time and cost aside.
 async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<SceneSpec> {
   const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf({ width, steps: facts.steps }).stand, facts.now)
-  const sky = { ...skyOf(facts.now, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
+  const sky = await skyNow(io, facts.now)
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
   const home = homeKind(facts.all)

@@ -5,7 +5,7 @@ import { expect } from 'claude-code/testing'
 
 import { SETTLE_MS } from '../hooks/backdrop-change'
 import { WORLD_SCENE } from '../hooks/backdrop-scene'
-import { cityOfZone, isWeatherOn, placeOfGeocode } from '../hooks/weather'
+import { cityOfZone, isWeatherOn, placeOfGeocode, windOfText } from '../hooks/weather'
 import { setup, test } from './fixtures'
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -122,4 +122,11 @@ test('MODZ_WEATHER=off wins over a yes: nothing is asked for', WITH_SKINS, async
   await settle(seen.clock)
 
   expect(seen.urls).toEqual([])
+})
+
+test('weather: the wind is read from the same answer, in three strengths, and never guessed', () => {
+  const said = (speed: unknown) => windOfText(JSON.stringify({ current: { weather_code: 0, wind_speed_10m: speed } }))
+  expect([0, 19, 20, 38, 39, 90].map(said)).toEqual([0, 0, 1, 1, 2, 2])
+  expect([undefined, 'strong', -3, null].map(said)).toEqual([undefined, undefined, undefined, undefined])
+  expect([windOfText('not json'), windOfText('null'), windOfText('{}')]).toEqual([undefined, undefined, undefined])
 })

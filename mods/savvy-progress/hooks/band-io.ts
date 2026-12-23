@@ -7,8 +7,8 @@ import type { StripIo } from './strip'
 import { DIMI_PANE } from './state'
 import { NO_TALLY } from './strip-svg'
 import { placeFromText, placeOfZone } from './sun'
-import type { Place } from './sun'
-import { cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_EVERY_MS, weatherOfText, weatherUrl } from './weather'
+import type { Place, Wind } from './sun'
+import { cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_EVERY_MS, weatherOfText, weatherUrl, windOfText } from './weather'
 import type { Weather } from './weather'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -64,14 +64,15 @@ async function placeOf($: EngineInterface): Promise<Place | undefined> {
 // network, and the strip is drawn again when the answer differs.
 // `at` NEVER: asked at the next look, whatever the clock says.
 const NEVER = Number.NEGATIVE_INFINITY
-let weatherSeen: { at: number; kind: Weather | undefined } = { at: NEVER, kind: undefined }
+let weatherSeen: { at: number; kind: Weather | undefined; wind: Wind | undefined } = { at: NEVER, kind: undefined, wind: undefined }
 async function askWeather($: EngineInterface): Promise<void> {
   const place = (await isWeatherAsked($)) ? await (placeFound ??= placeOf($)) : undefined
   // No place yet (the answer came after the first look, or the lookup failed): looked up again at the next ask.
   if (place === undefined) placeFound = undefined
-  const kind = place === undefined ? undefined : weatherOfText((await $.http.fetch(weatherUrl(place))).text)
-  if (kind === weatherSeen.kind) return
-  weatherSeen = { ...weatherSeen, kind }
+  const text = place === undefined ? '' : (await $.http.fetch(weatherUrl(place))).text
+  const [kind, wind] = [weatherOfText(text), windOfText(text)]
+  if (kind === weatherSeen.kind && wind === weatherSeen.wind) return
+  weatherSeen = { ...weatherSeen, kind, wind }
   await $.ui.invalidate('ui.render')
 }
 const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
@@ -88,7 +89,7 @@ const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
 export function onWeatherAnswer(on: On): void {
   on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
     const done = await next(e)
-    weatherSeen = { at: NEVER, kind: weatherSeen.kind }
+    weatherSeen = { ...weatherSeen, at: NEVER }
     placeFound = undefined
     await $.ui.invalidate('ui.render')
 
@@ -124,6 +125,7 @@ export const stripIo = ($: EngineInterface): StripIo => ({
   now: () => $.clock.now(),
   place: () => (placeFound ??= placeOf($)),
   weather: async () => weatherOf($, await $.clock.now()),
+  wind: async () => weatherSeen.wind,
   plan: async () => (await $.state.get({ plugin: 'plan-steps', key: 'tasks' })).value,
   isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
   pace: async () => (await $.state.get({ plugin: 'hud-pro', key: 'pace' })).value,

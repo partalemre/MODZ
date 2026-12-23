@@ -179,10 +179,15 @@ async function nameAndShow($: EngineInterface, kept: Kept, spec: { label: string
   await pointAt(runnerOf($), repo, { ref, label: spec.label, stored })
   const full = `${repo.scope}${ref}`
   const left = big.length === 0 ? {} : { big: { count: big.length, names: big.slice(0, BIG_NAMED), mb: limits.fileMb } }
-  const entries = await prune(runnerOf($), repo, PRUNE_SLACK)
-  await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: spec.number, ...left } }))
-  await setView($, { entries })
-  await writeHub($, entries)
+  // The point stands from here on: a list that will not redraw is no reason to say it was not saved.
+  try {
+    const entries = await prune(runnerOf($), repo, PRUNE_SLACK)
+    await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: spec.number, ...left } }))
+    await setView($, { entries })
+    await writeHub($, entries)
+  } catch (error) {
+    $.ui.log(`checkpoint: the point is saved, its list is not (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
+  }
 
   return full
 }

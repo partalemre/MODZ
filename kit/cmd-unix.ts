@@ -28,7 +28,38 @@ function sayDelete(paths: string[], flags: string): string {
     .join('\n')
 }
 
-function sayOne(words: string[]): string {
+// `if exist b`, `if /i not defined X`, `if errorlevel 1`, `if "%a%"=="b"`: the test, which only reads.
+function afterTest(words: string[]): string[] {
+  let at = 1
+  while (/^(?:\/i|not)$/i.test(words[at] ?? '')) at += 1
+  if (/^(?:exist|defined|errorlevel|cmdextversion)$/i.test(words[at] ?? '')) return words.slice(at + 2)
+  if (/^(?:==|equ|neq|lss|leq|gtr|geq)$/i.test(words[at + 1] ?? '')) return words.slice(at + 3)
+
+  return words.slice(at + (words[at + 1]?.startsWith('==') ? 2 : 1))
+}
+
+// The brackets round a command (`(rd x)`) and an `@` before it; a name's own pair (`Program Files (x86)`) stays.
+function unwrapped(words: string[]): string[] {
+  const [first = '', ...rest] = words
+  const own = [first.replace(/^[@(]+/, ''), ...rest]
+  const last = own.at(-1) ?? ''
+  if (!last.includes('(')) own[own.length - 1] = last.replace(/\)+$/, '')
+
+  return own.filter(word => word !== '')
+}
+
+function sayOne(given: string[]): string {
+  // `( … ) else ( … )`: two commands no `&` stands between.
+  const other = given.findIndex(word => /^\)?else\(?$/i.test(word))
+  if (other > 0) return [given.slice(0, other), given.slice(other + 1)].map(sayOne).filter(line => line !== '').join('\n')
+  const words = unwrapped(given)
+  const verbOf = words[0]?.toLowerCase()
+  if (verbOf === undefined) return ''
+  if (verbOf === 'call') return sayOne(words.slice(1))
+  if (verbOf === 'if') return sayOne(afterTest(words)) || 'echo'
+  // `for %i in (*) do rd %i`
+  const loop = verbOf === 'for' ? words.findIndex(word => word.toLowerCase() === 'do') : -1
+  if (loop > 0) return sayOne(words.slice(loop + 1))
   const name = baseName((words[0] ?? '').replace(/\\/g, '/')).replace(/\.(?:exe|cmd|bat)$/i, '')
   const verb = name.toLowerCase()
   const paths = words.slice(1).filter(word => !FLAG.test(word))
@@ -41,7 +72,7 @@ function sayOne(words: string[]): string {
   if (verb === 'cd' || verb === 'chdir') return `cd ${quoted(paths)}`
   if (verb === 'type') return `cat ${quoted(paths)}`
   if (verb === 'format') return `dd of=/dev/${paths[0]?.replace(':', '') ?? 'disk'}`
-  if (['dir', 'echo', 'set', 'rem', 'ver', 'where', 'cls', 'if', 'pause'].includes(verb)) return 'echo'
+  if (['dir', 'echo', 'set', 'rem', 'ver', 'where', 'cls', 'pause'].includes(verb)) return 'echo'
 
   return `${bashWord(name)} ${quoted(words.slice(1))}`.trim()
 }

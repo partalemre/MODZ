@@ -130,7 +130,7 @@ test('a folder outside a repository gets a store, but never a drive, the home fo
 })
 
 test('a PowerShell command that may write takes the point; one that only reads does not', () => {
-  for (const command of ['Remove-Item a.ts', 'Set-Content a.ts x', 'npm run gen', '(Get-Content a.ts) -replace "a","b" | Set-Content a.ts', 'git checkout -- .', 'Add-Content a x', '"x" >> a', 'New-Item a.ts', 'Move-Item a b', 'ren a b', 'mkdir x', 'Expand-Archive a.zip', 'iwr https://x.dev/a -OutFile a', '$x | Export-Csv a.csv', '[IO.File]::WriteAllText("a", "b")', '$doc.Save("a.xml")', 'gci | % { $_.Delete() }', 'gci | % Delete', '& .\\gen.ps1', '.\\build.cmd', 'Start-Process x.exe', 'Invoke-Expression $s', 'gci | % { Set-Content $_ x }', 'Remove-Item x -Recurse -WhatIf:$false', 'Foo-Bar a', 'cmd /c build']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, true])
+  for (const command of ['Remove-Item a.ts', 'Set-Content a.ts x', 'npm run gen', '(Get-Content a.ts) -replace "a","b" | Set-Content a.ts', 'git checkout -- .', 'Add-Content a x', '"x" >> a', 'New-Item a.ts', 'Move-Item a b', 'ren a b', 'mkdir x', 'Expand-Archive a.zip', 'iwr https://x.dev/a -OutFile a', '$x | Export-Csv a.csv', '[IO.File]::WriteAllText("a", "b")', '$doc.Save("a.xml")', 'gci | % { $_.Delete() }', 'gci | % Delete', '& .\\gen.ps1', '.\\build.cmd', 'Start-Process x.exe', 'Invoke-Expression $s', 'gci | % { Set-Content $_ x }', 'Remove-Item x -Recurse -WhatIf:$false', 'Foo-Bar a', 'cmd /c build', 'gci *.txt | Clear-Content', 'Write-Files', '$r=Remove-Item a']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, true])
   for (const command of ['Get-ChildItem', 'Get-Content a.ts', 'git status', 'Get-ChildItem | Select-String foo']) expect([command, isWrite({ tool: 'PowerShell', command })]).toEqual([command, false])
 })
 
@@ -166,6 +166,20 @@ test('a write waits for the tree and nothing more: the point is named behind it'
   await listed($)
   expect(lines(fake).some(line => line.startsWith('git update-ref'))).toBe(true)
   expect(lines(fake).some(line => line.startsWith('rm -f /w/.git/checkpoint-'))).toBe(true)
+})
+
+test('before git cleans its store the point has its name: until then nothing keeps its files', async ($: any, on: any) => {
+  let release = () => {}
+  const gate = new Promise<void>(resolve => (release = resolve))
+  const fake = newFake()
+  const seen = await begin($, on, fake, argv => (argv[1] === 'commit-tree' ? gate.then(() => ok('commit1')) : undefined))
+  const cleaned = $.tool.call({ tool: 'Bash', command: 'git gc --prune=now' })
+  await $.tool.call({ tool: 'Read', file_path: '/w/a.ts' })
+  expect(seen.map(e => e.tool).filter(Boolean)).toEqual(['Read'])
+  release()
+  await cleaned
+  expect(seen.map(e => e.tool).filter(Boolean)).toEqual(['Read', 'Bash'])
+  expect(lines(fake).some(line => line.startsWith('git update-ref'))).toBe(true)
 })
 
 test('a tree that is slow to store holds the write until it is there', async ($: any, on: any) => {

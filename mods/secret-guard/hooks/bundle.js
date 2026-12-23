@@ -802,7 +802,40 @@ function sayDelete(paths, flags) {
   }).join(`
 `);
 }
-function sayOne(words) {
+function afterTest(words) {
+  let at = 1;
+  while (/^(?:\/i|not)$/i.test(words[at] ?? ""))
+    at += 1;
+  if (/^(?:exist|defined|errorlevel|cmdextversion)$/i.test(words[at] ?? ""))
+    return words.slice(at + 2);
+  if (/^(?:==|equ|neq|lss|leq|gtr|geq)$/i.test(words[at + 1] ?? ""))
+    return words.slice(at + 3);
+  return words.slice(at + (words[at + 1]?.startsWith("==") ? 2 : 1));
+}
+function unwrapped(words) {
+  const [first = "", ...rest] = words;
+  const own = [first.replace(/^[@(]+/, ""), ...rest];
+  const last = own.at(-1) ?? "";
+  if (!last.includes("("))
+    own[own.length - 1] = last.replace(/\)+$/, "");
+  return own.filter((word) => word !== "");
+}
+function sayOne(given) {
+  const other = given.findIndex((word) => /^\)?else\(?$/i.test(word));
+  if (other > 0)
+    return [given.slice(0, other), given.slice(other + 1)].map(sayOne).filter((line) => line !== "").join(`
+`);
+  const words = unwrapped(given);
+  const verbOf = words[0]?.toLowerCase();
+  if (verbOf === undefined)
+    return "";
+  if (verbOf === "call")
+    return sayOne(words.slice(1));
+  if (verbOf === "if")
+    return sayOne(afterTest(words)) || "echo";
+  const loop = verbOf === "for" ? words.findIndex((word) => word.toLowerCase() === "do") : -1;
+  if (loop > 0)
+    return sayOne(words.slice(loop + 1));
   const name = baseName$1((words[0] ?? "").replace(/\\/g, "/")).replace(/\.(?:exe|cmd|bat)$/i, "");
   const verb = name.toLowerCase();
   const paths = words.slice(1).filter((word) => !FLAG.test(word));
@@ -823,7 +856,7 @@ function sayOne(words) {
     return `cat ${quoted(paths)}`;
   if (verb === "format")
     return `dd of=/dev/${paths[0]?.replace(":", "") ?? "disk"}`;
-  if (["dir", "echo", "set", "rem", "ver", "where", "cls", "if", "pause"].includes(verb))
+  if (["dir", "echo", "set", "rem", "ver", "where", "cls", "pause"].includes(verb))
     return "echo";
   return `${bashWord(name)} ${quoted(words.slice(1))}`.trim();
 }
@@ -863,11 +896,21 @@ const WORD_END = /[\s;|&,>)}]/;
 const CLOSER = { "(": ")", "{": "}" };
 const STREAM = /^[1-6*]$/;
 const OUTPUT_STREAMS = new Set(["", "1", "*"]);
+const SIGN = /^(?:[-+*/%]|\?\?)?=/;
+const ONLY_SIGN = /^(?:[-+*/%]|\?\?)?=$/;
+const TARGET = /^[$[]/;
 const ESCAPES = { n: `
 `, r: "\r", t: "\t", 0: "\x00" };
 const MAX_DEPTH = 50;
 const blankCommand = () => ({ words: [], isCalled: false, isPiped: false, writes: [] });
 const blankWord = () => ({ text: "", isQuoted: false, isKnown: true, isListed: false, groups: [] });
+const isSign = (word) => word !== undefined && !word.isQuoted && ONLY_SIGN.test(word.text);
+const isTargetNext = (words) => words.every((word) => isSign(word) || !word.isQuoted && TARGET.test(word.text));
+function signAt(words) {
+  const at = words.findIndex(isSign);
+  return at > 0 && isTargetNext(words.slice(0, at)) ? at : -1;
+}
+const targetOf$1 = (words, sign) => (words[sign - 1]?.text ?? "").replace(/^(?:\[[^\]]*\])+/, "");
 
 class Reader {
   text;
@@ -875,6 +918,9 @@ class Reader {
   depth = 0;
   constructor(text) {
     this.text = text;
+  }
+  get end() {
+    return this.at;
   }
   commands(close) {
     const done = [];
@@ -904,10 +950,18 @@ class Reader {
       else if (c === ")" || c === "}")
         this.at += 1;
       else
-        now.words.push(this.word());
+        now.words.push(this.sign(now.words) ?? this.word(isTargetNext(now.words)));
     }
     end(false);
     return done;
+  }
+  sign(words) {
+    const last = words.at(-1);
+    const found = last === undefined || isSign(last) || !isTargetNext(words) ? undefined : SIGN.exec(this.text.slice(this.at, this.at + 3))?.[0];
+    if (found === undefined)
+      return null;
+    this.at += found.length;
+    return { ...blankWord(), text: found };
   }
   separator(now) {
     const two = this.text.slice(this.at, this.at + 2);
@@ -915,7 +969,7 @@ class Reader {
       return 2;
     const c = this.text[this.at] ?? "";
     return c === ";" || c === `
-` || c === "|" || c === "&" && now.words.length > 0 ? 1 : 0;
+` || c === "|" || c === "&" && now.words.length > 0 && !isSign(now.words.at(-1)) ? 1 : 0;
   }
   skipsBlank(now) {
     const isJoined = this.text[this.at] === "`" && /^`\r?\n/.test(this.text.slice(this.at, this.at + 3));
@@ -953,7 +1007,7 @@ class Reader {
     if (OUTPUT_STREAMS.has(stream) && target.text !== "")
       now.writes.push({ target, isAppend });
   }
-  word() {
+  word(isTarget = false) {
     const word = blankWord();
     const start = this.at;
     while (this.at < this.text.length) {
@@ -961,7 +1015,7 @@ class Reader {
       const next = this.text[this.at + 1] ?? "";
       if (WORD_END.test(c))
         break;
-      if (c === "=" && /^\$[\w:]+$/.test(word.text) && !word.isQuoted)
+      if (isTarget && !word.isQuoted && TARGET.test(word.text) && SIGN.test(this.text.slice(this.at, this.at + 3)))
         break;
       if (c === "'" || c === '"')
         this.quoted(word, start);
@@ -1053,8 +1107,11 @@ ${quote}@`, from);
 }
 function substitutions(body) {
   const found = [];
-  for (let at = body.indexOf("$(");at >= 0; at = body.indexOf("$(", at + 2))
-    found.push(new Reader(body.slice(at + 2)).commands(")"));
+  for (let at = body.indexOf("$(");at >= 0; ) {
+    const reader = new Reader(body.slice(at + 2));
+    found.push(reader.commands(")"));
+    at = body.indexOf("$(", at + 2 + reader.end);
+  }
   return found;
 }
 const psCommands = (line) => new Reader(line).commands(null);
@@ -1106,7 +1163,6 @@ function pathsOf(args, isFirst = false) {
 }
 
 const UNKNOWN = "$(…)";
-const ASSIGNS = /^(?:[-+*/%]|\?\?)?=/;
 const VARIABLE$1 = /^\$(?:env:)?\w+$/i;
 const MEMBER = /^\$[\w:]+[.[]/;
 const EXPRESSION = /^(?:[[(@{]|-?\d[\d.]*$)/;
@@ -1115,10 +1171,10 @@ const DOWNLOADS = /\b(?:DownloadString|Invoke-WebRequest|Invoke-RestMethod|iwr|i
 const NOT_FILES = /^(?:env|function|variable|alias):/i;
 const DOTNET_IO = /^\[(?:System\.)?IO\.(File|Directory)\]::(\w+)$/i;
 const KEYWORDS = new Set(["if", "elseif", "else", "foreach", "for", "while", "do", "until", "switch", "try", "catch", "finally", "function", "filter", "param", "begin", "process", "end", "trap", "throw", "break", "continue", "exit", "foreach-object", "%", "where-object", "where", "?"]);
-const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|convertto|convert|join|split|resolve|write|read)-\w+|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/;
+const READS = /^(?:(?:get|select|sort|measure|group|compare|convertfrom|convertto|join|split|resolve)-\w+|test-(?:path|connection|netconnection|json|modulemanifest|wsman)|write-(?:host|output|error|warning|verbose|debug|information|progress)|read-host|convert-path|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/;
 const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
 const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
-const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
+const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|clear-variable)$/;
 const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$env:te?mp\b/gi, "/tmp").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
 function textOf$1(word) {
   if (word.isKnown)
@@ -1145,6 +1201,8 @@ function sayWrite(args, command) {
   if (isOn(args, "whatif") || isOn(args, "noclobber"))
     return "echo";
   const paths = pathsOf(args, true);
+  if (command.isFed && paths.length === 0)
+    return isOn(args, "append") ? "xargs tee -a" : "xargs rm -f";
   const sign = isOn(args, "append") ? ">>" : ">";
   const values = valuesOf(args, "value", "inputobject");
   const source = command.isFed ? "cat" : line("echo", values.every((word) => word.isKnown) ? "" : bashWord(UNKNOWN));
@@ -1254,24 +1312,28 @@ function sayDotnet(words) {
     return line(args.length > 2 ? "cp" : "cp -n", list(both));
   return method === "move" ? line("mv -n", list(both)) : "echo";
 }
-function sayAssignment(command) {
-  const name = variables(command.words[0]?.text ?? "").slice(1);
-  const value = command.words.slice(2);
+function sayAssignment(command, sign) {
+  const target = targetOf$1(command.words, sign);
+  const value = command.words.slice(sign + 1);
   const only = value[0];
-  if (command.words[1]?.text === "=" && value.length === 1 && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text)))
+  if (!VARIABLE$1.test(target))
+    return only === undefined ? "" : sayCommand({ ...command, words: value, writes: [] });
+  const name = variables(target).slice(1);
+  if (command.words[sign]?.text === "=" && value.length === 1 && !command.isCalled && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text)))
     return `${name}=${said(only)}`;
-  const isText = only === undefined || only.isQuoted || !only.isKnown;
+  const isText = only === undefined || !command.isCalled && signAt(value) < 0 && (only.isQuoted || !only.isKnown);
   return line(`${name}=${bashWord(UNKNOWN)}`, isText ? "" : `
 ${sayCommand({ ...command, words: value, writes: [] })}`);
 }
 function sayWords(command) {
-  const [first, second] = command.words;
+  const [first] = command.words;
   if (first === undefined)
     return "";
   if (first.text.toLowerCase() === "return")
     return sayWords({ ...command, words: command.words.slice(1) });
-  if (VARIABLE$1.test(first.text) && ASSIGNS.test(second?.text ?? ""))
-    return sayAssignment(command);
+  const sign = signAt(command.words);
+  if (sign > 0)
+    return sayAssignment(command, sign);
   if (command.isCalled)
     return sayNative(command.words);
   if (first.isQuoted)
@@ -1315,9 +1377,20 @@ const isShellTool = (tool) => typeof tool === "string" && SHELL_TOOL.test(tool);
 
 const WRITERS = new Set(["set-content", "sc", "add-content", "ac", "out-file", "tee-object", "tee"]);
 const DOTNET_WRITE = /^\[(?:System\.)?IO\.File\]::(?:Write|Append)All\w+$/i;
-const VARIABLE = /^\$\w+$/;
+const NEW_FILE = new Set(["new-item", "ni"]);
+const VARIABLE = /\$\{?((?:env:)?\w+)\}?/gi;
+const CMD = /^(?:.*[\\/])?cmd(?:\.exe)?$/i;
+const CMD_WRITE = /(?<!2)>>?\s*(?:"([^"]+)"|([^\s"&|<>]+))/g;
 const nameOf = (word) => word.text.toLowerCase();
-const textOf = (words, texts) => words.map((word) => texts.get(nameOf(word)) ?? word.text).join(" ");
+const keyOf = (name) => name.replace(/[${}]/g, "").toLowerCase();
+const textOf = (words, texts) => words.map((word) => word.isKnown ? word.text : word.text.replace(VARIABLE, (own, name) => texts.get(keyOf(name)) ?? own)).join(" ");
+function newFile(words, text) {
+  const args = argsOf(words);
+  const folder = pathsOf(args)[0]?.text;
+  const name = valuesOf(args, "name")[0]?.text;
+  const path = [folder, name].filter((part) => part !== undefined).join("/");
+  return path === "" ? [] : [{ path, text }];
+}
 function writeOf(command, spec) {
   const [first, second] = command.words;
   const text = `${spec.fed}${textOf(command.words, spec.texts)}`;
@@ -1326,6 +1399,10 @@ function writeOf(command, spec) {
     return redirected;
   if (WRITERS.has(nameOf(first)))
     return [...redirected, ...pathsOf(argsOf(command.words.slice(1)), true).map((path) => ({ path: path.text, text }))];
+  if (NEW_FILE.has(nameOf(first)))
+    return [...redirected, ...newFile(command.words.slice(1), text)];
+  if (CMD.test(first.text))
+    return [...redirected, ...[...text.matchAll(CMD_WRITE)].map(([, quoted, bare]) => ({ path: quoted ?? bare ?? "", text }))];
   const given = DOTNET_WRITE.test(first.text) ? second?.groups[0]?.[0]?.words ?? [] : [];
   return given[0] === undefined ? redirected : [...redirected, { path: given[0].text, text: textOf(given, spec.texts) }];
 }
@@ -1333,9 +1410,10 @@ function psWrites(command) {
   const texts = new Map;
   let fed = "";
   const writes = allCommands(psCommands(command)).flatMap((each) => {
-    const [first, sign, ...value] = each.words;
-    if (first !== undefined && VARIABLE.test(first.text) && /=$/.test(sign?.text ?? "")) {
-      texts.set(nameOf(first), `${sign?.text === "+=" ? texts.get(nameOf(first)) ?? "" : ""}${textOf(value, texts)}`);
+    const sign = signAt(each.words);
+    if (sign > 0) {
+      const name = keyOf(targetOf$1(each.words, sign));
+      texts.set(name, `${each.words[sign]?.text === "+=" ? texts.get(name) ?? "" : ""}${textOf(each.words.slice(sign + 1), texts)}`);
       return [];
     }
     const found = writeOf(each, { fed, texts });

@@ -5,7 +5,7 @@
 
 import { cmdToUnix } from './cmd-unix'
 import { baseName } from './os-path'
-import { allCommands, psCommands } from './powershell'
+import { allCommands, psCommands, signAt, targetOf } from './powershell'
 import type { PsCommand, PsWord } from './powershell'
 import { argsOf, isOn, pathsOf, valuesOf } from './powershell-args'
 import type { PsArgs } from './powershell-args'
@@ -13,7 +13,6 @@ import { bashWord } from './shell-word'
 
 // What only the running shell knows, as a word no guard takes for a path.
 const UNKNOWN = '$(…)'
-const ASSIGNS = /^(?:[-+*/%]|\?\?)?=/
 const VARIABLE = /^\$(?:env:)?\w+$/i
 // `$x.Name`, `$x[0]`: a piece of the variable, never its text with `.Name` after it.
 const MEMBER = /^\$[\w:]+[.[]/
@@ -26,11 +25,13 @@ const NOT_FILES = /^(?:env|function|variable|alias):/i
 const DOTNET_IO = /^\[(?:System\.)?IO\.(File|Directory)\]::(\w+)$/i
 const KEYWORDS = new Set(['if', 'elseif', 'else', 'foreach', 'for', 'while', 'do', 'until', 'switch', 'try', 'catch', 'finally', 'function', 'filter', 'param', 'begin', 'process', 'end', 'trap', 'throw', 'break', 'continue', 'exit', 'foreach-object', '%', 'where-object', 'where', '?'])
 // Commands that only read or print, with the aliases that start no cmdlet's name.
-const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|convertto|convert|join|split|resolve|write|read)-\w+|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/
+// A script's own function may be named with any verb (`Write-Files`, `Test-Everything`): the verbs that sound like work
+// are taken with PowerShell's own names alone.
+const READS = /^(?:(?:get|select|sort|measure|group|compare|convertfrom|convertto|join|split|resolve)-\w+|test-(?:path|connection|netconnection|json|modulemanifest|wsman)|write-(?:host|output|error|warning|verbose|debug|information|progress)|read-host|convert-path|format-(?:table|list|wide|custom|hex)|out-(?:null|host|string|default)|start-sleep|clear-host)$/
 const READ_ALIASES = new Set(['echo', 'write', 'select', 'sort', 'measure', 'group', 'compare', 'diff', 'pwd', 'gl', 'gi', 'gp', 'gcm', 'gps', 'ps', 'ft', 'fl', 'cls', 'clear', 'sleep', 'h', 'history'])
 const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/
 // What a script sets for its own run, no file touched.
-const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/
+const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|clear-variable)$/
 
 type Say = (args: PsArgs, command: Seen) => string
 type Seen = PsCommand & { isFed: boolean }
@@ -73,6 +74,8 @@ function sayRemove(args: PsArgs, command: Seen): string {
 function sayWrite(args: PsArgs, command: Seen): string {
   if (isOn(args, 'whatif') || isOn(args, 'noclobber')) return 'echo'
   const paths = pathsOf(args, true)
+  // `gci | Clear-Content`: the files come down the pipe, as they do to `xargs`.
+  if (command.isFed && paths.length === 0) return isOn(args, 'append') ? 'xargs tee -a' : 'xargs rm -f'
   const sign = isOn(args, 'append') ? '>>' : '>'
   const values = valuesOf(args, 'value', 'inputobject')
   const source = command.isFed ? 'cat' : line('echo', values.every(word => word.isKnown) ? '' : bashWord(UNKNOWN))
@@ -191,21 +194,25 @@ function sayDotnet(words: PsWord[]): string | null {
 }
 
 /** `$x = …`: a plain text is kept for later on the line; anything else makes the name unknown again. */
-function sayAssignment(command: Seen): string {
-  const name = variables(command.words[0]?.text ?? '').slice(1)
-  const value = command.words.slice(2)
+function sayAssignment(command: Seen, sign: number): string {
+  const target = targetOf(command.words, sign)
+  const value = command.words.slice(sign + 1)
   const only = value[0]
-  if (command.words[1]?.text === '=' && value.length === 1 && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text))) return `${name}=${said(only)}`
-  const isText = only === undefined || only.isQuoted || !only.isKnown
+  // `$x.Name = …`, `$x[0] = …`: no name to keep, but what is run for the value is run all the same.
+  if (!VARIABLE.test(target)) return only === undefined ? '' : sayCommand({ ...command, words: value, writes: [] })
+  const name = variables(target).slice(1)
+  if (command.words[sign]?.text === '=' && value.length === 1 && !command.isCalled && only?.isKnown === true && (only.isQuoted || /^[\d.]+$/.test(only.text))) return `${name}=${said(only)}`
+  const isText = only === undefined || (!command.isCalled && signAt(value) < 0 && (only.isQuoted || !only.isKnown))
 
   return line(`${name}=${bashWord(UNKNOWN)}`, isText ? '' : `\n${sayCommand({ ...command, words: value, writes: [] })}`)
 }
 
 function sayWords(command: Seen): string {
-  const [first, second] = command.words
+  const [first] = command.words
   if (first === undefined) return ''
   if (first.text.toLowerCase() === 'return') return sayWords({ ...command, words: command.words.slice(1) })
-  if (VARIABLE.test(first.text) && ASSIGNS.test(second?.text ?? '')) return sayAssignment(command)
+  const sign = signAt(command.words)
+  if (sign > 0) return sayAssignment(command, sign)
   if (command.isCalled) return sayNative(command.words)
   if (first.isQuoted) return line('echo', said(first))
   const dotnet = sayDotnet(command.words)

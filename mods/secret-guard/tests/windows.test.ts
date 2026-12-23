@@ -86,6 +86,11 @@ test('a key PowerShell would write is held, and one it puts in .env is not', asy
     `"KEY=${ANT}" > config.txt`,
     `Add-Content config.txt "KEY=${ANT}"`,
     `[System.IO.File]::WriteAllText("C:\\proj\\a.ts", "k=${ANT}")`,
+    `$k='${ANT}'; Set-Content x.ts $k`,
+    `$k = '${ANT}'; Set-Content x.ts "KEY=$k"`,
+    `$env:K = '${ANT}'; Set-Content x.ts $env:K`,
+    `New-Item x.ts -Value '${ANT}'`,
+    `cmd /c "echo ${ANT} > x.ts"`,
   ]
   for (const command of held) {
     setup.asked.splice(0)
@@ -112,6 +117,7 @@ test('a commit PowerShell runs is scanned as one Bash runs, and a push of files 
   expect(setup.ran).toHaveLength(0)
 
   expect(isGuarded({ tool: 'PowerShell', command: 'Set-Location C:\\proj\\; git push' })).toBe(true)
+  for (const command of ['$o=git commit -m x', '$o=git push --force']) expect([command, isGuarded({ tool: 'PowerShell', command })]).toEqual([command, true])
   expect(skillGitCommand({ hook_event_name: 'PreSkillShellCommand', tool_name: 'PowerShell', tool_input: { command: 'cd C:\\proj\\; git push' } })).toBe('cd C:/proj/\ngit push')
 })
 

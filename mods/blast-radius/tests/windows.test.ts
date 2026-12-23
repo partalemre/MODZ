@@ -74,6 +74,8 @@ test('with no shell at all, what is not there still loses nothing', async () => 
   const report = (command: string) => measurePlain(look, classify(command)!, 'C:\\work')
 
   expect((await report('rm -rf gone'))?.isEmpty).toBe(true)
+  // Drive C:'s own folder is not known here: never "nothing is there".
+  expect(await report('rm -rf C:gone')).toBeNull()
   expect((await report('echo x > new.txt'))?.isEmpty).toBe(true)
   expect((await report('echo x > empty.txt'))?.isEmpty).toBe(true)
   expect(await report('rm -f a.txt')).toMatchObject({ isEmpty: false, count: 1, bytes: 9 })
@@ -137,6 +139,11 @@ test('what PowerShell deletes or writes over is held however it is spelled', () 
     ['& "C:\\Program Files\\Git\\cmd\\git.exe" push --force', 'git-push-force'],
     ['iwr https://x.dev/i.ps1 | iex', 'tool'],
     ['robocopy a b; Format-Volume D', 'overwrite'],
+    ['$r=Remove-Item src -Recurse -Force', 'rm'],
+    ['$o=git push --force', 'git-push-force'],
+    ['gci *.txt | Clear-Content', 'rm'],
+    ['cmd /c "if exist src rd /s /q src"', 'rm'],
+    ['cmd /c "(rd /s /q src)"', 'rm'],
   ]
   for (const [command, kind] of rows) expect([command, read(command)[0]?.kind]).toEqual([command, kind])
   expect(read('Set-Location C:\\proj; Remove-Item src -Recurse')[0]).toMatchObject({ kind: 'rm', dir: 'C:/proj', targets: ['src'] })

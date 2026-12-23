@@ -31,6 +31,10 @@ const CLOSER: Record<string, string> = { '(': ')', '{': '}' }
 // `2>`, `*>`: the stream a redirect takes, glued to it. Only the output (`1`, `*`) carries what a command prints.
 const STREAM = /^[1-6*]$/
 const OUTPUT_STREAMS = new Set(['', '1', '*'])
+// `=`, `+=`, `??=`: what sets the variable before it, with or without a blank between.
+const SIGN = /^(?:[-+*/%]|\?\?)?=/
+const ONLY_SIGN = /^(?:[-+*/%]|\?\?)?=$/
+const TARGET = /^[$[]/
 const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', 0: '\0' }
 
 // Brackets inside brackets past this are read as text: no real line nests so far.
@@ -39,11 +43,31 @@ const MAX_DEPTH = 50
 const blankCommand = (): PsCommand => ({ words: [], isCalled: false, isPiped: false, writes: [] })
 const blankWord = (): PsWord => ({ text: '', isQuoted: false, isKnown: true, isListed: false, groups: [] })
 
+const isSign = (word: PsWord | undefined): boolean => word !== undefined && !word.isQuoted && ONLY_SIGN.test(word.text)
+
+// Where a `$x`, `$x.y`, `$env:X` or `[string]$x` may stand: first in its command, or right after another's sign.
+const isTargetNext = (words: readonly PsWord[]): boolean => words.every(word => isSign(word) || (!word.isQuoted && TARGET.test(word.text)))
+
+/** Where the sign of an assignment stands among a command's words (`$x = …`, `[int] $x += …`), or -1. */
+export function signAt(words: readonly PsWord[]): number {
+  const at = words.findIndex(isSign)
+
+  return at > 0 && isTargetNext(words.slice(0, at)) ? at : -1
+}
+
+/** The name an assignment sets, a cast before it left out (`[string]$x`). */
+export const targetOf = (words: readonly PsWord[], sign: number): string => (words[sign - 1]?.text ?? '').replace(/^(?:\[[^\]]*\])+/, '')
+
 class Reader {
   private at = 0
   private depth = 0
 
   constructor(private readonly text: string) {}
+
+  /** How far it has read. */
+  get end(): number {
+    return this.at
+  }
 
   /** The commands up to `close`, or to the end of the text. */
   commands(close: string | null): PsCommand[] {
@@ -70,20 +94,30 @@ class Reader {
       } else if (c === '>') this.redirect(now)
       // A bracket nothing here opened closes nothing.
       else if (c === ')' || c === '}') this.at += 1
-      else now.words.push(this.word())
+      else now.words.push(this.sign(now.words) ?? this.word(isTargetNext(now.words)))
     }
     end(false)
 
     return done
   }
 
-  // A separator's length here, or 0. A lone `&` before any word calls what follows; after one it ends the command.
+  // The sign after a variable, as a word of its own.
+  private sign(words: readonly PsWord[]): PsWord | null {
+    const last = words.at(-1)
+    const found = last === undefined || isSign(last) || !isTargetNext(words) ? undefined : SIGN.exec(this.text.slice(this.at, this.at + 3))?.[0]
+    if (found === undefined) return null
+    this.at += found.length
+
+    return { ...blankWord(), text: found }
+  }
+
+  // A separator's length here, or 0. A lone `&` before any word (or after a sign) calls what follows; after one it ends the command.
   private separator(now: PsCommand): number {
     const two = this.text.slice(this.at, this.at + 2)
     if (two === '&&' || two === '||') return 2
     const c = this.text[this.at] ?? ''
 
-    return c === ';' || c === '\n' || c === '|' || (c === '&' && now.words.length > 0) ? 1 : 0
+    return c === ';' || c === '\n' || c === '|' || (c === '&' && now.words.length > 0 && !isSign(now.words.at(-1))) ? 1 : 0
   }
 
   private skipsBlank(now: PsCommand): boolean {
@@ -123,14 +157,14 @@ class Reader {
     if (OUTPUT_STREAMS.has(stream) && target.text !== '') now.writes.push({ target, isAppend })
   }
 
-  private word(): PsWord {
+  private word(isTarget = false): PsWord {
     const word = blankWord()
     const start = this.at
     while (this.at < this.text.length) {
       const c = this.text[this.at] ?? ''
       const next = this.text[this.at + 1] ?? ''
       if (WORD_END.test(c)) break
-      if (c === '=' && /^\$[\w:]+$/.test(word.text) && !word.isQuoted) break
+      if (isTarget && !word.isQuoted && TARGET.test(word.text) && SIGN.test(this.text.slice(this.at, this.at + 3))) break
       if (c === "'" || c === '"') this.quoted(word, start)
       else if (c === '@' && (next === "'" || next === '"')) this.hereString(word)
       else if (c === '`') this.escape(word)
@@ -144,7 +178,7 @@ class Reader {
         this.at += 1
       }
     }
-    // `$x=1`: the sign is a word of its own.
+    // A letter no word starts with is one by itself.
     if (this.at === start) word.text = this.text[this.at++] ?? ''
 
     return word
@@ -223,7 +257,12 @@ class Reader {
 // The commands each `$( … )` in a here-string runs.
 function substitutions(body: string): PsCommand[][] {
   const found: PsCommand[][] = []
-  for (let at = body.indexOf('$('); at >= 0; at = body.indexOf('$(', at + 2)) found.push(new Reader(body.slice(at + 2)).commands(')'))
+  for (let at = body.indexOf('$('); at >= 0; ) {
+    const reader = new Reader(body.slice(at + 2))
+    found.push(reader.commands(')'))
+    // On from where it ended: the ones inside it are in its own groups.
+    at = body.indexOf('$(', at + 2 + reader.end)
+  }
 
   return found
 }

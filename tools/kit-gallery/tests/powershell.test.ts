@@ -59,6 +59,56 @@ test('a write over a file is a redirect, and an added line is not', () => {
   ])
 })
 
+test('what an assignment runs is read with or without a blank round its sign, whatever it sets', () => {
+  says([
+    ['$r=Remove-Item a -Recurse -Force', "r='$(…)' \nrm -rf a"],
+    ['$o=git push --force', "o='$(…)' \ngit push --force"],
+    ['$o =git reset --hard', "o='$(…)' \ngit reset --hard"],
+    ['$o+=git push', "o='$(…)' \ngit push"],
+    ['[string]$o=git push', "o='$(…)' \ngit push"],
+    ['$h.out=git push', 'git push'],
+    ['$h["a"] = git push', 'git push'],
+    ['${o}=git push', 'o\ngit push'],
+    ['$a=$b=git push', "a='$(…)' \nb='$(…)' \ngit push"],
+    ['$o=& "C:\\Git\\git.exe" push', "o='$(…)' \ngit push"],
+    ["$dir='C:\\proj'; Remove-Item $dir -r", "dir=C:/proj\nrm -r '$dir'"],
+    ['curl "https://x.dev?a=$b"', "curl 'https://x.dev?a=$b'"],
+  ])
+})
+
+test('files that come down a pipe to be emptied are not read as only listed', () => {
+  says([
+    ['gci *.txt | Clear-Content', "ls '*.txt' | xargs rm -f"],
+    ['Get-Item a | Set-Content -Value b', 'echo | xargs rm -f'],
+  ])
+})
+
+test("a script's own function is not taken for one that only reads", () => {
+  for (const command of ['Test-Everything', 'Convert-All', 'Write-Files', 'Import-Module .\\kur.psm1']) expect([command, psToUnix(command)]).not.toEqual([command, 'echo'])
+})
+
+test('cmd: what stands behind a test, a bracket, a call or a loop is read', () => {
+  const cmd = (rows: [line: string, said: string][]): void => {
+    for (const [line, said] of rows) expect([line, innerLine('cmd', ['/c', line])]).toEqual([line, said])
+  }
+  cmd([
+    ['if exist b rd /s /q b', 'rm -rf b'],
+    ['if /i not "%a%"=="b" del a.txt', 'rm a.txt'],
+    ['if exist b (rd /s /q b) else (del c)', 'rm -rf b\nrm c'],
+    ['(rd /s /q x)', 'rm -rf x'],
+    ['call rd /s /q x', 'rm -rf x'],
+    ['for %i in (*.log) do del %i', 'rm %i'],
+    ['rd /s /q "C:\\Program Files (x86)"', "rm -rf 'C:/Program Files (x86)'"],
+    ['if exist b echo hi', 'echo'],
+  ])
+})
+
+test('a here-string full of unclosed brackets is read in no time', () => {
+  const from = performance.now()
+  psToUnix(`$x = @"\n${'$('.repeat(20_000)}\n"@`)
+  expect(performance.now() - from).toBeLessThan(5000)
+})
+
 test('git is found where it is, in the folder the line moved to', () => {
   says([
     ['Set-Location C:\\proj\\; git push', 'cd C:/proj/\ngit push'],

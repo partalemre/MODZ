@@ -11,7 +11,7 @@ import { withHome } from './home'
 import { pinned } from './pin'
 import { shownOf } from './stage'
 import { hookStage } from './stage-hook'
-import { armTurn, isWrite, turn } from './turn'
+import { armTurn, isWrite, turn, untilSafe } from './turn'
 import { setLang } from './lang'
 import { themeFrom } from './tidemark'
 import { META_KEY, diskFor, enabledAtom, gitOf, greetHub, homeOf, isHelperAway, metaAtom, noteFolder, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
@@ -163,7 +163,7 @@ function hookTurns(on: On): void {
       const { stored, saved } = take($, { label: turn.label, number: turn.number })
       Object.assign(turn, { pending: stored, saved })
     }
-    if (turn.pending !== null) await turn.pending
+    await untilSafe(e)
 
     return next(e)
   }).catch(($, e, next) => next(e))

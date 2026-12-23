@@ -16,6 +16,8 @@ const PLAIN_PATH = /^(?:[A-Za-z]:)?[\p{L}\p{N} ._\-+@,\\/]+$/u
 
 /** Where `path` surely is on this Windows machine, or null: `/usr/x`, `~` and `HKCU:\\x` are places only a shell knows. */
 export function placeOf(path: string, cwd: string): string | null {
+  // `C:src` is in the folder drive C: is at, which only a shell knows.
+  if (/^[A-Za-z]:(?![\\/])/.test(path)) return null
   const at = PLAIN_PATH.test(path) && isWindowsPath(cwd) ? absoluteOf(path, cwd) : null
 
   return at !== null && isWindowsPath(at) ? at : null

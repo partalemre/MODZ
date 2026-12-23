@@ -22,6 +22,15 @@ export function armTurn(text: string): void {
   turn.tools.clear()
 }
 
+// git's own cleaning drops what no name points at yet, a turn's point among it until it is named.
+const CLEANS_GIT = /\bgit\b[^\n;|&]*\b(?:gc|prune|repack|maintenance)\b/
+
+/** What a write waits for: all an undo needs in git's store; before git cleans that store, the point's name too. */
+export async function untilSafe(e: object): Promise<void> {
+  const isCleaning = CLEANS_GIT.test(String((e as { command?: unknown }).command ?? ''))
+  await (isCleaning ? turn.saved : turn.pending)
+}
+
 // A file tool, or a shell command that may write (sed -i, rm, codegen): either can change what an undo brings back.
 // A file tool's path joins the turn's files.
 export function isWrite(e: object): boolean {

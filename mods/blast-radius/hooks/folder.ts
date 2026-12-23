@@ -1,4 +1,5 @@
-import { absoluteOf, fromBash, isWindowsPath } from './kit/os-path'
+import { fromBash, isWindowsPath } from './kit/os-path'
+import { placeOf } from './measure-plain'
 import type { Look } from './measure-plain'
 import type { Run } from './report'
 
@@ -18,10 +19,10 @@ export async function resolveDir(place: Place, dir: string): Promise<string | nu
   const isWindows = isWindowsPath(place.cwd)
   const ran = await place.run(['bash', '-c', isWindows ? WINDOWS_CD_SCRIPT : CD_SCRIPT, 'blast-radius', dir], { cwd: place.cwd, timeoutMs: CD_TIMEOUT_MS }).catch(async cause => {
     // No Git Bash to ask: the folder is looked for as it is named.
-    const path = isWindows ? absoluteOf(dir, place.cwd) : null
+    const path = placeOf(dir, place.cwd)
     if (path === null) throw cause
 
-    return { exitCode: (await place.look(path)) === null ? 1 : 0, stdout: path, stderr: '' }
+    return { exitCode: (await place.look(path))?.kind === 'dir' ? 0 : 1, stdout: path, stderr: '' }
   })
   const out = fromBash(ran.stdout.trim(), place.cwd)
 

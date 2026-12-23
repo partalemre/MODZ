@@ -37,7 +37,7 @@ test('what a pipe or a filter picks is known only as it runs, and so is a variab
     ['Remove-Item (Join-Path $a "b") -Recurse', "echo\nrm -r '$(…)'"],
     ["$Dir = 'C:\\proj\\out'; Remove-Item $dir -Recurse", "dir=C:/proj/out\nrm -r '$dir'"],
     ['$dir = Get-Location; rm $dir -r', "dir='$(…)' \necho\nrm -r '$dir'"],
-    ['Remove-Item $env:TEMP\\a -Recurse', "rm -r '$TEMP/a'"],
+    ['Remove-Item $env:TEMP\\a -Recurse', 'rm -r /tmp/a'],
   ])
 })
 

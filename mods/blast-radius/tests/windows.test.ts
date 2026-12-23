@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { classify, classifyAll } from '../hooks/classify'
 import { bashPlaces, forgetBash, shellRun } from '../hooks/git-bash'
-import { readableLine } from '../hooks/kit/powershell-unix'
+import { callsMethod, readableLine } from '../hooks/kit/powershell-unix'
 import { parseScan } from '../hooks/measure-files'
 import { measure } from '../hooks/measure'
 import { measurePlain } from '../hooks/measure-plain'
@@ -60,6 +60,15 @@ test('a bash that is not Git\'s is never believed: the delete is held, not calle
   expect(((await call($, 'rm -rf C:/work/src/*', 'Bash')) as any)?.deny).toMatch(/could not measure it/)
 })
 
+test('with no shell at all, a folder only a shell could place is held, never measured somewhere else', async ($, on) => {
+  const w = world({ ...EN, cwd: 'C:\\work', failing: ['git --exec-path'] })
+  stub(on, w)
+  await start($, w)
+
+  for (const command of ['cd ~/proj && rm -rf src', 'cd ~/proj && echo x > a.txt', 'cd /usr/x && rm -rf src']) expect([command, ((await call($, command, 'Bash')) as any)?.deny]).toEqual([command, expect.any(String)])
+  for (const command of ['Set-Location nope; Remove-Item src -Recurse', 'Set-Location HKCU:\\Software\\X; Remove-Item App -Recurse']) expect([command, ((await call($, command)) as any)?.deny]).toEqual([command, expect.any(String)])
+})
+
 test('with no shell at all, what is not there still loses nothing', async () => {
   const look = async (path: string) => ({ 'C:/work/a.txt': { kind: 'file', size: 9 }, 'C:/work/src': { kind: 'directory', size: 0 }, 'C:/work/empty.txt': { kind: 'file', size: 0 } })[path] ?? null
   const report = (command: string) => measurePlain(look, classify(command)!, 'C:\\work')
@@ -68,7 +77,7 @@ test('with no shell at all, what is not there still loses nothing', async () => 
   expect((await report('echo x > new.txt'))?.isEmpty).toBe(true)
   expect((await report('echo x > empty.txt'))?.isEmpty).toBe(true)
   expect(await report('rm -f a.txt')).toMatchObject({ isEmpty: false, count: 1, bytes: 9 })
-  for (const unsure of ['rm -rf src', 'rm -f *.txt', 'echo x > a.txt', 'git reset --hard']) expect([unsure, await report(unsure)]).toEqual([unsure, null])
+  for (const unsure of ['rm -rf src', 'rm -f *.txt', 'rm -f {gone,b}.txt', 'rm -f f[12].log', 'rm -rf /usr/x', 'rm -rf /mnt/c/work/src', 'rm -rf ~/x', 'rm -f gone#1', 'echo x > a.txt', 'git reset --hard']) expect([unsure, await report(unsure)]).toEqual([unsure, null])
 })
 
 test('a scan that could not read what is there never calls it harmless', async () => {
@@ -84,8 +93,8 @@ test('a registry key is said to be no file', async () => {
 })
 
 test('Windows temp folders are temp, and only they', () => {
-  for (const path of ['C:/Users/u/AppData/Local/Temp/a', 'C:\\Users\\u\\AppData\\Local\\Temp\\a.txt', '/c/Users/u/AppData/Local/Temp/a', '$TEMP/a', '/tmp/a']) expect([path, TEMP_PATH.test(path)]).toEqual([path, true])
-  for (const path of ['C:/Users/u/AppData/Local/a', 'C:/Users/u/AppData/Local/Temp/../../x', 'C:/Temp', '/TMP/a', '/c/Temp/a']) expect([path, TEMP_PATH.test(path)]).toEqual([path, false])
+  for (const path of ['C:/Users/u/AppData/Local/Temp/a', 'C:\\Users\\u\\AppData\\Local\\Temp\\a.txt', '/c/Users/u/AppData/Local/Temp/a', '/tmp/a']) expect([path, TEMP_PATH.test(path)]).toEqual([path, true])
+  for (const path of ['C:/Users/u/AppData/Local/a', 'C:/Users/u/AppData/Local/Temp/../../x', 'C:/Temp', '$TEMP/a', '/TMP/a', '/c/Temp/a']) expect([path, TEMP_PATH.test(path)]).toEqual([path, false])
 })
 
 test('the scratchpad of a Windows session is its own', async ($, on) => {
@@ -194,5 +203,6 @@ test('a guard that breaks refuses a risky PowerShell command and lets a plain on
 test('house rules and the push line read PowerShell too', () => {
   for (const command of ['Get-Content a.txt', 'git status', 'Get-ChildItem | Sort-Object Name']) expect([command, isReadOnly(readableLine('PowerShell', command))]).toEqual([command, true])
   expect(isReadOnly(readableLine('PowerShell', 'Invoke-Sqlcmd -Query x'))).toBe(false)
+  expect(callsMethod('PowerShell', '$doc.Save("a")')).toBe(true)
   expect(pushesOf(readableLine('PowerShell', 'git.exe -C C:\\proj push up'))).toEqual([{ dir: 'C:/proj', remote: 'up' }])
 })

@@ -10,7 +10,7 @@ const HEREDOC_SCAN = 256
 // Redirect targets that keep nothing: writing there loses no file.
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/
 // Temp folders, as written or as the shell will fill them in: nothing there is the person's work.
-export const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TE?MP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/
+export const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/
 const WORD_END = /[\s;|&<>()]/
 
 /** `\rm` skips aliases, `/bin/rm` and `C:\\Git\\usr\\bin\\rm.exe` name a path; all are still rm. */

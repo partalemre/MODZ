@@ -479,7 +479,7 @@ const INLINE_CODE = new Set(["python", "python3", "node", "bun", "deno", "ruby",
 const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/;
 const COPIERS = new Set(["cp", "mv", "rsync", "ditto", "install", "ln"]);
 const OUTSIDE = /^(?:\/|~|[A-Za-z]:[\\/]|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/;
-const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$TE?MP|(?:[A-Za-z]:|\/[a-z])[\\/]Users[\\/][^\\/]+[\\/]AppData[\\/]Local[\\/]Temp)[\\/]/;
+const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders|(?:[A-Za-z]:|\/[a-z])[\\/]Users[\\/][^\\/]+[\\/]AppData[\\/]Local[\\/]Temp)[\\/]/;
 const REDIRECT$1 = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/;
 const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
 const PRINTERS$1 = new Set(["echo", "printf"]);
@@ -1119,7 +1119,7 @@ const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|con
 const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
 const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
 const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
-const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
+const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$env:te?mp\b/gi, "/tmp").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
 function textOf$1(word) {
   if (word.isKnown)
     return word.text;

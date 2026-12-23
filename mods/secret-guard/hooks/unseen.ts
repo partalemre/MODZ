@@ -21,7 +21,7 @@ const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/
 const COPIERS = new Set(['cp', 'mv', 'rsync', 'ditto', 'install', 'ln'])
 // A path from outside the folder, or an env file: neither was ever in the repository to be scanned.
 const OUTSIDE = /^(?:\/|~|[A-Za-z]:[\\/]|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/
-const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$TE?MP|(?:[A-Za-z]:|\/[a-z])[\\/]Users[\\/][^\\/]+[\\/]AppData[\\/]Local[\\/]Temp)[\\/]/
+const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders|(?:[A-Za-z]:|\/[a-z])[\\/]Users[\\/][^\\/]+[\\/]AppData[\\/]Local[\\/]Temp)[\\/]/
 // `> file` or `>> file`, not `2>`, `>&2` or /dev/null, outside quotes.
 const REDIRECT = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/
 const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g

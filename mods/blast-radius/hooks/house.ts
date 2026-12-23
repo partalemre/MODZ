@@ -12,7 +12,7 @@ import { SLEEP_TIMEOUT_MS, hold, take, takeAnswered } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
 import { judge } from './kit/judge'
 import type { JudgeIo } from './kit/judge'
-import { readableLine } from './kit/powershell-unix'
+import { callsMethod, readableLine } from './kit/powershell-unix'
 import { SHELL_TOOL } from './kit/shell-tool'
 import { RULES_FILE, instructionsFor, isReadOnly, labelsFor, parseRules, verdictOf } from './rules'
 import type { Verdict } from './rules'
@@ -91,7 +91,8 @@ export function houseHooks(on: On): void {
   on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
     const command = String((e as { command?: unknown }).command ?? '')
     // Run from blast-radius's own card a moment ago (register.tsx nests outside this hook): asked once is enough.
-    if (takeAnswered(command) || isReadOnly(readableLine(e.tool, command))) return next(e)
+    const isRead = !callsMethod(e.tool, command) && isReadOnly(readableLine(e.tool, command))
+    if (takeAnswered(command) || isRead) return next(e)
     const rules = await rulesOf($)
     if (rules.length === 0) return next(e)
     const verdict = await judged($, { command, rules })

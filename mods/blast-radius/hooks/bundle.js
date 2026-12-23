@@ -839,7 +839,7 @@ function absoluteOf(path, cwd) {
 const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z0-9_.-]+)\1/;
 const HEREDOC_SCAN = 256;
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/;
-const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TE?MP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/;
+const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\/|^(?!.*\.\.)(?:[A-Za-z]:|\/[a-z])[\\/][Uu]sers[\\/][^\\/]+[\\/][Aa]pp[Dd]ata[\\/][Ll]ocal[\\/][Tt]emp[\\/]/;
 const WORD_END$1 = /[\s;|&<>()]/;
 const commandName = (word) => (slashed(word).replace(/^\\/, "").split("/").pop() ?? "").replace(/\.exe$/i, "");
 function joinDir(dir, arg) {
@@ -1652,7 +1652,7 @@ const READS = /^(?:(?:get|test|select|sort|measure|group|compare|convertfrom|con
 const READ_ALIASES = new Set(["echo", "write", "select", "sort", "measure", "group", "compare", "diff", "pwd", "gl", "gi", "gp", "gcm", "gps", "ps", "ft", "fl", "cls", "clear", "sleep", "h", "history"]);
 const WIPES_DISK = /^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/;
 const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|clear-variable)$/;
-const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
+const variables = (text) => text.replace(/\$\{([\w:]+)\}/g, "$$$1").replace(/\$env:userprofile\b|\$home\b/gi, "$$HOME").replace(/\$env:te?mp\b/gi, "/tmp").replace(/\$pwd\b/gi, ".").replace(/\$(env:)?(\w+)/gi, (_, isEnv, name) => isEnv || name === "HOME" ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`);
 function textOf(word) {
   if (word.isKnown)
     return word.text;
@@ -1842,6 +1842,8 @@ function psToUnix(command) {
   return text.replace(/ \| $/, "").trimEnd();
 }
 const readableLine = (tool, command) => tool === "PowerShell" ? psToUnix(command) : command;
+const METHOD = /(?:\.|::)\w+\s*\(|(?:%|\bforeach-object)\s+[a-z]/i;
+const callsMethod = (tool, command) => tool === "PowerShell" && METHOD.test(command);
 
 const SUDO_VALUE_OPTIONS = ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"];
 const WRAPPERS = {
@@ -2429,6 +2431,241 @@ function whyOf(mine) {
   return WHY$1[mine.decision];
 }
 
+const GROUPS_MAX = 8;
+const FILES_PER_GROUP = 30;
+const CLEAN_PATHS_MAX = 2000;
+const TIMEOUT_MS$5 = 15000;
+const REBUILDABLE = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".turbo",
+  ".parcel-cache",
+  ".cache",
+  "coverage",
+  "target",
+  "__pycache__",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".gradle",
+  "DerivedData",
+  ".dart_tool"
+]);
+const FIND_ACTIONS = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"]);
+const FILES_SCRIPT = `
+shopt -s nullglob dotglob
+paths=()
+for p in "$@"; do
+  case "$p" in "~"|"~/"*) p="$HOME\${p#\\~}";; esac
+  if [[ "$p" == *[*?[]* ]]; then
+    while IFS= read -r m; do paths+=("$m"); done < <(compgen -G "$p")
+  elif [[ -e "$p" || -L "$p" ]]; then
+    paths+=("$p")
+  fi
+done
+if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
+# A relative path gets ./ in front, so find never reads a name like -delete as an action.
+for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*|[A-Za-z]:/*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
+files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
+# Nothing counted in what is there: only a find that read all of it may say it is empty.
+if [[ "$files" != [1-9]* ]] && ! find "\${paths[@]}" >/dev/null 2>&1; then echo "U"; fi
+# Paths under the folder the command runs in are asked of its repo in one call. One outside it (absolute, or up
+# through ..) is asked of its own repo: it was counted as never saved before.
+# shortcut: only the first 50 outside paths are asked (a git call each, some 16 ms); the rest count as never saved,
+# which only over-warns. Group them by repo if a real command ever needs more.
+tracked=0
+inside=(); outside=()
+for p in "\${paths[@]}"; do case "$p" in /*|./../*|[A-Za-z]:/*) outside+=("$p");; *) inside+=("$p");; esac; done
+if (( \${#inside[@]} )) && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  tracked=$(git ls-files -- "\${inside[@]}" 2>/dev/null | wc -l | tr -d ' ')
+fi
+for p in "\${outside[@]:0:50}"; do
+  if [[ -d "$p" && ! -L "$p" ]]; then n=$(git -C "$p" ls-files 2>/dev/null | wc -l)
+  else n=$(git -C "$(dirname -- "$p")" --literal-pathspecs ls-files -- "$(basename -- "$p")" 2>/dev/null | wc -l); fi
+  tracked=$(( tracked + n ))
+done
+echo "H $files \${#paths[@]} $tracked"
+find "\${paths[@]}" -type f -exec wc -c {} + 2>/dev/null | awk '
+  { path = $0; sub(/^ *[0-9]+ /, "", path); if (path == "total") next
+    dir = path; sub(/\\/[^\\/]*$/, "", dir); name = path; sub(/^.*\\//, "", name)
+    count[dir]++; size[dir] += $1; total += $1
+    printf "F\\t%d\\t%s\\t%s\\n", $1, dir, name }
+  END { for (d in count) printf "G\\t%d\\t%s\\t%d\\n", size[d], d, count[d]; printf "T\\t%d\\n", total }' |
+  LC_ALL=C sort -t "$(printf '\\t')" -k2,2nr -k1,1r |
+  awk -F '\\t' -v groups=${GROUPS_MAX} -v per=${FILES_PER_GROUP} '
+    $1 == "T" { print; next }
+    $1 == "G" { if (shown < groups) { keep[$3] = 1; shown++; print }; next }
+    $1 == "F" && ($3 in keep) && taken[$3] < per { taken[$3]++; print }'
+`;
+function folderName(dir) {
+  const bare = dir.replace(/^\.\/?/, "");
+  return bare === "" ? "./" : `${bare}/`;
+}
+const isUnresolved = (path) => /[$`]/.test(path);
+function parseScan(stdout) {
+  const scan = { isUnread: false, files: 0, found: 0, tracked: 0, bytes: 0, groups: [] };
+  const byDir = new Map;
+  for (const line of lines(stdout)) {
+    if (line === "U")
+      scan.isUnread = true;
+    if (line.startsWith("H ")) {
+      const [files, found, tracked] = line.slice(2).split(" ").map(Number);
+      Object.assign(scan, { files: files || 0, found: found || 0, tracked: tracked || 0 });
+      continue;
+    }
+    const [tag, size, dir = "", rest = ""] = line.split("\t");
+    if (tag === "T")
+      scan.bytes = Number(size) || 0;
+    if (tag === "G") {
+      const group = { dir: folderName(dir), count: Number(rest) || 0, bytes: Number(size) || 0, files: [] };
+      byDir.set(dir, group);
+      scan.groups.push(group);
+    }
+    if (tag === "F")
+      byDir.get(dir)?.files.push({ name: rest, bytes: Number(size) || 0 });
+  }
+  return scan;
+}
+function size(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 1024)
+    return `${bytes || 0} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let n = bytes;
+  let i = -1;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  return `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
+}
+function filesReport(scan, summary, note) {
+  const listed = scan.groups.reduce((sum, group) => sum + group.files.length, 0);
+  return { ...emptyReport("files", summary, note), count: scan.files, bytes: scan.bytes, groups: scan.groups, more: Math.max(0, scan.files - listed), tracked: scan.tracked };
+}
+async function isRebuildable(run, targets, cwd) {
+  const isNamed = (path) => !/[*?[]/.test(path) && path.split("/").some((part) => REBUILDABLE.has(part));
+  if (!targets.every(isNamed))
+    return false;
+  const ignored = await run(["git", "check-ignore", "--", ...targets], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  const listed = new Set(lines(ignored.stdout));
+  return ignored.exitCode === 0 && targets.every((path) => listed.has(path));
+}
+const NOT_ON_DISK = /^[A-Za-z]{2,}:/;
+async function measureRm(run, risk, cwd) {
+  const paths = isWindowsPath(cwd) ? risk.targets.map((path) => path.replace(/\\/g, "/")) : risk.targets;
+  const targets = paths.join(" ");
+  const setting = paths.find((path) => NOT_ON_DISK.test(path));
+  if (setting !== undefined && isWindowsPath(cwd))
+    return emptyReport("unknown", `${risk.label} ${targets} (not files on the disk)`, words().notes.notOnDisk(setting));
+  if (risk.targets.length === 0)
+    return emptyReport("files", "rm with no paths", words().notes.noPaths);
+  const unknown = paths.filter(isUnresolved);
+  if (unknown.length > 0)
+    return emptyReport("files", `${risk.label} ${targets} (paths decided at run time)`, words().notes.decidedAtRun(unknown.join(" ")));
+  if (await isRebuildable(run, paths, cwd))
+    return nothingReport("files", `delete only git-ignored build output: ${targets}`);
+  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  if (ran.exitCode !== 0)
+    throw new Error(`the files scan exited ${ran.exitCode}`);
+  const scan = parseScan(ran.stdout);
+  if (scan.isUnread)
+    throw new Error(`what is in ${targets} could not be read`);
+  if (!scan.found)
+    return nothingReport("files", `delete nothing: no file matches ${targets}`);
+  if (!scan.files)
+    return nothingReport("files", `delete ${plural(scan.found, "empty path", "empty paths")}`);
+  return filesReport(scan, `delete ${plural(scan.files, "file", "files")} (about ${size(scan.bytes)})`, null);
+}
+function cleanArgs(args) {
+  const flags = [];
+  const paths = [];
+  for (let i = 0;i < args.length; i += 1) {
+    const a = args[i] ?? "";
+    if (a === "--") {
+      paths.push(...args.slice(i + 1));
+      break;
+    }
+    if (a === "-e" || a === "--exclude") {
+      flags.push(a, args[i + 1] ?? "");
+      i += 1;
+    } else if (a.startsWith("--exclude=") || /^-e./.test(a)) {
+      flags.push(a);
+    } else if (/^-[a-zA-Z]+$/.test(a)) {
+      const kept = a.replace(/[finq]/g, "");
+      if (kept !== "-")
+        flags.push(kept);
+    } else if (!a.startsWith("-")) {
+      paths.push(a);
+    }
+  }
+  return { flags, paths };
+}
+async function measureClean(run, risk, cwd) {
+  const { flags, paths } = cleanArgs(risk.args);
+  const dry = await run(["git", "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  if (dry.exitCode !== 0)
+    return emptyReport("files", "git clean (could not dry-run it)", words().notes.cleanFailed(dry.stderr.trim().slice(0, 160)));
+  const gone = lines(dry.stdout).filter((l) => l.startsWith("Would remove ")).map((l) => l.slice("Would remove ".length));
+  const summary = gone.length === 0 ? "remove nothing: no untracked files match" : `remove ${plural(gone.length, "untracked path", "untracked paths")}`;
+  if (gone.length === 0)
+    return nothingReport("files", summary);
+  return { ...await pathsReport(run, { paths: gone, summary }, cwd), tracked: 0 };
+}
+async function pathsReport(run, found, cwd) {
+  const { paths, summary } = found;
+  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths.slice(0, CLEAN_PATHS_MAX)], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  const scan = parseScan(ran.stdout);
+  if (scan.files)
+    return filesReport(scan, summary, null);
+  const items = paths.slice(0, LIST_MAX).map((name) => ({ name, tag: "", meta: "", weight: 0 }));
+  return { ...emptyReport("files", summary, null), count: paths.length, items, more: Math.max(0, paths.length - LIST_MAX), tracked: null };
+}
+async function measureFind(run, risk, cwd) {
+  if (risk.args.some((arg) => FIND_ACTIONS.has(arg)))
+    return emptyReport("files", `${risk.label} (could not dry-run it)`, words().notes.findUnmeasured);
+  if (risk.args.some(isUnresolved))
+    return emptyReport("files", `${risk.label} (paths decided at run time)`, words().notes.decidedAtRun(risk.args.filter(isUnresolved).join(" ")));
+  const dry = await run(["find", ...risk.args], { cwd, timeoutMs: TIMEOUT_MS$5 });
+  if (dry.exitCode !== 0 && dry.stdout === "")
+    throw new Error(`find exited ${dry.exitCode}: ${dry.stderr.trim().slice(0, 120)}`);
+  const gone = lines(dry.stdout).filter((path) => path !== "." && path !== "./");
+  if (gone.length === 0)
+    return nothingReport("files", "delete nothing: find matches no file");
+  return pathsReport(run, { paths: gone, summary: `delete ${plural(gone.length, "path", "paths")} find matches` }, cwd);
+}
+
+const PLAIN_PATH = /^(?:[A-Za-z]:)?[\p{L}\p{N} ._\-+@,\\/]+$/u;
+function placeOf(path, cwd) {
+  const at = PLAIN_PATH.test(path) && isWindowsPath(cwd) ? absoluteOf(path, cwd) : null;
+  return at !== null && isWindowsPath(at) ? at : null;
+}
+async function measurePlain(look, risk, cwd) {
+  if (risk.kind !== "rm" && risk.kind !== "overwrite")
+    return null;
+  const items = [];
+  for (const path of risk.kind === "rm" ? risk.targets : risk.paths) {
+    const at = placeOf(path, cwd);
+    if (at === null)
+      return null;
+    const seen = await look(at);
+    const isKept = seen === null || seen.kind === "file" && seen.size === 0 || seen.kind !== "file" && risk.kind === "overwrite";
+    if (isKept)
+      continue;
+    if (seen.kind !== "file" || risk.kind === "overwrite")
+      return null;
+    items.push({ name: path, tag: "", meta: words().size(seen.size), weight: seen.size });
+  }
+  if (items.length === 0)
+    return nothingReport(risk.kind === "rm" ? "files" : "overwrites", `${risk.label}: loses nothing, no file with anything in it is there`);
+  const bytes = items.reduce((sum, item) => sum + item.weight, 0);
+  return { ...emptyReport("files", `delete ${plural(items.length, "file", "files")} (about ${size(bytes)})`, null), count: items.length, bytes, items: items.slice(0, LIST_MAX), more: Math.max(0, items.length - LIST_MAX) };
+}
+
 const CD_TIMEOUT_MS = 5000;
 const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`;
 const WINDOWS_CD_SCRIPT = CD_SCRIPT.replace("pwd -P", "{ pwd -W 2>/dev/null || pwd -P; }");
@@ -2437,10 +2674,10 @@ async function resolveDir(place, dir) {
     return null;
   const isWindows = isWindowsPath(place.cwd);
   const ran = await place.run(["bash", "-c", isWindows ? WINDOWS_CD_SCRIPT : CD_SCRIPT, "blast-radius", dir], { cwd: place.cwd, timeoutMs: CD_TIMEOUT_MS }).catch(async (cause) => {
-    const path = isWindows ? absoluteOf(dir, place.cwd) : null;
+    const path = placeOf(dir, place.cwd);
     if (path === null)
       throw cause;
-    return { exitCode: await place.look(path) === null ? 1 : 0, stdout: path, stderr: "" };
+    return { exitCode: (await place.look(path))?.kind === "dir" ? 0 : 1, stdout: path, stderr: "" };
   });
   const out = fromBash(ran.stdout.trim(), place.cwd);
   return ran.exitCode === 0 && out !== "" ? out : null;
@@ -2675,7 +2912,8 @@ function resetHouse() {
 function houseHooks(on) {
   on("tool.call", { tool: SHELL_TOOL }, async ($, e, next) => {
     const command = String(e.command ?? "");
-    if (takeAnswered(command) || isReadOnly(readableLine(e.tool, command)))
+    const isRead = !callsMethod(e.tool, command) && isReadOnly(readableLine(e.tool, command));
+    if (takeAnswered(command) || isRead)
       return next(e);
     const rules = await rulesOf($);
     if (rules.length === 0)
@@ -2692,214 +2930,6 @@ function houseHooks(on) {
     const refused = await ask($, { command, rule, signal: next.signal, isSubagent: e.agentId !== undefined });
     return refused ?? next(e);
   }).catch(($, e, next) => next(e));
-}
-
-const GROUPS_MAX = 8;
-const FILES_PER_GROUP = 30;
-const CLEAN_PATHS_MAX = 2000;
-const TIMEOUT_MS$5 = 15000;
-const REBUILDABLE = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  "out",
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".turbo",
-  ".parcel-cache",
-  ".cache",
-  "coverage",
-  "target",
-  "__pycache__",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
-  ".gradle",
-  "DerivedData",
-  ".dart_tool"
-]);
-const FIND_ACTIONS = new Set(["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"]);
-const FILES_SCRIPT = `
-shopt -s nullglob dotglob
-paths=()
-for p in "$@"; do
-  case "$p" in "~"|"~/"*) p="$HOME\${p#\\~}";; esac
-  if [[ "$p" == *[*?[]* ]]; then
-    while IFS= read -r m; do paths+=("$m"); done < <(compgen -G "$p")
-  elif [[ -e "$p" || -L "$p" ]]; then
-    paths+=("$p")
-  fi
-done
-if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
-# A relative path gets ./ in front, so find never reads a name like -delete as an action.
-for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*|[A-Za-z]:/*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
-files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
-# Nothing counted in what is there: only a find that read all of it may say it is empty.
-if [[ "$files" != [1-9]* ]] && ! find "\${paths[@]}" >/dev/null 2>&1; then echo "U"; fi
-# Paths under the folder the command runs in are asked of its repo in one call. One outside it (absolute, or up
-# through ..) is asked of its own repo: it was counted as never saved before.
-# shortcut: only the first 50 outside paths are asked (a git call each, some 16 ms); the rest count as never saved,
-# which only over-warns. Group them by repo if a real command ever needs more.
-tracked=0
-inside=(); outside=()
-for p in "\${paths[@]}"; do case "$p" in /*|./../*|[A-Za-z]:/*) outside+=("$p");; *) inside+=("$p");; esac; done
-if (( \${#inside[@]} )) && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  tracked=$(git ls-files -- "\${inside[@]}" 2>/dev/null | wc -l | tr -d ' ')
-fi
-for p in "\${outside[@]:0:50}"; do
-  if [[ -d "$p" && ! -L "$p" ]]; then n=$(git -C "$p" ls-files 2>/dev/null | wc -l)
-  else n=$(git -C "$(dirname -- "$p")" --literal-pathspecs ls-files -- "$(basename -- "$p")" 2>/dev/null | wc -l); fi
-  tracked=$(( tracked + n ))
-done
-echo "H $files \${#paths[@]} $tracked"
-find "\${paths[@]}" -type f -exec wc -c {} + 2>/dev/null | awk '
-  { path = $0; sub(/^ *[0-9]+ /, "", path); if (path == "total") next
-    dir = path; sub(/\\/[^\\/]*$/, "", dir); name = path; sub(/^.*\\//, "", name)
-    count[dir]++; size[dir] += $1; total += $1
-    printf "F\\t%d\\t%s\\t%s\\n", $1, dir, name }
-  END { for (d in count) printf "G\\t%d\\t%s\\t%d\\n", size[d], d, count[d]; printf "T\\t%d\\n", total }' |
-  LC_ALL=C sort -t "$(printf '\\t')" -k2,2nr -k1,1r |
-  awk -F '\\t' -v groups=${GROUPS_MAX} -v per=${FILES_PER_GROUP} '
-    $1 == "T" { print; next }
-    $1 == "G" { if (shown < groups) { keep[$3] = 1; shown++; print }; next }
-    $1 == "F" && ($3 in keep) && taken[$3] < per { taken[$3]++; print }'
-`;
-function folderName(dir) {
-  const bare = dir.replace(/^\.\/?/, "");
-  return bare === "" ? "./" : `${bare}/`;
-}
-const isUnresolved = (path) => /[$`]/.test(path);
-function parseScan(stdout) {
-  const scan = { isUnread: false, files: 0, found: 0, tracked: 0, bytes: 0, groups: [] };
-  const byDir = new Map;
-  for (const line of lines(stdout)) {
-    if (line === "U")
-      scan.isUnread = true;
-    if (line.startsWith("H ")) {
-      const [files, found, tracked] = line.slice(2).split(" ").map(Number);
-      Object.assign(scan, { files: files || 0, found: found || 0, tracked: tracked || 0 });
-      continue;
-    }
-    const [tag, size, dir = "", rest = ""] = line.split("\t");
-    if (tag === "T")
-      scan.bytes = Number(size) || 0;
-    if (tag === "G") {
-      const group = { dir: folderName(dir), count: Number(rest) || 0, bytes: Number(size) || 0, files: [] };
-      byDir.set(dir, group);
-      scan.groups.push(group);
-    }
-    if (tag === "F")
-      byDir.get(dir)?.files.push({ name: rest, bytes: Number(size) || 0 });
-  }
-  return scan;
-}
-function size(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 1024)
-    return `${bytes || 0} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let n = bytes;
-  let i = -1;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i += 1;
-  }
-  return `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
-}
-function filesReport(scan, summary, note) {
-  const listed = scan.groups.reduce((sum, group) => sum + group.files.length, 0);
-  return { ...emptyReport("files", summary, note), count: scan.files, bytes: scan.bytes, groups: scan.groups, more: Math.max(0, scan.files - listed), tracked: scan.tracked };
-}
-async function isRebuildable(run, targets, cwd) {
-  const isNamed = (path) => !/[*?[]/.test(path) && path.split("/").some((part) => REBUILDABLE.has(part));
-  if (!targets.every(isNamed))
-    return false;
-  const ignored = await run(["git", "check-ignore", "--", ...targets], { cwd, timeoutMs: TIMEOUT_MS$5 });
-  const listed = new Set(lines(ignored.stdout));
-  return ignored.exitCode === 0 && targets.every((path) => listed.has(path));
-}
-const NOT_ON_DISK = /^[A-Za-z]{2,}:/;
-async function measureRm(run, risk, cwd) {
-  const paths = isWindowsPath(cwd) ? risk.targets.map((path) => path.replace(/\\/g, "/")) : risk.targets;
-  const targets = paths.join(" ");
-  const setting = paths.find((path) => NOT_ON_DISK.test(path));
-  if (setting !== undefined && isWindowsPath(cwd))
-    return emptyReport("unknown", `${risk.label} ${targets} (not files on the disk)`, words().notes.notOnDisk(setting));
-  if (risk.targets.length === 0)
-    return emptyReport("files", "rm with no paths", words().notes.noPaths);
-  const unknown = paths.filter(isUnresolved);
-  if (unknown.length > 0)
-    return emptyReport("files", `${risk.label} ${targets} (paths decided at run time)`, words().notes.decidedAtRun(unknown.join(" ")));
-  if (await isRebuildable(run, paths, cwd))
-    return nothingReport("files", `delete only git-ignored build output: ${targets}`);
-  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
-  if (ran.exitCode !== 0)
-    throw new Error(`the files scan exited ${ran.exitCode}`);
-  const scan = parseScan(ran.stdout);
-  if (scan.isUnread)
-    throw new Error(`what is in ${targets} could not be read`);
-  if (!scan.found)
-    return nothingReport("files", `delete nothing: no file matches ${targets}`);
-  if (!scan.files)
-    return nothingReport("files", `delete ${plural(scan.found, "empty path", "empty paths")}`);
-  return filesReport(scan, `delete ${plural(scan.files, "file", "files")} (about ${size(scan.bytes)})`, null);
-}
-function cleanArgs(args) {
-  const flags = [];
-  const paths = [];
-  for (let i = 0;i < args.length; i += 1) {
-    const a = args[i] ?? "";
-    if (a === "--") {
-      paths.push(...args.slice(i + 1));
-      break;
-    }
-    if (a === "-e" || a === "--exclude") {
-      flags.push(a, args[i + 1] ?? "");
-      i += 1;
-    } else if (a.startsWith("--exclude=") || /^-e./.test(a)) {
-      flags.push(a);
-    } else if (/^-[a-zA-Z]+$/.test(a)) {
-      const kept = a.replace(/[finq]/g, "");
-      if (kept !== "-")
-        flags.push(kept);
-    } else if (!a.startsWith("-")) {
-      paths.push(a);
-    }
-  }
-  return { flags, paths };
-}
-async function measureClean(run, risk, cwd) {
-  const { flags, paths } = cleanArgs(risk.args);
-  const dry = await run(["git", "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
-  if (dry.exitCode !== 0)
-    return emptyReport("files", "git clean (could not dry-run it)", words().notes.cleanFailed(dry.stderr.trim().slice(0, 160)));
-  const gone = lines(dry.stdout).filter((l) => l.startsWith("Would remove ")).map((l) => l.slice("Would remove ".length));
-  const summary = gone.length === 0 ? "remove nothing: no untracked files match" : `remove ${plural(gone.length, "untracked path", "untracked paths")}`;
-  if (gone.length === 0)
-    return nothingReport("files", summary);
-  return { ...await pathsReport(run, { paths: gone, summary }, cwd), tracked: 0 };
-}
-async function pathsReport(run, found, cwd) {
-  const { paths, summary } = found;
-  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths.slice(0, CLEAN_PATHS_MAX)], { cwd, timeoutMs: TIMEOUT_MS$5 });
-  const scan = parseScan(ran.stdout);
-  if (scan.files)
-    return filesReport(scan, summary, null);
-  const items = paths.slice(0, LIST_MAX).map((name) => ({ name, tag: "", meta: "", weight: 0 }));
-  return { ...emptyReport("files", summary, null), count: paths.length, items, more: Math.max(0, paths.length - LIST_MAX), tracked: null };
-}
-async function measureFind(run, risk, cwd) {
-  if (risk.args.some((arg) => FIND_ACTIONS.has(arg)))
-    return emptyReport("files", `${risk.label} (could not dry-run it)`, words().notes.findUnmeasured);
-  if (risk.args.some(isUnresolved))
-    return emptyReport("files", `${risk.label} (paths decided at run time)`, words().notes.decidedAtRun(risk.args.filter(isUnresolved).join(" ")));
-  const dry = await run(["find", ...risk.args], { cwd, timeoutMs: TIMEOUT_MS$5 });
-  if (dry.exitCode !== 0 && dry.stdout === "")
-    throw new Error(`find exited ${dry.exitCode}: ${dry.stderr.trim().slice(0, 120)}`);
-  const gone = lines(dry.stdout).filter((path) => path !== "." && path !== "./");
-  if (gone.length === 0)
-    return nothingReport("files", "delete nothing: find matches no file");
-  return pathsReport(run, { paths: gone, summary: `delete ${plural(gone.length, "path", "paths")} find matches` }, cwd);
 }
 
 const TIMEOUT_MS$4 = 15000;
@@ -2963,29 +2993,6 @@ async function measureWorktree(run, risk, cwd) {
   if (rows.length === 0)
     return nothingReport("changes", `remove the worktree ${path}: nothing uncommitted in it`);
   return listReport("changes", rows, `remove the worktree ${path} with ${plural(rows.length, "uncommitted file", "uncommitted files")}`);
-}
-
-const GLOB$1 = /[*?[\]]/;
-async function measurePlain(look, risk, cwd) {
-  if (risk.kind !== "rm" && risk.kind !== "overwrite")
-    return null;
-  const items = [];
-  for (const path of risk.kind === "rm" ? risk.targets : risk.paths) {
-    const at = absoluteOf(path, cwd);
-    if (at === null || GLOB$1.test(path) || isUnresolved(path) || path.startsWith("~"))
-      return null;
-    const seen = await look(at);
-    const isKept = seen === null || seen.kind === "file" && seen.size === 0 || seen.kind !== "file" && risk.kind === "overwrite";
-    if (isKept)
-      continue;
-    if (seen.kind !== "file" || risk.kind === "overwrite")
-      return null;
-    items.push({ name: path, tag: "", meta: words().size(seen.size), weight: seen.size });
-  }
-  if (items.length === 0)
-    return nothingReport(risk.kind === "rm" ? "files" : "overwrites", `${risk.label}: loses nothing, no file with anything in it is there`);
-  const bytes = items.reduce((sum, item) => sum + item.weight, 0);
-  return { ...emptyReport("files", `delete ${plural(items.length, "file", "files")} (about ${size(bytes)})`, null), count: items.length, bytes, items: items.slice(0, LIST_MAX), more: Math.max(0, items.length - LIST_MAX) };
 }
 
 const TIMEOUT_MS$3 = 20000;

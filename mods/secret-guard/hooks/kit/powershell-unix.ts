@@ -35,11 +35,12 @@ const SETTINGS = /^(?:set-(?:strictmode|variable|psdebug|alias)|import-module|cl
 type Say = (args: PsArgs, command: Seen) => string
 type Seen = PsCommand & { isFed: boolean }
 
-/** `$env:TEMP` as `$TEMP`; other names in one case, since PowerShell's have none. */
+/** `$env:TEMP` as `/tmp`, Git Bash's name for the same folder; other names in one case, since PowerShell's have none. */
 const variables = (text: string): string =>
   text
     .replace(/\$\{([\w:]+)\}/g, '$$$1')
     .replace(/\$env:userprofile\b|\$home\b/gi, '$$HOME')
+    .replace(/\$env:te?mp\b/gi, '/tmp')
     .replace(/\$pwd\b/gi, '.')
     .replace(/\$(env:)?(\w+)/gi, (_, isEnv: string | undefined, name: string) => (isEnv || name === 'HOME' ? `$${name.toUpperCase()}` : `$${name.toLowerCase()}`))
 
@@ -241,3 +242,9 @@ export function psToUnix(command: string): string {
 
 /** The line a guard reads for a shell tool's `command`: PowerShell's said again as bash, Bash's own as it is. */
 export const readableLine = (tool: unknown, command: string): string => (tool === 'PowerShell' ? psToUnix(command) : command)
+
+// `$doc.Save("a")`, `[X]::Run()`, `gci | % Delete`: a method, whose name does not say whether it only reads.
+const METHOD = /(?:\.|::)\w+\s*\(|(?:%|\bforeach-object)\s+[a-z]/i
+
+/** Whether a shell tool's `command` calls a method, which no reader here can call a plain read. */
+export const callsMethod = (tool: unknown, command: string): boolean => tool === 'PowerShell' && METHOD.test(command)

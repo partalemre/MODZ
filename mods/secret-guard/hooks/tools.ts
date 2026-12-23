@@ -1,3 +1,5 @@
+import { absoluteOf, isWindowsPath } from './kit/os-path'
+
 type Input = Record<string, unknown>
 
 type Edit = { old_string?: unknown; new_string?: unknown }
@@ -38,6 +40,7 @@ export function patchedFields(input: Input, change: (text: string) => string): I
 }
 
 export function resolvePath(base: string, path: string): string {
+  if (isWindowsPath(base) || isWindowsPath(path)) return absoluteOf(path, base) ?? path
   if (path.startsWith('/')) return path
   const parts = base.split('/')
   for (const part of path.split('/')) {

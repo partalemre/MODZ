@@ -147,7 +147,7 @@ const CMDLETS = new Map(SAYS.flatMap(([names, say]) => names.map(name => [name, 
 function sayNative(words: PsWord[]): string {
   const [first, ...rest] = words
   if (first === undefined) return ''
-  const name = first.isKnown ? baseName(first.text.replace(/\\/g, '/')).replace(/\.(?:exe|cmd|bat)$/i, '') : textOf(first)
+  const name = first.isKnown ? baseName(first.text.replace(/\\/g, '/')).replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase() : textOf(first)
   const inner = innerLine(name, rest.map(word => word.text))
   if (inner !== null) return inner === '' ? 'echo' : `( ${inner}\n)`
   // Another shell's own script keeps its backslashes: there they escape.

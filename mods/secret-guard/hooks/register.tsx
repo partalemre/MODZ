@@ -1,13 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { bashWriteHits, isGuarded, isRiskyAsIs } from './bash-writes'
+import { isGuarded, isRiskyAsIs, shellWriteHits } from './bash-writes'
 import { HEADER, cardTree, described } from './card'
 import { findSecrets } from './detect'
 import { blockedDeny, failedDeny, isMovable, moveYourselfDeny, pendingOf, unattendedDeny } from './findings'
 import type { Found } from './findings'
 import { gitSteps, isEnvFile, scanStep } from './git'
 import { gitHost } from './git-host'
+import { homeFrom } from './kit/os-path'
+import { readableLine } from './kit/powershell-unix'
+import { SHELL_TOOL, isShellTool } from './kit/shell-tool'
 import { maskTree } from './mask'
 import { appendText, envLines, envRootOf, hasEnvIgnore, parseEnv, planEntries, rewrite, withTokens } from './move'
 import { bashCommand, scrubbedContent, withNote, withTokenNote } from './placeholders'
@@ -46,10 +49,11 @@ async function inspect($: EngineInterface, input: Record<string, unknown>, notes
     found.path = path
     const text = fileText(input)
     found.secrets = [...findSecrets(text, path), ...tokenHits(sessionVault, text)].map(secret => ({ ...secret, where: `${path}:${secret.line}` }))
-  } else if (input.tool === 'Bash' && typeof input.command === 'string') {
-    const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
-    for (const step of gitSteps(input.command)) await scanStep(gitHost($, { cwd: session.cwd, home }), step, found)
-    found.secrets.push(...bashWriteHits(input.command, sessionVault))
+  } else if (isShellTool(input.tool) && typeof input.command === 'string') {
+    const home = await homeFrom(name => (name === 'HOME' ? $.env.get('HOME') : $.env.get('USERPROFILE'))).catch(() => '')
+    found.line = readableLine(input.tool, input.command)
+    for (const step of gitSteps(found.line)) await scanStep(gitHost($, { cwd: session.cwd, home }), step, found)
+    found.secrets.push(...shellWriteHits(input, sessionVault))
   }
   found.envFiles = [...new Set(found.envFiles)]
   found.secrets = [...new Map(found.secrets.map(secret => [secret.token ?? secret.value, secret])).values()]
@@ -218,7 +222,7 @@ function hookCall(on: On): void {
   })
 }
 
-// Placeholders: the prompt hides pasted secrets, Bash gets them back, tool output hides them again.
+// Placeholders: the prompt hides pasted secrets, a shell command gets them back, tool output hides them again.
 function hookPlaceholders(on: On): void {
   on('prompt.submit', async ($, e, next) => {
     if (!(await read($, enabledAtom))) return next(e)
@@ -234,11 +238,12 @@ function hookPlaceholders(on: On): void {
 
     return { ...composed, sections: withNote(composed.sections) }
   })
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    if (e.tool !== 'Bash' || !hasTokens(e.command)) return next(e)
-    const revealed = bashCommand(e.command)
+  on('tool.call', { tool: SHELL_TOOL }, async ($, e, next) => {
+    const command = String((e as { command?: unknown }).command ?? '')
+    if (!hasTokens(command)) return next(e)
+    const revealed = bashCommand(command)
 
-    return 'deny' in revealed ? revealed : next({ ...e, command: revealed.command })
+    return 'deny' in revealed ? revealed : next({ ...e, command: revealed.command } as typeof e)
   })
   on('session.append', async ($, e, next) => {
     const content = scrubbedContent({ door: e.door, content: e.message.content })

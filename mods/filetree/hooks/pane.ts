@@ -46,6 +46,9 @@ export async function reset(h: Host, root: string, focus = false): Promise<void>
   const prev = await h.tree()
   cancelFlash()
   mem.lastRoot = root
+  // All of it is read below.
+  mem.isStale = false
+  mem.held = []
   dropIndex()
   forgetSizes()
   await h.putTree(() => ({ ...emptyTree(root), showHidden: prev.showHidden, showTools: prev.showTools, showSize: prev.root ? prev.showSize : mem.sizeDefault }))

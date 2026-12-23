@@ -4,6 +4,7 @@
 import type { Host } from './host'
 import { peekPaths } from './desk-items'
 import { fileGlue, type GlueIo } from './kit/file-glue'
+import { mem } from './session'
 import { words } from './words'
 
 const glue = fileGlue()
@@ -24,6 +25,8 @@ function ioOf(h: Host): GlueIo {
 
 /** Asks for the cards of what the page lists to be read soon. */
 export async function wantPeeks(h: Host): Promise<void> {
+  // Nobody sees the cards: the next look asks again (quiet.ts).
+  if (mem.isStale) return
   const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()])
   if (t.root) glue.want(ioOf(h), peekPaths(t, turn), now)
 }

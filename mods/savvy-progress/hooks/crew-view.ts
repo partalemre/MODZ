@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface } from 'claude-code'
 
 import type { AgentRun, CrewSpot, CrewTally } from '../types'
-import { FINAL, kindOf, withStates } from './crew-state'
+import { crewNow, heldRequests, holdRequest, noteCrew, withRequest } from './crew-memory'
+import { FINAL, answeredOf, isWorking, kindOf, withStates } from './crew-state'
 import { syncPlaces } from './crew-rows'
 import { isSame } from './same'
 import { MAX_RUNS } from './state'
@@ -85,8 +86,9 @@ const storedPlacement = async ($: EngineInterface) => ({ index: await read($, cr
 /**
  * Brings the index, the rows' places and the changed helpers' cards in line with `list`, the newest row moved to `row`
  * when given (in the same pass, so a helper born on its row is placed once); a dropped helper's card is emptied.
+ * `isMoved` says which runs this write touched: the others' cards already hold what they show.
  */
-async function syncCrew($: EngineInterface, list: readonly AgentRun[], moves: { gone: readonly AgentRun[]; row?: string }): Promise<void> {
+async function syncCrew($: EngineInterface, list: readonly AgentRun[], moves: { gone: readonly AgentRun[]; row?: string; isMoved: (run: AgentRun) => boolean }): Promise<void> {
   const { gone } = moves
   const index = crewIndexOf(list)
   const stored = await storedPlacement($)
@@ -94,7 +96,7 @@ async function syncCrew($: EngineInterface, list: readonly AgentRun[], moves: { 
   if (!isSame(index, stored.index)) await update($, crewIndex, () => index)
   if (newest !== stored.newest) await update($, crewRow, () => newest)
   await syncPlaces($, { index, newest }, stored)
-  for (const run of list) if (run.isMain !== true) await syncCard($, run)
+  for (const run of list) if (run.isMain !== true && (moves.isMoved(run) || !written.has(run.id))) await syncCard($, run)
   for (const run of gone) {
     await $.state.set({ plugin: 'savvy-progress', key: 'crewCard', id: run.id }, null)
     written.delete(run.id)
@@ -106,19 +108,27 @@ let started = 0
 
 async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[], row?: string): Promise<AgentRun[]> {
   const mine = ++started
+  const wasBehind = isBehind
   isBehind = true
   const at = await $.clock.now()
+  const requests = heldRequests()
   let gone: AgentRun[] = []
+  let still = new Set<string>()
   const next = await update($, agents, list => {
-    const kept = evicted(withStates(fn(list), at))
+    const kept = evicted(withStates(fn(requests.apply(list)), at))
     gone = kept.gone
+    // A run nothing touched is the very object read: told by that, no run is compared field by field.
+    const stored = new Set(list)
+    still = new Set(kept.list.filter(run => stored.has(run)).map(run => run.id))
     return kept.list
   })
+  requests.drop()
+  noteCrew(next)
   if (gone.length > 0) {
     await update($, crewGone, tally => tallied(tally, gone))
     await update($, crewGoneIds, ids => [...ids, ...gone.map(run => run.agentId ?? run.id)].slice(-GONE_IDS_MAX))
   }
-  await syncCrew($, next, { gone, row })
+  await syncCrew($, next, { gone, row, isMoved: run => wasBehind || !still.has(run.id) })
   // A late one (it outlived WRITE_WAIT_MS) leaves the beat to bring the cards back in line with the list.
   isBehind = mine !== started
   return next
@@ -126,6 +136,7 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
 
 // The queue's tail: each write starts once the one before it settled, whether it was stored or failed.
 let tail: Promise<unknown> = Promise.resolve()
+let queuedCount = 0
 
 /** A write that never settles (another mod's hook stuck on one of these values) holds the next one this long at most. */
 export const WRITE_WAIT_MS = 5000
@@ -143,7 +154,10 @@ const settledOrLate = ($: EngineInterface, before: Promise<unknown>): Promise<vo
 
 // Each write starts once the one before it settled: an older placement never lands after a newer one.
 function queued<T>($: EngineInterface, work: () => Promise<T>): Promise<T> {
-  const turn = settledOrLate($, tail).then(work)
+  queuedCount += 1
+  const turn = settledOrLate($, tail).then(work).finally(() => {
+    queuedCount -= 1
+  })
   tail = turn.catch(() => undefined)
   return turn
 }
@@ -154,6 +168,18 @@ function queued<T>($: EngineInterface, work: () => Promise<T>): Promise<T> {
  */
 export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[], row?: string): Promise<AgentRun[]> {
   return queued($, () => writeNow($, fn, row))
+}
+
+/**
+ * A model request of `who` went out. One already at work shows nothing new until the reply, so its request is stored
+ * with the next write of the list; one that had ended, waited or gone silent is woken at once. With writes still in
+ * the queue (one may end this very run) it takes its place behind them.
+ */
+export async function requestOut($: EngineInterface, who: string, at: number): Promise<void> {
+  const run = (await crewNow($)).find(a => a.agentId === who)
+  const isQuietlyKept = queuedCount === 0 && run !== undefined && isWorking(run) && run.status === 'running' && answeredOf(run) === undefined
+  if (isQuietlyKept) holdRequest(who, at)
+  else await writeAgents($, list => withRequest(list, who, at))
 }
 
 async function moveNow($: EngineInterface, row: string): Promise<void> {

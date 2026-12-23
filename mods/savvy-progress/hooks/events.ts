@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import type { StepInput } from './agents'
-import { addRun, endRun, heard, movedOn, ownTasks, patchRun, planStepOf, stepReport, stepUsage, textKey, wake } from './agents'
+import { addRun, endRun, heard, movedOn, ownTasks, patchRun, planStepOf, stepReport, stepUsage, textKey } from './agents'
 import { isNewFlow, mergeFlow } from './flow'
 import { tokensOf } from './pricing'
 import { NO_TALLY } from './strip-svg'
@@ -22,9 +22,11 @@ import { reconcile } from './roster'
 import { isOpen, isWorking } from './crew-state'
 import { onWakes, noticed } from './wakes'
 import { savvyTierOf } from './tiers'
-import { moveCrew, withoutGone, writeAgents } from './crew-view'
+import { crewNow, withRequest } from './crew-memory'
+import { moveCrew, requestOut, withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
+import { expectOutside } from './outside-watch'
 import { isShell, launchOf } from './outside'
 import { claimsWith, isNamedByOutput } from './outside-join'
 import type { Claim } from './outside-join'
@@ -32,7 +34,6 @@ import type { Claim } from './outside-join'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
 const tally = atom({ plugin: 'savvy-progress', key: 'tally' } as const, NO_TALLY)
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
@@ -129,7 +130,7 @@ function onLaunches(on: On): void {
     // Only the main loop's launches make up the request's job; nested ones show in the panel.
     if (!e.parentAgentId) {
       // The main row's own title, unless it only has the stand-in name (a slash command, an empty prompt).
-      const main = (await read($, agents)).find(a => a.isMain === true && isOpen(a))?.description
+      const main = (await crewNow($)).find(a => a.isMain === true && isOpen(a))?.description
       const asked = main === t().mainTask ? undefined : main
       await update($, job, prev => joinJob(prev, id, at, asked))
     }
@@ -140,7 +141,7 @@ function onLaunches(on: On): void {
   on('state.set', { plugin: 'plan-steps', key: 'tasks' }, async ($, e, next) => {
     const result = await next(e)
     const at = await $.clock.now()
-    const list = await read($, agents)
+    const list = await crewNow($)
     if (movedOn(list, e.value, at) !== list) await writeAgents($, runs => movedOn(runs, e.value, at))
     return result
   })
@@ -153,7 +154,7 @@ function onLaunches(on: On): void {
       return result
     }
     asked = titleOf(e.text)
-    const list = await read($, agents)
+    const list = await crewNow($)
     // Each write redraws its readers, so one that would change nothing is left out.
     const before = await read($, job)
     const kept = isSame(sealJob(before, list), before) ? before : await update($, job, prev => sealJob(prev, list))
@@ -168,6 +169,7 @@ function onLaunches(on: On): void {
 // the scene knows the run it started is this chat's (outside-join.ts). Antigravity's conversation id and Dimi's
 // record come with the output, so the claim is written as the call opens and given the id as it closes.
 async function claimLaunch($: EngineInterface, claim: Claim): Promise<void> {
+  expectOutside(claim.at)
   try {
     const same = (one: Claim): boolean => one.at === claim.at && one.by === claim.by && one.worker === claim.worker
     await update($, outsideClaims, list => (list.some(same) ? list.map(one => (same(one) ? claim : one)) : claimsWith(list, claim)))
@@ -187,7 +189,7 @@ function onActivity(on: On): void {
     const id = typeof call.tool_use_id === 'string' ? call.tool_use_id : undefined
     // A mod's own background calls (transceiver polling ArtifactData) are no loop's work.
     const isModelCall = next.origin.plugin === 'engine'
-    const list = await read($, agents)
+    const list = await crewNow($)
     // While helpers work, each new row of the main loop's own work becomes the place they stand.
     const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name)
     if (isNewRow && list.some(a => a.isMain !== true && isWorking(a))) await moveCrew($, id)
@@ -232,7 +234,7 @@ async function countTurn($: EngineInterface, e: { agentId?: string; usage?: Para
 async function foldRoster($: EngineInterface, at: number): Promise<void> {
   const listed = await $.agent.list().catch(() => null)
   const roster = listed && (await withoutGone($, listed))
-  const list = await read($, agents)
+  const list = await crewNow($)
   if (roster && reconcile(list, roster, at) !== list) await writeAgents($, runs => reconcile(runs, roster, at))
 }
 
@@ -245,13 +247,13 @@ function onSteps(on: On): void {
     if (!e.agentId && e.index === 0) {
       const title = asked
       asked = undefined
-      await writeAgents($, list => mainAwake(list, { title, at: sent }))
+      await writeAgents($, list => withRequest(mainAwake(list, { title, at: sent }), MAIN_ID, sent))
       await update($, tally, x => ({ ...NO_TALLY, ...x, turnAt: sent }))
       await foldRoster($, sent)
+    } else {
+      // Heard from as it goes out: a long stream is not a quiet agent, and one that had ended is at work from here on.
+      await requestOut($, agentId, sent)
     }
-    // A request in flight is heard from as it goes out: a long stream is not a quiet agent. A helper that had answered
-    // or stopped is at work again from this request on, not from its reply.
-    await writeAgents($, list => patchRun(list, agentId, a => ({ ...heard(wake(a, sent), sent), stepAt: sent })))
     let result
     try {
       result = yield* next(e)
@@ -268,7 +270,7 @@ function onSteps(on: On): void {
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent }
     // The main loop wrote: while helpers work, its newest words are where they stand, until its next call.
     const wrote = e.agentId ? '' : textKey(result.answer)
-    const row = wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isWorking(a)) ? wrote : undefined
+    const row = wrote !== '' && (await crewNow($)).some(a => a.isMain !== true && isWorking(a)) ? wrote : undefined
     // A helper's reply with no calls ends its turn, in the same write. A turn a background task's notice woke brings no
     // `turn.complete`, so without this the helper stood as at work long after its answer.
     const isAnswer = e.agentId !== undefined && result.stopReason === 'end_turn' && result.toolUses.length === 0

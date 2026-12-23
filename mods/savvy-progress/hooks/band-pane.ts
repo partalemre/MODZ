@@ -2,7 +2,6 @@ import { atom, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { isOwnOpen } from './hub'
-import { HEARTBEAT_MS, SCAN_MS } from './chats'
 import { NOTE_PREFIX, noteKey, restorePane, staleNotes, watchPane } from './kit/pane-keep'
 import { isOffStage, paneOf, shownOf } from './stage'
 import { t } from './i18n'
@@ -13,6 +12,7 @@ import { DIMI_PANE, HUB_PANE, PANE } from './state'
 // The Agents pane's ways in and its keeping: the command, the hub's open request, the band's and the strip's press.
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
+const paneBeat = atom({ plugin: 'savvy-progress', key: 'paneBeat' } as const, 0)
 const HOME = { plugin: 'savvy-progress', key: 'home' } as const
 
 type On = Parameters<Register>[0]
@@ -35,17 +35,23 @@ async function openPane($: EngineInterface): Promise<void> {
   motion.reset()
   const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true })
   if (opened.isPlaced) await reportShown($, at)
+  watchWhileOpen($)
 }
 
 // The pane's watch (kit/pane-keep.tsx): whether it was open is noted in the store, as it must outlive the engine, and
 // a draw that failed or never came is asked for again. It starts at the first attach, so a pane not yet restored
-// isn't noted; every BEAT_LOOKS-th look redraws whatever the last draw was.
-let isWatchingPane = false
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS
+// isn't noted; every BEAT_LOOKS-th look redraws whatever the last draw was. It runs only while the pane is open: the look
+// that finds it gone (closed, or lost with the app) clears the note and stops, and the next open starts it again.
+type Timer = { cancel: () => void }
+const watch: { isOn: boolean; timer: Timer | null } = { isOn: false, timer: null }
+const WATCH_MS = 5000
+const BEAT_LOOKS = 6
 
-async function reopenPane($: EngineInterface): Promise<void> {
+/** Opens the pane without the keyboard, for a tab or a note that says it was open, and tells the hub. */
+export async function reopenPane($: EngineInterface): Promise<void> {
   const opened = await $.ui.open({ id: PANE, title: t().pane })
   if (opened.isPlaced) await reportShown($, await $.clock.now())
+  watchWhileOpen($)
 }
 
 // What the kit asks of the engine for this pane; built here, where `$` is.
@@ -75,11 +81,27 @@ async function pruneNotes($: EngineInterface): Promise<void> {
   }
 }
 
-function startWatch($: EngineInterface): void {
-  let looks = 0
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0))
+// A redraw for the pane alone: `ui.render` would draw every row of the conversation again. A pane that failed to draw
+// or never did reads no value, so it still takes the whole one.
+async function redrawPane($: EngineInterface): Promise<void> {
+  if (paneHeld.needsDraw) await $.ui.invalidate('ui.render')
+  else await update($, paneBeat, beat => beat + 1)
 }
 
+function watchWhileOpen($: EngineInterface): void {
+  if (!watch.isOn || watch.timer !== null) return
+  let looks = 0
+  watch.timer = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0))
+}
+
+async function lookAtPane($: EngineInterface, isBeat: boolean): Promise<void> {
+  const nouns = keepNouns($)
+  const failed = (cause: unknown) => nouns.log(`could not redraw the pane: ${String(cause)}`)
+  await watchPane(paneHeld, { ...nouns, redraw: () => void redrawPane($).catch(failed) }, isBeat)
+  if (await nouns.isListed().catch(() => true)) return
+  watch.timer?.cancel()
+  watch.timer = null
+}
 
 // Whether the MODZ hub draws the Agents page in its own pane (modz/hooks/pages/agents.tsx): then it is asked for it.
 async function isHubDrawn($: EngineInterface): Promise<boolean> {
@@ -133,10 +155,10 @@ export function onOpen(on: On): void {
     const done = await next(e)
     if (e.surface !== 'desktop') return done
     await restorePane(paneHeld, keepNouns($))
-    if (!isWatchingPane) {
-      isWatchingPane = true
+    if (!watch.isOn) {
+      watch.isOn = true
       await pruneNotes($)
-      startWatch($)
+      watchWhileOpen($)
     }
     return done
   }).catch(($, e, next) => next(e))

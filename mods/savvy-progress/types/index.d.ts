@@ -412,6 +412,9 @@ declare module 'claude-code' {
       now: number
       // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.
       minute: number
+      // Moved every half minute while the Agents pane is open; only the pane reads it, so it alone is drawn again
+      // (hooks/band-pane.ts).
+      paneBeat: number
       job: Job | null
       tasks: TrackedTask[]
       limit: LimitTrack | null

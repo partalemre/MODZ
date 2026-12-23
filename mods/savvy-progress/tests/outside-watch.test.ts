@@ -1,6 +1,7 @@
 import { expect } from 'claude-code/testing'
 
-import { test, setup, SECOND, PANE, pageText } from './fixtures'
+import { IDLE_LOOK_MS } from '../hooks/outside-watch'
+import { test, setup, SECOND, PANE, pageText, tool } from './fixtures'
 
 // The watcher on its 5 s beat (outside-watch.ts), on a machine of the test's own: one `codex exec` rollout comes, works,
 // ends and leaves; a machine with neither tool costs no command at all. The files are stand-ins of the real shapes.
@@ -23,12 +24,12 @@ const READER = {
 }
 const liveOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-live', args: '' })).text ?? 'null')
 
-type Disk = { rollout?: { mtimeMs: number; tail: string }; runs: string[][] }
+type Disk = { rollout?: { mtimeMs: number; tail: string }; runs: string[][]; lists?: number }
 
 // The machine under a session: its folders, their times, and the commands the watcher runs on its 5 s beat.
-async function machine($: any, on: any, disk: Disk) {
+async function machine($: any, on: any, disk: Disk, env: Record<string, string> = {}) {
   const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
-  on('fs.list', (_: any, e: any) => ({ value: e.path === DIR && disk.rollout ? [{ name: NAME, kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false }] : [] }))
+  on('fs.list', (_: any, e: any) => ((disk.lists = (disk.lists ?? 0) + Number(e.path === DIR)), { value: e.path === DIR && disk.rollout ? [{ name: NAME, kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false }] : [] }))
   on('fs.stat', (_: any, e: any) => {
     if (disk.rollout && (e.path === `${DIR}/${NAME}` || e.path === '/h/.codex/sessions')) return { value: { kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false } }
     throw new Error('ENOENT')
@@ -41,7 +42,7 @@ async function machine($: any, on: any, disk: Disk) {
     if (cmd === 'grep') return ok(FIRST)
     return ok('')
   })
-  const { clock } = await setup($, on, { now: NOW, env: { HOME: '/h' }, isOwnFs: true })
+  const { clock } = await setup($, on, { now: NOW, env: { HOME: '/h', ...env }, isOwnFs: true })
 
   return { beat: (ms: number) => clock.advance(ms) }
 }
@@ -77,4 +78,51 @@ test('watch: a codex exec rollout is at work, then done for 20 s, then gone; its
   expect(disk.runs.filter(argv => argv[0] === 'grep')).toHaveLength(1)
   // Arguments as an array: no shell reads them; nothing reads a rollout whole.
   expect(disk.runs.every(argv => argv[0] !== 'cat')).toBe(true)
+})
+
+const AT_WORK = (): NonNullable<Disk['rollout']> => ({ mtimeMs: NOW, tail: [STARTED, SAID].join('\n') })
+
+test('watch: with nobody at work a look every 15 seconds, and a run started meanwhile shows within that', { plugins: [READER] }, async ($, on) => {
+  const disk: Disk = { runs: [] }
+  const { beat } = await machine($, on, disk)
+  await beat(5 * SECOND)
+  disk.lists = 0
+  await beat(60 * SECOND)
+  expect(disk.lists).toBe(4)
+  disk.rollout = { ...AT_WORK(), mtimeMs: NOW + 60 * SECOND }
+  await beat(IDLE_LOOK_MS)
+  expect((await liveOf($)).runs).toHaveLength(1)
+  // At work: every tick looks again.
+  disk.lists = 0
+  await beat(15 * SECOND)
+  expect(disk.lists).toBe(3)
+})
+
+test('watch: a worker this chat starts itself is looked for on every tick', { plugins: [READER] }, async ($, on) => {
+  const disk: Disk = { runs: [] }
+  const { beat } = await machine($, on, disk)
+  await beat(5 * SECOND)
+  await tool($, { tool: 'Bash', command: 'codex exec -p sol "Testleri düzelt"', tool_use_id: 'b1' })
+  disk.rollout = AT_WORK()
+  await beat(5 * SECOND)
+  expect((await liveOf($)).runs).toHaveLength(1)
+})
+
+test('watch: nothing is looked at while no surface draws the chat, and the next tick looks once one does', { plugins: [READER] }, async ($, on) => {
+  let surfaces: ('desktop' | 'terminal')[] = []
+  on('session.surfaces', () => ({ value: surfaces }))
+  const disk: Disk = { rollout: AT_WORK(), runs: [] }
+  const { beat } = await machine($, on, disk)
+  await beat(60 * SECOND)
+  expect([disk.lists ?? 0, disk.runs]).toEqual([0, []])
+  surfaces = ['desktop']
+  await beat(5 * SECOND)
+  expect((await liveOf($)).runs).toHaveLength(1)
+})
+
+test('watch: on Windows no program is started, a HOME set there or not', async ($, on) => {
+  const disk: Disk = { rollout: AT_WORK(), runs: [] }
+  const { beat } = await machine($, on, disk, { OS: 'Windows_NT' })
+  await beat(120 * SECOND)
+  expect(disk.runs).toEqual([])
 })

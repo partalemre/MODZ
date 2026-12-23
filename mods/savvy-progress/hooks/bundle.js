@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, update, read } from 'claude-code';
+import { atom, read, update } from 'claude-code';
 
 let current$1 = "en";
 const langOf$2 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
@@ -749,6 +749,20 @@ const langOf = (value) => {
 };
 const isLang = (v) => v === "tr" || v === "en" || v === "ru";
 
+const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const baseName$2 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+const homeFrom = async (get) => await get("HOME") || await get("USERPROFILE") || "";
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
 const TARGET_MAX = 40;
 const KILO = 1000;
 const MEGA = 1e6;
@@ -782,7 +796,7 @@ const modelName = (id) => {
 };
 const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const toolName = (tool) => tool.startsWith("mcp__") ? tool.split("__").at(-1) || tool : tool;
-const lastSegments = (path) => path.split("/").filter(Boolean).slice(-2).join("/");
+const lastSegments = (path) => slashed(path).split("/").filter(Boolean).slice(-2).join("/");
 const TARGET_KEYS = ["command", "pattern", "query", "description", "subject", "skill", "prompt"];
 const DETAIL_MAX = 160;
 const PATH_DEPTH = 3;
@@ -809,7 +823,7 @@ const toolDetail = (input) => {
   return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX);
 };
 const shortPath = (path, depth = PATH_DEPTH) => {
-  const parts = path.split("/").filter(Boolean);
+  const parts = slashed(path).split("/").filter(Boolean);
   const tail = parts.slice(-depth).join("/");
   return parts.length > depth ? `…/${tail}` : path;
 };
@@ -1131,7 +1145,7 @@ const isWorking$1 = (a) => kindOf$4(a) === "working";
 const isOpen = (a) => OPEN.includes(kindOf$4(a));
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
-const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
+const own$1 = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -1618,7 +1632,7 @@ function unwrap(words) {
     if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
       words.splice(0, 1, "which");
     if (WRAPPERS.has(wrapper))
-      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+      dropOptions(words, own$1(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
     if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
       words.shift();
   }
@@ -1784,7 +1798,7 @@ const lookOf$2 = (args) => ({
 });
 const fileOf = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
 function gitSpecial({ verb, plain, has, letter }) {
-  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  const act = own$1(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
   if (act !== undefined)
     return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
   if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
@@ -1836,7 +1850,7 @@ function ghSpecial(look, args) {
     return { say: "prRequestChanges", kind: "github" };
   if (look.verb === "api")
     return apiSpecial(args);
-  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  const act = own$1(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
   if (act !== undefined)
     return { say: act[0], kind: act[1] };
   return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
@@ -1963,7 +1977,7 @@ const INLINE_DEPTH = 3;
 const isSilent$1 = (call) => SILENT.has(base(call.name));
 function fedOf(call, before) {
   const from = before.find((other) => FETCHES.has(base(other.name)));
-  const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  const isFed = own$1(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
   return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
 }
 function teeOf(call, before) {
@@ -2023,12 +2037,12 @@ const fieldOf$2 = (input, name) => {
 function kindOf$3(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf$2(input, "command"));
-  const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
+  const reached = tool.startsWith("mcp__") ? own$1(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
   if (reached !== undefined)
     return reached;
   if (tool.startsWith("mcp__"))
     return serviceKind(tool);
-  return own(TOOL_KIND, tool) ?? "service";
+  return own$1(TOOL_KIND, tool) ?? "service";
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
@@ -2074,13 +2088,13 @@ function familySay(family, args, lang) {
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
     return say(SCRIPT, lang, clip$1(base(sub)));
-  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const known = own$1(family.sub, sub) ?? own$1(family.sub, words[0] ?? "") ?? words.map((word) => own$1(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = own(COMMANDS, call.name) === SCRIPT;
+  const isRunner = own$1(COMMANDS, call.name) === SCRIPT;
   const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
   if (isRunner && isInline)
     return say(SHELL$1.inlineScript, lang);
@@ -2106,10 +2120,10 @@ function callSay(call, lang) {
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
-  const family = own(FAMILIES$1, name);
+  const family = own$1(FAMILIES$1, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = own(COMMANDS, name);
+  const entry = own$1(COMMANDS, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
@@ -2405,7 +2419,7 @@ function aimedSay(aim, server, lang) {
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
-  if (own(TOOLS, rest.join("__")) !== undefined)
+  if (own$1(TOOLS, rest.join("__")) !== undefined)
     return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
   const aim = aimOf(fields);
@@ -2427,7 +2441,7 @@ function plainCall(tool, input, lang) {
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
-  const known = own(TOOLS, tool);
+  const known = own$1(TOOLS, tool);
   if (known === undefined)
     return fill(textOf$1(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;
@@ -2699,7 +2713,7 @@ function argOf(command, flags) {
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
 }
 const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
-const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const resolve = (path, dir) => isRootedPath(path) || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
 const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
 const codexPart = (command) => command.slice(CODEX.exec(command)?.index ?? 0);
 const configFlag = (command, key) => new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1];
@@ -2835,7 +2849,7 @@ function outsideWords(run, t) {
   const words = t.outside;
   const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
   const path = o.state === "failed" ? undefined : o.reportPath;
-  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
+  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path === undefined ? "" : baseName$2(path), reportLabel };
   const place = o.worker === "gemini" ? words.where.agy(o.title) : o.worker === "dimi" ? words.where.dimi : words.where.codex;
   const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf$1(o, t), where, place };
@@ -3118,7 +3132,7 @@ const settled = (a, info) => ({
   endReason: info.status === "killed" ? "aborted" : a.endReason,
   endedAt: a.endedAt ?? lastEventOf(a)
 });
-function seen(a, info, at) {
+function seen$1(a, info, at) {
   const isNewWord = a.engine?.status !== info.status;
   const name = info.name ?? a.engineName;
   if (!isNewWord && a.isListed === true && (a.misses ?? 0) === 0 && name === a.engineName)
@@ -3146,7 +3160,7 @@ function foldOne(a, info, at) {
     return a;
   if (info === undefined)
     return missed(a, at);
-  const next = back(seen(a, info, at), info);
+  const next = back(seen$1(a, info, at), info);
   return next.status === "running" && isEnded(info) && answeredOf(next) === undefined && isSettleable(next, at) ? settled(next, info) : next;
 }
 const sameWords = (a, info) => a.agentId === undefined && a.status === "running" && a.description === info.description && a.type === info.type;
@@ -3188,6 +3202,47 @@ function mainAwake(list, start) {
   const description = start.title || known?.description || t().mainTask;
   const spawn = { id: MAIN_ID, agentId: MAIN_ID, type: t().mainType, description, model: known?.model ?? "", at: start.at };
   return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true, trade: undefined } : a);
+}
+
+const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+let latest;
+let onBusy;
+const sent = new Map;
+const isMoving = (run) => kindOf$4(run) === "working" || kindOf$4(run) === "silent";
+async function crewNow($) {
+  if (latest !== undefined)
+    return latest;
+  const stored = await read($, agents$4);
+  latest ??= stored;
+  return latest;
+}
+const isCrewBusy = () => crewOf$1(latest ?? []).some(isMoving);
+const isAnyBusy = () => (latest ?? []).some(isMoving);
+function noteCrew(list) {
+  latest = list;
+  if (isCrewBusy())
+    onBusy?.();
+}
+const whenBusy = (fn) => {
+  onBusy = fn;
+};
+function forgetCrew() {
+  latest = undefined;
+  sent.clear();
+}
+const asSent = (at) => (a) => ({ ...heard(wake(a, at), at), stepAt: at });
+const withRequest = (list, who, at) => patchRun(list, who, asSent(at));
+const holdRequest = (who, at) => void sent.set(who, at);
+function heldRequests() {
+  const taken = [...sent];
+  return {
+    apply: (list) => taken.reduce((all, [who, at]) => withRequest(all, who, at), list),
+    drop: () => {
+      for (const [who, at] of taken)
+        if (sent.get(who) === at)
+          sent.delete(who);
+    }
+  };
 }
 
 const TIER_COLOR = {
@@ -3263,7 +3318,9 @@ function dressIn(value, name) {
 const SECOND$3 = 1000;
 const MINUTE$4 = 60 * SECOND$3;
 const HEARTBEAT_MS = 30 * SECOND$3;
+const IDLE_BEAT_MS = MINUTE$4;
 const SCAN_MS = 5 * SECOND$3;
+const READ_MS = { shown: 15 * SECOND$3, busy: HEARTBEAT_MS, idle: MINUTE$4, unseen: 2 * MINUTE$4 };
 const STALE_MS = 2 * MINUTE$4;
 const KEY_PREFIX = "sessions/";
 const TITLE_MAX = 40;
@@ -3285,7 +3342,7 @@ const titleOf = (text) => {
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
 };
-const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
+const projectOf = (path) => baseName$2(path);
 const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
 const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
@@ -4117,6 +4174,7 @@ function picture(ui, placed) {
 const paneHeld = paneKept();
 
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const paneBeat$1 = atom({ plugin: "savvy-progress", key: "paneBeat" }, 0);
 const HOME$2 = { plugin: "savvy-progress", key: "home" };
 async function reportShown($, at) {
   try {
@@ -4135,17 +4193,20 @@ async function openPane($) {
   const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
   if (opened.isPlaced)
     await reportShown($, at);
+  watchWhileOpen($);
 }
-let isWatchingPane = false;
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
-async function reopenPane$1($) {
+const watch$1 = { isOn: false, timer: null };
+const WATCH_MS = 5000;
+const BEAT_LOOKS = 6;
+async function reopenPane($) {
   const opened = await $.ui.open({ id: PANE, title: t().pane });
   if (opened.isPlaced)
     await reportShown($, await $.clock.now());
+  watchWhileOpen($);
 }
 const keepNouns = ($) => ({
   isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
-  reopen: () => reopenPane$1($),
+  reopen: () => reopenPane($),
   redraw: () => $.ui.invalidate("ui.render"),
   note: {
     read: async () => $.store.get(noteKey(await $.session.id())),
@@ -4169,9 +4230,26 @@ async function pruneNotes($) {
     $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
   }
 }
-function startWatch($) {
+async function redrawPane($) {
+  if (paneHeld.needsDraw)
+    await $.ui.invalidate("ui.render");
+  else
+    await update($, paneBeat$1, (beat) => beat + 1);
+}
+function watchWhileOpen($) {
+  if (!watch$1.isOn || watch$1.timer !== null)
+    return;
   let looks = 0;
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
+  watch$1.timer = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0));
+}
+async function lookAtPane($, isBeat) {
+  const nouns = keepNouns($);
+  const failed = (cause) => nouns.log(`could not redraw the pane: ${String(cause)}`);
+  await watchPane(paneHeld, { ...nouns, redraw: () => void redrawPane($).catch(failed) }, isBeat);
+  if (await nouns.isListed().catch(() => true))
+    return;
+  watch$1.timer?.cancel();
+  watch$1.timer = null;
 }
 async function isHubDrawn($) {
   const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
@@ -4210,10 +4288,10 @@ function onOpen(on) {
     if (e.surface !== "desktop")
       return done;
     await restorePane(paneHeld, keepNouns($));
-    if (!isWatchingPane) {
-      isWatchingPane = true;
+    if (!watch$1.isOn) {
+      watch$1.isOn = true;
       await pruneNotes($);
-      startWatch($);
+      watchWhileOpen($);
     }
     return done;
   }).catch(($, e, next) => next(e));
@@ -4397,7 +4475,7 @@ function placeOfGeocode(text, zone) {
   return found === undefined ? undefined : { lat: found.latitude, lon: found.longitude };
 }
 
-const agents$9 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME$1 = { plugin: "savvy-progress", key: "home" };
@@ -4438,8 +4516,8 @@ async function placeOf$1($) {
     return;
   });
 }
-const NEVER = Number.NEGATIVE_INFINITY;
-let weatherSeen = { at: NEVER, kind: undefined, wind: undefined };
+const NEVER$1 = Number.NEGATIVE_INFINITY;
+let weatherSeen = { at: NEVER$1, kind: undefined, wind: undefined };
 async function askWeather($) {
   const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$1($)) : undefined;
   if (place === undefined)
@@ -4461,7 +4539,7 @@ const weatherOf = ($, now) => {
 function onWeatherAnswer(on) {
   on("state.set", { plugin: "skins", key: "weather" }, async ($, e, next) => {
     const done = await next(e);
-    weatherSeen = { ...weatherSeen, at: NEVER };
+    weatherSeen = { ...weatherSeen, at: NEVER$1 };
     placeFound = undefined;
     await $.ui.invalidate("ui.render");
     return done;
@@ -4494,7 +4572,7 @@ const stripIo = ($) => ({
   pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
   team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
   tally: () => read($, tally$1),
-  agents: () => read($, agents$9),
+  agents: () => read($, agents$3),
   outside: async () => {
     const live = await read($, outsideLive);
     return { ...live, claims: await read($, outsideClaims$2), hasLog: live.runs.some((run) => run.worker === "dimi") && await hasDimiLog($) };
@@ -5702,7 +5780,7 @@ function walkFrom(x, now) {
   stood.x = x;
   return now - stood.at < WALK_MS ? stood.from : undefined;
 }
-const TICK_MS$1 = 2500;
+const TICK_MS = 2500;
 const ticks = new Map;
 function tickedOf(steps, now) {
   for (const step of steps) {
@@ -5716,7 +5794,7 @@ function tickedOf(steps, now) {
   }
   return steps.flatMap((step, i) => {
     const at = ticks.get(step.subject) ?? -1;
-    return step.status === "completed" && at > 0 && now - at < TICK_MS$1 ? [i] : [];
+    return step.status === "completed" && at > 0 && now - at < TICK_MS ? [i] : [];
   });
 }
 const ARRIVE_MS$1 = 2000;
@@ -5902,7 +5980,7 @@ const kindOf = (tool) => {
 const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
 const pathOf$1 = (call) => {
   const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" && value.startsWith("/") ? value : undefined;
+  return typeof value === "string" && isRootedPath(value) ? value : undefined;
 };
 const openEvent = (a, facts) => {
   const tool = String(facts.call.tool ?? "");
@@ -6278,7 +6356,7 @@ async function stripOf(io, ui) {
   }, stripText(facts));
 }
 
-const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
@@ -6392,7 +6470,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$8), job: await read($, job$3), tasks: await read($, tasks$3) });
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$2), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
@@ -6500,7 +6578,7 @@ async function syncPlaces($, now, stored) {
       await setPlace($, key, place);
 }
 
-const agents$7 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
@@ -6553,7 +6631,7 @@ async function syncCrew($, list, moves) {
     await update($, crewRow, () => newest);
   await syncPlaces($, { index, newest }, stored);
   for (const run of list)
-    if (run.isMain !== true)
+    if (run.isMain !== true && (moves.isMoved(run) || !written.has(run.id)))
       await syncCard($, run);
   for (const run of gone) {
     await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, null);
@@ -6563,23 +6641,31 @@ async function syncCrew($, list, moves) {
 let started = 0;
 async function writeNow($, fn, row) {
   const mine = ++started;
+  const wasBehind = isBehind;
   isBehind = true;
   const at = await $.clock.now();
+  const requests = heldRequests();
   let gone = [];
-  const next = await update($, agents$7, (list) => {
-    const kept = evicted(withStates(fn(list), at));
+  let still = new Set;
+  const next = await update($, agents$1, (list) => {
+    const kept = evicted(withStates(fn(requests.apply(list)), at));
     gone = kept.gone;
+    const stored = new Set(list);
+    still = new Set(kept.list.filter((run) => stored.has(run)).map((run) => run.id));
     return kept.list;
   });
+  requests.drop();
+  noteCrew(next);
   if (gone.length > 0) {
     await update($, crewGone$1, (tally) => tallied(tally, gone));
     await update($, crewGoneIds, (ids) => [...ids, ...gone.map((run) => run.agentId ?? run.id)].slice(-GONE_IDS_MAX));
   }
-  await syncCrew($, next, { gone, row });
+  await syncCrew($, next, { gone, row, isMoved: (run) => wasBehind || !still.has(run.id) });
   isBehind = mine !== started;
   return next;
 }
 let tail = Promise.resolve();
+let queuedCount = 0;
 const WRITE_WAIT_MS = 5000;
 const settledOrLate = ($, before) => new Promise((resolve) => {
   const timer = $.clock.after(WRITE_WAIT_MS, () => resolve());
@@ -6589,7 +6675,10 @@ const settledOrLate = ($, before) => new Promise((resolve) => {
   });
 });
 function queued($, work) {
-  const turn = settledOrLate($, tail).then(work);
+  queuedCount += 1;
+  const turn = settledOrLate($, tail).then(work).finally(() => {
+    queuedCount -= 1;
+  });
   tail = turn.catch(() => {
     return;
   });
@@ -6597,6 +6686,14 @@ function queued($, work) {
 }
 function writeAgents($, fn, row) {
   return queued($, () => writeNow($, fn, row));
+}
+async function requestOut($, who, at) {
+  const run = (await crewNow($)).find((a) => a.agentId === who);
+  const isQuietlyKept = queuedCount === 0 && run !== undefined && isWorking$1(run) && run.status === "running" && answeredOf(run) === undefined;
+  if (isQuietlyKept)
+    holdRequest(who, at);
+  else
+    await writeAgents($, (list) => withRequest(list, who, at));
 }
 async function moveNow($, row) {
   const stored = await storedPlacement($);
@@ -6620,10 +6717,9 @@ async function cardsOf($, spots) {
   return runs.filter((run) => run !== null && run !== undefined);
 }
 
-const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const runNamed = (list, to) => list.find((a) => a.isMain !== true && (a.agentId === to || a.engineName === to || a.id === to));
 async function agentIdOf($, to) {
-  const known = runNamed(await read($, agents$6), to);
+  const known = runNamed(await crewNow($), to);
   if (known?.agentId !== undefined)
     return known.agentId;
   const roster = await $.agent.list().catch(() => []);
@@ -6684,7 +6780,13 @@ function onWakes(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const homeOf = ($) => homeFrom((name) => (name === "HOME" ? $.env.get("HOME") : $.env.get("USERPROFILE")).catch(() => {
+  return;
+}));
+const isWindows = async ($) => await $.env.get("OS").catch(() => {
+  return;
+}) === "Windows_NT";
+
 const NAME = /^[\w.:-]{1,64}$/;
 const KEY = /^\s*(model|model_reasoning_effort)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*(?:#.*)?$/;
 const TABLE = /^\s*\[/;
@@ -6723,7 +6825,6 @@ async function factsAt($, path, at, parse) {
   kept.set(path, { at, facts });
   return facts;
 }
-const homeOf = async ($) => await $.env.get("HOME") || undefined;
 async function codexFacts($, profile, at) {
   const home = await $.env.get("CODEX_HOME") || await homeOf($) && `${await homeOf($)}/.codex`;
   if (!home)
@@ -6735,7 +6836,7 @@ async function codexFacts($, profile, at) {
 async function agyFacts($, script, at) {
   const home = await homeOf($);
   const path = script.startsWith("~/") ? home ? `${home}${script.slice(1)}` : "" : script;
-  return path.startsWith("/") ? factsAt($, path, at, scriptFacts) : {};
+  return isRootedPath(path) ? factsAt($, path, at, scriptFacts) : {};
 }
 const defined = (facts) => Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined));
 async function configOf($, o, at) {
@@ -6746,7 +6847,7 @@ async function configOf($, o, at) {
 }
 async function settleOutside($, agentId) {
   try {
-    const o = (await read($, agents$5)).find((a) => a.agentId === agentId)?.outside;
+    const o = (await crewNow($)).find((a) => a.agentId === agentId)?.outside;
     if (!o?.configFrom || o.isConfigRead)
       return;
     const facts = await configOf($, o, await $.clock.now());
@@ -6783,7 +6884,7 @@ const filesShown = (files) => {
   const latest = [...files].sort((x, y) => y.at - x.at);
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
-const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter((path) => path.startsWith("/"));
+const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter(isRootedPath);
 
 const OPEN_SHOWN_MS = 500;
 const opened = (facts) => (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, facts.call), facts), facts), facts.at), facts);
@@ -6808,8 +6909,565 @@ function trackCall($, who, facts) {
   };
 }
 
+const SOL_ORIGINATOR = "codex_exec";
+const OWN_ORIGINATORS = new Set(["Codex Desktop", "codex_vscode", "codex-tui", "codex_work_desktop"]);
+const HEAD_BYTES = 2048;
+const TAIL_BYTES = 65536;
+const LINE_MAX = 140;
+const KIND_HEAD = 400;
+const FIELD_MAX = 2000;
+function oneLine(text, max = LINE_MAX) {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+function unescaped(body) {
+  const cut = body.replace(/\\u?[0-9a-fA-F]{0,3}$|\\$/, "");
+  try {
+    return JSON.parse(`"${cut}"`);
+  } catch {
+    return cut.replace(/\\n/g, " ").replace(/\\"/g, '"');
+  }
+}
+const ASKED_MAX = 20000;
+const fieldOf = (text, name, max = FIELD_MAX) => {
+  const m = new RegExp(`"${name}":"((?:[^"\\\\]|\\\\.){0,${max}})`).exec(text);
+  return m?.[1] === undefined ? undefined : unescaped(m[1]);
+};
+function codexHead(head) {
+  const meta = head.slice(head.indexOf('"payload":{'));
+  const originator = fieldOf(meta, "originator") ?? "";
+  const id = fieldOf(meta, "id") ?? "";
+  const isExec = originator === SOL_ORIGINATOR;
+  if (id === "" || !isExec && !OWN_ORIGINATORS.has(originator))
+    return;
+  return { id, cwd: fieldOf(meta, "cwd") ?? "", startedBy: isExec ? "claude" : "owner", isExec };
+}
+const REQUEST_MARK = /## My request(?: for Codex)?:/;
+const taskOf = (text) => {
+  const mark = REQUEST_MARK.exec(text);
+  const asked = (mark === null ? text : text.slice(mark.index + mark[0].length)).trim();
+  return oneLine(asked.split(/\n\s*\n/)[0] ?? asked);
+};
+function codexFirst(lines) {
+  const found = {};
+  for (const line of lines.split(`
+`)) {
+    const head = line.slice(0, KIND_HEAD);
+    if (found.model === undefined && head.includes('"type":"turn_context"'))
+      found.model = fieldOf(line, "model");
+    else if (found.task === undefined && (head.includes('"type":"UserMessage"') || head.includes('"payload":{"type":"user_message"'))) {
+      const said = fieldOf(line, head.includes('"type":"UserMessage"') ? "text" : "message", ASKED_MAX);
+      if (said !== undefined && said.trim() !== "")
+        found.task = taskOf(said);
+    }
+  }
+  return found;
+}
+const numberIn = (text, name) => Number(new RegExp(`"${name}":(\\d+)`).exec(text)?.[1] ?? 0);
+function tokensOf(line) {
+  const usage = /"total_token_usage":\{[^}]*\}/.exec(line)?.[0];
+  return usage === undefined ? undefined : Math.max(0, numberIn(usage, "input_tokens") - numberIn(usage, "cached_input_tokens")) + numberIn(usage, "output_tokens");
+}
+function commandOf(line) {
+  let row;
+  try {
+    row = JSON.parse(line);
+  } catch {
+    return;
+  }
+  const payload = row.payload ?? {};
+  if (typeof payload.input === "string") {
+    const m = /\bcmd:\s*"((?:[^"\\]|\\.){0,2000})"/.exec(payload.input);
+    return m?.[1] === undefined ? undefined : unescaped(m[1]);
+  }
+  if (typeof payload.arguments === "string") {
+    try {
+      const args = JSON.parse(payload.arguments);
+      const command = args.cmd ?? args.command;
+      return Array.isArray(command) ? String(command.at(-1) ?? "") : typeof command === "string" ? command : undefined;
+    } catch {
+      return;
+    }
+  }
+  const command = payload.item?.command;
+  return Array.isArray(command) ? String(command.at(-1) ?? "") : undefined;
+}
+const plainWords = (text) => text.replace(/\*\*|__|`+/g, "").replace(/^#+\s*/gm, "");
+const saidLine = (text) => text === undefined || text.trim() === "" ? undefined : oneLine(plainWords(text));
+const askedLine = (text) => text === undefined || text.trim() === "" ? undefined : taskOf(text);
+function codexTail(text, lang, isWhole = false) {
+  const tail = { turn: "unknown" };
+  const lines = text.split(`
+`);
+  for (const line of isWhole ? lines : lines.slice(1)) {
+    const head = line.slice(0, KIND_HEAD);
+    if (head.includes('"payload":{"type":"task_started"')) {
+      const at = Date.parse(fieldOf(head, "timestamp") ?? "");
+      tail.turn = "started";
+      if (Number.isFinite(at))
+        tail.turnAt = at;
+    } else if (head.includes('"payload":{"type":"task_complete"') || head.includes('"payload":{"type":"turn_aborted"'))
+      tail.turn = "ended";
+    else if (head.includes('"type":"turn_context"'))
+      tail.model = fieldOf(line, "model") ?? tail.model;
+    else if (head.includes('"payload":{"type":"token_count"'))
+      tail.tokens = tokensOf(line) ?? tail.tokens;
+    else if (head.includes('"item":{"type":"AgentMessage"'))
+      tail.now = saidLine(fieldOf(line, "text")) ?? tail.now;
+    else if (head.includes('"payload":{"type":"agent_message"'))
+      tail.now = saidLine(fieldOf(line, "message")) ?? tail.now;
+    else if (head.includes('"item":{"type":"UserMessage"'))
+      tail.task = askedLine(fieldOf(line, "text", ASKED_MAX)) ?? tail.task;
+    else if (/"payload":\{"type":"(custom_tool_call|function_call|local_shell_call)"/.test(head) || head.includes('"item":{"type":"CommandExecution"')) {
+      const command = commandOf(line);
+      if (command !== undefined && command.trim() !== "")
+        tail.now = oneLine(plainCall("Bash", { command }, lang));
+    }
+  }
+  return tail;
+}
+const CODEX_FRESH_MS = 90000;
+const CODEX_QUIET_MAX_MS = 10 * 60000;
+function codexState(tail, at) {
+  if (tail.turn === "ended")
+    return at.wasLive ? "done" : undefined;
+  const still = at.now - at.changedAt;
+  if (still <= CODEX_FRESH_MS)
+    return "working";
+  return at.wasLive && still <= CODEX_QUIET_MAX_MS ? "quiet" : undefined;
+}
+const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle OR last_modified_time > datetime('now', '-10 minutes')";
+const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/;
+const isMarked = (value) => value === 1 || value === true || value === "1" || value === "true";
+const NO_TIME_BEFORE = Date.UTC(2000, 0, 1);
+const timeOf$2 = (value) => {
+  const ms = sqliteTime(value);
+  return ms > NO_TIME_BEFORE ? ms : Number.NaN;
+};
+const laterOf = (changed, asked) => Number.isFinite(asked) && !(changed >= asked) ? asked : changed;
+const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/;
+const NEON_QUIET_MS = 45000;
+const NEON_STALE_MS = 30 * 60000;
+function sqliteTime(value) {
+  const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(String(value ?? "").trim());
+  if (m === null)
+    return Number.NaN;
+  const [, day, time, fraction = "", zone = "Z"] = m;
+  return Date.parse(`${day}T${time}${fraction.slice(0, 4)}${zone === "+00:00" ? "Z" : zone}`);
+}
+function foldersOf(value) {
+  try {
+    const uris = JSON.parse(String(value ?? "") || "[]");
+    return (Array.isArray(uris) ? uris : []).flatMap((uri) => typeof uri === "string" && uri.startsWith("file://") ? [decodeURIComponent(uri.slice(7)).replace(/\/$/, "")] : []);
+  } catch {
+    return [];
+  }
+}
+function neonRows(text) {
+  let rows;
+  try {
+    rows = JSON.parse(text.trim() || "[]");
+  } catch {
+    return [];
+  }
+  return (Array.isArray(rows) ? rows : []).flatMap((raw) => {
+    const id = typeof raw?.conversation_id === "string" ? raw.conversation_id : "";
+    if (raw === null || id === "")
+      return [];
+    return [{
+      id,
+      title: String(raw.title ?? ""),
+      preview: String(raw.preview ?? ""),
+      steps: Number(raw.step_count) || 0,
+      changedAt: laterOf(timeOf$2(raw.last_modified_time), timeOf$2(raw.last_user_input_time)),
+      askedAt: timeOf$2(raw.last_user_input_time),
+      folders: foldersOf(raw.workspace_uris),
+      isAtWork: NEON_AT_WORK.test(String(raw.status ?? "")) || isMarked(raw.not_fully_idle)
+    }];
+  });
+}
+function neonSeen(rows, first, now) {
+  const untimed = new Set;
+  const seen = rows.map((row) => {
+    if (!row.isAtWork || Number.isFinite(row.changedAt))
+      return row;
+    untimed.add(row.id);
+    const at = first.get(row.id) ?? now;
+    first.set(row.id, at);
+    return { ...row, changedAt: at, askedAt: at };
+  });
+  for (const id of [...first.keys()])
+    if (!untimed.has(id))
+      first.delete(id);
+  return seen;
+}
+const baseName$1 = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) ?? "";
+function neonRun(row, at) {
+  const isStale = !Number.isFinite(row.changedAt) || at.now - row.changedAt > NEON_STALE_MS;
+  const state = row.isAtWork && !isStale ? at.now - row.changedAt > NEON_QUIET_MS ? "quiet" : "working" : at.wasLive ? "done" : undefined;
+  if (state === undefined)
+    return;
+  const isClaude = CLAUDE_TITLE.test(row.title);
+  const title = row.title.replace(CLAUDE_TITLE, "");
+  const path = row.folders[0] ?? "";
+  return {
+    worker: "gemini",
+    id: row.id,
+    startedBy: isClaude ? "claude" : "owner",
+    task: oneLine(title || row.preview),
+    now: at.stepWord(row.steps),
+    folder: baseName$1(path),
+    path,
+    startedAt: Number.isFinite(row.askedAt) ? row.askedAt : row.changedAt,
+    updatedAt: row.changedAt,
+    state,
+    steps: row.steps,
+    ...title === "" ? {} : { title: oneLine(title, 60) }
+  };
+}
+function codexRun(facts) {
+  const { head, first, tail } = facts;
+  const model = tail.model ?? first.model;
+  return {
+    worker: "chatgpt",
+    id: head.id,
+    startedBy: head.startedBy,
+    task: tail.task ?? first.task ?? "",
+    now: tail.now ?? "",
+    folder: baseName$1(head.cwd),
+    path: head.cwd,
+    startedAt: facts.startedAt,
+    updatedAt: facts.changedAt,
+    state: facts.state,
+    ...model === undefined ? {} : { model },
+    ...tail.tokens === undefined ? {} : { tokens: tail.tokens }
+  };
+}
+function rolloutStart(name) {
+  const m = /^rollout-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(name);
+  return m === null ? Number.NaN : new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`).getTime();
+}
+
+const DIMI_JOB = /^\d{8}-\d{6}-[\w-]+$/;
+const DIMI_FILE = "durum.json";
+const DIMI_QUIET_MS = 3 * 60000;
+const DIMI_GONE_MS = 10 * 60000;
+const NAME_MAX = 24;
+const MAIN_TYPE = "ana";
+const STATES = { calisiyor: "working", tamam: "done", hata: "failed", kesildi: "cut" };
+const isRaw = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const wordsOf$1 = (value) => typeof value === "string" ? value : "";
+const numberOf = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
+const saidOf$1 = (value) => typeof value === "string" && Object.hasOwn(STATES, value) ? STATES[value] : undefined;
+const firstSentence = (text) => /^.*?[.!?…](?=\s|$)/.exec(text.trim().split(`
+`)[0] ?? "")?.[0] ?? text.trim().split(`
+`)[0] ?? "";
+function helpersOf$1(value, job) {
+  return (Array.isArray(value) ? value : []).flatMap((raw, i) => {
+    if (i === 0 || !isRaw(raw) || raw.tip === MAIN_TYPE)
+      return [];
+    const state = saidOf$1(raw.durum) ?? "working";
+    return [{
+      id: wordsOf$1(raw.id) || String(i),
+      name: oneLine(wordsOf$1(raw.ad), NAME_MAX),
+      type: oneLine(wordsOf$1(raw.tip), NAME_MAX),
+      task: oneLine(wordsOf$1(raw.aciklama)),
+      steps: numberOf(raw.adim),
+      state: state === "working" && job !== "working" ? "cut" : state
+    }];
+  });
+}
+function dimiRecord(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (!isRaw(raw))
+    return;
+  const said = saidOf$1(raw.durum);
+  const id = wordsOf$1(raw.id);
+  const startedAt = numberOf(raw.basladi);
+  const updatedAt = numberOf(raw.guncellendi);
+  if (said === undefined || id === "" || startedAt === 0 || updatedAt === 0)
+    return;
+  const path = wordsOf$1(raw.klasor);
+  const model = oneLine(wordsOf$1(raw.model), NAME_MAX * 2);
+  const used = isRaw(raw.token) ? raw.token : {};
+  const tokens = numberOf(used.girdi) + numberOf(used.cikti);
+  return {
+    worker: "dimi",
+    id,
+    startedBy: "claude",
+    task: oneLine(wordsOf$1(raw.etiket).trim() || firstSentence(wordsOf$1(raw.gorev))),
+    now: oneLine(wordsOf$1(raw.son)),
+    folder: baseName$1(path),
+    path,
+    startedAt,
+    updatedAt,
+    steps: numberOf(raw.adim),
+    said,
+    source: raw.kaynak === "web" ? "web" : "worker",
+    helpers: helpersOf$1(raw.ajanlar, said),
+    ...raw.mod === "plan" ? { mode: "plan" } : raw.mod === "acceptEdits" ? { mode: "edit" } : {},
+    ...model === "" ? {} : { model },
+    ...tokens === 0 ? {} : { tokens }
+  };
+}
+function dimiRun({ said, ...facts }, now) {
+  if (said === "failed" || said === "cut")
+    return { ...facts, state: "done", ending: said };
+  if (said === "done")
+    return { ...facts, state: "done" };
+  const still = now - facts.updatedAt;
+  if (still > DIMI_GONE_MS)
+    return;
+  return { ...facts, state: still > DIMI_QUIET_MS ? "quiet" : "working" };
+}
+function dimiRoot(dir, localAppData) {
+  const path = (dir ?? "").trim().replace(/^%LOCALAPPDATA%/i, () => localAppData ?? "");
+  return path.replaceAll("\\", "/").replace(/\/+$/, "");
+}
+
+const live = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], root: "" });
+const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
+const RUN = { timeoutMs: 4000 };
+const FIND_EVERY_MS = 60000;
+const IDLE_LOOK_MS = 15000;
+const EXPECT_MS = 60000;
+const SETTLED_LOOK_MS = 60000;
+const NEON_EVERY_MS = 4000;
+const MIDNIGHT_MS = 60 * 60000;
+const DIMI_LOOKED = 20;
+const STEPS_EVERY_MS = 30000;
+const ROUND = { at: 30000, tokens: 1000 };
+const memory = {
+  isBusy: false,
+  lookedAt: Number.NEGATIVE_INFINITY,
+  hasRuns: false,
+  expectUntil: Number.NEGATIVE_INFINITY,
+  rollouts: new Map,
+  resumed: new Set,
+  findAt: Number.NEGATIVE_INFINITY,
+  neon: { at: Number.NEGATIVE_INFINITY, stamp: "", rows: [] },
+  neonFirst: new Map,
+  dimi: new Map,
+  paneAt: Number.NEGATIVE_INFINITY
+};
+const pad$1 = (n) => String(n).padStart(2, "0");
+const dayDir = (root, at) => {
+  const day = new Date(at);
+  return `${root}/${day.getFullYear()}/${pad$1(day.getMonth() + 1)}/${pad$1(day.getDate())}`;
+};
+async function text($, argv) {
+  const done = await $.process.run(argv, RUN).catch(() => {
+    return;
+  });
+  return done === undefined || done.exitCode !== 0 ? "" : done.stdout;
+}
+async function listed($, dir, since) {
+  const entries = await $.fs.list(dir).catch(() => []);
+  return entries.flatMap((entry) => entry.kind === "file" && entry.name.startsWith("rollout-") && entry.name.endsWith(".jsonl") && entry.mtimeMs >= since ? [{ path: `${dir}/${entry.name}`, name: entry.name, changedAt: entry.mtimeMs }] : []);
+}
+async function resumed($, root, now) {
+  if (now - memory.findAt >= FIND_EVERY_MS) {
+    memory.findAt = now;
+    const found = await text($, ["find", root, "-name", "rollout-*.jsonl", "-mmin", "-2"]);
+    for (const path of found.split(`
+`))
+      if (path.trim() !== "")
+        memory.resumed.add(path.trim());
+  }
+  const kept = [];
+  for (const path of memory.resumed) {
+    const stat = await $.fs.stat(path).catch(() => {
+      return;
+    });
+    if (stat === undefined || now - stat.mtimeMs > CODEX_QUIET_MAX_MS)
+      memory.resumed.delete(path);
+    else
+      kept.push({ path, name: path.split("/").at(-1) ?? "", changedAt: stat.mtimeMs });
+  }
+  return kept;
+}
+async function codexRuns($, home, at) {
+  const root = `${await $.env.get("CODEX_HOME") || `${home}/.codex`}/sessions`;
+  const since = at.now - CODEX_QUIET_MAX_MS;
+  const days = new Date(at.now).getHours() * 3600000 + new Date(at.now).getMinutes() * 60000 < MIDNIGHT_MS ? [at.now, at.now - 86400000] : [at.now];
+  const found = (await Promise.all(days.map((day) => listed($, dayDir(root, day), since)))).flat();
+  if (found.length === 0 && await $.fs.stat(root).catch(() => {
+    return;
+  }) === undefined)
+    return [];
+  const all = new Map([...found, ...await resumed($, root, at.now)].map((one) => [one.path, one]));
+  for (const path of memory.rollouts.keys())
+    if (!all.has(path))
+      memory.rollouts.delete(path);
+  const runs = [];
+  for (const one of all.values()) {
+    const run = await codexOne($, one, at);
+    if (run !== undefined)
+      runs.push(run);
+  }
+  return runs;
+}
+async function codexOne($, one, at) {
+  const kept = memory.rollouts.get(one.path) ?? { head: codexHead(await text($, ["head", "-c", String(HEAD_BYTES), one.path])) ?? null };
+  memory.rollouts.set(one.path, kept);
+  if (kept.head === null || kept.head === undefined)
+    return;
+  const head = kept.head;
+  const stamp = String(one.changedAt);
+  if (kept.tail?.stamp !== stamp) {
+    const end = await text($, ["tail", "-c", String(TAIL_BYTES), one.path]);
+    kept.tail = { stamp, facts: codexTail(end, currentLang() === "tr" ? "tr" : "en", end.length < TAIL_BYTES) };
+  }
+  const tail = kept.tail.facts;
+  const state = codexState(tail, { changedAt: one.changedAt, now: at.now, wasLive: at.wasLive(head.id) });
+  if (state === undefined)
+    return;
+  kept.first ??= codexFirst(await text($, ["grep", "-m", "3", "-E", '"type":"turn_context"|"type":"UserMessage"|"payload":\\{"type":"user_message"', one.path]));
+  const started = rolloutStart(one.name);
+  const startedAt = tail.turnAt ?? (Number.isFinite(started) ? started : one.changedAt);
+  return codexRun({ head, first: kept.first, tail, startedAt, changedAt: one.changedAt, state });
+}
+async function neonQuery($, db) {
+  const plain = await $.process.run(["sqlite3", "-readonly", "-json", db, NEON_SQL], RUN).catch(() => {
+    return;
+  });
+  if (plain !== undefined && plain.exitCode === 0)
+    return neonRows(plain.stdout);
+  return neonRows(await text($, ["sqlite3", "-readonly", "-json", `file:${encodeURI(db)}?immutable=1`, NEON_SQL]));
+}
+async function neonRuns($, home, at) {
+  const db = `${home}/.gemini/antigravity/conversation_summaries.db`;
+  if (at.now - memory.neon.at >= NEON_EVERY_MS) {
+    memory.neon.at = at.now;
+    const main = await $.fs.stat(db).catch(() => {
+      return;
+    });
+    const wal = main === undefined ? undefined : await $.fs.stat(`${db}-wal`).catch(() => {
+      return;
+    });
+    const stamp = main === undefined ? "" : `${main.mtimeMs}:${wal?.mtimeMs ?? 0}:${wal?.size ?? 0}`;
+    if (stamp !== memory.neon.stamp)
+      memory.neon = { at: at.now, stamp, rows: stamp === "" ? [] : await neonQuery($, db) };
+  }
+  const stepWord = t().outside.live.step;
+  return neonSeen(memory.neon.rows, memory.neonFirst, at.now).flatMap((row) => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? []);
+}
+async function dimiOne($, file, job, now) {
+  const kept = memory.dimi.get(job.name);
+  if (kept?.settledAt !== undefined && now - kept.settledAt < SETTLED_LOOK_MS)
+    return kept.facts && dimiRun(kept.facts, now);
+  const stat = await $.fs.stat(file).catch(() => {
+    return;
+  });
+  const isFresh = stat !== undefined && now - stat.mtimeMs <= DIMI_GONE_MS;
+  const stamp = stat === undefined ? "" : `${stat.mtimeMs}:${stat.size}`;
+  const facts = isFresh && stamp !== kept?.stamp ? await $.fs.read(file).then((text) => dimiRecord(String(text)), () => {
+    return;
+  }) : undefined;
+  const known = facts ?? kept?.facts;
+  const run = known && dimiRun(known, now);
+  const isUnread = isFresh && facts === undefined && stamp !== kept?.stamp;
+  const isSettled = !isUnread && (run === undefined ? now - (stat?.mtimeMs ?? job.madeAt) > DIMI_GONE_MS : run.state === "done");
+  memory.dimi.set(job.name, { stamp: facts === undefined ? kept?.stamp ?? "" : stamp, ...known ? { facts: known } : {}, ...isSettled ? { settledAt: now } : {} });
+  return run;
+}
+async function dimiDir($) {
+  const named = await $.env.get("MODZ_DIMI_DIR").catch(() => {
+    return;
+  });
+  const root = named ? dimiRoot(named, await $.env.get("LOCALAPPDATA").catch(() => {
+    return;
+  })) : "";
+  setDimiOn(root !== "");
+  return root;
+}
+async function dimiRuns($, now) {
+  const root = await dimiDir($);
+  if (root === "" || await $.fs.stat(root).catch(() => {
+    return;
+  }) === undefined)
+    return [];
+  const entries = await $.fs.list(root).catch(() => {
+    return;
+  });
+  const made = new Map((entries ?? []).map((entry) => [entry.name, entry.mtimeMs]));
+  const jobs = entries === undefined ? [...memory.dimi.keys()] : entries.flatMap((entry) => entry.kind === "dir" && DIMI_JOB.test(entry.name) ? [entry.name] : []).sort();
+  const isThere = new Set(jobs);
+  for (const job of memory.dimi.keys())
+    if (!isThere.has(job))
+      memory.dimi.delete(job);
+  const newest = new Set(jobs.slice(-DIMI_LOOKED));
+  const runs = await Promise.all([...new Set([...newest, ...memory.dimi.keys()])].map(async (job) => {
+    const run = await dimiOne($, `${root}/${job}/${DIMI_FILE}`, { name: job, madeAt: made.get(job) ?? now }, now);
+    if (!newest.has(job) && (run === undefined || run.state === "done"))
+      memory.dimi.delete(job);
+    return run;
+  }));
+  return runs.flatMap((run) => run ?? []);
+}
+async function startOutside($) {
+  Object.assign(memory, { lookedAt: Number.NEGATIVE_INFINITY, hasRuns: false, expectUntil: Number.NEGATIVE_INFINITY });
+  await dimiDir($);
+}
+const expectOutside = (at) => {
+  memory.expectUntil = at + EXPECT_MS;
+};
+async function isLookDue($, now) {
+  const isLively = memory.hasRuns || now < memory.expectUntil;
+  if (!isLively && now - memory.lookedAt < IDLE_LOOK_MS)
+    return false;
+  return (await $.session.surfaces().catch(() => null))?.length !== 0;
+}
+const unixHome = async ($) => await isWindows($) ? "" : await $.env.get("HOME") ?? "";
+const steady = (run) => ({
+  ...run,
+  updatedAt: Math.floor(run.updatedAt / ROUND.at) * ROUND.at,
+  ...run.tokens === undefined ? {} : { tokens: Math.round(run.tokens / ROUND.tokens) * ROUND.tokens }
+});
+const stillOf = ({ now: _now, tokens: _tokens, updatedAt: _at, ...run }) => ({ ...run, now: "", updatedAt: 0 });
+const stepless = (runs) => runs.map((run) => ({ ...run, steps: 0, helpers: run.helpers?.map((helper) => ({ ...helper, steps: 0 })) }));
+async function rootOf($) {
+  const repo = await $.session.repo().catch(() => null);
+  return repo?.root ?? await $.session.cwd().catch(() => "");
+}
+async function watchOutside($) {
+  if (memory.isBusy)
+    return;
+  memory.isBusy = true;
+  try {
+    const now = await $.clock.now();
+    if (!await isLookDue($, now))
+      return;
+    memory.lookedAt = now;
+    const home = await unixHome($);
+    const prev = await read($, live);
+    const wasLive = (id) => prev.runs.some((run) => run.id === id && run.state !== "done");
+    const homeRuns = home === "" ? [] : [...await codexRuns($, home, { now, wasLive }), ...await neonRuns($, home, { now, wasLive })];
+    const seen = [...homeRuns, ...await dimiRuns($, now)].map(steady);
+    const next = { runs: heldRuns(prev.runs, seen, now), root: await rootOf($) };
+    memory.hasRuns = next.runs.length > 0;
+    if (!isSame(next, prev))
+      await update($, live, () => next);
+    const still = { root: next.root, runs: next.runs.map(stillOf) };
+    const shown = await read($, pane);
+    const isOnlySteps = shown.root === still.root && isSame(stepless(still.runs), stepless(shown.runs));
+    if (!isSame(still, shown) && (!isOnlySteps || now - memory.paneAt >= STEPS_EVERY_MS)) {
+      memory.paneAt = now;
+      await update($, pane, () => still);
+    }
+  } catch (error) {
+    $.ui.log(`savvy-progress: no look at the outside workers this time (${String(error)})`, { to: "debug" });
+  } finally {
+    memory.isBusy = false;
+  }
+}
+
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
@@ -6884,7 +7542,7 @@ function onLaunches(on) {
     const row = e.parentAgentId || !e.tool_use_id ? undefined : e.tool_use_id;
     await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }), row);
     if (!e.parentAgentId) {
-      const main = (await read($, agents$4)).find((a) => a.isMain === true && isOpen(a))?.description;
+      const main = (await crewNow($)).find((a) => a.isMain === true && isOpen(a))?.description;
       const asked = main === t().mainTask ? undefined : main;
       await update($, job$2, (prev) => joinJob(prev, id, at, asked));
     }
@@ -6893,7 +7551,7 @@ function onLaunches(on) {
   on("state.set", { plugin: "plan-steps", key: "tasks" }, async ($, e, next) => {
     const result = await next(e);
     const at = await $.clock.now();
-    const list = await read($, agents$4);
+    const list = await crewNow($);
     if (movedOn(list, e.value, at) !== list)
       await writeAgents($, (runs) => movedOn(runs, e.value, at));
     return result;
@@ -6905,7 +7563,7 @@ function onLaunches(on) {
       return result;
     }
     asked = titleOf$1(e.text);
-    const list = await read($, agents$4);
+    const list = await crewNow($);
     const before = await read($, job$2);
     const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
     const open = await read($, tasks$2);
@@ -6917,6 +7575,7 @@ function onLaunches(on) {
   });
 }
 async function claimLaunch($, claim) {
+  expectOutside(claim.at);
   try {
     const same = (one) => one.at === claim.at && one.by === claim.by && one.worker === claim.worker;
     await update($, outsideClaims$1, (list) => list.some(same) ? list.map((one) => same(one) ? claim : one) : claimsWith(list, claim));
@@ -6932,7 +7591,7 @@ function onActivity(on) {
     const who = agentId ?? MAIN_ID;
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
-    const list = await read($, agents$4);
+    const list = await crewNow($);
     const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name);
     if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
       await moveCrew($, id);
@@ -6974,7 +7633,7 @@ async function countTurn$1($, e) {
 async function foldRoster($, at) {
   const listed = await $.agent.list().catch(() => null);
   const roster = listed && await withoutGone($, listed);
-  const list = await read($, agents$4);
+  const list = await crewNow($);
   if (roster && reconcile(list, roster, at) !== list)
     await writeAgents($, (runs) => reconcile(runs, roster, at));
 }
@@ -6985,11 +7644,12 @@ function onSteps(on) {
     if (!e.agentId && e.index === 0) {
       const title = asked;
       asked = undefined;
-      await writeAgents($, (list) => mainAwake(list, { title, at: sent }));
+      await writeAgents($, (list) => withRequest(mainAwake(list, { title, at: sent }), MAIN_ID, sent));
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, turnAt: sent }));
       await foldRoster($, sent);
+    } else {
+      await requestOut($, agentId, sent);
     }
-    await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...heard(wake(a, sent), sent), stepAt: sent })));
     let result;
     try {
       result = yield* next(e);
@@ -7004,7 +7664,7 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf$1(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
-    const row = wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
+    const row = wrote !== "" && (await crewNow($)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
     const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
     const stepped = (a) => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at);
     await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)), row);
@@ -7135,15 +7795,14 @@ function fileLinkProps(text, at) {
   };
 }
 
-const pad$1 = (n) => String(n).padStart(2, "0");
-const timeOf$2 = (at) => {
+const pad = (n) => String(n).padStart(2, "0");
+const timeOf$1 = (at) => {
   const date = new Date(at);
-  return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
-const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const hrefOf = (path) => `file://${encodeURI(path)}`;
-const linkOf$1 = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
-const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf$1).join(" · ");
+const hrefOf = (path) => fileUrl(encodeURI(slashed(path)));
+const linkOf$1 = (path) => `[${baseName$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
+const filesMarkdown = (paths) => paths.filter(isRootedPath).map(linkOf$1).join(" · ");
 
 const OUTSIDE_SIZE = 1.5;
 const MARKS = {
@@ -7208,7 +7867,7 @@ function liveWhere(run) {
   return run.isThisProject || run.folder === "" ? place : `${place} · ${words.live.otherProject(run.folder)}`;
 }
 const liveBy = (run) => run.source === "web" && run.origin === "chat" ? "" : t().outside.live.by[run.origin];
-const helpersOf$1 = (run) => [...run.helpers ?? []].sort((one, two) => Number(two.state === "working") - Number(one.state === "working"));
+const helpersOf = (run) => [...run.helpers ?? []].sort((one, two) => Number(two.state === "working") - Number(one.state === "working"));
 const workingOf = (run) => (run.helpers ?? []).filter((helper) => helper.state === "working").length;
 function helpersSay(run) {
   const count = run.helpers?.length ?? 0;
@@ -7220,7 +7879,7 @@ function helperText(helper) {
   return [helper.type, helper.task, words.steps(helper.steps), ending].filter(Boolean).join(" · ");
 }
 function helperLines(run) {
-  const all = helpersOf$1(run);
+  const all = helpersOf(run);
   if (all.length === 0)
     return [];
   const more = all.length - CARD_HELPERS;
@@ -7231,7 +7890,7 @@ function helperLines(run) {
   ];
 }
 const logLines = (run, hasLog) => run.worker === "dimi" && hasLog ? [{ text: t().outside.live.dimi.openLog, tone: "suggestion", action: OPEN_LOG }] : [];
-const timeOf$1 = (run, now) => {
+const timeOf = (run, now) => {
   const span = minutesText((run.endedAt ?? now) - run.startedAt);
   return run.tokens === undefined ? span : `${span} · ${t().outside.live.tokens(fmtTokens(run.tokens))}`;
 };
@@ -7245,7 +7904,7 @@ function liveLines(run, at) {
     ...run.task === "" ? [] : [{ label: card.task, text: run.task }],
     { label: card.doing, text: liveNow(run), isLive: run.state === "working" },
     ...helperLines(run),
-    { label: card.time, text: timeOf$1(run, at.now) },
+    { label: card.time, text: timeOf(run, at.now) },
     { label: card.where, text: liveWhere(run) },
     ...at.more > 0 ? [{ text: words.more(at.more) }] : [],
     ...logLines(run, at.hasLog === true),
@@ -7350,7 +8009,7 @@ function helpersTree(ui, run, key) {
     flexDirection: "column"
   }, h(Text, {
     wrap: "wrap"
-  }, helpersSay(run)), helpersOf$1(run).map((helper) => h(Text, {
+  }, helpersSay(run)), helpersOf(run).map((helper) => h(Text, {
     key: `${key}-${helper.id}`,
     dimColor: true,
     wrap: "wrap"
@@ -7651,7 +8310,7 @@ const setMainTranscript = (path) => {
   mainTranscript = path;
 };
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
-const linkOf = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const linkOf = (path) => `[${baseName$2(path)}](<${fileUrl(encodeURI(slashed(path)))}>)`;
 function logLink(ui, o) {
   return h(ui.Markdown, {
     key: o.key,
@@ -8343,7 +9002,7 @@ function withPreview(ui, o) {
     position: "relative"
   }, o.children, card);
 }
-const baseName$1 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
 const FOOT = {
   en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
   tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
@@ -8357,7 +9016,7 @@ function footOf$1(path, at) {
 function fileRef(ui, o) {
   const { Box, Markdown } = ui;
   const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
-  const text = fileLink(o.label ?? baseName$1(o.path), o.path);
+  const text = fileLink(o.label ?? baseName(o.path), o.path);
   const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
   const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
   const name = h(Markdown, {
@@ -8455,7 +9114,7 @@ function stepTree(ui, e, ctx) {
   }, h(Text, {
     dimColor: true,
     size: "footnote"
-  }, timeOf$2(e.at))), h(Box, {
+  }, timeOf$1(e.at))), h(Box, {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
@@ -9234,9 +9893,10 @@ async function fileRefsOf($, paths) {
 }
 const openFileOf = ($, path) => glue.open(ioOf($), path);
 
-const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const minute$2 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
+const paneBeat = atom({ plugin: "savvy-progress", key: "paneBeat" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
@@ -9251,7 +9911,7 @@ async function sendTo($, id, text) {
   const message = text.trim();
   if (!message)
     return;
-  const run = (await read($, agents$3)).find((a) => a.id === id);
+  const run = (await read($, agents)).find((a) => a.id === id);
   const sent = await $.session.send({ to: { agentId: run?.agentId ?? id }, text: message });
   if (!sent.isDelivered) {
     $.ui.toast(deliveryText(sent));
@@ -9266,7 +9926,7 @@ async function requestStop($, agentId) {
 }
 async function stopAgent($, id) {
   try {
-    const run = (await read($, agents$3)).find((a) => a.id === id);
+    const run = (await read($, agents)).find((a) => a.id === id);
     const isStopped = await requestStop($, run?.agentId ?? id);
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused);
     if (!isStopped)
@@ -9280,7 +9940,7 @@ async function stopAgent($, id) {
 }
 async function paneData($) {
   const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone, outside, claims] = await Promise.all([
-    read($, agents$3),
+    read($, agents),
     read($, flow$2),
     read($, minute$2),
     $.clock.now(),
@@ -9291,7 +9951,8 @@ async function paneData($) {
     read($, chats$2),
     read($, crewGone),
     read($, outsidePane),
-    read($, outsideClaims)
+    read($, outsideClaims),
+    read($, paneBeat)
   ]);
   return paneDataOf({ list, flow: flowNow, now: Math.max(beat, now), panel: panelNow, limit: limitNow, types: typesNow, crab: crabNow, chats: chatsNow, gone, outside: { ...outside, claims } });
 }
@@ -9361,17 +10022,11 @@ async function drawnPane($, ui, room) {
   }, home, body);
 }
 async function plainOf($, ui) {
-  const list = await read($, agents$3).catch(() => []);
+  const list = await read($, agents).catch(() => []);
   const lines = [...list].sort((a, b) => Number(isWorking$1(b)) - Number(isWorking$1(a)));
   return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${isWorking$1(a) ? "● " : ""}${a.description || a.type}`) });
 }
 const logOf = ($) => (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" });
-async function reopenPane($) {
-  const opened = await $.ui.open({ id: PANE, title: t().pane });
-  if (!opened.isPlaced || (await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
-    return;
-  await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, await $.clock.now()));
-}
 async function handOn($, press) {
   if (!runPageAct(handlersOf($, await paneData($)), press.action, press.arg))
     $.ui.log(`savvy-progress: unknown hub press ${press.action}`, { to: "debug" });
@@ -9407,13 +10062,18 @@ function onPane(on) {
 const transcript = atom({ plugin: "savvy-progress", key: "transcript" }, "");
 const MINUTE = 60000;
 const TITLE_FOUND_MS = 5 * MINUTE;
-const TITLE_MISSED_MS = MINUTE;
+const TITLE_MISSED_MS = [MINUTE, 5 * MINUTE, 30 * MINUTE];
+const TITLE_TAIL_BYTES = 1024 * 1024;
+const OVERLAP_BYTES = 4096;
 const LOOKUP_TIMEOUT_MS = 5000;
 const SESSION_ID = /^[0-9a-f-]{8,64}$/;
 const TITLE_LINE = '^\\{"type":"(custom-title|ai-title)"';
+const IS_TITLE = new RegExp(TITLE_LINE);
 const TRANSCRIPT_TAIL = /([\\/][^\\/]*){3}$/;
 const isSessionId = (id) => SESSION_ID.test(id);
 const lineOf$1 = (line) => {
+  if (!IS_TITLE.test(line))
+    return null;
   try {
     const value = JSON.parse(line);
     return typeof value === "object" && value !== null ? value : null;
@@ -9427,19 +10087,28 @@ function sidebarTitleOf(lines) {
   for (const line of lines.split(`
 `).reverse()) {
     const fact = lineOf$1(line);
-    if (fact?.type === "custom-title" && named(fact.customTitle))
-      return named(fact.customTitle);
+    const given = fact?.type === "custom-title" ? named(fact.customTitle) : undefined;
+    if (given !== undefined)
+      return { title: given, isGiven: true };
     if (written === undefined && fact?.type === "ai-title")
       written = named(fact.aiTitle);
   }
-  return written;
+  return written === undefined ? undefined : { title: written, isGiven: false };
 }
-const isDue = (looked, now) => looked === undefined || now - looked.at >= (looked.title === undefined ? TITLE_MISSED_MS : TITLE_FOUND_MS);
-const titles = new Map;
-const forgetTitles = () => titles.clear();
-const sidebarTitle = (id) => titles.get(id)?.title;
-async function configRoot($) {
-  const path = await read($, transcript);
+const waitOf = (looked) => looked.title === undefined ? TITLE_MISSED_MS[Math.min(looked.misses, TITLE_MISSED_MS.length) - 1] ?? 0 : TITLE_FOUND_MS;
+const isDue = (looked, now) => looked === undefined || now - looked.at >= waitOf(looked);
+let own = { id: "" };
+let seen;
+function forgetTitle() {
+  own = { id: "" };
+  seen = undefined;
+}
+const sidebarTitle = (id) => own.id === id ? own.looked?.title : undefined;
+function expectTitle() {
+  if (own.looked?.title === undefined && own.looked !== undefined)
+    own.looked = { ...own.looked, misses: Math.min(own.looked.misses, 1) };
+}
+async function configRoot($, path) {
   if (path.endsWith(".jsonl"))
     return path.replace(TRANSCRIPT_TAIL, "");
   const dir = await $.env.get("CLAUDE_CONFIG_DIR").catch(() => {
@@ -9447,42 +10116,60 @@ async function configRoot($) {
   });
   if (dir)
     return dir;
-  const home = await $.env.get("HOME").catch(() => {
-    return;
-  });
-  return home ? `${home}/.claude` : "";
+  const home = await homeOf($);
+  return home === "" ? "" : `${home}/.claude`;
 }
-async function lookUp($, root, id) {
+async function newLines($, path) {
+  const size = (await $.fs.stat(path).catch(() => {
+    return;
+  }))?.size;
+  if (size === undefined)
+    return;
+  const before = seen?.path === path && seen.upTo <= size ? seen : { upTo: 0, hasGap: false };
+  if (before.upTo === size)
+    return "";
+  const offset = Math.max(0, before.upTo - OVERLAP_BYTES, size - TITLE_TAIL_BYTES);
+  const text = String(await $.fs.read(path, { offset, length: size - offset }));
+  seen = { path, upTo: size, hasGap: before.hasGap || offset > before.upTo };
+  return text;
+}
+async function searched($, root, id) {
   const argv = ["find", `${root}/projects`, "-maxdepth", "2", "-name", `${id}.jsonl`, "-exec", "grep", "-a", "-h", "-E", TITLE_LINE, "{}", "+"];
-  const { stdout } = await $.process.run(argv, { timeoutMs: LOOKUP_TIMEOUT_MS });
-  const found = sidebarTitleOf(stdout);
-  return found === undefined ? undefined : titleOf(found) || undefined;
+  return (await $.process.run(argv, { timeoutMs: LOOKUP_TIMEOUT_MS })).stdout;
 }
-async function nameSessions($, ids) {
+async function lookUp($, id) {
+  const path = await read($, transcript);
+  const added = path.endsWith(`${id}.jsonl`) ? await newLines($, path) : undefined;
+  const near = sidebarTitleOf(added ?? "");
+  if (near !== undefined)
+    return near;
+  if (added !== undefined && (own.looked?.title !== undefined || seen?.hasGap !== true))
+    return;
+  if (await isWindows($))
+    return;
+  const root = await configRoot($, path);
+  return root === "" ? undefined : sidebarTitleOf(await searched($, root, id));
+}
+async function nameSession($, id) {
+  if (!isSessionId(id))
+    return;
+  if (own.id !== id)
+    own = { id };
   const now = await $.clock.now();
-  const due = ids.filter((id) => isSessionId(id) && isDue(titles.get(id), now));
-  if (due.length === 0)
+  const before = own.looked;
+  if (!isDue(before, now))
     return;
-  for (const id of due)
-    titles.set(id, { title: titles.get(id)?.title, at: now });
-  const root = await configRoot($);
-  if (root === "")
-    return;
-  await Promise.all(due.map(async (id) => {
-    try {
-      const found = await lookUp($, root, id);
-      if (found !== undefined)
-        titles.set(id, { title: found, at: now });
-    } catch (error) {
-      $.ui.log(`savvy-progress: no sidebar name for a chat this time (${String(error)})`, { to: "debug" });
-    }
-  }));
+  own.looked = { ...before, at: now, misses: (before?.misses ?? 0) + 1 };
+  try {
+    const found = await lookUp($, id);
+    const title = titleOf(found?.title ?? "");
+    if (found === undefined || title === "" || own.id !== id || before?.isGiven === true && !found.isGiven)
+      return;
+    own.looked = { title, isGiven: found.isGiven, at: now, misses: 0 };
+  } catch (error) {
+    $.ui.log(`savvy-progress: no sidebar name for this chat this time (${String(error)})`, { to: "debug" });
+  }
 }
-const keepTitles = (ids) => {
-  for (const id of [...titles.keys()])
-    if (!ids.includes(id))
-      titles.delete(id);
-};
 
 const NIGHT = ["night", "dusk"];
 const airOf = (sky) => ({
@@ -9860,556 +10547,79 @@ function onFoot(on) {
   });
 }
 
-const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const village = atom({ plugin: "savvy-progress", key: "village" }, null);
 const villageSelfOf = (list) => ({
   helpers: sharedOf(list).map(({ name, title }) => ({ name, title })),
   dress: sharedDressOf(homeDress(list))
 });
 async function syncVillage($) {
-  const next = villageSelfOf(await read($, agents$2));
+  const next = villageSelfOf(await crewNow($));
   if (!isSame(await read($, village), next))
     await update($, village, () => next);
 }
 
-const SOL_ORIGINATOR = "codex_exec";
-const OWN_ORIGINATORS = new Set(["Codex Desktop", "codex_vscode", "codex-tui", "codex_work_desktop"]);
-const HEAD_BYTES = 2048;
-const TAIL_BYTES = 65536;
-const LINE_MAX = 140;
-const KIND_HEAD = 400;
-const FIELD_MAX = 2000;
-function oneLine(text, max = LINE_MAX) {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
-}
-function unescaped(body) {
-  const cut = body.replace(/\\u?[0-9a-fA-F]{0,3}$|\\$/, "");
-  try {
-    return JSON.parse(`"${cut}"`);
-  } catch {
-    return cut.replace(/\\n/g, " ").replace(/\\"/g, '"');
-  }
-}
-const ASKED_MAX = 20000;
-const fieldOf = (text, name, max = FIELD_MAX) => {
-  const m = new RegExp(`"${name}":"((?:[^"\\\\]|\\\\.){0,${max}})`).exec(text);
-  return m?.[1] === undefined ? undefined : unescaped(m[1]);
-};
-function codexHead(head) {
-  const meta = head.slice(head.indexOf('"payload":{'));
-  const originator = fieldOf(meta, "originator") ?? "";
-  const id = fieldOf(meta, "id") ?? "";
-  const isExec = originator === SOL_ORIGINATOR;
-  if (id === "" || !isExec && !OWN_ORIGINATORS.has(originator))
-    return;
-  return { id, cwd: fieldOf(meta, "cwd") ?? "", startedBy: isExec ? "claude" : "owner", isExec };
-}
-const REQUEST_MARK = /## My request(?: for Codex)?:/;
-const taskOf = (text) => {
-  const mark = REQUEST_MARK.exec(text);
-  const asked = (mark === null ? text : text.slice(mark.index + mark[0].length)).trim();
-  return oneLine(asked.split(/\n\s*\n/)[0] ?? asked);
-};
-function codexFirst(lines) {
-  const found = {};
-  for (const line of lines.split(`
-`)) {
-    const head = line.slice(0, KIND_HEAD);
-    if (found.model === undefined && head.includes('"type":"turn_context"'))
-      found.model = fieldOf(line, "model");
-    else if (found.task === undefined && (head.includes('"type":"UserMessage"') || head.includes('"payload":{"type":"user_message"'))) {
-      const said = fieldOf(line, head.includes('"type":"UserMessage"') ? "text" : "message", ASKED_MAX);
-      if (said !== undefined && said.trim() !== "")
-        found.task = taskOf(said);
-    }
-  }
-  return found;
-}
-const numberIn = (text, name) => Number(new RegExp(`"${name}":(\\d+)`).exec(text)?.[1] ?? 0);
-function tokensOf(line) {
-  const usage = /"total_token_usage":\{[^}]*\}/.exec(line)?.[0];
-  return usage === undefined ? undefined : Math.max(0, numberIn(usage, "input_tokens") - numberIn(usage, "cached_input_tokens")) + numberIn(usage, "output_tokens");
-}
-function commandOf(line) {
-  let row;
-  try {
-    row = JSON.parse(line);
-  } catch {
-    return;
-  }
-  const payload = row.payload ?? {};
-  if (typeof payload.input === "string") {
-    const m = /\bcmd:\s*"((?:[^"\\]|\\.){0,2000})"/.exec(payload.input);
-    return m?.[1] === undefined ? undefined : unescaped(m[1]);
-  }
-  if (typeof payload.arguments === "string") {
-    try {
-      const args = JSON.parse(payload.arguments);
-      const command = args.cmd ?? args.command;
-      return Array.isArray(command) ? String(command.at(-1) ?? "") : typeof command === "string" ? command : undefined;
-    } catch {
-      return;
-    }
-  }
-  const command = payload.item?.command;
-  return Array.isArray(command) ? String(command.at(-1) ?? "") : undefined;
-}
-const plainWords = (text) => text.replace(/\*\*|__|`+/g, "").replace(/^#+\s*/gm, "");
-const saidLine = (text) => text === undefined || text.trim() === "" ? undefined : oneLine(plainWords(text));
-const askedLine = (text) => text === undefined || text.trim() === "" ? undefined : taskOf(text);
-function codexTail(text, lang, isWhole = false) {
-  const tail = { turn: "unknown" };
-  const lines = text.split(`
-`);
-  for (const line of isWhole ? lines : lines.slice(1)) {
-    const head = line.slice(0, KIND_HEAD);
-    if (head.includes('"payload":{"type":"task_started"')) {
-      const at = Date.parse(fieldOf(head, "timestamp") ?? "");
-      tail.turn = "started";
-      if (Number.isFinite(at))
-        tail.turnAt = at;
-    } else if (head.includes('"payload":{"type":"task_complete"') || head.includes('"payload":{"type":"turn_aborted"'))
-      tail.turn = "ended";
-    else if (head.includes('"type":"turn_context"'))
-      tail.model = fieldOf(line, "model") ?? tail.model;
-    else if (head.includes('"payload":{"type":"token_count"'))
-      tail.tokens = tokensOf(line) ?? tail.tokens;
-    else if (head.includes('"item":{"type":"AgentMessage"'))
-      tail.now = saidLine(fieldOf(line, "text")) ?? tail.now;
-    else if (head.includes('"payload":{"type":"agent_message"'))
-      tail.now = saidLine(fieldOf(line, "message")) ?? tail.now;
-    else if (head.includes('"item":{"type":"UserMessage"'))
-      tail.task = askedLine(fieldOf(line, "text", ASKED_MAX)) ?? tail.task;
-    else if (/"payload":\{"type":"(custom_tool_call|function_call|local_shell_call)"/.test(head) || head.includes('"item":{"type":"CommandExecution"')) {
-      const command = commandOf(line);
-      if (command !== undefined && command.trim() !== "")
-        tail.now = oneLine(plainCall("Bash", { command }, lang));
-    }
-  }
-  return tail;
-}
-const CODEX_FRESH_MS = 90000;
-const CODEX_QUIET_MAX_MS = 10 * 60000;
-function codexState(tail, at) {
-  if (tail.turn === "ended")
-    return at.wasLive ? "done" : undefined;
-  const still = at.now - at.changedAt;
-  if (still <= CODEX_FRESH_MS)
-    return "working";
-  return at.wasLive && still <= CODEX_QUIET_MAX_MS ? "quiet" : undefined;
-}
-const NEON_SQL = "SELECT conversation_id, title, preview, step_count, last_modified_time, workspace_uris, status, last_user_input_time, not_fully_idle FROM conversation_summaries WHERE status != 'CASCADE_RUN_STATUS_IDLE' OR not_fully_idle OR last_modified_time > datetime('now', '-10 minutes')";
-const NEON_AT_WORK = /CASCADE_RUN_STATUS_(RUNNING|BUSY|CANCELING)/;
-const isMarked = (value) => value === 1 || value === true || value === "1" || value === "true";
-const NO_TIME_BEFORE = Date.UTC(2000, 0, 1);
-const timeOf = (value) => {
-  const ms = sqliteTime(value);
-  return ms > NO_TIME_BEFORE ? ms : Number.NaN;
-};
-const laterOf = (changed, asked) => Number.isFinite(asked) && !(changed >= asked) ? asked : changed;
-const CLAUDE_TITLE = /(?:\s*\(Claude verdi\))+\s*$/;
-const NEON_QUIET_MS = 45000;
-const NEON_STALE_MS = 30 * 60000;
-function sqliteTime(value) {
-  const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:?\d\d)?$/.exec(String(value ?? "").trim());
-  if (m === null)
-    return Number.NaN;
-  const [, day, time, fraction = "", zone = "Z"] = m;
-  return Date.parse(`${day}T${time}${fraction.slice(0, 4)}${zone === "+00:00" ? "Z" : zone}`);
-}
-function foldersOf(value) {
-  try {
-    const uris = JSON.parse(String(value ?? "") || "[]");
-    return (Array.isArray(uris) ? uris : []).flatMap((uri) => typeof uri === "string" && uri.startsWith("file://") ? [decodeURIComponent(uri.slice(7)).replace(/\/$/, "")] : []);
-  } catch {
-    return [];
-  }
-}
-function neonRows(text) {
-  let rows;
-  try {
-    rows = JSON.parse(text.trim() || "[]");
-  } catch {
-    return [];
-  }
-  return (Array.isArray(rows) ? rows : []).flatMap((raw) => {
-    const id = typeof raw?.conversation_id === "string" ? raw.conversation_id : "";
-    if (raw === null || id === "")
-      return [];
-    return [{
-      id,
-      title: String(raw.title ?? ""),
-      preview: String(raw.preview ?? ""),
-      steps: Number(raw.step_count) || 0,
-      changedAt: laterOf(timeOf(raw.last_modified_time), timeOf(raw.last_user_input_time)),
-      askedAt: timeOf(raw.last_user_input_time),
-      folders: foldersOf(raw.workspace_uris),
-      isAtWork: NEON_AT_WORK.test(String(raw.status ?? "")) || isMarked(raw.not_fully_idle)
-    }];
-  });
-}
-function neonSeen(rows, first, now) {
-  const untimed = new Set;
-  const seen = rows.map((row) => {
-    if (!row.isAtWork || Number.isFinite(row.changedAt))
-      return row;
-    untimed.add(row.id);
-    const at = first.get(row.id) ?? now;
-    first.set(row.id, at);
-    return { ...row, changedAt: at, askedAt: at };
-  });
-  for (const id of [...first.keys()])
-    if (!untimed.has(id))
-      first.delete(id);
-  return seen;
-}
-const baseName = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) ?? "";
-function neonRun(row, at) {
-  const isStale = !Number.isFinite(row.changedAt) || at.now - row.changedAt > NEON_STALE_MS;
-  const state = row.isAtWork && !isStale ? at.now - row.changedAt > NEON_QUIET_MS ? "quiet" : "working" : at.wasLive ? "done" : undefined;
-  if (state === undefined)
-    return;
-  const isClaude = CLAUDE_TITLE.test(row.title);
-  const title = row.title.replace(CLAUDE_TITLE, "");
-  const path = row.folders[0] ?? "";
-  return {
-    worker: "gemini",
-    id: row.id,
-    startedBy: isClaude ? "claude" : "owner",
-    task: oneLine(title || row.preview),
-    now: at.stepWord(row.steps),
-    folder: baseName(path),
-    path,
-    startedAt: Number.isFinite(row.askedAt) ? row.askedAt : row.changedAt,
-    updatedAt: row.changedAt,
-    state,
-    steps: row.steps,
-    ...title === "" ? {} : { title: oneLine(title, 60) }
-  };
-}
-function codexRun(facts) {
-  const { head, first, tail } = facts;
-  const model = tail.model ?? first.model;
-  return {
-    worker: "chatgpt",
-    id: head.id,
-    startedBy: head.startedBy,
-    task: tail.task ?? first.task ?? "",
-    now: tail.now ?? "",
-    folder: baseName(head.cwd),
-    path: head.cwd,
-    startedAt: facts.startedAt,
-    updatedAt: facts.changedAt,
-    state: facts.state,
-    ...model === undefined ? {} : { model },
-    ...tail.tokens === undefined ? {} : { tokens: tail.tokens }
-  };
-}
-function rolloutStart(name) {
-  const m = /^rollout-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(name);
-  return m === null ? Number.NaN : new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`).getTime();
-}
-
-const DIMI_JOB = /^\d{8}-\d{6}-[\w-]+$/;
-const DIMI_FILE = "durum.json";
-const DIMI_QUIET_MS = 3 * 60000;
-const DIMI_GONE_MS = 10 * 60000;
-const NAME_MAX = 24;
-const MAIN_TYPE = "ana";
-const STATES = { calisiyor: "working", tamam: "done", hata: "failed", kesildi: "cut" };
-const isRaw = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-const wordsOf$1 = (value) => typeof value === "string" ? value : "";
-const numberOf = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
-const saidOf$1 = (value) => typeof value === "string" && Object.hasOwn(STATES, value) ? STATES[value] : undefined;
-const firstSentence = (text) => /^.*?[.!?…](?=\s|$)/.exec(text.trim().split(`
-`)[0] ?? "")?.[0] ?? text.trim().split(`
-`)[0] ?? "";
-function helpersOf(value, job) {
-  return (Array.isArray(value) ? value : []).flatMap((raw, i) => {
-    if (i === 0 || !isRaw(raw) || raw.tip === MAIN_TYPE)
-      return [];
-    const state = saidOf$1(raw.durum) ?? "working";
-    return [{
-      id: wordsOf$1(raw.id) || String(i),
-      name: oneLine(wordsOf$1(raw.ad), NAME_MAX),
-      type: oneLine(wordsOf$1(raw.tip), NAME_MAX),
-      task: oneLine(wordsOf$1(raw.aciklama)),
-      steps: numberOf(raw.adim),
-      state: state === "working" && job !== "working" ? "cut" : state
-    }];
-  });
-}
-function dimiRecord(text) {
-  let raw;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return;
-  }
-  if (!isRaw(raw))
-    return;
-  const said = saidOf$1(raw.durum);
-  const id = wordsOf$1(raw.id);
-  const startedAt = numberOf(raw.basladi);
-  const updatedAt = numberOf(raw.guncellendi);
-  if (said === undefined || id === "" || startedAt === 0 || updatedAt === 0)
-    return;
-  const path = wordsOf$1(raw.klasor);
-  const model = oneLine(wordsOf$1(raw.model), NAME_MAX * 2);
-  const used = isRaw(raw.token) ? raw.token : {};
-  const tokens = numberOf(used.girdi) + numberOf(used.cikti);
-  return {
-    worker: "dimi",
-    id,
-    startedBy: "claude",
-    task: oneLine(wordsOf$1(raw.etiket).trim() || firstSentence(wordsOf$1(raw.gorev))),
-    now: oneLine(wordsOf$1(raw.son)),
-    folder: baseName(path),
-    path,
-    startedAt,
-    updatedAt,
-    steps: numberOf(raw.adim),
-    said,
-    source: raw.kaynak === "web" ? "web" : "worker",
-    helpers: helpersOf(raw.ajanlar, said),
-    ...raw.mod === "plan" ? { mode: "plan" } : raw.mod === "acceptEdits" ? { mode: "edit" } : {},
-    ...model === "" ? {} : { model },
-    ...tokens === 0 ? {} : { tokens }
-  };
-}
-function dimiRun({ said, ...facts }, now) {
-  if (said === "failed" || said === "cut")
-    return { ...facts, state: "done", ending: said };
-  if (said === "done")
-    return { ...facts, state: "done" };
-  const still = now - facts.updatedAt;
-  if (still > DIMI_GONE_MS)
-    return;
-  return { ...facts, state: still > DIMI_QUIET_MS ? "quiet" : "working" };
-}
-function dimiRoot(dir, localAppData) {
-  const path = (dir ?? "").trim().replace(/^%LOCALAPPDATA%/i, () => localAppData ?? "");
-  return path.replaceAll("\\", "/").replace(/\/+$/, "");
-}
-
-const live = atom({ plugin: "savvy-progress", key: "outsideLive" }, { runs: [], root: "" });
-const pane = atom({ plugin: "savvy-progress", key: "outsidePane" }, { runs: [], root: "" });
-const RUN = { timeoutMs: 4000 };
-const FIND_EVERY_MS = 60000;
-const NEON_EVERY_MS = 4000;
-const MIDNIGHT_MS = 60 * 60000;
-const DIMI_LOOKED = 20;
-const STEPS_EVERY_MS = 30000;
-const ROUND = { at: 30000, tokens: 1000 };
-const memory = {
-  isBusy: false,
-  rollouts: new Map,
-  resumed: new Set,
-  findAt: Number.NEGATIVE_INFINITY,
-  neon: { at: Number.NEGATIVE_INFINITY, stamp: "", rows: [] },
-  neonFirst: new Map,
-  dimi: new Map,
-  paneAt: Number.NEGATIVE_INFINITY
-};
-const pad = (n) => String(n).padStart(2, "0");
-const dayDir = (root, at) => {
-  const day = new Date(at);
-  return `${root}/${day.getFullYear()}/${pad(day.getMonth() + 1)}/${pad(day.getDate())}`;
-};
-async function text($, argv) {
-  const done = await $.process.run(argv, RUN).catch(() => {
-    return;
-  });
-  return done === undefined || done.exitCode !== 0 ? "" : done.stdout;
-}
-async function listed($, dir, since) {
-  const entries = await $.fs.list(dir).catch(() => []);
-  return entries.flatMap((entry) => entry.kind === "file" && entry.name.startsWith("rollout-") && entry.name.endsWith(".jsonl") && entry.mtimeMs >= since ? [{ path: `${dir}/${entry.name}`, name: entry.name, changedAt: entry.mtimeMs }] : []);
-}
-async function resumed($, root, now) {
-  if (now - memory.findAt >= FIND_EVERY_MS) {
-    memory.findAt = now;
-    const found = await text($, ["find", root, "-name", "rollout-*.jsonl", "-mmin", "-2"]);
-    for (const path of found.split(`
-`))
-      if (path.trim() !== "")
-        memory.resumed.add(path.trim());
-  }
-  const kept = [];
-  for (const path of memory.resumed) {
-    const stat = await $.fs.stat(path).catch(() => {
-      return;
-    });
-    if (stat === undefined || now - stat.mtimeMs > CODEX_QUIET_MAX_MS)
-      memory.resumed.delete(path);
-    else
-      kept.push({ path, name: path.split("/").at(-1) ?? "", changedAt: stat.mtimeMs });
-  }
-  return kept;
-}
-async function codexRuns($, home, at) {
-  const root = `${await $.env.get("CODEX_HOME") || `${home}/.codex`}/sessions`;
-  const since = at.now - CODEX_QUIET_MAX_MS;
-  const days = new Date(at.now).getHours() * 3600000 + new Date(at.now).getMinutes() * 60000 < MIDNIGHT_MS ? [at.now, at.now - 86400000] : [at.now];
-  const found = (await Promise.all(days.map((day) => listed($, dayDir(root, day), since)))).flat();
-  if (found.length === 0 && await $.fs.stat(root).catch(() => {
-    return;
-  }) === undefined)
-    return [];
-  const all = new Map([...found, ...await resumed($, root, at.now)].map((one) => [one.path, one]));
-  for (const path of memory.rollouts.keys())
-    if (!all.has(path))
-      memory.rollouts.delete(path);
-  const runs = [];
-  for (const one of all.values()) {
-    const run = await codexOne($, one, at);
-    if (run !== undefined)
-      runs.push(run);
-  }
-  return runs;
-}
-async function codexOne($, one, at) {
-  const kept = memory.rollouts.get(one.path) ?? { head: codexHead(await text($, ["head", "-c", String(HEAD_BYTES), one.path])) ?? null };
-  memory.rollouts.set(one.path, kept);
-  if (kept.head === null || kept.head === undefined)
-    return;
-  const head = kept.head;
-  const stamp = String(one.changedAt);
-  if (kept.tail?.stamp !== stamp) {
-    const end = await text($, ["tail", "-c", String(TAIL_BYTES), one.path]);
-    kept.tail = { stamp, facts: codexTail(end, currentLang() === "tr" ? "tr" : "en", end.length < TAIL_BYTES) };
-  }
-  const tail = kept.tail.facts;
-  const state = codexState(tail, { changedAt: one.changedAt, now: at.now, wasLive: at.wasLive(head.id) });
-  if (state === undefined)
-    return;
-  kept.first ??= codexFirst(await text($, ["grep", "-m", "3", "-E", '"type":"turn_context"|"type":"UserMessage"|"payload":\\{"type":"user_message"', one.path]));
-  const started = rolloutStart(one.name);
-  const startedAt = tail.turnAt ?? (Number.isFinite(started) ? started : one.changedAt);
-  return codexRun({ head, first: kept.first, tail, startedAt, changedAt: one.changedAt, state });
-}
-async function neonQuery($, db) {
-  const plain = await $.process.run(["sqlite3", "-readonly", "-json", db, NEON_SQL], RUN).catch(() => {
-    return;
-  });
-  if (plain !== undefined && plain.exitCode === 0)
-    return neonRows(plain.stdout);
-  return neonRows(await text($, ["sqlite3", "-readonly", "-json", `file:${encodeURI(db)}?immutable=1`, NEON_SQL]));
-}
-async function neonRuns($, home, at) {
-  const db = `${home}/.gemini/antigravity/conversation_summaries.db`;
-  if (at.now - memory.neon.at >= NEON_EVERY_MS) {
-    memory.neon.at = at.now;
-    const main = await $.fs.stat(db).catch(() => {
-      return;
-    });
-    const wal = main === undefined ? undefined : await $.fs.stat(`${db}-wal`).catch(() => {
-      return;
-    });
-    const stamp = main === undefined ? "" : `${main.mtimeMs}:${wal?.mtimeMs ?? 0}:${wal?.size ?? 0}`;
-    if (stamp !== memory.neon.stamp)
-      memory.neon = { at: at.now, stamp, rows: stamp === "" ? [] : await neonQuery($, db) };
-  }
-  const stepWord = t().outside.live.step;
-  return neonSeen(memory.neon.rows, memory.neonFirst, at.now).flatMap((row) => neonRun(row, { now: at.now, wasLive: at.wasLive(row.id), stepWord }) ?? []);
-}
-async function dimiOne($, file, job, now) {
-  const kept = memory.dimi.get(job);
-  const stat = await $.fs.stat(file).catch(() => {
-    return;
-  });
-  const isFresh = stat !== undefined && now - stat.mtimeMs <= DIMI_GONE_MS;
-  const stamp = stat === undefined ? "" : `${stat.mtimeMs}:${stat.size}`;
-  const facts = isFresh && stamp !== kept?.stamp ? await $.fs.read(file).then((text) => dimiRecord(String(text)), () => {
-    return;
-  }) : undefined;
-  if (facts !== undefined)
-    memory.dimi.set(job, { stamp, facts });
-  const known = facts ?? kept?.facts;
-  return known === undefined ? undefined : dimiRun(known, now);
-}
-async function dimiDir($) {
-  const named = await $.env.get("MODZ_DIMI_DIR").catch(() => {
-    return;
-  });
-  const root = named ? dimiRoot(named, await $.env.get("LOCALAPPDATA").catch(() => {
-    return;
-  })) : "";
-  setDimiOn(root !== "");
-  return root;
-}
-async function dimiRuns($, now) {
-  const root = await dimiDir($);
-  if (root === "" || await $.fs.stat(root).catch(() => {
-    return;
-  }) === undefined)
-    return [];
-  const entries = await $.fs.list(root).catch(() => {
-    return;
-  });
-  const jobs = entries === undefined ? [...memory.dimi.keys()] : entries.flatMap((entry) => entry.kind === "dir" && DIMI_JOB.test(entry.name) ? [entry.name] : []).sort();
-  const isThere = new Set(jobs);
-  for (const job of memory.dimi.keys())
-    if (!isThere.has(job))
-      memory.dimi.delete(job);
-  const newest = new Set(jobs.slice(-DIMI_LOOKED));
-  const runs = await Promise.all([...new Set([...newest, ...memory.dimi.keys()])].map(async (job) => {
-    const run = await dimiOne($, `${root}/${job}/${DIMI_FILE}`, job, now);
-    if (!newest.has(job) && (run === undefined || run.state === "done"))
-      memory.dimi.delete(job);
-    return run;
-  }));
-  return runs.flatMap((run) => run ?? []);
-}
-const readyDimi = async ($) => void await dimiDir($);
-const steady = (run) => ({
-  ...run,
-  updatedAt: Math.floor(run.updatedAt / ROUND.at) * ROUND.at,
-  ...run.tokens === undefined ? {} : { tokens: Math.round(run.tokens / ROUND.tokens) * ROUND.tokens }
-});
-const stillOf = ({ now: _now, tokens: _tokens, updatedAt: _at, ...run }) => ({ ...run, now: "", updatedAt: 0 });
-const stepless = (runs) => runs.map((run) => ({ ...run, steps: 0, helpers: run.helpers?.map((helper) => ({ ...helper, steps: 0 })) }));
-async function rootOf($) {
-  const repo = await $.session.repo().catch(() => null);
-  return repo?.root ?? await $.session.cwd().catch(() => "");
-}
-async function watchOutside($) {
-  if (memory.isBusy)
-    return;
-  memory.isBusy = true;
-  try {
-    const home = await $.env.get("HOME") ?? "";
-    const now = await $.clock.now();
-    const prev = await read($, live);
-    const wasLive = (id) => prev.runs.some((run) => run.id === id && run.state !== "done");
-    const homeRuns = home === "" ? [] : [...await codexRuns($, home, { now, wasLive }), ...await neonRuns($, home, { now, wasLive })];
-    const seen = [...homeRuns, ...await dimiRuns($, now)].map(steady);
-    const next = { runs: heldRuns(prev.runs, seen, now), root: await rootOf($) };
-    if (!isSame(next, prev))
-      await update($, live, () => next);
-    const still = { root: next.root, runs: next.runs.map(stillOf) };
-    const shown = await read($, pane);
-    const isOnlySteps = shown.root === still.root && isSame(stepless(still.runs), stepless(shown.runs));
-    if (!isSame(still, shown) && (!isOnlySteps || now - memory.paneAt >= STEPS_EVERY_MS)) {
-      memory.paneAt = now;
-      await update($, pane, () => still);
-    }
-  } catch (error) {
-    $.ui.log(`savvy-progress: no look at the outside workers this time (${String(error)})`, { to: "debug" });
-  } finally {
-    memory.isBusy = false;
-  }
-}
-
-const self = atom({ plugin: "savvy-progress", key: "self" }, null);
+const self$1 = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
-const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
-const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$1 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$1 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$1 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const hub$1 = atom({ plugin: "savvy-progress", key: "hub" }, { pane: HUB_PANE, detail: "", tone: "idle", at: 0 });
+const UNREAD = { at: Number.NEGATIVE_INFINITY, isShown: false };
+let last = UNREAD;
+const forgetOthers = () => {
+  last = UNREAD;
+};
+async function syncHub$1($) {
+  const sources = { flow: await read($, flow$1), agents: await crewNow($), job: await read($, job$1), tasks: await read($, tasks$1) };
+  const shown = hubCardOf({ ...sources, chats: await read($, chats$1) });
+  if (isShowing(await read($, hub$1), shown))
+    return;
+  const at = await $.clock.now();
+  await update($, hub$1, () => ({ pane: HUB_PANE, ...shown, at }));
+}
+const isChatBusy = async ($) => {
+  const mine = await read($, self$1);
+  return isCrewBusy() || mine !== null && stateOf$2(mine) !== "idle";
+};
+async function readAll($) {
+  last = { ...last, at: await $.clock.now() };
+  const own = keyOf(await $.session.id());
+  const entries = [];
+  for (const key of await $.store.keys())
+    if (key.startsWith(KEY_PREFIX) && key !== own)
+      entries.push([key, await $.store.get(key)]);
+  const found = scanOf(entries, own, await $.clock.now());
+  for (const key of found.gone)
+    await $.store.delete(key);
+  if (isSame(found.chats, await read($, chats$1)))
+    return;
+  await update($, chats$1, () => found.chats);
+  await syncHub$1($);
+}
+async function isChatsShown($) {
+  if ((await $.ui.panes()).some((pane) => pane.id === PANE))
+    return true;
+  return (await $.state.get({ plugin: "modz", key: "stage" })).value?.pane === HUB_PANE;
+}
+async function readEvery($, isShown) {
+  if (isShown)
+    return READ_MS.shown;
+  if ((await $.session.surfaces().catch(() => null))?.length === 0)
+    return READ_MS.unseen;
+  return await isChatBusy($) ? READ_MS.busy : READ_MS.idle;
+}
+async function readOthers($) {
+  const isShown = await isChatsShown($);
+  const hasAppeared = isShown && !last.isShown;
+  last = { ...last, isShown };
+  if (hasAppeared || await $.clock.now() - last.at >= await readEvery($, isShown))
+    await readAll($);
+}
+
+const self = atom({ plugin: "savvy-progress", key: "self" }, null);
+const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
+const NEVER = Number.NEGATIVE_INFINITY;
+let wroteAt = NEVER;
 const QUESTION_TOOL = "AskUserQuestion";
 const ANY_END = ["answer", "aborted", "refusal", "error"];
 const ANY_SESSION = [true, false];
@@ -10435,13 +10645,14 @@ async function publish($, isBeat) {
   const id = await $.session.id();
   if (id === mine.endedId)
     return;
-  const list = await read($, agents$1);
+  const list = await crewNow($);
   const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(list), plan: sharedPlanOf(await planNow($)), dress: sharedDressOf(homeDress(list)) });
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)
     await $.store.delete(keyOf(mine.id));
   await $.store.set(keyOf(id), beat);
+  wroteAt = beat.at;
   await update($, self, (current) => current ? { ...current, id, sent: bodyOf(beat) } : current);
 }
 async function changeAndPublish($, fn) {
@@ -10452,42 +10663,12 @@ async function changeAndPublish($, fn) {
     log($, "heartbeat not written", error);
   }
 }
-const withNames = (list) => list.map((chat) => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }));
-async function scan($, isNaming = true) {
-  const ownId = await $.session.id();
-  const own = keyOf(ownId);
-  const entries = [];
-  for (const key of await $.store.keys())
-    if (key.startsWith(KEY_PREFIX) && key !== own)
-      entries.push([key, await $.store.get(key)]);
-  const found = scanOf(entries, own, await $.clock.now());
-  for (const key of found.gone)
-    await $.store.delete(key);
-  const ids = found.chats.map((chat) => chat.id);
-  keepTitles([ownId, ...ids]);
-  if (isNaming)
-    await nameSessions($, ids);
-  const named = withNames(found.chats);
-  const prev = await read($, chats$1);
-  if (isSame(named, prev))
-    return;
-  await update($, chats$1, () => named);
-  await syncHub$1($);
-}
 async function nameSelf($) {
   const id = await $.session.id();
-  await nameSessions($, [id]);
+  await nameSession($, id);
   const title = sidebarTitle(id);
   if (title !== undefined)
     await change($, (prev) => ({ ...prev, title }));
-}
-async function syncHub$1($) {
-  const sources = { flow: await read($, flow$1), agents: await read($, agents$1), job: await read($, job$1), tasks: await read($, tasks$1) };
-  const shown = hubCardOf({ ...sources, chats: await read($, chats$1) });
-  if (isShowing(await read($, hub$1), shown))
-    return;
-  const at = await $.clock.now();
-  await update($, hub$1, () => ({ pane: HUB_PANE, ...shown, at }));
 }
 async function moveCrab($, fn) {
   const prev = await read($, crab);
@@ -10498,40 +10679,25 @@ async function nameFirst($) {
   try {
     await nameSelf($);
     await publish($, false);
-    const prev = await read($, chats$1);
-    await nameSessions($, prev.map((chat) => chat.id));
-    const named = withNames(prev);
-    if (isSame(named, prev))
-      return;
-    await update($, chats$1, () => named);
-    await syncHub$1($);
   } catch (error) {
-    log($, "no chat names this time", error);
+    log($, "no chat name this time", error);
   }
 }
-async function beat($, isNaming = true) {
+async function beat($) {
   try {
-    if (isNaming)
-      await nameSelf($);
-    await publish($, true);
-    await scan($, isNaming);
+    await nameSelf($);
     const now = await $.clock.now();
+    await publish($, now - wroteAt >= IDLE_BEAT_MS - HEARTBEAT_MS / 2 || await isChatBusy($));
     await moveCrab($, (prev) => rested(prev, now));
   } catch (error) {
     log($, "no chat heartbeat this beat", error);
   }
 }
-async function isChatsShown($) {
-  if ((await $.ui.panes()).some((pane) => pane.id === PANE))
-    return true;
-  return (await $.state.get({ plugin: "modz", key: "stage" })).value?.pane === HUB_PANE;
-}
 async function glance($) {
   try {
     await publish($, false);
     await syncVillage($);
-    if (await isChatsShown($))
-      await scan($);
+    await readOthers($);
   } catch (error) {
     log($, "no look at the other chats this time", error);
   }
@@ -10553,9 +10719,19 @@ async function followFolder($) {
     log($, "the folder could not be read this beat", error);
   }
 }
+async function firstBeat($) {
+  try {
+    await publish($, true);
+    await readAll($);
+  } catch (error) {
+    log($, "no chat heartbeat at the start", error);
+  }
+}
 async function start($, cwd) {
-  forgetTitles();
+  forgetTitle();
   forgetFoot();
+  forgetOthers();
+  wroteAt = NEVER;
   try {
     const turns = turnsFrom(await $.store.get(TURNS_KEY));
     await moveCrab($, (prev) => prev.mood === "working" ? { ...prev, turns } : { ...prev, mood: "sleeping", turns });
@@ -10566,8 +10742,8 @@ async function start($, cwd) {
   } catch (error) {
     log($, "other chats and the crab wait for the next beat", error);
   }
-  await readyDimi($);
-  await beat($, false);
+  await startOutside($);
+  await firstBeat($);
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)));
   $.clock.every(SCAN_MS, () => void glance($));
   $.clock.every(SCAN_MS, () => void watchOutside($));
@@ -10620,6 +10796,7 @@ function onTurns(on) {
     const result = await next(e);
     if (e.agentId !== undefined)
       return result;
+    expectTitle();
     await changeAndPublish($, (prev) => ({ ...prev, isWorking: false, asks: [] }));
     await crabEnded($, e.reason);
     return result;
@@ -10965,7 +11142,6 @@ function onTranscript(on) {
 }
 
 const transcriptAtom = atom({ plugin: "savvy-progress", key: "transcript" }, "");
-const agents = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const minute = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const limit = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const flow = atom({ plugin: "savvy-progress", key: "flow" }, null);
@@ -10974,9 +11150,9 @@ const tasks = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const types = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const hub = atom({ plugin: "savvy-progress", key: "hub" }, { pane: HUB_PANE, detail: "", tone: "idle", at: 0 });
 const chats = atom({ plugin: "savvy-progress", key: "chats" }, []);
-const TICK_MS = 1000;
+const BUSY_TICK_MS = 1000;
+const IDLE_TICK_MS = 5000;
 const MINUTE_MS = 60000;
-const IDLE_ROSTER_BEATS = 5;
 const AGENTS_DIR = ".claude/agents";
 const PROGRESS_SPEC = {
   name: "progress",
@@ -11069,7 +11245,7 @@ async function scanDir($, dir, source) {
   return found;
 }
 async function scanTypes($) {
-  const home = await $.env.get("HOME");
+  const home = await homeOf($);
   const project = await scanDir($, AGENTS_DIR, "project");
   const user = home ? await scanDir($, `${home}/${AGENTS_DIR}`, "user") : [];
   const found = [...project, ...user];
@@ -11082,7 +11258,7 @@ async function syncRoster($) {
     const listed = await $.agent.list().catch(() => null);
     const roster = listed === null ? null : await withoutGone($, listed);
     const at = await $.clock.now();
-    const prev = await read($, agents);
+    const prev = await crewNow($);
     const fold = (list) => withStates(roster === null ? list : reconcile(list, roster, at), at);
     if (fold(prev) === prev && !isCrewBehind())
       return;
@@ -11092,28 +11268,37 @@ async function syncRoster($) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: "debug" });
   }
 }
+async function look($) {
+  await syncRoster($);
+  if (!isAnyBusy())
+    return;
+  const at = await $.clock.now();
+  const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS;
+  if (await read($, minute) !== whole)
+    await update($, minute, () => whole);
+}
 function startBeat($) {
-  let idleBeats = 0;
-  $.clock.every(TICK_MS, () => {
-    (async () => {
-      const isBusy = crewOf$1(await read($, agents)).some((a) => kindOf$4(a) === "working" || kindOf$4(a) === "silent");
-      idleBeats = isBusy ? 0 : idleBeats + 1;
-      if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
-        idleBeats = 0;
-        await syncRoster($);
-      }
-      const list = await read($, agents);
-      if (!list.some((a) => kindOf$4(a) === "working" || kindOf$4(a) === "silent"))
-        return;
-      const at = await $.clock.now();
-      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS;
-      if (await read($, minute) !== whole)
-        await update($, minute, () => whole);
-    })();
+  let busy = null;
+  const tick = () => {
+    if (!isCrewBusy()) {
+      busy?.cancel();
+      busy = null;
+    }
+    look($);
+  };
+  const hurry = () => {
+    busy ??= $.clock.every(BUSY_TICK_MS, tick);
+  };
+  whenBusy(hurry);
+  $.clock.every(IDLE_TICK_MS, () => {
+    if (busy === null)
+      tick();
   });
+  if (isCrewBusy())
+    hurry();
 }
 async function syncHub($, isForced = false) {
-  const sources = { flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) };
+  const sources = { flow: await read($, flow), agents: await crewNow($), job: await read($, job), tasks: await read($, tasks) };
   const shown = hubCardOf({ ...sources, chats: await read($, chats) });
   await syncVillage($);
   if (!isForced && isShowing(await read($, hub), shown))
@@ -11129,6 +11314,7 @@ function onHubSources(on) {
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "savvy-progress", key: "agents" }, async ($, e, next) => {
     const done = await next(e);
+    noteCrew(e.value);
     await syncHub($);
     return done;
   }).catch(($, e, next) => next(e));
@@ -11152,6 +11338,7 @@ const register = (on, options) => {
     return next(e);
   }).catch(($, e, next) => next(e));
   on("session.start", async ($, e, next) => {
+    forgetCrew();
     setLang(await detectLang($, options.language));
     setMainTranscript(await read($, transcriptAtom));
     const started = await next(e);

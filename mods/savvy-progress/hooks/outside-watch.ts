@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
+import { isWindows } from './home-dir'
 import { currentLang, t } from './i18n'
 import { heldRuns } from './outside-join'
 import { CODEX_QUIET_MAX_MS, HEAD_BYTES, NEON_SQL, TAIL_BYTES, codexFirst, codexHead, codexRun, codexState, codexTail, neonRows, neonRun, neonSeen, rolloutStart } from './outside-live'
@@ -10,15 +11,16 @@ import { DIMI_FILE, DIMI_GONE_MS, DIMI_JOB, dimiRecord, dimiRoot, dimiRun } from
 import type { DimiRecord } from './outside-dimi'
 import { isSame } from './same'
 
-// The engine side of outside-live.ts: on the presence timer (every 5 s) it looks for Codex and Antigravity at work on
-// this machine and keeps what it finds in `outsideLive`, written only when it changed. Cheap by construction: today's
+// The engine side of outside-live.ts: on the presence timer it looks for Codex and Antigravity at work on this machine
+// and keeps what it finds in `outsideLive`, written only when it changed. While one is at work, or this chat has just
+// started one, every tick (5 s) looks; otherwise every third, and none where nothing draws. Cheap by construction: today's
 // Codex folder is listed (yesterday's too just after midnight), and only a rollout written in the last minutes is
 // read, its start once (`head -c`, `grep -m`) and its end when it changed (`tail -c`); a resumed chat writes into an
 // older day's folder, so a `find` over the sessions looks for those once a minute. Antigravity's summaries are asked
 // with one read-only sqlite3 call, at most every 10 s and only when its files changed. Neither installed: a stat or
 // two a tick, nothing else. The files may hold keys: only the fields outside-live.ts names are ever kept.
 // Dimi's records are looked at only where MODZ_DIMI_DIR names their folder, and with `$.fs` alone: they are kept on
-// Windows, which has no head, tail, find or sqlite3.
+// Windows, which has no head, tail, find or sqlite3, so the other two are not looked for there.
 
 const live = atom({ plugin: 'savvy-progress', key: 'outsideLive' } as const, { runs: [], root: '' })
 const pane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { runs: [], root: '' })
@@ -26,6 +28,12 @@ const pane = atom({ plugin: 'savvy-progress', key: 'outsidePane' } as const, { r
 type Engine = EngineInterface
 const RUN = { timeoutMs: 4000 } as const
 const FIND_EVERY_MS = 60_000
+/** With nobody at work, how often a look is made: a job just started shows within this. */
+export const IDLE_LOOK_MS = 15_000
+// After a command of this chat's that starts a worker, every tick looks for this long: its record comes a moment later.
+const EXPECT_MS = 60_000
+// A job over, or silent for good, is looked at again only this often: its record hardly ever changes.
+const SETTLED_LOOK_MS = 60_000
 // Under the 5 s beat, so every beat looks: two stats, and the query only when they changed.
 const NEON_EVERY_MS = 4000
 // Just after midnight a run started yesterday still writes into yesterday's folder.
@@ -42,8 +50,14 @@ const ROUND = { at: 30_000, tokens: 1000 }
 type Rollout = { path: string; name: string; changedAt: number }
 type Kept = { head: ReturnType<typeof codexHead> | null; first?: { model?: string; task?: string }; tail?: { stamp: string; facts: CodexTail } }
 
+type Job = { stamp: string; facts?: DimiRecord; settledAt?: number }
+
 const memory = {
   isBusy: false,
+  // When the last look was, whether it found anybody, and until when one is expected.
+  lookedAt: Number.NEGATIVE_INFINITY,
+  hasRuns: false,
+  expectUntil: Number.NEGATIVE_INFINITY,
   rollouts: new Map<string, Kept>(),
   // Rollouts in older folders found written lately, by path.
   resumed: new Set<string>(),
@@ -51,8 +65,8 @@ const memory = {
   neon: { at: Number.NEGATIVE_INFINITY, stamp: '', rows: [] as NeonRow[] },
   // When each Antigravity row that has no time of its own yet was first seen.
   neonFirst: new Map<string, number>(),
-  // Dimi's records by job folder: the facts last read whole, and the file's stamp then.
-  dimi: new Map<string, { stamp: string; facts: DimiRecord }>(),
+  // Dimi's records by job folder: the facts last read whole, the file's stamp then, and since when it is settled.
+  dimi: new Map<string, Job>(),
   paneAt: Number.NEGATIVE_INFINITY,
 }
 
@@ -158,16 +172,21 @@ async function neonRuns($: Engine, home: string, at: { now: number; wasLive: (id
 
 // One job's record, read when it changed. One caught half written, or held by its writer, leaves the facts read before;
 // its stamp is not kept, so the next look reads it again.
-async function dimiOne($: Engine, file: string, job: string, now: number): Promise<LiveRun | undefined> {
-  const kept = memory.dimi.get(job)
+async function dimiOne($: Engine, file: string, job: { name: string; madeAt: number }, now: number): Promise<LiveRun | undefined> {
+  const kept = memory.dimi.get(job.name)
+  if (kept?.settledAt !== undefined && now - kept.settledAt < SETTLED_LOOK_MS) return kept.facts && dimiRun(kept.facts, now)
   const stat = await $.fs.stat(file).catch(() => undefined)
   const isFresh = stat !== undefined && now - stat.mtimeMs <= DIMI_GONE_MS
   const stamp = stat === undefined ? '' : `${stat.mtimeMs}:${stat.size}`
   const facts = isFresh && stamp !== kept?.stamp ? await $.fs.read(file).then(text => dimiRecord(String(text)), () => undefined) : undefined
-  if (facts !== undefined) memory.dimi.set(job, { stamp, facts })
   const known = facts ?? kept?.facts
+  const run = known && dimiRun(known, now)
+  // Not yet settled: at work, a record that could not be read this time, or a folder too new to have its record.
+  const isUnread = isFresh && facts === undefined && stamp !== kept?.stamp
+  const isSettled = !isUnread && (run === undefined ? now - (stat?.mtimeMs ?? job.madeAt) > DIMI_GONE_MS : run.state === 'done')
+  memory.dimi.set(job.name, { stamp: facts === undefined ? (kept?.stamp ?? '') : stamp, ...(known ? { facts: known } : {}), ...(isSettled ? { settledAt: now } : {}) })
 
-  return known === undefined ? undefined : dimiRun(known, now)
+  return run
 }
 
 // Dimi's folder where this machine names one, '' anywhere else; a "Dimi: …" helper is a courier only there.
@@ -184,12 +203,13 @@ async function dimiRuns($: Engine, now: number): Promise<LiveRun[]> {
   if (root === '' || (await $.fs.stat(root).catch(() => undefined)) === undefined) return []
   const entries = await $.fs.list(root).catch(() => undefined)
   // The folder is there but could not be listed this time: the jobs already known are looked at all the same.
+  const made = new Map((entries ?? []).map(entry => [entry.name, entry.mtimeMs]))
   const jobs = entries === undefined ? [...memory.dimi.keys()] : entries.flatMap(entry => (entry.kind === 'dir' && DIMI_JOB.test(entry.name) ? [entry.name] : [])).sort()
   const isThere = new Set(jobs)
   for (const job of memory.dimi.keys()) if (!isThere.has(job)) memory.dimi.delete(job)
   const newest = new Set(jobs.slice(-DIMI_LOOKED))
   const runs = await Promise.all([...new Set([...newest, ...memory.dimi.keys()])].map(async job => {
-    const run = await dimiOne($, `${root}/${job}/${DIMI_FILE}`, job, now)
+    const run = await dimiOne($, `${root}/${job}/${DIMI_FILE}`, { name: job, madeAt: made.get(job) ?? now }, now)
     // Over, or silent too long: only its place among the newest keeps it looked at.
     if (!newest.has(job) && (run === undefined || run.state === 'done')) memory.dimi.delete(job)
 
@@ -199,8 +219,28 @@ async function dimiRuns($: Engine, now: number): Promise<LiveRun[]> {
   return runs.flatMap(run => run ?? [])
 }
 
-/** Whether this machine has Dimi, known before the first look (presence.ts): a courier may be sent out at once. */
-export const readyDimi = async ($: Engine): Promise<void> => void (await dimiDir($))
+/** At a session's start (presence.ts): the first tick looks, and whether this machine has Dimi is known before it, as a
+ * courier may be sent out at once. */
+export async function startOutside($: Engine): Promise<void> {
+  Object.assign(memory, { lookedAt: Number.NEGATIVE_INFINITY, hasRuns: false, expectUntil: Number.NEGATIVE_INFINITY })
+  await dimiDir($)
+}
+
+/** This chat ran a command that starts an outside worker: its run is looked for on every tick for a while. */
+export const expectOutside = (at: number): void => {
+  memory.expectUntil = at + EXPECT_MS
+}
+
+// Whether this tick looks. Nothing drawn anywhere: none does. Unknown surfaces count as attached.
+async function isLookDue($: Engine, now: number): Promise<boolean> {
+  const isLively = memory.hasRuns || now < memory.expectUntil
+  if (!isLively && now - memory.lookedAt < IDLE_LOOK_MS) return false
+
+  return (await $.session.surfaces().catch(() => null))?.length !== 0
+}
+
+// The home folder Codex and Antigravity are looked for in, '' for none: Windows, or an environment that names no HOME.
+const unixHome = async ($: Engine): Promise<string> => ((await isWindows($)) ? '' : ((await $.env.get('HOME')) ?? ''))
 
 // What is stored: times and tokens rounded, so a run at work rewrites the value only when its words change.
 const steady = (run: LiveRun): LiveRun => ({
@@ -221,19 +261,21 @@ async function rootOf($: Engine): Promise<string> {
   return repo?.root ?? (await $.session.cwd().catch(() => ''))
 }
 
-/** One look for outside workers at work; a look still running when the next tick comes lets that tick pass. */
+/** One look for outside workers at work, when one is due; a look still running when the next tick comes lets that tick pass. */
 export async function watchOutside($: Engine): Promise<void> {
   if (memory.isBusy) return
   memory.isBusy = true
   try {
-    // Windows may name no HOME: Codex and Antigravity are then not looked for, Dimi still is.
-    const home = (await $.env.get('HOME')) ?? ''
     const now = await $.clock.now()
+    if (!(await isLookDue($, now))) return
+    memory.lookedAt = now
+    const home = await unixHome($)
     const prev = await read($, live)
     const wasLive = (id: string): boolean => prev.runs.some(run => run.id === id && run.state !== 'done')
     const homeRuns = home === '' ? [] : [...(await codexRuns($, home, { now, wasLive })), ...(await neonRuns($, home, { now, wasLive }))]
     const seen = [...homeRuns, ...(await dimiRuns($, now))].map(steady)
     const next = { runs: heldRuns(prev.runs, seen, now), root: await rootOf($) }
+    memory.hasRuns = next.runs.length > 0
     if (!isSame(next, prev)) await update($, live, () => next)
     const still = { root: next.root, runs: next.runs.map(stillOf) }
     const shown = await read($, pane)

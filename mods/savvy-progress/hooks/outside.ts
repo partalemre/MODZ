@@ -1,4 +1,5 @@
 import type { AgentRun, Outside, OutsideWorker } from '../types'
+import { baseName, isRootedPath } from './kit/os-path'
 import type { Strings } from './strings'
 
 // A courier is a Claude helper that hands its task to a worker outside Claude and waits for it. Its Agent description
@@ -68,7 +69,7 @@ function argOf(command: string, flags: string): string | undefined {
 const cdOf = (command: string): string | undefined => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean)
 
 const resolve = (path: string, dir: string | undefined): string =>
-  path.startsWith('/') || !dir ? path : `${dir.replace(/\/+$/, '')}/${path.replace(/^\.\//, '')}`
+  isRootedPath(path) || !dir ? path : `${dir.replace(/\/+$/, '')}/${path.replace(/^\.\//, '')}`
 
 const lastOf = (text: string, pattern: RegExp): string | undefined => [...text.matchAll(pattern)].at(-1)?.[1]
 
@@ -266,7 +267,7 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   const reportLabel = o.state !== 'done' ? words.lands : o.worker === 'chatgpt' ? words.lastMessage : words.report
   // A failed worker writes nothing: no file is promised.
   const path = o.state === 'failed' ? undefined : o.reportPath
-  const report = { report: o.state === 'done' ? path : undefined, reportPath: path, reportName: path?.split('/').at(-1) ?? '', reportLabel }
+  const report = { report: o.state === 'done' ? path : undefined, reportPath: path, reportName: path === undefined ? '' : baseName(path), reportLabel }
   const place = o.worker === 'gemini' ? words.where.agy(o.title) : o.worker === 'dimi' ? words.where.dimi : words.where.codex
   const where = o.worker === 'chatgpt' ? `${place}; ${words.where.notInApp}` : place
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place }

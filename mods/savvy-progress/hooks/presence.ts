@@ -1,22 +1,22 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { HomeCrab, OtherChat, SelfChat } from '../types'
-import { forgetTitles, keepTitles, nameSessions, sidebarTitle } from './chat-titles'
+import type { HomeCrab, SelfChat } from '../types'
+import { expectTitle, forgetTitle, nameSession, sidebarTitle } from './chat-titles'
+import { crewNow } from './crew-memory'
 import { forgetFoot } from './foot-hook'
-import { hubCardOf, isShowing } from './hub'
 import { homeDress, sharedDressOf } from './home-dress'
-import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
+import { HEARTBEAT_MS, IDLE_BEAT_MS, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
 import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './mood'
 import type { TurnEnd } from './mood'
 import { isSame } from './same'
-import { HUB_PANE, PANE } from './state'
 import { syncVillage } from './village-self'
-import { readyDimi, watchOutside } from './outside-watch'
+import { forgetOthers, isChatBusy, readAll, readOthers } from './others'
+import { startOutside, watchOutside } from './outside-watch'
 
 // The session as the other chats on this machine and the home crab see it, the side where `$` is.
 // This session's heartbeat goes to the store when what it says changes and on each slow beat, so
-// the others know it is alive; their heartbeats come back into `chats` for the pane and the hub.
+// the others know it is alive; others.ts reads theirs back.
 // Waiting on the person is what done-ping calls it: a permission ask (`tool.check` answered
 // `ask`) or an open question. The main loop's turns move the crab; each answer adds to the count
 // every session shares. A module hooks an event once without a matcher, and register.tsx and
@@ -24,15 +24,12 @@ import { readyDimi, watchOutside } from './outside-watch'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const self = atom({ plugin: 'savvy-progress', key: 'self' } as const, null)
-const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
-const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
-const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
-const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
-const hub = atom({ plugin: 'savvy-progress', key: 'hub' } as const, { pane: HUB_PANE, detail: '', tone: 'idle', at: 0 })
 
 type On = Parameters<Register>[0]
+
+const NEVER = Number.NEGATIVE_INFINITY
+let wroteAt = NEVER
 
 const QUESTION_TOOL = 'AskUserQuestion'
 // Every way a turn ends and every session start: a matcher that admits them all (see above).
@@ -63,11 +60,12 @@ async function publish($: EngineInterface, isBeat: boolean): Promise<void> {
   if (!mine) return
   const id = await $.session.id()
   if (id === mine.endedId) return
-  const list = await read($, agents)
+  const list = await crewNow($)
   const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(list), plan: sharedPlanOf(await planNow($)), dress: sharedDressOf(homeDress(list)) })
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent)) return
   if (mine.id && mine.id !== id) await $.store.delete(keyOf(mine.id))
   await $.store.set(keyOf(id), beat)
+  wroteAt = beat.at
   await update($, self, current => (current ? { ...current, id, sent: bodyOf(beat) } : current))
 }
 
@@ -79,43 +77,12 @@ async function changeAndPublish($: EngineInterface, fn: (prev: SelfChat) => Self
   }
 }
 
-// The others' heartbeats, read back; the gone and the unreadable are pruned for everyone.
-// The sidebar's name over the first prompt's line a heartbeat carries: an older build's chat is named too.
-const withNames = (list: readonly OtherChat[]): OtherChat[] => list.map(chat => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }))
-
-async function scan($: EngineInterface, isNaming = true): Promise<void> {
-  const ownId = await $.session.id()
-  const own = keyOf(ownId)
-  const entries: [string, unknown][] = []
-  for (const key of await $.store.keys()) if (key.startsWith(KEY_PREFIX) && key !== own) entries.push([key, await $.store.get(key)])
-  const found = scanOf(entries, own, await $.clock.now())
-  for (const key of found.gone) await $.store.delete(key)
-  const ids = found.chats.map(chat => chat.id)
-  keepTitles([ownId, ...ids])
-  if (isNaming) await nameSessions($, ids)
-  const named = withNames(found.chats)
-  const prev = await read($, chats)
-  if (isSame(named, prev)) return
-  await update($, chats, () => named)
-  await syncHub($)
-}
-
 // This chat by its sidebar name too, so the heartbeat carries it; turn.start's first-prompt line only fills a blank.
 async function nameSelf($: EngineInterface): Promise<void> {
   const id = await $.session.id()
-  await nameSessions($, [id])
+  await nameSession($, id)
   const title = sidebarTitle(id)
   if (title !== undefined) await change($, prev => ({ ...prev, title }))
-}
-
-// The hub card says when another chat waits. Written here, not from a state.set hook: a timer's
-// writes come back under this plugin's own frame, where its own hooks are not run again.
-async function syncHub($: EngineInterface): Promise<void> {
-  const sources = { flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) }
-  const shown = hubCardOf({ ...sources, chats: await read($, chats) })
-  if (isShowing(await read($, hub), shown)) return
-  const at = await $.clock.now()
-  await update($, hub, () => ({ pane: HUB_PANE, ...shown, at }))
 }
 
 async function moveCrab($: EngineInterface, fn: (prev: HomeCrab) => HomeCrab): Promise<void> {
@@ -123,41 +90,27 @@ async function moveCrab($: EngineInterface, fn: (prev: HomeCrab) => HomeCrab): P
   if (!isSame(fn(prev), prev)) await update($, crab, fn)
 }
 
-// The first names, after the start hook: a lookup can take seconds, and the start must set its timers within its
-// budget. Only the names change here; the chats already read and the heartbeat already written stay as they are.
+// The first name, after the start hook: a lookup can take seconds, and the start must set its timers within its budget.
 async function nameFirst($: EngineInterface): Promise<void> {
   try {
     await nameSelf($)
     await publish($, false)
-    const prev = await read($, chats)
-    await nameSessions($, prev.map(chat => chat.id))
-    const named = withNames(prev)
-    if (isSame(named, prev)) return
-    await update($, chats, () => named)
-    await syncHub($)
   } catch (error) {
-    log($, 'no chat names this time', error)
+    log($, 'no chat name this time', error)
   }
 }
 
-// One slow beat: say this session is alive, read who else is, let a rested crab nap.
-async function beat($: EngineInterface, isNaming = true): Promise<void> {
+// One slow beat: say this session is alive (an idle one every other time), let a rested crab nap.
+async function beat($: EngineInterface): Promise<void> {
   try {
-    if (isNaming) await nameSelf($)
-    await publish($, true)
-    await scan($, isNaming)
+    await nameSelf($)
     const now = await $.clock.now()
+    // Half a beat early: a write between two beats must not push the next one a whole beat further off.
+    await publish($, now - wroteAt >= IDLE_BEAT_MS - HEARTBEAT_MS / 2 || (await isChatBusy($)))
     await moveCrab($, prev => rested(prev, now))
   } catch (error) {
     log($, 'no chat heartbeat this beat', error)
   }
-}
-
-// Whether the other chats are on screen: the Agents pane, or the hub's stage on this mod's page. Only then are they read
-// between beats; the slow beat reads them always, for the hub card's "another chat waits".
-async function isChatsShown($: EngineInterface): Promise<boolean> {
-  if ((await $.ui.panes()).some(pane => pane.id === PANE)) return true
-  return (await $.state.get({ plugin: 'modz', key: 'stage' })).value?.pane === HUB_PANE
 }
 
 // A quick look between beats: an agent that started or ended here goes out, and one elsewhere comes in. A write in
@@ -166,7 +119,7 @@ async function glance($: EngineInterface): Promise<void> {
   try {
     await publish($, false)
     await syncVillage($)
-    if (await isChatsShown($)) await scan($)
+    await readOthers($)
   } catch (error) {
     log($, 'no look at the other chats this time', error)
   }
@@ -193,10 +146,22 @@ async function followFolder($: EngineInterface): Promise<void> {
   }
 }
 
+// The start's own beat: the heartbeat out and the others read, the name left for `nameFirst`.
+async function firstBeat($: EngineInterface): Promise<void> {
+  try {
+    await publish($, true)
+    await readAll($)
+  } catch (error) {
+    log($, 'no chat heartbeat at the start', error)
+  }
+}
+
 // A reload keeps what the session and the crab were doing; a fresh session starts idle and asleep.
 async function start($: EngineInterface, cwd: string): Promise<void> {
-  forgetTitles()
+  forgetTitle()
   forgetFoot()
+  forgetOthers()
+  wroteAt = NEVER
   try {
     const turns = turnsFrom(await $.store.get(TURNS_KEY))
     await moveCrab($, prev => (prev.mood === 'working' ? { ...prev, turns } : { ...prev, mood: 'sleeping', turns }))
@@ -207,11 +172,11 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
   } catch (error) {
     log($, 'other chats and the crab wait for the next beat', error)
   }
-  await readyDimi($)
-  await beat($, false)
+  await startOutside($)
+  await firstBeat($)
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)))
   $.clock.every(SCAN_MS, () => void glance($))
-  // The outside workers at work on this machine, on the same beat (outside-watch.ts says how little it reads).
+  // The outside workers at work on this machine: outside-watch.ts says which of these ticks look at all.
   $.clock.every(SCAN_MS, () => void watchOutside($))
   $.clock.after(0, () => void nameFirst($))
 }
@@ -272,6 +237,7 @@ function onTurns(on: On): void {
   on('turn.complete', { reason: ANY_END }, async ($, e, next) => {
     const result = await next(e)
     if (e.agentId !== undefined) return result
+    expectTitle()
     await changeAndPublish($, prev => ({ ...prev, isWorking: false, asks: [] }))
     await crabEnded($, e.reason)
     return result

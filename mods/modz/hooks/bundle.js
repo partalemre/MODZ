@@ -996,12 +996,12 @@ function labelsOf(links) {
   return labels;
 }
 const drawn = new WeakMap;
-function nameOf$3(name, links, say) {
+function nameOf$2(name, links, say) {
   const labels = drawn.get(links) ?? labelsOf(links);
   drawn.set(links, labels);
   return labels.get(name) ?? say.nameless;
 }
-const byShown = (links, say) => (a, b) => nameOf$3(a, links, say).localeCompare(nameOf$3(b, links, say));
+const byShown = (links, say) => (a, b) => nameOf$2(a, links, say).localeCompare(nameOf$2(b, links, say));
 function title(ui, look) {
   const { Text } = ui;
   return h(Text, {
@@ -1031,7 +1031,7 @@ function failedGroup(ui, links, say) {
     return h(Box, {
       key: `failed-${one.name}`,
       flexDirection: "column"
-    }, h(Text, null, `${nameOf$3(one.name, links, say)}: ${say.reasons[reason]}`), shownName(one.name, links.tags) === null ? h(Text, {
+    }, h(Text, null, `${nameOf$2(one.name, links, say)}: ${say.reasons[reason]}`), shownName(one.name, links.tags) === null ? h(Text, {
       dimColor: true,
       size: "footnote"
     }, one.name) : null, one.error === "" ? null : h(Text, {
@@ -1098,7 +1098,7 @@ function namesOf(ui, o) {
   return [
     named.length === 0 ? null : h(Text, {
       key: `${o.key}-names`
-    }, named.map((name) => unbroken(nameOf$3(name, o.links, o.say))).join(" · ")),
+    }, named.map((name) => unbroken(nameOf$2(name, o.links, o.say))).join(" · ")),
     ...unknown.map((id) => nameless(ui, id, o.links.tags[id], o.say))
   ].filter((one) => one !== null);
 }
@@ -3789,6 +3789,19 @@ const langOf$4 = (value) => {
   return "en";
 };
 
+const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const baseName$3 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
 const KILO = 1000;
 const MEGA = 1e6;
 const COST_WIDE = 10;
@@ -3849,7 +3862,7 @@ const modelName = (id) => {
 const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const PATH_DEPTH = 3;
 const shortPath$1 = (path, depth = PATH_DEPTH) => {
-  const parts = path.split("/").filter(Boolean);
+  const parts = slashed(path).split("/").filter(Boolean);
   const tail = parts.slice(-depth).join("/");
   return parts.length > depth ? `…/${tail}` : path;
 };
@@ -4118,9 +4131,9 @@ function stateOf$5(a, at, list = []) {
   return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
 const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
-const kindOf$3 = (a) => crewStateOf(a).kind;
-const isWorking = (a) => kindOf$3(a) === "working";
-const isOpen = (a) => OPEN$3.includes(kindOf$3(a));
+const kindOf$4 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$4(a) === "working";
+const isOpen = (a) => OPEN$3.includes(kindOf$4(a));
 
 const textOf$3 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -5029,7 +5042,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$2(tool, input) {
+function kindOf$3(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
@@ -5586,13 +5599,13 @@ const OUTSIDE$1 = [
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy },
   { worker: "dimi", prefix: "Dimi", app: "Dimi", isOptIn: true, isCommand: (c) => DIMI.test(c), read: readDimi }
 ];
-const kindOf$1 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
+const kindOf$2 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
 function argOf(command, flags) {
   const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
 }
 const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
-const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const resolve = (path, dir) => isRootedPath(path) || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
 const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
 const codexPart = (command) => command.slice(CODEX.exec(command)?.index ?? 0);
 const configFlag = (command, key) => new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1];
@@ -5678,13 +5691,13 @@ const specOf = (o, t) => [o.model === undefined ? "" : workerModelName(o.model),
 const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
-  const kind = o && kindOf$1(o.worker);
+  const kind = o && kindOf$2(o.worker);
   if (!o || !kind)
     return;
   const words = t.outside;
   const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
   const path = o.state === "failed" ? undefined : o.reportPath;
-  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
+  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path === undefined ? "" : baseName$3(path), reportLabel };
   const place = o.worker === "gemini" ? words.where.agy(o.title) : o.worker === "dimi" ? words.where.dimi : words.where.codex;
   const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place };
@@ -5783,7 +5796,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$4(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -5953,7 +5966,7 @@ function paneDataOf(state) {
 }
 const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
 const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  const count = (kind) => crew.filter((a) => kindOf$4(a) === kind).length;
   return {
     total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
     running: count("working"),
@@ -6127,10 +6140,9 @@ const timeOf = (at) => {
   const date = new Date(at);
   return `${pad$2(date.getHours())}:${pad$2(date.getMinutes())}`;
 };
-const nameOf$2 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
-const linkOf$1 = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
-const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf$1).join(" · ");
+const hrefOf$1 = (path) => fileUrl(encodeURI(slashed(path)));
+const linkOf$1 = (path) => `[${baseName$3(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
+const filesMarkdown = (paths) => paths.filter(isRootedPath).map(linkOf$1).join(" · ");
 
 const CLAY_RIM$1 = "#8A5F30";
 const WORK_COLOR$1 = {
@@ -6755,7 +6767,7 @@ const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRe
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf = (tool) => {
+const kindOf$1 = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
@@ -6807,7 +6819,7 @@ const verbOf = (a, now) => {
 function nowOf$1(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$4(a, last);
-  const kind = last ? kindOf(last.tool) : "other";
+  const kind = last ? kindOf$1(last.tool) : "other";
   const isLatest = last !== undefined && last.tool === a.lastTool;
   const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
   const verb = verbOf(a, { state, kind, at });
@@ -7235,7 +7247,7 @@ function draftTree(ui, view, on) {
 
 let mainTranscript = "";
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
-const linkOf = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const linkOf = (path) => `[${baseName$3(path)}](<${fileUrl(encodeURI(slashed(path)))}>)`;
 function logLink(ui, o) {
   return h(ui.Markdown, {
     key: o.key,
@@ -7456,7 +7468,7 @@ const filesShown = (files) => {
   const latest = [...files].sort((x, y) => y.at - x.at);
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
-const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter((path) => path.startsWith("/"));
+const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter(isRootedPath);
 
 const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);
@@ -8009,14 +8021,14 @@ const outcomeOf = (e, isLive) => {
 };
 const KIND_KEY = { read: "suggestion", edit: "claude", run: "permission", agent: "merged" };
 function glyphOf$3(ui, tool) {
-  const kind = kindOf(tool);
+  const kind = kindOf$1(tool);
   const key = KIND_KEY[kind];
   return h(ui.Text, {
     ...key === undefined ? { dimColor: true } : { color: key }
   }, KIND_GLYPH[kind]);
 }
 function kindIcon(ui, e) {
-  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
+  const kind = kindOf$3(e.tool, { command: e.target, file_path: e.path });
   return h(ui.Svg, {
     key: "kind",
     source: stepIconSvg(kind),
@@ -8248,7 +8260,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$4(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -8267,7 +8279,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = kindOf$3(a) === "done";
+  const isDone = kindOf$4(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -8291,7 +8303,7 @@ const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running",
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  const kind = kindOf$3(a);
+  const kind = kindOf$4(a);
   if (kind === "working")
     return { color: "claude" };
   return kind === "failed" ? { color: "error" } : { dimColor: true };
@@ -8307,7 +8319,7 @@ function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (kindOf$3(a) === "done")
+  if (kindOf$4(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return lastStepSay(a);
 }
@@ -8352,7 +8364,7 @@ function markOf$1(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
+    }, GLYPH$1[KIND_STATUS[kindOf$4(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf$1(a), look: lookOf$3(a) });
   const alt = [lookOf$3(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -8405,7 +8417,7 @@ function sayTree(ui, a, ctx) {
   if (say === null || ctx.selected === a.id)
     return null;
   const isEnded = !isOpen(a) || isQuiet;
-  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$4(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -11826,7 +11838,7 @@ function filesText(files) {
   return `${words$2().files(files.length)}: ${names}${more}`;
 }
 
-const NONE$1 = { fresh: [], arrived: 0 };
+const NONE = { fresh: [], arrived: 0 };
 function cueKeeper() {
   let last = null;
   return {
@@ -11837,7 +11849,7 @@ function cueKeeper() {
       if (last !== null && last.sig === sig)
         return last.cues;
       const before = last?.seen.plan === seen.plan ? last.seen : null;
-      const cues = before === null ? NONE$1 : {
+      const cues = before === null ? NONE : {
         ...before.stand !== seen.stand ? { from: before.stand } : {},
         fresh: seen.done.flatMap((isDone, i) => isDone && before.done[i] !== true ? [i] : []),
         arrived: before.stand === seen.stand ? Math.max(0, seen.helpers - before.helpers) : 0
@@ -17179,7 +17191,7 @@ function endOf$1(call) {
   return call.isRunning === true || call.output === undefined ? "live" : "done";
 }
 function headOf(call, lang) {
-  const kind = kindOf$2(call.tool, call.input);
+  const kind = kindOf$3(call.tool, call.input);
   const word = kindWord(kind, lang);
   return { kind, head: `${word.charAt(0).toLocaleUpperCase(lang)}${word.slice(1)}`, mark: GLYPH$2[KIND_ICON[kind]] };
 }
@@ -17325,7 +17337,7 @@ function fileOf(input) {
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
 const toldOf = (call, lang, isWhole) => ({
-  kind: kindOf$2(call.tool, call.input),
+  kind: kindOf$3(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf$1(call.input, isWhole),
@@ -17379,7 +17391,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
+  return { kind: kindOf$3(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
 }
 async function detailOf($, draw, step) {
   const id = step.call?.tool_use_id;
@@ -17633,21 +17645,21 @@ function plainViewOf(parts, frame) {
 const PAGE = { dark: "#14131a", light: "#f9f7f2" };
 const GLASS = 0.66;
 const TIDEMARK_BASE = { page: PAGE, glass: GLASS };
-const NONE = ["#000000", 0];
 const DARK = {
-  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 0.7], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
-  day: { clear: { top: ["#93AACB", 0.8], horizon: ["#CFD3DA", 0.6], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 0.8], horizon: ["#B9B7C0", 0.75], haze: ["#A8A6B2", 0.2] } },
-  dusk: { clear: { top: ["#7550AD", 1], horizon: ["#FF7B3A", 1], haze: NONE }, dull: { top: ["#77708C", 0.85], horizon: ["#B88878", 0.9], haze: NONE } },
-  night: { clear: { top: ["#3243A0", 0.85], horizon: ["#5C5AA8", 0.8], haze: NONE }, dull: { top: ["#363A5E", 0.7], horizon: ["#4A4D70", 0.75], haze: NONE } }
+  dawn: { clear: { top: ["#4F69B8", 0.9], horizon: ["#FF9C80", 0.82], haze: ["#9A7FB0", 0.4] }, dull: { top: ["#6F7690", 0.8], horizon: ["#B79C92", 0.85], haze: ["#7D7C90", 0.45] }, storm: { top: ["#3B4060", 0.85], horizon: ["#83707A", 0.8], haze: ["#4A4C68", 0.5] } },
+  day: { clear: { top: ["#729CCE", 0.92], horizon: ["#A9CBE8", 0.68], haze: ["#7FA6D8", 0.5] }, dull: { top: ["#8C9DB8", 0.85], horizon: ["#AEBCD0", 0.7], haze: ["#8797AE", 0.5] }, storm: { top: ["#4A5470", 0.9], horizon: ["#8A93A6", 0.7], haze: ["#566079", 0.55] } },
+  dusk: { clear: { top: ["#5F4BB8", 1], horizon: ["#FF7A32", 1], haze: ["#A8508E", 0.5] }, dull: { top: ["#6D6888", 0.85], horizon: ["#BC8674", 0.9], haze: ["#756C86", 0.45] }, storm: { top: ["#3A3658", 0.9], horizon: ["#8A6268", 0.85], haze: ["#4A4360", 0.5] } },
+  night: { clear: { top: ["#2A3C9C", 0.95], horizon: ["#6668C4", 0.75], haze: ["#2B3580", 0.55] }, dull: { top: ["#363C62", 0.75], horizon: ["#50567E", 0.75], haze: ["#343A5C", 0.5] }, storm: { top: ["#262A4C", 0.85], horizon: ["#454C74", 0.75], haze: ["#262B48", 0.6] } }
 };
 const LIGHT = {
-  dawn: { clear: { top: ["#8FA8E6", 0.8], horizon: ["#FFA27A", 0.75], haze: NONE }, dull: { top: ["#A9A9B8", 0.8], horizon: ["#C9AFA6", 0.8], haze: NONE } },
-  day: { clear: { top: ["#7FB3EE", 0.9], horizon: ["#B9DAF6", 0.8], haze: ["#BBD5F0", 0.25] }, dull: { top: ["#9C9AA6", 0.8], horizon: ["#B4B2BC", 0.7], haze: ["#B4B2BC", 0.2] } },
-  dusk: { clear: { top: ["#8F7FD6", 0.85], horizon: ["#FF8A4C", 0.75], haze: NONE }, dull: { top: ["#A49CB8", 0.8], horizon: ["#C9A090", 0.8], haze: NONE } },
-  night: { clear: { top: ["#1E2A66", 0.8], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
+  dawn: { clear: { top: ["#86A6EE", 0.85], horizon: ["#FFA57E", 0.8], haze: ["#F3C4C4", 0.45] }, dull: { top: ["#A5A9BC", 0.8], horizon: ["#CDB2A8", 0.8], haze: ["#BDBAC6", 0.4] }, storm: { top: ["#8288A4", 0.85], horizon: ["#B79FA0", 0.8], haze: ["#9DA0B4", 0.5] } },
+  day: { clear: { top: ["#5FA6F2", 0.95], horizon: ["#CBE6FB", 0.8], haze: ["#A5D0F8", 0.5] }, dull: { top: ["#839AB8", 0.85], horizon: ["#BFCDDE", 0.8], haze: ["#AFC0D4", 0.5] }, storm: { top: ["#747C92", 0.9], horizon: ["#A5ACBA", 0.75], haze: ["#939BAC", 0.5] } },
+  dusk: { clear: { top: ["#8C7BDC", 0.9], horizon: ["#FF8E52", 0.8], haze: ["#EFA5BE", 0.45] }, dull: { top: ["#A098B8", 0.8], horizon: ["#CDA090", 0.8], haze: ["#B8AEBE", 0.4] }, storm: { top: ["#7D7698", 0.85], horizon: ["#B08C8A", 0.8], haze: ["#9A92A8", 0.5] } },
+  night: { clear: { top: ["#1F2E78", 0.82], horizon: ["#4A5CA6", 0.75], haze: ["#5E70B8", 0.35] }, dull: { top: ["#3A3E58", 0.8], horizon: ["#585C78", 0.75], haze: ["#70748C", 0.3] }, storm: { top: ["#2C3048", 0.8], horizon: ["#4C5070", 0.75], haze: ["#5C6080", 0.35] } }
 };
 const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT)[sky.phase][isDullOf(sky.weather) ? "dull" : "clear"];
+const kindOf = (weather) => weather === "storm" ? "storm" : isDullOf(weather) ? "dull" : "clear";
+const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT)[sky.phase][kindOf(sky.weather)];
 const WEATHER_INK = {
   dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }

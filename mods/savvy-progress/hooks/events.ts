@@ -26,6 +26,7 @@ import { crewNow, withRequest } from './crew-memory'
 import { moveCrew, requestOut, withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
+import { expectOutside } from './outside-watch'
 import { isShell, launchOf } from './outside'
 import { claimsWith, isNamedByOutput } from './outside-join'
 import type { Claim } from './outside-join'
@@ -168,6 +169,7 @@ function onLaunches(on: On): void {
 // the scene knows the run it started is this chat's (outside-join.ts). Antigravity's conversation id and Dimi's
 // record come with the output, so the claim is written as the call opens and given the id as it closes.
 async function claimLaunch($: EngineInterface, claim: Claim): Promise<void> {
+  expectOutside(claim.at)
   try {
     const same = (one: Claim): boolean => one.at === claim.at && one.by === claim.by && one.worker === claim.worker
     await update($, outsideClaims, list => (list.some(same) ? list.map(one => (same(one) ? claim : one)) : claimsWith(list, claim)))

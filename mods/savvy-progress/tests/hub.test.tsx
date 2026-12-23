@@ -1,7 +1,7 @@
 import { expect } from 'claude-code/testing'
 import type { CommandRunInput } from 'claude-code'
 
-import { HEARTBEAT_MS, SCAN_MS } from '../hooks/chats'
+import { READ_MS, SCAN_MS } from '../hooks/chats'
 import { hubDetailOf, isOwnOpen } from '../hooks/hub'
 import type { JobView } from '../hooks/job'
 import { setLang } from '../hooks/i18n'
@@ -174,11 +174,11 @@ const waitingElsewhere = (at: number) => ({ project: 'shop', title: 'Fix checkou
 test('a chat elsewhere adds itself to the card while it waits or works, and leaves once idle', WITH_HUB, async ($, on) => {
   const { world, clock } = await setup($, on, { store: { 'sessions/S2': waitingElsewhere(0) } })
   expect(await card($)).toMatchObject({ detail: '1 sohbet bekliyor', tone: 'idle' })
-  world.store.set('sessions/S2', { ...waitingElsewhere(HEARTBEAT_MS), state: 'working' })
-  await clock.advance(HEARTBEAT_MS)
+  world.store.set('sessions/S2', { ...waitingElsewhere(READ_MS.idle), state: 'working' })
+  await clock.advance(READ_MS.idle)
   expect(await card($)).toMatchObject({ detail: '1 sohbet çalışıyor', tone: 'live' })
-  world.store.set('sessions/S2', { ...waitingElsewhere(2 * HEARTBEAT_MS), state: 'idle' })
-  await clock.advance(HEARTBEAT_MS)
+  world.store.set('sessions/S2', { ...waitingElsewhere(2 * READ_MS.idle), state: 'idle' })
+  await clock.advance(READ_MS.idle)
   expect(await card($)).toMatchObject({ detail: '', tone: 'idle' })
 })
 

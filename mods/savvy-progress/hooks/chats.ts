@@ -4,6 +4,7 @@ import { dressIn, sharedDressOf } from './home-dress'
 import { lookOf } from './identity'
 import { HANDED } from './main-run'
 import { isWorking } from './crew-state'
+import { baseName } from './kit/os-path'
 
 // The other chats on this machine, their pure half. Each session keeps one small heartbeat in this
 // plugin's store under its own key, so two sessions never write the same value; each reads the
@@ -11,11 +12,15 @@ import { isWorking } from './crew-state'
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
-/** How often a session writes its heartbeat while nothing changes, and reads the others'. */
+/** How often a session at work writes its heartbeat while nothing changes. */
 export const HEARTBEAT_MS = 30 * SECOND
-/** How often a session says a change in its agents and reads the others': an agent shows elsewhere within this. */
+/** The same for an idle one. Never near STALE_MS: any reader, a chat on an older build too, prunes a beat that old. */
+export const IDLE_BEAT_MS = MINUTE
+/** How often a session looks whether it has a change to say, or whether its own reading of the others is due. */
 export const SCAN_MS = 5 * SECOND
-/** A heartbeat older than this belongs to a session that is gone (four missed beats): it is pruned. */
+/** How often the others are read: every read is one store value for each chat open on the machine. */
+export const READ_MS = { shown: 15 * SECOND, busy: HEARTBEAT_MS, idle: MINUTE, unseen: 2 * MINUTE } as const
+/** A heartbeat older than this belongs to a session that is gone (an idle one missed two): it is pruned. */
 export const STALE_MS = 2 * MINUTE
 export const KEY_PREFIX = 'sessions/'
 export const TITLE_MAX = 40
@@ -44,7 +49,7 @@ export const titleOf = (text: string): string => {
 }
 
 /** The last part of a path: the repository's or the folder's name. */
-export const projectOf = (path: string): string => path.replace(/\/+$/, '').split('/').at(-1) || path
+export const projectOf = (path: string): string => baseName(path)
 
 export const blankSelf = (at: number): SelfChat => ({ id: '', project: '', title: '', isWorking: false, asks: [], since: at })
 

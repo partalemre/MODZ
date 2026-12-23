@@ -329,6 +329,21 @@ test('watch: a silent job turns quiet after 3 minutes and is gone after 10, neve
   expect((await stateOf($, 'outsideLive')).runs).toEqual([])
 })
 
+test('watch: a job over is looked at once a minute, one at work and one too new for its record at every look', WITH_READER, async ($, on) => {
+  const OVER = '20270104-090000-cd34'
+  const BARE = '20270105-101600-ef56'
+  const disk: Disk = { jobs: { [ID]: jobOf(), [OVER]: jobOf({ id: OVER, durum: 'tamam' }), [BARE]: jobOf({ id: BARE, durum: 'tamam' }, 0) }, isThere: true, asked: [] }
+  const { beat } = await machine($, on, { disk })
+  await beat()
+  const looksAt = (job: string) => disk.asked.filter(one => one === `stat ${ROOT}/${job}/durum.json`).length
+  disk.asked.length = 0
+  await beat(30 * SECOND)
+  // The third one's record is years old: settled without ever being read.
+  expect([looksAt(ID), looksAt(OVER), looksAt(BARE)]).toEqual([6, 0, 0])
+  await beat(30 * SECOND)
+  expect([looksAt(ID), looksAt(OVER), looksAt(BARE)]).toEqual([12, 1, 1])
+})
+
 test('watch: no folder costs one stat a look; not named in the environment, Dimi costs nothing at all', WITH_READER, async ($, on) => {
   const disk: Disk = { jobs: {}, isThere: false, asked: [] }
   const { beat } = await machine($, on, { disk })

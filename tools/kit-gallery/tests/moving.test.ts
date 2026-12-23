@@ -91,7 +91,7 @@ test('motion rules come only with the drawings that use them', () => {
 })
 
 // Reduced motion drops every animation, so a piece rests at its own rule: the flash must rest unseen.
-const restingRule = (css: string, name: string): string => new RegExp(`\\.${name}\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+const restingRule = (css: string, name: string): string => [...css.matchAll(new RegExp(`\\.${name}\\{([^}]*)\\}`, 'g'))].map(match => match[1]).join(';')
 
 test('under reduced motion a changed drawing keeps no flash over it, and a done mark rests drawn', () => {
   const css = motionCss('<rect class="m-flash"/><path class="m-draw"/>')
@@ -124,12 +124,15 @@ test('a meter that did not move, came from empty, or was first drawn does not sl
   expect(animate(meterAt(0.8), { cue: { phase: 'still', order: 0 }, before: meterAt(0.4) })).not.toContain('m-from')
 })
 
-test('a done mark draws itself only when the drawing turns done', () => {
+test('only a done mark that is new draws itself', () => {
   const turned = change(wrap('<text>3/4</text>'), wrap(`${check(0)}<text>4/4</text>`))
-  const stayed = change(wrap(`${check(0)}<text>4/4</text>`), wrap(`${check(0)}${check(20)}<text>5/5</text>`))
+  const added = change(wrap(`${check(0)}<text>4/4</text>`), wrap(`${check(0)}${check(20)}<text>5/5</text>`))
+  const stayed = change(wrap(`${check(0)}<text>4/4</text>`), wrap(`${check(0)}<text>4/5</text>`))
 
   expect(turned).toMatch(/<path [^>]*data-m-done=""[^>]*class="m-draw" pathLength="1"/)
   expect(turned).toContain('@keyframes m-draw')
+  expect(added.match(/class="m-draw"/g)?.length).toBe(1)
+  expect(added.indexOf('class="m-draw"')).toBeGreaterThan(added.indexOf('data-m-done'))
   expect(stayed).not.toContain('m-draw')
 })
 

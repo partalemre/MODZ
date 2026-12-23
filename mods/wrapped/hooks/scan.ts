@@ -1,6 +1,8 @@
 // Reading a year of transcripts under `<config>/projects`. They run to gigabytes, so `awk` walks them once and
 // prints only totals. Read only. A reply, tool call or prompt counts once by its id, however many forks copy it.
 
+import { slashed } from './kit/os-path'
+
 export type ScanEntry = { name: string; kind: string; size: number; mtimeMs: number }
 export type ListDir = (dir: string) => Promise<readonly ScanEntry[]>
 
@@ -30,6 +32,7 @@ export type Raw = {
 const JSONL = '.jsonl'
 const META = '.meta.json'
 
+// scan-plain.ts counts by the same rules where there is no awk: a change here is made there too.
 // The script stays ASCII (`\304\261` is the Turkish dotless i), so no spawn can garble it. The paths come in on
 // stdin, so their number meets no argument limit. Each record is one line; END prints the
 // totals first and the file counts last, since a very long output is cut at its end.
@@ -188,7 +191,8 @@ export function parseOutput(output: string): Raw {
 // `<config>/projects/<project>/<session>.jsonl` → `<config>/projects`; '' for no path.
 export function rootOf(transcript: string): string {
   if (!transcript.endsWith(JSONL)) return ''
-  const folder = transcript.slice(0, Math.max(0, transcript.lastIndexOf('/')))
+  const path = slashed(transcript)
+  const folder = path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
   return folder.slice(0, Math.max(0, folder.lastIndexOf('/')))
 }

@@ -333,6 +333,14 @@ test('a failed encode says why and still removes the frames', FILM_TEST, async (
   expect(runs.map(run => run[0])).not.toContain('open')
 })
 
+test('with no HOME set the picture is saved in the person\'s own Downloads', async ($: any, on: any) => {
+  const { ui, clock, written } = await opened($, on, { awk: READS, sips: 1, home: { USERPROFILE: '/profiles/me' } })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'copy-image' })
+
+  expect([...written.keys()]).toEqual(['/profiles/me/Downloads/wrapped-2026.svg'])
+})
+
 test('sharing on X with no converter opens the post but never says the image is ready to paste', async ($: any, on: any) => {
   const { ui, clock, runs } = await opened($, on, { awk: READS, sips: 1 })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)

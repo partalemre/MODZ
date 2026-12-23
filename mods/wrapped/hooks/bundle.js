@@ -324,7 +324,7 @@ function modelLabel(id) {
   const family = parts[1] ?? "";
   return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${parts[2]}${parts[3] === undefined ? "" : `.${parts[3]}`}`;
 }
-function agentRows(raw) {
+function agentRows$1(raw) {
   return [...raw.agents].sort((a, b) => b.tools - a.tools || b.runs - a.runs).slice(0, AGENT_ROWS);
 }
 function topIn(rows, month) {
@@ -389,7 +389,7 @@ function wrappedOf(raw, spec) {
     agentRuns: sumOf(raw.agents.map((agent) => agent.runs)),
     agentTools: sumOf(raw.agents.map((agent) => agent.tools)),
     agentTokens: sumOf(raw.agents.map((agent) => agent.tokens)),
-    agents: agentRows(raw),
+    agents: agentRows$1(raw),
     hardest: raw.hardest,
     months: monthsOf(raw),
     projectKinds: {},
@@ -1518,7 +1518,7 @@ const TAU = 2 * Math.PI;
 const ECHO_S = 0.375;
 const ECHO_BACK = 0.34;
 const DUCK = { depth: 0.42, fall: 9 };
-const DRIVE = 0.9;
+const DRIVE$1 = 0.9;
 const CEILING = 0.89;
 const FADE_S = 1.6;
 const BLOCK = 32;
@@ -1636,7 +1636,7 @@ function mixdown(m) {
   let peak = 0;
   for (const side of ["l", "r"]) {
     for (let i = 0;i < length; i += 1) {
-      const sample = Math.tanh(((m.music[side][i] + m.wet[side][i]) * duck[i] + m.drums[side][i]) * DRIVE);
+      const sample = Math.tanh(((m.music[side][i] + m.wet[side][i]) * duck[i] + m.drums[side][i]) * DRIVE$1);
       out[side][i] = sample;
       peak = Math.max(peak, Math.abs(sample));
     }
@@ -2297,6 +2297,12 @@ function withHome(ui, tree, home) {
   }, HomeButton(ui, onHome, title), tree);
 }
 
+const DRIVE = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const isWindowsPath = (path) => DRIVE.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const homeFrom = async (get) => await get("HOME") || await get("USERPROFILE") || "";
+
 const FIRST_PINNED = 1e9;
 const pins = new Map;
 function handleFor(id) {
@@ -2404,7 +2410,7 @@ function sharedLine(shared) {
 }
 
 const JSONL = ".jsonl";
-const META = ".meta.json";
+const META$1 = ".meta.json";
 const AWK = String.raw`
 function grab(re, line) { return match(line, re) ? substr(line, RSTART, RLENGTH) : "" }
 function value(frag) { sub(/^"[^"]*":"?/, "", frag); sub(/"$/, "", frag); return frag }
@@ -2495,7 +2501,7 @@ async function projectFiles(list, dir, sinceMs) {
       continue;
     const inside = await list(`${dir}/${entry.name}/subagents`).catch(() => []);
     for (const agent of inside)
-      if ((agent.name.endsWith(JSONL) || agent.name.endsWith(META)) && agent.mtimeMs >= sinceMs)
+      if ((agent.name.endsWith(JSONL) || agent.name.endsWith(META$1)) && agent.mtimeMs >= sinceMs)
         paths.push(`${dir}/${entry.name}/subagents/${agent.name}`);
   }
   return paths;
@@ -2505,7 +2511,7 @@ async function transcriptPaths(list, root, sinceMs) {
   for (const project of await list(root))
     if (project.kind === "dir")
       paths.push(...await projectFiles(list, `${root}/${project.name}`, sinceMs));
-  return [...paths.filter((path) => path.endsWith(META)), ...paths.filter((path) => !path.endsWith(META))];
+  return [...paths.filter((path) => path.endsWith(META$1)), ...paths.filter((path) => !path.endsWith(META$1))];
 }
 const count = (text) => {
   const value = Number(text);
@@ -2553,13 +2559,235 @@ function parseOutput(output) {
 function rootOf(transcript) {
   if (!transcript.endsWith(JSONL))
     return "";
-  const folder = transcript.slice(0, Math.max(0, transcript.lastIndexOf("/")));
+  const path = slashed(transcript);
+  const folder = path.slice(0, Math.max(0, path.lastIndexOf("/")));
   return folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
 }
 
+const USE = /"type":"tool_use","id":"(toolu_[A-Za-z0-9_-]+)","name":"([^"]+)"/g;
+const FILE = /"file_path":"([^"]+)"/;
+const FILE_WITHIN = 59;
+const hasUse = (line) => line.includes('"type":"tool_use"');
+function usesOf(line) {
+  return [...line.matchAll(USE)].map((match) => {
+    const rest = line.slice(match.index + match[0].length);
+    const file = FILE.exec(rest);
+    return { id: match[1] ?? "", name: match[2] ?? "", ...file !== null && file.index < FILE_WITHIN ? { file: file[1] } : {} };
+  });
+}
+
+const TAB = "\t";
+const HOUR_CHARS = 13;
+const MONTH_DIGITS = 2;
+const WORKTREE = /(?:\/|\\\\)\.claude(?:\/|\\\\)worktrees(?:\/|\\\\).*/;
+const META = /\.meta\.json$/;
+const RIGHT = ["absolutely right", "You're right", "aklısın"];
+const STOP = ['"text":"[Request interrupted by user', '"content":"[Request interrupted by user'];
+const NOT_TYPED = ['"toolUseResult"', '"tool_result"', '"promptSource":"system"'];
+const TEXT_REPLY = '"content":[{"type":"text","text":"';
+const ORIGIN = '"origin":{"kind":"';
+const EDITS = new Set(["Edit", "Write", "MultiEdit"]);
+const add = (counts, key, by = 1) => void counts.set(key, (counts.get(key) ?? 0) + by);
+const textOf = (line, key) => new RegExp(`"${key}":"([^"]*)"`).exec(line)?.[1] ?? "";
+const numberOf = (line, key) => Number(new RegExp(`"${key}":([0-9.]+)`).exec(line)?.[1] ?? 0);
+const hasAny = (line, marks) => marks.some((mark) => line.includes(mark));
+
+class YearCount {
+  spec;
+  tables = { P: new Map, R: new Map, T: new Map, O: new Map, C: new Map, S: new Map, F: new Map, M: new Map };
+  agents = new Map;
+  costs = new Map;
+  active = new Set;
+  seen = new Set;
+  praised = new Set;
+  stops = 0;
+  tokens = 0;
+  constructor(spec) {
+    this.spec = spec;
+  }
+  line(path, text) {
+    if (META.test(path))
+      this.meta(path, text);
+    else if (text.includes('"type":"cost-state"'))
+      this.cost(path, text);
+    else if (text.includes('"type":"user"'))
+      this.prompt(path, text);
+    else if (text.includes('"type":"assistant"'))
+      this.reply(path, text);
+  }
+  isNew(id) {
+    const isFirst = !this.seen.has(id);
+    this.seen.add(id);
+    return isFirst;
+  }
+  hourIn(text) {
+    const hour = textOf(text, "timestamp").slice(0, HOUR_CHARS);
+    const { bounds } = this.spec;
+    return hour >= (bounds[0] ?? "") && hour < (bounds.at(-1) ?? "") ? hour : null;
+  }
+  monthOf(hour) {
+    const month = Math.max(1, this.spec.bounds.slice(0, -1).filter((start) => hour >= start).length);
+    return `${this.spec.year}-${String(month).padStart(MONTH_DIGITS, "0")}`;
+  }
+  agent(path) {
+    const known = this.agents.get(path) ?? { type: "", tokens: 0, tools: 0, description: "" };
+    this.agents.set(path, known);
+    return known;
+  }
+  meta(path, text) {
+    const description = /"description":"((?:[^"\\]|\\.)*)"/.exec(text)?.[1] ?? "";
+    Object.assign(this.agent(path.replace(META, ".jsonl")), { type: textOf(text, "agentType"), description });
+  }
+  cost(path, text) {
+    const start = /"startTime":(\d+)/.exec(text)?.[1] ?? path;
+    const known = this.costs.get(start);
+    this.costs.set(start, { cost: Math.max(known?.cost ?? 0, numberOf(text, "totalCostUSD")), added: Math.max(known?.added ?? 0, numberOf(text, "totalLinesAdded")), path });
+  }
+  prompt(path, text) {
+    const hour = this.hourIn(text);
+    if (hour === null)
+      return;
+    if (isAgentFile(path))
+      return void (this.agent(path).month ??= this.monthOf(hour));
+    if (hasAny(text, ['"isSidechain":true', '"isMeta":true']))
+      return;
+    const id = textOf(text, "uuid");
+    if (id !== "" && !this.isNew(id))
+      return;
+    if (hasAny(text, STOP))
+      return void (this.stops += 1);
+    if (hasAny(text, NOT_TYPED) || text.includes(ORIGIN) && !text.includes(`${ORIGIN}human"`))
+      return;
+    add(this.tables.P, hour);
+    add(this.tables.S, path);
+    const place = textOf(text, "cwd").replace(WORKTREE, "");
+    if (place === "")
+      return;
+    add(this.tables.C, place);
+    add(this.tables.M, `${this.monthOf(hour)}${TAB}${place}`);
+  }
+  reply(path, text) {
+    const hour = this.hourIn(text);
+    if (hour === null)
+      return;
+    this.active.add(path);
+    const id = /"id":"(msg_[A-Za-z0-9]+)"/.exec(text)?.[1] ?? "";
+    if (id !== "" && this.isNew(id))
+      this.answer(path, { hour, text });
+    if (!isAgentFile(path) && text.includes(TEXT_REPLY) && hasAny(text, RIGHT))
+      this.praised.add(id);
+    if (hasUse(text))
+      this.uses(path, text);
+  }
+  answer(path, at) {
+    add(this.tables.R, at.hour);
+    const model = /"model":"(claude-[^"]*)"/.exec(at.text)?.[1];
+    const tokens = numberOf(at.text, "output_tokens");
+    this.tokens += tokens;
+    if (model !== undefined)
+      add(this.tables.O, model);
+    if (!isAgentFile(path))
+      return;
+    const agent = this.agent(path);
+    agent.tokens += tokens;
+    agent.model ??= model;
+  }
+  uses(path, text) {
+    for (const use of usesOf(text)) {
+      if (!this.isNew(use.id))
+        continue;
+      add(this.tables.T, use.name);
+      if (isAgentFile(path))
+        this.agent(path).tools += 1;
+      if (EDITS.has(use.name) && use.file !== undefined)
+        add(this.tables.F, use.file);
+    }
+  }
+  rows() {
+    const spent = [...this.costs.values()].filter((one) => this.active.has(one.path));
+    const sum = (pick) => spent.reduce((total, one) => total + pick(one), 0);
+    const { S, F, ...tables } = this.tables;
+    return [
+      ["X", this.stops, this.praised.size, sum((one) => one.cost), sum((one) => one.added), this.tokens].join(TAB),
+      ...agentRows([...this.agents.values()].filter((agent) => agent.month !== undefined)),
+      ...Object.entries(tables).flatMap(([kind, counts]) => [...counts].map(([key, count]) => [kind, key, count].join(TAB))),
+      ...[...S.values()].map((count) => `S${TAB}${count}`),
+      ...[...F].filter(([, count]) => count > 1).map(([file, count]) => ["F", file, count].join(TAB))
+    ].join(`
+`);
+  }
+}
+const isAgentFile = (path) => path.includes("/subagents/");
+function agentRows(agents) {
+  const best = agents.reduce((top, agent) => top === null || agent.tools > top.tools ? agent : top, null);
+  if (best === null)
+    return [];
+  const nameOf = (agent) => agent.type || "agent";
+  const months = new Map;
+  for (const agent of agents)
+    add(months, `${agent.month}${TAB}${nameOf(agent)}`);
+  const totals = [...new Set(agents.map(nameOf))].map((type) => {
+    const runs = agents.filter((agent) => nameOf(agent) === type);
+    const total = (pick) => runs.reduce((sum, agent) => sum + pick(agent), 0);
+    return ["G", type, runs.length, total((a) => a.tools), total((a) => a.tokens), topModel(runs)].join(TAB);
+  });
+  return [
+    ["B", nameOf(best), best.tools, best.tokens, best.description, best.model ?? ""].join(TAB),
+    ...totals,
+    ...[...months].map(([key, count]) => ["N", key, count].join(TAB))
+  ];
+}
+function topModel(runs) {
+  const models = new Map;
+  for (const { model } of runs)
+    if (model !== undefined)
+      add(models, model);
+  return [...models].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))[0]?.[0] ?? "";
+}
+const PIECE_BYTES = 4 * 1024 * 1024;
+async function countYear(read, files, spec) {
+  const year = new YearCount(spec);
+  for (const { path, size } of files) {
+    let rest = "";
+    for (let offset = 0;offset < size; offset += PIECE_BYTES) {
+      const piece = await read(path, { offset, length: Math.min(PIECE_BYTES, size - offset) }).catch(() => null);
+      if (piece === null)
+        break;
+      const lines = `${rest}${piece}`.split(`
+`);
+      rest = lines.pop() ?? "";
+      for (const line of lines)
+        year.line(path, line);
+    }
+    if (rest !== "")
+      year.line(path, rest);
+  }
+  return year.rows();
+}
+
+const SCAN_TIMEOUT_MS = 600000;
+const REASON_CHARS = 200;
+async function yearRows(io, at) {
+  const bounds = yearBounds(at.year);
+  const argv = ["awk", "-v", `YEAR=${at.year}`, "-v", `BOUNDS=${bounds.join(",")}`, AWK];
+  const ran = await io.run(argv, { stdin: at.paths.join(`
+`), timeoutMs: SCAN_TIMEOUT_MS }).catch((error) => {
+    if (isMissing(error))
+      return null;
+    throw error;
+  });
+  if (ran === null) {
+    const files = await Promise.all(at.paths.map(async (path) => ({ path, size: await io.sizeOf(path).catch(() => 0) })));
+    return countYear(io.read, files, { year: at.year, bounds });
+  }
+  if (ran.exitCode !== 0)
+    throw new Error(ran.stderr.trim().slice(0, REASON_CHARS) || `awk ended with ${ran.exitCode}`);
+  return ran.stdout;
+}
+const isMissing = (error) => /ENOENT|not found/i.test(error instanceof Error ? error.message : String(error));
+
 const PANE = "wrapped";
 const IDLE = { status: "idle" };
-const SCAN_TIMEOUT_MS = 600000;
 const FILM_STEP_TIMEOUT_MS = 180000;
 const YEAR = /^20\d\d$/;
 const DEFAULT_COLUMNS = 40;
@@ -2576,16 +2804,18 @@ async function writeHub($, wrapped) {
   const t = words();
   await $.state.set({ plugin: "wrapped", key: "hub" }, { pane: PANE, detail: wrapped === null ? "" : t.hubDetail(wrapped), tone: wrapped === null ? "idle" : "ok", at: await $.clock.now(), title: t.paneTitle, hint: t.hubHint, icon: "star", section: "meter" });
 }
+const scanIo = ($) => ({
+  run: (argv, init) => $.process.run(argv, init),
+  sizeOf: async (path) => (await $.fs.stat(path)).size,
+  read: (path, range) => $.fs.read(path, range)
+});
+const homeOf = ($) => homeFrom((name) => name === "HOME" ? $.env.get("HOME") : $.env.get("USERPROFILE"));
 async function scanYear($, year) {
   const root = await read($, rootAtom);
   if (root === "")
     throw new Error(words().noRoot);
   const paths = await transcriptPaths((dir) => $.fs.list(dir), root, new Date(year, 0, 1).getTime());
-  const ran = await $.process.run(["awk", "-v", `YEAR=${year}`, "-v", `BOUNDS=${yearBounds(year).join(",")}`, AWK], { stdin: paths.join(`
-`), timeoutMs: SCAN_TIMEOUT_MS });
-  if (ran.exitCode !== 0)
-    throw new Error(ran.stderr.trim().slice(0, 200) || `awk ended with ${ran.exitCode}`);
-  const raw = parseOutput(ran.stdout);
+  const raw = parseOutput(await yearRows(scanIo($), { paths, year }));
   const wrapped = wrappedOf(raw, { year, readAt: await $.clock.now() });
   if (wrapped === null)
     return null;
@@ -2654,7 +2884,7 @@ function filmIo($) {
   };
 }
 async function runFilm($, spec) {
-  const home = await $.env.get("HOME");
+  const home = await homeOf($);
   const temp = await $.env.get("TMPDIR");
   const dir = `${(typeof temp === "string" && temp !== "" ? temp : "/tmp").replace(/\/+$/, "")}/wrapped-film-${spec.wrapped.year}`;
   const out = `${home}/Downloads/wrapped-${spec.wrapped.year}.mp4`;
@@ -2701,7 +2931,7 @@ function navTree($, ui, view, count) {
   }, t.page(view.page + 1, count)));
 }
 const shareIo = ($) => ({
-  home: () => $.env.get("HOME"),
+  home: () => homeOf($),
   write: (path, text) => $.fs.write(path, text),
   run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs })
 });

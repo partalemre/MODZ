@@ -452,6 +452,8 @@ declare module 'claude-code' {
       // The project room whose teammate chip the strip draws now, or null; transceiver reads it so its own notice
       // above the prompt does not say the same line twice.
       teamShown: { roomId: string } | null
+      /** Steps on when the desktop's scene is to be drawn again, its next beat with it (hooks/foot-hook.tsx). */
+      footBeat: number
     }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     // `drawn` lists the pages the hub draws in its own pane; `act` is a press on one of them (hooks/page-act.ts).

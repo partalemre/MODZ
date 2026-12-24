@@ -1,0 +1,193 @@
+// The foot scene in the surface's own boxes (hooks/foot-hook.tsx lays it): the land, what grows on it, the plan and
+// every crab. It is drawn by the hook and needs nothing loaded, so it is there whatever becomes of the scene's Clients.
+// Where they run, they move it and open its cards; where they do not (the owner's laptop, a whole evening, 2026-12-24),
+// the hook draws it a beat on now and then. The parts are drawn by the Clients' own
+// modules, called here by hand.
+import Foot, { crabFrame } from './foot-client'
+import type { FootCrab, FootProps } from './foot-client'
+import Far, { RANGES, waveOf } from './foot-far'
+import type { GroundProps } from './foot-far'
+import { FOOT_CELL, cellWidth, screenScale } from './foot-grain'
+import { cells, ink } from './foot-ink'
+import type { InkBox } from './foot-ink'
+import { FOOT_ROWS, GRID, crabGround, dotFor } from './foot-lay'
+import Life from './foot-life'
+import type { LifeProps } from './foot-life'
+import Near from './foot-near'
+import Plan from './foot-plan'
+import type { PlanProps } from './foot-plan'
+import { covering } from './foot-sprite'
+import { rgbOf } from './sky-palette'
+
+type Ui = Record<string, any>
+type Node = { type?: unknown; props?: Record<string, any>; children?: unknown }
+/** A box of the scene as the surface is told it: its key says what it is part of; `size`: the characters it takes. */
+type Part = { key: string; node: unknown; size: number }
+
+const ROWS = FOOT_ROWS.rest
+
+const childrenOf = (node: Node): unknown[] => [node.children, node.props?.children].flat(9).filter(child => typeof child === 'object' && child !== null)
+
+const sizeOf = (nodes: unknown): number => JSON.stringify(nodes)?.length ?? 0
+const part = (key: string, node: unknown): Part => ({ key, node, size: sizeOf(node) + 1 })
+
+// Each layer as last worked out, by its place, and what it was worked out by: a beat of the scene changes the crabs at
+// work and what lives on the land, and nothing else of it is laid out again.
+const kept = new Map<string, { by: string; parts: Part[] }>()
+function once(place: string, facts: unknown, draw: () => Part[]): Part[] {
+  const by = JSON.stringify([cellWidth(), screenScale(), facts])
+  const last = kept.get(place)
+  if (last?.by === by) return last.parts
+  const parts = draw()
+  kept.set(place, { by, parts })
+
+  return parts
+}
+
+// What a Client's module draws, without its surface: its boxes, each with its key. `state`: the module's own, if any.
+function partsOf(ui: Ui, module: unknown, props: unknown, state?: unknown): Part[] {
+  const surface = { elements: ui, state, columns: 0, rows: ROWS, beneath: [], isWindowFocused: true, isMotionReduced: true, setState: (state: unknown) => void (surface.state = state), every: () => () => undefined, onPointer: () => () => undefined, post: () => undefined }
+  const tree = (module as (props: unknown, surface: unknown) => unknown)(props, surface) as Node
+
+  return childrenOf(tree).map(node => part(String((node as Node).props?.key ?? (node as { key?: unknown }).key ?? ''), node))
+}
+
+// --- The land. ------------------------------------------------------------------------------------------------
+
+// The land thins out over this much at both ends, in points, in so many strips, and no far tree stands there; its line
+// is laid in steps this high. Behind it the conversation's words pass out of sight; it has no edge of its own.
+const SHORE = { wide: 72, strips: 6 }
+const STEP = { x: 6, y: 3 }
+
+const mixed = (colour: string, over: number, share: number): [number, number, number] => rgbOf(colour).map(n => Math.round(n * (1 - share) + over * share)) as [number, number, number]
+
+function land(ui: Ui, cols: number, ground: string): Part[] {
+  const wide = cols * cellWidth()
+  const shore = Math.min(SHORE.wide, wide / 4)
+  const inks = [mixed(ground, 255, 0.045), mixed(ground, 0, 0.26)]
+
+  return RANGES.flatMap((range, r) => {
+    const rgb = inks[r]?.join(',')
+    const high = (x: number): number => Math.round(waveOf(range, x) / STEP.y) * STEP.y
+    const strip = shore / SHORE.strips
+    const ends = Array.from({ length: SHORE.strips }, (_, i) => {
+      const share = (i + 1) / (SHORE.strips + 1)
+      const c = `rgba(${rgb},${cells(share * share * (3 - 2 * share))})`
+
+      return [i * strip, wide - (i + 1) * strip].map((x, end) => ({ key: `${range.key}${end}${i}`, x, lift: 0, w: strip, h: high(x), c }))
+    }).flat()
+    const runs: InkBox[] = []
+    for (let x = shore; x < wide - shore; x += STEP.x) {
+      const w = Math.min(STEP.x, wide - shore - x)
+      const last = runs.at(-1)
+      if (last !== undefined && last.h === high(x)) last.w += w
+      else runs.push({ key: `${range.key}${runs.length}`, x, lift: 0, w, h: high(x), c: `rgb(${rgb})` })
+    }
+
+    return [...ends, ...runs].map(box => part('land', ink(ui, ROWS, { ...box, key: `land-${box.key}` })))
+  })
+}
+
+// --- The crabs. -----------------------------------------------------------------------------------------------
+
+type Pixels = (string | undefined)[][]
+const OFF = 4
+const SPAN = 40
+
+function pixelsOf(crab: FootCrab, isUp: boolean): Pixels {
+  const grid: Pixels = Array.from({ length: SPAN }, () => Array.from({ length: SPAN }, () => undefined))
+  for (const [x, y, wide, tall, c] of crabFrame(crab, isUp)) {
+    for (const row of grid.slice(Math.max(0, y + OFF), y + OFF + tall)) row.fill(c, Math.max(0, x + OFF), Math.min(SPAN, x + OFF + wide))
+  }
+
+  return grid
+}
+
+const isSolid = (c: string | undefined): boolean => c !== undefined && !c.startsWith('rgba')
+
+/** One crab where it stands. `isMoved`: a Client steps it on top of this, so of one at work only the pixels its Client
+ *  paints over at both strides are drawn: whole to look at while the Client is slow to come, and never seen past it. */
+export function stillCrab(ui: Ui, props: FootProps, seat: number, isMoved: boolean, isUp = true): unknown[] {
+  const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
+  const at = crabGround(props, props.cols)[seat]
+  if (crab === undefined || at === undefined) return []
+  const up = pixelsOf(crab, isMoved || isUp)
+  const down = isMoved && crab.isMoving ? pixelsOf(crab, false) : undefined
+  const dot = dotFor(crab)
+
+  return covering(up.map((row, y) => row.map((c, x) => (down === undefined || isSolid(down[y]?.[x]) ? c : undefined)))).map(([x, y, w, h, c], i) =>
+    ink(ui, ROWS, { key: `${crab.id}-${i}`, x: at.x + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
+  )
+}
+
+// The session crab's thought, as its own module draws it.
+const thoughtOf = (ui: Ui, props: FootProps): Part[] => partsOf(ui, Foot, { ...props, only: props.lead.id }).filter(one => one.key.startsWith('th'))
+
+// --- The whole scene. -----------------------------------------------------------------------------------------
+
+// A drawing may be 100000 characters at most, with all the Clients are told in it.
+export const TREE_MOST = 92_000
+
+// What stands on the land for its own sake, by the first letters of its key: left out, one by one, where a full scene
+// has no room for it. The mill, the cabin, the pond, the plan and the crabs always stand.
+const GROWTH = /^(e|far|near|g|rf|rt)(\d+)/
+const thingOf = (key: string): string | undefined => {
+  const found = GROWTH.exec(key)
+
+  return found === null ? undefined : `${found[1]?.replace(/^r[ft]$/, 'r')}${found[2]}`
+}
+
+/** Where the scene is in its motion: `beat` turns the strides, `t` is the clock of what lives on the land (foot-life.tsx). */
+export type Beat = { beat: number; t: number }
+export type StillScene = { back: unknown[]; helpers: unknown[][]; plan: unknown[]; lead: unknown[] }
+export type StillFacts = { props: FootProps; ground: GroundProps; plan: PlanProps; life: LifeProps; ink: string | null; isMoved: boolean; spent: number; beat: Beat }
+
+const nodesOf = (parts: readonly Part[]): unknown[] => parts.map(one => one.node)
+const total = (parts: readonly Part[]): number => parts.reduce((sum, one) => sum + one.size, 0)
+
+// One crab at the stride whose turn it is; helpers one after another step at other times.
+function crabOf(ui: Ui, { props, ground, isMoved, beat }: StillFacts, seat: number): Part[] {
+  const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
+  if (crab === undefined || crab.landsIn > 0) return []
+  const isUp = !crab.isMoving || (beat.beat + seat) % 2 === 0
+
+  return once(`crab-${seat}-${isUp}`, [ground.cols, ground.laid, crab.id, crab.size, crab.isMoving, crab.rects, isMoved], () => stillCrab(ui, props, seat, isMoved, isUp).map(node => part(crab.id, node)))
+}
+
+/** The scene in the order it is laid: the land with all that stands and lives on it, each helper, the plan's road, the
+ *  session crab. `isMoved`: Clients move it, draw what moves and open the cards; `spent`: the
+ *  characters they take. */
+export function stillScene(ui: Ui, facts: StillFacts): StillScene {
+  const { props, ground, isMoved, beat } = facts
+  const wide = props.cols * cellWidth()
+  const isInland = ({ node }: Part): boolean => {
+    const x = Number((node as Node).props?.left ?? 0) * cellWidth()
+
+    return x > SHORE.wide && x < wide - SHORE.wide
+  }
+  const helpers = props.helpers.map((_, i) => crabOf(ui, facts, i + 1))
+  const plan = once('plan', facts.plan, () => partsOf(ui, Plan, facts.plan))
+  const thought = isMoved || !props.lead.isMoving ? [] : once('thought', ground, () => thoughtOf(ui, props))
+  const lead = [...crabOf(ui, facts, 0), ...thought]
+  const back = [
+    ...once('land', [props.cols, facts.ink], () => (facts.ink === null ? [] : land(ui, props.cols, facts.ink))),
+    ...once('far', ground, () => partsOf(ui, Far, ground).filter(one => !/^[fn]\d/.test(one.key) && (!/^e\d/.test(one.key) || isInland(one)))),
+    ...once('near', ground, () => partsOf(ui, Near, ground)),
+    ...(isMoved ? [] : partsOf(ui, Life, facts.life, { t: beat.t, ref: { props: facts.life, beat: 0 } })),
+  ]
+  let left = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter(one => thingOf(one.key) === undefined))
+  const things = new Map<string, number>()
+  for (const { key, size } of back) {
+    const name = thingOf(key)
+    if (name !== undefined) things.set(name, (things.get(name) ?? 0) + size)
+  }
+  // Every other one first, so a scene that is short of room thins out all along and not at one end.
+  const names = [...things.keys()]
+  const stays = new Set<string>()
+  for (const name of [...names.filter((_, i) => i % 2 === 0), ...names.filter((_, i) => i % 2 === 1)]) {
+    left -= things.get(name) ?? 0
+    if (left >= 0) stays.add(name)
+  }
+
+  return { back: nodesOf(back.filter(one => thingOf(one.key) === undefined || stays.has(thingOf(one.key) ?? ''))), helpers: helpers.map(nodesOf), plan: nodesOf(plan), lead: nodesOf(lead) }
+}

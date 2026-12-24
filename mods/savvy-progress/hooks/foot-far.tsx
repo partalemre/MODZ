@@ -22,13 +22,14 @@ type Ui = Record<string, any>
 const ROWS = FOOT_ROWS.rest
 const SAMPLE = 8
 // Each range: its height over the box's edge in points, as a base and waves of [height, length, start].
-const RANGES = [
+export const RANGES = [
   { key: 'f', base: 31, waves: [[7, 140, 2.4], [3, 60, 0.9]], c: 'rgba(255,255,255,0.045)' },
   { key: 'n', base: 24, waves: [[5, 90, 0.2], [2.5, 38, 2]], c: 'rgba(0,0,0,0.26)' },
 ] as const
 type Range = (typeof RANGES)[number]
 
-const waveOf = (range: Range, x: number): number => range.waves.reduce<number>((sum, [tall, long, at]) => sum + tall * Math.sin(x / long + at), range.base)
+/** How high a range stands over the box's edge at `x`, in points. */
+export const waveOf = (range: Range, x: number): number => range.waves.reduce<number>((sum, [tall, long, at]) => sum + tall * Math.sin(x / long + at), range.base)
 
 // One range as boxes from the edge up to its line: a stretch of one height is one box.
 function hills(ui: Ui, range: Range, wide: number) {

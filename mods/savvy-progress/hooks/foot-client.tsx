@@ -1,7 +1,7 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
 import type { Air } from './foot-air'
-import { card, pressOnCard } from './foot-card'
+import { card, fitSpot, pressOnCard } from './foot-card'
 import type { Room } from './foot-card'
 import { cellWidth } from './foot-grain'
 import { FOOT_CELL, INK, ink } from './foot-ink'
@@ -35,8 +35,9 @@ export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: Foo
  *  drawn tree small: the surface sends a frame's tree whole, and may draw 100000 characters of it at most. The
  *  session crab's instance is the only one that hears the pointer: it is drawn last, over the others, with the plan's
  *  marks, an unseen pad over every crab that stands and the one card there is. Two instances each with a card of its
- *  own showed two cards at once as the pointer went from one crab to the next (owner, 2026-12-07). */
-export type FootProps = { cols: number; steps: FootStep[]; stand: number; count?: string; lead: FootCrab; helpers: FootCrab[]; air: Air; isLively: boolean; only?: string }
+ *  own showed two cards at once as the pointer went from one crab to the next (owner, 2026-12-07). `maxRows`: the rows
+ *  the surface lets it reach up, told to the instance that draws the card; 0 or absent, not known. */
+export type FootProps = { cols: number; steps: FootStep[]; stand: number; count?: string; lead: FootCrab; helpers: FootCrab[]; air: Air; isLively: boolean; only?: string; maxRows?: number }
 
 // The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
@@ -81,7 +82,12 @@ const rowsOf = (state: Local): number => {
   if (state.hover === '') return FOOT_ROWS.rest
   const extra = (crabsOf(state.ref.props).find(crab => `c:${crab.id}` === state.hover)?.lines.length ?? 0) - CARD_FITS.lines
 
-  return FOOT_ROWS.tall + (extra > 0 ? extra + CARD_FITS.spare : 0)
+  const want = FOOT_ROWS.tall + (extra > 0 ? extra + CARD_FITS.spare : 0)
+  // What stands over the surface's reach is cut off, a long card's name first: the region asks for no more, and the
+  // card is fitted to it (fitSpot).
+  const reach = state.ref.props.maxRows ?? 0
+
+  return reach > 0 ? Math.max(FOOT_ROWS.rest, Math.min(want, reach)) : want
 }
 
 // Whether a crab stands at its place yet: one on its way in is drawn here from the moment it lands. `lands`: that
@@ -176,11 +182,12 @@ function heardSpots(ref: Local['ref'], all: { crabs: Spot[]; steps: Spot[] }, no
 // conversation's last line over the scene keeps the pointer; with a card open the region is tall anyway.
 const padTop = (at: Spot, isOpen: boolean): number => Math.min(at.lift + at.tall + HIT.over, isOpen ? Infinity : FOOT_CEIL)
 
-// The crab or step whose card is open, by its key.
+// The crab or step whose card is open, by its key, with as much of the card as there is room for.
 function openSpot(ref: Local['ref'], room: Room, key: string): Spot | undefined {
   const all = heardSpots(ref, spots(ref.props, room.cols), footClock.now())
+  const found = [...all.crabs, ...all.steps].find(spot => spot.key === key)
 
-  return [...all.crabs, ...all.steps].find(spot => spot.key === key)
+  return found === undefined ? undefined : fitSpot(found, room)
 }
 
 // The thing under the pointer: a crab before the step it stands over.
@@ -202,13 +209,18 @@ const HELD: [up: number, down: number] = [-1, 0]
 
 // One crab's pixels at its size, stepping while it works. A part on the grid's top rows never lifts past row 0. It
 // does not rise under the pointer: only the session crab's instance hears it, and the card's notch says whose it is.
-function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
-  const isUp = at.state.stride % 2 === 0
-  const dot = dotFor(crab)
+/** One crab's boxes on its grid at one of the two strides; at rest, both are the same. */
+export function crabFrame(crab: FootCrab, isUp: boolean): FootRect[] {
   const stepOf = (group: string, y: number): number => (!crab.isMoving ? 0 : Math.min(y, (STEP[group] ?? HELD)[isUp ? 0 : 1]))
 
-  return crab.rects.map(([x, y, wide, tall, c, group], i) =>
-    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - tall + stepOf(group, y)) * dot, w: wide * dot, h: tall * dot, c }),
+  return crab.rects.map(([x, y, wide, tall, c, group]): FootRect => [x, y - stepOf(group, y), wide, tall, c, group])
+}
+
+function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
+  const dot = dotFor(crab)
+
+  return crabFrame(crab, at.state.stride % 2 === 0).map(([x, y, wide, tall, c], i) =>
+    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - tall) * dot, w: wide * dot, h: tall * dot, c }),
   )
 }
 
@@ -277,7 +289,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const room = { cols, rows: rowsOf(state) }
   const all = spots(props, cols)
   const heard = heardSpots(ref, all, now)
-  const open = [...heard.crabs, ...heard.steps].find(spot => spot.key === state.hover)
+  const open = state.hover === '' ? undefined : openSpot(ref, room, state.hover)
   const lead = hears(props) ? all.crabs[0] : undefined
 
   return (

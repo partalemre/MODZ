@@ -5,35 +5,54 @@
 // goes through here: it lands on whole pixels of whatever screen shows it.
 // Asked anew at every draw, never kept: a window moved to another screen, or zoomed, changes both.
 
-/** The desktop's monospaced cell, in points of the page (measured in the app, 2026-12-07). */
+/** The desktop's monospaced cell on macOS, in points of the page (measured in the app, 2026-12-07). */
 export const FOOT_CELL = { w: 8.4, h: 17 }
 
 type Style = Record<string, string>
 type Probe = { style: Style; textContent: string; getBoundingClientRect(): { width: number }; remove(): void }
-type Realm = { devicePixelRatio?: unknown; document?: { body?: { appendChild(node: Probe): void } | null; createElement(tag: string): Probe } }
+type Realm = { devicePixelRatio?: unknown; navigator?: { platform?: unknown; userAgent?: unknown }; document?: { body?: { appendChild(node: Probe): void } | null; createElement(tag: string): Probe } }
 const realm = (): Realm => globalThis as unknown as Realm
 
 // Where no screen can be asked (the hooks module, a test): the screen the scene was first drawn for.
 const SCALE = { usual: 2, least: 0.5, most: 5 }
 
+/** A screen: how wide the app's cell is on it, in points, and how many of its pixels a point takes. */
+export type Screen = { cell: number; scale: number }
+
+// The screen as the hooks module knows it, which draws the scene at rest (foot-still.tsx) and has no page to ask: what a
+// Client told it, else by its system. A Windows screen is then taken for a 1x one: a drawing on whole points is as
+// crisp at 100 % as at 200 %, and its bigger pixels (2 points) at 150 % too, while half points are none of these.
+let told: Screen | undefined
+
+/** Tells this module what it draws on, where there is no page to ask. */
+export function tellScreen(platform: string | undefined, screen?: Screen | null): void {
+  told = screen ?? (platform === 'windows' ? { cell: FONTS.windows.w, scale: 1 } : undefined)
+}
+
 /** How many of the screen's pixels one point of the page takes: 1.25 on a Windows laptop at 125 %, 2 on a Mac's. */
 export function screenScale(): number {
-  const told = realm().devicePixelRatio
+  const asked = realm().devicePixelRatio
 
-  return typeof told === 'number' && told >= SCALE.least && told <= SCALE.most ? told : SCALE.usual
+  return typeof asked === 'number' && asked >= SCALE.least && asked <= SCALE.most ? asked : (told?.scale ?? SCALE.usual)
 }
 
 // A system may round a letter's width to whole pixels; the app's cell is as wide as its "0", so it rounds with it. The
-// app's own font cannot be reached from here, but Courier New has the same 0.6 em and lives on every Mac and Windows.
-const PROBE = { chars: 20, font: '14px "Courier New"', off: 1 }
+// app's own font cannot be reached from here, so one as wide stands in: on macOS Courier New (0.6 em); on Windows, where
+// the cell is 7.15 points (766 over 107 columns and 872 over 122, two screenshots, 2026-12-16 and 2026-12-23),
+// Consolas. Taken for 8.4 there, the scene was drawn a seventh too narrow and off the screen's pixels.
+type Probed = { font: string; w: number }
+const PROBE = { chars: 20, off: 0.6 }
+const FONTS: { windows: Probed; other: Probed } = { windows: { font: '13px Consolas', w: 7.15 }, other: { font: '14px "Courier New"', w: FOOT_CELL.w } }
+const isWindows = (): boolean => /^win/i.test(String(realm().navigator?.platform ?? '')) || /windows/i.test(String(realm().navigator?.userAgent ?? ''))
 const widths = new Map<number, number>()
 
 function measured(): number {
   const { document } = realm()
-  if (!document?.body) return FOOT_CELL.w
+  const { font, w } = isWindows() ? FONTS.windows : FONTS.other
+  if (!document?.body) return w
   try {
     const probe = document.createElement('span')
-    probe.style.font = PROBE.font
+    probe.style.font = font
     probe.style.position = 'absolute'
     probe.style.whiteSpace = 'pre'
     probe.textContent = '0'.repeat(PROBE.chars)
@@ -42,14 +61,15 @@ function measured(): number {
     probe.remove()
 
     // Another font answered, or none was laid out: the cell as it was measured.
-    return Math.abs(wide - FOOT_CELL.w) < PROBE.off ? wide : FOOT_CELL.w
+    return Math.abs(wide - w) < PROBE.off ? wide : w
   } catch {
-    return FOOT_CELL.w
+    return w
   }
 }
 
-/** How wide the app's cell is on this screen, in points: 8.4, or what the system rounds that to. */
+/** How wide the app's cell is on this screen, in points: 8.4 on macOS, 7.15 on Windows, or what the system rounds that to. */
 export function cellWidth(): number {
+  if (told !== undefined && !realm().document?.body) return told.cell
   const scale = screenScale()
   const known = widths.get(scale) ?? measured()
   widths.set(scale, known)

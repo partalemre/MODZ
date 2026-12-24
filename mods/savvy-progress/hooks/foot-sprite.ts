@@ -5,23 +5,87 @@
 /** A box of a sprite, in its pixels from its top-left: where, how big, its colour. */
 export type SpriteBox = [x: number, y: number, w: number, h: number, c: string]
 
-/** The fewest boxes found for a sprite: each run of one colour along a row, carried down while the rows under it hold
- *  the same run. A `.` (or a letter the map has no colour for) is no pixel. */
-export function spriteBoxes(rows: readonly string[], map: Readonly<Record<string, string>>): SpriteBox[] {
+type Grid = readonly (readonly (string | undefined)[])[]
+const SOLID = /^#[0-9a-f]{6}$/i
+
+// The box over (x, y) as big as it grows on what `may` holds, a flag for each pixel: one way first, then the other,
+// then the first again.
+function grown(may: Uint8Array, wide: number, tall: number, from: { x: number; y: number; isWideFirst: boolean }): [x: number, y: number, w: number, h: number] {
+  let [left, top, right, foot] = [from.x, from.y, from.x, from.y]
+  const isRow = (y: number): boolean => {
+    if (y < 0 || y >= tall) return false
+    for (let x = left; x <= right; x++) if (may[y * wide + x] !== 1) return false
+
+    return true
+  }
+  const isColumn = (x: number): boolean => {
+    if (x < 0 || x >= wide) return false
+    for (let y = top; y <= foot; y++) if (may[y * wide + x] !== 1) return false
+
+    return true
+  }
+  const across = (): void => {
+    while (isColumn(right + 1)) right += 1
+    while (isColumn(left - 1)) left -= 1
+  }
+  if (from.isWideFirst) across()
+  while (isRow(foot + 1)) foot += 1
+  while (isRow(top - 1)) top -= 1
+  across()
+
+  return [left, top, right - left + 1, foot - top + 1]
+}
+
+/** Few boxes that paint a grid of pixels when drawn in their order: the colour with the most pixels first, its boxes
+ *  running on under the pixels of the colours still to come. A see-through colour never lies over or under another. */
+export function covering(grid: Grid): SpriteBox[] {
+  const [tall, wide] = [grid.length, Math.max(0, ...grid.map(row => row.length))]
+  const sizes = new Map<string, number>()
+  for (const row of grid) for (const c of row) if (c !== undefined) sizes.set(c, (sizes.get(c) ?? 0) + 1)
+  const order = [...sizes].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1)).map(([c]) => c)
   const boxes: SpriteBox[] = []
-  rows.forEach((row, y) => {
-    // Runs of one colour, not one letter: two letters a map paints alike are one box.
-    const inks = [...row].map(ch => map[ch])
-    for (let x = 0; x < inks.length; ) {
-      const c = inks[x]
-      let w = 1
-      while (inks[x + w] === c && c !== undefined) w++
-      const above = boxes.find(([bx, by, bw, bh, bc]) => bx === x && bw === w && by + bh === y && bc === c)
-      if (c !== undefined && above === undefined) boxes.push([x, y, w, 1, c])
-      else if (above !== undefined) above[3] += 1
-      x += w
+  // The pixels a box may lie on: this colour's own, and those of the solid colours still to come.
+  const rest = new Set(order)
+  for (const c of order) {
+    rest.delete(c)
+    const isSolid = SOLID.test(c)
+    const may = new Uint8Array(wide * tall)
+    const todo: number[] = []
+    grid.forEach((row, y) =>
+      row.forEach((under, x) => {
+        if (under === c) todo.push(y * wide + x)
+        if (under === c || (isSolid && under !== undefined && rest.has(under) && SOLID.test(under))) may[y * wide + x] = 1
+      }),
+    )
+    const done = new Uint8Array(wide * tall)
+    for (const at of todo) {
+      if (done[at] === 1) continue
+      const from = { x: at % wide, y: Math.floor(at / wide) }
+      const [one, two] = [grown(may, wide, tall, { ...from, isWideFirst: true }), grown(may, wide, tall, { ...from, isWideFirst: false })]
+      const [x, y, w, h] = one[2] * one[3] >= two[2] * two[3] ? one : two
+      for (let row = y; row < y + h; row++) {
+        done.fill(1, row * wide + x, row * wide + x + w)
+        if (!isSolid) may.fill(0, row * wide + x, row * wide + x + w)
+      }
+      boxes.push([x, y, w, h, c])
     }
-  })
+  }
+
+  return boxes
+}
+
+// The sprites already worked out: the same few are drawn again at every frame.
+const KEPT_MOST = 400
+const kept = new Map<string, SpriteBox[]>()
+
+/** A sprite as few boxes, to be drawn in their order. A `.` (or a letter the map has no colour for) is no pixel. */
+export function spriteBoxes(rows: readonly string[], map: Readonly<Record<string, string>>): SpriteBox[] {
+  const key = `${rows.join('/')} ${JSON.stringify(map)}`
+  const known = kept.get(key)
+  if (known !== undefined) return known
+  const boxes = covering(rows.map(row => [...row].map(ch => map[ch])))
+  if (kept.size >= KEPT_MOST) kept.clear()
+  kept.set(key, boxes)
 
   return boxes
 }

@@ -110,6 +110,10 @@ export function liveLines(run: LiveFigure, at: { now: number; more: number; hasL
   ]
 }
 
+/** A run's figure: the worker's own (outside-figure.ts), its sub-agents at work counted on it. A courier of this chat that
+ *  stands for a run is drawn so too: whose work it carries shows while it works, not only once it has left. */
+export const runRects = (run: LiveRun) => outsideRects(run.worker, { id: run.id, isDone: run.state === 'done' && run.ending === undefined, helpers: workingOf(run) })
+
 /** The figures the scene draws for the runs no courier of this chat stands for; the last one's card counts the rest. */
 export function outsideCrabs(join: LiveJoin | undefined, now: number): FootCrab[] {
   const figures = join?.figures ?? []
@@ -117,7 +121,7 @@ export function outsideCrabs(join: LiveJoin | undefined, now: number): FootCrab[
   return figures.map((run, i) => ({
     id: `x-${run.worker}-${run.id}`,
     size: OUTSIDE_SIZE,
-    rects: outsideRects(run.worker, { id: run.id, isDone: run.state === 'done' && run.ending === undefined, helpers: workingOf(run) }),
+    rects: runRects(run),
     lines: liveLines(run, { now, more: i === figures.length - 1 ? (join?.more ?? 0) : 0, hasLog: join?.hasLog === true }),
     isMoving: run.state === 'working',
     isNew: false,

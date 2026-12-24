@@ -6400,20 +6400,20 @@ const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="
 const MARKS = {
   chatgpt: { rows: [".mmm.", "m.m.m", "mmmmm", "m.m.m", ".mmm."], c: "#0B6E55" },
   gemini: { rows: ["..m..", ".mmm.", "mmmmm", ".mmm.", "..m.."], c: "#2B57B8" },
-  dimi: { rows: ["mmmm.", "mm..m", "mm..m", "mm..m", "mmmm."], c: "#7A5200" }
+  dimi: { rows: ["mmmmm..", "mm..mm.", "mm...mm", "mm...mm", "mm...mm", "mm..mm.", "mmmmm.."], c: "#7A5200" }
 };
 const CAP = { m: "#2B2A33", d: "#17161C" };
 const HAPPY = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
 const DIGITS = [
-  [".m.", "mm.", ".m.", ".m.", "mmm"],
-  ["mm.", "..m", ".m.", "m..", "mmm"],
-  ["mm.", "..m", ".m.", "..m", "mm."],
-  ["m.m", "m.m", "mmm", "..m", "..m"],
-  ["mmm", "m..", "mm.", "..m", "mm."],
-  [".mm", "m..", "mmm", "m.m", "mmm"],
-  ["mmm", "..m", ".m.", ".m.", ".m."],
-  ["mmm", "m.m", "mmm", "m.m", "mmm"],
-  ["mmm", "m.m", "mmm", "..m", "mm."]
+  ["..m..", ".mm..", "..m..", "..m..", "..m..", "..m..", ".mmm."],
+  [".mmm.", "m...m", "....m", "...m.", "..m..", ".m...", "mmmmm"],
+  ["mmmm.", "....m", "....m", ".mmm.", "....m", "....m", "mmmm."],
+  ["...m.", "..mm.", ".m.m.", "m..m.", "mmmmm", "...m.", "...m."],
+  ["mmmmm", "m....", "mmmm.", "....m", "....m", "m...m", ".mmm."],
+  [".mmm.", "m....", "m....", "mmmm.", "m...m", "m...m", ".mmm."],
+  ["mmmmm", "....m", "...m.", "..m..", "..m..", "..m..", "..m.."],
+  [".mmm.", "m...m", "m...m", ".mmm.", "m...m", "m...m", ".mmm."],
+  [".mmm.", "m...m", "m...m", ".mmmm", "....m", "....m", ".mmm."]
 ];
 function outsideRects(worker, at) {
   const rects = [];
@@ -6425,13 +6425,15 @@ function outsideRects(worker, at) {
   f([12, 6, 6, 1], mark.c);
   stamp$3(f, { x: 9, y: 15, rows: ["..........ww", "........ww..", "......ww....", "....ww......", "..ww........"], map: { w: WHITE$1 } });
   stamp$3(f, { x: 4, y: 18, rows: ["eeeeee", "ewwwwe", "ewmmwe", "eeeeee"], map: { e: EDGE$4, w: WHITE$1, m: mark.c } });
-  f([26, 6, 1, 9], WOOD$1.d, "it");
-  stamp$3(f, { x: 22, y: 0, rows: ["eeeeeeeee", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "ewwwwwwwe", "eeeeeeeee"], map: { e: INK$1, w: WHITE$1 }, cls: "it" });
-  stamp$3(f, { x: 24, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
+  const tall = mark.rows.length;
+  f([26, tall + 1, 1, 14 - tall], WOOD$1.d, "it");
+  stamp$3(f, { x: 22, y: 0, rows: ["eeeeeeeee", ...mark.rows.map(() => "ewwwwwwwe"), "eeeeeeeee"], map: { e: INK$1, w: WHITE$1 }, cls: "it" });
+  stamp$3(f, { x: 26 - (tall - 1) / 2, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
   const digit = DIGITS[Math.min(at.helpers ?? 0, DIGITS.length) - 1];
   if (digit !== undefined) {
-    f([0, 5, 5, 7], mark.c);
-    stamp$3(f, { x: 1, y: 6, rows: digit, map: { m: WHITE$1 } });
+    f([1, 0, 5, 9], mark.c);
+    f([0, 1, 7, 7], mark.c);
+    stamp$3(f, { x: 1, y: 1, rows: digit, map: { m: WHITE$1 } });
   }
   return rects;
 }

@@ -6,7 +6,7 @@ import { expect } from 'claude-code/testing'
 import type { AgentRun } from '../types'
 import { footOf } from '../hooks/foot'
 import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS } from '../hooks/foot-client'
-import { dotOf, screenScale, snap } from '../hooks/foot-grain'
+import { cellWidth, dotOf, screenScale, snap } from '../hooks/foot-grain'
 import { laidOf, sceneOf } from '../hooks/foot-hook'
 import Plan, { BADGES_MAX, badgeRows } from '../hooks/foot-plan'
 import { COLS_MIN, sceneBand } from '../hooks/foot-turf'
@@ -43,7 +43,8 @@ function onScreen<T>(scale: number, act: () => T): T {
 const offGrid = (drawn: string, scale: number, id: string): number =>
   Math.max(...[...drawn.matchAll(new RegExp(`"key":"${id}-\\d+"[^}]*?"left":(-?[\\d.]+),"top":(-?[\\d.]+),"width":([\\d.]+),"height":([\\d.]+)`, 'g'))].flatMap(([, l, t, w, h]) => {
     const [left, top, wide, tall] = [l, t, w, h].map(Number) as [number, number, number, number]
-    const px = [left * FOOT_CELL.w * scale - 0.125, (FOOT_ROWS.rest - top) * FOOT_CELL.h * scale + 0.125, wide * FOOT_CELL.w * scale, tall * FOOT_CELL.h * scale]
+    const cell = cellWidth()
+    const px = [left * cell * scale - 0.125, (FOOT_ROWS.rest - top) * FOOT_CELL.h * scale + 0.125, wide * cell * scale, tall * FOOT_CELL.h * scale]
 
     return px.map(n => Math.abs(n - Math.round(n)))
   }))
@@ -136,4 +137,23 @@ test('plan: all done the whole road and the flag are gold; a long plan has studs
   const none = planOf(0, 0)
   expect(none).not.toContain('"key":"road"')
   expect(none).not.toContain('"key":"pole"')
+})
+
+// The cell of the app's code font differs by system: at 8.4 points on Windows, where it is 7.15, the scene came out a
+// seventh too narrow. Each asked at a scale of its own, since a width once measured is kept for its scale.
+test('screen: the cell is as wide as the app has it on macOS and on Windows', () => {
+  const screen = globalThis as { navigator?: unknown }
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const on = (platform: string, scale: number): number => {
+    Object.defineProperty(screen, 'navigator', { configurable: true, value: { platform, userAgent: '' } })
+    try {
+      return onScreen(scale, cellWidth)
+    } finally {
+      if (was === undefined) delete screen.navigator
+      else Object.defineProperty(screen, 'navigator', was)
+    }
+  }
+  expect(on('MacIntel', 4.01)).toBe(FOOT_CELL.w)
+  expect(on('Win32', 4.02)).toBe(7.15)
+  expect(on('Linux x86_64', 4.03)).toBe(FOOT_CELL.w)
 })

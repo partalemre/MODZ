@@ -78,6 +78,19 @@ function notch(ui: Ui, rows: number, at: { x: number; bottom: number; left: numb
   return NOTCH.map((bar, i) => ink(ui, rows, { key: `n${i}`, x: x - bar.w / 2, lift: at.bottom - bar.down, w: bar.w, h: bar.h, c: 'subtle' }))
 }
 
+/** The spot with a card that fits the region: lines the room over the crab does not hold are left out of its middle, a
+ *  mark in their place, the first (the name) and the presses at its end kept longest. Undefined where not one line
+ *  fits: the surface would cut the card's top off. */
+export function fitSpot(spot: Spot, room: Room): Spot | undefined {
+  const fits = Math.floor(room.rows - spot.over / FOOT_CELL.h) - CARD_FRAME.rows
+  if (spot.lines.length <= fits) return spot
+  if (fits < 1) return undefined
+  if (fits === 1) return { ...spot, lines: spot.lines.slice(0, 1) }
+  const presses = Math.min(spot.lines.filter(line => line.action !== undefined).length, fits - 2)
+
+  return { ...spot, lines: [...spot.lines.slice(0, fits - presses - 1), { text: '…' }, ...spot.lines.slice(spot.lines.length - presses)] }
+}
+
 /** Where the card stands in the region, in cells: its left, width and bottom, and the rows each of its lines takes. */
 export type CardBox = { left: number; wide: number; bottom: number; rows: number[] }
 

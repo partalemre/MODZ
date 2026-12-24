@@ -276,6 +276,11 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
+  **Genişliği mesaj kutusununkidir:** kutunun sınırı noktayla, yüzen alan kod yazı tipinin hücresiyle ölçülür, yani aynı
+  kutu her sistemde başka sayıda sütundur. Hiçbir şey çizmeyen bir ölçer (`foot-gauge.tsx`) kutunun kenarlarını
+  uygulamanın kendisinden okur; okuyana dek sistemin ölçülmüş tahmini geçerlidir (`foot-room.ts`: macOS 122, Windows
+  107 sütun). Zeminin iki ucu üç sütunda solar. Kart, motorun verdiği yüksekliğe (`floatRows`) sığdırılır: sığmayan
+  satırlar ortadan çıkar, ad ve düğmeler kalır.
   Katmanlar bu sırayla boyanır; büyüyen her şey her yengecin ve işaretin altındadır. **Uzak hava** yalnız çizen,
   hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada tohumlu
   sayıyla dağılmış küçük çam ve yuvarlak ağaç siluetleri (öbek öbek, aralarında çıplak tepe); renkleri ışık ve gölgedir

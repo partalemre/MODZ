@@ -3,12 +3,15 @@ import { isWorking } from './crew-state'
 import { crabRects } from './crabs'
 import { modelName } from './format'
 import { airOf } from './foot-air'
-import { enrichedLines, outsideCrabs } from './foot-outside'
+import { enrichedLines, outsideCrabs, runRects } from './foot-outside'
+import { OUTSIDE_SIZE } from './outside-figure'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
 import { hasModelName } from './pane-svg'
+import { covering } from './foot-sprite'
 import { LEAD_SIZE, sizeOf } from './species'
+import type { LiveRun } from './outside-live'
 import type { CardLine } from './strip-card'
 import { linesOf } from './strip-crew'
 import { layoutOf, leadCard, leadDress } from './strip-scene'
@@ -41,22 +44,11 @@ function* pixelsOf([x, y, wide, tall]: FootRect): Generator<number> {
   for (let row = y; row < y + tall; row++) for (let col = x; col < x + wide; col++) yield (row + OFF) * SPAN + col + OFF
 }
 
-// The fewest boxes found for a part's pixels, each pixel in the colour painted last: a run along the row, then down
-// for as long as the rows under it match.
+// Few boxes for a part's pixels, each pixel in the colour painted last.
 function covered(top: Map<number, string>, part: string): FootRect[] {
-  const boxes: FootRect[] = []
-  for (const key of [...top.keys()].sort((one, two) => one - two)) {
-    const c = top.get(key)
-    if (c === undefined) continue
-    let wide = 1
-    while (top.get(key + wide) === c) wide++
-    let tall = 1
-    while (Array.from({ length: wide }, (_, i) => top.get(key + tall * SPAN + i)).every(under => under === c)) tall++
-    for (let row = 0; row < tall; row++) for (let col = 0; col < wide; col++) top.delete(key + row * SPAN + col)
-    boxes.push([(key % SPAN) - OFF, Math.floor(key / SPAN) - OFF, wide, tall, c, part])
-  }
+  const grid = Array.from({ length: SPAN }, (_, y) => Array.from({ length: SPAN }, (__, x) => top.get(y * SPAN + x)))
 
-  return boxes
+  return covering(grid).map(([x, y, wide, tall, c]): FootRect => [x - OFF, y - OFF, wide, tall, c, part])
 }
 
 const RGBA = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/
@@ -77,8 +69,21 @@ export function over(c: string, under: string | undefined): string {
   return `#${part(0)}${part(1)}${part(2)}`
 }
 
+// The crabs already worked out: every redraw of the scene asks for the same few.
+const MERGED_MOST = 60
+const known = new Map<string, FootRect[]>()
+
 /** A crab's boxes as few boxes that paint the same picture: the body first, then each moving part. */
 export function merged(rects: readonly FootRect[]): FootRect[] {
+  const key = JSON.stringify(rects)
+  const boxes = known.get(key) ?? fewer(rects)
+  if (known.size >= MERGED_MOST) known.clear()
+  known.set(key, boxes)
+
+  return boxes
+}
+
+function fewer(rects: readonly FootRect[]): FootRect[] {
   const owner = new Map<number, string>()
   // Each part's pixels in the colour they show, see-through inks mixed with what was painted under them.
   const seen = new Map<number, string>()
@@ -128,6 +133,11 @@ function plain(lines: readonly CardLine[], who: Who = { name: '', isLive: false 
   })
 }
 
+// How a helper stands: in its model's kind and its job's outfit, or, as the courier of an outside worker's run, as that
+// worker's figure.
+const standsAs = (helper: AgentRun, run: LiveRun | undefined): { size: number; rects: FootRect[] } =>
+  run === undefined ? { size: sizeOf(helper), rects: merged(crabRects({ ...dressOf(helper), look: lookOf(helper) })) } : { size: OUTSIDE_SIZE, rects: merged(runRects(run)) }
+
 export function footOf(spec: SceneSpec, cols: number): FootProps {
   const lay = layoutOf(spec)
   const now = spec.now ?? 0
@@ -147,8 +157,7 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
     lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map(helper => ({
       id: helper.run.id,
-      size: sizeOf(helper.run),
-      rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
+      ...standsAs(helper.run, enrich[helper.run.id]),
       lines: enrichedLines(plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }), { run: enrich[helper.run.id], hasLog: spec.outside?.hasLog === true }),
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',

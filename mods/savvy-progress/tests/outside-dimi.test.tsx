@@ -288,6 +288,9 @@ test('scene: the run stands on the message box; the log line is there only while
   const { beat } = await machine($, on, { disk: { jobs: { [ID]: jobOf() }, isThere: true, asked: [] } })
   await $.command.run({ command: 'world', args: '' })
   await beat()
+  const scout = await $.ui.mount({ ...FOOT, requestId: 'scout' } as never)
+  await scout.post({ screen: { cell: 8.4, scale: 2 } }, { in: 'savvy-foot-probe' })
+  await scout.unmount()
   const lead = async () => {
     const foot = await $.ui.mount(FOOT as never)
     const drawn = JSON.stringify(((await foot.findAll({ type: 'Client' })) as any[]).find(one => one.props.props?.only === 'lead').props.props)

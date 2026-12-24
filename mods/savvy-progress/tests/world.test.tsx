@@ -579,41 +579,25 @@ test('band: with the world on or off the area over the message box holds nothing
 
 const FOOT = { plugin: 'savvy-progress', surface: 'desktop' as const, component: 'BesidePrompt' as const, requestId: 'beside', props: { maxColumns: 2, floatColumns: 97, floatRows: 14, isWorking: true, view: {} } }
 
-test('world: the scene stands on the message box, a client with the plan and the crabs; off or on the terminal it is left out', SKINS, async ($: any, on: any) => {
+// The layers of the scene as laid, in their order, and its Clients by their modules.
+const layersOf = async (ui: any): Promise<string[]> => (floated(await ui.drawn())?.children ?? []).flat().map((box: any) => String(box?.props?.key ?? '')).filter((key: string) => key !== '')
+const layer = async (ui: any, key: string): Promise<string> => JSON.stringify((floated(await ui.drawn())?.children ?? []).flat().find((box: any) => box?.props?.key === key) ?? '')
+const clientsOf = async (ui: any): Promise<string[]> => ((await ui.findAll({ type: 'Client' })) as any[]).map(one => String(one.props.module).replace(/^.*foot-|\.tsx$/g, ''))
+// The scout's word that it runs, as it posts it.
+const comeAlive = (ui: any) => ui.post({ screen: { cell: 8.4, scale: 2 } }, { in: 'savvy-foot-probe' })
+
+test('world: the scene stands on the message box whole before any Client has run, the scout the only one sent for', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
-  const clients = (await foot.findAll({ type: 'Client' })) as any[]
-  const client = clients.find(one => one.props.props?.only === 'lead')
-  // Under the crabs, the far ground, the near one and what moves on them, each told only where things stand; then the
-  // helpers, the plan over their feet, the session crab, and over it one on its way in, only while there is one.
-  const helper = (client.props.props as FootProps).helpers[0]
-  const isComing = (helper?.landsIn ?? 0) > 0
-  expect(clients.map(one => one.props.module)).toEqual(['foot-far', 'foot-near', 'foot-life', 'foot-client', 'foot-plan', 'foot-client', ...(isComing ? ['foot-arrive'] : [])].map(name => `hooks/${name}.tsx`))
-  // A crab to an instance, the session's last so it is painted over the others: each is told every crab's place and
-  // only its own boxes; the session crab's is told every crab's card, as it alone draws the one card.
-  expect([clients[3], clients[5]].map(one => one.props.props.only)).toEqual(['a1', 'lead'])
-  expect(clients[3].props.props.lead.rects).toEqual([])
-  expect(clients[3].props.props.helpers[0].rects.length).toBeGreaterThan(20)
-  expect(clients[3].props.props.helpers[0].lines).toEqual([])
-  expect(clients[5].props.props.helpers[0].rects).toEqual([])
-  expect(clients[5].props.props.helpers[0].lines.length).toBeGreaterThan(2)
-  for (const still of [clients[0], clients[1], clients[4]]) expect(JSON.stringify(still.props.props).length).toBeLessThan(600)
-
-  expect(client.props.module).toBe('hooks/foot-client.tsx')
-  // No height of its own: the client's drawing gives it, three rows at rest, so the conversation keeps the pointer.
-  expect(client.props.height).toBeUndefined()
-  // 89 columns of box: the band under it, set a little in from both ends.
-  expect(client.props.width).toBe(84)
-  expect((client.props.props as FootProps).helpers.map(helper => helper.id)).toEqual(['a1'])
-  expect(said((client.props.props as FootProps).lead.lines)).toContain('Maliyet')
-  // The turf runs the whole box, whatever the band.
-  expect(JSON.stringify(await foot.drawn())).toContain('"key":"turf"')
+  expect((await layersOf(foot)).filter(key => !key.endsWith('-live') && key !== 'cards')).toEqual(['turf', 'land', 'a1', 'plan', 'lead', 'probe'])
+  for (const [key, least] of [['land', 60], ['lead', 20]] as const) expect([key, ((await layer(foot, key)).match(/backgroundColor/g) ?? []).length > least]).toEqual([key, true])
+  // What fails to load says so in words where it stands: the scout's place is one cell, and cuts them.
+  expect(await layer(foot, 'probe')).toContain('"overflow":"hidden"')
   await foot.unmount()
-  // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
-  const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)
-  expect(((await narrow.findAll({ type: 'Client' })) as any[]).every(one => one.props.width === 30)).toBe(true)
+  const narrow = await $.ui.mount({ ...FOOT, requestId: 'beside-n', props: { ...FOOT.props, floatColumns: 20 } } as never)
+  expect(floated(await narrow.drawn()).props.width).toBe(30)
   await narrow.unmount()
   const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
   expect((await terminal.drawn())?.type).toBe('engine')
@@ -622,19 +606,122 @@ test('world: the scene stands on the message box, a client with the plan and the
   expect((await off.drawn())?.type).toBe('engine')
 })
 
-// Every scene Client is loaded by the engine with its own imports (foot-ink, foot-lay, foot-card): each draws, not
-// only when called by hand as foot-seat.ts does (second review, item 6, 2026-12-07).
-test('world: the engine loads each Client of the scene with the files it imports, and each draws', SKINS, async ($: any, on: any) => {
+// That a Client that falls takes them all out, and that they are sent for again: tests/foot-fall.ts.
+test('world: once the scout runs one Client opens the cards; on a Mac others move the scene over what stands, on Windows none', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
-  for (const key of ['savvy-foot-far', 'savvy-foot-near', 'savvy-foot-life', 'savvy-foot-a1', 'savvy-foot-plan', 'savvy-foot']) {
-    const inside = JSON.stringify(await foot.drawn({ in: key }))
-    expect([key, inside.startsWith('{"type":"Box"')]).toEqual([key, true])
+  await comeAlive(foot)
+  await foot.unmount()
+  const alive = await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)
+  const layers = (await layersOf(alive)).filter(key => !key.includes('arrive'))
+  const isWindows = !layers.includes('life-live')
+  expect(layers).toEqual(isWindows ? ['turf', 'land', 'a1', 'plan', 'lead', 'cards', 'probe'] : ['turf', 'land', 'life-live', 'a1', 'a1-live', 'plan', 'lead', 'cards', 'probe'])
+  const clients = (await alive.findAll({ type: 'Client' })) as any[]
+  const cards = clients.find(one => one.props.props?.only === 'lead').props
+  expect(cards.props.maxRows).toBe(14)
+  expect(said(cards.props.lead.lines)).toContain('Maliyet')
+  expect(cards.props.helpers[0].lines.length).toBeGreaterThan(2)
+  // The cards' Client is told no pixels of a crab, and on Windows nothing that would have it step.
+  if (isWindows) expect([cards.props.lead.rects, cards.props.lead.isMoving, cards.props.helpers[0].isMoving]).toEqual([[], false, false])
+  // Nothing is said in the scene unasked: its only words are the plan's count.
+  expect(JSON.stringify(await layer(alive, 'land'))).not.toContain('"Text"')
+  expect(JSON.stringify(await alive.drawn()).length).toBeLessThan(100_000)
+  // Over the crab its card opens, off it the card shuts.
+  const inside = async () => JSON.stringify(await alive.drawn({ in: 'savvy-foot' }))
+  expect(await inside()).toContain('"key":"hit-lead"')
+  expect(await inside()).not.toContain('"key":"card"')
+})
+
+// Stands for plan-steps: only an owner writes its value.
+const PLANNED = {
+  plugins: [
+    ...SKINS.plugins,
+    {
+      name: 'plan-steps',
+      register(on: any) {
+        on('command.run', { command: 'plan' }, async ($: any, e: any) => {
+          await $.state.set({ plugin: 'plan-steps', key: 'tasks' }, JSON.parse(e.args))
+          return {}
+        })
+      },
+    },
+  ],
+}
+const STEPS = [{ subject: 'Read the code', status: 'completed' }, { subject: 'Fix the scene', status: 'in_progress' }, { subject: 'Ship it', status: 'pending' }]
+
+// The owner's own words (2026-12-24): what an agent does and the plan's step are to show under the pointer, and only there.
+test('world: on Windows nothing is said until the pointer is on a crab or a step; then its card opens, and shuts as it leaves', PLANNED, async ($: any, on: any) => {
+  on('session.info', () => ({ value: { platform: 'windows' } }))
+  const { clock } = await setup($, on)
+  await $.command.run({ command: 'plan', args: JSON.stringify(STEPS) } as never)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  const first = await $.ui.mount(FOOT as never)
+  await first.post({ screen: { cell: 7.15, scale: 1.5 } }, { in: 'savvy-foot-probe' })
+  await first.unmount()
+  const foot = await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)
+  expect(await clientsOf(foot)).toEqual(['client', 'probe'])
+  const inside = async () => JSON.stringify(await foot.drawn({ in: 'savvy-foot' }))
+  const pads = async (): Promise<Record<string, { x: number; y: number }>> =>
+    Object.fromEntries([...(await inside()).matchAll(/"key":"hit-([^"]+)"[^}]*?"left":([\d.]+),"top":([\d.]+),"width":([\d.]+),"height":([\d.]+)/g)].map(([, key, left, top, width, height]) => [key, { x: Number(left) + Number(width) / 2, y: Number(top) + Number(height) / 2 }]))
+  const point = (type: 'move' | 'leave', at: { x: number; y: number }) => foot.pointer({ type, x: Math.floor(at.x), y: Math.floor(at.y), fine: at, in: 'savvy-foot' })
+  const spots = await pads()
+  expect(Object.keys(spots)).toEqual(expect.arrayContaining(['lead', 'a1', 's0', 's1', 's2']))
+  // Beats pass, nothing is under the pointer: no card, and no words but the count on the flag.
+  for (let i = 0; i < 12; i++) await clock.advance(600)
+  expect(await inside()).not.toContain('"Text"')
+  expect((await pageText(foot)).trim()).toBe('2/3')
+  for (const [key, words] of [['a1', 'Run the tests'], ['lead', 'Maliyet'], ['s2', 'Ship it']] as const) {
+    await point('move', spots[key] ?? { x: 0, y: 0 })
+    const card = await inside()
+    expect([key, card.includes('"key":"card"'), card.includes(words)]).toEqual([key, true, true])
+    await point('leave', { x: 0, y: 0 })
+    // The card waits a moment by the time of day before it shuts (foot-client.tsx, AWAY_MS).
+    for (const from = Date.now(); Date.now() - from < 200; );
+    await foot.advance(100)
+    expect([key, (await inside()).includes('"key":"card"')]).toEqual([key, false])
   }
+})
+
+test('world: the fullest scene is taken by the surface, at rest and with its Clients', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  for (let i = 0; i < 5; i++) await spawn($, `Job ${i}`)
+  await askWorld($, true)
+  const wide = { ...FOOT, props: { ...FOOT.props, floatColumns: 160 } }
+  const rest = await $.ui.mount(wide as never)
+  expect((await layersOf(rest)).filter(key => ['turf', 'land', 'a1', 'a5', 'plan', 'lead'].includes(key))).toEqual(['turf', 'land', 'a1', 'a5', 'plan', 'lead'])
+  await comeAlive(rest)
+  await rest.unmount()
+  const alive = await $.ui.mount({ ...wide, requestId: 'beside-2' } as never)
+  expect((await clientsOf(alive)).filter(name => name === 'client').length).toBe((await layersOf(alive)).includes('life-live') ? 6 : 1)
+  expect(JSON.stringify(await alive.drawn()).length).toBeLessThan(100_000)
+})
+
+test('world: a minimised window, which reports no width, leaves the scene as wide as it was', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await askWorld($, true)
+  const foot = await $.ui.mount(FOOT as never)
+  const { width } = floated(await foot.drawn()).props
+  await foot.unmount()
+  const minimised = await $.ui.mount({ ...FOOT, requestId: 'beside-3', props: { ...FOOT.props, floatColumns: 0, floatRows: 0 } } as never)
+  expect(floated(await minimised.drawn()).props.width).toBe(width)
+})
+
+// Every Client of the scene is loaded by the engine with its own imports (foot-ink, foot-lay, foot-card): each draws,
+// not only when called by hand as foot-seat.ts does (second review, item 6, 2026-12-07).
+test('world: the engine loads each Client of the scene with the files it imports, and each draws', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  const first = await $.ui.mount(FOOT as never)
+  await comeAlive(first)
+  await first.unmount()
+  const foot = await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)
+  const isMoved = (await layersOf(foot)).includes('life-live')
+  for (const key of ['savvy-foot', 'savvy-foot-probe', ...(isMoved ? ['savvy-foot-life', 'savvy-foot-a1'] : [])]) expect([key, JSON.stringify(await foot.drawn({ in: key })).startsWith('{"type":"Box"')]).toEqual([key, true])
   expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot' }))).toContain('"key":"hit-')
-  expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot-life' }))).toContain('"key":"rf')
 })
 
 test('world: a helper at work is a crab on the box, not a card under the newest words; the closed look keeps its card', SKINS, async ($: any, on: any) => {
@@ -672,19 +759,18 @@ const breakAgents = async ($: any): Promise<void> => {
   await $.command.run({ command: 'break-agents', args: '' } as never)
   await spawn($, 'Write the notes')
 }
-const crewClients = async (ui: any): Promise<any[]> => ((await ui.findAll({ type: 'Client' })) as any[]).filter(one => one.props.module === 'hooks/foot-client.tsx')
 
 test('world: a scene draw that throws after a whole one draws the last facts again, its helper still on the box', BREAKER, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
   await askWorld($, true)
   const whole = await $.ui.mount(FOOT as never)
-  expect((await crewClients(whole)).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  expect((await layersOf(whole)).filter(key => ['a1', 'lead'].includes(key))).toEqual(['a1', 'lead'])
   await whole.unmount()
 
   await breakAgents($)
   const broken = await $.ui.mount({ ...FOOT, requestId: 'beside-2' } as never)
-  expect((await crewClients(broken)).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  expect((await layersOf(broken)).filter(key => ['a1', 'lead'].includes(key))).toEqual(['a1', 'lead'])
 })
 
 test('world: a scene whose first draw throws is left to the engine, as before', BREAKER, async ($: any, on: any) => {
@@ -710,54 +796,28 @@ test('world: once the world is turned off, a draw that throws with it back on is
 
 // The scene as it floats from the cell beside the prompt: the box anchored over the message box.
 const floated = (node: any): any => (node?.props?.anchor === 'above' ? node : (node?.children ?? []).map(floated).find(Boolean))
-// The boxes the scene paints its ground with, in the order drawn, and where in the scene's tree the first one stands.
-const groundOf = async (foot: any): Promise<{ boxes: any[]; first: number }> => {
-  const scene = floated(await foot.drawn())
-  const boxes = scene.children.flat().filter((box: any) => String(box?.props?.key ?? '').startsWith('ground'))
+// The colour of the scene's land, where it is solid.
+const landInk = async (ui: any): Promise<string> => {
+  const [, red, green, blue] = /"key":"land-f0"[^}]*"rgb\((\d+),(\d+),(\d+)\)"/.exec(await layer(ui, 'land')) ?? []
 
-  return { boxes, first: scene.children.flat().findIndex((box: any) => String(box?.props?.key ?? '').startsWith('ground')) }
+  return `#${[red, green, blue].map(n => Number(n).toString(16).padStart(2, '0')).join('')}`
 }
-
-test('world: the scene paints its own ground under everything of its own, whole behind the figures and thinning out above them', SKINS, async ($: any, on: any) => {
-  await setup($, on)
-  await askWorld($, true)
-  const foot = await $.ui.mount(FOOT as never)
-  const { boxes, first } = await groundOf(foot)
-  const solid = boxes.at(-1)
-
-  // Laid first, so the hills, the trees and the crabs are painted over it and the conversation's words under it.
-  expect(first).toBe(0)
-  // Whole from the message box's edge up 47 pt of the scene's 68 (four rows of 17), as wide as the scene.
-  expect([solid.props.top, solid.props.height, solid.props.width]).toEqual([1.2353, 2.7647, 89])
-  expect(solid.props.backgroundColor).toMatch(/^#[0-9a-f]{6}$/)
-  // Over it the ground thins out upward a point at a time, with no step a person could see as an edge and nothing
-  // left unpainted between.
-  const fade = boxes.slice(0, -1)
-  const alphas = fade.map((box: any) => Number(/,([\d.]+)\)$/.exec(box.props.backgroundColor)?.[1]))
-  expect(fade.length).toBe(11)
-  expect(alphas.every((alpha: number, i: number) => alpha > 0 && alpha < 1 && (i === 0 || alpha > (alphas[i - 1] ?? 0)))).toBe(true)
-  expect(Math.max(...alphas.map((alpha: number, i: number) => alpha - (alphas[i - 1] ?? 0)))).toBeLessThan(0.15)
-  expect(Math.abs(fade.reduce((sum: number, box: any) => sum + box.props.height, 0) - 11 / 17)).toBeLessThan(0.01)
-  // The top 10 pt of the scene's room are left alone: the conversation's last row stands there when the chat is at its end.
-  expect(Math.min(...boxes.map((box: any) => box.props.top))).toBeGreaterThan(0.58)
-  await foot.unmount()
-})
 
 test('world: the ground follows the window: a light one gets the light backdrop\'s colour, and with the world off nothing is painted', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await askWorld($, true)
   const dark = await $.ui.mount(FOOT as never)
-  const darkInk = (await groundOf(dark)).boxes.at(-1).props.backgroundColor
+  const darkInk = await landInk(dark)
   await dark.unmount()
   await askLight($, true)
   const light = await $.ui.mount(FOOT as never)
-  const lightInk = (await groundOf(light)).boxes.at(-1).props.backgroundColor
+  const lightInk = await landInk(light)
   await light.unmount()
 
   expect(luminance(lightInk)).toBeGreaterThan(0.4)
   expect(luminance(darkInk)).toBeLessThan(0.05)
   await askWorld($, false)
   const off = await $.ui.mount(FOOT as never)
-  expect(JSON.stringify(await off.drawn())).not.toContain('"ground')
+  expect(JSON.stringify(await off.drawn())).not.toContain('"land-')
   await off.unmount()
 })

@@ -78,8 +78,11 @@ test('the film runs at 60 frames, hides names on every frame when masked, and sh
   expect(frameAt({ wrapped: w, isNamed: true }, slides, Math.round(slides.slice(0, 5).reduce((sum, slide) => sum + slide.dur, 0) * FPS) + 180)).toContain('secret-client')
 })
 
+// A year of one chat and no agents: the shortest film there is.
+const LONE = 'X\t0\t0\t0\t0\t0\nP\t2026-03-01T12\t10\nS\t10\nM\t2026-03\t/w\t10'
+
 test('a year with no agents drops their pages and still has a film', FILM_TEST, () => {
-  const lone = parseOutput('X\t0\t0\t0\t0\t0\nP\t2026-03-01T12\t10\nS\t10\nM\t2026-03\t/w\t10')
+  const lone = parseOutput(LONE)
   const w = wrappedOf(lone, SPEC)
   if (w === null) throw new Error('expected a reading')
   const keys = slidesFor(w).map(slide => slide.key)
@@ -324,7 +327,7 @@ test('the film button draws, encodes, opens the video and removes its frames', F
 })
 
 test('a failed encode says why and still removes the frames', FILM_TEST, async ($: any, on: any) => {
-  const { ui, clock, runs } = await opened($, on, { awk: READS, ffmpeg: 1 })
+  const { ui, clock, runs } = await opened($, on, { awk: { ...READS, stdout: LONE }, ffmpeg: 1 })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'film' })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)

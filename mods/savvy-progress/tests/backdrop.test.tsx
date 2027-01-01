@@ -225,17 +225,21 @@ test('desktop: with no turn running the sky still follows the hour', async ($: a
   expect(after).not.toBe(before)
 })
 
-test('desktop: the engine takes the drawing at every step of a day, each change of the hour on its way', async ($: any, on: any) => {
-  const { clock } = await setup($, on, { now: Date.UTC(2026, 5, 21, 0, 30), env: { MODZ_PLACE: '0,0' } })
+test('desktop: the engine takes every drawing of a change of the hour, not only the steady ones', async ($: any, on: any) => {
+  const place = { lat: 0, lon: 0 }
+  const noon = Date.UTC(2026, 5, 21, 12)
+  const dusk = Array.from({ length: 720 }, (_, i) => noon + i * MINUTE).find(at => skyOf(at, place).phase === 'dusk') ?? noon
+  const { clock } = await setup($, on, { now: dusk - MINUTE, env: { MODZ_PLACE: '0,0' } })
   const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop', props: sceneProps(SKY_SCENE) })
-  const turned = new Set<boolean>()
-  for (let hour = 0; hour < 24; hour += 1) {
-    await clock.advance(60 * MINUTE)
-    const source = (await ui.find({ type: 'Svg' }))?.props?.source as string | undefined
-    expect([hour, source?.startsWith('<svg')]).toEqual([hour, true])
-    turned.add(source?.includes('@keyframes b-turn') === true)
+  const shown: string[] = []
+  // The next look at the hour is within five minutes; the change it finds plays for seconds.
+  for (let i = 0; i < 64 && !shown.at(-1)?.includes('@keyframes b-turn'); i += 1) {
+    await clock.advance(5 * SECOND)
+    shown.push(String((await ui.find({ type: 'Svg' }))?.props?.source))
   }
-  expect(turned.has(true)).toBe(true)
+
+  expect(shown.every(source => source.startsWith('<svg'))).toBe(true)
+  expect(shown.at(-1)).toContain('@keyframes b-turn')
 })
 
 test("desktop: another look's backdrop is left to whoever set it, whatever it is called", async ($: any, on: any) => {

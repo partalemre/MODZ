@@ -4,7 +4,7 @@
 
 import type { Io } from './learn'
 
-export type Why = 'model-no' | 'low-score' | 'no-answer' | 'unreadable' | 'not-typed-here' | 'error'
+export type Why = 'model-no' | 'low-score' | 'no-answer' | 'unreadable' | 'not-typed-here' | 'error' | 'already-saved' | 'skipped-before' | 'paused'
 export type Decision = { at: number; why: Why; score?: number; kind?: string }
 
 const KEY = 'decisions'

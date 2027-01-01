@@ -12,6 +12,14 @@ export const CORRECTIONS = [
   'her zaman önce testi yaz', 'yorum satırı ekleme', 'migrations klasörüne dokunmayın', 'npm yerine pnpm kullan',
   'kaç kere söyledim, console.log bırakma', 'tabları tercih ederim', 'hep böyle yapıyorsun, testleri unutuyorsun',
   'нет, используй pnpm', 'никогда не пиши в main', 'всегда отвечай по-русски',
+  // Everyday ways to say "from now on" the old list never heard (2027-01).
+  'bundan böyle Türkçe yaz', 'bundan sonraki işlerde de böyle yap', 'bir dahaki sefere testleri de çalıştır',
+  'sonraki sefer önce planı göster', 'artık commit mesajlarını kısa tut', 'kısa yaz artık', 'her seferinde önce bana sor',
+  'her defasında ekran görüntüsü koy', 'sürekli böyle çalış', 'mutlaka testleri çalıştır lütfen', 'ileride de böyle devam et',
+  'bunu kural yap', 'bunu hatırla', 'bunu aklında tut', 'bunu kalıcı yap', 'her işten sonra bana özet ver',
+  'her PR’da iki resim koy', 'bir daha sormadan dosya silme', 'yorum satırı eklemesin', 'varsayılan olarak İngilizce yaz',
+  'from here on use tabs', 'every time you finish, run the tests', 'remember this: we use pnpm', 'keep doing it this way',
+  'make it a rule', 'впредь пиши коротко', 'запомни: мы используем pnpm', 'больше не делай так',
 ] as const
 
 export const ORDINARY = [
@@ -25,4 +33,8 @@ export const ORDINARY = [
   'bu fonksiyonu kullanarak bir örnek yaz', 'neden derlenmiyor?', 'bir README yaz lütfen', 'veritabanı bağlantısını kur',
   'şu hatayı açıkla', 'buton rengini değiştir', 'mobilde menü kayıyor', 'yeni bir endpoint ekle', 'hepsi geçti mi?',
   'проверь логи', 'почему не работает сборка?', 'добавь тесты', 'what is wrong with this query?', 'no idea why it crashes, look at it',
+  // The same words in a report or a question, and orders for this one task.
+  'artık açılmıyor', 'uygulama artık yavaş mı?', 'her seferinde çöküyor', 'neden her seferinde çöküyor?', 'sürekli hata veriyor',
+  'artık düzeldi', 'bir daha dene', 'her dosyayı kontrol et', 'sonraki adıma geç', 'hatırlatma ekranını aç', 'kalıcı olarak sil',
+  'it crashes every time', 'it no longer loads', 'what is enabled by default?', 'больше не открывается',
 ] as const

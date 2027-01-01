@@ -23,9 +23,9 @@ const TRIVIAL = new RegExp('^(y|yes|yep|ok|okay|k|go|go on|go ahead|continue|pro
 const W = (body: string) => `(?<![\\p{L}\\p{N}])(${body})(?![\\p{L}\\p{N}])`
 // Words that make a sentence a standing rule wherever it sits: the only ones looked for inside a long message,
 // where "no," or "don't" are mostly parts of the task itself.
-const STANDING_EN = 'always|from now on|going forward|next time|in (the )?future'
-const STANDING_TR = 'asla|hiçbir zaman|her zaman|hep|daima|bundan sonra'
-const STANDING_RU = 'никогда|всегда'
+const STANDING_EN = 'always|from (now|here) on|from today( on)?|going forward|next time|in (the )?future|make (it|this|that) a rule'
+const STANDING_TR = 'asla|hiçbir zaman|her zaman|hep|daima|bundan (sonra(ki|kiler|kilerde)?|böyle)|(bir )?(dahaki|sonraki) (sefer|defa)(e|ye|lere)?|kural (yap|olsun)|kural olarak (kaydet|ekle|yaz)'
+const STANDING_RU = 'никогда|всегда|впредь|отныне|с этого момента'
 const STANDING = new RegExp(W(`${STANDING_EN}|${STANDING_TR}|${STANDING_RU}`), 'u')
 const SHAPES = [
   // An opening refusal followed by its correction: "no, use pnpm", "hayır pnpm", "нет, используй".
@@ -36,12 +36,34 @@ const SHAPES = [
   new RegExp(`(?<!(^|\\s)(i|we|it|they|that|this)\\s)${W("don'?t|do not|never|stop|quit|avoid|no more")}\\s+\\p{L}`, 'u'),
   new RegExp(W(`${STANDING_EN}|instead( of)?|rather than|prefer`), 'u'),
   new RegExp(W("i (told you|said|asked you|want you to|'d rather|would rather)|you (keep|always|never|forgot|should|shouldn'?t|must)"), 'u'),
-  new RegExp(W('remember (that|to)|keep in mind'), 'u'),
+  new RegExp(W('remember (that|this|to)|keep in mind|keep doing (it|this|that)|(every|each) time you|(after|before) (every|each)'), 'u'),
+  new RegExp(`^${W('(every|each) time|by default|no longer')}`, 'u'),
   // Turkish negative imperatives keep their plural suffix: yapma, yapmayın, dokunmayınız.
   new RegExp(W('(yapma|etme|kullanma|ekleme|yazma|silme|değiştirme|dokunma|koyma|bırakma|çalıştırma|gönderme)(y[ıi]n([ıi]z)?)?'), 'u'),
-  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma`), 'u'),
-  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)`), 'u'),
+  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma|hatırla|aklında (tut|olsun|kalsın)|not al|sormadan|kalıcı (yap|olsun)`), 'u'),
+  // What must not be done, said of Claude in the third person, or "never again": "eklemesin", "bir daha yapma".
+  new RegExp(W('\\p{L}+m[ae]s[ıi]n(l[ae]r)?|bir daha (\\p{L}+ ){0,4}\\p{L}+m[ae](y[ıi]n([ıi]z)?)?'), 'u'),
+  // "Her işten sonra özet ver", "her PR'da iki resim koy".
+  new RegExp(W("her (\\p{L}+ ){1,2}(sonra|önce|sonunda|başında|bitince|bittiğinde)|her (iş|cevap|mesaj|pr|commit)['’ ]?[dt][ae]"), 'u'),
+  new RegExp(`^${W('(standart|varsayılan) olarak')}`, 'u'),
+  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)|запомни|больше не \\p{L}+(й|йте|ь|ьте)`), 'u'),
+  new RegExp(`^${W('каждый раз')}`, 'u'),
 ]
+
+// Words that state a habit in an order ("artık kısa yaz") and a fault in a report ("artık açılmıyor"): they fire only
+// in a sentence whose verb, the last word of a Turkish sentence, is no report and no question.
+const HABIT = new RegExp(W('artık|sürekli|mutlaka|her (seferinde|defasında)|ileride( de)?'), 'gu')
+const POLITE = new RegExp(W('lütfen|tamam mı|olur mu'), 'gu')
+const REPORTS = /(yor\p{L}*|[dt][ıiuü](m|k|n|n[ıiuü]z|l[ae]r)?|m[ıiuü]ş\p{L}*|(^|\s)(m[ıiuü]\p{L}*|var|yok|değil|neden|niye))$/u
+
+function isHabitOrder(text: string): boolean {
+  return (text.match(/[^.!?\n]+/g) ?? []).some(sentence => {
+    const rest = sentence.replace(HABIT, ' ')
+    const order = rest.replace(POLITE, ' ').replace(/[^\p{L}\p{N}]+$/u, '').trim()
+
+    return rest !== sentence && order !== '' && !REPORTS.test(order)
+  })
+}
 
 const SECRET = [
   /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abprs]|glpat)[-_][A-Za-z0-9_-]{8,}/i,
@@ -59,7 +81,7 @@ export const isTrivial = (text: string): boolean => TRIVIAL.test(text.trim())
 
 /** Turkish lower case first (İ → i, I → ı), then the plain one, so both spellings meet the lists. */
 export const hasTrigger = (text: string): boolean =>
-  [text.toLocaleLowerCase('tr'), text.toLowerCase()].some(t => SHAPES.some(re => re.test(t.trim())))
+  [text.toLocaleLowerCase('tr'), text.toLowerCase()].some(t => SHAPES.some(re => re.test(t.trim())) || isHabitOrder(t))
 
 /** How much of a cut excerpt comes before its marker: a quarter, so the rule after the marker keeps the most room. */
 const LEAD = MAX_PROMPT / 4

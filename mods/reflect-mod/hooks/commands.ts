@@ -5,6 +5,8 @@ import type { EngineInterface, On } from 'claude-code'
 
 import { isHere, items } from './learn'
 import type { Io } from './learn'
+import { decisions } from './trace'
+import type { Why } from './trace'
 import { popWritten, withoutRule, writtenList } from './undo'
 import { words } from './words'
 
@@ -30,12 +32,21 @@ function ioOf($: EngineInterface): Io {
 // Columns as wide as the language's longest word, so the rules line up.
 const widest = (table: Record<string, string>): number => Math.max(...Object.values(table).map(word => word.length))
 
+// Why the last messages that looked like a rule brought no card, each reason once with its count.
+async function silentLines($: EngineInterface): Promise<string[]> {
+  const counts = new Map<Why, number>()
+  for (const { why } of await decisions(ioOf($))) counts.set(why, (counts.get(why) ?? 0) + 1)
+  if (counts.size === 0) return []
+  const says = words()
+  return ['', says.silentHead, ...[...counts].map(([why, count]) => `  ${count} × ${says.silent[why]}`)]
+}
+
 async function queueText($: EngineInterface): Promise<string> {
   const root = await $.session.root()
   const list = (await items(ioOf($))).filter(l => isHere(l, root))
   const written = (await writtenList(ioOf($))).map(w => `  ${w.path}: ${w.rule}`)
   const says = words()
-  const tail = written.length === 0 ? [] : ['', says.writtenHead, ...written]
+  const tail = [...(written.length === 0 ? [] : ['', says.writtenHead, ...written]), ...(await silentLines($))]
   if (list.length === 0) return [says.nothingHere, ...tail].join('\n')
   const waiting = list.filter(l => l.status === 'pending')
   const lines = [...waiting, ...list.filter(l => l.status !== 'pending').sort((a, b) => b.lastAt - a.lastAt)]

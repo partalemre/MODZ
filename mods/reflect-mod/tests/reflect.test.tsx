@@ -136,6 +136,24 @@ test('the silent exits leave a trace of why, without the words of the message', 
   expect(JSON.stringify(trace)).not.toMatch(/vim|tabs|blocked|English/)
 })
 
+test('/reflect-queue says in plain words why a message that looked like a rule was not asked about', async ($, on) => {
+  const w = world(on, { verdicts: { 'bundan sonra pnpm kullan': PNPM, 'artık hep pnpm kullan': PNPM } })
+  await start($)
+  const queue = async () => (await $.command.run({ command: 'reflect-queue', args: '' } as never)).text
+  expect(await queue()).not.toContain('sorulmayan')
+  await say($, w, 'bundan sonra pnpm kullan')
+  expect(await rows($)).toEqual(['“Use pnpm, not npm, in this repo”'])
+  await press($, 'skip:')
+  // The same rule again: the person's "don't save" stands, and the list says so.
+  await say($, w, 'artık hep pnpm kullan')
+  await say($, w, 'always use vim')
+  expect(await rows($)).toEqual([])
+  const text = await queue()
+  expect(text).toContain('1 × aynı kurala daha önce “Kaydetme” denmişti')
+  expect(text).toContain('1 × kalıcı bir kural sayılmadı')
+  expect(text).not.toContain('vim')
+})
+
 test('the trace keeps only the last 10 decisions', async ($, on) => {
   const w = world(on)
   await start($)

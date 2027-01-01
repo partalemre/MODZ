@@ -12,6 +12,8 @@ export const SYSTEM = [
   'fly", "the grok CLI flag is --output-format plain") are rules. One-off redirects for the current task ("wrong file",',
   '"try again", "stop", "the other one"), questions, task requests and approvals are not. Messages may be in any',
   'language. The assistant reply is context to resolve what the user refers to; a rule must come from the USER message.',
+  'A message that makes the way just worked permanent ("always do it like this", "bundan sonra hep böyle yap") IS a rule:',
+  'name in it what the assistant reply shows was done. If the reply does not show it, is_rule is false.',
   '',
   'If it is a rule, write it as ONE imperative line in the language of the user message, at most 25 words, that makes',
   'sense to someone who never saw this conversation. scope "project" only when it is about this repository itself (its',

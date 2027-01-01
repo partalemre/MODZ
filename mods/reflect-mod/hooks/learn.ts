@@ -2,6 +2,7 @@
 
 import type { Learning } from '../types'
 import type { Verdict } from './policy'
+import type { Why } from './trace'
 import { MAX_SAID, SAME, isKnownIn, similarity } from './rules'
 
 const MAX_ITEMS = 300
@@ -40,8 +41,9 @@ export const isHere = (l: Learning, root: string): boolean => l.scope === 'globa
 /**
  * Adds a learning, counts a repeat of a waiting or saved one, or keeps an explicit one apart from a skipped twin.
  * A rule any of `files` (this project's CLAUDE.md and the global one) already holds is kept as saved, never shown.
+ * Returns why no card comes, nothing where one does.
  */
-export async function record(io: Io, f: Found) {
+export async function record(io: Io, f: Found): Promise<Why | undefined> {
   const now = await io.now()
   const list = await items(io)
   const v = f.verdict
@@ -49,7 +51,8 @@ export async function record(io: Io, f: Found) {
   if (same !== undefined) {
     same.count += 1
     same.lastAt = now
-    return saveItems(io, list)
+    await saveItems(io, list)
+    return same.status === 'pending' ? undefined : same.status === 'saved' ? 'already-saved' : 'skipped-before'
   }
   const texts = await Promise.all(f.files.map(path => io.read(path)))
   const isKnown = texts.some(text => isKnownIn(text, v.rule))
@@ -59,6 +62,7 @@ export async function record(io: Io, f: Found) {
     status: isKnown ? 'saved' : 'pending', confidence: v.confidence, isExplicit: f.isExplicit, said: f.said.slice(0, MAX_SAID),
   })
   await saveItems(io, list)
+  return isKnown ? 'already-saved' : undefined
 }
 
 export type Decision = { id: string; status: Learning['status']; scope?: Learning['scope']; project?: string; rule?: string }

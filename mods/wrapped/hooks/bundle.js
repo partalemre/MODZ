@@ -1522,6 +1522,7 @@ const DRIVE$1 = 0.9;
 const CEILING = 0.89;
 const FADE_S = 1.6;
 const BLOCK = 32;
+const RELEASE = 0.06;
 function bus(seconds, heard = new Map) {
   const count = Math.ceil(seconds * RATE);
   return { l: new Float32Array(count), r: new Float32Array(count), heard };
@@ -1558,45 +1559,68 @@ function once(heard, key, make) {
 }
 function addTo(out, sound, o) {
   const { l, r } = out;
-  const count = Math.min(l.length - o.start, sound.length);
-  for (let i = 0;i < count; i += 1) {
-    const sample = sound[i];
-    l[o.start + i] = l[o.start + i] + sample * o.left;
-    r[o.start + i] = r[o.start + i] + sample * o.right;
+  const { l: fromL, r: fromR } = sound;
+  const { left, right } = o;
+  const count = Math.min(l.length - o.at, fromL.length);
+  for (let i = 0, to = o.at;i < count; i += 1, to += 1) {
+    l[to] = l[to] + fromL[i] * left;
+    r[to] = r[to] + fromR[i] * right;
   }
 }
-function voice(n, cents, { attack, release }) {
+function together(out, o, draw) {
+  const sound = once(out.heard, o.key, () => {
+    const alone = bus(o.len, out.heard);
+    draw(alone);
+    return { l: alone.l, r: alone.r };
+  });
+  addTo(out, sound, { at: Math.round(o.at * RATE), left: o.gain, right: o.gain });
+}
+function voice(n, { attack, release }) {
   const sound = new Float64Array(Math.round((n.len + release) * RATE));
-  const step = hz(n.midi + cents / 100) / RATE;
-  let phase = cents > 0 ? 0.37 : 0;
+  const { wave, len, cutoff } = n;
+  const isSaw = wave === "saw";
+  const isPair = n.detune !== undefined;
+  const step = hz(n.midi - (n.detune ?? 0) / 100) / RATE;
+  const step2 = hz(n.midi + (n.detune ?? 0) / 100) / RATE;
+  let phase = 0;
+  let phase2 = 0.37;
   let low = 0;
   let mix = 1;
   const fall = n.decay === undefined ? 1 : Math.exp(-n.decay / RATE);
   let faded = 1;
-  for (let i = 0;i < sound.length; i += 1) {
-    const t = i / RATE;
-    if (n.cutoff !== undefined && i % BLOCK === 0)
-      mix = 1 - Math.exp(-TAU * n.cutoff * (1 + (n.sweep ?? 0) * Math.exp(-t * 14)) / RATE);
-    const env = Math.min(1, t / attack) * (t > n.len ? Math.max(0, 1 - (t - n.len) / release) : 1) * faded;
-    faded *= fall;
-    low += (osc(n.wave, phase, step) - low) * mix;
-    phase += step;
-    if (phase >= 1)
-      phase -= 1;
-    sound[i] = low * env;
+  for (let from = 0;from < sound.length; from += BLOCK) {
+    const to = Math.min(sound.length, from + BLOCK);
+    const isHeld = from / RATE >= attack && to / RATE <= len;
+    if (cutoff !== undefined)
+      mix = 1 - Math.exp(-TAU * cutoff * (1 + (n.sweep ?? 0) * Math.exp(-from / RATE * 14)) / RATE);
+    for (let i = from;i < to; i += 1) {
+      let value = isSaw && phase >= step && phase <= 1 - step ? 2 * phase - 1 : osc(wave, phase, step);
+      phase += step;
+      if (phase >= 1)
+        phase -= 1;
+      if (isPair) {
+        value += isSaw && phase2 >= step2 && phase2 <= 1 - step2 ? 2 * phase2 - 1 : osc(wave, phase2, step2);
+        phase2 += step2;
+        if (phase2 >= 1)
+          phase2 -= 1;
+      }
+      low += (value - low) * mix;
+      sound[i] = isHeld ? low * faded : low * faded * edge(i / RATE, len, { attack, release });
+      faded *= fall;
+    }
   }
-  return sound;
+  return { l: sound, r: sound };
 }
+const edge = (t, len, { attack, release }) => Math.min(1, t / attack) * (t > len ? Math.max(0, 1 - (t - len) / release) : 1);
 function play(out, n) {
-  const shape = { attack: n.attack ?? 0.004, release: n.release ?? 0.06 };
-  const voices = n.detune === undefined ? [0] : [-n.detune, n.detune];
-  const { left, right } = sides(n.gain / voices.length, n.pan);
-  for (const cents of voices) {
-    const key = [n.wave, n.midi, cents, n.len, shape.attack, shape.release, n.decay, n.cutoff, n.sweep].join(" ");
-    addTo(out, once(out.heard, key, () => voice(n, cents, shape)), { start: Math.round(n.at * RATE), left, right });
-  }
+  const shape = { attack: n.attack ?? 0.004, release: n.release ?? RELEASE };
+  const { left, right } = sides(n.detune === undefined ? n.gain : n.gain / 2, n.pan);
+  const key = [n.wave, n.midi, n.len, shape.attack, shape.release, n.detune, n.decay, n.cutoff, n.sweep].join(" ");
+  addTo(out, once(out.heard, key, () => voice(n, shape)), { at: Math.round(n.at * RATE), left, right });
 }
 function hiss(out, n) {
+  const { l, r } = out;
+  const isRising = n.isRising === true;
   const start = Math.round(n.at * RATE);
   const count = Math.min(out.l.length - start, Math.round(n.len * RATE));
   const { left, right } = sides(n.gain, n.pan);
@@ -1605,6 +1629,9 @@ function hiss(out, n) {
   let seed = start * 2654435761 >>> 0 || 1;
   let low = 0;
   let under = 0;
+  const fall = Math.exp(-(n.decay ?? 0) / RATE);
+  const closing = count * 0.95;
+  let faded = 1;
   for (let i = 0;i < count; i += 1) {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
@@ -1612,10 +1639,11 @@ function hiss(out, n) {
     seed >>>= 0;
     low += (seed / 2147483648 - 1 - low) * lowMix;
     under += (low - under) * highMix;
-    const share = i / count;
-    const env = n.isRising === true ? share * share : Math.exp(-(i / RATE) * (n.decay ?? 0)) * Math.min(1, (1 - share) * 20);
-    out.l[start + i] = out.l[start + i] + (low - under) * env * left;
-    out.r[start + i] = out.r[start + i] + (low - under) * env * right;
+    const env = isRising ? (i / count) ** 2 : i > closing ? faded * (1 - i / count) * 20 : faded;
+    faded *= fall;
+    const sample = (low - under) * env;
+    l[start + i] = l[start + i] + sample * left;
+    r[start + i] = r[start + i] + sample * right;
   }
 }
 function thud(count) {
@@ -1626,18 +1654,20 @@ function thud(count) {
     phase += (46 + 120 * Math.exp(-t * 36)) / RATE;
     sound[i] = Math.sin(TAU * phase) * Math.exp(-t * 9) * Math.min(1, (count - i) / 400);
   }
-  return sound;
+  return { l: sound, r: sound };
 }
 function kick(out, at, gain) {
-  const start = Math.round(at * RATE);
-  const count = Math.max(0, Math.min(out.l.length - start, Math.round(0.34 * RATE)));
-  addTo(out, once(out.heard, `kick ${count}`, () => thud(count)), { start, left: gain, right: gain });
+  const from = Math.round(at * RATE);
+  const count = Math.max(0, Math.min(out.l.length - from, Math.round(0.34 * RATE)));
+  addTo(out, once(out.heard, `kick ${count}`, () => thud(count)), { at: from, left: gain, right: gain });
 }
 function echo(wet) {
   const gap = Math.round(ECHO_S * RATE);
-  for (let i = gap;i < wet.l.length; i += 1) {
-    wet.l[i] = wet.l[i] + wet.r[i - gap] * ECHO_BACK;
-    wet.r[i] = wet.r[i] + wet.l[i - gap] * ECHO_BACK;
+  const { l, r } = wet;
+  const { length } = l;
+  for (let i = gap, from = 0;i < length; i += 1, from += 1) {
+    l[i] = l[i] + r[from] * ECHO_BACK;
+    r[i] = r[i] + l[from] * ECHO_BACK;
   }
 }
 function ducking(length, kicks) {
@@ -1661,14 +1691,18 @@ function mixdown(m) {
     for (let i = 0;i < length; i += 1) {
       const sample = Math.tanh(((music[i] + wet[i]) * duck[i] + drums[i]) * DRIVE$1);
       mixed[i] = sample;
-      peak = Math.max(peak, Math.abs(sample));
+      if (sample > peak)
+        peak = sample;
+      else if (-sample > peak)
+        peak = -sample;
     }
   }
   const fade = Math.round(FADE_S * RATE);
+  const scale = CEILING / Math.max(peak, 0.000001);
   for (const side of ["l", "r"]) {
     const mixed = out[side];
     for (let i = 0;i < length; i += 1)
-      mixed[i] = mixed[i] * CEILING * Math.min(1, (length - i) / fade) / Math.max(peak, 0.000001);
+      mixed[i] = mixed[i] * (length - i < fade ? scale * (length - i) / fade : scale);
   }
   return out;
 }
@@ -1768,21 +1802,27 @@ function bassBar(b, { at, chord, style, tone }) {
   for (const mark of ["x", "o"]) {
     for (const step of hits(style.bass, mark)) {
       const midi = chord.bass + (mark === "o" ? 12 : 0);
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi: midi + 12, wave: style.bassWave ?? "saw", gain: 0.26, cutoff: 750 * tone, sweep: 2.5 });
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi, wave: "sine", gain: 0.2 });
+      const wave = style.bassWave ?? "saw";
+      together(b.music, { at: at + step * STEP, len: STEP * 1.5 + RELEASE, gain: 1, key: `bass ${midi} ${wave} ${tone}` }, (alone) => {
+        play(alone, { at: 0, len: STEP * 1.5, midi: midi + 12, wave, gain: 0.26, cutoff: 750 * tone, sweep: 2.5 });
+        play(alone, { at: 0, len: STEP * 1.5, midi, wave: "sine", gain: 0.2 });
+      });
     }
   }
 }
+const panOf = (index) => (index - 1.5) * 0.4;
 function chordBar(b, { at, chord, style, tone }) {
-  chord.tones.forEach((midi, index) => {
-    const pan = (index - 1.5) * 0.4;
-    if (style.pad !== undefined)
-      play(b.music, { at, len: BAR, midi, wave: "saw", gain: style.pad * 0.13, pan, attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 });
-    for (const step of style.keys === undefined ? [] : [0, 6, 10])
-      play(b.wet, { at: at + step * STEP, len: 0.5, midi, wave: "tri", gain: (style.keys ?? 0) * 0.13, pan: -pan, decay: 4, cutoff: 3200 * tone });
-    for (const step of hits(style.stab, "x"))
-      play(b.wet, { at: at + step * STEP, len: 0.12, midi: midi + 12, wave: "saw", gain: 0.15, pan: -pan, decay: 12, cutoff: 3000 * tone, sweep: 3 });
-  });
+  const strike = (out, o, note) => {
+    together(out, { at: o.at, len: note.len + (note.release ?? RELEASE), gain: o.gain, key: `${o.name} ${chord.tones.join(" ")} ${tone}` }, (alone) => {
+      chord.tones.forEach((midi, index) => play(alone, { ...note, at: 0, midi: midi + note.lift, gain: 1, pan: note.side * panOf(index) }));
+    });
+  };
+  if (style.pad !== undefined)
+    strike(b.music, { name: "pad", at, gain: style.pad * 0.13 }, { len: BAR, lift: 0, side: 1, wave: "saw", attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 });
+  for (const step of style.keys === undefined ? [] : [0, 6, 10])
+    strike(b.wet, { name: "keys", at: at + step * STEP, gain: (style.keys ?? 0) * 0.13 }, { len: 0.5, lift: 0, side: -1, wave: "tri", decay: 4, cutoff: 3200 * tone });
+  for (const step of hits(style.stab, "x"))
+    strike(b.wet, { name: "stab", at: at + step * STEP, gain: 0.15 }, { len: 0.12, lift: 12, side: -1, wave: "saw", decay: 12, cutoff: 3000 * tone, sweep: 3 });
 }
 function arpBar(b, { at, chord, tone }, o) {
   const span = o.arp.span ?? 1;
@@ -1821,7 +1861,7 @@ function ring(b, at, chord) {
   landing(b, at, 0.3);
   play(b.music, { at, len: BAR, midi: chord.bass, wave: "sine", gain: 0.34, release: 0.4 });
   chord.tones.forEach((midi, index) => {
-    play(b.music, { at, len: BAR, midi, wave: "saw", gain: 0.1, pan: (index - 1.5) * 0.4, attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 });
+    play(b.music, { at, len: BAR, midi, wave: "saw", gain: 0.1, pan: panOf(index), attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 });
     play(b.wet, { at: at + index * BEAT_S * 0.5, len: 1, midi: midi + 24, wave: "sine", gain: 0.14, decay: 3.5 });
   });
 }

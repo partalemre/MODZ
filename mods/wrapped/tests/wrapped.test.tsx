@@ -8,14 +8,15 @@ import { compact, dayText, words } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
-import { RATE } from '../hooks/synth'
+import { bus, kick, play, RATE, together } from '../hooks/synth'
+import type { Note } from '../hooks/synth'
 import { pagePic, pageWidth, slidesFor, summaryPic } from '../hooks/story'
 import { parseOutput, rootOf, transcriptPaths } from '../hooks/scan'
 import { isWrapped, longestStreak, modelLabel, monthsOf, personaOf, weekdaysOf, wrappedOf } from '../hooks/stats'
 import type { Raw } from '../hooks/scan'
 import { OUTPUT, opened, READS, world } from './stubs'
 
-// A film test draws every frame, a few seconds of work that a busy machine stretches past the default limit.
+// A film test draws every frame or plays the music, seconds of work that a busy machine stretches past the default limit.
 const FILM_TEST = { timeoutMs: 30_000 }
 
 
@@ -157,6 +158,52 @@ test('every page of a full year has its own music', FILM_TEST, () => {
   const scores = slidesFor(w).map(slide => scoreFor([{ key: slide.key, dur: 2.1 }]))
   expect(scores.length).toBe(14)
   expect(new Set(scores).size).toBe(scores.length)
+})
+
+test('a note heard before sounds as it does played for the first time', () => {
+  const notes: Note[] = [
+    { at: 0, len: 0.1, midi: 57, wave: 'saw', gain: 0.3, cutoff: 900, sweep: 2, detune: 9 },
+    { at: 0.05, len: 0.1, midi: 57, wave: 'saw', gain: 0.1, pan: 0.4, cutoff: 900, sweep: 2, detune: 9 },
+    { at: 0.1, len: 0.1, midi: 57, wave: 'saw', gain: 0.3, cutoff: 900, sweep: 2 },
+    { at: 0.15, len: 0.1, midi: 57, wave: 'square', gain: 0.3, cutoff: 900, sweep: 2 },
+    { at: 0.2, len: 0.1, midi: 57, wave: 'square', gain: 0.3, cutoff: 900, sweep: 2, decay: 9 },
+    { at: 0.25, len: 0.1, midi: 57, wave: 'square', gain: 0.3, attack: 0.05, release: 0.01, cutoff: 900, sweep: 2, decay: 9 },
+    // The end of the song cuts this one short.
+    { at: 0.95, len: 0.1, midi: 57, wave: 'saw', gain: 0.3, cutoff: 900, sweep: 2, detune: 9 },
+  ]
+  const kicks = [0, 0.4, 0.9]
+  const kept = bus(1)
+  const fresh = bus(1)
+  for (const note of notes) {
+    play(kept, note)
+    play(fresh, note)
+    fresh.heard.clear()
+  }
+  for (const at of kicks) {
+    kick(kept, at, 0.7)
+    kick(fresh, at, 0.7)
+    fresh.heard.clear()
+  }
+  // Seven notes and three kicks, of which five and two differ.
+  expect(kept.heard.size).toBe(7)
+  expect(kept.l.some(sample => sample !== 0)).toBe(true)
+  expect(kept.l.every((sample, index) => sample === fresh.l[index])).toBe(true)
+  expect(kept.r.every((sample, index) => sample === fresh.r[index])).toBe(true)
+})
+
+test('notes laid in together sound as they do one by one, at the gain asked', () => {
+  const chord = (gain: number): Note[] => [57, 60, 64].map((midi, index) => ({ at: 0, len: 0.1, midi, wave: 'tri', gain, pan: index * 0.4 - 0.4, decay: 4, cutoff: 3000 }))
+  const one = bus(0.5)
+  const all = bus(0.5)
+  // The third is cut short by the end.
+  for (const at of [0, 0.1, 0.45]) {
+    for (const note of chord(0.2)) play(one, { ...note, at })
+    together(all, { at, len: 0.16, gain: 0.2, key: 'chord' }, alone => chord(1).forEach(note => play(alone, note)))
+  }
+  expect(one.r.some(sample => Math.abs(sample) > 0.1)).toBe(true)
+  // A 16-bit file's step is 1/32767.
+  const isSame = (side: 'l' | 'r') => one[side].every((sample, index) => Math.abs(sample - (all[side][index] as number)) < 1 / 65_534)
+  expect(isSame('l') && isSame('r')).toBe(true)
 })
 
 test('the concat list holds each picture and repeats the last', () => {

@@ -713,15 +713,25 @@ const withIds = (files, ids) => Object.fromEntries(Object.entries(files).map(([p
 const SLICE_BYTES = 2 * 1024 * 1024;
 const CUT_END = /\uFFFD+$/;
 const CUT_MAX_BYTES = 3;
-const ONE_BYTE = /[\0-\x7f]+/g;
+const PIECE = 256;
+const ONE_BYTE = /^[\0-\x7f]*$/;
 function bytesOf(text) {
   let bytes = text.length;
-  const wide = text.replace(ONE_BYTE, "");
-  for (let index = 0;index < wide.length; index += 1) {
-    const code = wide.charCodeAt(index);
-    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  for (let from = 0;from < text.length; from += PIECE) {
+    const piece = text.slice(from, from + PIECE);
+    if (!ONE_BYTE.test(piece))
+      bytes += extraOf(piece);
   }
   return bytes;
+}
+function extraOf(piece) {
+  let extra = 0;
+  for (let index = 0;index < piece.length; index += 1) {
+    const code = piece.charCodeAt(index);
+    if (code >= 128)
+      extra += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  }
+  return extra;
 }
 async function readLines(read, path, offset, onLines) {
   let at = offset;

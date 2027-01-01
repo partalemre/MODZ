@@ -1,6 +1,6 @@
-import { deepen, toLight } from './light'
+import { between, deepen, toLight } from './light'
 import { makeColors } from './make-colors.js'
-import type { Palette, Skin } from './skin'
+import type { AppGround, Palette, Skin } from './skin'
 import { skyGroundOf } from './sky-ground'
 import type { Pages, SkyGround } from './sky-ground'
 
@@ -32,15 +32,29 @@ const light = (palette: Palette) => ({
 })
 
 // The page and words the app is painted with in each mode: the skin's own ground, else its band deepened.
-const anchorsOf = (skin: Skin) => skin.app ?? { dark: dark(skin.palette).gray.anchors, light: light(skin.light ?? toLight(skin.palette)).gray.anchors }
+const anchorsOf = (skin: Skin): { dark: AppGround; light: AppGround } => skin.app ?? { dark: dark(skin.palette).gray.anchors, light: light(skin.light ?? toLight(skin.palette)).gray.anchors }
+
+// Dim words lie on a picture then, not on a plain page: they come this much of the way to the body text, so they read
+// over the brightest sky without the picture going dark for them (savvy-progress, shore-ink.ts `readable`).
+const OVER_SCENE = 0.25
+const lifted = (ground: AppGround): AppGround => {
+  const [dim, text] = [ground['text-muted'], ground['text-primary']]
+
+  return dim === undefined || text === undefined ? ground : { ...ground, 'text-muted': between(dim, text, OVER_SCENE) }
+}
+const sceneAnchorsOf = (skin: Skin): { dark: AppGround; light: AppGround } => {
+  const own = anchorsOf(skin)
+
+  return { dark: lifted(own.dark), light: lifted(own.light) }
+}
 
 // The colours for both modes, or undefined for a skin the desktop would refuse to paint (a made skin's colours
-// may be too close to read) or the design system cannot use.
-export function appColors(skin: Skin): unknown {
+// may be too close to read) or the design system cannot use. `isOverScene`: the chat lies on a picture.
+export function appColors(skin: Skin, isOverScene = false): unknown {
   try {
     const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) }
     // A skin that names its own ground keeps it; the roles still come from its palette.
-    const anchors = anchorsOf(skin)
+    const anchors = isOverScene ? sceneAnchorsOf(skin) : anchorsOf(skin)
     const own = { dark: { ...made.dark, gray: { anchors: anchors.dark } }, light: { ...made.light, gray: { anchors: anchors.light } } }
     const { theme, problems } = makeColors({ label: skin.label, ...own })
 
@@ -77,7 +91,7 @@ const pagesOf = (colors: unknown): Pages => {
 /** What the sky behind the chat is mixed over in this skin's look (sky-ground.ts), told to savvy-progress; `colors`
  *  are the app colours made for it (`appColors`), whose pages it takes. */
 export const groundOfSkin = (skin: Skin, colors: unknown = appColors(skin)): SkyGround =>
-  skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity)
+  skyGroundOf(sceneAnchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity)
 
 type Backdrop = { scene: string; glass: typeof SKY_GLASS }
 type Look = { colors?: unknown; backdrop?: Backdrop }
@@ -108,8 +122,8 @@ export function appPainter(): AppPainter {
     // One set names the whole theme, so the colours and the sky go together or a later set drops one.
     paint: async (theme, ask) => {
       const { skin } = ask
-      const colors = skin === undefined ? undefined : appColors(skin)
       const backdrop = backdropOf(ask)
+      const colors = skin === undefined ? undefined : appColors(skin, backdrop !== undefined)
       const look: Look = {
         ...(colors === undefined ? {} : { colors }),
         ...(backdrop === undefined ? {} : { backdrop }),

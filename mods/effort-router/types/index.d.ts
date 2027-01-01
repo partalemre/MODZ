@@ -39,12 +39,15 @@ export type HubCard = {
 }
 
 // This mod's section of hud-pro's Usage pane (hud-pro types/index.d.ts): the mode with its buttons and the newest turns.
+// Its rows as hud-pro draws them (hud-pro types/index.d.ts UsageRow): name and state, what it is for, a fold.
+export type UsageRow = { id: string; name: string; value: string; hint: string; details?: string[] }
 export type UsageSection = {
   id: string
   title: string
   lines: string[]
   tone: 'neutral' | 'warn' | 'danger'
   isEmpty?: boolean
+  rows?: UsageRow[]
   actions?: Array<{ id: string; label: string; isOn?: boolean }>
   at: number
 }

@@ -24,8 +24,13 @@ export function effortSection(turns: readonly TurnRow[], mode: EffortMode): Usag
   const actions = MODES.map(id => ({ id, label: said.modeName[id], isOn: id === mode }))
   const head = `${said.modeLabel}: ${said.modeName[mode]}. ${said.modeLine[mode]}`
   const sent = mode === 'off' ? [] : turns.filter(turn => turn.model !== '').slice(0, SECTION_TURNS)
-  const base = { id: 'effort', title: said.title, tone: 'neutral' as const, actions, at: 0 }
-  if (mode !== 'off' && sent.length === 0) return { ...base, lines: [`${said.noTurns}. ${said.waiting}`, head], isEmpty: true }
+  const isEmpty = mode !== 'off' && sent.length === 0
+  const none = `${said.noTurns}. ${said.waiting}`
+  // One line while shut; the mode's words, the turns and the buttons wait in its fold. The lines are for a host that
+  // does not know rows.
+  const rows = [{ id: 'effort', name: said.title, value: said.modeName[mode], hint: said.modeLine[mode], details: isEmpty ? [none] : sent.map(turnLine) }]
+  const base = { id: 'effort', title: said.title, tone: 'neutral' as const, rows, actions, at: 0 }
+  if (isEmpty) return { ...base, lines: [none, head], isEmpty: true }
 
   return { ...base, lines: [head, ...sent.map(turnLine)] }
 }

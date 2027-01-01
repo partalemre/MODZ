@@ -2,7 +2,7 @@ import type { SkyGround } from '../types'
 import { DEGREES, hexOfLch, lchOf, TURN } from './lch'
 import { inksSeen, INK_NAMES, readable } from './shore-ink'
 import type { Inks } from './shore-ink'
-import { GLASS, PAGE, TIDEMARK_BASE, under, WEATHER_INK } from './sky-palette'
+import { GLASS, PAGE, seenOf, TIDEMARK_BASE, under, WEATHER_INK } from './sky-palette'
 import type { Base, Scheme, Tint, Wash, WeatherInk } from './sky-palette'
 import type { Sky } from './sun'
 
@@ -75,10 +75,11 @@ function lookOf(key: string, base: Base, sides: Readonly<Record<Scheme, Side>>, 
     if (known !== undefined) return known
     const seen = inksSeen(sky, scheme)
     const page = base.page[scheme]
+    const shown = (ink: string): string => seenOf([under(ink, page, base.glass), 1], scheme, base)
     const fresh = Object.fromEntries(INK_NAMES.map(ink => {
       const own = shift === null ? seen[ink] : tinted(seen[ink], LANDS.test(ink) ? { turn: shift.turn * LAND_TURN, keep: shift.keep } : shift)
 
-      return [ink, under(readable(ink, own, sides[scheme]), page, base.glass)]
+      return [ink, under(readable(ink, own, sides[scheme], shown), page, base.glass)]
     })) as unknown as Inks
     made.set(name, fresh)
 
@@ -98,8 +99,8 @@ function lookOf(key: string, base: Base, sides: Readonly<Record<Scheme, Side>>, 
   }
 }
 
-// Tidemark's words (skins' themes/tidemark.ts).
-const WORDS: Readonly<Record<Scheme, Side>> = { dark: { page: PAGE.dark, text: '#ece8e1', dim: '#958fa2' }, light: { page: PAGE.light, text: '#1c1b19', dim: '#6b665e' } }
+// Tidemark's words (skins' themes/tidemark.ts), the dim ones as skins lifts them over a picture (app-look.ts).
+const WORDS: Readonly<Record<Scheme, Side>> = { dark: { page: PAGE.dark, text: '#ece8e1', dim: '#aba5b2' }, light: { page: PAGE.light, text: '#1c1b19', dim: '#57534d' } }
 /** Tidemark's sky: the inks of shore-ink.ts as they are. */
 export const TIDEMARK_LOOK: SkyLook = lookOf('', TIDEMARK_BASE, WORDS, null)
 

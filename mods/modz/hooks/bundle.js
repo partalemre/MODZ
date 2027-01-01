@@ -14549,7 +14549,7 @@ const EN$2 = {
   reserve: "Set aside",
   compactNow: "Summarize now",
   compacting: "Summarizing…",
-  noBreakdown: "No breakdown yet.",
+  noBreakdown: "What fills it shows here after the first answer.",
   compacted: "Summarized",
   compactedFrom: (spec) => `Summarized ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
@@ -14599,7 +14599,7 @@ const TR$2 = {
   reserve: "Yedek pay",
   compactNow: "Şimdi özetle",
   compacting: "Özetleniyor…",
-  noBreakdown: "Henüz döküm yok.",
+  noBreakdown: "Neyin yer kapladığı ilk yanıttan sonra burada görünür.",
   compacted: "Özetlendi",
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
@@ -14834,6 +14834,7 @@ const EN$1 = {
   tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
   weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
   refills: (window, when, wait) => `The ${window} refills ${when} · in ${wait}`,
+  refill: (when, wait) => `refills ${when} · in ${wait}`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: (shares) => `Turns before, newest first: ${shares}`,
   noShares: (count) => `The last ${plural(count, "turn")} took no share of it`,
@@ -14856,6 +14857,7 @@ const TR$1 = {
   tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
   weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
   refills: (window, when, wait) => `${capital(window)} yenilenme: ${when} · ${wait} sonra`,
+  refill: (when, wait) => `yenilenme: ${when} · ${wait} sonra`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
   noShares: (count) => `Son ${count} turda kullanım hakkından pay gitmedi`,
@@ -14973,6 +14975,7 @@ function memoryOf(spec) {
 const EN = {
   allowanceTitle: "Usage allowance",
   details: "Details",
+  mark: (window, percent) => `The mark on the ${window}: where even use would stand now, ${percent}.`,
   costName: "Cost",
   costHintPlan: "This chat at list prices, an estimate; on a subscription the allowance above is what counts.",
   costHintPaid: "This chat so far, at list prices.",
@@ -14986,6 +14989,7 @@ const EN = {
 const TR = {
   allowanceTitle: "Kullanım hakkı",
   details: "Ayrıntılar",
+  mark: (window, percent) => `${window} çubuğundaki işaret: eşit harcansaydı şimdi ${percent} olurdu.`,
   costName: "Maliyet",
   costHintPlan: "Bu sohbetin liste fiyatıyla tahmini; abonelikte asıl ölçü yukarıdaki kullanım hakkıdır.",
   costHintPaid: "Bu sohbetin şimdiye kadarki tutarı, liste fiyatıyla.",
@@ -15359,9 +15363,9 @@ function foldHead(ui, spec) {
     alignItems: "center"
   }, h(Button, {
     key: `fold-${spec.id}`,
-    label: pageWords().details,
+    label: spec.name ?? pageWords().details,
     plain: true,
-    dimColor: true,
+    dimColor: spec.name === undefined,
     onPress: () => spec.folds.fold(spec.id)
   }), h(Text, {
     dimColor: true
@@ -15396,47 +15400,54 @@ function commandsTree(ui, spec) {
     onPress: (press) => spec.folds.copy(command.text, press)
   }), h(Text, null, command.text)))));
 }
-function detailsFold(ui, spec) {
+const dimLines = (ui, id, lines) => {
   const { Box, Text } = ui;
-  const hasCommands = (spec.row?.commands ?? []).length > 0;
-  if (spec.details.length === 0 && !hasCommands)
+  return lines.length === 0 ? null : h(Box, {
+    flexDirection: "column"
+  }, lines.map((line, index) => h(Text, {
+    key: `detail-${id}-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, line)));
+};
+function detailsFold(ui, spec) {
+  const { Box } = ui;
+  if (spec.details.length === 0)
     return null;
   const isOpen = spec.folds.open.includes(spec.id);
   return h(Box, {
     key: `details-${spec.id}`,
     flexDirection: "column",
     rowGap: 1
-  }, foldHead(ui, { id: spec.id, folds: spec.folds }), isOpen && spec.details.length > 0 && h(Box, {
-    flexDirection: "column"
-  }, spec.details.map((line, index) => h(Text, {
-    key: `detail-${spec.id}-${index}`,
-    dimColor: true,
-    wrap: "wrap"
-  }, line))), isOpen && spec.row !== undefined && commandsTree(ui, { id: spec.id, row: spec.row, folds: spec.folds }));
+  }, foldHead(ui, { id: spec.id, folds: spec.folds }), isOpen && dimLines(ui, spec.id, spec.details));
 }
+const isRowOpen = (spec) => spec.isLed === true || spec.folds.open.includes(spec.id);
 function rowTree(ui, spec) {
   const { Box, Text } = ui;
-  const { row, folds } = spec;
-  const name = h(Text, {
+  const { id, row, folds } = spec;
+  const isOpen = isRowOpen(spec);
+  const name = spec.isLed === true ? h(Text, {
     bold: true
-  }, row.name);
+  }, row.name) : foldHead(ui, { id, folds, name: row.name });
   const value = toned$1(ui, { text: row.value, tone: row.tone, bold: true });
   const isBeside = row.name.length + row.value.length + ROW_CHROME$1 <= folds.columns;
+  const hasNote = row.note !== undefined && row.note !== "" && (isOpen || (row.tone ?? "neutral") !== "neutral");
   return h(Box, {
-    key: `row-${spec.id}`,
+    key: `row-${id}`,
     flexDirection: "column"
-  }, isBeside ? h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 2
-  }, name, value) : h(Box, {
-    flexDirection: "column"
-  }, name, value), row.note !== undefined && row.note !== "" && h(Text, {
+  }, h(Box, {
+    flexDirection: isBeside ? "row" : "column",
+    ...isBeside ? { justifyContent: "space-between", alignItems: "center", columnGap: 2 } : {}
+  }, name, value), hasNote && h(Text, {
     wrap: "wrap"
-  }, row.note), h(Text, {
+  }, row.note), isOpen && h(Box, {
+    flexDirection: "column",
+    rowGap: 1,
+    marginBottom: 1
+  }, h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, row.hint), detailsFold(ui, { id: spec.id, details: row.details ?? [], folds, row }));
+  }, row.hint), dimLines(ui, id, row.details ?? []), commandsTree(ui, { id, row, folds })));
 }
 const verdictLine = (ui, spec) => toned$1(ui, { ...spec, bold: true });
 function refillsTree(ui, spec) {
@@ -15724,29 +15735,26 @@ function linesTree(ui, section) {
     wrap: "wrap"
   }, line)));
 }
-function sectionTree(ui, section, view) {
+function sectionTree(ui, section, view, isLed = false) {
   const { Box } = ui;
-  const rows = rowsOf$1(section);
+  const rows = rowsOf$1(section).map((row) => ({ id: foldIdOf(section, row), row, folds: view.folds, isLed }));
+  const hasActions = rows.length === 0 || rows.some(isRowOpen);
   return h(Box, {
     key: `usage-${section.id}`,
-    flexDirection: "column",
-    rowGap: 1
-  }, rows.length === 0 ? linesTree(ui, section) : rows.map((row) => rowTree(ui, { id: foldIdOf(section, row), row, folds: view.folds })), actionsRow(ui, section, view.press));
+    flexDirection: "column"
+  }, rows.length === 0 ? linesTree(ui, section) : rows.map((row) => rowTree(ui, row)), hasActions && actionsRow(ui, section, view.press));
 }
 function sectionsTree(ui, view) {
   const { Box } = ui;
   return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
+    flexDirection: "column"
   }, ordered(view.sections).map((section) => sectionTree(ui, section, view)));
 }
 
-const TILE = { minW: 168, maxW: 260, h: 132, bareH: 80, gap: 28, rowGap: 24 };
-const BAR = { top: 42, height: 6 };
-const HEADER_H = 44;
-const LIVE$1 = { r: 3, gap: 9 };
+const TILE = { minW: 168, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foot: 6 };
+const BAR = { top: 22, height: 6 };
+const LIVE$1 = { r: 3, gap: 7 };
 const BREATHE_CSS = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
-const SPARK_H = 30;
 const COLUMN_CHOICES = [4, 2, 1];
 function columnsFor(count, maxWidth) {
   const fits = (cols) => cols * TILE.minW + (cols - 1) * TILE.gap <= maxWidth;
@@ -15755,53 +15763,27 @@ function columnsFor(count, maxWidth) {
   return { cols, tileW: Math.max(TILE.minW, Math.floor(tileW)) };
 }
 const textAt = (spec) => `<text class="${spec.cls}" x="${spec.x}" y="${spec.y}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${spec.anchor === undefined ? "" : ` text-anchor="${spec.anchor}"`}>${escape(spec.value)}</text>`;
-function valueAndMeter(tile, spec) {
-  const value = textAt({ x: spec.x, y: spec.y + 28, cls: `${fillOf(tile.tone)} num`, size: 24, value: tile.value, weight: 650 });
-  if (tile.arc === null)
-    return value;
-  const bar = { x: spec.x, y: spec.y + BAR.top, width: spec.width, height: BAR.height, percent: tile.arc.percent };
-  return value + meter({ ...bar, tone: tile.tone, pace: tile.arc.pace });
-}
-const hasChart = (tile) => tile.series.length >= 2 && tile.seriesMax > 0;
-function chartSvg(tile, box) {
-  const { x, y, width } = box;
-  const sparkTop = y + 84;
+const isNoted = (tile) => tile.note !== "" && tile.noteTone !== "neutral";
+function tileSvg(tile, { x, y, width }, isLive) {
+  const bar = tile.arc === null ? "" : meter({ x, y: y + BAR.top, width, height: BAR.height, percent: tile.arc.percent, tone: tile.tone, pace: tile.arc.pace });
   return [
-    sparkline({ x, y: sparkTop, width, height: SPARK_H, values: tile.series, max: tile.seriesMax, tone: tile.tone }),
-    `<rect class="f-line" x="${x}" y="${sparkTop + SPARK_H}" width="${width}" height="1"/>`,
-    textAt({ x, y: y + TILE.h - 4, cls: "f-lo", size: 10.5, value: tile.caption })
-  ].join("");
-}
-function tileSvg(tile, box) {
-  const { x, y, width } = box;
-  const right = x + width;
-  return [
-    groupLabel(tile.label, { x, y: y + 10 }),
-    textAt({ x: right, y: y + 10, cls: "f-lo num", size: 10.5, value: tile.meta, anchor: "end" }),
-    valueAndMeter(tile, { x, y: y + 16, width }),
-    textAt({ x, y: y + 76, cls: fillOf(tile.noteTone, "lo"), size: 11, value: tile.note }),
-    hasChart(tile) ? chartSvg(tile, box) : ""
-  ].join("");
-}
-function headerSvg(spec, width) {
-  const isLive = spec.isLive === true;
-  const titleX = isLive ? LIVE$1.r * 2 + LIVE$1.gap : 0;
-  const dot = isLive ? `<circle class="f-edit breathe" cx="${LIVE$1.r}" cy="15" r="${LIVE$1.r}"/>` : "";
-  return [
-    dot,
-    textAt({ x: titleX, y: 20, cls: "f-hi", size: 16, value: spec.title, weight: 600 }),
-    textAt({ x: width, y: 20, cls: "f-lo", size: 12, value: spec.meta, anchor: "end" })
+    isLive ? `<circle class="f-edit breathe" cx="${x + LIVE$1.r}" cy="${y + 9}" r="${LIVE$1.r}"/>` : "",
+    groupLabel(tile.label, { x: isLive ? x + LIVE$1.r * 2 + LIVE$1.gap : x, y: y + 13 }),
+    textAt({ x: x + width, y: y + 14, cls: `${fillOf(tile.tone)} num`, size: 18, value: tile.value, weight: 650, anchor: "end" }),
+    bar,
+    textAt({ x, y: y + 44, cls: "f-lo", size: 11.5, value: tile.refill }),
+    isNoted(tile) ? textAt({ x, y: y + 60, cls: fillOf(tile.noteTone, "lo"), size: 11.5, value: tile.note }) : ""
   ].join("");
 }
 function tilesSvg(spec) {
   const { cols, tileW } = columnsFor(spec.tiles.length, spec.maxWidth);
   const rows = Math.ceil(spec.tiles.length / cols);
   const width = cols * tileW + (cols - 1) * TILE.gap;
-  const rowHeights = Array.from({ length: rows }, (_, row) => spec.tiles.slice(row * cols, (row + 1) * cols).some(hasChart) ? TILE.h : TILE.bareH);
-  const rowTops = rowHeights.map((_, row) => HEADER_H + rowHeights.slice(0, row).reduce((sum, h) => sum + h + TILE.rowGap, 0));
-  const tiles = spec.tiles.map((tile, index) => tileSvg(tile, { x: index % cols * (tileW + TILE.gap), y: rowTops[Math.floor(index / cols)] ?? HEADER_H, width: tileW }));
-  const alt = [spec.title, ...spec.tiles.map((tile) => `${tile.label} ${tile.value} · ${tile.note} · ${tile.caption}`)].join("; ");
-  return svgDoc({ width, height: (rowTops[rows - 1] ?? HEADER_H) + (rowHeights[rows - 1] ?? 0) + TILE.rowGap / 2, body: headerSvg(spec, width) + tiles.join(""), alt, css: BREATHE_CSS });
+  const rowHeights = Array.from({ length: rows }, (_, row) => spec.tiles.slice(row * cols, (row + 1) * cols).some(isNoted) ? TILE.notedH : TILE.h);
+  const rowTops = rowHeights.map((_, row) => rowHeights.slice(0, row).reduce((sum, h) => sum + h + TILE.rowGap, 0));
+  const tiles = spec.tiles.map((tile, index) => tileSvg(tile, { x: index % cols * (tileW + TILE.gap), y: rowTops[Math.floor(index / cols)] ?? 0, width: tileW }, spec.isLive === true && index === 0));
+  const alt = [spec.title, ...spec.tiles.map((tile) => `${tile.label} ${tile.value} · ${[tile.refill, tile.note, tile.caption].filter((part) => part !== "").join(" · ")}`)].join("; ");
+  return svgDoc({ width, height: (rowTops[rows - 1] ?? 0) + (rowHeights[rows - 1] ?? 0) + TILE.foot, body: tiles.join(""), alt, css: BREATHE_CSS });
 }
 
 const PX_PER_COLUMN$2 = 9;
@@ -15824,23 +15806,26 @@ function noteOf(gauge) {
     return { note: words().ahead(ahead), noteTone: gauge.tone };
   return { note: words().pace(percentText(gauge.pace)), noteTone: "neutral" };
 }
+function refillOf(gauge, view) {
+  const resetsAt = view.usage?.gauges.find((each) => each.id === gauge.id)?.resetsAt;
+  const at = resetsAt === undefined || resetsAt === null ? Number.NaN : Date.parse(resetsAt);
+  return Number.isNaN(at) || at <= view.nowMs ? "" : usageWords().refill(whenText(at, view.nowMs), waitText(at - view.nowMs));
+}
 function gaugeTile(gauge, view) {
   const series = seriesOf(view.history, gauge.id);
   return {
     label: gauge.long,
-    meta: "",
+    refill: refillOf(gauge, view),
     value: gaugeValue(gauge),
     ...noteOf(gauge),
     tone: gauge.tone,
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
-    series,
-    seriesMax: 100,
     caption: rangeText(series)
   };
 }
 function stillTile(tile, gauge) {
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
-  return { ...tile, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
+  return { ...tile, refill: "", note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
 }
 const PLAN_WINDOWS = ["five_hour", "seven_day"];
 const isSubscriber = (view) => view.usage?.gauges.some((gauge) => PLAN_WINDOWS.includes(gauge.id)) === true;
@@ -15900,7 +15885,7 @@ function metersTree(ui, view, limits) {
     }, meta)), limits.map((gauge) => terminalRow$1(ui, gauge, view)));
   }
   const tiles = limits.map((gauge) => gaugeTile(gauge, view));
-  const spec = { title: pageWords().allowanceTitle, meta: "", tiles, maxWidth: view.columns * PX_PER_COLUMN$2 };
+  const spec = { title: pageWords().allowanceTitle, tiles, maxWidth: view.columns * PX_PER_COLUMN$2 };
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) };
   return h(Svg, {
     key: "hud-tiles",
@@ -15913,15 +15898,20 @@ function body(ui, view, usage) {
   const width = view.svg === undefined ? undefined : view.columns * PX_PER_COLUMN$2;
   const folds = view.sections.folds;
   const allowance = view.allowance;
+  const limits = gauges.filter((gauge) => gauge.id !== CONTEXT);
+  const isDrawn = view.svg !== undefined;
+  const marks = isDrawn ? limits.flatMap((gauge) => gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(gauge.pace))]) : [];
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, allowance !== null && verdictLine(ui, { text: allowance.verdict, tone: allowance.tone }), h(Box, {
     flexDirection: "column"
-  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && refillsTree(ui, { id: "hud-pace", resets: allowance.resets, details: allowance.details, folds })), h(Box, {
+  }, metersTree(ui, view, limits), allowance !== null && refillsTree(ui, { id: "hud-pace", resets: isDrawn ? [] : allowance.resets, details: [...allowance.details, ...marks], folds })), h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, contextCard(ui, cardOf$1(view, gauges, width)), detailsFold(ui, { id: "hud-memory", details: memoryDetails(view), folds })), usage.costUsd !== null && rowTree(ui, { id: "hud-cost", row: costRow(view, usage.costUsd), folds }), sectionsTree(ui, restOf(view)), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));
+  }, contextCard(ui, cardOf$1(view, gauges, width)), detailsFold(ui, { id: "hud-memory", details: memoryDetails(view), folds })), h(Box, {
+    flexDirection: "column"
+  }, usage.costUsd !== null && rowTree(ui, { id: "hud-cost", row: costRow(view, usage.costUsd), folds }), sectionsTree(ui, restOf(view))), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
@@ -15934,7 +15924,7 @@ function paneTree(ui, view) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, led !== undefined && sectionTree(ui, led, view.sections), isUnread || usage === null ? h(Text, {
+  }, led !== undefined && sectionTree(ui, led, view.sections, true), isUnread || usage === null ? h(Text, {
     dimColor: true
   }, words().noReadings) : body(ui, view, usage), isUnread && sectionsTree(ui, restOf(view)));
 }
@@ -18178,16 +18168,17 @@ function inksSeen(sky, scheme) {
   return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) ? inks[name] : calm(inks[name])]));
 }
 const AA = 4.5;
-const DIM = 3;
+const DIM = 4;
+const LARGE = 3;
 const OWN = 0.85;
 const STEP$1 = { down: 0.965, up: 1.012 };
 const TRIES = 60;
-function readable(name, seen, side) {
+function readable(name, seen, side, shown) {
   const isDark = luminance(side.page) < luminance(side.text);
-  const text = Math.min(LIGHTS.includes(name) ? DIM : AA, contrast(side.page, side.text) * OWN);
+  const text = Math.min(LIGHTS.includes(name) ? LARGE : AA, contrast(side.page, side.text) * OWN);
   const dim = WIDE.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN) : 0;
   let ink = seen;
-  for (let i = 0;i < TRIES && (contrast(ink, side.text) < text || contrast(ink, side.dim) < dim); i += 1) {
+  for (let i = 0;i < TRIES && (contrast(shown(ink), side.text) < text || contrast(shown(ink), side.dim) < dim); i += 1) {
     const { l, c, h } = lchOf(ink);
     ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP$1.down : STEP$1.up)), c, h });
   }
@@ -18399,9 +18390,10 @@ function lookOf(key, base, sides, shift) {
       return known;
     const seen = inksSeen(sky, scheme);
     const page = base.page[scheme];
+    const shown = (ink) => seenOf([under(ink, page, base.glass), 1], scheme, base);
     const fresh = Object.fromEntries(INK_NAMES.map((ink) => {
       const own = shift === null ? seen[ink] : tinted(seen[ink], LANDS.test(ink) ? { turn: shift.turn * LAND_TURN, keep: shift.keep } : shift);
-      return [ink, under(readable(ink, own, sides[scheme]), page, base.glass)];
+      return [ink, under(readable(ink, own, sides[scheme], shown), page, base.glass)];
     }));
     made.set(name, fresh);
     return fresh;
@@ -18417,7 +18409,7 @@ function lookOf(key, base, sides, shift) {
     ink: shift === null ? WEATHER_INK : { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
   };
 }
-const WORDS = { dark: { page: PAGE.dark, text: "#ece8e1", dim: "#958fa2" }, light: { page: PAGE.light, text: "#1c1b19", dim: "#6b665e" } };
+const WORDS = { dark: { page: PAGE.dark, text: "#ece8e1", dim: "#aba5b2" }, light: { page: PAGE.light, text: "#1c1b19", dim: "#57534d" } };
 const TIDEMARK_LOOK = lookOf("", TIDEMARK_BASE, WORDS, null);
 const isHome = (ground, shift) => shift.turn === 0 && shift.keep === 1 && ground.dark.page === PAGE.dark && ground.light.page === PAGE.light && ground.glass === GLASS;
 function toldLook(ground) {

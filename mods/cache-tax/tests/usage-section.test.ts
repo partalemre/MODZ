@@ -22,7 +22,7 @@ const hud = async ($: any, command: string) => JSON.parse((await $.command.run({
 
 test('before any reply the section says what it will show and when', () => {
   setLang('en')
-  expect(cacheSection(freshState(), 0)).toMatchObject({ id: 'cache', title: 'Chat kept ready', tone: 'neutral', isEmpty: true })
+  expect(cacheSection(freshState(), 0)).toMatchObject({ id: 'cache', title: 'Cheap to continue', tone: 'neutral', isEmpty: true })
   expect(cacheSection(freshState(), 0).lines[0]).toMatch(/^No answer yet\. After each answer Claude keeps the chat ready \(cache\) for an hour/)
 })
 
@@ -42,7 +42,7 @@ test('its one row says if the chat is ready and what a break costs; the facts an
   setLang('tr')
   const s = { ...freshState(), lastRequestAt: START, lastModel: 'claude-fable-5-2', ctx: 363_098 }
   const [ready] = cacheSection(s, START + 5 * MIN).rows ?? []
-  expect(ready).toMatchObject({ id: 'cache', name: 'Hazır sohbet', value: expect.stringMatching(/^hazır · 55 ?dk daha$/), tone: 'neutral' })
+  expect(ready).toMatchObject({ id: 'cache', name: 'Ucuz devam süresi', value: expect.stringMatching(/^55 ?dk daha$/), tone: 'neutral' })
   expect(ready?.note).toMatch(/^Ara verirsen baştan okumak \$/)
   expect(ready?.details?.[0]).toBe('model · Fable 5.2')
   // Inside the fold no fact tells a command to type; keepwarm is only named, by its long name, apart from the app's hour.
@@ -52,7 +52,7 @@ test('its one row says if the chat is ready and what a break costs; the facts an
   expect(ready?.details).toContain('baştan okundu · 0 kez, $0,00')
   expect(ready?.commands?.map(command => command.text)).toEqual(['/keepwarm', '/cache-tax guard refuse'])
   const [cold] = cacheSection(s, START + 2 * HOUR).rows ?? []
-  expect(cold).toMatchObject({ value: expect.stringMatching(/^hazır değil · /), tone: 'warn', note: expect.stringMatching(/^Sonraki mesaj sohbeti baştan okur: \$/) })
+  expect(cold).toMatchObject({ value: expect.stringMatching(/^doldu · .+ önce$/), tone: 'warn', note: expect.stringMatching(/^Sonraki mesaj sohbeti baştan okur: \$/) })
   expect(cacheSection(freshState(), 0).rows?.[0]).toMatchObject({ value: 'henüz yanıt yok', commands: [{ text: '/keepwarm' }] })
   // Kept ready before the first answer: no time left nor price is said yet.
   const armed = cacheSection({ ...freshState(), deadline: START + 6 * HOUR }, START).rows?.[0]

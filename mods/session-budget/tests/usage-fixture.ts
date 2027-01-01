@@ -38,7 +38,7 @@ export const MADE = {
     "id": "brake",
     "name": "Yardımcı ajan freni",
     "hint": "Haftalık kullanım hakkı dolmak üzereyken bir yardımcı ajan başlamadan önce sorar.",
-    "value": "açık · %85 dolunca sorar",
+    "value": "%85 dolunca sorar",
     "commands": [
      {
       "text": "/budget brake 90",
@@ -83,7 +83,7 @@ export const MADE = {
     "id": "brake",
     "name": "Helper-agent brake",
     "hint": "Asks before a helper agent starts once the weekly allowance is nearly used up.",
-    "value": "on · asks at 85%",
+    "value": "asks at 85%",
     "commands": [
      {
       "text": "/budget brake 90",

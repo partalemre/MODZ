@@ -33,7 +33,7 @@ export const USAGE_FIXTURE = {
      "id": "brake",
      "name": "Yardımcı ajan freni",
      "hint": "Haftalık kullanım hakkı dolmak üzereyken bir yardımcı ajan başlamadan önce sorar.",
-     "value": "açık · %85 dolunca sorar",
+     "value": "%85 dolunca sorar",
      "commands": [
       {
        "text": "/budget brake 90",
@@ -49,7 +49,7 @@ export const USAGE_FIXTURE = {
   },
   "cache": {
    "id": "cache",
-   "title": "Hazır sohbet",
+   "title": "Ucuz devam süresi",
    "at": 0,
    "lines": [
     "Fable 5.2",
@@ -66,9 +66,9 @@ export const USAGE_FIXTURE = {
    "rows": [
     {
      "id": "cache",
-     "name": "Hazır sohbet",
-     "hint": "Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.",
-     "value": "hazır · 58 dk daha",
+     "name": "Ucuz devam süresi",
+     "hint": "Claude her yanıttan sonra sohbeti bir saat hazır tutar; bu süre içinde yazdığın mesaj ucuza gelir. Ara uzarsa sohbeti baştan okur ve o mesaj daha pahalı olur.",
+     "value": "58 dk daha",
      "note": "Ara verirsen baştan okumak $5,81",
      "tone": "neutral",
      "details": [
@@ -172,7 +172,7 @@ export const USAGE_FIXTURE = {
      "id": "brake",
      "name": "Helper-agent brake",
      "hint": "Asks before a helper agent starts once the weekly allowance is nearly used up.",
-     "value": "on · asks at 85%",
+     "value": "asks at 85%",
      "commands": [
       {
        "text": "/budget brake 90",
@@ -188,7 +188,7 @@ export const USAGE_FIXTURE = {
   },
   "cache": {
    "id": "cache",
-   "title": "Chat kept ready",
+   "title": "Cheap to continue",
    "at": 0,
    "lines": [
     "Fable 5.2",
@@ -205,9 +205,9 @@ export const USAGE_FIXTURE = {
    "rows": [
     {
      "id": "cache",
-     "name": "Chat kept ready",
-     "hint": "After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.",
-     "value": "ready · 58m left",
+     "name": "Cheap to continue",
+     "hint": "Claude keeps the chat ready for an hour after each answer, so a message sent within it costs little. After a longer break it reads the whole chat again, and that message costs more.",
+     "value": "for 58m more",
      "note": "After a break, reading it all again costs $5.81",
      "tone": "neutral",
      "details": [

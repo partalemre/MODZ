@@ -1,4 +1,4 @@
-// The words of this mod's row on the Usage view (section.ts): the chat kept ready, its state, what it is for, its
+// The words of this mod's row on the Usage view (section.ts): how long the chat stays kept ready, its state, what it is for, its
 // details and the commands that change it with what each does. Commands stay as typed.
 
 import { pick } from './lang'
@@ -6,14 +6,14 @@ import { pick } from './lang'
 type Command = { text: string; says: string }
 
 const EN = {
-  name: 'Chat kept ready',
+  name: 'Cheap to continue',
   noAnswer: 'no answer yet',
   restarted: 'summarized · waiting for a turn',
-  ready: (left: string): string => `ready · ${left} left`,
-  notReady: (ago: string): string => `not ready · stopped ${ago} ago`,
+  ready: (left: string): string => `for ${left} more`,
+  notReady: (ago: string): string => `no longer · for ${ago}`,
   ifPaused: (usd: string): string => `After a break, reading it all again costs ${usd}`,
   nextReads: (usd: string): string => `Your next message reads it all again: ${usd}`,
-  hint: 'After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.',
+  hint: 'Claude keeps the chat ready for an hour after each answer, so a message sent within it costs little. After a longer break it reads the whole chat again, and that message costs more.',
   model: 'model',
   keepReady: 'keep ready for longer (/keepwarm)',
   rereadLabel: 'read again in full',
@@ -30,14 +30,14 @@ const EN = {
 }
 
 const TR: typeof EN = {
-  name: 'Hazır sohbet',
+  name: 'Ucuz devam süresi',
   noAnswer: 'henüz yanıt yok',
   restarted: 'özetlendi · ilk tur bekleniyor',
-  ready: left => `hazır · ${left} daha`,
-  notReady: ago => `hazır değil · ${ago} önce bıraktı`,
+  ready: left => `${left} daha`,
+  notReady: ago => `doldu · ${ago} önce`,
   ifPaused: usd => `Ara verirsen baştan okumak ${usd}`,
   nextReads: usd => `Sonraki mesaj sohbeti baştan okur: ${usd}`,
-  hint: 'Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.',
+  hint: 'Claude her yanıttan sonra sohbeti bir saat hazır tutar; bu süre içinde yazdığın mesaj ucuza gelir. Ara uzarsa sohbeti baştan okur ve o mesaj daha pahalı olur.',
   model: 'model',
   keepReady: 'uzun süre hazır tutma (/keepwarm)',
   rereadLabel: 'baştan okundu',

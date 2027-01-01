@@ -17,6 +17,8 @@ type UsageWords = {
   weekNew: (percent: string) => string
   // When a window refills, once, in plain words: the day and time, then how long from now.
   refills: (window: string, when: string, wait: string) => string
+  // The same under the window's own meter: the day and time, then how long from now.
+  refill: (when: string, wait: string) => string
   lastTurn: (share: string, window: string) => string
   before: (shares: string) => string
   noShares: (count: number) => string
@@ -42,6 +44,7 @@ const EN: UsageWords = {
   tooShort: minutes => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
   weekNew: percent => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
   refills: (window, when, wait) => `The ${window} refills ${when} · in ${wait}`,
+  refill: (when, wait) => `refills ${when} · in ${wait}`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: shares => `Turns before, newest first: ${shares}`,
   noShares: count => `The last ${plural(count, 'turn')} took no share of it`,
@@ -67,6 +70,7 @@ const TR: UsageWords = {
   tooShort: minutes => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
   weekNew: percent => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
   refills: (window, when, wait) => `${capital(window)} yenilenme: ${when} · ${wait} sonra`,
+  refill: (when, wait) => `yenilenme: ${when} · ${wait} sonra`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: shares => `Önceki turlar, yeniden eskiye: ${shares}`,
   noShares: count => `Son ${count} turda kullanım hakkından pay gitmedi`,

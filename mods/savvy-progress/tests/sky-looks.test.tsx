@@ -16,7 +16,8 @@ const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: (Weather | undefined)[] = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
 const SCHEMES = ['dark', 'light'] as const
 const AA = 4.5
-const DIM_MIN = 3
+const DIM_MIN = 4
+const LARGE_MIN = 3
 // A channel this far apart is a difference one sees at a glance.
 const SEEN_GAP = 18
 // OKLCH chroma under which an ink reads as grey.
@@ -37,14 +38,14 @@ function readsOver(name: string, ground: (typeof GROUNDS)[string], skies: { phas
       for (const ink of INK_NAMES) {
         const seen = seenOf([inks[ink], 1], scheme, look)
         const where = `${name} ${scheme} ${phase} ${weather} ${ink} ${seen}`
-        expect(contrast(seen, side.text), where).toBeGreaterThanOrEqual(Math.min(text, LIGHTS.includes(ink) ? DIM_MIN : AA) - HAIR)
+        expect(contrast(seen, side.text), where).toBeGreaterThanOrEqual(Math.min(text, LIGHTS.includes(ink) ? LARGE_MIN : AA) - HAIR)
         if (WIDE.includes(ink)) expect(contrast(seen, side.dim), `dim: ${where}`).toBeGreaterThanOrEqual(dim - HAIR)
       }
     }
   }
 }
 
-test('in every look and scheme body text keeps AA over every ink of the shore and dim text 3:1 over the wide ones', () => {
+test('in every look and scheme body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones', () => {
   const skies = PHASES.flatMap(phase => WEATHERS.map(weather => ({ phase, weather })))
   for (const [name, ground] of Object.entries(GROUNDS)) readsOver(name, ground, skies)
 })

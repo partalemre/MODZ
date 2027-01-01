@@ -73,16 +73,17 @@ for (const surface of ['desktop', 'terminal'] as const) {
     stubSession(on, USAGE)
     await start($, surface)
     const ui = await $.ui.mount({ ...PANE, surface })
+    // The cost's row has a fold of its own: the mark asked about is the allowance's, the page's first.
     const labelOf = async () => ((await ui.find({ type: 'Button', key: 'fold-hud-pace' })) as any)?.props.label
     const markOf = async () => (await ui.findAll({ type: 'Text', text: /^[+−]$/ })).map((found: any) => found.text)
 
     expect(await labelOf()).toBe('Ayrıntılar')
-    expect(await markOf()).toEqual(['+'])
+    expect((await markOf())[0]).toBe('+')
     await ui.press({ key: 'fold-hud-pace' })
     expect(await labelOf()).toBe('Ayrıntılar')
-    expect(await markOf()).toEqual(['−'])
+    expect((await markOf())[0]).toBe('−')
     await ui.press({ key: 'fold-hud-pace' })
-    expect(await markOf()).toEqual(['+'])
+    expect((await markOf())[0]).toBe('+')
   })
 }
 
@@ -114,7 +115,7 @@ test('a bad row is left out, never the section: with none left its old lines are
   expect(isSection({ id: 'effort', title: 'Effort', tone: 'neutral', at: 1, lines: ['Mode: Route'] })).toBe(true)
 })
 
-test('a row says its name, state and use; its fold opens the details and a command with a Copy button', { plugins: [ROWS_MOD] } as any, async ($: any, on: any) => {
+test('a row is one line, its name and state; its fold opens what it is for, the details and a command with a Copy button', { plugins: [ROWS_MOD] } as any, async ($: any, on: any) => {
   stubSession(on, USAGE)
   const copied: unknown[] = []
   on('ui.copy', (_: any, e: any) => (copied.push(e.text), { value: { isCopied: true } }))
@@ -123,10 +124,12 @@ test('a row says its name, state and use; its fold opens the details and a comma
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
   expect(await ui.find({ type: 'Text', text: 'yok' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: 'Bu sohbete bir harcama sınırı koyar.' })).toBeDefined()
+  expect(((await ui.find({ type: 'Button', key: 'fold-budget' })) as any)?.props.label).toBe('Bütçe')
+  expect(await ui.find({ type: 'Text', text: 'Bu sohbete bir harcama sınırı koyar.' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: 'eski satır' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: '/budget 20%' })).toBeUndefined()
   await ui.press({ key: 'fold-budget' })
+  expect(await ui.find({ type: 'Text', text: 'Bu sohbete bir harcama sınırı koyar.' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'ayrıntı' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '/budget 20%' })).toBeDefined()
   expect(((await ui.find({ type: 'Button', key: 'copy-budget-0' })) as any)?.props.label).toBe('Kopyala')
@@ -188,15 +191,15 @@ const MIXED_MOD = {
   name: 'cache-tax',
   register(on: any) {
     const section = {
-      id: 'cache', title: 'Hazır sohbet', tone: 'neutral', at: 1, lines: ['eski satır'],
-      rows: [{ id: 'cache', name: '', value: 'x', hint: 'y' }, { id: 'cache', name: 'Hazır sohbet', value: 'hazır', hint: 'Bir saat hazır tutar.', commands: [{ text: '/keepwarm', says: 'Hazır tut' }] }],
+      id: 'cache', title: 'Ucuz devam süresi', tone: 'neutral', at: 1, lines: ['eski satır'],
+      rows: [{ id: 'cache', name: '', value: 'x', hint: 'y' }, { id: 'cache', name: 'Ucuz devam süresi', value: 'hazır', hint: 'Bir saat hazır tutar.', commands: [{ text: '/keepwarm', says: 'Hazır tut' }] }],
       actions: [{ id: 'status', label: 'Durumu göster' }],
     }
     on('command.run', { command: 'ct-rows' }, async ($: any) => (await $.state.set({ plugin: 'cache-tax', key: 'section' }, section), {}))
   },
 }
 
-test('terminal: a bad row is left out, the good one drawn, the section\'s button after it, and Copy works', { plugins: [MIXED_MOD] } as any, async ($: any, on: any) => {
+test('terminal: a bad row is left out, the good one drawn, the section\'s button in its fold, and Copy works', { plugins: [MIXED_MOD] } as any, async ($: any, on: any) => {
   stubSession(on, USAGE)
   const copied: unknown[] = []
   on('ui.copy', (_: any, e: any) => (copied.push(e.text), { value: { isCopied: true } }))
@@ -206,8 +209,9 @@ test('terminal: a bad row is left out, the good one drawn, the section\'s button
 
   expect(await ui.find({ type: 'Text', text: 'hazır' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^x$/ })).toBeUndefined()
-  expect(((await ui.find({ type: 'Button', key: 'usage-cache-status' })) as any)?.props.label).toBe('Durumu göster')
+  expect(await ui.find({ type: 'Button', key: 'usage-cache-status' })).toBeUndefined()
   await ui.press({ key: 'fold-cache' })
+  expect(((await ui.find({ type: 'Button', key: 'usage-cache-status' })) as any)?.props.label).toBe('Durumu göster')
   await ui.press({ key: 'copy-cache-0' })
   expect(copied).toEqual(['/keepwarm'])
 })

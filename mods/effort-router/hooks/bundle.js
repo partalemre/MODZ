@@ -1454,9 +1454,12 @@ function effortSection(turns, mode) {
   const actions = MODES.map((id) => ({ id, label: said.modeName[id], isOn: id === mode }));
   const head = `${said.modeLabel}: ${said.modeName[mode]}. ${said.modeLine[mode]}`;
   const sent = mode === "off" ? [] : turns.filter((turn) => turn.model !== "").slice(0, SECTION_TURNS);
-  const base = { id: "effort", title: said.title, tone: "neutral", actions, at: 0 };
-  if (mode !== "off" && sent.length === 0)
-    return { ...base, lines: [`${said.noTurns}. ${said.waiting}`, head], isEmpty: true };
+  const isEmpty = mode !== "off" && sent.length === 0;
+  const none = `${said.noTurns}. ${said.waiting}`;
+  const rows = [{ id: "effort", name: said.title, value: said.modeName[mode], hint: said.modeLine[mode], details: isEmpty ? [none] : sent.map(turnLine) }];
+  const base = { id: "effort", title: said.title, tone: "neutral", rows, actions, at: 0 };
+  if (isEmpty)
+    return { ...base, lines: [none, head], isEmpty: true };
   return { ...base, lines: [head, ...sent.map(turnLine)] };
 }
 const loweredNotice = (lowered) => ({ id: 1, text: words().loweredBand(effortText(lowered.sent), effortText(lowered.asked)), expiresAt: 0 });

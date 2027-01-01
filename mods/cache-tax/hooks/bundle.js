@@ -413,7 +413,7 @@ const EN$2 = {
   capReached: (pings) => `${pings} refreshes, the most one stretch sends; /keepwarm starts another`,
   tooLong: (tokens) => `a refresh wrote ${tokens} tokens, more than allowed`,
   gone: (g) => `the refresh read ${g.read} tokens and had to read ${g.wrote} tokens again in full (${g.usd}); the chat had already expired`,
-  section: "Chat kept ready",
+  section: "Cheap to continue",
   sectionEmpty: "No answer yet. After each answer Claude keeps the chat ready (cache) for an hour, so the next message costs less; once the first answer arrives this shows whether it is still ready, the time left, what a message costs once it is not, and keepwarm.",
   listPrice: "$ are estimates at list prices; on a subscription the share of your usage allowance is what counts."
 };
@@ -449,7 +449,7 @@ const TR$2 = {
   capReached: (pings) => `${pings} tazeleme, bir seferde gidebilecek en fazlası; /keepwarm yenisini başlatır`,
   tooLong: (tokens) => `bir tazeleme ${tokens} token yazdı, izin verilenden fazla`,
   gone: (g) => `tazeleme ${g.read} token okudu, ${g.wrote} tokenı baştan okumak zorunda kaldı (${g.usd}); sohbetin süresi zaten dolmuştu`,
-  section: "Hazır sohbet",
+  section: "Ucuz devam süresi",
   sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.",
   listPrice: "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
 };
@@ -1239,14 +1239,14 @@ function parseGuard(rest) {
 }
 
 const EN = {
-  name: "Chat kept ready",
+  name: "Cheap to continue",
   noAnswer: "no answer yet",
   restarted: "summarized · waiting for a turn",
-  ready: (left) => `ready · ${left} left`,
-  notReady: (ago) => `not ready · stopped ${ago} ago`,
+  ready: (left) => `for ${left} more`,
+  notReady: (ago) => `no longer · for ${ago}`,
   ifPaused: (usd) => `After a break, reading it all again costs ${usd}`,
   nextReads: (usd) => `Your next message reads it all again: ${usd}`,
-  hint: "After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.",
+  hint: "Claude keeps the chat ready for an hour after each answer, so a message sent within it costs little. After a longer break it reads the whole chat again, and that message costs more.",
   model: "model",
   keepReady: "keep ready for longer (/keepwarm)",
   rereadLabel: "read again in full",
@@ -1262,14 +1262,14 @@ const EN = {
   toWarn: [{ text: "/cache-tax guard warn", says: "Only warn, never hold a message" }]
 };
 const TR = {
-  name: "Hazır sohbet",
+  name: "Ucuz devam süresi",
   noAnswer: "henüz yanıt yok",
   restarted: "özetlendi · ilk tur bekleniyor",
-  ready: (left) => `hazır · ${left} daha`,
-  notReady: (ago) => `hazır değil · ${ago} önce bıraktı`,
+  ready: (left) => `${left} daha`,
+  notReady: (ago) => `doldu · ${ago} önce`,
   ifPaused: (usd) => `Ara verirsen baştan okumak ${usd}`,
   nextReads: (usd) => `Sonraki mesaj sohbeti baştan okur: ${usd}`,
-  hint: "Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.",
+  hint: "Claude her yanıttan sonra sohbeti bir saat hazır tutar; bu süre içinde yazdığın mesaj ucuza gelir. Ara uzarsa sohbeti baştan okur ve o mesaj daha pahalı olur.",
   model: "model",
   keepReady: "uzun süre hazır tutma (/keepwarm)",
   rereadLabel: "baştan okundu",

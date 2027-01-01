@@ -4979,16 +4979,17 @@ function inksSeen(sky, scheme) {
   return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) ? inks[name] : calm(inks[name])]));
 }
 const AA = 4.5;
-const DIM = 3;
+const DIM = 4;
+const LARGE = 3;
 const OWN$1 = 0.85;
 const STEP$2 = { down: 0.965, up: 1.012 };
 const TRIES$1 = 60;
-function readable(name, seen, side) {
+function readable(name, seen, side, shown) {
   const isDark = luminance(side.page) < luminance(side.text);
-  const text = Math.min(LIGHTS.includes(name) ? DIM : AA, contrast(side.page, side.text) * OWN$1);
+  const text = Math.min(LIGHTS.includes(name) ? LARGE : AA, contrast(side.page, side.text) * OWN$1);
   const dim = WIDE$2.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN$1) : 0;
   let ink = seen;
-  for (let i = 0;i < TRIES$1 && (contrast(ink, side.text) < text || contrast(ink, side.dim) < dim); i += 1) {
+  for (let i = 0;i < TRIES$1 && (contrast(shown(ink), side.text) < text || contrast(shown(ink), side.dim) < dim); i += 1) {
     const { l, c, h } = lchOf(ink);
     ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP$2.down : STEP$2.up)), c, h });
   }
@@ -5559,9 +5560,10 @@ function lookOf(key, base, sides, shift) {
       return known;
     const seen = inksSeen(sky, scheme);
     const page = base.page[scheme];
+    const shown = (ink) => seenOf([under$1(ink, page, base.glass), 1], scheme, base);
     const fresh = Object.fromEntries(INK_NAMES.map((ink) => {
       const own = shift === null ? seen[ink] : tinted(seen[ink], LANDS.test(ink) ? { turn: shift.turn * LAND_TURN, keep: shift.keep } : shift);
-      return [ink, under$1(readable(ink, own, sides[scheme]), page, base.glass)];
+      return [ink, under$1(readable(ink, own, sides[scheme], shown), page, base.glass)];
     }));
     made.set(name, fresh);
     return fresh;
@@ -5577,7 +5579,7 @@ function lookOf(key, base, sides, shift) {
     ink: shift === null ? WEATHER_INK : { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
   };
 }
-const WORDS = { dark: { page: PAGE$1.dark, text: "#ece8e1", dim: "#958fa2" }, light: { page: PAGE$1.light, text: "#1c1b19", dim: "#6b665e" } };
+const WORDS = { dark: { page: PAGE$1.dark, text: "#ece8e1", dim: "#aba5b2" }, light: { page: PAGE$1.light, text: "#1c1b19", dim: "#57534d" } };
 const TIDEMARK_LOOK = lookOf("", TIDEMARK_BASE, WORDS, null);
 const isHome = (ground, shift) => shift.turn === 0 && shift.keep === 1 && ground.dark.page === PAGE$1.dark && ground.light.page === PAGE$1.light && ground.glass === GLASS;
 function toldLook(ground) {

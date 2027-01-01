@@ -1,4 +1,5 @@
 import { mock } from 'claude-code/testing'
+import { onFs } from './on-fs'
 
 // The engine around the handoff mod: a repo at /w, a store, a transcript, git and the model, all fakes.
 
@@ -50,13 +51,13 @@ function engineIo(on: any, w: World) {
   on('store.get', (_: any, e: any) => ({ value: w.store[e.key] }))
   on('store.set', (_: any, e: any) => ((w.store[e.key] = JSON.parse(JSON.stringify(e.value))), { value: undefined }))
   on('store.delete', (_: any, e: any) => (delete w.store[e.key], { value: undefined }))
-  on('fs.write', (_: any, e: any) => {
+  onFs(on, 'fs.write', (_: any, e: any) => {
     if (w.writeError !== null) return Promise.reject(new Error(w.writeError))
     w.files[e.path] = e.text
 
     return { value: undefined }
   })
-  on('fs.remove', (_: any, e: any) => {
+  onFs(on, 'fs.remove', (_: any, e: any) => {
     if (w.removeError !== null) return Promise.reject(new Error(w.removeError))
     if (!(e.path in w.files)) return Promise.reject(new Error(`remove ${e.path} failed: ENOENT`))
     delete w.files[e.path]

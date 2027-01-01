@@ -1,4 +1,5 @@
 import { expect, mock, test as baseTest } from 'claude-code/testing'
+import { onFs } from './on-fs'
 
 // The footer line is off by default (the session strip shows the plan); these tests read it, so it is asked for.
 const ASKED = { statusLine: true }
@@ -63,7 +64,7 @@ async function setup($: any, on: any) {
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
-  on('fs.read', (_: any, e: any) => ({ value: files[e.path] ?? '' }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: files[e.path] ?? '' }))
   on('tool.call', (_: any, e: any) => toolAnswer(e))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
 }

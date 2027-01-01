@@ -2,6 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { IDLE_LOOK_MS } from '../hooks/outside-watch'
 import { test, setup, SECOND, PANE, pageText, tool } from './fixtures'
+import { onFs } from './on-fs'
 
 // The watcher on its 5 s beat (outside-watch.ts), on a machine of the test's own: one `codex exec` rollout comes, works,
 // ends and leaves; a machine with neither tool costs no command at all. The files are stand-ins of the real shapes.
@@ -29,8 +30,8 @@ type Disk = { rollout?: { mtimeMs: number; tail: string }; runs: string[][]; lis
 // The machine under a session: its folders, their times, and the commands the watcher runs on its 5 s beat.
 async function machine($: any, on: any, disk: Disk, env: Record<string, string> = {}) {
   const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
-  on('fs.list', (_: any, e: any) => ((disk.lists = (disk.lists ?? 0) + Number(e.path === DIR)), { value: e.path === DIR && disk.rollout ? [{ name: NAME, kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false }] : [] }))
-  on('fs.stat', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => ((disk.lists = (disk.lists ?? 0) + Number(e.path === DIR)), { value: e.path === DIR && disk.rollout ? [{ name: NAME, kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false }] : [] }))
+  onFs(on, 'fs.stat', (_: any, e: any) => {
     if (disk.rollout && (e.path === `${DIR}/${NAME}` || e.path === '/h/.codex/sessions')) return { value: { kind: 'file', size: 100, mtimeMs: disk.rollout.mtimeMs, isLink: false } }
     throw new Error('ENOENT')
   })

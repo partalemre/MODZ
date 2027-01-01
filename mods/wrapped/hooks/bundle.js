@@ -1997,7 +1997,11 @@ function frameAt(spec, slides, frame) {
     index += 1;
   }
   const body = frameBody(spec, slides, { index, t: Math.min(t, slides[index].dur), step: Math.floor(frame * STEP_FPS / FPS) });
-  return standalone(toPic({ body, width: W, height: H, alt: "" }));
+  return standalone(frameSvg(body));
+}
+function frameSvg(body) {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="">${body}</svg>`;
+  return { source, width: W, height: H, alt: "" };
 }
 const BATCH = 120;
 const SCALE$1 = 2;

@@ -5,6 +5,7 @@ import { readReplies, SLICE_BYTES } from '../hooks/past-plain'
 import { scanLog } from '../hooks/past-scan'
 import type { HudDay, HudLog } from '../types'
 import { breakdowns, PANE, start, store, stubSession, USAGE } from './stubs'
+import { onFs } from './on-fs'
 
 // The history log in its own file: moved out of the store once and never lost, and read with no awk where there is none.
 
@@ -22,20 +23,20 @@ function engine(on: any, files: Record<string, string>, canWrite = true, beforeR
   const clock = stubSession(on)
   on('classic.SessionStart', () => ({}))
   on('ui.panes', () => ({ value: [] }))
-  on('fs.list', () => ({ value: [] }))
-  on('fs.read', async (_: any, e: any) => {
+  onFs(on, 'fs.list', () => ({ value: [] }))
+  onFs(on, 'fs.read', async (_: any, e: any) => {
     if (e.path === FILE) await beforeRead()
     if (files[e.path] === undefined) throw new Error('ENOENT')
 
     return { value: files[e.path] }
   })
-  on('fs.write', (_: any, e: any) => {
+  onFs(on, 'fs.write', (_: any, e: any) => {
     if (!canWrite) throw new Error('EACCES')
     files[e.path] = e.text
 
     return { value: undefined }
   })
-  on('fs.rename', (_: any, e: any) => {
+  onFs(on, 'fs.rename', (_: any, e: any) => {
     if (files[e.from] === undefined) throw new Error('ENOENT')
     files[e.to] = files[e.from] as string
     delete files[e.from]

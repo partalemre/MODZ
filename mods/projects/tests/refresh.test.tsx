@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { readGit } from '../hooks/collect'
 import type { Io } from '../hooks/collect'
+import { onFs } from './on-fs'
 
 // What a refresh costs and leaves behind: the hub card, the "scanning" line, the error line and git's commands.
 const REFRESH_MS = 120_000
@@ -30,15 +31,15 @@ async function start($: any, on: any, world: World) {
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
   on('store.get', () => ({ value: undefined }))
-  on('fs.read', () => ({ value: '' }))
-  on('fs.list', async (_: any, e: any) => {
+  onFs(on, 'fs.read', () => ({ value: '' }))
+  onFs(on, 'fs.list', async (_: any, e: any) => {
     if (e.path !== '/c/projects') return { value: [] }
     world.scans += 1
     await world.hold
 
     return { value: [] }
   })
-  on('fs.write', () => {
+  onFs(on, 'fs.write', () => {
     if (world.isWriteBroken) throw new Error('disk full')
 
     return { value: undefined }

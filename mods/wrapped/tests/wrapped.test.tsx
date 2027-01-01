@@ -78,8 +78,12 @@ test('the film runs at 60 frames, hides names on every frame when masked, and sh
   expect(frameAt({ wrapped: w, isNamed: true }, slides, Math.round(slides.slice(0, 5).reduce((sum, slide) => sum + slide.dur, 0) * FPS) + 180)).toContain('secret-client')
 })
 
+// A year of one chat and no agents: the shortest film there is, for the tests of the button and not of the pages.
+const LONE = 'X\t0\t0\t0\t0\t0\nP\t2026-03-01T12\t10\nS\t10\nM\t2026-03\t/w\t10'
+const LONE_READS = { ...READS, stdout: LONE }
+
 test('a year with no agents drops their pages and still has a film', FILM_TEST, () => {
-  const lone = parseOutput('X\t0\t0\t0\t0\t0\nP\t2026-03-01T12\t10\nS\t10\nM\t2026-03\t/w\t10')
+  const lone = parseOutput(LONE)
   const w = wrappedOf(lone, SPEC)
   if (w === null) throw new Error('expected a reading')
   const keys = slidesFor(w).map(slide => slide.key)
@@ -144,6 +148,15 @@ test('the score is a WAV as long as its pages, the same every time, and each pag
   const tail = (all: Uint8Array) => all.subarray(44 + 5 * RATE * 4, 44 + 7 * RATE * 4)
   expect(tail(bytes).some((byte, index) => byte !== tail(same)[index])).toBe(true)
   expect(samples.every(sample => Math.abs(sample) < 32_767)).toBe(true)
+})
+
+test('every page of a full year has its own music', FILM_TEST, () => {
+  const w = wrappedOf(rawOf(), SPEC)
+  if (w === null) throw new Error('expected a reading')
+  // Just past one bar, so a page whose band comes in late is heard with it too.
+  const scores = slidesFor(w).map(slide => scoreFor([{ key: slide.key, dur: 2.1 }]))
+  expect(scores.length).toBe(14)
+  expect(new Set(scores).size).toBe(scores.length)
 })
 
 test('the concat list holds each picture and repeats the last', () => {
@@ -305,7 +318,7 @@ test('sharing on X copies the image and opens a post with the words filled in, s
 })
 
 test('the film button draws, encodes, opens the video and removes its frames', FILM_TEST, async ($: any, on: any) => {
-  const { ui, clock, runs, written } = await opened($, on, { awk: READS })
+  const { ui, clock, runs, written } = await opened($, on, { awk: LONE_READS })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'film' })
   expect(await ui.find({ type: 'Text', text: /Making the video/ })).toBeDefined()
@@ -324,7 +337,7 @@ test('the film button draws, encodes, opens the video and removes its frames', F
 })
 
 test('a failed encode says why and still removes the frames', FILM_TEST, async ($: any, on: any) => {
-  const { ui, clock, runs } = await opened($, on, { awk: READS, ffmpeg: 1 })
+  const { ui, clock, runs } = await opened($, on, { awk: LONE_READS, ffmpeg: 1 })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'film' })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)

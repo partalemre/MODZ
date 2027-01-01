@@ -1,0 +1,58 @@
+# Validates every mod and runs its tests for each pull request, on both systems: Windows is the work laptop's own,
+# Linux stands in for the Mac.
+name: tests
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Raise it when a new release has passed here: a pull request must not turn red because the engine moved.
+  CLAUDE_CODE_VERSION: 2.1.358
+jobs:
+  mods:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # A person's computer stands in a zone that names a city, which the weather tests look up; the runners stand at
+      # UTC. The engine reads the system's zone and not TZ.
+      - if: runner.os == 'Linux'
+        run: sudo timedatectl set-timezone Europe/Istanbul
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-TimeZone -Id 'Turkey Standard Time'
+      - name: Every copy of tests/on-fs.ts is the same
+        run: for copy in mods/*/tests/on-fs.ts; do cmp "$copy" mods/wrapped/tests/on-fs.ts; done
+      - run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+      - name: Validate and test every mod
+        run: |
+          failed=0
+          for mod in mods/*/; do
+            name=$(basename "$mod")
+            start=$SECONDS
+            echo "::group::$name"
+            claude plugin validate "$mod" > out.txt 2>&1 || { failed=1; cat out.txt; echo "- $name: validate" >> failed.txt; }
+            if compgen -G "$mod/tests/*.test.ts*" > /dev/null; then
+              # The preview tests print whole drawings for bin/preview; nobody reads them here.
+              claude plugin test "$mod" > out.txt 2>&1 || failed=1
+              grep -v '@@TREE@@' out.txt || true
+              grep '^(fail)' out.txt | sed "s/^(fail)/- $name:/" >> failed.txt || true
+            fi
+            echo "::endgroup::"
+            echo "$name: $((SECONDS - start)) s"
+          done
+          if [ -s failed.txt ]; then
+            echo "::group::What failed"; cat failed.txt; echo "::endgroup::"
+            { echo "### What failed"; cat failed.txt; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $failed

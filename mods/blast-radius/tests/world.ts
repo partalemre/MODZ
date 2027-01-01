@@ -1,5 +1,6 @@
 import { mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
+import { onFs } from './on-fs'
 
 // A stand-in for Claude Code under the plugin: process runs answered from a table,
 // the pane opened or not, sleeps that a test may hold open.
@@ -125,7 +126,7 @@ const USAGE = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 
 
 // The house rules on disk, and the model judge behind them.
 function stubJudge(on: any, w: World): void {
-  on('fs.read', (_: any, e: any) => {
+  onFs(on, 'fs.read', (_: any, e: any) => {
     if (!(e.path in w.files)) throw new Error(`ENOENT: ${e.path}`)
 
     return { value: w.files[e.path] }
@@ -157,7 +158,7 @@ function stubSession(on: any, w: World): void {
   on('session.root', () => ({ value: w.root }))
   on('session.surfaces', () => ({ value: w.surfaces }))
   on('session.info', () => ({ value: { transcriptPath: '', ...(w.scratch === undefined ? {} : { scratchpadDir: w.scratch }) } }))
-  on('fs.stat', (_: any, e: any) => {
+  onFs(on, 'fs.stat', (_: any, e: any) => {
     const path = e.path.startsWith('/') ? e.path : `${w.cwd}/${e.path}`.replace(/\/\.\//g, '/')
 
     return { value: { kind: 'file', size: 0, mtimeMs: 0, isLink: path in w.links, realPath: w.links[path] ?? path } }

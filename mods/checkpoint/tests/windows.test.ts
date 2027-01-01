@@ -231,7 +231,7 @@ test('in a plain Windows folder the hooks save a point with git alone, leaving o
   await listed($)
 
   expect(fake.asked).toEqual([])
-  expect(wrote).toEqual([expect.stringMatching(/claude-checkpoint\/.+\.git\/info\/exclude: node_modules\/$/)])
+  expect(wrote).toEqual([expect.stringMatching(/claude-checkpoint[\\/].+\.git[\\/]info[\\/]exclude: node_modules\/$/)])
   expect(lines(fake).filter(line => !line.startsWith('git '))).toEqual([])
   expect(lines(fake).some(line => line.includes(' update-ref refs/checkpoints/'))).toBe(true)
 })

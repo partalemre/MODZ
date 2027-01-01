@@ -1,6 +1,7 @@
 import { mock } from 'claude-code/testing'
 
 import { archiveWorld, BIG_ID, DIR, NOW_ID, TEXTS } from './transcripts'
+import { onFs } from './on-fs'
 
 export const SURFACES = ['terminal', 'desktop'] as const
 export type Surface = (typeof SURFACES)[number]
@@ -83,19 +84,19 @@ function answerModel(world: World, e: any) {
 }
 
 function engineIo(on: any, world: World) {
-  on('fs.exists', (_: any, e: any) => ({ value: world.files[e.path] !== undefined }))
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: world.files[e.path] !== undefined }))
   // A file's hover card (hooks/file-refs.ts) asks for its size and age first.
-  on('fs.stat', (_: any, e: any) => {
+  onFs(on, 'fs.stat', (_: any, e: any) => {
     const text = world.files[e.path]
     return text === undefined ? Promise.reject(new Error(`ENOENT ${e.path}`)) : { value: { kind: 'file', size: text.length, mtimeMs: 1, isLink: false } }
   })
-  on('fs.read', (_: any, e: any) => {
+  onFs(on, 'fs.read', (_: any, e: any) => {
     world.reads.push(e.path)
     const text = world.files[e.path]
 
     return text === undefined ? Promise.reject(new Error('ENOENT')) : { value: text }
   })
-  on('fs.list', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => {
     const entries = world.dirs[e.path]
 
     return entries === undefined ? Promise.reject(new Error(`ENOENT ${e.path}`)) : { value: entries }

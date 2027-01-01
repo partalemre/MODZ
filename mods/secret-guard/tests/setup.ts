@@ -1,4 +1,5 @@
 // The engine beneath secret-guard in tests: files, git answers, the dialog answered with `choice`.
+import { onFs } from './on-fs'
 
 // `env` is what `$.env.get` answers: MODZ_LANG=tr for the Turkish tests, unset for the English ones.
 export type Setup = { /** git answers cut at the engine's output cap, by key. */ truncated?: string[]; /** Where the session works now (`/work` when not given), and each folder git was started in. */ cwd?: string; gitDirs?: string[]; /** Folders that are not there: git started in one fails to spawn. */ missing?: string[]; choice: string; env: Record<string, string>; asked: string[]; files: Record<string, string>; ran: any[]; git: Record<string, string>; cards: string[][]; trees: any[]; dialogs: any[]; theme: string; surface: 'terminal' | 'desktop'; columns?: number; surfaces?: string[]; statuses: (string | undefined)[]; stored: unknown[]; drawn?: unknown }
@@ -56,10 +57,10 @@ export function stub($: any, on: any, setup: Setup) {
     return { value: undefined }
   })
   on('command.register', () => ({ value: undefined }))
-  on('fs.exists', (_: any, e: any) => ({ value: e.path in setup.files && !(setup.missing ?? []).includes(e.path) }))
-  on('fs.read', (_: any, e: any) => ({ value: setup.files[e.path] ?? '' }))
-  on('fs.stat', (_: any, e: any) => ({ value: { kind: 'file', size: (setup.files[e.path] ?? '').length, mtimeMs: 0, isLink: false } }))
-  on('fs.write', (_: any, e: any) => {
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: e.path in setup.files && !(setup.missing ?? []).includes(e.path) }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: setup.files[e.path] ?? '' }))
+  onFs(on, 'fs.stat', (_: any, e: any) => ({ value: { kind: 'file', size: (setup.files[e.path] ?? '').length, mtimeMs: 0, isLink: false } }))
+  onFs(on, 'fs.write', (_: any, e: any) => {
     setup.files[e.path] = e.text
 
     return { value: undefined }

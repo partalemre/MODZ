@@ -93,7 +93,7 @@ const sliced = async (_path: string, range?: { offset: number; length: number })
   return new TextDecoder().decode(part)
 }
 
-test('with no awk and no grep a chat past 4 MiB keeps its place: its tokens, its last day and its steps', { timeoutMs: 20_000 }, async () => {
+test('with no awk and no grep a chat past 4 MiB keeps its place: its tokens, its last day and its steps', async () => {
   expect(LONG_BYTES.length).toBeGreaterThan(ENGINE_MAX)
   const sums = await scanFiles(scanIo(noAwk, sliced), '/r', {})
   const file = sums['/r/p/a.jsonl']

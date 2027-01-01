@@ -11,17 +11,32 @@ export const SLICE_BYTES = 2 * 1024 * 1024
 const CUT_END = /\uFFFD+$/
 const CUT_MAX_BYTES = 3
 
+// The engine walks a string slowly, and a transcript is nearly all one-byte characters: only the pieces that hold
+// another kind are walked. Short enough that a Turkish sentence leaves the lines around it unwalked.
+const PIECE = 256
+const ONE_BYTE = /^[\0-\x7f]*$/
+
 /** How many bytes `text` takes on disk (UTF-8). */
 export function bytesOf(text: string): number {
   let bytes = text.length
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index)
-    if (code < 0x80) continue
-    // A surrogate pair is two units and four bytes: two for each half.
-    bytes += code < 0x800 || (code >= 0xd800 && code <= 0xdfff) ? 1 : 2
+  for (let from = 0; from < text.length; from += PIECE) {
+    const piece = text.slice(from, from + PIECE)
+    if (!ONE_BYTE.test(piece)) bytes += extraOf(piece)
   }
 
   return bytes
+}
+
+// What the characters past one byte add. A surrogate pair is two units and four bytes: one more for each half, even
+// where a piece ends between them.
+function extraOf(piece: string): number {
+  let extra = 0
+  for (let index = 0; index < piece.length; index += 1) {
+    const code = piece.charCodeAt(index)
+    if (code >= 0x80) extra += code < 0x800 || (code >= 0xd800 && code <= 0xdfff) ? 1 : 2
+  }
+
+  return extra
 }
 
 /** Hands on each run of whole lines from byte `offset` to the end; false from `onLines` stops it. Returns what follows
@@ -35,7 +50,7 @@ export async function readLines(read: ReadRange, path: string, offset: number, o
     // Less than asked for is the end; more is an engine that knows no ranges and gave the whole file.
     const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES
     const text = isLast ? raw : raw.replace(CUT_END, '')
-    at += bytesOf(text)
+    at += text === raw ? size : bytesOf(text)
     rest += text
     const cut = rest.lastIndexOf('\n') + 1
     if (cut > 0) {

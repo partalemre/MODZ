@@ -91,14 +91,15 @@ const history = (): Record<string, FileSum> => Object.fromEntries(Array.from({ l
 const bytes = (text: string): number => new TextEncoder().encode(text).length
 const MIB4 = 4 * 1024 * 1024
 
-test('a long history\'s cache is kept in two files, each under the engine\'s 4 MiB limit', { timeoutMs: 20_000 }, () => {
+test('a long history\'s cache is kept in two files, each under the engine\'s 4 MiB limit', () => {
   const files = history()
   expect(bytes(JSON.stringify({ files, leftOff: {} }))).toBeGreaterThan(MIB4)
   const ids = fitIds(files, FILE_MAX_CHARS)
   expect(ids.dropped).toBe(0)
   expect(bytes(ids.text)).toBeLessThan(MIB4)
   expect(bytes(JSON.stringify({ files: withoutIds(files), leftOff: {} }))).toBeLessThan(MIB4)
-  expect(withIds(withoutIds(files), JSON.parse(ids.text) as Record<string, string>)).toEqual(files)
+  // Held as text: 4,500 summaries compared one value at a time take most of a second.
+  expect(JSON.stringify(withIds(withoutIds(files), JSON.parse(ids.text) as Record<string, string>)) === JSON.stringify(files)).toBe(true)
 })
 
 test('past the limit the oldest transcripts lose their ids, and are not read again for it', () => {

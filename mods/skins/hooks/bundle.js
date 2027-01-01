@@ -1130,11 +1130,22 @@ const sceneAnchorsOf = (skin) => {
   const own = anchorsOf(skin);
   return { dark: lifted(own.dark), light: lifted(own.light) };
 };
+const made = new Map;
+const MADE_MAX = 16;
 function appColors(skin, isOverScene = false) {
+  const key = JSON.stringify([skin.label, skin.palette, skin.light, skin.app, isOverScene]);
+  if (!made.has(key)) {
+    if (made.size >= MADE_MAX)
+      made.clear();
+    made.set(key, colorsOf(skin, isOverScene));
+  }
+  return made.get(key);
+}
+function colorsOf(skin, isOverScene) {
   try {
-    const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) };
+    const plain = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) };
     const anchors = isOverScene ? sceneAnchorsOf(skin) : anchorsOf(skin);
-    const own = { dark: { ...made.dark, gray: { anchors: anchors.dark } }, light: { ...made.light, gray: { anchors: anchors.light } } };
+    const own = { dark: { ...plain.dark, gray: { anchors: anchors.dark } }, light: { ...plain.light, gray: { anchors: anchors.light } } };
     const { theme, problems } = makeColors({ label: skin.label, ...own });
     return problems.some((line) => line.startsWith(UNPAINTED)) ? undefined : theme;
   } catch {

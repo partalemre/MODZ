@@ -59,9 +59,10 @@ async function until(isDone: () => boolean): Promise<boolean> {
   return isDone()
 }
 
-async function started($: any, on: any): Promise<Record<string, string>> {
+async function started($: any, on: any): Promise<{ files: Record<string, string>; clock: ReturnType<typeof setup> }> {
   const files: Record<string, string> = {}
-  const nowMs = setup(on, files).now()
+  const clock = setup(on, files)
+  const nowMs = clock.now()
   const board: Snapshot = { at: nowMs, projects: [{ root: ROOT, name: 'app', isGit: false, sessions: 1 } as Project], other: { folders: 0, tokens: 0 }, hidden: 0 }
   files[`${OWN}/snapshot.json`] = JSON.stringify(board)
   files[`${OWN}/data.js`] = dataScript(board, 'en')
@@ -69,21 +70,24 @@ async function started($: any, on: any): Promise<Record<string, string>> {
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: ROOT })
   await $.classic.SessionStart({ transcript_path: TRANSCRIPT, cwd: ROOT, session_id: 's' })
 
-  return files
+  return { files, clock }
 }
 
-test('a helper\'s stop changes nothing; the chat\'s own writes its project\'s page and board row', { timeoutMs: 20_000 }, async ($: any, on: any) => {
-  const files = await started($, on)
+test('a helper\'s stop changes nothing; the chat\'s own writes its project\'s page and board row', async ($: any, on: any) => {
+  const { files, clock } = await started($, on)
   await $.classic.Stop({ transcript_path: TRANSCRIPT, cwd: ROOT, session_id: 's', stop_hook_active: false, agent_id: 'helper' })
-  expect(await until(() => files[pageDataPath(OWN, ROOT)] !== undefined)).toBe(false)
+  // The same wait is long enough for the page below, so nothing here means that nothing comes.
+  await clock.settle()
+  expect(files[pageDataPath(OWN, ROOT)]).toBeUndefined()
 
   await $.classic.Stop({ transcript_path: TRANSCRIPT, cwd: ROOT, session_id: 's', stop_hook_active: false })
-  expect(await until(() => files[pageDataPath(OWN, ROOT)] !== undefined)).toBe(true)
+  await clock.settle()
+  expect(files[pageDataPath(OWN, ROOT)]).toBeDefined()
   expect(await until(() => boardOfScript(files[`${OWN}/data.js`] ?? '')?.projects[0]?.requests?.doing === 1)).toBe(true)
 })
 
 test('a record call brings the page and the board row up to date without a turn end', async ($: any, on: any) => {
-  const files = await started($, on)
+  const { files } = await started($, on)
   const out = JSON.stringify(await $.tool.call({ tool: 'mcp__projects__requests', tool_use_id: 'r1', action: 'record', requests: [{ text: 'Write the board', state: 'written', topic: 'Pano' }] }))
   expect(out).toContain('recorded R2')
   expect(await until(() => boardOfScript(files[`${OWN}/data.js`] ?? '')?.projects[0]?.requests?.written === 1)).toBe(true)

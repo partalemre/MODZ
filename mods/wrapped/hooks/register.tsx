@@ -263,7 +263,7 @@ async function goHome($: EngineInterface): Promise<void> {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
-    await $.command.register({ name: 'wrapped', description: words().commandHelp })
+    await $.command.register({ name: 'wrapped', description: words().commandHelp(!(await isOnWindows($))) })
     await hubFromStore($).catch(() => $.ui.log('wrapped: no hub card', { to: 'debug' }))
 
     return next(e)

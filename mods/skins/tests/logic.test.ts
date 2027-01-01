@@ -444,6 +444,14 @@ test('every built-in skin makes app colours the desktop paints, and a skin too c
   expect(appColors(flat)).toBe(undefined)
 })
 
+test('the same skin makes its colours once, and a colour changed by hand makes them anew', () => {
+  const first = appColors(tokyoNight)
+  expect(appColors({ ...tokyoNight, palette: { ...tokyoNight.palette } })).toBe(first)
+  const other = appColors({ ...tokyoNight, palette: { ...tokyoNight.palette, user: '#ff8800' } })
+  expect(other).toBeDefined()
+  expect(other).not.toEqual(first)
+})
+
 test("the house skin keeps the app's near-black page with cards a step off it, where a plain skin's page is its band deepened", async () => {
   const grays = (name: string) => (appColors(SKINS.find(skin => skin.name === name)!) as { inputs: { dark: Record<string, string> } }).inputs.dark
   const tidemark = grays('tidemark')

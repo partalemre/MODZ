@@ -116,13 +116,15 @@ test('an engine that knows no ranges still gives the right counts', async () => 
   }
 })
 
+// Nearly 5 MB in which almost any cut falls inside a character: a second here and six on a busy Mac, past the default.
 test('with no awk a chat longer than one read is read a slice at a time, characters whole at every cut', { timeoutMs: 20_000 }, async () => {
   forgetTails()
   const { world, io } = disk()
   const filler = Array.from({ length: 75 }, (_, index) => answer(300 + index, 'ş🐚a'.repeat(9000 + index)))
   world.text = (TURNS[0] as string) + filler.join('') + (TURNS[1] as string)
-  expect(bytesOf(world.text)).toBe(new TextEncoder().encode(world.text).length)
-  expect(bytesOf(world.text)).toBeGreaterThan(2 * SLICE_BYTES)
+  const size = bytesOf(world.text)
+  expect(size).toBe(new TextEncoder().encode(world.text).length)
+  expect(size).toBeGreaterThan(2 * SLICE_BYTES)
   const found = await chatDigest(io, spec)
   expect(Math.max(...world.reads.map(read => read.bytes))).toBeLessThan(SLICE_BYTES + 1)
   const rows = (await readRows({ ...io, read: async () => world.text } as typeof io, [PATH]))[0]

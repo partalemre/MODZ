@@ -36,10 +36,24 @@ jobs:
       - name: Every copy of tests/on-fs.ts is the same
         run: for copy in mods/*/tests/on-fs.ts; do cmp "$copy" mods/wrapped/tests/on-fs.ts; done
       - run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+      # The line the README gives a new person, on both systems: it must bring what it says, each part without an error.
+      - name: Install in one line, as a new person does
+        if: matrix.part == 'others'
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/new-person
+        run: |
+          here=$(pwd -W 2>/dev/null || pwd)
+          count() {
+            claude plugin list --json | node -e 'const all = JSON.parse(require("fs").readFileSync(0, "utf8")).filter(one => one.id.endsWith("@modz")); const bad = all.filter(one => !one.enabled || one.errors); if (bad.length > 0) { console.error(bad); process.exit(1) } console.log(all.length)'
+          }
+          claude plugin install starter --marketplace "$here"
+          [ "$(count)" = 10 ] || { claude plugin list; exit 1; }
+          claude plugin install everything@modz
+          [ "$(count)" = 26 ] || { claude plugin list; exit 1; }
       - name: Validate and test every mod
         run: |
           failed=0
-          for mod in mods/*/; do
+          for mod in mods/*/ sets/*/; do
             name=$(basename "$mod")
             [ "$name" = savvy-progress ] && part=savvy-progress || part=others
             [ "$part" = "${{ matrix.part }}" ] || continue

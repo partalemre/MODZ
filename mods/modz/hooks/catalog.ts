@@ -41,7 +41,11 @@ export type CatalogOptions = {
   linkedDir?: LinkedDir
 }
 
-export type Market = { name: string; mods: ModInfo[] }
+// `sets`: the marketplace's plugins that hold no mod, only the names of the ones they bring (the repo's sets/ folder).
+export type Market = { name: string; mods: ModInfo[]; sets?: string[] }
+
+const SETS_DIR = './sets/'
+const isSet = (entry: unknown): entry is { name: string } => isRecord(entry) && typeof entry.name === 'string' && typeof entry.source === 'string' && entry.source.startsWith(SETS_DIR)
 
 const SKILLS_DIR = '.claude/skills'
 
@@ -180,7 +184,8 @@ export async function loadCatalog(options: CatalogOptions): Promise<Market> {
   const market = await readJson(options.read, `${options.root}/.claude-plugin/marketplace.json`)
   const name = text(market?.name) ?? 'modz'
   const plugins: unknown = market?.plugins
-  const entries: unknown[] = Array.isArray(plugins) ? plugins : []
+  const listed: unknown[] = Array.isArray(plugins) ? plugins : []
+  const entries = listed.filter(entry => !isSet(entry))
   const enabled = Object.fromEntries(
     Object.entries(options.enabledPlugins ?? {})
       .filter(([key]) => key.endsWith(`@${name}`))
@@ -188,7 +193,7 @@ export async function loadCatalog(options: CatalogOptions): Promise<Market> {
   )
   const mods = await Promise.all(entries.map((entry, index) => entryInfo({ entry, index, options, enabled })))
 
-  return { name, mods }
+  return { name, mods, sets: listed.filter(isSet).map(entry => entry.name) }
 }
 
 // "18 mods · all on", "18 mods · 15 on", "18 mods · 15 on · 3 not installed", or just the count when nothing is known.

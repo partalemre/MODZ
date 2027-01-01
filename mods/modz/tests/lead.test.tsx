@@ -79,3 +79,15 @@ test('the first-time card stands at the top until it is read, and never again', 
   expect(await ui.find({ key: 'intro-done' })).toBeUndefined()
   expect(kept.isIntroSeen).toBe(true)
 })
+
+for (const has of [true, false]) {
+  test(`the first-time card ${has ? 'leads to the views where Look is installed' : 'says nothing of views where Look is not installed'}`, { timeoutMs: 20_000 }, async ($: any, on: any) => {
+    on('store.get', () => ({ value: undefined }))
+    stubWorld(on, { enabled: ['modz', 'checkpoint', ...(has ? ['skins'] : [])] })
+    await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+    const ui = await $.ui.mount(PANE)
+
+    expect(await ui.find({ key: 'intro-done' })).toBeDefined()
+    expect((await ui.find({ key: 'intro-view' })) !== undefined).toBe(has)
+  })
+}

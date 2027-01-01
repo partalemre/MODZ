@@ -4,7 +4,7 @@
 // characters a mod on the desktop (measured 2026-12-07).
 import type { Market, ModInfo } from './catalog'
 import { headline, healthOf } from './catalog'
-import { commandsLine, guideLine, guideOf, installsOf } from './guide'
+import { commandsLine, copyLine, guideLine, guideOf, installsOf, starterOf } from './guide'
 import type { Command, Install, ModGuide } from './guide'
 import { GROUPS } from './meta'
 import type { Group } from './meta'
@@ -93,8 +93,8 @@ function desktopRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
   )
 }
 
-// One mod that is not installed: what it is, then a button that copies the exact line to paste and the line itself,
-// as text a person can select. The buttons lead so they stand in one column whatever the lines' lengths. Plain
+// One mod (or the starter set) that is not installed: what it is, then a button that copies what to paste and the
+// command in it, as text a person can select. The buttons lead so they stand in one column whatever the lines' lengths. Plain
 // elements on both surfaces: a drawing's words cannot be selected.
 function installRow(ui: Ui, view: View, install: Install) {
   const { Box, Button, Text } = ui
@@ -107,8 +107,8 @@ function installRow(ui: Ui, view: View, install: Install) {
       </Box>
       {view.surface === 'desktop' ? <Text dimColor>{install.summary}</Text> : null}
       <Box flexDirection="row" columnGap={1} alignItems="center">
-        <Button key={`copy-${install.mod}`} label={catalogWords().copy} variant="secondary" onPress={(press: unknown) => view.onCopy(install.command, press)} />
-        <Text>{install.command}</Text>
+        <Button key={`copy-${install.mod}`} label={catalogWords().copy} variant="secondary" onPress={(press: unknown) => view.onCopy(copyLine(install, view.surface), press)} />
+        <Text>{view.surface === 'desktop' ? install.shell : install.command}</Text>
       </Box>
     </Box>
   )
@@ -119,14 +119,16 @@ const DESKTOP_INSET = { paddingX: 2 }
 
 function installSection(ui: Ui, view: View, head: unknown) {
   const { Box, Text } = ui
-  const installs = installsOf(view.market)
+  const starter = starterOf(view.market)
+  const installs = [...(starter === null ? [] : [starter]), ...installsOf(view.market)]
   if (installs.length === 0) return null
+  const words = catalogWords()
 
   return (
     <Box key="install" flexDirection="column">
       {head}
       <Box flexDirection="column" rowGap={1}>
-        <Text dimColor>{catalogWords().installLine}</Text>
+        <Text dimColor>{view.surface === 'desktop' ? words.installAsk : words.installLine}</Text>
         {installs.map(install => installRow(ui, view, install))}
       </Box>
     </Box>

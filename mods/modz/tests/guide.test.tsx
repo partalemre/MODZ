@@ -3,8 +3,9 @@ import { expect } from 'claude-code/testing'
 import { test } from './budget'
 
 import type { Market, ModInfo } from '../hooks/catalog'
-import { guideOf, helpText, installsOf } from '../hooks/guide'
+import { copyLine, guideOf, helpText, installsOf, starterOf } from '../hooks/guide'
 import { setLang } from '../hooks/kit/lang'
+import { MARKET_FILES } from './market-fixture'
 import { stubWorld } from './world'
 
 const CATALOG = { plugin: 'modz', component: 'Pane', requestId: 'modz-mods', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
@@ -32,6 +33,25 @@ test('a mod that is not installed gets its exact install line, the core set firs
   ])
 })
 
+test('the starter set is offered while the marketplace lists it and more than one core mod is missing', () => {
+  setLang(undefined)
+  const bare = { ...market([mod('modz', { isEnabled: true }), mod('plan-steps'), mod('hud-pro')]), sets: ['starter', 'everything'] }
+
+  expect(starterOf(bare)).toMatchObject({ mod: 'starter', command: '/plugin install starter@modz', shell: 'claude plugin install starter@modz' })
+  // A copy of the marketplace from before the sets, and one where only a mod the person removed is missing.
+  expect(starterOf({ ...bare, sets: [] })).toBeNull()
+  expect(starterOf({ ...bare, mods: [mod('modz', { isEnabled: true }), mod('plan-steps', { isEnabled: true }), mod('hud-pro'), mod('wrapped')] })).toBeNull()
+})
+
+// The desktop's engine answers "/plugin isn't available in this environment": there the person asks Claude.
+test('what is copied is a command in the terminal and a sentence for Claude on the desktop', () => {
+  setLang(undefined)
+  const [install] = installsOf(market([mod('wrapped')]))
+
+  expect(copyLine(install!, 'terminal')).toBe('/plugin install wrapped@modz')
+  expect(copyLine(install!, 'desktop')).toBe('Run this for me: claude plugin install wrapped@modz')
+})
+
 test('each installed mod lists the commands the engine says are its own and the options its manifest declares', () => {
   const mods = [mod('hud-pro', { isEnabled: true, options: ['band'] }), mod('plan-steps', { isEnabled: true }), mod('filetree', { isEnabled: true, options: ['glyphs', 'follow'] }), mod('skins', { isEnabled: true }), mod('wrapped')]
 
@@ -48,7 +68,7 @@ test('the help text names every command, where the options are set, and what is 
 
   expect(text).toContain('/hud: Shows or hides the HUD line')
   expect(text).toContain('Options under /plugin: band')
-  expect(text).toContain('/plugin install wrapped@modz')
+  expect(text).toContain('  claude plugin install wrapped@modz')
 })
 
 test('the help text names /modz check beside /modz help, in both languages', () => {
@@ -105,12 +125,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     })
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...CATALOG, surface })
-    const lines = (await ui.findAll({ type: 'Text', text: /^\/plugin install / })).map((text: any) => String(text.children?.[0]))
+    const start = surface === 'desktop' ? 'claude plugin install' : '/plugin install'
+    const lines = (await ui.findAll({ type: 'Text', text: /^(\/|claude )plugin install / })).map((text: any) => String(text.children?.[0]))
 
-    expect(lines.slice(0, 7)).toEqual(['savvy-progress', 'plan-steps', 'filetree', 'blast-radius', 'secret-guard', 'checkpoint', 'hud-pro'].map(name => `/plugin install ${name}@modz`))
-    expect(lines).not.toContain('/plugin install modz@modz')
+    expect(lines.slice(0, 7)).toEqual(['savvy-progress', 'plan-steps', 'filetree', 'blast-radius', 'secret-guard', 'checkpoint', 'hud-pro'].map(name => `${start} ${name}@modz`))
+    expect(lines).not.toContain(`${start} modz@modz`)
     await ui.press({ key: 'copy-plan-steps' })
-    expect(copied).toEqual(['/plugin install plan-steps@modz'])
+    expect(copied).toEqual([surface === 'desktop' ? 'Run this for me: claude plugin install plan-steps@modz' : '/plugin install plan-steps@modz'])
     expect(toasts).toEqual(['Copied. Paste it into the message box.'])
   })
 
@@ -123,7 +144,28 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     expect(said.some((line: string) => line.includes('/hud'))).toBe(true)
     expect(said.some((line: string) => line.includes('Options under /plugin: thresholdSeconds'))).toBe(surface === 'terminal')
-    expect(await ui.find({ type: 'Text', text: /^\/plugin install / })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /^(\/|claude )plugin install / })).toBeUndefined()
+  })
+
+  test(`with only the hub installed the panel's welcome hands over the starter line in one press (${surface})`, async ($: any, on: any) => {
+    const path = '/m/.claude-plugin/marketplace.json'
+    const listed = JSON.parse(MARKET_FILES[path]!)
+    const files = { ...MARKET_FILES, [path]: JSON.stringify({ ...listed, plugins: [{ name: 'starter', source: './sets/starter' }, ...listed.plugins] }) }
+    stubWorld(on, { env: {}, enabled: ['modz'], files })
+    const copied: string[] = []
+    on('ui.copy', (_: unknown, e: { text: string }) => {
+      copied.push(e.text)
+
+      return { value: { isCopied: true } }
+    })
+    on('ui.toast', () => ({ value: undefined }))
+    await $.session.start({ surface, isInteractive: true, cwd: '/work' })
+    const ui = await $.ui.mount({ ...CATALOG, requestId: 'modz', surface })
+
+    await ui.press({ key: 'copy-starter' })
+    expect(copied).toEqual([surface === 'desktop' ? 'Run this for me: claude plugin install starter@modz' : '/plugin install starter@modz'])
+    // A set is no mod: the catalog never counts it.
+    expect(await ui.find({ type: 'Text', text: /did not answer|mod list/ })).toBeUndefined()
   })
 }
 

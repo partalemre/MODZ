@@ -1,6 +1,7 @@
 // What the hub draws, put together from what register.tsx read. Pure: no `$`, so both draws and the tests share it.
 import type { HubCard } from '../types'
 import type { Market } from './catalog'
+import { starterOf } from './guide'
 import { FOLDED_SECTION, HOTKEYS, focusOf, hiddenRowsOf, presenceOf, rowsOf, withHosted, withUnanswered } from './hub'
 import { groupsOf, nowRows } from './hub-pane'
 import type { HubView } from './hub-pane'
@@ -36,7 +37,7 @@ export function viewOf(parts: Parts, frame: Frame): HubView {
   const now = nowOf(rows, parts.now)
   const plan = rows.find(row => row.entry.pane === PLAN_PANE)?.card ?? null
 
-  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
+  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
 
   return withDigits(view)
 }
@@ -56,5 +57,5 @@ function withDigits(view: HubView): HubView {
 export function plainViewOf(parts: Pick<Parts, 'market' | 'cards' | 'isUsageHosting'>, frame: Frame): HubView {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting))
 
-  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: 'plain', theme: 'auto' }
+  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, starter: null, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: 'plain', theme: 'auto' }
 }

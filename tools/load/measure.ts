@@ -3,6 +3,7 @@
 //   --world   with the world behind the chat and the scene on the box      --windows  as on Windows (no Clients move it)
 //   --spawn=N each program start N ms dearer: an assumed slow machine, not a measured one
 //   --crowd=N instead of idling, N helpers at work all that time (crowd.ts)
+//   --work=N  instead of idling, N requests of the person's worked on: how long the mods hold each step (work.ts)
 //   --hub     with the modz panel open      --detail  each call by its argument      --each  every mod alone, one line each
 import { mkdirSync, mkdtempSync, readdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,7 @@ import { join, resolve } from 'node:path'
 
 import { crowd } from './crowd'
 import { Engine } from './engine'
+import { type Held, work } from './work'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const flags = new Set(process.argv.slice(2).filter(arg => arg.startsWith('--')))
@@ -87,7 +89,10 @@ try {
   const c1 = cpu()
   const kids = engine.childCpu
   const helpers = Number([...flags].find(flag => flag.startsWith('--crowd='))?.slice('--crowd='.length) ?? 0)
-  if (helpers > 0) await crowd(engine, { helpers, seconds: Number(minutes) * 60 })
+  const requests = Number([...flags].find(flag => flag.startsWith('--work='))?.slice('--work='.length) ?? 0)
+  let steps: Held[] = []
+  if (requests > 0) steps = await work(engine, requests)
+  else if (helpers > 0) await crowd(engine, { helpers, seconds: Number(minutes) * 60 })
   else await engine.advance(Number(minutes) * 60_000)
   const idleCpu = (cpu() - c1) / 1000
   const sum = (from: Map<string, number>, op: string) => [...from].filter(([key]) => key.endsWith(` ${op}`)).reduce((all, [, n]) => all + n, 0)
@@ -101,6 +106,11 @@ try {
   else {
     console.log(`${line}\ncalls, start/idle: ${calls}\ndrawn, start/idle: ${draws.join(', ')}\nprograms the start waits for: ${held}, all: ${engine.runs.length}\ncrossings start/idle: ${[...engine.crossings].sort((a, b) => b[1] - a[1]).map(([mod, n]) => `${mod} ${startCross.get(mod) ?? 0}/${n - (startCross.get(mod) ?? 0)}`).join(', ')}`)
     console.log(`imports: ${loads.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([mod, ms]) => `${mod} ${r(ms)}`).join(', ')}`)
+  }
+  for (const { what, before, after, programs } of steps) {
+    const mid = (all: number[]) => r([...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0)
+    console.log(`${what.padEnd(14)} held ${mid(before)} ms before, ${mid(after)} ms after (first ${r(before[0] ?? 0)}/${r(after[0] ?? 0)}), programs ${(programs.length / before.length).toFixed(1)}`)
+    if (flags.has('--detail')) for (const [line, n] of [...programs.reduce((all, one) => all.set(one, (all.get(one) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log(`    ${n}  ${line}`)
   }
   const failed = [...engine.errors.values()].reduce((all, n) => all + n, 0)
   if (failed > 0) console.log(`${failed} hooks failed: the numbers leave out what they would have done (--detail names them)`)

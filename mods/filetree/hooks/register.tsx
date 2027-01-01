@@ -218,7 +218,8 @@ function onTurns(on: On): void {
     const host = hostOf($)
     await loopDone(host, e.agentId)
     if (!e.agentId) await host.setTurn(cur => ({ ...NO_TURN, ...cur, isRunning: false }))
-    if (!e.agentId) await hubAfterTurn(host)
+    // Not waited for: its `git status` takes seconds in a large project, and the turn would read as running until then.
+    if (!e.agentId) void hubAfterTurn(host)
     return result
   })
   on('ui.message', async ($, e, next) => {

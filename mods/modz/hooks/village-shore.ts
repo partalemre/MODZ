@@ -16,8 +16,9 @@ import { isDullOf } from '../../savvy-progress/hooks/sky-palette'
 import type { Sky } from '../../savvy-progress/hooks/sun'
 import type { Weather } from '../../savvy-progress/hooks/weather'
 
-/** `isWorking`: a chat is at work, and the lighthouse's lamp is lit at any hour, as behind the chat. */
-export type ShoreSpec = { width: number; height: number; sky: Sky; ground: unknown; isWorking: boolean }
+/** `isWorking`: a chat is at work, and the lighthouse's lamp is lit at any hour, as behind the chat;
+ *  `isPath`: something is drawn along the near sand, so nothing lies there. */
+export type ShoreSpec = { width: number; height: number; sky: Sky; ground: unknown; isWorking: boolean; isPath?: boolean }
 /** The shore in the layers the crabs stand between. */
 export type Shore = { back: string; front: string }
 
@@ -161,7 +162,7 @@ function air(sky: Sky, width: number, height: number): string {
 }
 
 /** The shore `width` by `height` px under `sky`, in the colours of the look `ground` says (skins' `ground`, as read). */
-export function shoreOf({ width, height, sky, ground, isWorking }: ShoreSpec): Shore {
+export function shoreOf({ width, height, sky, ground, isWorking, isPath = false }: ShoreSpec): Shore {
   const own = groundIn(ground)
   const look = { ...skyLookOf(own), inks: (at: Sky, scheme: 'dark' | 'light') => groundSeen(at, scheme, own) }
   const things = places(sky, width)
@@ -179,7 +180,7 @@ export function shoreOf({ width, height, sky, ground, isWorking }: ShoreSpec): S
     `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>`,
     pixels(things.behind),
   ].join('')
-  const front = pixels(things.before) + air(sky, width, height)
+  const front = (isPath ? '' : pixels(things.before)) + air(sky, width, height)
 
   return { back: `<style>${inkCss(behind + front, { sky, look })}</style><g class="b-root">${behind}</g>`, front: `<g class="b-root">${front}</g>` }
 }

@@ -385,7 +385,8 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   katlı gelir, başlığı kendi düğmesidir (`fold-upkeep`, etiketi hep "Bakım"; açık/kapalı yanındaki `Text`'te).
 - **"Şu an" alanı:** hub'ın başında, bölümlerin üstünde (`now.ts`); "Şu an ne oluyor?" sorusunu yanıtlar. Sıra:
   planın şimdiki adımı (plan-steps'in `live` satırı), çalışan ajanlar, `live` taşıyan öteki kartlar; ardından kendi
-  başlığı altında **Seni bekleyenler**: `bad`, sonra `warn` kartlar (başarısız test, izin bekleyen komut). Kullanım
+  başlığı altında **Seni bekleyenler**: `bad`, sonra `warn` kartlar (başarısız test, izin bekleyen komut). `warn` yalnız
+  kişiden bir şey istenince yazılır: kaydedilmemiş dosya işin olağan hâlidir, `idle` kalır (2027-01-01). Kullanım
   kendi bölümünde kalır. Her biri modun kendi satırıdır, bölümünden yukarı **taşınmış** (aynı anahtarlar), altında
   değeri ve canlı satırları düz yazı olarak ("görev · 12 dk · $0,84"). Taşınan satır bölümünde bir daha çizilmez;
   satırı kalmayan bölümün başlığı da çizilmez. Hiçbir şey çalışmıyorken tek soluk cümle "Sakin. …" der; düzenleme

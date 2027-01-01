@@ -91,7 +91,7 @@ test('the hub card reads like the film: changed this turn, then what git leaves'
   const clock = world(on, w)
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
-  expect(await hub($)).toMatchObject({ pane: 'files', detail: '1 unsaved change', tone: 'warn' })
+  expect(await hub($)).toMatchObject({ pane: 'files', detail: '1 file changed since the last saved version', tone: 'idle' })
   await editTurn($, clock)
   expect(await hub($)).toMatchObject({ detail: '1 changed this turn', tone: 'live' })
   w.status = '## main\0'

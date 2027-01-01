@@ -1,4 +1,5 @@
 import { mock } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The engine stand-ins the filetree tests share: one repo folder, its git, and the session around it.
 
@@ -22,20 +23,20 @@ export function world(on: any, w: World) {
     return { value: { isPlaced: true } }
   })
   on('ui.panes', () => ({ value: w.isClosed ? [] : [{ id: 'filetree', title: 'Files', isShown: true, isFocused: false, isPlaced: true }] }))
-  on('fs.read', (_$: any, e: any) => {
+  onFs(on, 'fs.read', (_$: any, e: any) => {
     w.calls?.push(`read ${e.path}`)
     const text = w.texts?.[e.path]
     if (text === undefined) throw new Error('no file')
     return { value: text }
   })
-  on('fs.list', (_$: any, e: any) => {
+  onFs(on, 'fs.list', (_$: any, e: any) => {
     w.calls?.push(`list ${e.path}`)
     const names = e.path === w.root ? w.files : w.listings?.[e.path]
     if (names === undefined) throw new Error(`ENOENT ${e.path}`)
     // A name ending in a slash is a folder.
     return { value: names.map(name => ({ name: name.replace(/\/$/, ''), kind: name.endsWith('/') ? 'dir' : 'file', size: 1, mtimeMs: 1_700_000_000_000, isLink: false })) }
   })
-  on('fs.stat', (_$: any, e: any) => {
+  onFs(on, 'fs.stat', (_$: any, e: any) => {
     if (e.path === w.root) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
     if (w.apps?.includes(e.path)) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
     const text = w.texts?.[e.path]

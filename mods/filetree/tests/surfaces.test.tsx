@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { setLang } from '../hooks/lang'
 import { ancestorsOf, formatSize, replaceChildren, toNodes } from '../hooks/tree'
+import { onFs } from '../../../tools/testing/on-fs'
 
 type World = {
   os: 'darwin' | 'linux' | 'win32'
@@ -44,13 +45,13 @@ function world(on: any, w: World, ran: Ran) {
     return { value: undefined }
   })
   const isTheme = (p: string) => p.replace(/\\/g, '/').endsWith('/.local/state/omarchy/current/theme/colors.toml')
-  on('fs.read', (_$: any, e: any) => {
+  onFs(on, 'fs.read', (_$: any, e: any) => {
     if (w.theme && isTheme(e.path)) return { value: w.theme.toml }
     throw new Error('no theme file')
   })
   const norm = (p: string) => p.replace(/\\/g, '/').replace(/^.*?(?=[A-Za-z]:\/)/, '')
   const dirOf = (p: string) => w.dirs[p] ?? w.dirs[p.replace(/^[A-Za-z]:/, '')]
-  on('fs.list', async (_$: any, e: any) => {
+  onFs(on, 'fs.list', async (_$: any, e: any) => {
     const path = norm(e.path)
     const bare = path.replace(/^[A-Za-z]:/, '')
     if (w.denied?.includes(bare)) return { deny: `EACCES: permission denied, scandir '${path}'` }
@@ -61,7 +62,7 @@ function world(on: any, w: World, ran: Ran) {
     if (delay) await clock.sleep(delay)
     return { value }
   })
-  on('fs.stat', (_$: any, e: any) => {
+  onFs(on, 'fs.stat', (_$: any, e: any) => {
     if (isTheme(e.path)) {
       ran.push(['theme-stat'])
       if (!w.theme) throw new Error(`ENOENT ${e.path}`)

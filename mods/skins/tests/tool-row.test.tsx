@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { doneOf, plainCall } from '../hooks/kit/plain'
 import { modzRow } from './modz-beneath'
 import { runSkin, start, stubEngine } from './world'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The desktop tool row says what the call does before what tool it used: the owner could not read rows that led
 // with "Bash" or "Read" in a colour of their own.
@@ -171,7 +172,7 @@ test('a tool row\'s link to a file outside the session is the mod\'s press and r
   stubEngine(on)
   const runs: string[] = []
   const there = ['/elsewhere/notes.js', '/Applications/Cursor.app']
-  on('fs.stat', (_$: any, e: any) => {
+  onFs(on, 'fs.stat', (_$: any, e: any) => {
     if (!there.includes(e.path)) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 1, isLink: false } }
   })

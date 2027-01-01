@@ -3,6 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { boardOfScript, dataScript } from '../hooks/board'
 import { ledgerPath, pageDataPath } from '../hooks/page-key'
 import type { Project, Snapshot } from '../types'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The chat's own turn end, not a helper's, brings its project's page and board row up to date, after the hook returned.
 
@@ -37,11 +38,11 @@ function setup(on: any, files: Record<string, string>) {
 
     return { value: { exitCode: 0, stdout: command === 'uname' ? 'Darwin' : '', stderr: '' } }
   })
-  on('fs.read', (_: any, e: any) => ({ value: files[e.path] ?? '' }))
-  on('fs.write', (_: any, e: any) => ((files[e.path] = e.text), { value: { isSet: true, version: 1 } }))
-  on('fs.exists', (_: any, e: any) => ({ value: files[e.path] !== undefined }))
-  on('fs.list', () => ({ value: [] }))
-  on('fs.rename', (_: any, e: any) => {
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: files[e.path] ?? '' }))
+  onFs(on, 'fs.write', (_: any, e: any) => ((files[e.path] = e.text), { value: { isSet: true, version: 1 } }))
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: files[e.path] !== undefined }))
+  onFs(on, 'fs.list', () => ({ value: [] }))
+  onFs(on, 'fs.rename', (_: any, e: any) => {
     if (files[e.from] === undefined) throw new Error('no such file')
     files[e.to] = files[e.from] as string
     delete files[e.from]

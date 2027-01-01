@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { PAST_REFRESH_MS } from '../hooks/past-hook'
 import { start, stubSession } from './stubs'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The history read costs a scan of the transcripts: it runs only while the pane or the hub's Usage page that shows
 // it is up, stops when neither is, and at the session's end, and two never run at once.
@@ -15,7 +16,7 @@ function engine(on: any, world: World, now: number) {
   on('classic.SessionStart', () => ({}))
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   on('ui.panes', () => ((world.looks += 1), { value: world.panes }))
-  on('fs.list', (_: any, e: any) => ({ value: e.path === ROOT ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0, isLink: false }] : [{ name: 's1.jsonl', kind: 'file', size: 10, mtimeMs: now + world.reads, isLink: false }] }))
+  onFs(on, 'fs.list', (_: any, e: any) => ({ value: e.path === ROOT ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0, isLink: false }] : [{ name: 's1.jsonl', kind: 'file', size: 10, mtimeMs: now + world.reads, isLink: false }] }))
   on('process.spawn', async function* () {
     world.reads += 1
     await world.hold

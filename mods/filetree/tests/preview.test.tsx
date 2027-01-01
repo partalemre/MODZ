@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -28,13 +29,13 @@ function world(on: any, opts: { root: string; dirs: Files; git: Git | null; them
   // A clock that moves only when a preview moves it: the cards are read in the background a moment after a change.
   clocks.now = mock.clock(on, { now: NOW })
   // A few lines of each file, so a hover card shows what a person would see.
-  on('fs.read', (_$: any, e: any) => ({ value: `// ${String(e.path).split('/').pop()}\nexport function retry(times = 3) {\n  return fetch(url, { retry: times })\n}\n` }))
-  on('fs.list', (_$: any, e: any) => {
+  onFs(on, 'fs.read', (_$: any, e: any) => ({ value: `// ${String(e.path).split('/').pop()}\nexport function retry(times = 3) {\n  return fetch(url, { retry: times })\n}\n` }))
+  onFs(on, 'fs.list', (_$: any, e: any) => {
     const kids = dirs[e.path]
     if (!kids) throw new Error(`ENOENT ${e.path}`)
     return { value: kids.map(([name, kind, age]) => ({ name, kind, size: 2048 + name.length * 911, mtimeMs: NOW - (age ?? 0), isLink: false })) }
   })
-  on('fs.stat', (_$: any, e: any) => {
+  onFs(on, 'fs.stat', (_$: any, e: any) => {
     const p: string = e.path
     const parent = p.slice(0, p.lastIndexOf('/'))
     const hit = dirs[p] ? 'dir' : dirs[parent]?.find(([n]) => n === p.slice(parent.length + 1))?.[1]

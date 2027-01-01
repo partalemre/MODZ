@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { hubOf } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
+import { onFs } from '../../../tools/testing/on-fs'
 
 const VITEST_FAIL = ' FAIL  src/a.test.ts > a > b\nAssertionError: x\n ❯ src/a.test.ts:4:2\n Tests  1 failed | 41 passed (42)'
 const ESLINT_FAIL = "/w/src/u.ts\n   3:7  error  'x' is unused  no-unused-vars\n   9:1  error  Unexpected any  no-explicit-any\n✖ 2 problems (2 errors, 0 warnings)"
@@ -41,9 +42,9 @@ async function setup($: any, on: any, world: World) {
   on('ui.open', (_: any, e: any) => (world.opened.push(e.id), { value: { isPlaced: true } }))
   on('session.start', () => ({ cwd: '/w' }))
   on('session.cwd', () => ({ value: '/w' }))
-  on('fs.list', (_: any, e: any) => ({ value: e.path === '/w' ? [{ name: 'package.json', kind: 'file', size: 10 }] : [] }))
-  on('fs.read', () => ({ value: pkg }))
-  on('fs.exists', () => ({ value: false }))
+  onFs(on, 'fs.list', (_: any, e: any) => ({ value: e.path === '/w' ? [{ name: 'package.json', kind: 'file', size: 10 }] : [] }))
+  onFs(on, 'fs.read', () => ({ value: pkg }))
+  onFs(on, 'fs.exists', () => ({ value: false }))
   // The one-time question before the first automatic run is answered yes.
   on('tool.call', (_: any, e: any) => (e.tool === 'AskUserQuestion' ? { result: { answers: { [e.questions[0].question]: 'Evet, çalıştır' } } } : { result: 'ok' }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))

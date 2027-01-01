@@ -15,6 +15,7 @@ import type { LiveRun } from '../hooks/outside-live'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
 import { PANE, SECOND, finish, pageText, setup, spawn, test, tool } from './fixtures'
+import { onFs } from '../../../tools/testing/on-fs'
 
 const MINUTE = 60 * SECOND
 const STARTED = 1_800_000_000_000
@@ -217,19 +218,19 @@ type Disk = { jobs: Record<string, { text: string; mtimeMs: number }>; isThere: 
 
 async function machine($: any, on: any, o: { disk: Disk; env?: Record<string, string> }) {
   const { disk } = o
-  on('fs.list', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => {
     disk.asked.push(`list ${e.path}`)
     return { value: e.path === ROOT ? Object.keys(disk.jobs).map(name => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })) : [] }
   })
   const jobAt = (path: string) => disk.jobs[path.slice(ROOT.length + 1).split('/')[0] ?? '']
-  on('fs.stat', (_: any, e: any) => {
+  onFs(on, 'fs.stat', (_: any, e: any) => {
     disk.asked.push(`stat ${e.path}`)
     if (e.path === ROOT && disk.isThere) return { value: { kind: 'dir', size: 0, mtimeMs: 1, isLink: false } }
     const job = e.path.endsWith('/durum.json') ? jobAt(e.path) : undefined
     if (job === undefined) throw new Error('ENOENT')
     return { value: { kind: 'file', size: job.text.length, mtimeMs: job.mtimeMs, isLink: false } }
   })
-  on('fs.read', (_: any, e: any) => {
+  onFs(on, 'fs.read', (_: any, e: any) => {
     disk.asked.push(`read ${e.path}`)
     return { value: jobAt(e.path)?.text ?? '' }
   })

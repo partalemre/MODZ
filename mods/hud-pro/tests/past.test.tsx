@@ -5,6 +5,7 @@ import { addRow, closeLog, dayKey, dayStart, EMPTY_LOG, openLog, parseLine } fro
 import { rootOf } from '../hooks/past-hook'
 import { scanLog } from '../hooks/past-scan'
 import { PANE, start, stubSession } from './stubs'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The Usage pane's history: transcript lines read into days (each reply once), the 7- and 30-day figures and
 // heatmap, the cheap rescan, and the card on both surfaces, absent when the transcripts cannot be read.
@@ -171,7 +172,7 @@ test('an unlistable folder or a failed awk rejects, so nothing is guessed', asyn
 function stubTranscripts(on: any, spec: { isReadable: boolean; now: number }) {
   on('classic.SessionStart', () => ({}))
   const { now } = spec
-  on('fs.list', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => {
     if (!spec.isReadable) return Promise.reject(new Error('EACCES'))
     if (e.path === ROOT) return { value: [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0, isLink: false }] }
 

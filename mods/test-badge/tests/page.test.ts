@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The Tests page the MODZ hub draws in its own pane: /test-badge details asks the hub for it, the hub's stage closes
 // this mod's own pane, and a press on the page (modz.act) does what the pane's own button does.
@@ -48,9 +49,9 @@ async function start($: any, on: any) {
   on('ui.close', (_: any, e: any) => (world.closed.push(e.id), { value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('session.cwd', () => ({ value: '/w' }))
-  on('fs.list', (_: any, e: any) => ({ value: e.path === '/w' ? [{ name: 'package.json', kind: 'file', size: 10 }] : [] }))
-  on('fs.read', () => ({ value: pkg }))
-  on('fs.exists', () => ({ value: false }))
+  onFs(on, 'fs.list', (_: any, e: any) => ({ value: e.path === '/w' ? [{ name: 'package.json', kind: 'file', size: 10 }] : [] }))
+  onFs(on, 'fs.read', () => ({ value: pkg }))
+  onFs(on, 'fs.exists', () => ({ value: false }))
   // The CI watch's version-control probe is not a check this page runs.
   on('process.run', async (_: any, e: any) => (e.argv[0] === 'git' ? result('', 1) : (world.runs.push(e.argv.join(' ')), result(VITEST_FAIL, e.argv[0] === 'code' ? 0 : 1))))
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })

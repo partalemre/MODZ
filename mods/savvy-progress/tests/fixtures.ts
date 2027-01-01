@@ -1,4 +1,5 @@
 import { mock, test as engineTest } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // Each engine test boots a session; on a loaded machine (a full `modz check`) the 5 s default trips. Same budget as filetree.
 const TEST_BUDGET = { timeoutMs: 20_000 }
@@ -96,8 +97,8 @@ function storeHooks(on: any, { store, storeReads }: World) {
 function fsHooks(on: any, files: Record<string, Record<string, string>>) {
   const entry = (name: string) => ({ name, kind: 'file', size: 1, mtimeMs: 1, isLink: false })
   const folder = (path: string) => Object.entries(files).find(([dir]) => path.endsWith(dir))?.[1]
-  on('fs.list', (_: any, e: any) => ({ value: Object.keys(folder(e.path) ?? {}).map(entry) }))
-  on('fs.read', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => ({ value: Object.keys(folder(e.path) ?? {}).map(entry) }))
+  onFs(on, 'fs.read', (_: any, e: any) => {
     const cut = e.path.lastIndexOf('/')
     return { value: folder(e.path.slice(0, cut))?.[e.path.slice(cut + 1)] ?? '' }
   })

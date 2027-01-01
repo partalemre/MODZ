@@ -1,5 +1,6 @@
 // The world beneath the mod, shared by the test files: a spied host (processes, tools, files) and a turn.
 import { mock } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 export type Surface = 'terminal' | 'desktop'
 
@@ -91,13 +92,13 @@ export async function setup($: any, on: any, spy: Spy) {
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('session.id', () => ({ value: 'me' }))
-  on('fs.list', () => {
+  onFs(on, 'fs.list', () => {
     if (spy.sessions === undefined) throw new Error('ENOENT')
 
     return { value: spy.sessions.map((_, index) => ({ name: `${index + 100}.json`, kind: 'file', size: 1, mtimeMs: 1, isLink: false })) }
   })
-  on('fs.read', (_: any, e: any) => ({ value: JSON.stringify(spy.sessions?.[Number(/(\d+)\.json$/.exec(e.path)?.[1]) - 100]) }))
-  on('fs.exists', (_: any, e: any) => ({ value: spy.files.has(e.path) }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: JSON.stringify(spy.sessions?.[Number(/(\d+)\.json$/.exec(e.path)?.[1]) - 100]) }))
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: spy.files.has(e.path) }))
   on('tool.list', () => ({ value: spy.push === null ? [] : [{ name: 'PushNotification', description: '', mcp: false }] }))
   on('tool.call', (_: any, e: any) => toolAnswer(spy, e))
   on('tool.check', (_: any, e: any) => ({ decision: decisionOf(e) }))

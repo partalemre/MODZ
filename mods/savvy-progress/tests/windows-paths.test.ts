@@ -7,6 +7,7 @@ import { filesMarkdown } from '../hooks/log'
 import { touchFile, touchedPaths } from '../hooks/touched'
 import type { AgentRun } from '../types'
 import { setup, test } from './fixtures'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The same surfaces on Windows, whose tools name a file `C:\proj\a.ts`: its step keeps the path, its name links to it
 // and its hover card is read, as on macOS.
@@ -41,7 +42,7 @@ test('a row and a project say the last names of a Windows path, not all of it', 
 
 test('the person\'s own agent files are found under USERPROFILE where no HOME is set', async ($, on) => {
   const listed: string[] = []
-  on('fs.list', (_: any, e: any) => (listed.push(e.path), { value: [] }))
+  onFs(on, 'fs.list', (_: any, e: any) => (listed.push(e.path), { value: [] }))
   await setup($, on, { env: { OS: 'Windows_NT', USERPROFILE: '/users/ornek' }, isOwnFs: true })
   expect(listed.some(path => path.endsWith('/users/ornek/.claude/agents'))).toBe(true)
 })

@@ -1,4 +1,5 @@
 import { mock } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // The host test-badge runs against: a package.json project whose checks fail, and the engine's answers.
 
@@ -81,10 +82,10 @@ function stubHost(on: any, world: World) {
   on('ui.open', (_: any, e: any) => (world.opened.push(e.id), { value: { isPlaced: true } }))
   on('ui.copy', (_: any, e: any) => (world.copied.push(e.text), { value: { isCopied: true } }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
-  on('fs.list', (_: any, e: any) => ({ value: (world.tree[e.path] ?? []).map(name => ({ name, kind: name.includes('.') ? 'file' : 'dir', size: 10 })) }))
-  on('fs.read', (_: any, e: any) => ({ value: world.texts[e.path] ?? '' }))
-  on('fs.exists', (_: any, e: any) => ({ value: world.existing.includes(e.path) }))
-  on('fs.stat', (_: any, e: any) => {
+  onFs(on, 'fs.list', (_: any, e: any) => ({ value: (world.tree[e.path] ?? []).map(name => ({ name, kind: name.includes('.') ? 'file' : 'dir', size: 10 })) }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: world.texts[e.path] ?? '' }))
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: world.existing.includes(e.path) }))
+  onFs(on, 'fs.stat', (_: any, e: any) => {
     if (!world.existing.includes(e.path)) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 0, isLink: false } }
   })

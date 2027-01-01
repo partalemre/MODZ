@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { onFs } from '../../../tools/testing/on-fs'
 
 // A chat that was already running when the mod loaded (a reload, a new build) never hears its SessionStart: the tool
 // and the next prompt find its project themselves.
@@ -16,8 +17,8 @@ function setup(on: any) {
   on('session.info', () => ({ value: { transcriptPath: '/c/projects/x/s.jsonl' } }))
   on('classic.UserPromptSubmit', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
-  on('fs.exists', () => ({ value: false }))
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).includes('/ledger/') ? JSON.stringify(LEDGER) : '' }))
+  onFs(on, 'fs.exists', () => ({ value: false }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: String(e.path).includes('/ledger/') ? JSON.stringify(LEDGER) : '' }))
 }
 
 test('a read from a chat whose start the mod never heard still answers with its list', async ($: any, on: any) => {

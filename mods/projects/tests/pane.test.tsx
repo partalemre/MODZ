@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import type { Project, Snapshot } from '../types'
+import { onFs } from '../../../tools/testing/on-fs'
 
 const TURKISH = /[çğıöşüİ]/
 const COUNTS = { open: 14, doing: 4, written: 4, live: 150, seen: 47, dropped: 3, next: [{ id: 'R9', text: 'Export button', state: 'doing' as const }], done: [], changedAt: '' }
@@ -62,7 +63,7 @@ async function setup($: any, on: any, disk: Snapshot = SNAPSHOT, env: Record<str
   on('classic.SessionStart', () => ({}))
   on('process.run', (_: any, e: any) => { ran.push((e.argv ?? []).join(' ')); return { value: { exitCode: 0, stdout: 'Darwin', stderr: '' } } })
   // The last snapshot on disk: what a session draws before its first read.
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(disk) : '' }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(disk) : '' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await $.classic.SessionStart({ transcript_path: '/c/projects/x/s.jsonl' })
 }
@@ -196,8 +197,8 @@ test('a desktop row is a single button, so it never lights by halves', async ($:
 })
 
 test('Estimate shows the model\'s failure instead of passing in silence', async ($: any, on: any) => {
-  on('fs.list', () => ({ value: [] }))
-  on('fs.write', () => ({ value: undefined }))
+  onFs(on, 'fs.list', () => ({ value: [] }))
+  onFs(on, 'fs.write', () => ({ value: undefined }))
   on('model.complete', () => ({ value: { isAnswered: false, reason: 'api-error', status: null, error: 'authentication_failed', usage: {} } }))
   await setup($, on)
   const pane = await $.ui.mount(paneOf('desktop'))
@@ -214,7 +215,7 @@ test('the language is known when the start hook writes the hub line, even if it 
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : '' }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : '' }))
   await $.classic.SessionStart({ transcript_path: '/c/projects/x/s.jsonl' })
   const pane = await $.ui.mount(paneOf('desktop'))
   expect(JSON.stringify(await pane.drawn())).toContain('3 proje')
@@ -226,7 +227,7 @@ test('USERPROFILE names the home folder where HOME is not set', async ($: any, o
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('classic.SessionStart', () => ({}))
   const windows: Snapshot = { ...SNAPSHOT, projects: [project({ root: 'C:\\Users\\me\\code\\app' })] }
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(windows) : '' }))
+  onFs(on, 'fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(windows) : '' }))
   await $.classic.SessionStart({ transcript_path: 'C:\\Users\\me\\.claude\\projects\\x\\s.jsonl' })
   const pane = await $.ui.mount(paneOf('terminal'))
   await pane.press({ key: 'row:C:\\Users\\me\\code\\app:b' })
@@ -240,7 +241,7 @@ test('a person with no snapshot yet still gets a hub row: the pane is what does 
   on('session.start', () => ({ cwd: '/w' }))
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
-  on('fs.read', () => ({ value: '' }))
+  onFs(on, 'fs.read', () => ({ value: '' }))
   const cards: unknown[] = []
   on('state.set', { plugin: 'projects', key: 'hub' }, (_: any, e: any, next: any) => (cards.push(e.value), next(e)))
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
@@ -322,23 +323,23 @@ async function withLedger($: any, on: any, ledger: ReturnType<typeof ledgerOf>, 
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
-  on('fs.write', (_: any, e: any) => {
+  onFs(on, 'fs.write', (_: any, e: any) => {
     written[String(e.path)] = String(e.text)
 
     return { value: undefined }
   })
   // The ledger is written beside itself and moved into place.
-  on('fs.rename', (_: any, e: any) => {
+  onFs(on, 'fs.rename', (_: any, e: any) => {
     written[String(e.to)] = written[String(e.from)] ?? ''
     delete written[String(e.from)]
 
     return { value: undefined }
   })
-  on('fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('.json') && String(e.path).includes('/ledger/') }))
+  onFs(on, 'fs.exists', (_: any, e: any) => ({ value: String(e.path).endsWith('.json') && String(e.path).includes('/ledger/') }))
   on('session.id', () => ({ value: 'chat9' }))
   on('session.messages', () => ({ value: [{ role: 'user', text: 'add the export button', toolUses: [], uuid: '33333333-cccc' }] }))
   on('classic.UserPromptSubmit', () => ({}))
-  on('fs.read', (_: any, e: any) => {
+  onFs(on, 'fs.read', (_: any, e: any) => {
     const path = String(e.path)
     if (written[path] !== undefined) return { value: written[path] }
 

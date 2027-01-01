@@ -2,6 +2,7 @@
 import { mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
+import { onFs } from '../../../tools/testing/on-fs'
 
 
 export const VOID = { value: undefined } as never
@@ -68,8 +69,8 @@ export function world(on: On, opts: Opts = {}) {
   const mined: string[] = []
   const opened: string[] = []
   const clipboard: string[] = []
-  on('fs.exists', async ($, e) => ok(e.path in files || e.path in dirs))
-  on('fs.list', async ($, e) => ok((dirs[e.path] ?? []).map(d => ({
+  onFs(on, 'fs.exists', async ($, e) => ok(e.path in files || e.path in dirs))
+  onFs(on, 'fs.list', async ($, e) => ok((dirs[e.path] ?? []).map(d => ({
     name: d.name, kind: d.kind ?? 'file', size: d.size ?? (files[`${e.path}/${d.name}`] ?? '').length, mtimeMs: d.mtimeMs ?? 0, isLink: false,
   }))))
   on('session.id', async () => ok('now'))
@@ -89,8 +90,8 @@ export function world(on: On, opts: Opts = {}) {
     clipboard.push(e.text)
     return ok({ isCopied: true })
   })
-  on('fs.read', async ($, e) => ok(files[e.path] ?? ''))
-  on('fs.write', async ($, e) => {
+  onFs(on, 'fs.read', async ($, e) => ok(files[e.path] ?? ''))
+  onFs(on, 'fs.write', async ($, e) => {
     files[e.path] = e.text
     return VOID
   })

@@ -4993,6 +4993,7 @@ function readable(name, seen, side) {
 const BEAT = 6;
 const n1 = (v) => String(Math.round(v * 10) / 10);
 const n0 = (v) => Math.round(v);
+const percent = (share) => String(Math.round(share * 1000) / 10);
 const rnd = (i, salt) => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -5005,11 +5006,16 @@ const outward = (id, list) => `<radialGradient id="${id}">${stops(list)}</radial
 const stepsIn = (seconds) => Math.max(1, Math.round(seconds * BEAT));
 const loop = (name, seconds, late = 0) => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds)},end) ${late === 0 ? "0s" : `-${n1(late % seconds)}s`} infinite`;
 const loopIn = (name, seconds, parts, late = 0) => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds / parts)},end) ${late === 0 ? "0s" : `-${n1(late % seconds)}s`} infinite`;
-const slide = (name, by, seconds, late = 0) => `.${name}{${loop(name, seconds, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`;
+const loopSlow = (name, seconds, parts, late = 0) => loopIn(name, seconds, parts * 2, late);
+const CREEP = 0.6;
+const slide = (name, by, seconds, late = 0) => `.${name}{${(Math.abs(by) / (seconds * BEAT) < CREEP ? loopSlow : loopIn)(name, seconds, 1, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`;
 const PROPERTY = { f: "fill", s: "stroke", c: "stop-color" };
 const USED = /\b([fsc])-([a-z]+\d?)\b/g;
 const isInk = (name) => INK_NAMES.includes(name);
-const told$2 = (inks, names) => names.map((name) => `--${name}:${inks[name]}`).join(";");
+const turnCss = (seconds) => {
+  const steps = stepsIn(seconds);
+  return `@keyframes b-turn{${times(steps, (i) => `${percent(i / steps)}%{--b-t:${percent(i / steps)}%}`).join("")}}`;
+};
 function inkCss(drawn, { sky, look, was }) {
   const classes = new Map;
   const names = new Set;
@@ -5020,8 +5026,13 @@ function inkCss(drawn, { sky, look, was }) {
     classes.set(cls, `.${cls}{${PROPERTY[kind]}:var(--${name})}`);
   }
   const used = INK_NAMES.filter((name) => names.has(name));
-  const root = (scheme) => `.b-root{${told$2(look.inks(sky, scheme), used)}${was === undefined ? "" : `;animation:b-hue-${scheme} ${was.seconds}s steps(${stepsIn(was.seconds)},end) ${n1(-was.elapsed)}s backwards`}}`;
-  const turning = was === undefined ? "" : used.map((name) => `@property --${name}{syntax:"\\3c color>";inherits:true;initial-value:#000}`).join("") + ["dark", "light"].map((scheme) => `@keyframes b-hue-${scheme}{from{${told$2(look.inks(was.sky, scheme), used)}}}`).join("");
+  const told = (scheme) => {
+    const now = look.inks(sky, scheme);
+    const before = was === undefined ? now : look.inks(was.sky, scheme);
+    return used.map((name) => `--${name}:${before[name] === now[name] ? now[name] : `color-mix(in srgb,${now[name]} var(--b-t),${before[name]})`}`).join(";");
+  };
+  const root = (scheme) => `.b-root{${told(scheme)}}`;
+  const turning = was === undefined ? "" : `${turnCss(was.seconds)}.b-root{--b-t:100%;animation:b-turn ${was.seconds}s steps(1,end) ${n1(-was.elapsed)}s backwards}`;
   return `${turning}${root("light")}
 @media (prefers-color-scheme: dark){${root("dark")}}
 ${[...classes.values()].join("")}`;
@@ -5077,7 +5088,7 @@ function cloudsOf(sky, seconds, name = "b-c") {
     if (layer.length === 0)
       return "";
     const id = `${name}-${depth}`;
-    css.push(slide(`${name}${depth}`, ROUND$3, (PACE[depth] ?? 300) * HURRY[sky.wind ?? 0], seconds));
+    css.push(slide(`${name}${depth}`, ROUND$3, Math.round((PACE[depth] ?? 300) * HURRY[sky.wind ?? 0]), seconds));
     const heaps = layer.flatMap(([x, y, wide], i) => {
       const shape = heap(wide, x + i, depth === 0 ? FAR$1 : NEAR$1);
       const at = [x, ...x - wide / 2 < 0 ? [x + ROUND$3] : [], ...x + wide / 2 > ROUND$3 ? [x - ROUND$3] : []];
@@ -5157,9 +5168,9 @@ function palm(x, y, size, lean, late) {
   return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
 }
 const palms = (sand) => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, rnd(i, 61) * 4)).join("");
-const SWAY = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 1.6, deg: 10 }];
+const SWAY$1 = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 2, deg: 10 }];
 function landCss(sky, seconds) {
-  const sway = SWAY[sky.wind ?? 0] ?? SWAY[0];
+  const sway = SWAY$1[sky.wind ?? 0] ?? SWAY$1[0];
   return `.b-palm{${loopIn("b-palm", sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
 .b-beam{${loopIn("b-beam", BEAM_S, 4, seconds)}}@keyframes b-beam{0%,100%{transform:scaleX(1);opacity:.9}25%{transform:scaleX(.02);opacity:.5}50%{transform:scaleX(-1);opacity:.9}75%{transform:scaleX(-.02);opacity:.5}}
 `;
@@ -5170,9 +5181,9 @@ const FLOCK = [[0, 0, 1], [-24, 11, 0.9], [-30, -9, 0.85], [-52, 20, 0.8], [-60,
 const wings = (up) => FLOCK.map(([x, y, s]) => `M${(x - 8 * s).toFixed(1)} ${(y - up * s).toFixed(1)}Q${(x - 3 * s).toFixed(1)} ${(y - 1.5 - up * 0.4).toFixed(1)} ${x} ${y}Q${(x + 3 * s).toFixed(1)} ${(y - 1.5 - up * 0.4).toFixed(1)} ${(x + 8 * s).toFixed(1)} ${(y - up * s).toFixed(1)}`).join("");
 const ROUND$2 = 118;
 const birds$1 = (seconds) => `<g class="b-birds s-bird" style="animation-delay:-${(seconds + 30) % ROUND$2}s"><path class="b-flapa" d="${wings(6)}"/><path class="b-flapb" d="${wings(-2)}"/></g>`;
-const LEAVES = [[0.06, 380, 7], [0.2, 620, 9], [0.34, 480, 6.4], [0.52, 700, 8], [0.7, 300, 7.4], [0.86, 560, 8.6]];
+const LEAVES = [[0.06, 380, 7], [0.2, 620, 9], [0.34, 480, 6], [0.52, 700, 8], [0.7, 300, 7], [0.86, 560, 9]];
 const LEAF_INKS = ["roof", "lamp", "leaf1"];
-const leaves$1 = () => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="animation-duration:${seconds}s;animation-delay:-${(late * seconds).toFixed(1)}s"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? "roof"}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join("");
+const leaves$1 = () => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="${loopIn("b-leaf", seconds, 1, Math.round(late * seconds))}"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? "roof"}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join("");
 function flyers(sky, seconds) {
   const wind = sky.wind ?? 0;
   const flying = sky.phase !== "night" && isFair(sky) && wind < 2 ? birds$1(seconds) : "";
@@ -5182,7 +5193,7 @@ function flyers(sky, seconds) {
 const lifeCss = `.b-birds path{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.b-birds{${loop("b-birds", ROUND$2)};transform:translate(-120px,270px)}
 @keyframes b-birds{from{transform:translate(-120px,290px)}to{transform:translate(1980px,150px)}}
 .b-flapa{animation:b-flap .667s steps(1,end) infinite}.b-flapb{opacity:0;animation:b-flap .667s steps(1,end) -.333s infinite}@keyframes b-flap{0%{opacity:1}50%{opacity:0}}
-.b-leaf{opacity:0;animation:b-leaf 8s linear infinite}@keyframes b-leaf{0%{transform:translate(-40px,0);opacity:0}8%,90%{opacity:.9}30%{transform:translate(480px,-46px)}60%{transform:translate(980px,30px)}100%{transform:translate(1660px,-20px);opacity:0}}
+.b-leaf{opacity:0}@keyframes b-leaf{0%{transform:translate(-40px,0);opacity:0}25%{transform:translate(390px,-46px);opacity:.9}50%{transform:translate(820px,10px);opacity:.9}75%{transform:translate(1240px,28px);opacity:.8}100%{transform:translate(1660px,-20px);opacity:0}}
 `;
 
 const ARC_STEPS = 24;
@@ -5225,8 +5236,8 @@ function moonSvg(phase, id) {
 }
 const shareOf = (phase) => (1 - Math.cos(2 * Math.PI * phase / EIGHTHS)) / 2;
 const RINGS = [[2.9, 0.12], [2.05, 0.18], [1.45, 0.24]];
-const GLOW_S = 9;
-const glowCss = (seconds) => `.b-glow{${loop("b-glow", GLOW_S, seconds)}}@keyframes b-glow{50%{opacity:.6}}`;
+const GLOW_S = 8;
+const glowCss = (seconds) => `.b-glow{${loopSlow("b-glow", GLOW_S, 2, seconds)}}@keyframes b-glow{50%{opacity:.6}}`;
 function lightAt(sky, id) {
   const r = radiusOf(sky);
   const isNight = sky.phase === "night";
@@ -5358,7 +5369,7 @@ function water(sky) {
   });
   const hurry = [1, 0.7, 0.45][wind] ?? 1;
   return {
-    css: times(ROWS$5, (i) => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), (60 - i * 4) * hurry)).join(""),
+    css: times(ROWS$5, (i) => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(""),
     svg: `${downward("b-sea", [[0, "sea0"], [0.4, "sea1"], [1, "sea2"]])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>${rows.join("")}`
   };
 }
@@ -5417,7 +5428,7 @@ const SAND_EVEN = 0.16;
 const TIDE = { seconds: 8, by: [8, 10, 15] };
 function seaCss(sky, seconds) {
   const by = TIDE.by[sky.weather === "storm" ? 2 : sky.wind ?? 0] ?? 8;
-  return `.b-road{${loop("b-road", 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn("b-bob", 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
+  return `.b-road{${loopIn("b-road", 2, 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn("b-bob", 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
 .b-boat0{${loop("b-boat", BOATS[0].seconds)}}.b-boat1{${loop("b-boat", BOATS[1].seconds)}}@keyframes b-boat{from{transform:translateX(-60px)}to{transform:translateX(1700px)}}
 .b-tide{${loopIn("b-tide", TIDE.seconds, 2, seconds)}}@keyframes b-tide{0%,100%{transform:translateY(7px)}50%{transform:translateY(${7 - 2 * by}px)}}
 `;
@@ -5438,7 +5449,7 @@ function stars(seconds) {
   return `<g class="b-star">${field}<path stroke-width=".9" opacity=".6" d="${BRIGHT.map(([x, y]) => `M${x - 6} ${y}h12M${x} ${y - 6}v12`).join("")}"/><path class="b-meteor" style="animation-delay:-${seconds % METEOR_S}s" stroke-width="2.2" d="M560 110l46-18"/></g>`;
 }
 const skyCss = `.b-star{fill:none;stroke:#fff;stroke-linecap:round}
-.b-tw{${loopIn("b-tw", 6, 2)}}@keyframes b-tw{50%{opacity:.2}}
+.b-tw{${loopSlow("b-tw", 6, 2)}}@keyframes b-tw{50%{opacity:.2}}
 .b-meteor{opacity:0;${loop("b-meteor", METEOR_S)}}@keyframes b-meteor{0%,98.9%{opacity:0;transform:none;animation-timing-function:steps(1,end)}99%{opacity:.8;transform:none;animation-timing-function:linear}100%{opacity:0;transform:translate(-170px,66px)}}
 `;
 
@@ -5459,6 +5470,13 @@ const SNOW = [
 ];
 const FALLS = { rain: RAIN, storm: STORM, snow: SNOW };
 const LEAN$2 = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } };
+const FASTER = { drop: 4, flake: 2, breeze: 4 };
+const falls = (seconds, faster) => {
+  const steps = Math.round(seconds * BEAT * faster);
+  return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`;
+};
+const SWAY = [-13, -9, 0, 9, 13, 9, 0, -9];
+const swayOf = (i) => loopIn("b-float", 16 + i * 4, SWAY.length);
 const tilePath = ({ wide, tall, count, size }, salt) => Array.from({ length: count }, (_, i) => {
   const long = Math.round(size[0] + rnd(i, salt + 2) * size[1]);
   return `M${Math.round((i + rnd(i, salt)) * wide / count)} ${Math.round(12 + rnd(i, salt + 1) * (tall - long - 24))}v${long}`;
@@ -5474,12 +5492,12 @@ function falling({ weather, wind = 0 }, name = "b-f") {
     const { wide, tall } = sheet;
     const aside = Math.round(lean * tall);
     const pattern = `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)"><path class="${sheet.draw} s-${isSnow ? "flake" : "rain"}" d="${tilePath(sheet, 41 + i * 5)}"/></pattern>`;
-    const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation-duration:${sheet.seconds}s" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`;
-    return pattern + (isSnow ? `<g class="b-float" style="animation-duration:${7 + i * 3}s">${sheetRect}</g>` : sheetRect);
+    const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(sheet.seconds, FASTER[isSnow ? "flake" : "drop"])}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`;
+    return pattern + (isSnow ? `<g class="b-float" style="${swayOf(i)}">${sheetRect}</g>` : sheetRect);
   }).join("");
 }
 const BREATHS = [["M0 330q150-34 270-6t190-16q34-20 14-38t-34 4", 7, 0], ["M0 560q210-30 330 2t240-22", 9, 3.1], ["M0 210q120 26 250 2t170 14q40 14 26 36t-36-2", 8, 5.4], ["M0 700q180-26 300-4t210-18", 10, 6.8]];
-const breathsOf = ({ wind = 0 }) => BREATHS.slice(0, wind * 2).map(([d, seconds, late]) => `<path class="b-breeze s-lit" style="animation-duration:${seconds / wind + 2}s;animation-delay:-${late}s" d="${d}"/>`).join("");
+const breathsOf = ({ wind = 0 }) => BREATHS.slice(0, wind * 2).map(([d, seconds, late]) => `<path class="b-breeze s-lit" style="${loopIn("b-breeze", Math.round(seconds / wind) + 2, 4 / FASTER.breeze, Math.round(late))}" d="${d}"/>`).join("");
 const sheetLightning = (weather, id = "b-g-flash") => weather === "storm" ? `${outward(id, [[0, "foam", 0.55], [1, "foam", 0]])}<ellipse class="b-sheet" cx="62%" cy="200" rx="560" ry="230" fill="url(#${id})"/>` : "";
 const BANKS = [[250, 120], [330, 130], [440, 120]];
 const FOG_REACH = 400;
@@ -5493,9 +5511,9 @@ function fogBanks(wide = W) {
 }
 const weatherCss = `.b-drop,.b-flake,.b-breeze{fill:none;stroke-linecap:round}.b-rfar{stroke-width:1.4;opacity:.45}.b-rnear{stroke-width:2;opacity:.7}
 .b-sfar{stroke-width:3;opacity:.5}.b-smid{stroke-width:4.6;opacity:.75}.b-snear{stroke-width:7;opacity:.9}
-.b-fall{animation:b-fall 1s linear infinite}@keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
-.b-float{animation:b-float 9s ease-in-out infinite alternate}@keyframes b-float{from{transform:translateX(-13px)}to{transform:translateX(13px)}}
-.b-breeze{stroke-width:2.4;opacity:0;animation:b-breeze 8s ease-in-out infinite}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%,60%{opacity:.5}100%{transform:translateX(1500px);opacity:0}}
+@keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
+@keyframes b-float{${[...SWAY, SWAY[0]].map((x, i) => `${i * 100 / SWAY.length}%{transform:translateX(${x}px)}`).join("")}}
+.b-breeze{stroke-width:2.4;opacity:0}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%{transform:translateX(-160px);opacity:.5}50%{transform:translateX(480px);opacity:.5}75%{transform:translateX(1140px);opacity:.25}100%{transform:translateX(1500px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s steps(1,end) infinite}@keyframes b-sheet{0%,87%{opacity:0}87.5%{opacity:.7}88.5%{opacity:.1}90%{opacity:.45}91%,100%{opacity:0}}
 .b-bank{${loopIn("b-bank", 92, 2)}}@keyframes b-bank{50%{transform:translateX(150px)}}
 `;
@@ -5590,13 +5608,15 @@ const WORLD_SCENE = "modz-world";
 const MOOD = { working: "#E58A5F", happy: "#6FC593", worried: "#F2727F" };
 const LOTS = 5;
 const PER_LOT = 4;
+const RISE_PARTS = 4;
 const embers = (at) => Array.from({ length: LOTS }, (_, lot) => {
   const sparks = Array.from({ length: PER_LOT }, (_, k) => {
     const i = lot + k * LOTS;
     const { x, y } = at((i + rnd(i, 31)) / (LOTS * PER_LOT));
     return `<circle cx="${x}" cy="${y.toFixed(0)}" r="${rnd(i, 32) > 0.6 ? 2.8 : 1.9}"/>`;
   }).join("");
-  return `<g class="b-em" style="animation-duration:${(6 + rnd(lot, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(lot, 34) * 11).toFixed(1)}s;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`;
+  const seconds = 6 + Math.floor(rnd(lot, 33) * 5);
+  return `<g class="b-em" style="animation:b-em ${seconds}s steps(${seconds * BEAT * 2 / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`;
 }).join("");
 const MOOD_GLOW = { ry: 150, rx: "62%" };
 const moodGlow = (mood) => {
@@ -5606,8 +5626,8 @@ const moodGlow = (mood) => {
   const stop = (offset, alpha) => `<stop offset="${offset}" stop-color="${tint}" stop-opacity="${alpha}"/>`;
   return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === "working" ? " b-breath" : " b-in"}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`;
 };
-const moodCss = `.b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
-@keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
+const moodCss = `.b-em{fill:#E58A5F;opacity:0}
+@keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
 .b-breath{${loopIn("b-breath", 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `;

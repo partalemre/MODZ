@@ -36,7 +36,7 @@ test('every drawing is one the desktop takes: short enough, pure vector, ids wit
     expect(svg.length).toBeLessThan(DESKTOP_ROOM)
     expect(svg.match(/<[a-z]/gi)?.length).toBeLessThan(TAGS_MOST)
     expect(/undefined|NaN/.test(svg)).toBe(false)
-    expect(/<image|<text|href|&|<!\[CDATA/.test(svg)).toBe(false)
+    expect(/<image|<text|href|&|<!\[CDATA|\\/.test(svg)).toBe(false)
     expect([...svg.matchAll(/ id="([^"]+)"/g)].every(found => found[1]?.includes('-'))).toBe(true)
     expect(svg).toContain('@media (prefers-reduced-motion: reduce){*{animation:none!important}}')
     expect(svg).toContain(':root{color-scheme:light dark}')
@@ -78,12 +78,33 @@ test('a drawing made again later shows the clouds where they had got to, and the
   for (const [row, way] of ways) expect(later).toContain(`<pattern id="b-c-${row}" width="${way}"`)
 })
 
-test('whatever moves without end steps on one beat, and on a slower one while the session rests', () => {
-  const paces = (mood: BackdropSpec['mood']): Set<number> =>
-    new Set([...backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood }).matchAll(/animation:b-(?:c\d|w\d|boat|birds)\S* ([\d.]+)s steps\((\d+),end\)/g)].map(found => Math.round(Number(found[2]) / Number(found[1]))))
+// How often each endless loop of a drawing moves, in times a second: its steps count for each stretch between two of its
+// keyframes, so one with a keyframe in the middle moves twice as often as it is written.
+function pacesOf(svg: string): Map<string, number> {
+  const stretches = new Map([...svg.matchAll(/@keyframes (b-\w+)\{((?:[\d.%,a-z]+\{[^}]*\})+)\}/g)].map(([, name, body = '']) => {
+    const stops = new Set([...body.matchAll(/([\d.%,a-z]+)\{/g)].flatMap(([, at = '']) => at.split(',')).map(at => (at === 'from' ? '0%' : at === 'to' ? '100%' : at)))
 
-  expect([...paces('working')]).toEqual([6])
-  expect([...paces('sleeping')]).toEqual([4])
+    return [name, new Set([...stops, '0%', '100%']).size - 1]
+  }))
+
+  return new Map([...svg.matchAll(/animation:(b-\w+) ([\d.]+)s ([^;}"]*)infinite/g)].map(([, name = '', seconds, rest = '']) => [name, (Number(/steps\((\d+),end\)/.exec(rest)?.[1] ?? Infinity) * (stretches.get(name) ?? 1)) / Number(seconds)]))
+}
+
+test('whatever moves without end steps on one beat, and on a slower one while the session rests', () => {
+  // What glides or falls moves a few times in a beat, and what opens and shuts has two pictures or none at all.
+  const SWIFT = { 'b-em': 12, 'b-fall': 24, 'b-breeze': 24, 'b-leaf': 24, 'b-float': 6 } as const
+  const PICTURES = ['b-flap', 'b-sheet', 'b-meteor']
+  for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
+    for (const weather of ['clear', 'cloudy', 'rain', 'snow', 'fog', 'storm'] as const) {
+      for (const [mood, beat] of [['working', 6], ['sleeping', 4]] as const) {
+        for (const [name, pace] of pacesOf(backdropSvg({ sky: { phase, at: 0.5, weather, wind: 2 }, mood }))) {
+          if (PICTURES.includes(name)) continue
+          const most = SWIFT[name as keyof typeof SWIFT] ?? beat
+          expect([name, phase, weather, mood, pace, pace <= most + 0.02]).toEqual([name, phase, weather, mood, pace, true])
+        }
+      }
+    }
+  }
 })
 
 test('the wind is seen: harder, the clouds hurry, it breathes over the window, leaves fly and the palms bend further', () => {
@@ -199,7 +220,26 @@ test('desktop: with no turn running the sky still follows the hour', async ($: a
   // An idle session looks at the hour every five minutes: by its next look the sun has moved a step, and the
   // drawing on screen is made again by itself.
   await clock.advance(6 * MINUTE)
-  expect(await sourceOf()).not.toBe(before)
+  const after = await sourceOf()
+  expect(after).toContain('<svg')
+  expect(after).not.toBe(before)
+})
+
+test('desktop: the engine takes every drawing of a change of the hour, not only the steady ones', async ($: any, on: any) => {
+  const place = { lat: 0, lon: 0 }
+  const noon = Date.UTC(2026, 5, 21, 12)
+  const dusk = Array.from({ length: 720 }, (_, i) => noon + i * MINUTE).find(at => skyOf(at, place).phase === 'dusk') ?? noon
+  const { clock } = await setup($, on, { now: dusk - MINUTE, env: { MODZ_PLACE: '0,0' } })
+  const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop', props: sceneProps(SKY_SCENE) })
+  const shown: string[] = []
+  // The next look at the hour is within five minutes; the change it finds plays for seconds.
+  for (let i = 0; i < 64 && !shown.at(-1)?.includes('@keyframes b-turn'); i += 1) {
+    await clock.advance(5 * SECOND)
+    shown.push(String((await ui.find({ type: 'Svg' }))?.props?.source))
+  }
+
+  expect(shown.every(source => source.startsWith('<svg'))).toBe(true)
+  expect(shown.at(-1)).toContain('@keyframes b-turn')
 })
 
 test("desktop: another look's backdrop is left to whoever set it, whatever it is called", async ($: any, on: any) => {

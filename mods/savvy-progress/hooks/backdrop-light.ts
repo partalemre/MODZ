@@ -1,4 +1,4 @@
-import { fromFoot, loop, n1, outward } from './shore-draw'
+import { fromFoot, loopSlow, n1, outward } from './shore-draw'
 import { SEA } from './backdrop-land'
 import type { Sky } from './sun'
 
@@ -68,9 +68,9 @@ function moonSvg(phase: number, id: string): string {
 const shareOf = (phase: number): number => (1 - Math.cos((2 * Math.PI * phase) / EIGHTHS)) / 2
 
 const RINGS = [[2.9, 0.12], [2.05, 0.18], [1.45, 0.24]] as const
-const GLOW_S = 9
+const GLOW_S = 8
 /** The glow's breath, placed on it by the clock `seconds` so a drawing made again does not restart it. */
-export const glowCss = (seconds: number): string => `.b-glow{${loop('b-glow', GLOW_S, seconds)}}@keyframes b-glow{50%{opacity:.6}}`
+export const glowCss = (seconds: number): string => `.b-glow{${loopSlow('b-glow', GLOW_S, 2, seconds)}}@keyframes b-glow{50%{opacity:.6}}`
 
 /** The sun or the moon under `sky` where it stands; `id` leads its glow's name. */
 export function lightAt(sky: Sky, id: string): string {

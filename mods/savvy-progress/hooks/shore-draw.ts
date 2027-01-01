@@ -16,6 +16,7 @@ export const BEAT = 6
 export const n1 = (v: number): string => String(Math.round(v * 10) / 10)
 /** The same to a whole pixel, where half of one is not missed. */
 export const n0 = (v: number): number => Math.round(v)
+const percent = (share: number): string => String(Math.round(share * 1000) / 10)
 /** A seeded number in [0, 1): what it places stands there at every draw. */
 export const rnd = (i: number, salt: number): number => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
@@ -39,14 +40,25 @@ const stepsIn = (seconds: number): number => Math.max(1, Math.round(seconds * BE
 export const loop = (name: string, seconds: number, late = 0): string => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds)},end) ${late === 0 ? '0s' : `-${n1(late % seconds)}s`} infinite`
 /** As `loop`, for keyframes that stop on the way: each of `parts` stretches takes its own steps, so they stay on the beat. */
 export const loopIn = (name: string, seconds: number, parts: number, late = 0): string => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds / parts)},end) ${late === 0 ? '0s' : `-${n1(late % seconds)}s`} infinite`
+/** As `loopIn`, for what changes so little in a beat that nobody would see it: on every other beat. */
+export const loopSlow = (name: string, seconds: number, parts: number, late = 0): string => loopIn(name, seconds, parts * 2, late)
+// Less than this much of a pixel in a beat is as well made in every other one.
+const CREEP = 0.6
 /** A class that slides by `by` px in `seconds` and begins again. */
-export const slide = (name: string, by: number, seconds: number, late = 0): string => `.${name}{${loop(name, seconds, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`
+export const slide = (name: string, by: number, seconds: number, late = 0): string => `.${name}{${(Math.abs(by) / (seconds * BEAT) < CREEP ? loopSlow : loopIn)(name, seconds, 1, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`
 
 const PROPERTY = { f: 'fill', s: 'stroke', c: 'stop-color' } as const
 const USED = /\b([fsc])-([a-z]+\d?)\b/g
 const isInk = (name: string): name is InkName => (INK_NAMES as readonly string[]).includes(name)
 
-const told = (inks: Readonly<Record<InkName, string>>, names: readonly InkName[]): string => names.map(name => `--${name}:${inks[name]}`).join(';')
+// A change of sky: each colour is mixed from the old one and the new by one share, `--b-t`, which goes up a beat at a time.
+// A share kept so needs no `@property` (whose syntax cannot be written here: the engine refuses a backslash, and a bare
+// `<` opens a tag), since it never moves between two of its steps.
+const turnCss = (seconds: number): string => {
+  const steps = stepsIn(seconds)
+
+  return `@keyframes b-turn{${times(steps, i => `${percent(i / steps)}%{--b-t:${percent(i / steps)}%}`).join('')}}`
+}
 
 /** The style of every ink `drawn` names, under `sky` in both schemes. `was`: the sky it moves on from, whose colours turn
  *  into these over `seconds`, `elapsed` of them gone. */
@@ -59,10 +71,14 @@ export function inkCss(drawn: string, { sky, look, was }: { sky: Sky; look: SkyL
     classes.set(cls, `.${cls}{${PROPERTY[kind as keyof typeof PROPERTY]}:var(--${name})}`)
   }
   const used = INK_NAMES.filter(name => names.has(name))
-  const root = (scheme: Scheme): string => `.b-root{${told(look.inks(sky, scheme), used)}${was === undefined ? '' : `;animation:b-hue-${scheme} ${was.seconds}s steps(${stepsIn(was.seconds)},end) ${n1(-was.elapsed)}s backwards`}}`
-  // A colour kept in a property moves from one to the other only where the property is known to be a colour; where it is
-  // not, the colours change over at once, halfway. Its `<` is written as CSS writes it: a bare one would open a tag.
-  const turning = was === undefined ? '' : used.map(name => `@property --${name}{syntax:"\\3c color>";inherits:true;initial-value:#000}`).join('') + (['dark', 'light'] as const).map(scheme => `@keyframes b-hue-${scheme}{from{${told(look.inks(was.sky, scheme), used)}}}`).join('')
+  const told = (scheme: Scheme): string => {
+    const now = look.inks(sky, scheme)
+    const before = was === undefined ? now : look.inks(was.sky, scheme)
+
+    return used.map(name => `--${name}:${before[name] === now[name] ? now[name] : `color-mix(in srgb,${now[name]} var(--b-t),${before[name]})`}`).join(';')
+  }
+  const root = (scheme: Scheme): string => `.b-root{${told(scheme)}}`
+  const turning = was === undefined ? '' : `${turnCss(was.seconds)}.b-root{--b-t:100%;animation:b-turn ${was.seconds}s steps(1,end) ${n1(-was.elapsed)}s backwards}`
 
   return `${turning}${root('light')}
 @media (prefers-color-scheme: dark){${root('dark')}}

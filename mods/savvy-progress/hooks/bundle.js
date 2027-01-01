@@ -3624,8 +3624,8 @@ function claimOf(run, claims, taken) {
   return near.sort((one, two) => Math.abs(run.startedAt - one.at) - Math.abs(run.startedAt - two.at))[0];
 }
 const DRIVE = /^[a-z]:[\\/]/i;
-const placeOf$2 = (path) => (DRIVE.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path).replace(/\/+$/, "");
-const isInside = (path, root) => root !== "" && path !== "" && (placeOf$2(path) === placeOf$2(root) || placeOf$2(path).startsWith(`${placeOf$2(root)}/`));
+const placeOf$3 = (path) => (DRIVE.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path).replace(/\/+$/, "");
+const isInside = (path, root) => root !== "" && path !== "" && (placeOf$3(path) === placeOf$3(root) || placeOf$3(path).startsWith(`${placeOf$3(root)}/`));
 function joinLive(runs, at) {
   const taken = new Set;
   const enrich = {};
@@ -4562,7 +4562,7 @@ async function placeByName($, zone) {
   return found;
 }
 let placeFound;
-async function placeOf$1($) {
+async function placeOf$2($) {
   const exact = placeFromText(await $.env.get("MODZ_PLACE"));
   if (exact !== undefined)
     return exact;
@@ -4577,7 +4577,7 @@ async function placeOf$1($) {
 const NEVER$1 = Number.NEGATIVE_INFINITY;
 let weatherSeen = { at: NEVER$1, kind: undefined, wind: undefined };
 async function askWeather($) {
-  const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$1($)) : undefined;
+  const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$2($)) : undefined;
   if (place === undefined)
     placeFound = undefined;
   const text = place === undefined ? "" : (await $.http.fetch(weatherUrl(place))).text;
@@ -4635,7 +4635,7 @@ async function newsOf($) {
 const stripIo = ($) => ({
   usage: () => $.session.usage(),
   now: () => $.clock.now(),
-  place: () => placeFound ??= placeOf$1($),
+  place: () => placeFound ??= placeOf$2($),
   weather: async () => weatherOf($, await $.clock.now()),
   wind: async () => weatherSeen.wind,
   plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
@@ -4737,7 +4737,7 @@ const contrast = (a, b) => {
 };
 
 const DEGREES = 180 / Math.PI;
-const TURN = 360;
+const TURN$1 = 360;
 const M1 = [[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]];
 const M2 = [[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]];
 const I1 = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]];
@@ -4749,7 +4749,7 @@ const fromLinear$1 = (v) => v <= SRGB.lin ? v * SRGB.low : SRGB.scale * v ** (1 
 const MAX = 255;
 function lchOf(hex) {
   const [l = 0, a = 0, b = 0] = times$1(M2, times$1(M1, rgbOf(hex).map((v) => toLinear$1(v / MAX))).map(Math.cbrt));
-  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN) % TURN };
+  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN$1) % TURN$1 };
 }
 const hexOfLch = ({ l, c, h }) => hexOf(times$1(I2, times$1(I1, [l, c * Math.cos(h / DEGREES), c * Math.sin(h / DEGREES)]).map((v) => v ** 3)).map((v) => fromLinear$1(v) * MAX));
 
@@ -5005,7 +5005,8 @@ function readable(name, seen, side, shown) {
   return ink;
 }
 
-const BEAT = 6;
+const BEAT = 8;
+const onBeat = (seconds) => Math.round(seconds * 2) / 2;
 const n1 = (v) => String(Math.round(v * 10) / 10);
 const n0 = (v) => Math.round(v);
 const percent = (share) => String(Math.round(share * 1000) / 10);
@@ -5022,7 +5023,7 @@ const stepsIn = (seconds) => Math.max(1, Math.round(seconds * BEAT));
 const loop = (name, seconds, late = 0) => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds)},end) ${late === 0 ? "0s" : `-${n1(late % seconds)}s`} infinite`;
 const loopIn = (name, seconds, parts, late = 0) => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds / parts)},end) ${late === 0 ? "0s" : `-${n1(late % seconds)}s`} infinite`;
 const loopSlow = (name, seconds, parts, late = 0) => loopIn(name, seconds, parts * 2, late);
-const CREEP = 0.6;
+const CREEP = 1.6;
 const slide = (name, by, seconds, late = 0) => `.${name}{${(Math.abs(by) / (seconds * BEAT) < CREEP ? loopSlow : loopIn)(name, seconds, 1, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`;
 const PROPERTY = { f: "fill", s: "stroke", c: "stop-color" };
 const USED = /\b([fsc])-([a-z]+\d?)\b/g;
@@ -5052,14 +5053,174 @@ function inkCss(drawn, { sky, look, was }) {
 @media (prefers-color-scheme: dark){${root("dark")}}
 ${[...classes.values()].join("")}`;
 }
-const REST = 2 / 3;
+const REST = 1 / 2;
 const atRest = (css) => css.replace(/(s steps\()(\d+)(,end\))/g, (_, before, steps, after) => `${before}${Math.max(1, Math.round(Number(steps) * REST))}${after}`);
+
+const SEA = 318;
+const ridge = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
+const POINTS = 26;
+function isle({ x, wide, tall, seed, shade, lit }) {
+  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge(i / POINTS, tall, seed) }));
+  const isCrest = (i) => i > 1 && i < POINTS - 1 && (points[i]?.h ?? 0) > (points[i - 1]?.h ?? 0) && (points[i]?.h ?? 0) >= (points[i + 1]?.h ?? 0);
+  const flanks = points.flatMap((top, from) => {
+    if (!isCrest(from))
+      return [];
+    let end = from;
+    while (end < POINTS && (points[end + 1]?.h ?? 0) <= (points[end]?.h ?? 0))
+      end += 1;
+    const fall = points.slice(from, end + 1).map((p) => `L${n1(p.x)} ${n1(-SEA - p.h)}`).join("");
+    const edge = [1, 0.7, 0.45, 0.2].map((k, i) => `L${n1(top.x + (i % 2 === 1 ? 1 : -0.3) * wide * 0.022 * (1 + k))} ${n1(-SEA - top.h * (1 - k))}`).join("");
+    return [`M${n1(top.x)} ${n1(-SEA - top.h)}${fall}L${n1((points[end]?.x ?? 0) - (end < POINTS ? wide * 0.045 : 0))} ${-SEA}${edge}z`];
+  });
+  return `<path class="f-${lit}" d="M${points.map((p) => `${n1(p.x)} ${n1(-SEA - p.h)}`).join("L")}z"/><path class="f-${shade}" d="${flanks.join("")}"/>`;
+}
+const FAR$1 = [
+  { x: 160, wide: 330, tall: 62, seed: 1.2, shade: "isle0", lit: "lit0" },
+  { x: 720, wide: 260, tall: 40, seed: 4.1, shade: "isle0", lit: "lit0" },
+  { x: 900, wide: 460, tall: 96, seed: 2.6, shade: "isle1", lit: "lit1" },
+  { x: 1980, wide: 420, tall: 70, seed: 3.3, shade: "isle0", lit: "lit0" },
+  { x: 2500, wide: 360, tall: 52, seed: 0.9, shade: "isle0", lit: "lit0" }
+];
+const isles = () => FAR$1.map(isle).join("");
+const CAPE = { x: 1130, wide: 620, tall: 128, seed: 0.4, shade: "isle2", lit: "lit2" };
+const onCape = (x) => SEA + ridge((x - CAPE.x) / CAPE.wide, CAPE.tall, CAPE.seed);
+const isLampLit = (sky) => sky.phase === "night" || sky.phase === "dusk" || isDullOf(sky.weather) && sky.weather !== "overcast";
+const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]];
+const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1386, 46, 5], [1268, 44, 5]];
+const TOWER = 1262;
+const HEARTHS = [5, 1];
+const SMOKE$1 = { puffs: 3, seconds: 6 };
+const smoke$1 = () => {
+  const tops = HEARTHS.map((house) => {
+    const [x, down, w, h] = HOUSES[house];
+    return [x + w * 0.72, -(onCape(x) - down) - h - w * 0.42];
+  });
+  const pots = tops.map(([x, y]) => `M${n1(x - 2)} ${n1(y - 2)}h4v8h-4z`).join("");
+  const puffs = times(SMOKE$1.puffs, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="${i === 0 ? 0.6 : 0}" style="animation-delay:-${i * (SMOKE$1.seconds / SMOKE$1.puffs)}s" d="${tops.map(([x, y]) => `M${n1(x)} ${n1(y - 6)}h0`).join("")}"/>`).join("");
+  return `<path class="f-wood" d="${pots}"/>${puffs}`;
+};
+const MILL = { x: 1440, tall: 34 };
+const mill = () => {
+  const sail = "M-1 0V-25h9v19h-7z";
+  return `<g transform="translate(${MILL.x},${n1(-onCape(MILL.x) + 4)})"><path class="f-house" d="M-8 0l3-${MILL.tall}h10l3 ${MILL.tall}z"/><path class="f-roof" d="M-7-${MILL.tall}q7-12 14 0z"/><g transform="translate(0,-${MILL.tall})"><g class="b-mill">${times(4, (i) => `<path class="f-sail" transform="rotate(${i * 90})" d="${sail}"/>`).join("")}</g><circle class="f-wood" r="2.4"/></g></g>`;
+};
+function village$1(isLit, isSpring) {
+  const at = HOUSES.map(([x, down, w, h]) => ({ x, y: -(onCape(x) - down), w, h }));
+  const walls = at.map(({ x, y, w, h }) => `M${x} ${n1(y)}v${-h}h${w}v${h}z`).join("");
+  const roofs = at.map(({ x, y, w, h }) => `M${x - 3} ${n1(y - h)}l${w / 2 + 3} ${n1(-w * 0.42)}l${w / 2 + 3} ${n1(w * 0.42)}z`).join("");
+  const panes = at.map(({ x, y, w, h }) => `M${n1(x + w * 0.3)} ${n1(y - h + 4)}h4v5h-4z`).join("");
+  const disc = (x, y, r) => `M${n1(x - r)} ${n1(y)}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0z`;
+  const trees = TREES.map(([x, down, r]) => ({ x, y: -(onCape(x) - down) - r * 0.6, r }));
+  const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join("");
+  const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join("");
+  return `${mill()}${smoke$1()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
+}
+const n1Of = (v) => Math.round(v * 10) / 10;
+const BEAM_S = 12;
+function cape(sky, isWorking) {
+  const isLit = isLampLit(sky);
+  const y = -(onCape(TOWER) - 3);
+  const at = (dy) => n1(y - dy);
+  const tower = `<path class="f-house" d="M${TOWER - 9} ${at(0)}l3-52h12l3 52z"/><path class="f-roof" d="M${TOWER - 8} ${at(17)}h16l-.7-12h-14.6zM${n1(TOWER - 6.6)} ${at(41)}h13.2l-.6-11h-12zM${TOWER - 7} ${at(64)}l7-9 7 9z"/><path class="f-${isLit || isWorking ? "lamp" : "sky3"}" d="M${TOWER - 5} ${at(52)}v-12h10v12z"/>`;
+  const beam = `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${TOWER},${at(58)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
+  return isle(CAPE) + village$1(isLit, sky.season === "spring" && sky.weather !== "snow") + tower + (isLit || isWorking ? beam : "");
+}
+const PALMS = [[92, 120, 0.9], [150, 92, -0.5], [330, 104, 0.7], [1392, 88, 0.6], [1446, 126, -0.8], [1660, 110, 0.7], [2080, 120, -0.6], [2150, 92, 0.7]];
+const FRONDS = [-168, -140, -112, -74, -44, -14, 14];
+function palm(x, y, size, lean, late) {
+  const [tx, ty] = [lean * size * 0.34, -size];
+  const frond = (deg, k) => {
+    const a = deg * Math.PI / 180;
+    const long = size * (0.52 + 0.08 * (k % 2));
+    const [ex, ey] = [Math.cos(a) * long, Math.sin(a) * long * 0.62 + long * 0.34];
+    const [mx, my] = [Math.cos(a) * long * 0.55, Math.sin(a) * long * 0.9];
+    return `M0 0Q${n1(mx)} ${n1(my - size * 0.07)} ${n1(ex)} ${n1(ey)}Q${n1(mx * 0.9)} ${n1(my + size * 0.1)} 0 0z`;
+  };
+  const tone = (ink, from, to) => `<path class="f-${ink}" d="${FRONDS.slice(from, to).map((deg, k) => frond(deg, from + k)).join("")}"/>`;
+  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
+}
+const palms = (sand) => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join("");
+const TURN = [6, 3, 2];
+const DRIFT = [7, 20, 34];
+const SWAY$1 = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 2, deg: 10 }];
+function landCss(sky, seconds) {
+  const sway = SWAY$1[sky.wind ?? 0] ?? SWAY$1[0];
+  const wind = sky.wind ?? 0;
+  return `.b-mill{${loopIn("b-mill", TURN[wind] ?? 6, 1)}}@keyframes b-mill{to{transform:rotate(90deg)}}.b-smoke{opacity:0;${loopIn("b-smoke", SMOKE$1.seconds, 2)}}@keyframes b-smoke{0%{opacity:.75;transform:none}50%{opacity:.5;transform:translate(${DRIFT[wind]}px,-17px)}100%{opacity:0;transform:translate(${n1((DRIFT[wind] ?? 7) * 2.4)}px,-32px)}}
+.b-palm{${loopIn("b-palm", sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
+.b-beam{${loopIn("b-beam", BEAM_S, 4, seconds)}}@keyframes b-beam{0%,100%{transform:scaleX(1);opacity:.9}25%{transform:scaleX(.02);opacity:.5}50%{transform:scaleX(-1);opacity:.9}75%{transform:scaleX(-.02);opacity:.5}}
+`;
+}
+
+const showing = ({ name, round, seconds, pace, out, at }) => {
+  const count = seconds * pace;
+  const percent = (i) => `${Number((i / (round * pace) * 100).toFixed(3))}%`;
+  const pictures = times(count, (i) => at(i / count));
+  const told = pictures.map((picture, i) => i > 0 && picture === pictures[i - 1] ? "" : `${percent(i)}{${picture}}`).join("");
+  return `@keyframes ${name}{${told}${percent(count)},100%{${out}}}`;
+};
+const delayed = (seconds, round, late = 0) => `style="animation-delay:${n1(late - seconds % round)}s"`;
+const pane$1 = (at, inner) => `<svg x="${at.x}" y="${-SEA + at.down - at.tall}" width="${at.wide}" height="${at.tall}">${inner}</svg>`;
+const POD = { round: 52, seconds: 4, down: 66, wide: 460, tall: 100 };
+const LEAP = { long: 130, high: 72, under: 40, turn: 58, size: 1.5 };
+const DOLPHIN = '<path class="f-lit" d="M-20 1Q-9-11 7-8q7 1 11 6l6 2-7 3Q3 8-11 5l-8 6q-1-5 1-8l-7-5q5-1 9 1zM-3-9l-7-7q9 0 12 7z"/><path class="f-foam" d="M17 1Q6 9-10 4q12 1 25-5z"/><circle class="f-bird" cx="11" cy="-3" r="1.2"/>';
+const leapAt = (t) => {
+  const leaps = 2;
+  const u = t * leaps % 1;
+  const x = (Math.floor(t * leaps) + u) * LEAP.long * 1.15;
+  return `transform:translate(${n1(x)}px,${n1(LEAP.under - (LEAP.high + LEAP.under) * 4 * u * (1 - u))}px) rotate(${n1((u * 2 - 1) * LEAP.turn)}deg)`;
+};
+const POD_OUT = `transform:translate(0,${LEAP.under + 20}px)`;
+const SPLASH = `<path class="s-foam b-splash" fill="none" stroke-width="2" stroke-linecap="round" d="M${n1(68 + LEAP.long * 1.05)} 96q5-3 12-1m8-9q-2 5-2 8m8-4q5-1 9 4"/>`;
+const POD_X = [430, 560, 690, 800];
+const placeOf$1 = (places, seconds, every) => places[Math.floor(rnd(Math.floor(seconds / every), 91) * places.length)] ?? 0;
+const isCalm = (sky) => sky.weather !== "storm" && sky.weather !== "fog";
+function dolphins(seconds) {
+  const one = (i) => `<g transform="translate(${74 - i * 24},${POD.tall - i * 9}) scale(${n1(1 - i * 0.1)})"><g class="b-pod" ${delayed(seconds, POD.round, i * 0.5)}><g transform="scale(${LEAP.size})">${DOLPHIN}</g></g></g>`;
+  return pane$1({ x: placeOf$1(POD_X, seconds, POD.round * 9), down: POD.down, wide: POD.wide, tall: POD.tall }, `${[2, 1, 0].map(one).join("")}<g ${delayed(seconds, POD.round)} class="b-wet">${SPLASH}</g>`);
+}
+const WHALE = { round: 180, seconds: 12, from: 40, down: 26, wide: 220, tall: 96 };
+const WHALE_X = [520, 660, 860, 960];
+const ramp = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
+const during = (t, from, to, soft = 0.08) => Math.min(ramp(t, from, from + soft), 1 - ramp(t, to - soft, to));
+const whale = (seconds) => {
+  const late = WHALE.from;
+  const part = (name, inner) => `<g class="${name}" ${delayed(seconds, WHALE.round, late)}>${inner}</g>`;
+  const body = '<path class="f-lit" d="M8 62q4-21 36-24 20-1 32 6l5-8q4 2 4 11 12 5 21 15z"/><path class="f-cloud" d="M12 62q8-8 30-6t58 6z"/>';
+  const blow = '<path class="s-foam" fill="none" stroke-width="3" stroke-linecap="round" d="M42 38V24M42 22q-3-9-11-8M42 22q3-9 11-8M36 12l-2-4M49 12l2-4"/>';
+  const tail = '<path class="f-lit" d="M98 62q7-12 7-23-14 1-21-11 14-3 23 5 8-8 23-6-6 13-19 12 0 12 6 23z"/>';
+  return pane$1({ x: placeOf$1(WHALE_X, seconds, WHALE.round * 3), down: WHALE.down, wide: WHALE.wide, tall: WHALE.tall }, `<g transform="scale(1.6)">${part("b-whale", body)}${part("b-blow", blow)}${part("b-fluke", tail)}</g>`);
+};
+const DAY_S = 86400;
+const isItsDay = (seconds, salt, share) => rnd(Math.floor(seconds / DAY_S) % 997, salt) < share;
+const BALLOON = { round: 840, y: 212 };
+const balloon = (seconds) => `<g class="b-air" ${delayed(seconds, BALLOON.round)}><g class="b-sway"><path class="f-roof" d="M0-62a31 31 0 0 1 31 31q0 17-21 35h-20q-21-18-21-35a31 31 0 0 1 31-31z"/><path class="f-lamp" d="M0-62q17 6 17 31 0 20-11 35h-12q-11-15-11-35 0-25 17-31z"/><path class="f-house" d="M0-62q6 10 6 31 0 20-3 35h-6q-3-15-3-35 0-21 6-31z"/><path class="s-wood" fill="none" stroke-width="1.2" d="M-9 4l3 12M9 4l-3 12"/><path class="f-wood" d="M-7 15h14v10h-14z"/></g></g>`;
+const RIBBONS = [{ ink: "#3fa58c", d: "M-90 316q90-74 200-22t220-12 200-34 240 34 220-40 260 26 240-20 260 14 240-20 260 10 300 0", late: 0 }, { ink: "#6a62b4", d: "M-90 208q80 46 220 10t240 6 230-24 210 30 240-34 220 20 260-10 240 14 260-20 240 8 300 0", late: 3 }];
+const BANDS = [0.34, 0.27, 0.2, 0.14, 0.09, 0.05];
+const BAND$1 = 24;
+const aurora = () => RIBBONS.map(({ ink, d, late }) => `<g class="b-veil" style="animation-delay:-${late}s" fill="none" stroke="${ink}"><path stroke-width="3" opacity=".5" d="${d}"/>${BANDS.map((alpha, i) => `<path transform="translate(0,${-(i + 0.5) * BAND$1})" stroke-width="${BAND$1}" opacity="${alpha}" d="${d}"/>`).join("")}</g>`).join("");
+const swimmers = (sky, seconds) => isCalm(sky) ? { far: whale(seconds), near: dolphins(seconds) } : { far: "", near: "" };
+const FAIR$1 = [undefined, "clear", "cloudy"];
+function visitors(sky, seconds) {
+  if (sky.phase === "night")
+    return sky.season === "winter" && !isDullOf(sky.weather) && isItsDay(seconds, 92, 0.5) ? aurora() : "";
+  return FAIR$1.includes(sky.weather) && (sky.wind ?? 0) < 2 && isItsDay(seconds, 93, 0.6) ? balloon(seconds) : "";
+}
+const fade = (v) => `opacity:${Number(v.toFixed(2))}`;
+const swimCss = `.b-pod{${POD_OUT};animation:b-pod ${POD.round}s steps(1,end) infinite}${showing({ name: "b-pod", round: POD.round, seconds: POD.seconds, pace: 8, out: `${POD_OUT};opacity:0`, at: leapAt })}
+.b-wet{opacity:0;animation:b-wet ${POD.round}s steps(1,end) infinite}${showing({ name: "b-wet", round: POD.round, seconds: POD.seconds + 1, pace: 4, out: "opacity:0", at: (t) => fade(during(t, 0.34, 0.66, 0.1)) })}
+.b-whale,.b-fluke{transform:translateY(62px)}.b-blow{opacity:0}.b-whale{animation:b-whale ${WHALE.round}s steps(1,end) infinite}.b-blow{animation:b-blow ${WHALE.round}s steps(1,end) infinite}.b-fluke{animation:b-fluke ${WHALE.round}s steps(1,end) infinite}
+${showing({ name: "b-whale", round: WHALE.round, seconds: WHALE.seconds, pace: 4, out: "transform:translateY(62px);opacity:0", at: (t) => `transform:translate(${Math.round(20 - t * 20)}px,${n1(62 - 52 * during(t, 0, 0.78, 0.18))}px)` })}${showing({ name: "b-blow", round: WHALE.round, seconds: WHALE.seconds, pace: 4, out: "opacity:0", at: (t) => `${fade(Math.max(during(t, 0.16, 0.34), during(t, 0.42, 0.62)))};transform:translate(${Math.round(20 - t * 20)}px,8px)` })}${showing({ name: "b-fluke", round: WHALE.round, seconds: WHALE.seconds, pace: 4, out: "transform:translateY(62px);opacity:0", at: (t) => `transform:translate(${Math.round(20 - t * 20)}px,${n1(62 - 56 * during(t, 0.72, 1, 0.12))}px)` })}`;
+const airCss = `.b-air{transform:translate(-80px,${BALLOON.y}px);${loop("b-air", BALLOON.round)}}@keyframes b-air{from{transform:translate(-80px,${BALLOON.y + 30}px)}to{transform:translate(1760px,${BALLOON.y - 60}px)}}
+.b-sway{animation:b-sway 8s steps(16,end) infinite}@keyframes b-sway{50%{transform:translateY(-7px) rotate(2deg)}}`;
+const veilCss = `.b-veil{animation:b-veil 12s steps(24,end) infinite}@keyframes b-veil{50%{transform:translateX(38px) skewX(-5deg);opacity:.5}}`;
+const aliveCss = (svg) => (svg.includes('"b-pod"') ? swimCss : "") + (svg.includes('"b-air"') ? airCss : "") + (svg.includes('"b-veil"') ? veilCss : "");
 
 const ROUND$3 = 1700;
 const PACE = [900, 520, 300];
 const HURRY = { 0: 1, 1: 0.55, 2: 0.26 };
 const NEAR$1 = ["belly", "cloud", "lit"];
-const FAR$1 = ["farbelly", "farcloud", "farlit"];
+const FAR = ["farbelly", "farcloud", "farlit"];
 const SIDE = -0.6;
 function heap(wide, seed, tones) {
   const count = Math.max(6, Math.round(wide / 26));
@@ -5105,7 +5266,7 @@ function cloudsOf(sky, seconds, name = "b-c") {
     const id = `${name}-${depth}`;
     css.push(slide(`${name}${depth}`, ROUND$3, Math.round((PACE[depth] ?? 300) * HURRY[sky.wind ?? 0]), seconds));
     const heaps = layer.flatMap(([x, y, wide], i) => {
-      const shape = heap(wide, x + i, depth === 0 ? FAR$1 : NEAR$1);
+      const shape = heap(wide, x + i, depth === 0 ? FAR : NEAR$1);
       const at = [x, ...x - wide / 2 < 0 ? [x + ROUND$3] : [], ...x + wide / 2 > ROUND$3 ? [x - ROUND$3] : []];
       return at.map((left) => `<g transform="translate(${left},${y})">${shape}</g>`);
     });
@@ -5115,82 +5276,6 @@ function cloudsOf(sky, seconds, name = "b-c") {
   return { css: css.join(""), svg: svg.join("") };
 }
 
-const SEA = 318;
-const ridge = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
-const POINTS = 26;
-function isle({ x, wide, tall, seed, shade, lit }) {
-  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge(i / POINTS, tall, seed) }));
-  const isCrest = (i) => i > 1 && i < POINTS - 1 && (points[i]?.h ?? 0) > (points[i - 1]?.h ?? 0) && (points[i]?.h ?? 0) >= (points[i + 1]?.h ?? 0);
-  const flanks = points.flatMap((top, from) => {
-    if (!isCrest(from))
-      return [];
-    let end = from;
-    while (end < POINTS && (points[end + 1]?.h ?? 0) <= (points[end]?.h ?? 0))
-      end += 1;
-    const fall = points.slice(from, end + 1).map((p) => `L${n1(p.x)} ${n1(-SEA - p.h)}`).join("");
-    const edge = [1, 0.7, 0.45, 0.2].map((k, i) => `L${n1(top.x + (i % 2 === 1 ? 1 : -0.3) * wide * 0.022 * (1 + k))} ${n1(-SEA - top.h * (1 - k))}`).join("");
-    return [`M${n1(top.x)} ${n1(-SEA - top.h)}${fall}L${n1((points[end]?.x ?? 0) - (end < POINTS ? wide * 0.045 : 0))} ${-SEA}${edge}z`];
-  });
-  return `<path class="f-${lit}" d="M${points.map((p) => `${n1(p.x)} ${n1(-SEA - p.h)}`).join("L")}z"/><path class="f-${shade}" d="${flanks.join("")}"/>`;
-}
-const FAR = [
-  { x: 160, wide: 330, tall: 62, seed: 1.2, shade: "isle0", lit: "lit0" },
-  { x: 720, wide: 260, tall: 40, seed: 4.1, shade: "isle0", lit: "lit0" },
-  { x: 900, wide: 460, tall: 96, seed: 2.6, shade: "isle1", lit: "lit1" },
-  { x: 1980, wide: 420, tall: 70, seed: 3.3, shade: "isle0", lit: "lit0" },
-  { x: 2500, wide: 360, tall: 52, seed: 0.9, shade: "isle0", lit: "lit0" }
-];
-const isles = () => FAR.map(isle).join("");
-const CAPE = { x: 1130, wide: 620, tall: 128, seed: 0.4, shade: "isle2", lit: "lit2" };
-const onCape = (x) => SEA + ridge((x - CAPE.x) / CAPE.wide, CAPE.tall, CAPE.seed);
-const isLampLit = (sky) => sky.phase === "night" || sky.phase === "dusk" || isDullOf(sky.weather) && sky.weather !== "overcast";
-const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]];
-const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1436, 20, 6], [1386, 46, 5], [1268, 44, 5]];
-const TOWER = 1262;
-function village$1(isLit, isSpring) {
-  const at = HOUSES.map(([x, down, w, h]) => ({ x, y: -(onCape(x) - down), w, h }));
-  const walls = at.map(({ x, y, w, h }) => `M${x} ${n1(y)}v${-h}h${w}v${h}z`).join("");
-  const roofs = at.map(({ x, y, w, h }) => `M${x - 3} ${n1(y - h)}l${w / 2 + 3} ${n1(-w * 0.42)}l${w / 2 + 3} ${n1(w * 0.42)}z`).join("");
-  const panes = at.map(({ x, y, w, h }) => `M${n1(x + w * 0.3)} ${n1(y - h + 4)}h4v5h-4z`).join("");
-  const disc = (x, y, r) => `M${n1(x - r)} ${n1(y)}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0z`;
-  const trees = TREES.map(([x, down, r]) => ({ x, y: -(onCape(x) - down) - r * 0.6, r }));
-  const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join("");
-  const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join("");
-  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
-}
-const n1Of = (v) => Math.round(v * 10) / 10;
-const BEAM_S = 12;
-function cape(sky, isWorking) {
-  const isLit = isLampLit(sky);
-  const y = -(onCape(TOWER) - 3);
-  const at = (dy) => n1(y - dy);
-  const tower = `<path class="f-house" d="M${TOWER - 9} ${at(0)}l3-52h12l3 52z"/><path class="f-roof" d="M${TOWER - 8} ${at(17)}h16l-.7-12h-14.6zM${n1(TOWER - 6.6)} ${at(41)}h13.2l-.6-11h-12zM${TOWER - 7} ${at(64)}l7-9 7 9z"/><path class="f-${isLit || isWorking ? "lamp" : "sky3"}" d="M${TOWER - 5} ${at(52)}v-12h10v12z"/>`;
-  const beam = `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${TOWER},${at(58)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
-  return isle(CAPE) + village$1(isLit, sky.season === "spring" && sky.weather !== "snow") + tower + (isLit || isWorking ? beam : "");
-}
-const PALMS = [[92, 120, 0.9], [150, 92, -0.5], [330, 104, 0.7], [1392, 88, 0.6], [1446, 126, -0.8], [1660, 110, 0.7], [2080, 120, -0.6], [2150, 92, 0.7]];
-const FRONDS = [-168, -140, -112, -74, -44, -14, 14];
-function palm(x, y, size, lean, late) {
-  const [tx, ty] = [lean * size * 0.34, -size];
-  const frond = (deg, k) => {
-    const a = deg * Math.PI / 180;
-    const long = size * (0.52 + 0.08 * (k % 2));
-    const [ex, ey] = [Math.cos(a) * long, Math.sin(a) * long * 0.62 + long * 0.34];
-    const [mx, my] = [Math.cos(a) * long * 0.55, Math.sin(a) * long * 0.9];
-    return `M0 0Q${n1(mx)} ${n1(my - size * 0.07)} ${n1(ex)} ${n1(ey)}Q${n1(mx * 0.9)} ${n1(my + size * 0.1)} 0 0z`;
-  };
-  const tone = (ink, from, to) => `<path class="f-${ink}" d="${FRONDS.slice(from, to).map((deg, k) => frond(deg, from + k)).join("")}"/>`;
-  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
-}
-const palms = (sand) => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, rnd(i, 61) * 4)).join("");
-const SWAY$1 = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 2, deg: 10 }];
-function landCss(sky, seconds) {
-  const sway = SWAY$1[sky.wind ?? 0] ?? SWAY$1[0];
-  return `.b-palm{${loopIn("b-palm", sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
-.b-beam{${loopIn("b-beam", BEAM_S, 4, seconds)}}@keyframes b-beam{0%,100%{transform:scaleX(1);opacity:.9}25%{transform:scaleX(.02);opacity:.5}50%{transform:scaleX(-1);opacity:.9}75%{transform:scaleX(-.02);opacity:.5}}
-`;
-}
-
 const isFair = (sky) => sky.weather === undefined || sky.weather === "clear" || sky.weather === "cloudy";
 const FLOCK = [[0, 0, 1], [-24, 11, 0.9], [-30, -9, 0.85], [-52, 20, 0.8], [-60, -2, 0.75], [-84, 9, 0.7]];
 const wings = (up) => FLOCK.map(([x, y, s]) => `M${(x - 8 * s).toFixed(1)} ${(y - up * s).toFixed(1)}Q${(x - 3 * s).toFixed(1)} ${(y - 1.5 - up * 0.4).toFixed(1)} ${x} ${y}Q${(x + 3 * s).toFixed(1)} ${(y - 1.5 - up * 0.4).toFixed(1)} ${(x + 8 * s).toFixed(1)} ${(y - up * s).toFixed(1)}`).join("");
@@ -5198,7 +5283,7 @@ const ROUND$2 = 118;
 const birds$1 = (seconds) => `<g class="b-birds s-bird" style="animation-delay:-${(seconds + 30) % ROUND$2}s"><path class="b-flapa" d="${wings(6)}"/><path class="b-flapb" d="${wings(-2)}"/></g>`;
 const LEAVES = [[0.06, 380, 7], [0.2, 620, 9], [0.34, 480, 6], [0.52, 700, 8], [0.7, 300, 7], [0.86, 560, 9]];
 const LEAF_INKS = ["roof", "lamp", "leaf1"];
-const leaves$1 = () => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="${loopIn("b-leaf", seconds, 1, Math.round(late * seconds))}"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? "roof"}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join("");
+const leaves$1 = () => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="${loopIn("b-leaf", seconds, 4 / 3, Math.round(late * seconds))}"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? "roof"}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join("");
 function flyers(sky, seconds) {
   const wind = sky.wind ?? 0;
   const flying = sky.phase !== "night" && isFair(sky) && wind < 2 ? birds$1(seconds) : "";
@@ -5207,7 +5292,7 @@ function flyers(sky, seconds) {
 }
 const lifeCss = `.b-birds path{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.b-birds{${loop("b-birds", ROUND$2)};transform:translate(-120px,270px)}
 @keyframes b-birds{from{transform:translate(-120px,290px)}to{transform:translate(1980px,150px)}}
-.b-flapa{animation:b-flap .667s steps(1,end) infinite}.b-flapb{opacity:0;animation:b-flap .667s steps(1,end) -.333s infinite}@keyframes b-flap{0%{opacity:1}50%{opacity:0}}
+.b-flapa{animation:b-flap 1s steps(1,end) infinite}.b-flapb{opacity:0;animation:b-flap 1s steps(1,end) -.5s infinite}@keyframes b-flap{0%{opacity:1}50%{opacity:0}}
 .b-leaf{opacity:0}@keyframes b-leaf{0%{transform:translate(-40px,0);opacity:0}25%{transform:translate(390px,-46px);opacity:.9}50%{transform:translate(820px,10px);opacity:.9}75%{transform:translate(1240px,28px);opacity:.8}100%{transform:translate(1660px,-20px);opacity:0}}
 `;
 
@@ -5437,15 +5522,21 @@ function things(sky) {
 }
 function beach(sky) {
   const glimmer = sky.phase === "night" && sky.weather !== "snow" ? `<path class="b-road s-foam" fill="none" stroke-width="2.4" stroke-linecap="round" d="${times(46, (i) => `M${n1(rnd(i, 15) * 1700)} ${n1(-sandY(rnd(i, 15) * 1700) - 12 - rnd(i, 16) * 26)}h0`).join("")}"/>` : "";
-  return `<g class="b-tide"><path class="f-shallow" d="${under(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under(4)}"/>${downward("b-sand", [[0, "sand1"], [SAND_EVEN, "sand0"], [1, "sand0"]])}<path fill="url(#b-sand)" d="${under(0)}"/>${things(sky)}`;
+  return `${rollers()}<g class="b-tide"><path class="f-shallow" d="${under(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under(4)}"/>${downward("b-sand", [[0, "sand1"], [SAND_EVEN, "sand0"], [1, "sand0"]])}<path fill="url(#b-sand)" d="${under(0)}"/>${things(sky)}`;
 }
 const SAND_EVEN = 0.16;
 const TIDE$1 = { seconds: 8, by: [8, 10, 15] };
+const ROLL = { from: [74, 88, 104], up: 13 };
+const rollers = () => ["b-roll", "b-roll2"].map((name) => `<g class="${name}"><path class="s-wave" fill="none" stroke-width="8" opacity=".4" d="${line(ROLL.up + 5)}"/><path class="s-foam" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="120 34 60 18 190 52" d="${line(ROLL.up)}"/></g>`).join("");
 function seaCss(sky, seconds) {
-  const by = TIDE$1.by[sky.weather === "storm" ? 2 : sky.wind ?? 0] ?? 8;
+  const wind = sky.weather === "storm" ? 2 : sky.wind ?? 0;
+  const by = TIDE$1.by[wind] ?? 8;
+  const out = ROLL.from[wind] ?? 74;
   return `.b-road{${loopIn("b-road", 2, 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn("b-bob", 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
 .b-boat0{${loop("b-boat", BOATS[0].seconds)}}.b-boat1{${loop("b-boat", BOATS[1].seconds)}}@keyframes b-boat{from{transform:translateX(-60px)}to{transform:translateX(1700px)}}
 .b-tide{${loopIn("b-tide", TIDE$1.seconds, 2, seconds)}}@keyframes b-tide{0%,100%{transform:translateY(7px)}50%{transform:translateY(${7 - 2 * by}px)}}
+.b-roll,.b-roll2{opacity:0}.b-roll{${loopSlow("b-roll", TIDE$1.seconds, 4, seconds)}}@keyframes b-roll{0%{opacity:0;transform:translateY(${-out}px)}25%{opacity:.35;transform:translateY(${n1(-out * 0.72)}px)}75%{opacity:.85;transform:translateY(${n1(-out * 0.2)}px)}100%{opacity:1;transform:translateY(7px)}}
+.b-roll2{${loopSlow("b-roll2", TIDE$1.seconds, 2, seconds + TIDE$1.seconds / 2)}}@keyframes b-roll2{0%{opacity:0;transform:translateY(${n1(-out * 1.1)}px)}50%{opacity:.4;transform:translateY(${n1(-out * 0.7)}px)}100%{opacity:0;transform:translateY(${n1(-out * 0.45)}px)}}
 `;
 }
 
@@ -5485,9 +5576,9 @@ const SNOW = [
 ];
 const FALLS = { rain: RAIN, storm: STORM, snow: SNOW };
 const LEAN$2 = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } };
-const FASTER = { drop: 4, flake: 2, breeze: 4 };
+const FASTER = { drop: 3, flake: 2, breeze: 3 };
 const falls = (seconds, faster) => {
-  const steps = Math.round(seconds * BEAT * faster);
+  const steps = 2 * Math.round(seconds * BEAT * faster / 2);
   return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`;
 };
 const SWAY = [-13, -9, 0, 9, 13, 9, 0, -9];
@@ -5548,7 +5639,7 @@ const WARM_KEEP = 0.45;
 const LEAN$1 = 22;
 function shiftOf(ground) {
   const own = character(ground.dark.page, ground.muted);
-  const turn = (own.h - HOME.h + TURN * 1.5) % TURN - TURN / 2;
+  const turn = (own.h - HOME.h + TURN$1 * 1.5) % TURN$1 - TURN$1 / 2;
   return { turn: own.c < GREY ? 0 : Math.max(-LEAN$1, Math.min(LEAN$1, turn)), keep: Math.min(MOST, own.c / HOME.c) };
 }
 function tinted(hex, { turn, keep }) {
@@ -5632,7 +5723,7 @@ const embers = (at) => Array.from({ length: LOTS }, (_, lot) => {
     return `<circle cx="${x}" cy="${y.toFixed(0)}" r="${rnd(i, 32) > 0.6 ? 2.8 : 1.9}"/>`;
   }).join("");
   const seconds = 6 + Math.floor(rnd(lot, 33) * 5);
-  return `<g class="b-em" style="animation:b-em ${seconds}s steps(${seconds * BEAT * 2 / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`;
+  return `<g class="b-em" style="animation:b-em ${seconds}s steps(${seconds * BEAT / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`;
 }).join("");
 const MOOD_GLOW = { ry: 150, rx: "62%" };
 const moodGlow = (mood) => {
@@ -5644,7 +5735,7 @@ const moodGlow = (mood) => {
 };
 const moodCss = `.b-em{fill:#E58A5F;opacity:0}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
-.b-breath{${loopIn("b-breath", 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
+.b-breath{${loopSlow("b-breath", 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `;
 const backdropKey = ({ sky, mood, ground }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", sky.wind ?? 0, sky.season ?? "", sky.phase === "night" ? sky.moon ?? "" : "", mood, skyLookOf(ground).key].join(" ");
@@ -5662,10 +5753,10 @@ function airsOf(sky, seconds, names) {
   return {
     css: clouds.css,
     airs: {
-      stars: sky.phase === "night" && !isDullOf(sky.weather) ? stars(seconds) : "",
+      stars: sky.phase === "night" && !isDullOf(sky.weather) ? stars(seconds) + visitors(sky, seconds) : "",
       clouds: clouds.svg,
       sheet: sheetLightning(sky.weather, names.flash),
-      flies: flyers(sky, seconds),
+      flies: (sky.phase === "night" ? "" : visitors(sky, seconds)) + flyers(sky, seconds),
       breaths: breathsOf(sky),
       falls: falling(sky, names.fall),
       fog: sky.weather === "fog" ? fogBanks() : ""
@@ -5699,15 +5790,17 @@ function backdropSvg(spec) {
   const { css, airs, gone, light } = airOf$1(spec);
   const sea = water(sky);
   const sailing = { seconds, isLit: isLampLit(sky) };
+  const swims = was === undefined ? swimmers(sky, seconds) : { far: "", near: "" };
   const isRoad = !isDullOf(sky.weather);
-  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + airs.flies;
-  const land = fromFoot(`${moodGlow(mood)}${isWorking ? embers((share) => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ""}${isles()}${sea.svg}${isRoad ? road$1(sky) : ""}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${airs.fog}${beach(sky)}${palms(sandY)}`);
-  const drawn = `${back}${land}${airs.breaths}${airs.falls}`;
+  const paced = isWorking ? (drawn) => drawn : atRest;
+  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + paced(airs.flies);
+  const land = fromFoot(`${moodGlow(mood)}${isWorking ? embers((share) => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ""}${isles()}${sea.svg}${isRoad ? road$1(sky) : ""}${swims.far}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${swims.near}${airs.fog}${beach(sky)}${palms(sandY)}`);
+  const drawn = `${back}${land}${paced(airs.breaths)}${sky.weather === "snow" ? paced(airs.falls) : airs.falls}`;
   const inks = inkCss(drawn, { sky, look: skyLookOf(ground), was: was === undefined ? undefined : { sky: was.sky, seconds: TURN_S, elapsed: (at - was.at) / SECOND_MS } });
-  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${moodCss}${weatherCss}${css}`;
+  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`;
   const style = `<style>:root{color-scheme:light dark}
 ${inks}
-${isWorking ? loops : atRest(loops)}
+${paced(loops)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="b-root" width="100%" height="100%">${style}${drawn}</svg>`;

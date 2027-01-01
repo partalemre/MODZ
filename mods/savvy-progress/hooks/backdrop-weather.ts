@@ -32,9 +32,10 @@ const LEAN: Record<Wind, { drop: number; flake: number }> = { 0: { drop: 0.1, fl
 
 // What falls moves this many times in a beat: rain at a film's pace, slow snow at half of it. All of it lands on the one
 // beat, so its sheets are painted in the same frames and not each in its own.
-const FASTER = { drop: 4, flake: 2, breeze: 4 }
+const FASTER = { drop: 3, flake: 2, breeze: 3 }
 const falls = (seconds: number, faster: number): string => {
-  const steps = Math.round(seconds * BEAT * faster)
+  // An even number, so at rest, at half of it, the sheets still move together.
+  const steps = 2 * Math.round((seconds * BEAT * faster) / 2)
 
   return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`
 }

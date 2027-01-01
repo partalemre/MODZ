@@ -13900,7 +13900,8 @@ function readable(name, seen, side, shown) {
   return ink;
 }
 
-const BEAT$2 = 6;
+const BEAT$2 = 8;
+const onBeat = (seconds) => Math.round(seconds * 2) / 2;
 const n1 = (v) => String(Math.round(v * 10) / 10);
 const percent = (share) => String(Math.round(share * 1000) / 10);
 const rnd = (i, salt) => {
@@ -13971,8 +13972,24 @@ const CAPE$1 = { x: 1130, wide: 620, tall: 128, seed: 0.4, shade: "isle2", lit: 
 const onCape = (x) => SEA + ridge((x - CAPE$1.x) / CAPE$1.wide, CAPE$1.tall, CAPE$1.seed);
 const isLampLit = (sky) => sky.phase === "night" || sky.phase === "dusk" || isDullOf(sky.weather) && sky.weather !== "overcast";
 const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]];
-const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1436, 20, 6], [1386, 46, 5], [1268, 44, 5]];
+const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1386, 46, 5], [1268, 44, 5]];
 const TOWER = 1262;
+const HEARTHS = [5, 1];
+const SMOKE = { puffs: 3, seconds: 6 };
+const smoke = () => {
+  const tops = HEARTHS.map((house) => {
+    const [x, down, w, h] = HOUSES[house];
+    return [x + w * 0.72, -(onCape(x) - down) - h - w * 0.42];
+  });
+  const pots = tops.map(([x, y]) => `M${n1(x - 2)} ${n1(y - 2)}h4v8h-4z`).join("");
+  const puffs = times(SMOKE.puffs, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="${i === 0 ? 0.6 : 0}" style="animation-delay:-${i * (SMOKE.seconds / SMOKE.puffs)}s" d="${tops.map(([x, y]) => `M${n1(x)} ${n1(y - 6)}h0`).join("")}"/>`).join("");
+  return `<path class="f-wood" d="${pots}"/>${puffs}`;
+};
+const MILL = { x: 1440, tall: 34 };
+const mill = () => {
+  const sail = "M-1 0V-25h9v19h-7z";
+  return `<g transform="translate(${MILL.x},${n1(-onCape(MILL.x) + 4)})"><path class="f-house" d="M-8 0l3-${MILL.tall}h10l3 ${MILL.tall}z"/><path class="f-roof" d="M-7-${MILL.tall}q7-12 14 0z"/><g transform="translate(0,-${MILL.tall})"><g class="b-mill">${times(4, (i) => `<path class="f-sail" transform="rotate(${i * 90})" d="${sail}"/>`).join("")}</g><circle class="f-wood" r="2.4"/></g></g>`;
+};
 function village(isLit, isSpring) {
   const at = HOUSES.map(([x, down, w, h]) => ({ x, y: -(onCape(x) - down), w, h }));
   const walls = at.map(({ x, y, w, h }) => `M${x} ${n1(y)}v${-h}h${w}v${h}z`).join("");
@@ -13982,7 +13999,7 @@ function village(isLit, isSpring) {
   const trees = TREES.map(([x, down, r]) => ({ x, y: -(onCape(x) - down) - r * 0.6, r }));
   const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join("");
   const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join("");
-  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
+  return `${mill()}${smoke()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
 }
 const n1Of = (v) => Math.round(v * 10) / 10;
 function cape(sky, isWorking) {
@@ -14007,7 +14024,7 @@ function palm(x, y, size, lean, late) {
   const tone = (ink, from, to) => `<path class="f-${ink}" d="${FRONDS.slice(from, to).map((deg, k) => frond(deg, from + k)).join("")}"/>`;
   return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
 }
-const palms = (sand) => PALMS$1.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, rnd(i, 61) * 4)).join("");
+const palms = (sand) => PALMS$1.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join("");
 
 const EIGHTHS = 8;
 function litPart(phase, r) {

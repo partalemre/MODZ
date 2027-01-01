@@ -1,4 +1,4 @@
-import { loopIn, n1, outward, times, rnd } from './shore-draw'
+import { loopIn, n1, onBeat, outward, times, rnd } from './shore-draw'
 import type { InkName } from './shore-ink'
 import { isDullOf } from './sky-palette'
 import type { Sky } from './sun'
@@ -50,8 +50,34 @@ export const isLampLit = (sky: Sky): boolean => sky.phase === 'night' || sky.pha
 // The village's houses as [x, px down from the ridge, width, height], each under a gabled roof.
 const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]] as const
 // What grows round it: [x, px down from the ridge, radius].
-const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1436, 20, 6], [1386, 46, 5], [1268, 44, 5]] as const
+const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1386, 46, 5], [1268, 44, 5]] as const
 const TOWER = 1262
+
+
+// Smoke from the two hearths that stand highest: puffs that rise one after another, lean with the wind and thin away.
+const HEARTHS = [5, 1] as const
+const SMOKE = { puffs: 3, seconds: 6 }
+const smoke = (): string => {
+  const tops = HEARTHS.map(house => {
+    const [x, down, w, h] = HOUSES[house]
+
+    return [x + w * 0.72, -(onCape(x) - down) - h - w * 0.42] as const
+  })
+  const pots = tops.map(([x, y]) => `M${n1(x - 2)} ${n1(y - 2)}h4v8h-4z`).join('')
+  // The puffs that are as old as each other go up as one. Told on the path how they look: where nothing moves (the
+  // panel's village) the first one alone hangs over its chimney.
+  const puffs = times(SMOKE.puffs, i => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="${i === 0 ? 0.6 : 0}" style="animation-delay:-${i * (SMOKE.seconds / SMOKE.puffs)}s" d="${tops.map(([x, y]) => `M${n1(x)} ${n1(y - 6)}h0`).join('')}"/>`).join('')
+
+  return `<path class="f-wood" d="${pots}"/>${puffs}`
+}
+
+// A windmill on the cape's far shoulder, its four sails turning with the wind.
+const MILL = { x: 1440, tall: 34 }
+const mill = (): string => {
+  const sail = 'M-1 0V-25h9v19h-7z'
+
+  return `<g transform="translate(${MILL.x},${n1(-onCape(MILL.x) + 4)})"><path class="f-house" d="M-8 0l3-${MILL.tall}h10l3 ${MILL.tall}z"/><path class="f-roof" d="M-7-${MILL.tall}q7-12 14 0z"/><g transform="translate(0,-${MILL.tall})"><g class="b-mill">${times(4, i => `<path class="f-sail" transform="rotate(${i * 90})" d="${sail}"/>`).join('')}</g><circle class="f-wood" r="2.4"/></g></g>`
+}
 
 function village(isLit: boolean, isSpring: boolean): string {
   const at = HOUSES.map(([x, down, w, h]) => ({ x, y: -(onCape(x) - down), w, h }))
@@ -63,7 +89,7 @@ function village(isLit: boolean, isSpring: boolean): string {
   const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join('')
   const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join('')
 
-  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? 'bloom' : 'leaf0'}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ''}`
+  return `${mill()}${smoke()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? 'bloom' : 'leaf0'}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ''}`
 }
 const n1Of = (v: number): number => Math.round(v * 10) / 10
 
@@ -98,15 +124,21 @@ function palm(x: number, y: number, size: number, lean: number, late: number): s
   return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone('leaf2', 0, 3)}${tone('leaf1', 3, 5)}${tone('leaf0', 5, 7)}</g></g></g>`
 }
 /** The palms, their feet in the sand whose line is `sand`. */
-export const palms = (sand: (x: number) => number): string => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, rnd(i, 61) * 4)).join('')
+export const palms = (sand: (x: number) => number): string => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join('')
 
+// A quarter turn of the mill's sails shows the same picture again.
+const TURN = [6, 3, 2] as const
+const DRIFT = [7, 20, 34] as const
 // How long a palm's sway takes and how far it goes, by the wind.
 const SWAY = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 2, deg: 10 }] as const
 /** The land's loops. */
 export function landCss(sky: Sky, seconds: number): string {
   const sway = SWAY[sky.wind ?? 0] ?? SWAY[0]
 
-  return `.b-palm{${loopIn('b-palm', sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
+  const wind = sky.wind ?? 0
+
+  return `.b-mill{${loopIn('b-mill', TURN[wind] ?? 6, 1)}}@keyframes b-mill{to{transform:rotate(90deg)}}.b-smoke{opacity:0;${loopIn('b-smoke', SMOKE.seconds, 2)}}@keyframes b-smoke{0%{opacity:.75;transform:none}50%{opacity:.5;transform:translate(${DRIFT[wind]}px,-17px)}100%{opacity:0;transform:translate(${n1((DRIFT[wind] ?? 7) * 2.4)}px,-32px)}}
+.b-palm{${loopIn('b-palm', sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
 .b-beam{${loopIn('b-beam', BEAM_S, 4, seconds)}}@keyframes b-beam{0%,100%{transform:scaleX(1);opacity:.9}25%{transform:scaleX(.02);opacity:.5}50%{transform:scaleX(-1);opacity:.9}75%{transform:scaleX(-.02);opacity:.5}}
 `
 }

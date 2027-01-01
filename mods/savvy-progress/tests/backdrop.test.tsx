@@ -12,7 +12,7 @@ import { test, SECOND, mainStart, setup } from './fixtures'
 // What the desktop takes (docs/ENGINE-FACTS.md): so many characters at most. Many short tags fill it up sooner than a few
 // long ones, so the shore is few paths.
 const DESKTOP_ROOM = 80_000
-const TAGS_MOST = 320
+const TAGS_MOST = 350
 const NIGHT: BackdropSpec = { sky: { phase: 'night', at: 0.3 }, mood: 'sleeping' }
 const HEAVIEST: BackdropSpec = { sky: { phase: 'night', at: 0.3, weather: 'storm' }, mood: 'working' }
 const SPECS: BackdropSpec[] = [
@@ -92,19 +92,55 @@ function pacesOf(svg: string): Map<string, number> {
 
 test('whatever moves without end steps on one beat, and on a slower one while the session rests', () => {
   // What glides or falls moves a few times in a beat, and what opens and shuts has two pictures or none at all.
-  const SWIFT = { 'b-em': 12, 'b-fall': 24, 'b-breeze': 24, 'b-leaf': 24, 'b-float': 6 } as const
+  const SWIFT = { 'b-breeze': 3, 'b-leaf': 3 } as const
   const PICTURES = ['b-flap', 'b-sheet', 'b-meteor']
   for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
     for (const weather of ['clear', 'cloudy', 'rain', 'snow', 'fog', 'storm'] as const) {
-      for (const [mood, beat] of [['working', 6], ['sleeping', 4]] as const) {
+      for (const [mood, beat] of [['working', 8], ['sleeping', 4]] as const) {
         for (const [name, pace] of pacesOf(backdropSvg({ sky: { phase, at: 0.5, weather, wind: 2 }, mood }))) {
           if (PICTURES.includes(name)) continue
-          const most = SWIFT[name as keyof typeof SWIFT] ?? beat
+          const most = name === 'b-fall' ? (weather === 'snow' ? 2 * beat : 24) : (SWIFT[name as keyof typeof SWIFT] ?? 1) * beat
           expect([name, phase, weather, mood, pace, pace <= most + 0.02]).toEqual([name, phase, weather, mood, pace, true])
         }
       }
     }
   }
+})
+
+// The moments of a round at which each endless loop of a drawing changes its picture, in shares of a beat.
+function momentsOf(svg: string, beat: number): [string, number][] {
+  const loops = [...svg.matchAll(/animation:(b-\w+) ([\d.]+)s (?:steps\((\d+),end\)) ?(-?[\d.]+s)? ?infinite/g)]
+  const late = [...svg.matchAll(/animation-delay:(-?[\d.]+)s/g)].map(([, at]): [string, number] => ['delay', Number(at) * beat])
+
+  return [...late, ...loops.map(([, name = '', , , delay = '0s']): [string, number] => [name, Number.parseFloat(delay) * beat])]
+}
+
+test('no loop starts off the beat: one that does has the whole window painted for itself alone', () => {
+  for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
+    for (const season of ['summer', 'winter'] as const) {
+      for (const [mood, beat] of [['working', 8], ['sleeping', 4]] as const) {
+        for (const at of [0, 77_000, 86_500_000]) for (const [name, moment] of momentsOf(backdropSvg({ sky: { phase, at: 0.5, season, wind: 1 }, mood, at }), beat)) expect([name, mood, Number.isInteger(moment)]).toEqual([name, mood, true])
+      }
+    }
+  }
+})
+
+test('the sea has company on a calm day and a winter night, and none in a storm or in fog', () => {
+  const seen = (sky: BackdropSpec['sky'], at = 0) => backdropSvg({ sky, mood: 'sleeping', at })
+  const day = { phase: 'day', at: 0.5 } as const
+  const winter = { phase: 'night', at: 0.5, season: 'winter' } as const
+
+  for (const piece of ['class="b-pod"', 'class="b-whale"', 'class="b-mill"', 'class="b-smoke']) expect([piece, seen(day).includes(piece)]).toEqual([piece, true])
+  for (const weather of ['storm', 'fog'] as const) expect(seen({ ...day, weather })).not.toContain('b-pod')
+  // A balloon and the northern lights come on some days and not on others, and keep to their own sky.
+  const DAY_MS = 86_400_000
+  const daysOf = (sky: BackdropSpec['sky'], piece: string) => Array.from({ length: 40 }, (_, i) => seen(sky, i * DAY_MS).includes(piece)).filter(Boolean).length
+  for (const [sky, piece] of [[day, 'class="b-air"'], [winter, 'class="b-veil"']] as const) {
+    expect(daysOf(sky, piece)).toBeGreaterThan(8)
+    expect(daysOf(sky, piece)).toBeLessThan(36)
+  }
+  expect(daysOf({ ...winter, season: 'summer' }, 'b-veil')).toBe(0)
+  expect(daysOf(winter, 'b-air')).toBe(0)
 })
 
 test('the wind is seen: harder, the clouds hurry, it breathes over the window, leaves fly and the palms bend further', () => {
@@ -119,6 +155,8 @@ test('the wind is seen: harder, the clouds hurry, it breathes over the window, l
   expect([still, breezy, windy].map(svg => count(svg, 'b-leaf') > 0)).toEqual([false, false, true])
   const bendOf = (svg: string) => Number(/@keyframes b-palm\{50%\{transform:rotate\((\d+)deg/.exec(svg)?.[1])
   expect(bendOf(windy)).toBeGreaterThan(bendOf(still))
+  const turnOf = (svg: string) => Number(/animation:b-mill ([\d.]+)s/.exec(svg)?.[1])
+  expect(turnOf(windy)).toBeLessThan(turnOf(still))
   // A new wind is a new drawing, or it would only show at the next change of hour.
   expect(new Set([0, 1, 2].map(wind => backdropKey({ sky: { phase: 'day', at: 0.5, wind: wind as 0 | 1 | 2 }, mood: 'sleeping' }))).size).toBe(3)
 })

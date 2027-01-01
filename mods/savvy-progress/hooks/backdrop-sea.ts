@@ -1,6 +1,6 @@
 import { SEA } from './backdrop-land'
 import { lightPlace, roadWide } from './backdrop-light'
-import { downward, loop, loopIn, n1, rnd, slide, times } from './shore-draw'
+import { downward, loop, loopIn, loopSlow, n1, rnd, slide, times } from './shore-draw'
 import { LETTERS, LOW, lying } from './shore-things'
 import type { Low } from './shore-things'
 import type { Sky } from './sun'
@@ -107,18 +107,28 @@ function things(sky: Sky): string {
 export function beach(sky: Sky): string {
   const glimmer = sky.phase === 'night' && sky.weather !== 'snow' ? `<path class="b-road s-foam" fill="none" stroke-width="2.4" stroke-linecap="round" d="${times(46, i => `M${n1(rnd(i, 15) * 1700)} ${n1(-sandY(rnd(i, 15) * 1700) - 12 - rnd(i, 16) * 26)}h0`).join('')}"/>` : ''
 
-  return `<g class="b-tide"><path class="f-shallow" d="${under(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under(4)}"/>${downward('b-sand', [[0, 'sand1'], [SAND_EVEN, 'sand0'], [1, 'sand0']])}<path fill="url(#b-sand)" d="${under(0)}"/>${things(sky)}`
+  return `${rollers()}<g class="b-tide"><path class="f-shallow" d="${under(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under(4)}"/>${downward('b-sand', [[0, 'sand1'], [SAND_EVEN, 'sand0'], [1, 'sand0']])}<path fill="url(#b-sand)" d="${under(0)}"/>${things(sky)}`
 }
 // From this share of the sand's height down it is all one colour: the message box and the crabs' scene stand there.
 const SAND_EVEN = 0.16
 
 const TIDE = { seconds: 8, by: [8, 10, 15] }
+// A swell rises off the shore, rolls in as the tide turns and breaks into the foam's line just as that is highest; the
+// next is half way out by then and dies there, since the water is going back.
+const ROLL = { from: [74, 88, 104], up: 13 }
+/** The swells on their way to the beach: a dark back and a broken crest, along the shore's own line. */
+const rollers = (): string =>
+  ['b-roll', 'b-roll2'].map(name => `<g class="${name}"><path class="s-wave" fill="none" stroke-width="8" opacity=".4" d="${line(ROLL.up + 5)}"/><path class="s-foam" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="120 34 60 18 190 52" d="${line(ROLL.up)}"/></g>`).join('')
 /** The sea's loops. */
 export function seaCss(sky: Sky, seconds: number): string {
-  const by = TIDE.by[sky.weather === 'storm' ? 2 : (sky.wind ?? 0)] ?? 8
+  const wind = sky.weather === 'storm' ? 2 : (sky.wind ?? 0)
+  const by = TIDE.by[wind] ?? 8
+  const out = ROLL.from[wind] ?? 74
 
   return `.b-road{${loopIn('b-road', 2, 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn('b-bob', 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
 .b-boat0{${loop('b-boat', BOATS[0].seconds)}}.b-boat1{${loop('b-boat', BOATS[1].seconds)}}@keyframes b-boat{from{transform:translateX(-60px)}to{transform:translateX(1700px)}}
 .b-tide{${loopIn('b-tide', TIDE.seconds, 2, seconds)}}@keyframes b-tide{0%,100%{transform:translateY(7px)}50%{transform:translateY(${7 - 2 * by}px)}}
+.b-roll,.b-roll2{opacity:0}.b-roll{${loopSlow('b-roll', TIDE.seconds, 4, seconds)}}@keyframes b-roll{0%{opacity:0;transform:translateY(${-out}px)}25%{opacity:.35;transform:translateY(${n1(-out * 0.72)}px)}75%{opacity:.85;transform:translateY(${n1(-out * 0.2)}px)}100%{opacity:1;transform:translateY(7px)}}
+.b-roll2{${loopSlow('b-roll2', TIDE.seconds, 2, seconds + TIDE.seconds / 2)}}@keyframes b-roll2{0%{opacity:0;transform:translateY(${n1(-out * 1.1)}px)}50%{opacity:.4;transform:translateY(${n1(-out * 0.7)}px)}100%{opacity:0;transform:translateY(${n1(-out * 0.45)}px)}}
 `
 }

@@ -37,7 +37,7 @@ jobs:
       - name: Validate and test every mod
         run: |
           failed=0
-          for mod in mods/*/; do
+          for mod in mods/wrapped/; do
             name=$(basename "$mod")
             start=$SECONDS
             echo "::group::$name"

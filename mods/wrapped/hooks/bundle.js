@@ -1522,9 +1522,9 @@ const DRIVE$1 = 0.9;
 const CEILING = 0.89;
 const FADE_S = 1.6;
 const BLOCK = 32;
-function bus(seconds) {
+function bus(seconds, heard = new Map) {
   const count = Math.ceil(seconds * RATE);
-  return { l: new Float32Array(count), r: new Float32Array(count) };
+  return { l: new Float32Array(count), r: new Float32Array(count), heard };
 }
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 function blep(phase, step) {
@@ -1548,33 +1548,52 @@ function osc(wave, phase, step) {
   return (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep((phase + 0.5) % 1, step);
 }
 const sides = (gain, pan = 0) => ({ left: gain * Math.cos((pan + 1) * Math.PI / 4), right: gain * Math.sin((pan + 1) * Math.PI / 4) });
+function once(heard, key, make) {
+  const known = heard.get(key);
+  if (known !== undefined)
+    return known;
+  const made = make();
+  heard.set(key, made);
+  return made;
+}
+function addTo(out, sound, o) {
+  const { l, r } = out;
+  const count = Math.min(l.length - o.start, sound.length);
+  for (let i = 0;i < count; i += 1) {
+    const sample = sound[i];
+    l[o.start + i] = l[o.start + i] + sample * o.left;
+    r[o.start + i] = r[o.start + i] + sample * o.right;
+  }
+}
+function voice(n, cents, { attack, release }) {
+  const sound = new Float64Array(Math.round((n.len + release) * RATE));
+  const step = hz(n.midi + cents / 100) / RATE;
+  let phase = cents > 0 ? 0.37 : 0;
+  let low = 0;
+  let mix = 1;
+  const fall = n.decay === undefined ? 1 : Math.exp(-n.decay / RATE);
+  let faded = 1;
+  for (let i = 0;i < sound.length; i += 1) {
+    const t = i / RATE;
+    if (n.cutoff !== undefined && i % BLOCK === 0)
+      mix = 1 - Math.exp(-TAU * n.cutoff * (1 + (n.sweep ?? 0) * Math.exp(-t * 14)) / RATE);
+    const env = Math.min(1, t / attack) * (t > n.len ? Math.max(0, 1 - (t - n.len) / release) : 1) * faded;
+    faded *= fall;
+    low += (osc(n.wave, phase, step) - low) * mix;
+    phase += step;
+    if (phase >= 1)
+      phase -= 1;
+    sound[i] = low * env;
+  }
+  return sound;
+}
 function play(out, n) {
-  const start = Math.round(n.at * RATE);
-  const attack = n.attack ?? 0.004;
-  const release = n.release ?? 0.06;
-  const count = Math.min(out.l.length - start, Math.round((n.len + release) * RATE));
+  const shape = { attack: n.attack ?? 0.004, release: n.release ?? 0.06 };
   const voices = n.detune === undefined ? [0] : [-n.detune, n.detune];
   const { left, right } = sides(n.gain / voices.length, n.pan);
   for (const cents of voices) {
-    const step = hz(n.midi + cents / 100) / RATE;
-    let phase = cents > 0 ? 0.37 : 0;
-    let low = 0;
-    let mix = 1;
-    const fall = n.decay === undefined ? 1 : Math.exp(-n.decay / RATE);
-    let faded = 1;
-    for (let i = 0;i < count; i += 1) {
-      const t = i / RATE;
-      if (n.cutoff !== undefined && i % BLOCK === 0)
-        mix = 1 - Math.exp(-TAU * n.cutoff * (1 + (n.sweep ?? 0) * Math.exp(-t * 14)) / RATE);
-      const env = Math.min(1, t / attack) * (t > n.len ? Math.max(0, 1 - (t - n.len) / release) : 1) * faded;
-      faded *= fall;
-      low += (osc(n.wave, phase, step) - low) * mix;
-      phase += step;
-      if (phase >= 1)
-        phase -= 1;
-      out.l[start + i] = out.l[start + i] + low * env * left;
-      out.r[start + i] = out.r[start + i] + low * env * right;
-    }
+    const key = [n.wave, n.midi, cents, n.len, shape.attack, shape.release, n.decay, n.cutoff, n.sweep].join(" ");
+    addTo(out, once(out.heard, key, () => voice(n, cents, shape)), { start: Math.round(n.at * RATE), left, right });
   }
 }
 function hiss(out, n) {
@@ -1599,17 +1618,20 @@ function hiss(out, n) {
     out.r[start + i] = out.r[start + i] + (low - under) * env * right;
   }
 }
-function kick(out, at, gain) {
-  const start = Math.round(at * RATE);
-  const count = Math.min(out.l.length - start, Math.round(0.34 * RATE));
+function thud(count) {
+  const sound = new Float64Array(count);
   let phase = 0;
   for (let i = 0;i < count; i += 1) {
     const t = i / RATE;
     phase += (46 + 120 * Math.exp(-t * 36)) / RATE;
-    const sample = Math.sin(TAU * phase) * Math.exp(-t * 9) * Math.min(1, (count - i) / 400) * gain;
-    out.l[start + i] = out.l[start + i] + sample;
-    out.r[start + i] = out.r[start + i] + sample;
+    sound[i] = Math.sin(TAU * phase) * Math.exp(-t * 9) * Math.min(1, (count - i) / 400);
   }
+  return sound;
+}
+function kick(out, at, gain) {
+  const start = Math.round(at * RATE);
+  const count = Math.max(0, Math.min(out.l.length - start, Math.round(0.34 * RATE)));
+  addTo(out, once(out.heard, `kick ${count}`, () => thud(count)), { start, left: gain, right: gain });
 }
 function echo(wet) {
   const gap = Math.round(ECHO_S * RATE);
@@ -1635,16 +1657,18 @@ function mixdown(m) {
   const out = { l: new Float32Array(length), r: new Float32Array(length) };
   let peak = 0;
   for (const side of ["l", "r"]) {
+    const [music, wet, drums, mixed] = [m.music[side], m.wet[side], m.drums[side], out[side]];
     for (let i = 0;i < length; i += 1) {
-      const sample = Math.tanh(((m.music[side][i] + m.wet[side][i]) * duck[i] + m.drums[side][i]) * DRIVE$1);
-      out[side][i] = sample;
+      const sample = Math.tanh(((music[i] + wet[i]) * duck[i] + drums[i]) * DRIVE$1);
+      mixed[i] = sample;
       peak = Math.max(peak, Math.abs(sample));
     }
   }
   const fade = Math.round(FADE_S * RATE);
   for (const side of ["l", "r"]) {
+    const mixed = out[side];
     for (let i = 0;i < length; i += 1)
-      out[side][i] = out[side][i] * CEILING * Math.min(1, (length - i) / fade) / Math.max(peak, 0.000001);
+      mixed[i] = mixed[i] * CEILING * Math.min(1, (length - i) / fade) / Math.max(peak, 0.000001);
   }
   return out;
 }
@@ -1666,13 +1690,15 @@ function wavBase64(track) {
   view.setUint16(34, 16, true);
   tag(36, "data");
   view.setUint32(40, frames * 4, true);
+  const samples = new Int16Array(bytes.buffer, 44);
+  const { l, r } = track;
   for (let i = 0;i < frames; i += 1) {
-    view.setInt16(44 + i * 4, Math.round(track.l[i] * 32767), true);
-    view.setInt16(46 + i * 4, Math.round(track.r[i] * 32767), true);
+    samples[i * 2] = Math.round(l[i] * 32767);
+    samples[i * 2 + 1] = Math.round(r[i] * 32767);
   }
   let text = "";
   for (let at = 0;at < bytes.length; at += CHUNK)
-    text += btoa(String.fromCharCode(...bytes.subarray(at, at + CHUNK)));
+    text += btoa(String.fromCharCode.apply(null, bytes.subarray(at, at + CHUNK)));
   return text;
 }
 
@@ -1836,7 +1862,8 @@ function pageInto(b, page, o) {
 }
 function scoreFor(pages) {
   const total = pages.reduce((sum, page) => sum + page.dur, 0);
-  const b = { music: bus(total), wet: bus(total), drums: bus(total), kicks: [] };
+  const heard = new Map;
+  const b = { music: bus(total, heard), wet: bus(total, heard), drums: bus(total, heard), kicks: [] };
   let at = 0;
   pages.forEach((page, index) => {
     pageInto(b, page, { at, index });

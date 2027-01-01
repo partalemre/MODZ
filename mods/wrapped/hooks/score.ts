@@ -1,6 +1,6 @@
 import { BEAT_S } from './film-parts'
 import { bus, hiss, kick, mixdown, play, wavBase64 } from './synth'
-import type { Bus, Wave } from './synth'
+import type { Bus, Heard, Wave } from './synth'
 
 // The film's music: one song in C at the film's beat, a new arrangement for every page. A page is whole bars long, so
 // each turn of the page lands on a downbeat; the hook comes back in different voices so it stays one tune.
@@ -201,7 +201,8 @@ function pageInto(b: Buses, page: Page, o: { at: number; index: number }): void 
 /** The whole film's music for these pages, as a base64 WAV exactly as long as the film. */
 export function scoreFor(pages: readonly Page[]): string {
   const total = pages.reduce((sum, page) => sum + page.dur, 0)
-  const b: Buses = { music: bus(total), wet: bus(total), drums: bus(total), kicks: [] }
+  const heard: Heard = new Map()
+  const b: Buses = { music: bus(total, heard), wet: bus(total, heard), drums: bus(total, heard), kicks: [] }
   let at = 0
   pages.forEach((page, index) => {
     pageInto(b, page, { at, index })

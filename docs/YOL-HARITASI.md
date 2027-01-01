@@ -26,7 +26,7 @@ Sırada:
 
 ## 4. Windows eşitliği
 1. Her modun yolu, kabuk komutu ve ev klasörü Windows'ta sınansın.
-2. 100, 125, 150 ve 175 ölçekte sahne ve paneller resim olarak karşılaştırılsın. Sahne karşılaştırıldı (1 Ocak 2027, `tools/window --scale=1.5 --untold`): her ölçekte pikseller eşit. Ekranın ölçeği oturumlar arasında saklanıyor, `Client` gelmese de sahne doğru boyda açılıyor. Kalan: paneller; yüzde yüz ölçekte işaretin yengecin başına binmesi.
+2. 100, 125, 150 ve 175 ölçekte sahne ve paneller resim olarak karşılaştırılsın. Sahne karşılaştırıldı (1 Ocak 2027, `tools/window --scale=1.5 --untold`): her ölçekte pikseller eşit. Ekranın ölçeği oturumlar arasında saklanıyor, `Client` gelmese de sahne doğru boyda açılıyor. Paneller de karşılaştırıldı (`tools/panel --scale=1.5`): dört ölçekte yerleşim aynı. Kalan: yüzde yüz ölçekte işaretin yengecin başına binmesi.
 3. Dizüstünde gerçek pencerede görülecekler kısa bir liste olarak tutulsun.
 
 ## Sürekli bakım

@@ -2792,6 +2792,8 @@ const MARK$1 = { w: 16, h: 20, cx: 8, cy: 10 };
 const PAGE_PAD = 1;
 const ROOM_STEPS = 12;
 const PX_PER_COL = 8.5;
+const SHORE_PX_PER_COL = 9;
+const fitted = (source) => source.replace(/ width="\d+" height="\d+" viewBox/, ' width="100%" viewBox');
 const HERO_W = { min: 200, max: 720 };
 function entriesOf(view) {
   const { steps } = view.plan;
@@ -2999,7 +3001,7 @@ function heroOf(ui, view) {
   const current = currentIndex(steps, view.tracks);
   const next = steps.findIndex((step) => step.status !== "completed");
   const stand = current >= 0 ? current : next < 0 ? steps.length : next;
-  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * PX_PER_COL)));
+  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * (view.scene === undefined ? PX_PER_COL : SHORE_PX_PER_COL))));
   const helpers = current >= 0 ? helpersOf(view, current) : [];
   const done = steps.map((step) => step.status === "completed");
   const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
@@ -3012,7 +3014,7 @@ function heroOf(ui, view) {
   const hero = heroSvg(spec, heroCues.cuesOf(sig, seen));
   return h(Svg, {
     key: "journey",
-    source: hero.source,
+    source: scene === undefined ? hero.source : fitted(hero.source),
     alt: hero.alt,
     width: hero.width,
     height: hero.height,

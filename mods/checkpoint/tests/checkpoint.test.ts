@@ -270,7 +270,7 @@ test('undo bookkeeping and git numstat', () => {
 for (const surface of SURFACES) {
   test(`${surface}: an empty project says how checkpoints are made`, async ($: any, on: any) => {
     const pane = await openPane($, on, { fake: newFake(), surface })
-    expect(await shown(pane)).toContain('Henüz geri dönüş noktası yok · ilk dosya değişikliğinden önce sessizce alınır')
+    expect(await shown(pane)).toContain('Henüz geri dönüş noktası yok. İlk dosya değişikliğinden önce kendiliğinden alınır.')
   })
 }
 

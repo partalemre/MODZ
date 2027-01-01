@@ -141,6 +141,6 @@ test('a file\'s count says failed tests, or problems for style rules, never "err
 test('with no test command the Turkish note says "sen" and names where the command is set', () => {
   setLang('tr')
   const note = words().local.none
-  expect(note).toContain("/plugin içinde test-badge'in testCommand ayarına yaz.")
+  expect(note).toContain("/plugin içinde, test-badge'in ayarlarına yaz.")
   expect(note).not.toMatch(/isteyin|yazın|bu modun ayarlarına/)
 })

@@ -12,6 +12,10 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 7. Gündüz, sol listedeki ve paneldeki soluk yazılar rahat okunuyor. (PR 208)
 8. Yeni sohbet açılınca geri dönüş noktaları satırı bir an sonra geliyor. (PR 197)
 9. Panelin Ayarlar sayfasında bir basış "Açık"ı "Kapalı" yapıyor, yeni sohbette de öyle kalıyor.
+10. On ikiden çok adımlı planda kumsal boş kalmıyor: taşların arkasında bitkiler ve eşyalar duruyor. (PR 213)
+11. Görünüm sayfasında manzara resimleri yan yana sığıyor, basılan manzara hemen arkaya geliyor. (PR 213)
+12. Dosyalar sayfasında "Diğer seçenekler" açılıp kapanıyor, içindeki düğmeler çalışıyor. (PR 214)
+13. Testler ve Geri dönüş noktaları sayfalarındaki yazı, panelin öteki sayfalarıyla aynı boyda görünüyor.
 
 ## Yalnız MacBook
 1. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198)

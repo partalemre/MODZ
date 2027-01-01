@@ -1,6 +1,7 @@
 import type { CrabMood, SkyGround } from '../types'
 import { changeCss, flashSvg, isFirstFlash, lightKind, TURN_S } from './backdrop-change'
 import type { Was } from './backdrop-change'
+import { aliveCss, swimmers, visitors } from './backdrop-alive'
 import { cloudsOf } from './backdrop-cloud'
 import { cape, isLampLit, isles, landCss, palms, SEA } from './backdrop-land'
 import { flyers, lifeCss } from './backdrop-life'
@@ -8,7 +9,7 @@ import { ARC_STEPS, glowCss, lightAt, lightShift } from './backdrop-light'
 import { beach, boat, road, sandY, seaCss, water } from './backdrop-sea'
 import { skyCss, stars, wash } from './backdrop-sky'
 import { breathsOf, falling, fogBanks, sheetLightning, weatherCss } from './backdrop-weather'
-import { atRest, BEAT, fromFoot, inkCss, loopIn, rnd } from './shore-draw'
+import { atRest, BEAT, fromFoot, inkCss, loopSlow, rnd } from './shore-draw'
 import { skyLookOf } from './sky-look'
 import { isDullOf } from './sky-palette'
 import type { Sky } from './sun'
@@ -37,7 +38,6 @@ const MOOD: Partial<Record<CrabMood, string>> = { working: '#E58A5F', happy: '#6
 // in a few sparks together, each lot on a beat of its own.
 const LOTS = 5
 const PER_LOT = 4
-// They glide, so they move twice in a beat; still a fifth of what a screen would draw, which was most of a turn's load.
 // Their way is in this many stretches of one length (moodCss), each slower than the one before.
 const RISE_PARTS = 4
 const embers = (at: (share: number) => { x: string; y: number }): string =>
@@ -51,7 +51,7 @@ const embers = (at: (share: number) => { x: string; y: number }): string =>
 
     const seconds = 6 + Math.floor(rnd(lot, 33) * 5)
 
-    return `<g class="b-em" style="animation:b-em ${seconds}s steps(${(seconds * BEAT * 2) / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`
+    return `<g class="b-em" style="animation:b-em ${seconds}s steps(${(seconds * BEAT) / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`
   }).join('')
 
 const MOOD_GLOW = { ry: 150, rx: '62%' }
@@ -65,7 +65,7 @@ const moodGlow = (mood: CrabMood): string => {
 
 const moodCss = `.b-em{fill:#E58A5F;opacity:0}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
-.b-breath{${loopIn('b-breath', 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
+.b-breath{${loopSlow('b-breath', 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `
 
@@ -102,10 +102,10 @@ function airsOf(sky: Sky, seconds: number, names: Names): { css: string; airs: A
   return {
     css: clouds.css,
     airs: {
-      stars: sky.phase === 'night' && !isDullOf(sky.weather) ? stars(seconds) : '',
+      stars: sky.phase === 'night' && !isDullOf(sky.weather) ? stars(seconds) + visitors(sky, seconds) : '',
       clouds: clouds.svg,
       sheet: sheetLightning(sky.weather, names.flash),
-      flies: flyers(sky, seconds),
+      flies: (sky.phase === 'night' ? '' : visitors(sky, seconds)) + flyers(sky, seconds),
       breaths: breathsOf(sky),
       falls: falling(sky, names.fall),
       fog: sky.weather === 'fog' ? fogBanks() : '',
@@ -146,18 +146,22 @@ export function backdropSvg(spec: BackdropSpec): string {
   const { css, airs, gone, light } = airOf(spec)
   const sea = water(sky)
   const sailing = { seconds, isLit: isLampLit(sky) }
+  // A drawing that carries two skies has no room for what swims by: for those few seconds it stays under.
+  const swims = was === undefined ? swimmers(sky, seconds) : { far: '', near: '' }
   const isRoad = !isDullOf(sky.weather)
+  const paced = isWorking ? (drawn: string): string => drawn : atRest
   // From the back: the sky, its light and its clouds; what the land hides; the land and the sea; the weather before all.
-  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + airs.flies
+  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + paced(airs.flies)
   const land = fromFoot(
-    `${moodGlow(mood)}${isWorking ? embers(share => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ''}${isles()}${sea.svg}${isRoad ? road(sky) : ''}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${airs.fog}${beach(sky)}${palms(sandY)}`,
+    `${moodGlow(mood)}${isWorking ? embers(share => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ''}${isles()}${sea.svg}${isRoad ? road(sky) : ''}${swims.far}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${swims.near}${airs.fog}${beach(sky)}${palms(sandY)}`,
   )
-  const drawn = `${back}${land}${airs.breaths}${airs.falls}`
+  // Rain alone keeps its pace at rest: at half of it drops are seen to jump.
+  const drawn = `${back}${land}${paced(airs.breaths)}${sky.weather === 'snow' ? paced(airs.falls) : airs.falls}`
   const inks = inkCss(drawn, { sky, look: skyLookOf(ground), was: was === undefined ? undefined : { sky: was.sky, seconds: TURN_S, elapsed: (at - was.at) / SECOND_MS } })
-  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${moodCss}${weatherCss}${css}`
+  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`
   const style = `<style>:root{color-scheme:light dark}
 ${inks}
-${isWorking ? loops : atRest(loops)}
+${paced(loops)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`
 

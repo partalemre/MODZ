@@ -10,7 +10,11 @@ import type { Sky } from './sun'
 
 /** How often anything of the picture moves, in times a second. Whatever moves has the whole window painted again, so
  *  every mover steps on this one beat: many things moving cost what one does. */
-export const BEAT = 6
+export const BEAT = 8
+/** `seconds` on a moment every loop's beat falls on, at work and at rest. A loop that starts anywhere else moves between
+ *  the others' beats and has the window painted for itself alone: palms that did took the picture from 12 repaints a
+ *  second to 30. */
+export const onBeat = (seconds: number): number => Math.round(seconds * 2) / 2
 
 /** A length as short as it can be written. */
 export const n1 = (v: number): string => String(Math.round(v * 10) / 10)
@@ -42,8 +46,8 @@ export const loop = (name: string, seconds: number, late = 0): string => `animat
 export const loopIn = (name: string, seconds: number, parts: number, late = 0): string => `animation:${name} ${n1(seconds)}s steps(${stepsIn(seconds / parts)},end) ${late === 0 ? '0s' : `-${n1(late % seconds)}s`} infinite`
 /** As `loopIn`, for what changes so little in a beat that nobody would see it: on every other beat. */
 export const loopSlow = (name: string, seconds: number, parts: number, late = 0): string => loopIn(name, seconds, parts * 2, late)
-// Less than this much of a pixel in a beat is as well made in every other one.
-const CREEP = 0.6
+// So many pixels in a beat or fewer are as well made in every other one: what slides is as wide as the window.
+const CREEP = 1.6
 /** A class that slides by `by` px in `seconds` and begins again. */
 export const slide = (name: string, by: number, seconds: number, late = 0): string => `.${name}{${(Math.abs(by) / (seconds * BEAT) < CREEP ? loopSlow : loopIn)(name, seconds, 1, late)}}@keyframes ${name}{to{transform:translateX(${n1(by)}px)}}`
 
@@ -85,7 +89,7 @@ export function inkCss(drawn: string, { sky, look, was }: { sky: Sky; look: SkyL
 ${[...classes.values()].join('')}`
 }
 
-// At rest nobody waits on the picture, so its loops take two steps for every three: a third less to paint.
-const REST = 2 / 3
+// At rest nobody waits on the picture, so its loops take every other step: half as much to paint.
+const REST = 1 / 2
 /** The loops of `css` at the pace of a resting session. */
 export const atRest = (css: string): string => css.replace(/(s steps\()(\d+)(,end\))/g, (_, before: string, steps: string, after: string) => `${before}${Math.max(1, Math.round(Number(steps) * REST))}${after}`)

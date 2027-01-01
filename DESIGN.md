@@ -262,9 +262,13 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   Seçili görünüm (Nord, Gruvbox…) göğü en çok 22° çevirir. `readable()` her mürekkebi altında söz varken 4,5:1, sönük
   sözde 4:1 kalacak kadar geri çeker (skins resmin üstünde sönük sözü gövde yazısına dörtte bir yaklaştırır, `app-look.ts`); cam bu yüzden her görünümde aynıdır (0,5) ve ayrıca kalınlaştırılmaz.
   **Çizim:** biçimler mürekkebini sınıfla söyler (`shore-draw.ts`), yani saat değişince biçim değil renk değişir. Az
-  sayıda uzun yol, çok sayıda küçük parça değil. Bütün döngüler tek vuruşta gider (saniyede 6, dinlenirken 4): kıpırdayan
-  her şey pencereyi yeniden boyattığı için hareketler aynı anda olur.
-  **Hareket (kural D):** dalga kıyıya doğru uzar ve hızlanır, gelgit kumda iz bırakır, palmiyeler rüzgârla eğilir,
+  sayıda uzun yol, çok sayıda küçük parça değil. Bütün döngüler tek vuruşta gider (saniyede 8, dinlenirken 4) ve vuruşun
+  üstünde başlar: kıpırdayan her şey pencereyi yeniden boyattığı için hareketler aynı anda olur.
+  **Gelip geçenler** (`backdrop-alive.ts`): yunuslar elli saniyede bir iki kez sıçrar, açıkta bir balina üç dakikada bir
+  soluk verip kuyruğunu gösterir, kimi gün bir balon süzülür, kimi kış gecesi kutup ışığı iner. Görünmedikleri sürede
+  hiçbir şey boyatmazlar; fırtınada ve siste gelmezler.
+  **Hareket (kural D):** dalga kıyıya doğru uzar ve hızlanır, kabaran dalga sahile yuvarlanıp gelgit en yüksekken kırılır, yel değirmeni rüzgâr
+  kadar döner, köyün bacaları tüter, palmiyeler rüzgârla eğilir,
   yelkenli geçer, gece fener döner ve suya ışık düşer. Tur sürerken bulutlar hızlanır ve burnun ardından Kiln
   kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır. Kaynakta saniyeyle değişen şey yoktur: çizim
   ancak saat dilimi, hava, mevsim ya da durum değişince yeniden kurulur.

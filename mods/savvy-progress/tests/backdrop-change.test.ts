@@ -53,7 +53,7 @@ test('the hour moving on: every colour turns from the old hour`s, the moon sets 
   const inkOf = (sky: BackdropSpec['sky']) => TIDEMARK_LOOK.inks(sky, 'dark').sand0
   expect(svg).toContain(`--sand0:color-mix(in srgb,${inkOf(dawn.sky)} var(--b-t),${inkOf(night.sky)})`)
   expect(svg).toContain('.b-root{--b-t:100%;animation:b-turn 9s steps(1,end) 0s backwards}')
-  expect(svg).toMatch(/@keyframes b-turn\{0%\{--b-t:0%\}1\.9%\{--b-t:1\.9%\}[^]*98\.1%\{--b-t:98\.1%\}\}/)
+  expect(svg).toMatch(/@keyframes b-turn\{0%\{--b-t:0%\}1\.4%\{--b-t:1\.4%\}[^]*98\.6%\{--b-t:98\.6%\}\}/)
   expect(svg).not.toContain('\\')
   expect(/<style>[^<]*<\/style>/.test(svg)).toBe(true)
   expect(svg).toContain('class="b-set"')

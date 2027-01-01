@@ -76,7 +76,7 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
       const get = engine.state.get.bind(engine.state)
       engine.state.get = (key: string) => (key === shot.breaks ? raise(`${key} cannot be read`) : get(key))
     }
-    const e = { surface: 'desktop', component: 'Pane', requestId: 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: 'modz' } }
+    const e = { surface: 'desktop', component: 'Pane', requestId: shot.pane ?? 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: shot.pane ?? 'modz' } }
     const draw = () => engine.raise('ui.render', e, () => null)
     for (const key of shot.presses ?? []) {
       const press = pressOf(await draw(), key) ?? raise(`${shot.name}: no button ${key}`)

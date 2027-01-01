@@ -8,6 +8,8 @@ export type Shot = {
   says?: (now: number, isTurkish: boolean) => Record<string, Record<string, unknown>>
   /** Every mod runs and says what it says by itself; otherwise only the panel's own runs. */
   isReal?: boolean
+  /** A mod's own pane, by its id, instead of the modz one. */
+  pane?: string
   /** Only the panel is installed. */
   isFirstRun?: boolean
   isWorld?: boolean
@@ -105,6 +107,7 @@ export const SHOTS: Shot[] = [
   { name: 'upkeep', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep'] },
   // Each page as it stands before anything has happened in the chat.
   ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
+  ...['replay', 'handoff', 'skins', 'projects', 'wrapped'].map(pane => ({ name: `own-${pane}`, isReal: true, pane })),
   { name: 'plan', says: walking, presses: ['open-plan'] },
   { name: 'plan-fell', says: walking, breaks: 'plan-steps/tasks', presses: ['open-plan'] },
   { name: 'plan-shore', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'day', at: 0.35, season: 'summer' }), presses: ['open-plan'] },

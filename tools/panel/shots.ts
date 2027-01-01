@@ -13,6 +13,8 @@ export type Shot = {
   isWorld?: boolean
   /** The first-time card was never put away. */
   isNew?: boolean
+  /** A value, as `<mod>/<key>`, that throws when read: how the panel looks when a page cannot be drawn. */
+  breaks?: string
   /** Buttons pressed before the picture, by key. */
   presses?: string[]
 }
@@ -104,6 +106,7 @@ export const SHOTS: Shot[] = [
   // Each page as it stands before anything has happened in the chat.
   ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
   { name: 'plan', says: walking, presses: ['open-plan'] },
+  { name: 'plan-fell', says: walking, breaks: 'plan-steps/tasks', presses: ['open-plan'] },
   { name: 'plan-shore', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'day', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
   { name: 'plan-night', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'night', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
   { name: 'usage', says: spent, presses: ['open-usage'] },

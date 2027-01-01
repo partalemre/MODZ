@@ -68,6 +68,10 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
     if (shot.isWorld) await engine.dollar('skins').state.set({ plugin: 'skins', key: 'prefs' }, { world: true })
     for (const [mod, values] of Object.entries(shot.says?.(engine.now, isTurkish) ?? {})) for (const [key, value] of Object.entries(values)) await engine.dollar(mod).state.set({ plugin: mod, key }, value)
     await engine.advance(0)
+    if (shot.breaks !== undefined) {
+      const get = engine.state.get.bind(engine.state)
+      engine.state.get = (key: string) => (key === shot.breaks ? raise(`${key} cannot be read`) : get(key))
+    }
     const e = { surface: 'desktop', component: 'Pane', requestId: 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: 'modz' } }
     const draw = () => engine.raise('ui.render', e, () => null)
     for (const key of shot.presses ?? []) {

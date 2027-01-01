@@ -14,8 +14,8 @@ Sırada:
 
 ## 2. Hız ve sağlamlık
 1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Kalan: ajan kalabalığı; Windows'ta sahnenin boşta çizimi; panel açıkken her dakika yeniden okunan mod listesi.
-2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır.
-3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama.
+2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır. Bakıldı (1 Ocak 2027): masaüstündeki panellerin hiçbiri `Client` kullanmıyor, yalnız terminaldeki dosya ağacı ve terminal tarayıcısı kullanıyor.
+3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama. Panelin çizilemeyen sayfası artık boş kalmaz: ne olduğunu söyler, geri yolu durur, 3, 15 ve 60 saniye sonra kendini yeniden çizer ve nedeni yazar; `/modz check` haftanın düşen çizimlerini sayar (1 Ocak 2027, `modz/hooks/faults.tsx`). Kalan: kök neden, bir kayıt gelince.
 4. Her PR'da GitHub bütün modları Linux ve Windows makinesinde sınıyor; zaman aşımına düşen testler hızlandı (1 Ocak 2027, PR #195). Kalan: en uzun süren testler `savvy-progress` ve `modz`'da.
 
 ## 3. Fayda ve kolaylık

@@ -6,8 +6,8 @@ import type { Palette, Skin } from './skin'
 // picture for free. Words stay out of them (DESIGN.md §0.2): bars stand for lines of text. Each size is fixed,
 // never read from the panel's width: a width change would redraw them without their entrance (kit/moving.ts).
 
-export const LOOK_PICTURE = { width: 156, height: 60 } as const
-export const BACKDROP_PICTURE = { width: 100, height: 60 } as const
+export const LOOK_PICTURE = { width: 150, height: 60 } as const
+export const BACKDROP_PICTURE = { width: 96, height: 60 } as const
 
 const RADIUS = 8
 // How far a look's page sits under its band, as the app paints it (app-look.ts).

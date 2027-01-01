@@ -137,7 +137,7 @@ function plainSection(draw: DrawCtx, o: { key: string; title: string; children: 
 // Plain words for what happens and when, at this conversation's numbers; quiet, since it reads the same every time.
 function aboutCard(draw: DrawCtx, view: PaneView): RenderElement {
   const { Text } = draw.ui
-  const lines = words().aboutLines(askPointOf(view), view.autoAt, Math.round(NOTES_MAX_AGE_MS / MS_PER_DAY))
+  const lines = words().aboutLines(view.note === null ? null : askPointOf(view), Math.round(NOTES_MAX_AGE_MS / MS_PER_DAY))
 
   return plainSection(draw, {
     key: 'handoff-about',
@@ -162,13 +162,12 @@ function noteRow(draw: DrawCtx, view: PaneView, entry: NoteEntry): RenderElement
   )
 }
 
-// Every note kept but the one shown above, newest first, each with its own Delete.
-function notesCard(draw: DrawCtx, view: PaneView): RenderElement {
-  const { Text } = draw.ui
+// Every note kept but the one shown above, newest first, each with its own Delete; with none, no heading over nothing.
+function notesCard(draw: DrawCtx, view: PaneView): RenderElement[] {
   const others = view.notes.filter(entry => entry.path !== view.note?.path)
-  const rows = others.length === 0 ? [<Text key="handoff-notes-empty" dimColor>{words().notesEmpty}</Text>] : others.map(entry => noteRow(draw, view, entry))
+  if (others.length === 0) return []
 
-  return plainSection(draw, { key: 'handoff-notes', title: words().notesEyebrow, children: rows })
+  return [plainSection(draw, { key: 'handoff-notes', title: words().notesEyebrow, children: others.map(entry => noteRow(draw, view, entry)) })]
 }
 
 function latestCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
@@ -184,7 +183,7 @@ export function paneTree(draw: DrawCtx, view: PaneView): RenderElement {
   return (
     <Box flexDirection="column" gap={1}>
       {latestCard(draw, view, width)}
-      {notesCard(draw, view)}
+      {...notesCard(draw, view)}
       {aboutCard(draw, view)}
     </Box>
   )

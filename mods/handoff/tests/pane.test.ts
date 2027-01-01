@@ -85,9 +85,10 @@ test('desktop: the empty card says its whole sentence as words, and only the lat
   const framed = (await pane.findAll({ type: 'Box' })).filter((box: any) => box.props?.borderStyle !== undefined)
 
   // A drawing would cut the sentence with "…" in a narrow pane; Text wraps it whole.
-  expect(await pane.find({ type: 'Text', text: /^No note yet\..*\/handoff\.$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^No note yet\..*continue from it\.$/ })).toBeDefined()
   expect(framed).toHaveLength(1)
-  expect(await pane.find({ type: 'Text', text: 'Saved notes' })).toBeDefined()
+  // No heading over an empty list.
+  expect(await pane.find({ type: 'Text', text: 'Older notes' })).toBeUndefined()
 })
 
 test('a note a later chat took says so, and offers no toggle', async ($: any, on: any) => {

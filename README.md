@@ -109,7 +109,7 @@ The eight in **bold** are the core set. Everything else is an optional extra.
 | | **`filetree`** | Files Claude touched this turn, what it is doing now, git status. Does nothing until its pane is opened; before that, one `git status` at session start and one per turn for the panel line |
 | | **`plan-steps`** | The plan's steps as Claude works through them; the plan comes back after `/clear` and compaction, and a turn that ends with steps open offers to go on (it waits while background agents or commands still run) |
 | | `projects` | Every project in one place: percent, plans, where it stopped, tokens and agents, in the pane and on a full board |
-| | `handoff` | Saves working notes before every compaction (yours, automatic or idle) with no model call, and offers them back after with one press. Near auto-compaction it asks once: compact now, or hand off to a fresh chat; your next chat in the repo is offered the note (**Continue from handoff**). Notes live in the main repository, so a worktree finds them too |
+| | `handoff` | Saves working notes before every compaction (yours, automatic or idle) with no model call, and offers them back after with one press. Near auto-compaction it asks once: compact now, or hand off to a fresh chat; your next chat in the repo is offered the note (**Continue from the note**). Notes live in the main repository, so a worktree finds them too |
 | | `replay-theater` | Replays the last turn's edits step by step, and earlier turns and past sessions. Opens from `/replay` or the modz row; changes made by shell commands are named as not replayable |
 | | `transceiver` | Team chat and zero-token agent questions on a private GitHub repo you share, with nothing to set up, and between your own computers (beta; from its own repo) |
 | **Safety** | **`blast-radius`** | Holds a shell command that would lose work (`rm -rf`, `find -delete`, `git reset`/`checkout`/`clean`/`stash drop`/`branch -D`, force or deleting pushes, writes over files, docker, terraform, kubectl and database drops) and shows exactly what it would lose; a command that loses nothing runs, and one nobody can answer (a subagent, `claude -p`) is refused at once. Also holds an edit to a file another chat just changed, says when a push goes to a repository that isn't yours, lets the session's own scratchpad be, and checks other commands against your `.claude/house-rules.md` |
@@ -169,7 +169,7 @@ Most mods use no model tokens. These can, each with the cheapest model and never
 - `replay-theater`: one call when a step has no description of its own.
 - Transceiver's free-form `ask`: a small model on the other side, at most ten a day per room.
 
-Four mods add a short section to the system prompt: `plan-steps` (while it brings a plan back), `secret-guard` (while placeholders exist), `handoff` (after you press Continue from handoff) and `reflect-mod` (the rules saved this session).
+Four mods add a short section to the system prompt: `plan-steps` (while it brings a plan back), `secret-guard` (while placeholders exist), `handoff` (after you press Continue from the note) and `reflect-mod` (the rules saved this session).
 
 ### What each mod can touch
 

@@ -174,7 +174,7 @@ export async function nextChat($: any, w: World, sessionId: string) {
 export const compactBy = ($: any, trigger: string, over: object = {}) =>
   $.session.compact({ trigger, messages: [said('user', 'earlier work')], ...over })
 
-// The person presses "Continue from handoff" in the band.
+// The person presses "Continue from the note" in the band.
 export async function takeNote($: any) {
   const band = await $.ui.mount(bandOf('terminal'))
   await band.press({ key: 'handoff-continue' })

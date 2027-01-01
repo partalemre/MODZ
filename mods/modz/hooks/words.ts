@@ -229,7 +229,7 @@ export const badgeWord = (): string => pick({ en: 'Beta', tr: 'Deneme' })
 
 const CATALOG = {
   en: {
-    groups: { look: 'Look', safety: 'Safety', meter: 'Meter', flow: 'Flow', other: 'Other' } as Record<Group, string>,
+    groups: { look: 'Look', safety: 'Safety', meter: 'Usage', flow: 'Work', other: 'Other' } as Record<Group, string>,
     surfaces: { desktop: 'desktop', terminal: 'terminal' } as Record<Surface, string>,
     allMods: 'All mods',
     mods: (n: number) => count(n, 'mod', 'mods'),
@@ -249,15 +249,16 @@ const CATALOG = {
     emptyTitle: 'The mod list could not be read',
     emptyLine: 'The list file (marketplace.json) is missing or lists no mods.',
     install: 'Not installed',
-    lead: 'The mods installed here: each adds one thing to Claude Code. A red line means that mod is not working.',
+    lead: 'Each mod adds one thing to Claude Code. A red line means that mod is not working.',
     installLine: 'Paste a line into the message box to install that mod.',
+    onlyTerminal: 'terminal only',
     copy: 'Copy',
     copied: 'Copied. Paste it into the message box.',
     notCopied: 'Could not copy; select the line instead.',
     options: (keys: string) => `Options under /plugin: ${keys}`,
   },
   tr: {
-    groups: { look: 'Görünüm', safety: 'Koruma', meter: 'Ölçüm', flow: 'Akış', other: 'Diğer' } as Record<Group, string>,
+    groups: { look: 'Görünüm', safety: 'Güvence', meter: 'Kullanım', flow: 'Çalışma', other: 'Diğer' } as Record<Group, string>,
     surfaces: { desktop: 'masaüstü', terminal: 'terminal' } as Record<Surface, string>,
     allMods: 'Tüm modlar',
     mods: (n: number) => `${n} mod`,
@@ -277,8 +278,9 @@ const CATALOG = {
     emptyTitle: 'Mod listesi okunamadı',
     emptyLine: 'Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.',
     install: 'Kurulu değil',
-    lead: "Burada kurulu modlar: her biri Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
+    lead: "Her mod Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
     installLine: 'Bir satırı mesaj kutusuna yapıştır; o mod kurulur.',
+    onlyTerminal: 'yalnız terminalde',
     copy: 'Kopyala',
     copied: 'Kopyalandı. Mesaj kutusuna yapıştır.',
     notCopied: 'Kopyalanamadı; satırı seçip kopyala.',

@@ -81,9 +81,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     }
 
     expect(await ui.find({ key: 'mod-hud' })).toBeDefined()
-    expect(await said(/0\.3\.0/)).toBe(true)
+    // The desktop calls a mod by its plain name; its version and where it came from are the terminal's.
+    expect(await said(/0\.3\.0/)).toBe(surface === 'terminal')
     expect(await said(/okunamadı/)).toBe(true)
-    expect(await said(/asıl: karanb192\/cache-tax/)).toBe(true)
+    expect(await said(/asıl: karanb192\/cache-tax/)).toBe(surface === 'terminal')
+    if (surface === 'desktop') expect(await said(/^Molada hazır sohbet$/)).toBe(true)
     expect(await said(/3 mod · 2 açık/)).toBe(true)
   })
 }

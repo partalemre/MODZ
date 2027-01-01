@@ -9,6 +9,8 @@ type LinkedDir = (name: string) => Promise<string | undefined>
 
 export type ModInfo = {
   name: string
+  // What the page calls it; the name itself where MODZ has no words for it.
+  title: string
   // The manifest's or the entry's version; null when neither pins one and the mod tracks commits.
   version: string | null
   description: string
@@ -119,6 +121,7 @@ function infoOf(facts: Facts): ModInfo {
 
   return {
     name,
+    title: meta?.title === undefined ? name : pick(meta.title),
     version: text(manifest?.version) ?? text(entry.version) ?? null,
     description: problem ?? summary ?? text(manifest?.description) ?? text(entry.description) ?? facts.note ?? (manifest ? '' : catalogWords().unreadable),
     group: meta?.group ?? 'other',

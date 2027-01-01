@@ -113,4 +113,5 @@ export const SHOTS: Shot[] = [
   { name: 'usage-open', says: (now, tr) => { const said = spent(now, tr); return { ...said, 'hud-pro': { ...said['hud-pro'], open: ['hud-pace', 'hud-cost', 'cache'] } } }, presses: ['open-usage'] },
   { name: 'settings', says: (_now, tr) => quiet(tr), presses: ['open-modz-settings', 'set-on-modz.openOnStart'] },
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },
+  { name: 'mods', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep', 'open-modz-mods'] },
 ]

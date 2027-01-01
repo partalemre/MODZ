@@ -1,18 +1,13 @@
-// The catalog pane: the lines that install what is missing (the core set first), then every mod in the marketplace,
-// grouped, with its version, surfaces, source and health, and under it what it can be asked and set (guide.ts).
+// The catalog pane: every mod in the marketplace, grouped, and the lines that install what is missing (the core set
+// first). The desktop calls each by its plain name; the terminal adds version, surfaces, source and options (guide.ts).
 // A mod's row is words on both surfaces: they wrap and are never cut, and a drawing per row cost about 4,000
 // characters a mod on the desktop (measured 2026-12-07).
 import type { Market, ModInfo } from './catalog'
 import { headline, healthOf } from './catalog'
-import { groupSvg, headSvg, labelSvg } from './draw'
-import type { Drawing } from './draw'
-import { guideLine, guideOf, installsOf } from './guide'
+import { commandsLine, guideLine, guideOf, installsOf } from './guide'
 import type { Command, Install, ModGuide } from './guide'
-import type { Cue } from './kit/motion'
-import type { Stable } from './kit/stable'
 import { GROUPS } from './meta'
 import type { Group } from './meta'
-import type { Theme } from './theme'
 import { catalogWords, placeLine } from './words'
 import { HomeButton } from './kit/home'
 import { modsTitle } from './hub'
@@ -20,23 +15,15 @@ import { modsTitle } from './hub'
 // The resolved element table of the surface that draws the pane.
 type Ui = Record<string, any>
 
-// `stable`: the catalog's drawings kept since it was put in the panel (stable.ts). `commands`: the session's slash
+// `commands`: the session's slash
 // commands as the engine lists them. `onCopy` puts an install line on the clipboard of the surface that was pressed.
 export type View = {
   market: Market
   commands: readonly Command[]
   surface: string
-  columns: number
-  theme: Theme
   onHome: () => void
   onCopy: (text: string, press: unknown) => unknown
-  stable: Stable<Drawing>
 }
-
-// A desktop pane reports about 9 px a column (a 365 px body reads 40), wider than the reply column.
-const PX_PER_COLUMN = 9
-const WIDTH_MIN = 320
-const WIDTH_MAX = 900
 
 function groupsOf(view: View): [Group, ModInfo[]][] {
   const mods = view.market.mods
@@ -76,39 +63,32 @@ function terminalRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
   )
 }
 
-// The right edge says only what is unusual, in words: broken (red), off, or a state that could not be read. An on
-// mod shows its version alone.
-function unusualWord(mod: ModInfo): string {
-  const words = catalogWords()
-  if (!mod.isHealthy) return words.brokenWord
-  if (mod.isEnabled === false) return words.offWord
-
-  return mod.isEnabled === null ? words.stateUnknown : ''
-}
-
+// The right edge says the name the mod goes by under /plugin, and first what is unusual: broken (red) or off.
 function edgeOf(mod: ModInfo): { text: string; color?: string } {
-  const version = mod.version === null ? '' : `v${mod.version}`
+  const { word, color } = stateOf(mod)
+  const name = mod.title === mod.name ? '' : mod.name
 
-  return { text: [unusualWord(mod), version].filter(Boolean).join(' · '), color: mod.isHealthy ? undefined : 'error' }
+  return { text: [word, name].filter(Boolean).join(' · '), color }
 }
 
-// The name with its edge at the right, what it does, where it runs and came from, then what it can be asked and set.
-// The name's box shrinks (minWidth 0) so a long line wraps inside the pane instead of widening the row.
+// A mod as the person knows it: what it is called, what it does, the commands it answers to. Its options are on the
+// Settings page and under /plugin, and where it came from is in the README: here they buried the two lines that matter.
+// The title's box shrinks (minWidth 0) so a long line wraps inside the pane instead of widening the row.
 function desktopRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
   const { Box, Text } = ui
   const edge = edgeOf(mod)
   const isOff = mod.isEnabled === false
-  const asked = guide === null ? '' : guideLine(guide)
+  const isBroken = !mod.isHealthy
+  const more = [guide === null ? '' : commandsLine(guide), mod.surfaces.includes('desktop') ? '' : catalogWords().onlyTerminal].filter(Boolean).join(' · ')
 
   return (
-    <Box key={`mod-${mod.name}`} flexDirection="column" minWidth={0} {...DESKTOP_INSET}>
+    <Box key={`mod-${mod.name}`} flexDirection="column" minWidth={0}>
       <Box flexDirection="row" columnGap={1}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text bold dimColor={isOff}>{mod.name}</Text></Box>
-        {edge.text === '' ? null : <Text color={edge.color} dimColor={edge.color === undefined}>{edge.text}</Text>}
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text bold dimColor={isOff}>{mod.title}</Text></Box>
+        {edge.text === '' ? null : <Text color={isBroken ? 'error' : undefined} dimColor={!isBroken}>{edge.text}</Text>}
       </Box>
-      {mod.isHealthy ? <Text dimColor={isOff}>{mod.description}</Text> : <Text color="error">{mod.description}</Text>}
-      <Text dimColor>{placeLine(mod)}</Text>
-      {asked === '' ? null : <Text>{asked}</Text>}
+      <Text color={isBroken ? 'error' : undefined} dimColor={!isBroken}>{mod.description}</Text>
+      {more === '' ? null : <Text dimColor>{more}</Text>}
     </Box>
   )
 }
@@ -120,11 +100,12 @@ function installRow(ui: Ui, view: View, install: Install) {
   const { Box, Button, Text } = ui
 
   return (
-    <Box key={`install-${install.mod}`} flexDirection="column">
+    <Box key={`${view.surface === 'desktop' ? 'mod' : 'install'}-${install.mod}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
-        <Text bold>{install.mod}</Text>
-        <Text dimColor wrap="truncate">{install.summary}</Text>
+        <Text bold>{view.surface === 'desktop' ? install.title : install.mod}</Text>
+        {view.surface === 'desktop' ? null : <Text dimColor wrap="truncate">{install.summary}</Text>}
       </Box>
+      {view.surface === 'desktop' ? <Text dimColor>{install.summary}</Text> : null}
       <Box flexDirection="row" columnGap={1} alignItems="center">
         <Button key={`copy-${install.mod}`} label={catalogWords().copy} variant="secondary" onPress={(press: unknown) => view.onCopy(install.command, press)} />
         <Text>{install.command}</Text>
@@ -144,7 +125,7 @@ function installSection(ui: Ui, view: View, head: unknown) {
   return (
     <Box key="install" flexDirection="column">
       {head}
-      <Box flexDirection="column" rowGap={1} {...(view.surface === 'desktop' ? DESKTOP_INSET : {})}>
+      <Box flexDirection="column" rowGap={1}>
         <Text dimColor>{catalogWords().installLine}</Text>
         {installs.map(install => installRow(ui, view, install))}
       </Box>
@@ -176,32 +157,35 @@ function terminalTree(ui: Ui, view: View) {
   )
 }
 
+// The installed mods by what they are for; those not installed last, unless they are most of them: then the person came
+// here to install.
 function desktopTree(ui: Ui, view: View) {
-  const { Box, Svg } = ui
-  const width = Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, view.columns * PX_PER_COLUMN - PX_PER_COLUMN))
-  const health = healthOf(view.market.mods)
-  let order = 0
-  const draw = (key: string, what: unknown, build: (cue: Cue) => Drawing) => {
-    const at = order++
-    const drawing = view.stable.draw(key, { width, theme: view.theme, what }, phase => build({ phase, order: at }))
-
-    return <Svg key={key} source={drawing.source} alt={drawing.alt} width={width} height={drawing.height} isInteractive />
-  }
-  const title = headline(view.market.mods)
-  const words = catalogWords()
+  const { Box, Text } = ui
+  const { mods } = view.market
+  const health = healthOf(mods)
   const guides = guideOf(view.market, view.commands)
-  const label = (key: string, text: string, count: number) => draw(`eyebrow-${key}`, [text, count], cue => labelSvg({ width, theme: view.theme, label: text, count, cue }))
+  const missing = new Set(installsOf(view.market).map(install => install.mod))
+  const isNew = missing.size > mods.length / 2
+  const installs = installSection(ui, view, <Text bold dimColor>{catalogWords().install}</Text>)
 
   return (
-    <Box flexDirection="column" rowGap={1}>
-      {draw('head', [title, health], cue => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? 'danger' : null, cue }))}
-      {installSection(ui, view, label('install', words.install, installsOf(view.market).length))}
-      {groupsOf(view).map(([group, list]) => (
-        <Box key={`group-${group}`} flexDirection="column">
-          {draw(`eyebrow-${group}`, [group, list.length], cue => groupSvg({ width, theme: view.theme, group, count: list.length, cue }))}
-          <Box flexDirection="column" rowGap={1}>{list.map(mod => desktopRow(ui, mod, guideFor(guides, mod)))}</Box>
-        </Box>
-      ))}
+    <Box flexDirection="column" rowGap={2} {...DESKTOP_INSET}>
+      <Box flexDirection="column">
+        <Text bold>{headline(mods)}</Text>
+        {health.isBad ? <Text color="error">{health.text}</Text> : null}
+      </Box>
+      {isNew ? installs : null}
+      {groupsOf(view).map(([group, all]) => {
+        const list = all.filter(mod => !missing.has(mod.name))
+
+        return list.length === 0 ? null : (
+          <Box key={`group-${group}`} flexDirection="column" rowGap={1}>
+            <Text bold dimColor>{catalogWords().groups[group]}</Text>
+            {list.map(mod => desktopRow(ui, mod, guideFor(guides, mod)))}
+          </Box>
+        )
+      })}
+      {isNew ? null : installs}
     </Box>
   )
 }

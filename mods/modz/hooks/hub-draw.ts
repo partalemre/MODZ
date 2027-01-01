@@ -3,10 +3,11 @@
 // grid. Each mark wears its mod's kind colour (DESIGN.md rule C), the same wherever the mod appears; amber or red
 // take over while it waits or fails, and while its work runs the mark breathes.
 import type { HubCard } from '../types'
-import type { Drawing } from './draw'
 import { pixelGlyph, pixelWord } from './kit/pixels'
 import { DARK, LIGHT, MOTION_CSS, REDUCED, SCHEME } from './theme'
 import type { RoleName, Theme } from './theme'
+
+export type Drawing = { source: string; alt: string; height: number }
 
 // The wordmark is the panel's name, not a headline: about one line of text tall.
 const MARK = { cell: 2, pitch: 2.4, gap: 4 }
@@ -20,7 +21,7 @@ const ICON_PX = ICON.box + ICON_PAD * 2
 // as tall and centred in it, so the glyph sits on the name's line, not above it.
 const NAME_PX = 28
 
-// A small picture in one ink: only that ink's colour for both schemes, not the whole palette (svgDoc). The hub draws a
+// A small picture in one ink: only that ink's colour for both schemes, not the whole palette. The hub draws a
 // dozen of these on every redraw; with every colour each one carried some three thousand characters to the app.
 function inkDoc(o: { width: number; height: number; theme: Theme; ink: RoleName; body: string }): string {
   const cls = `.fg-${o.ink}`

@@ -314,7 +314,7 @@ const hubWords = () => pick$4(HUB);
 const badgeWord = () => pick$4({ en: "Beta", tr: "Deneme" });
 const CATALOG = {
   en: {
-    groups: { look: "Look", safety: "Safety", meter: "Meter", flow: "Flow", other: "Other" },
+    groups: { look: "Look", safety: "Safety", meter: "Usage", flow: "Work", other: "Other" },
     surfaces: { desktop: "desktop", terminal: "terminal" },
     allMods: "All mods",
     mods: (n) => count$2(n, "mod", "mods"),
@@ -334,15 +334,16 @@ const CATALOG = {
     emptyTitle: "The mod list could not be read",
     emptyLine: "The list file (marketplace.json) is missing or lists no mods.",
     install: "Not installed",
-    lead: "The mods installed here: each adds one thing to Claude Code. A red line means that mod is not working.",
+    lead: "Each mod adds one thing to Claude Code. A red line means that mod is not working.",
     installLine: "Paste a line into the message box to install that mod.",
+    onlyTerminal: "terminal only",
     copy: "Copy",
     copied: "Copied. Paste it into the message box.",
     notCopied: "Could not copy; select the line instead.",
     options: (keys) => `Options under /plugin: ${keys}`
   },
   tr: {
-    groups: { look: "Görünüm", safety: "Koruma", meter: "Ölçüm", flow: "Akış", other: "Diğer" },
+    groups: { look: "Görünüm", safety: "Güvence", meter: "Kullanım", flow: "Çalışma", other: "Diğer" },
     surfaces: { desktop: "masaüstü", terminal: "terminal" },
     allMods: "Tüm modlar",
     mods: (n) => `${n} mod`,
@@ -362,8 +363,9 @@ const CATALOG = {
     emptyTitle: "Mod listesi okunamadı",
     emptyLine: "Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.",
     install: "Kurulu değil",
-    lead: "Burada kurulu modlar: her biri Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
+    lead: "Her mod Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
     installLine: "Bir satırı mesaj kutusuna yapıştır; o mod kurulur.",
+    onlyTerminal: "yalnız terminalde",
     copy: "Kopyala",
     copied: "Kopyalandı. Mesaj kutusuna yapıştır.",
     notCopied: "Kopyalanamadı; satırı seçip kopyala.",
@@ -1305,33 +1307,33 @@ function installOf(root) {
   return { pluginsDir: match[1], market: match[2] };
 }
 
-const GROUPS = ["look", "safety", "meter", "flow", "other"];
+const GROUPS = ["flow", "safety", "meter", "look", "other"];
 const BOTH = ["desktop", "terminal"];
 const META$2 = {
-  skins: { group: "look", summary: { en: "Changes the chat's look; /skin switches it", tr: "Sohbetin görünümünü değiştirir; /skin ile seçilir" } },
-  filetree: { group: "look", summary: { en: "Files Claude touches and what changed in them", tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
-  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun değişikliklerini adım adım oynatır" } },
-  wrapped: { group: "look", summary: { en: "Your year with Claude Code: a card and a video", tr: "Claude Code ile yılın: kart ve video" } },
-  "terminal-browser": { group: "look", surfaces: ["terminal"], summary: { en: "A browser that runs in the terminal", tr: "Terminalde çalışan tarayıcı" } },
-  modz: { group: "look", summary: { en: "This pane: the hub and a catalog of every mod", tr: "Bu panel: ana sayfa ve tüm modların kataloğu" } },
-  "blast-radius": { group: "safety", upstream: "anthropics/claude-code-playground", summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },
-  "secret-guard": { group: "safety", summary: { en: "Catches secret keys before they reach disk", tr: "Gizli anahtarları diske düşmeden yakalar" } },
-  checkpoint: { group: "safety", summary: { en: "A quiet restore point before every turn", tr: "Her turdan önce sessizce bir geri dönüş noktası" } },
-  "session-budget": { group: "safety", summary: { en: "Session budget: warns at 80%, asks at 100%", tr: "Oturum bütçesi: %80'de uyarır, %100'de sorar" } },
-  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the chat ready on breaks, shows the cost", tr: "Molada sohbeti hazır tutar, bedelini gösterir" } },
-  "hud-pro": { group: "meter", summary: { en: "One line: usage allowance, chat memory, cost", tr: "Tek satır: kullanım hakkı, hafıza, maliyet" } },
-  "effort-router": { group: "meter", summary: { en: "Each turn's thinking level; lower for light asks", tr: "Her turun düşünme düzeyi; hafif işte düşürür" } },
-  handoff: { group: "flow", summary: { en: "A note for the next chat before memory fills", tr: "Sohbetin hafızası dolmadan sonraki sohbete not" } },
-  "test-badge": { group: "meter", summary: { en: "Runs tests and style checks when code changes", tr: "Kod değişince testleri ve yazım denetimini koşar" } },
-  "pr-card": { group: "meter", summary: { en: "Change request card: checks, review, merge", tr: "Değişiklik isteği kartı: kontroller, inceleme" } },
-  "savvy-progress": { group: "meter", summary: { en: "Task strip and Agents pane: progress, cost", tr: "Görev şeridi ve Ajanlar paneli: ilerleme, maliyet" } },
-  "savvy-flow": { group: "flow", summary: { en: "A planning model and five tiers of worker agents", tr: "Planlayan model ve beş katmanlı işçi ajan akışı" } },
-  projects: { group: "flow", summary: { en: "Every project: percent, plans, usage, agents", tr: "Tüm projeler: yüzde, plan, kullanım, ajan" } },
-  "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
-  "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
-  "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
-  transceiver: { group: "other", summary: { en: "Team messages (beta): across chats and computers", tr: "Deneme: sohbetler, bilgisayarlar arası ekip mesajı" } },
-  "done-ping": { group: "flow", summary: { en: "A ping when a long turn ends or Claude waits", tr: "Uzun tur bitince ya da Claude beklerken bildirim" } }
+  skins: { group: "look", title: { en: "Look", tr: "Görünüm" }, summary: { en: "Changes the chat's look; /skin switches it", tr: "Sohbetin görünümünü değiştirir; /skin ile seçilir" } },
+  filetree: { group: "flow", title: { en: "Files", tr: "Dosyalar" }, summary: { en: "Files Claude touches and what changed in them", tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
+  "replay-theater": { group: "flow", title: { en: "Watch last turn", tr: "Son turu izle" }, upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun değişikliklerini adım adım oynatır" } },
+  wrapped: { group: "look", title: { en: "Your year", tr: "Yılının özeti" }, summary: { en: "Your year with Claude Code: a card and a video", tr: "Claude Code ile yılın: kart ve video" } },
+  "terminal-browser": { group: "look", title: { en: "Terminal browser", tr: "Terminal tarayıcısı" }, surfaces: ["terminal"], summary: { en: "Shows sites and HTML pages", tr: "Siteleri ve HTML sayfalarını gösterir" } },
+  modz: { group: "look", title: { en: "This panel", tr: "Bu panel" }, summary: { en: "What Claude is doing and what it needs from you", tr: "Claude ne yapıyor, senden ne bekliyor" } },
+  "blast-radius": { group: "safety", title: { en: "Risky command brake", tr: "Riskli komut freni" }, upstream: "anthropics/claude-code-playground", summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },
+  "secret-guard": { group: "safety", title: { en: "Secret key guard", tr: "Gizli anahtar bekçisi" }, summary: { en: "Catches secret keys before they reach disk", tr: "Gizli anahtarları diske düşmeden yakalar" } },
+  checkpoint: { group: "safety", title: { en: "Restore points", tr: "Geri dönüş noktaları" }, summary: { en: "A quiet restore point before every turn", tr: "Her turdan önce sessizce bir geri dönüş noktası" } },
+  "session-budget": { group: "meter", title: { en: "Spending cap", tr: "Harcama sınırı" }, summary: { en: "For one chat: warns at 80%, asks at 100%", tr: "Bir sohbet için: %80'de uyarır, %100'de sorar" } },
+  "cache-tax": { group: "meter", title: { en: "Ready after a break", tr: "Molada hazır sohbet" }, upstream: "karanb192/cache-tax", summary: { en: "Keeps the chat ready on breaks, shows the cost", tr: "Molada sohbeti hazır tutar, bedelini gösterir" } },
+  "hud-pro": { group: "meter", title: { en: "Usage", tr: "Kullanım" }, summary: { en: "One line: usage allowance, chat memory, cost", tr: "Tek satır: kullanım hakkı, hafıza, maliyet" } },
+  "effort-router": { group: "meter", title: { en: "Thinking level", tr: "Düşünme düzeyi" }, summary: { en: "How hard Claude thought; less for light asks", tr: "Claude ne kadar düşündü; hafif işte azaltır" } },
+  handoff: { group: "flow", title: { en: "Note for the next chat", tr: "Sonraki sohbete not" }, summary: { en: "A note for the next chat before memory fills", tr: "Sohbetin hafızası dolmadan sonraki sohbete not" } },
+  "test-badge": { group: "safety", title: { en: "Tests", tr: "Testler" }, summary: { en: "Runs tests and style checks when code changes", tr: "Kod değişince testleri ve yazım denetimini koşar" } },
+  "pr-card": { group: "flow", title: { en: "Change request card", tr: "Değişiklik isteği kartı" }, summary: { en: "Do its checks pass, what did the reviewer say", tr: "Kontroller geçti mi, inceleyen ne dedi" } },
+  "savvy-progress": { group: "flow", title: { en: "Agents", tr: "Ajanlar" }, summary: { en: "Who is doing what, how long, at what cost", tr: "Kim ne yapıyor, ne kadar sürdü, ne tuttu" } },
+  "savvy-flow": { group: "flow", title: { en: "Worker agents", tr: "İşçi ajanlar" }, summary: { en: "A planning model and five tiers of worker agents", tr: "Planlayan model ve beş katmanlı işçi ajan akışı" } },
+  projects: { group: "flow", title: { en: "Projects", tr: "Projeler" }, summary: { en: "Every project: percent, plans, usage, agents", tr: "Tüm projeler: yüzde, plan, kullanım, ajan" } },
+  "plan-steps": { group: "flow", title: { en: "Plan", tr: "Plan" }, summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
+  "reflect-mod": { group: "flow", title: { en: "Remembered corrections", tr: "Hatırlanan düzeltmeler" }, summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
+  "refusal-card": { group: "flow", title: { en: "False flag report", tr: "Yanlış uyarı bildirimi" }, summary: { en: "If a turn is stopped wrongly, tell in one press", tr: "Claude haksız yere durursa tek basışta bildirir" } },
+  transceiver: { group: "other", title: { en: "Team messages", tr: "Ekip odaları" }, summary: { en: "Team messages (beta): across chats and computers", tr: "Deneme: sohbetler, bilgisayarlar arası ekip mesajı" } },
+  "done-ping": { group: "flow", title: { en: "Notifications", tr: "Bildirimler" }, summary: { en: "A ping when a long turn ends or Claude waits", tr: "Uzun tur bitince ya da Claude beklerken bildirim" } }
 };
 const GITHUB = /github\.com\/([\w.-]+)(?:\/([\w.-]+))?/;
 function githubName(url) {
@@ -1389,6 +1391,7 @@ function infoOf(facts) {
   const summary = meta?.summary === undefined ? undefined : pick$4(meta.summary);
   return {
     name,
+    title: meta?.title === undefined ? name : pick$4(meta.title),
     version: text$2(manifest?.version) ?? text$2(entry.version) ?? null,
     description: problem ?? summary ?? text$2(manifest?.description) ?? text$2(entry.description) ?? facts.note ?? (manifest ? "" : catalogWords().unreadable),
     group: meta?.group ?? "other",
@@ -1609,7 +1612,6 @@ function freshMarket($) {
   }).catch((cause) => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: "debug" })));
 }
 const hubDrawings = stableDrawings();
-const catalogDrawings = stableDrawings();
 const hubKept = { isHeld: false };
 const closeQuietly = ($, id) => $.ui.close({ id }).catch((cause) => $.ui.log(`modz: ${id} could not be closed: ${String(cause)}`, { to: "debug" }));
 const toTop = ($) => Promise.resolve().then(() => $.ui.scroll({ in: HUB_PANE, to: "start" })).catch(() => {
@@ -1619,8 +1621,6 @@ async function show($, pane, isFocused = true) {
   hubKept.isHeld = true;
   if (pane === HUB_PANE)
     hubDrawings.reset();
-  if (pane === MODS_PANE)
-    catalogDrawings.reset();
   const staged = paneOf((await $.state.get(STAGE$3)).value);
   const isMoved = staged !== pane && !(pane === HUB_PANE && staged === null);
   if (isMoved)
@@ -2462,7 +2462,7 @@ function guideOf(market, commands) {
 }
 const coreRank = (mod) => CORE.includes(mod.name) ? CORE.indexOf(mod.name) : CORE.length;
 function installsOf(market) {
-  return market.mods.filter((mod) => mod.isEnabled === null && mod.isHealthy).sort((a, b) => coreRank(a) - coreRank(b)).map((mod) => ({ mod: mod.name, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }));
+  return market.mods.filter((mod) => mod.isEnabled === null && mod.isHealthy).sort((a, b) => coreRank(a) - coreRank(b)).map((mod) => ({ mod: mod.name, title: mod.title, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }));
 }
 const commandsLine = (guide) => guide.commands.map((command) => `/${command.name}`).join(" · ");
 function guideLine(guide) {
@@ -2584,43 +2584,9 @@ const LIGHT$5 = paletteOf$4(true, {
   line: 0.32,
   alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56 }
 });
-const ROLE_NAMES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
-const FONT$3 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$3 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-function varsOf$2(palette) {
-  const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
-  const neutral = base.map((key) => `--${key}:${palette[key]}`);
-  const roles = ROLE_NAMES$1.flatMap((name) => {
-    const role = palette.roles[name];
-    return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
-  });
-  return [...neutral, ...roles].join(";");
-}
-function roleClasses() {
-  return ROLE_NAMES$1.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
-}
-const TYPE_CSS = [
-  `text{font-family:${FONT$3}}`,
-  `.num{font-family:${MONO$3};font-variant-numeric:tabular-nums}`,
-  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
-  ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
-  ".lb{font-size:12px;font-weight:500}.mi{font-size:10.5px;font-weight:500}.dp{font-size:24px;font-weight:650}",
-  ".card{fill:var(--card)}.inset{fill:var(--inset)}.track{fill:var(--track)}.line{stroke:var(--line)}.strong{stroke:var(--strong)}",
-  ".f-line{fill:var(--line)}.f-strong{fill:var(--strong)}.f-mid{fill:var(--mid)}"
-].join("");
-const MOTION_CSS$1 = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
+const MOTION_CSS = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
 const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function styleOf$1() {
-  const dark = varsOf$2(DARK$5);
-  return `<style>svg{${varsOf$2(LIGHT$5)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
-}
 const SCHEME$4 = { light: "light", dark: "dark", auto: "light dark" };
-function svgDoc$4(doc) {
-  const width = Math.round(doc.width);
-  const scheme = `:root{color-scheme:${SCHEME$4[doc.theme]}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf$1()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
-}
 function themeOf(value) {
   const name = String(value ?? "").toLowerCase();
   if (name.includes("light"))
@@ -2639,7 +2605,7 @@ function inkDoc(o) {
   const cls = `.fg-${o.ink}`;
   const dark = `{fill:${DARK$5.roles[o.ink].fg}}`;
   const css = `:root{color-scheme:${SCHEME$4[o.theme]}}${cls}{fill:${LIGHT$5.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS}${REDUCED$2}</style>${o.body}</svg>`;
 }
 function hubMarkSvg(theme) {
   const height = Math.round(MARK_ROWS * MARK$3.pitch + MARK_PAD * 2);
@@ -2739,7 +2705,7 @@ function motionCss(body) {
   const rules = motionRules(body);
   return rules === "" ? "" : `${rules}${REDUCED$1}`;
 }
-const MOTION_CSS = Object.values(RULES).join("");
+Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
 function entering(body, cue, kind = "in") {
   if (!isEntering(cue))
@@ -4298,7 +4264,7 @@ const EM_FULL = 1;
 const WIDE$2 = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
 const xml$1 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const clip$4 = (s, max) => s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
-const charEm$3 = (ch) => {
+const charEm$2 = (ch) => {
   if (WIDE$2.test(ch))
     return EM_FULL;
   if (/[\s.,:;'|!il1ıİ()[\]]/.test(ch))
@@ -4307,13 +4273,13 @@ const charEm$3 = (ch) => {
     return EM_WIDE;
   return EM_BODY;
 };
-const textWidth$1 = (s, size) => [...s].reduce((w, ch) => w + charEm$3(ch) * size, 0);
+const textWidth = (s, size) => [...s].reduce((w, ch) => w + charEm$2(ch) * size, 0);
 const fitText = (s, size, maxW) => {
-  if (textWidth$1(s, size) <= maxW)
+  if (textWidth(s, size) <= maxW)
     return s;
   let out = "";
   for (const ch of s) {
-    if (textWidth$1(out + ch + "…", size) > maxW)
+    if (textWidth(out + ch + "…", size) > maxW)
       break;
     out += ch;
   }
@@ -6992,16 +6958,16 @@ const SIZE = 12.5;
 const LINE$1 = 16;
 const PAD$5 = { x: 10, y: 8 };
 const RADIUS$2 = 8;
-const GAP$2 = 8;
+const GAP$1 = 8;
 const EDGE$3 = 4;
 const MAX_W$1 = 300;
-const BOLD$1 = 1.08;
+const BOLD = 1.08;
 function wrap$1(text, maxW, max) {
   const lines = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean).map((one) => fitText(one, SIZE, maxW))) {
     const next = line === "" ? word : `${line} ${word}`;
-    if (textWidth$1(next, SIZE) <= maxW || line === "")
+    if (textWidth(next, SIZE) <= maxW || line === "")
       line = next;
     else {
       lines.push(line);
@@ -7016,10 +6982,10 @@ function wrap$1(text, maxW, max) {
   kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW);
   return kept;
 }
-const widthOf$1 = (line) => textWidth$1(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD$1 : 1);
+const widthOf$1 = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD : 1);
 function lay(lines, innerW) {
   return lines.flatMap((line) => {
-    const labelW = line.label === undefined ? 0 : textWidth$1(`${line.label}  `, SIZE);
+    const labelW = line.label === undefined ? 0 : textWidth(`${line.label}  `, SIZE);
     const parts = wrap$1(line.text, innerW - labelW, line.max ?? 1);
     return parts.map((text, i) => ({ text, isBold: line.isBold === true, ...i === 0 && line.label !== undefined ? { label: line.label } : {}, ...line.tone === undefined ? {} : { tone: line.tone } }));
   });
@@ -7030,15 +6996,15 @@ const tspan = (l) => {
   return `${label}<tspan class="${cls}"${l.isBold ? ' font-weight="600"' : ""}>${xml$1(l.text)}</tspan>`;
 };
 function placed(target, size, box) {
-  const right = box.width - (target.x + target.halfW + GAP$2) - EDGE$3;
-  const left = target.x - target.halfW - GAP$2 - EDGE$3;
-  const x = right >= size.w || right >= left ? target.x + target.halfW + GAP$2 : target.x - target.halfW - GAP$2 - size.w;
+  const right = box.width - (target.x + target.halfW + GAP$1) - EDGE$3;
+  const left = target.x - target.halfW - GAP$1 - EDGE$3;
+  const x = right >= size.w || right >= left ? target.x + target.halfW + GAP$1 : target.x - target.halfW - GAP$1 - size.w;
   const clampX = Math.min(Math.max(EDGE$3, x), box.width - EDGE$3 - size.w);
   const y = Math.min(Math.max(EDGE$3, target.y - size.h / 2), box.height - EDGE$3 - size.h);
   return { x: clampX, y };
 }
 function cardSvg(id, lines, target, box) {
-  const room = Math.max(Math.max(target.x, box.width - target.x) - target.halfW - GAP$2 - EDGE$3 * 2, 140);
+  const room = Math.max(Math.max(target.x, box.width - target.x) - target.halfW - GAP$1 - EDGE$3 * 2, 140);
   const natural = Math.max(...lines.map(widthOf$1)) + PAD$5.x * 2;
   const w = Math.ceil(Math.min(MAX_W$1, room, natural));
   const laid = lay(lines, w - PAD$5.x * 2);
@@ -9549,36 +9515,36 @@ function boxColor(role) {
 
 const SANS$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
 const MONO$2 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-const PX_PER_COLUMN$4 = 9;
-const MONO_EM$2 = 0.6;
+const PX_PER_COLUMN$3 = 9;
+const MONO_EM$1 = 0.6;
 const BOLD_FROM$1 = 600;
 const BOLD_WIDEN$1 = 1.06;
 const ENTITIES$1 = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const MOTION$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-const esc$2 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES$1[ch] ?? ch);
+const esc$1 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES$1[ch] ?? ch);
 const px$2 = (value) => String(Math.round(value * 10) / 10);
 const NARROW_CHAR = /[\s.,:;'|!il1()[\]ıjtf`]/;
 const WIDE_CHAR = /[A-ZÇĞİÖŞÜmwMW@%]/;
 const NARROW_EM$1 = 0.3;
-const WIDE_EM$2 = 0.72;
+const WIDE_EM$1 = 0.72;
 const PLAIN_EM = 0.56;
-function charEm$2(ch) {
+function charEm$1(ch) {
   if (NARROW_CHAR.test(ch))
     return NARROW_EM$1;
-  return WIDE_CHAR.test(ch) ? WIDE_EM$2 : PLAIN_EM;
+  return WIDE_CHAR.test(ch) ? WIDE_EM$1 : PLAIN_EM;
 }
-function measure$4(text, font) {
+function measure$3(text, font) {
   const chars = [...text];
-  const em = font.isMono === true ? chars.length * MONO_EM$2 : chars.reduce((sum, ch) => sum + charEm$2(ch), 0);
+  const em = font.isMono === true ? chars.length * MONO_EM$1 : chars.reduce((sum, ch) => sum + charEm$1(ch), 0);
   const widen = (font.weight ?? 0) >= BOLD_FROM$1 ? BOLD_WIDEN$1 : 1;
   return em * font.size * widen;
 }
 function cut$1(text, box) {
   const { width, font, isFromStart } = box;
-  if (measure$4(text, font) <= width)
+  if (measure$3(text, font) <= width)
     return text;
   const chars = [...text];
-  while (chars.length > 1 && measure$4(`${chars.join("")}…`, font) > width) {
+  while (chars.length > 1 && measure$3(`${chars.join("")}…`, font) > width) {
     if (isFromStart)
       chars.shift();
     else
@@ -9586,14 +9552,14 @@ function cut$1(text, box) {
   }
   return isFromStart ? `…${chars.join("")}` : `${chars.join("")}…`;
 }
-const fit$3 = (text, width, font) => cut$1(text, { width, font, isFromStart: false });
+const fit$2 = (text, width, font) => cut$1(text, { width, font, isFromStart: false });
 const fitStart$1 = (text, width, font) => cut$1(text, { width, font, isFromStart: true });
 function wrap(text, width, spec) {
   const lines = [];
   let current = "";
   for (const word of text.split(/\s+/).filter((part) => part !== "")) {
     const next = current === "" ? word : `${current} ${word}`;
-    if (current === "" || measure$4(next, spec.font) <= width)
+    if (current === "" || measure$3(next, spec.font) <= width)
       current = next;
     else {
       lines.push(current);
@@ -9603,13 +9569,13 @@ function wrap(text, width, spec) {
   if (current !== "")
     lines.push(current);
   if (lines.length <= spec.maxLines)
-    return lines.map((line) => fit$3(line, width, spec.font));
+    return lines.map((line) => fit$2(line, width, spec.font));
   const kept = lines.slice(0, spec.maxLines);
   const last = kept.length - 1;
-  return kept.map((line, index) => index === last ? fit$3(`${line} ${lines.slice(spec.maxLines).join(" ")}`, width, spec.font) : line);
+  return kept.map((line, index) => index === last ? fit$2(`${line} ${lines.slice(spec.maxLines).join(" ")}`, width, spec.font) : line);
 }
 function svgWidth$1(columns, range) {
-  const room = (columns - (range.reserve ?? 0)) * PX_PER_COLUMN$4;
+  const room = (columns - (range.reserve ?? 0)) * PX_PER_COLUMN$3;
   return Math.round(Math.max(range.min, Math.min(range.max, room)));
 }
 function svgDoc$3(spec) {
@@ -9625,13 +9591,13 @@ function text$1(spec) {
     attrs.push(`text-anchor="${spec.anchor}"`);
   if (spec.isMono === true)
     attrs.push('class="mono"');
-  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc$2(spec.text)}</text>`;
+  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc$1(spec.text)}</text>`;
 }
 function runs$1(spec) {
   const spans = spec.parts.map((part) => {
     const weight = part.weight === undefined ? "" : ` font-weight="${part.weight}"`;
     const mono = part.isMono === true ? ' class="mono"' : "";
-    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc$2(part.text)}</tspan>`;
+    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc$1(part.text)}</tspan>`;
   });
   return `<text x="${px$2(spec.x)}" y="${px$2(spec.y)}" font-size="${spec.size}">${spans.join("")}</text>`;
 }
@@ -9802,15 +9768,15 @@ const LABEL_LINES = 2;
 const drawing = (frame, spec) => ({ source: svgDoc$3({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
   const joiner = spec.joiner ?? " ";
-  const isRestInline = spec.rest === "" || measure$4(`${spec.lead}${joiner}${spec.rest}`, LEAD) <= room;
+  const isRestInline = spec.rest === "" || measure$3(`${spec.lead}${joiner}${spec.rest}`, LEAD) <= room;
   const rest = isRestInline ? [] : wrap(spec.rest, room, { font: SUB, maxLines: LABEL_LINES }).map((part) => ({ text: part, ink: "mid" }));
-  const meta = spec.meta === "" ? [] : [{ text: fit$3(spec.meta, room, SUB), ink: "lo" }];
+  const meta = spec.meta === "" ? [] : [{ text: fit$2(spec.meta, room, SUB), ink: "lo" }];
   return { inline: isRestInline && spec.rest !== "" ? `${joiner}${spec.rest}` : "", sub: [...rest, ...meta] };
 }
-function headSvg$2(frame, spec) {
+function headSvg$1(frame, spec) {
   const room = frame.width;
   const lines = headLines(room, spec);
-  const lead = fit$3(spec.lead, room, LEAD);
+  const lead = fit$2(spec.lead, room, LEAD);
   const subs = lines.sub.map((part, index) => text$1({ ...SUB, x: 0, y: HEAD_LEAD_Y + SUB_LINE_H * (index + 1), text: part.text, ink: part.ink }));
   const body = runs$1({ x: 0, y: HEAD_LEAD_Y, size: LEAD.size, parts: [{ text: lead, ink: "hi", weight: LEAD.weight }, { text: lines.inline, ink: "mid", weight: 500 }] }) + subs.join("");
   const height = HEAD_LEAD_Y + SUB_LINE_H * lines.sub.length + HEAD_PAD_BOTTOM;
@@ -9853,10 +9819,10 @@ const FILE_NAME = { size: 12.5 };
 const FILE_DIR = { size: 11 };
 const TAG$1 = { size: 11 };
 const countsOf$2 = (file) => `+${file.added} −${file.removed}`;
-const rightOfFile = (file) => measure$4(countsOf$2(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG$1) + STAT_GAP : 0);
-const fileFits = (frame, file) => FILE_X + measure$4(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
+const rightOfFile = (file) => measure$3(countsOf$2(file), META$1) + (file.isRemoved ? measure$3(words$4().willDelete, TAG$1) + STAT_GAP : 0);
+const fileFits = (frame, file) => FILE_X + measure$3(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
 function fileRow$1(frame, file, at) {
-  const countsW = measure$4(countsOf$2(file), META$1);
+  const countsW = measure$3(countsOf$2(file), META$1);
   const room = frame.width - FILE_X - STAT_GAP - rightOfFile(file);
   const cut = file.path.lastIndexOf("/");
   const name = at.isTall && cut >= 0 ? file.path.slice(cut + 1) : file.path;
@@ -9878,11 +9844,11 @@ function diffstatSvg(frame, pending, isListed = false) {
   const total = pending.added + pending.removed;
   const sumFont = { size: 13, isMono: true };
   const summary = runs$1({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
-  const sumW = measure$4(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP;
+  const sumW = measure$3(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP;
   const blocks = bar$2({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
   const parts = [words$4().linesChanged, pending.remove > 0 ? words$4().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
   const noteX = sumW + STAT_BAR_W + STAT_GAP;
-  const isNoteBeside = noteX + measure$4(parts, { size: 11.5 }) <= frame.width;
+  const isNoteBeside = noteX + measure$3(parts, { size: 11.5 }) <= frame.width;
   const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
   const drawn = isListed ? [] : pending.files;
@@ -10079,7 +10045,7 @@ function confirmCard(ui, pending, opts) {
   const { Box, Button } = ui;
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$3, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$4();
-  const head = headSvg$2(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
+  const head = headSvg$1(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
   const confirm = confirmOf();
   const listed = undoFiles(ui, pending, opts);
   return cardColumn(ui, { borderStyle: "single", borderColor: boxColor("amber"), paddingX: 2, paddingY: 1, rowGap: 1 }, [
@@ -10214,7 +10180,7 @@ function paneTree$2(ui, view, opts) {
   const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
   const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
   const meta = turns === count ? "" : said.hubDetail(count);
-  const head = headSvg$2(frame, { label: said.title, meta, ...lead });
+  const head = headSvg$1(frame, { label: said.title, meta, ...lead });
   const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0;
   return cardColumn(ui, { rowGap: 1, paddingBottom: hasCards ? CARD_ROOM : 0 }, [
     picture$1(ui, head, "cp-head", { shows: { lead, turns, count, frame } }),
@@ -11032,7 +10998,7 @@ const GIT_COLOR = {
 };
 
 const BOLD_WIDTH = 1.07;
-function measure$3(text, size, isBold = false) {
+function measure$2(text, size, isBold = false) {
   const plain = [...text].reduce((sum, ch) => {
     if ("iljtfıI.,:;|!'` ".includes(ch))
       return sum + size * 0.3;
@@ -11044,14 +11010,14 @@ function measure$3(text, size, isBold = false) {
 }
 function fitMiddle(text, width, font) {
   const { size, isBold = false } = font;
-  if (measure$3(text, size, isBold) <= width)
+  if (measure$2(text, size, isBold) <= width)
     return text;
   const chars = [...text];
   let keep = chars.length - 1;
   while (keep > 2) {
     const head = Math.ceil(keep / 2);
     const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
-    if (measure$3(cut, size, isBold) <= width)
+    if (measure$2(cut, size, isBold) <= width)
       return cut;
     keep -= 1;
   }
@@ -11211,7 +11177,7 @@ function metaOf$2(ctx, r) {
   }
   return t.diff[n.id] || n.kind !== "file" ? "" : stamp$1(n.mtime, ctx.now);
 }
-const fit$2 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
+const fit$1 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
 function gitColorOf(status, theme) {
   if (status === "D" || status === "U")
     return theme.urgent;
@@ -11273,7 +11239,7 @@ function terminalRow$2(ctx, r) {
     { t: "  ".repeat(r.depth) },
     { t: caret, c: theme.muted },
     lit ? { t: glyph + " ", sh: tone, dim: isDim, one: true } : { t: glyph + " ", c: colors.icon },
-    lit ? { t: fit$2(n.name, cols), sh: tone, dim: isDim, b: isBright } : { t: fit$2(n.name, cols), c: colors.name, b: n.id === t.selected, s: status === "D" && n.kind !== "dir" }
+    lit ? { t: fit$1(n.name, cols), sh: tone, dim: isDim, b: isBright } : { t: fit$1(n.name, cols), c: colors.name, b: n.id === t.selected, s: status === "D" && n.kind !== "dir" }
   ];
   const right = [];
   if (cost)
@@ -11333,10 +11299,10 @@ function desktopRight(ctx, r, role) {
   const meta = metaOf$2(ctx, r);
   return { must: changeMark(ctx, n), may: [...lines, ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
 }
-const widthOf = (segs) => measure$3(segs.map((x) => x.t).join(""), NAME_PX);
+const widthOf = (segs) => measure$2(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
   const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL$1 - (r.node.kind === "dir" ? BUTTON_PAD_PX : 0);
-  const whole = measure$3(r.node.name, NAME_PX, isBold);
+  const whole = measure$2(r.node.name, NAME_PX, isBold);
   const must = room - widthOf(right.must) < MIN_NAME_PX ? [] : right.must;
   const kept = [...must];
   for (const seg of right.may)
@@ -14268,7 +14234,7 @@ const BANNER_H = 72;
 const MAX_CRABS = 6;
 const PAD$2 = 14;
 const CRAB = { w: 30, feet: 26, scale: 1 };
-const GAP$1 = CRAB.w + 2;
+const GAP = CRAB.w + 2;
 const HIT = { halfW: 16, halfH: 15 };
 const MORE$1 = { size: 11, top: 8, h: 16, room: 26 };
 const RADIUS = 10;
@@ -14277,10 +14243,10 @@ const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: "#1F1E1D" };
 const ROW_HELPERS_MAX = 3;
 const STATES = ["working", "waiting", "idle"];
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
-const PX_PER_COLUMN$3 = 9;
+const PX_PER_COLUMN$2 = 9;
 const PADDING_COLUMNS = 2;
 const WIDTH$2 = { min: 320, max: 900 };
-const villageWidth = (columns) => Math.max(WIDTH$2.min, Math.min(WIDTH$2.max, (columns - PADDING_COLUMNS) * PX_PER_COLUMN$3));
+const villageWidth = (columns) => Math.max(WIDTH$2.min, Math.min(WIDTH$2.max, (columns - PADDING_COLUMNS) * PX_PER_COLUMN$2));
 const objOf = (value) => typeof value === "object" && value !== null ? value : null;
 const textOf$1 = (value) => typeof value === "string" ? value : "";
 const listOf$1 = (value) => Array.isArray(value) ? value.flatMap((one) => objOf(one) ?? []) : [];
@@ -14338,11 +14304,11 @@ function countsOf$1(chats) {
 function placesOf(progress, span) {
   const order = progress.map((share, i) => ({ i, x: span.x0 + (span.x1 - span.x0) * Math.min(1, Math.max(0, share)) }));
   order.sort((a, b) => a.x - b.x || a.i - b.i);
-  order.forEach((one, k) => one.x = Math.max(one.x, (order[k - 1]?.x ?? -1 / 0) + GAP$1));
+  order.forEach((one, k) => one.x = Math.max(one.x, (order[k - 1]?.x ?? -1 / 0) + GAP));
   for (let k = order.length - 1;k >= 0; k -= 1) {
     const one = order[k];
     if (one !== undefined)
-      one.x = Math.max(span.x0, Math.min(one.x, (order[k + 1]?.x ?? span.x1 + GAP$1) - GAP$1));
+      one.x = Math.max(span.x0, Math.min(one.x, (order[k + 1]?.x ?? span.x1 + GAP) - GAP));
   }
   return progress.map((_, i) => order.find((one) => one.i === i)?.x ?? span.x0);
 }
@@ -14393,7 +14359,7 @@ const moreText = (more, width) => {
   if (more <= 0)
     return "";
   const text = `+${more}`;
-  const w = Math.ceil(textWidth$1(text, MORE$1.size)) + 10;
+  const w = Math.ceil(textWidth(text, MORE$1.size)) + 10;
   return `<rect class="cbg" x="${width - 8 - w}" y="${MORE$1.top}" width="${w}" height="${MORE$1.h}" rx="5"/><text class="ct" x="${width - 8 - w / 2}" y="${MORE$1.top + 12}" text-anchor="middle" font-family="${FONT$2}" font-size="${MORE$1.size}" font-weight="600">${text}</text>`;
 };
 function altOf(chats, more) {
@@ -14826,9 +14792,9 @@ const CHECK_ROLE = { pending: "kiln", pass: "moss", fail: "flare", skipped: "lo"
 
 const SANS = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
 const MONO$1 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-const PX_PER_COLUMN$2 = 7;
+const PX_PER_COLUMN$1 = 7;
 const PANE_PX_PER_COLUMN = 9;
-const MONO_EM$1 = 0.6;
+const MONO_EM = 0.6;
 const BOLD_FROM = 600;
 const BOLD_WIDEN = 1.06;
 const ICON_GRID = 24;
@@ -14851,35 +14817,35 @@ const ICONS = {
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   chevron: '<path d="M10 7l5 5-5 5"/>'
 };
-const esc$1 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES[ch] ?? ch);
+const esc = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES[ch] ?? ch);
 const px = (value) => String(Math.round(value * 10) / 10);
 const NARROW_EM = 0.3;
-const WIDE_EM$1 = 0.72;
+const WIDE_EM = 0.72;
 const OTHER_EM = 0.56;
-function charEm$1(ch) {
+function charEm(ch) {
   if (/[\s.,:;'|!il1()[\]ıjtf`]/.test(ch))
     return NARROW_EM;
-  return /[A-ZÇĞİÖŞÜmwMW@%]/.test(ch) ? WIDE_EM$1 : OTHER_EM;
+  return /[A-ZÇĞİÖŞÜmwMW@%]/.test(ch) ? WIDE_EM : OTHER_EM;
 }
-function measure$2(text, font) {
+function measure$1(text, font) {
   const chars = [...text];
-  const em = font.isMono === true ? chars.length * MONO_EM$1 : chars.reduce((sum, ch) => sum + charEm$1(ch), 0);
+  const em = font.isMono === true ? chars.length * MONO_EM : chars.reduce((sum, ch) => sum + charEm(ch), 0);
   const widen = (font.weight ?? 0) >= BOLD_FROM ? BOLD_WIDEN : 1;
   return em * font.size * widen;
 }
-function fit$1(text, width, font) {
-  if (measure$2(text, font) <= width)
+function fit(text, width, font) {
+  if (measure$1(text, font) <= width)
     return text;
   const chars = [...text];
-  while (chars.length > 1 && measure$2(`${chars.join("")}…`, font) > width)
+  while (chars.length > 1 && measure$1(`${chars.join("")}…`, font) > width)
     chars.pop();
   return `${chars.join("")}…`;
 }
 function fitStart(text, width, font) {
-  if (measure$2(text, font) <= width)
+  if (measure$1(text, font) <= width)
     return text;
   const chars = [...text];
-  while (chars.length > 1 && measure$2(`…${chars.join("")}`, font) > width)
+  while (chars.length > 1 && measure$1(`…${chars.join("")}`, font) > width)
     chars.shift();
   return `…${chars.join("")}`;
 }
@@ -14887,7 +14853,7 @@ function breakWord(word, width, font) {
   const pieces = [];
   let piece = "";
   for (const ch of word) {
-    if (piece !== "" && measure$2(piece + ch, font) > width) {
+    if (piece !== "" && measure$1(piece + ch, font) > width) {
       pieces.push(piece);
       piece = "";
     }
@@ -14900,7 +14866,7 @@ function wrapText(text, box) {
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean).flatMap((part) => breakWord(part, box.width, box.font))) {
     const tried = line === "" ? word : `${line} ${word}`;
-    if (line !== "" && measure$2(tried, box.font) > box.width) {
+    if (line !== "" && measure$1(tried, box.font) > box.width) {
       lines.push(line);
       line = word;
     } else
@@ -14911,11 +14877,11 @@ function wrapText(text, box) {
   if (lines.length <= box.maxLines)
     return lines;
   const kept = lines.slice(0, box.maxLines);
-  kept[box.maxLines - 1] = fit$1(`${kept[box.maxLines - 1]} ${lines[box.maxLines]}`, box.width, box.font);
+  kept[box.maxLines - 1] = fit(`${kept[box.maxLines - 1]} ${lines[box.maxLines]}`, box.width, box.font);
   return kept;
 }
 function svgWidth(columns, range) {
-  const room = (columns - (range.reserve ?? 0)) * (range.isBand === true ? PX_PER_COLUMN$2 : PANE_PX_PER_COLUMN);
+  const room = (columns - (range.reserve ?? 0)) * (range.isBand === true ? PX_PER_COLUMN$1 : PANE_PX_PER_COLUMN);
   return Math.round(Math.max(range.min, Math.min(range.max, room)));
 }
 function svgDoc$1(spec) {
@@ -14931,13 +14897,13 @@ function text(spec) {
     attrs.push(`text-anchor="${spec.anchor}"`);
   if (spec.isMono === true)
     attrs.push('class="mono"');
-  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc$1(spec.text)}</text>`;
+  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc(spec.text)}</text>`;
 }
 function runs(spec) {
   const spans = spec.parts.map((part) => {
     const weight = part.weight === undefined ? "" : ` font-weight="${part.weight}"`;
     const mono = part.isMono === true ? ' class="mono"' : "";
-    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc$1(part.text)}</tspan>`;
+    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc(part.text)}</tspan>`;
   });
   return `<text x="${px(spec.x)}" y="${px(spec.y)}" font-size="${spec.size}">${spans.join("")}</text>`;
 }
@@ -15212,12 +15178,12 @@ function dotOf(state, at) {
 function checkRowSvg(frame, spec) {
   const { check } = spec;
   const label = words$1().ci.states[check.state];
-  const room = frame.width - NAME_X - measure$2(label, STATE) - STATE_GAP;
+  const room = frame.width - NAME_X - measure$1(label, STATE) - STATE_GAP;
   const rails = [
     spec.isFirst ? "" : rect({ x: DOT_X - 0.5, y: 0, w: 1, h: ROW_H / 2 - DOT_R - 1, fill: "strong" }),
     spec.isLast ? "" : rect({ x: DOT_X - 0.5, y: ROW_H / 2 + DOT_R + 1, w: 1, h: ROW_H / 2 - DOT_R - 1, fill: "strong" })
   ].join("");
-  const body = rails + dotOf(check.state, { cy: ROW_H / 2 }) + text({ ...NAME$1, x: NAME_X, y: 16.5, text: fit$1(check.name, room, NAME$1), ink: check.state === "skipped" ? "lo" : "hi" }) + text({ ...STATE, x: frame.width, y: 16.5, text: label, ink: check.state === "pass" ? "lo" : CHECK_ROLE[check.state], anchor: "end" });
+  const body = rails + dotOf(check.state, { cy: ROW_H / 2 }) + text({ ...NAME$1, x: NAME_X, y: 16.5, text: fit(check.name, room, NAME$1), ink: check.state === "skipped" ? "lo" : "hi" }) + text({ ...STATE, x: frame.width, y: 16.5, text: label, ink: check.state === "pass" ? "lo" : CHECK_ROLE[check.state], anchor: "end" });
   const source = svgDoc$1({ width: frame.width, height: ROW_H, mode: frame.mode, body });
   return { source, width: frame.width, height: ROW_H, alt: `${check.name}: ${label}` };
 }
@@ -15369,9 +15335,9 @@ function verdictSvg(frame, verdict) {
 }
 function localRow(frame, row, spec) {
   const { top, meter } = spec;
-  const room = frame.width - LOCAL_NAME_X - measure$2(row.result, RESULT) - LOCAL_GAP;
-  const command = row.command === null ? "" : text({ ...COMMAND, x: LOCAL_NAME_X, y: top + LOCAL_COMMAND_BASE, text: fit$1(row.command, frame.width - LOCAL_NAME_X, COMMAND), ink: "lo" });
-  const svg = dotOf(row.state, { cy: top + LOCAL_DOT_Y, role: row.role }) + text({ ...NAME, x: LOCAL_NAME_X, y: top + LOCAL_NAME_BASE, text: fit$1(row.name, room, NAME), ink: "hi" }) + text({ ...RESULT, x: frame.width, y: top + LOCAL_NAME_BASE, text: row.result, ink: row.role, anchor: "end" }) + command;
+  const room = frame.width - LOCAL_NAME_X - measure$1(row.result, RESULT) - LOCAL_GAP;
+  const command = row.command === null ? "" : text({ ...COMMAND, x: LOCAL_NAME_X, y: top + LOCAL_COMMAND_BASE, text: fit(row.command, frame.width - LOCAL_NAME_X, COMMAND), ink: "lo" });
+  const svg = dotOf(row.state, { cy: top + LOCAL_DOT_Y, role: row.role }) + text({ ...NAME, x: LOCAL_NAME_X, y: top + LOCAL_NAME_BASE, text: fit(row.name, room, NAME), ink: "hi" }) + text({ ...RESULT, x: frame.width, y: top + LOCAL_NAME_BASE, text: row.result, ink: row.role, anchor: "end" }) + command;
   const height = row.command === null ? BARE_ROW_H : LOCAL_ROW_H;
   if (meter === null)
     return { svg, height };
@@ -15395,16 +15361,16 @@ function localPartSvg(frame, part) {
 }
 function fileHeadSvg(frame, spec) {
   const { count } = spec;
-  const room = frame.width - 34 - measure$2(count, META) - EDGE;
+  const room = frame.width - 34 - measure$1(count, META) - EDGE;
   const path = spec.file ?? words$1().noFile;
   const cut = path.lastIndexOf("/");
-  const name = fit$1(path.slice(cut + 1), room, PATH);
-  const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure$2(name, PATH)), { size: PATH.size });
+  const name = fit(path.slice(cut + 1), room, PATH);
+  const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure$1(name, PATH)), { size: PATH.size });
   const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: "lo", anchor: "end" });
   return { source: svgDoc$1({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` };
 }
 function tailHeadSvg(frame, title) {
-  const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE$1, x: 24, y: 16.5, text: fit$1(title, frame.width - 24, TITLE$1), ink: "hi" });
+  const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE$1, x: 24, y: 16.5, text: fit(title, frame.width - 24, TITLE$1), ink: "hi" });
   return { source: svgDoc$1({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: title };
 }
 
@@ -16320,7 +16286,7 @@ const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").repla
 const NARROW = "iljtf.,:;|!'` ·";
 const WIDE = "mwMW@%";
 const DIGIT_EM = 0.6;
-function measure$1(text, size, isMono = false) {
+function measure(text, size, isMono = false) {
   if (isMono)
     return [...text].length * size * 0.6;
   return [...text].reduce((sum, char) => {
@@ -16410,7 +16376,7 @@ function legendSvg(view, width) {
   const body = view.segments.map((segment, rank) => {
     const label = `${segment.label} `;
     const value = compact(segment.tokens);
-    const itemW = LEGEND.swatch + LEGEND.inner + measure$1(label, LEGEND.size) + measure$1(value, LEGEND.size, true);
+    const itemW = LEGEND.swatch + LEGEND.inner + measure(label, LEGEND.size) + measure(value, LEGEND.size, true);
     if (x > PAD$1 && x + itemW > PAD$1 + width) {
       row += 1;
       x = PAD$1;
@@ -16435,7 +16401,7 @@ function footSvg(spec, top) {
   const captionText = caption === "" ? "" : `<text class="f-lo" x="${noteX}" y="${captionY}" font-size="10.5">${escape(caption)}</text>`;
   return spark + note + captionText;
 }
-function headSvg$1(spec) {
+function headSvg(spec) {
   const value = spec.value === "" ? "" : `<text class="${fillOf(spec.tone)} num" x="${PAD$1}" y="${VALUE.y}" font-size="${VALUE.size}" font-weight="650">${escape(spec.value)}</text>`;
   return [
     groupLabel(words().contextTitle, { x: PAD$1, y: LABEL_Y$1 }),
@@ -16454,7 +16420,7 @@ function contextSvg(spec) {
   const foot = hasFoot ? footSvg(spec, footTop) : "";
   const alt = [words().contextTitle, spec.value, spec.meta, ...spec.view?.segments.map((segment) => `${segment.label} ${compact(segment.tokens)}`) ?? [], spec.forecast].filter((part) => part !== "").join(" · ");
   const body = dy === 0 ? middle + foot : `<g transform="translate(0 ${dy})">${middle}${foot}</g>`;
-  return svgDoc({ width: spec.width, height, body: headSvg$1(spec) + body, alt });
+  return svgDoc({ width: spec.width, height, body: headSvg(spec) + body, alt });
 }
 
 const BAR_MIN$1 = 16;
@@ -16798,7 +16764,7 @@ function statsOf(past) {
   ];
 }
 function gridOf(past, width) {
-  const widest = Math.max(...statsOf(past).map((stat) => Math.max(measure$1(stat.value, STAT.value, true), measure$1(stat.label, STAT.label))));
+  const widest = Math.max(...statsOf(past).map((stat) => Math.max(measure(stat.value, STAT.value, true), measure(stat.label, STAT.label))));
   const w = Math.max(STAT.minW, Math.ceil(widest + STAT.gap));
   return { columns: STAT_COLUMNS * w <= width ? STAT_COLUMNS : 1, w };
 }
@@ -17030,7 +16996,7 @@ function tilesSvg(spec) {
   return svgDoc({ width, height: (rowTops[rows - 1] ?? 0) + (rowHeights[rows - 1] ?? 0) + TILE.foot, body: tiles.join(""), alt, css: BREATHE_CSS });
 }
 
-const PX_PER_COLUMN$1 = 9;
+const PX_PER_COLUMN = 9;
 const BAR_MAX = 24;
 const BAR_MIN = 8;
 const ROW_CHROME = 48;
@@ -17129,7 +17095,7 @@ function metersTree(ui, view, limits) {
     }, meta)), limits.map((gauge) => terminalRow$1(ui, gauge, view)));
   }
   const tiles = limits.map((gauge) => gaugeTile(gauge, view));
-  const spec = { title: pageWords().allowanceTitle, tiles, maxWidth: view.columns * PX_PER_COLUMN$1 };
+  const spec = { title: pageWords().allowanceTitle, tiles, maxWidth: view.columns * PX_PER_COLUMN };
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) };
   return h(Svg, {
     key: "hud-tiles",
@@ -17139,7 +17105,7 @@ function metersTree(ui, view, limits) {
 function body(ui, view, usage) {
   const { Box } = ui;
   const gauges = gaugeViews(usage, view.nowMs, view.forecasts);
-  const width = view.svg === undefined ? undefined : view.columns * PX_PER_COLUMN$1;
+  const width = view.svg === undefined ? undefined : view.columns * PX_PER_COLUMN;
   const folds = view.sections.folds;
   const allowance = view.allowance;
   const limits = gauges.filter((gauge) => gauge.id !== CONTEXT);
@@ -17347,354 +17313,6 @@ function wireLife(on, options) {
   }).catch(($, e, next) => next(e));
 }
 
-const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
-const REGULAR = [
-  275,
-  305,
-  472,
-  624,
-  624,
-  919,
-  706,
-  291,
-  376,
-  376,
-  466,
-  624,
-  291,
-  466,
-  291,
-  299,
-  624,
-  458,
-  598,
-  621,
-  638,
-  612,
-  631,
-  563,
-  633,
-  631,
-  291,
-  291,
-  624,
-  624,
-  624,
-  507,
-  912,
-  668,
-  651,
-  710,
-  721,
-  590,
-  566,
-  741,
-  736,
-  262,
-  532,
-  653,
-  562,
-  868,
-  736,
-  766,
-  629,
-  766,
-  647,
-  631,
-  628,
-  731,
-  668,
-  962,
-  673,
-  649,
-  656,
-  376,
-  299,
-  376,
-  624,
-  578,
-  494,
-  546,
-  608,
-  554,
-  608,
-  565,
-  356,
-  604,
-  583,
-  241,
-  241,
-  537,
-  247,
-  864,
-  578,
-  585,
-  604,
-  604,
-  375,
-  518,
-  357,
-  578,
-  536,
-  769,
-  519,
-  537,
-  533,
-  376,
-  253,
-  376,
-  624,
-  554,
-  604,
-  241,
-  262,
-  585,
-  518,
-  578,
-  710,
-  741,
-  766,
-  631,
-  731,
-  546,
-  241,
-  578,
-  291,
-  799,
-  868,
-  578,
-  624,
-  624,
-  624,
-  291,
-  453,
-  453,
-  291,
-  624,
-  624,
-  466,
-  900,
-  900,
-  775,
-  775,
-  860,
-  762,
-  466
-];
-const BOLD = [
-  252,
-  351,
-  563,
-  666,
-  666,
-  1030,
-  739,
-  342,
-  423,
-  423,
-  479,
-  666,
-  342,
-  479,
-  342,
-  329,
-  679,
-  506,
-  637,
-  663,
-  681,
-  658,
-  678,
-  599,
-  688,
-  678,
-  342,
-  342,
-  666,
-  666,
-  666,
-  551,
-  921,
-  727,
-  688,
-  735,
-  742,
-  616,
-  592,
-  754,
-  777,
-  313,
-  595,
-  704,
-  589,
-  901,
-  762,
-  781,
-  668,
-  781,
-  688,
-  669,
-  654,
-  754,
-  715,
-  1003,
-  724,
-  702,
-  670,
-  423,
-  329,
-  423,
-  666,
-  622,
-  494,
-  584,
-  646,
-  582,
-  646,
-  595,
-  402,
-  640,
-  626,
-  281,
-  281,
-  596,
-  289,
-  926,
-  622,
-  614,
-  641,
-  642,
-  429,
-  561,
-  407,
-  622,
-  577,
-  841,
-  575,
-  591,
-  561,
-  423,
-  293,
-  423,
-  666,
-  582,
-  640,
-  281,
-  313,
-  614,
-  561,
-  622,
-  735,
-  754,
-  781,
-  669,
-  754,
-  584,
-  281,
-  622,
-  342,
-  948,
-  901,
-  622,
-  666,
-  666,
-  666,
-  342,
-  547,
-  547,
-  342,
-  695,
-  666,
-  479,
-  938,
-  938,
-  810,
-  810,
-  905,
-  762,
-  479
-];
-const PER_MILLE = 1000;
-const WEIGHT_LOW = 400;
-const WEIGHT_SPAN = 300;
-const UNKNOWN_EM = 0.6;
-const WIDE_EM = 1;
-const FIRST_WIDE = 11904;
-const TRACKING = [
-  [10.5, 0.0146],
-  [13, 0],
-  [17, -0.0195],
-  [24, -0.039]
-];
-const INDEX = new Map([...CHARS].map((char, i) => [char, i]));
-function trackingAt(size) {
-  const first = TRACKING[0] ?? [size, 0];
-  const last = TRACKING[TRACKING.length - 1] ?? first;
-  if (size <= first[0])
-    return first[1];
-  if (size >= last[0])
-    return last[1];
-  const upper = TRACKING.findIndex(([at]) => at >= size);
-  const [x0, y0] = TRACKING[upper - 1] ?? first;
-  const [x1, y1] = TRACKING[upper] ?? last;
-  return y0 + (y1 - y0) * (size - x0) / (x1 - x0);
-}
-function charEm(char, boldness) {
-  const i = INDEX.get(char);
-  if (i === undefined)
-    return (char.codePointAt(0) ?? 0) >= FIRST_WIDE ? WIDE_EM : UNKNOWN_EM;
-  const regular = REGULAR[i] ?? UNKNOWN_EM * PER_MILLE;
-  const bold = BOLD[i] ?? regular;
-  return (regular + (bold - regular) * boldness) / PER_MILLE;
-}
-function textWidth(text, size, weight = WEIGHT_LOW) {
-  const boldness = Math.max(0, Math.min(1, (weight - WEIGHT_LOW) / WEIGHT_SPAN));
-  const chars = [...text];
-  const advance = chars.reduce((sum, char) => sum + charEm(char, boldness), 0);
-  return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
-}
-
-const settled = (spec) => spec.cue === undefined ? svgDoc$4(spec) : svgDoc$4({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
-const HEAD = 44;
-const GROUP = 28;
-const TEXT_X = 16;
-const GAP = 6;
-function esc(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-const MONO_EM = 0.6;
-const META_SIZE = 11.5;
-const WEIGHT_BODY = 500;
-function measure(text, size, weight = WEIGHT_BODY) {
-  return textWidth(text, size, weight);
-}
-const monoMeasure = (text, size) => [...text].length * size * MONO_EM;
-function fit(text, width, font) {
-  const { size, weight = WEIGHT_BODY } = font;
-  if (measure(text, size, weight) <= width)
-    return text;
-  const chars = [...text];
-  while (chars.length > 1 && measure(`${chars.join("").trimEnd()}…`, size, weight) > width)
-    chars.pop();
-  return `${chars.join("").trimEnd()}…`;
-}
-function headSvg(spec) {
-  const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:${META_SIZE}px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`;
-  const title = fit(spec.title, spec.width - TEXT_X * 2 - monoMeasure(spec.meta, META_SIZE) - GAP * 2, { size: 16, weight: 600 });
-  const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc(title)}</text>${meta}`;
-  return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === "" ? "" : ` · ${spec.meta}`}`, height: HEAD };
-}
-function labelSvg(spec) {
-  const { label } = spec;
-  const count = catalogWords().mods(spec.count);
-  const body = `<text x="${TEXT_X}" y="${GROUP - 8}" style="font-size:11px;font-weight:600" class="lo">${esc(label)}</text><text x="${spec.width - TEXT_X}" y="${GROUP - 8}" text-anchor="end" style="font-size:11px" class="num lo">${esc(count)}</text>`;
-  return { source: settled({ width: spec.width, height: GROUP, theme: spec.theme, body, cue: spec.cue }), alt: `${label}: ${count}`, height: GROUP };
-}
-const groupSvg = (spec) => labelSvg({ ...spec, label: catalogWords().groups[spec.group] });
-
-const PX_PER_COLUMN = 9;
-const WIDTH_MIN = 320;
-const WIDTH_MAX = 900;
 function groupsOf(view) {
   const mods = view.market.mods;
   return GROUPS.map((group) => [group, mods.filter((mod) => mod.group === group)]).filter(([, list]) => list.length > 0);
@@ -17749,28 +17367,21 @@ function terminalRow(ui, mod, guide) {
     wrap: "truncate"
   }, asked)));
 }
-function unusualWord(mod) {
-  const words = catalogWords();
-  if (!mod.isHealthy)
-    return words.brokenWord;
-  if (mod.isEnabled === false)
-    return words.offWord;
-  return mod.isEnabled === null ? words.stateUnknown : "";
-}
 function edgeOf(mod) {
-  const version = mod.version === null ? "" : `v${mod.version}`;
-  return { text: [unusualWord(mod), version].filter(Boolean).join(" · "), color: mod.isHealthy ? undefined : "error" };
+  const { word, color } = stateOf$2(mod);
+  const name = mod.title === mod.name ? "" : mod.name;
+  return { text: [word, name].filter(Boolean).join(" · "), color };
 }
 function desktopRow(ui, mod, guide) {
   const { Box, Text } = ui;
   const edge = edgeOf(mod);
   const isOff = mod.isEnabled === false;
-  const asked = guide === null ? "" : guideLine(guide);
+  const isBroken = !mod.isHealthy;
+  const more = [guide === null ? "" : commandsLine(guide), mod.surfaces.includes("desktop") ? "" : catalogWords().onlyTerminal].filter(Boolean).join(" · ");
   return h(Box, {
     key: `mod-${mod.name}`,
     flexDirection: "column",
-    minWidth: 0,
-    ...DESKTOP_INSET
+    minWidth: 0
   }, h(Box, {
     flexDirection: "row",
     columnGap: 1
@@ -17781,31 +17392,32 @@ function desktopRow(ui, mod, guide) {
   }, h(Text, {
     bold: true,
     dimColor: isOff
-  }, mod.name)), edge.text === "" ? null : h(Text, {
-    color: edge.color,
-    dimColor: edge.color === undefined
-  }, edge.text)), mod.isHealthy ? h(Text, {
-    dimColor: isOff
-  }, mod.description) : h(Text, {
-    color: "error"
-  }, mod.description), h(Text, {
+  }, mod.title)), edge.text === "" ? null : h(Text, {
+    color: isBroken ? "error" : undefined,
+    dimColor: !isBroken
+  }, edge.text)), h(Text, {
+    color: isBroken ? "error" : undefined,
+    dimColor: !isBroken
+  }, mod.description), more === "" ? null : h(Text, {
     dimColor: true
-  }, placeLine(mod)), asked === "" ? null : h(Text, null, asked));
+  }, more));
 }
 function installRow(ui, view, install) {
   const { Box, Button, Text } = ui;
   return h(Box, {
-    key: `install-${install.mod}`,
+    key: `${view.surface === "desktop" ? "mod" : "install"}-${install.mod}`,
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
     bold: true
-  }, install.mod), h(Text, {
+  }, view.surface === "desktop" ? install.title : install.mod), view.surface === "desktop" ? null : h(Text, {
     dimColor: true,
     wrap: "truncate"
-  }, install.summary)), h(Box, {
+  }, install.summary)), view.surface === "desktop" ? h(Text, {
+    dimColor: true
+  }, install.summary) : null, h(Box, {
     flexDirection: "row",
     columnGap: 1,
     alignItems: "center"
@@ -17827,8 +17439,7 @@ function installSection(ui, view, head) {
     flexDirection: "column"
   }, head, h(Box, {
     flexDirection: "column",
-    rowGap: 1,
-    ...view.surface === "desktop" ? DESKTOP_INSET : {}
+    rowGap: 1
   }, h(Text, {
     dimColor: true
   }, catalogWords().installLine), installs.map((install) => installRow(ui, view, install))));
@@ -17864,36 +17475,37 @@ function terminalTree(ui, view) {
   }, `${words.groups[group]} · ${list.length}`), list.map((mod) => terminalRow(ui, mod, guideFor(guides, mod))))));
 }
 function desktopTree(ui, view) {
-  const { Box, Svg } = ui;
-  const width = Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, view.columns * PX_PER_COLUMN - PX_PER_COLUMN));
-  const health = healthOf(view.market.mods);
-  let order = 0;
-  const draw = (key, what, build) => {
-    const at = order++;
-    const drawing = view.stable.draw(key, { width, theme: view.theme, what }, (phase) => build({ phase, order: at }));
-    return h(Svg, {
-      key,
-      source: drawing.source,
-      alt: drawing.alt,
-      width,
-      height: drawing.height,
-      isInteractive: true
-    });
-  };
-  const title = headline$1(view.market.mods);
-  const words = catalogWords();
+  const { Box, Text } = ui;
+  const { mods } = view.market;
+  const health = healthOf(mods);
   const guides = guideOf(view.market, view.commands);
-  const label = (key, text, count) => draw(`eyebrow-${key}`, [text, count], (cue) => labelSvg({ width, theme: view.theme, label: text, count, cue }));
+  const missing = new Set(installsOf(view.market).map((install) => install.mod));
+  const isNew = missing.size > mods.length / 2;
+  const installs = installSection(ui, view, h(Text, {
+    bold: true,
+    dimColor: true
+  }, catalogWords().install));
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
-  }, draw("head", [title, health], (cue) => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? "danger" : null, cue })), installSection(ui, view, label("install", words.install, installsOf(view.market).length)), groupsOf(view).map(([group, list]) => h(Box, {
-    key: `group-${group}`,
+    rowGap: 2,
+    ...DESKTOP_INSET
+  }, h(Box, {
     flexDirection: "column"
-  }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, list.map((mod) => desktopRow(ui, mod, guideFor(guides, mod)))))));
+  }, h(Text, {
+    bold: true
+  }, headline$1(mods)), health.isBad ? h(Text, {
+    color: "error"
+  }, health.text) : null), isNew ? installs : null, groupsOf(view).map(([group, all]) => {
+    const list = all.filter((mod) => !missing.has(mod.name));
+    return list.length === 0 ? null : h(Box, {
+      key: `group-${group}`,
+      flexDirection: "column",
+      rowGap: 1
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, catalogWords().groups[group]), list.map((mod) => desktopRow(ui, mod, guideFor(guides, mod))));
+  }), isNew ? null : installs);
 }
 function modzTree(ui, view) {
   const { Box, Text } = ui;
@@ -18080,6 +17692,9 @@ function peekCard(ui, peek, at) {
     color: "diffRemoved"
   }, ` −${peek.file.removed}`)), peek.parts.map((part, i) => partOf(ui, part, { key: `${at.id}-p${i}`, isPlain: at.actions === undefined })), at.actions === undefined ? null : controls(ui, { id: at.id, actions: at.actions, words }));
 }
+
+const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
+new Map([...CHARS].map((char, i) => [char, i]));
 
 const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
@@ -19262,11 +18877,10 @@ function paneHooks(on) {
 }
 async function catalogPage($, e) {
   const ui = $.ui.resolve(e);
-  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
   const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: "debug" }));
-  const [market, commands, theme] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => []), themeNow($)]);
+  const [market, commands] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => [])]);
   keepMarket(market);
-  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, onHome, onCopy: (text, press) => copy($, text, press) }));
 }
 function footerOf($, e, modes) {
   const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));

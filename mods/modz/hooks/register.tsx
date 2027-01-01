@@ -125,6 +125,7 @@ function actionsOf($: EngineInterface): HubActions {
     onReset: () => run('resetting the hub', () => saveLayout($, () => EMPTY_LAYOUT)),
     onFold: isOpen => run('folding upkeep', () => update($, upkeepAtom, () => isOpen)),
     onIntroSeen: () => run('putting the first-time card away', () => introSeen($)),
+    onCopy: (text, press) => run('copying a line', () => copy($, text, press)),
   }
 }
 

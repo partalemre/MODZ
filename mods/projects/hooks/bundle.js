@@ -710,6 +710,42 @@ function fitIds(files, max) {
 const withoutIds = (files) => Object.fromEntries(Object.entries(files).map(([path, { ids: _ids, ...rest }]) => [path, rest]));
 const withIds = (files, ids) => Object.fromEntries(Object.entries(files).map(([path, file]) => [path, file.hours === undefined ? file : { ...file, ids: ids[path] ?? "" }]));
 
+const SLICE_BYTES = 2 * 1024 * 1024;
+const CUT_END = /\uFFFD+$/;
+const CUT_MAX_BYTES = 3;
+function bytesOf(text) {
+  let bytes = text.length;
+  for (let index = 0;index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 128)
+      continue;
+    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  }
+  return bytes;
+}
+async function readLines(read, path, offset, onLines) {
+  let at = offset;
+  let rest = "";
+  for (;; ) {
+    const raw = await read(path, { offset: at, length: SLICE_BYTES });
+    const size = bytesOf(raw);
+    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
+    const text = isLast ? raw : raw.replace(CUT_END, "");
+    at += bytesOf(text);
+    rest += text;
+    const cut = rest.lastIndexOf(`
+`) + 1;
+    if (cut > 0) {
+      if (!onLines(rest.slice(0, cut)))
+        return "";
+      rest = rest.slice(cut);
+    }
+    if (isLast || text === "")
+      return rest;
+  }
+}
+const readTail = (read, file, bytes) => read(file.path, { offset: Math.max(0, file.size - bytes), length: bytes + SLICE_BYTES });
+
 const USAGE$1 = '"usage":{"input_tokens":';
 const MODEL = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
 const COUNTS$1 = /"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/;
@@ -733,42 +769,53 @@ function replyOf$1(line, hour) {
     return null;
   return { id: named[2] ?? "", reply: { model: named[1] ?? "", hour, counts: [Number(counts[1]), Number(counts[2]), Number(counts[3]), Number(counts[4])] } };
 }
-function plainRows$1(path, text) {
-  if (text === "")
-    return "";
+function plainReader(path) {
   const replies = new Map;
   const fact = { cwd: "", title: "", first: "", last: "", tools: 0 };
-  for (const line of text.split(`
-`)) {
-    if (fact.cwd === "" && line.includes('"cwd":"'))
-      fact.cwd = grab(line, CWD);
-    const stamp = line.indexOf(STAMP$1);
-    const at = stamp >= 0 ? line.slice(stamp + STAMP$1.length, stamp + STAMP$1.length + STAMP_LENGTH) : "";
-    if (stamp >= 0) {
-      if (fact.first === "")
-        fact.first = at;
-      fact.last = at;
-    }
-    if (line.includes('"type":"custom-title"'))
-      fact.title = grab(line, CUSTOM_TITLE);
-    else if (fact.title === "" && line.includes('"type":"ai-title"'))
-      fact.title = grab(line, AI_TITLE);
-    if (!line.includes('"type":"assistant"'))
-      continue;
-    if (line.includes('"type":"tool_use"'))
-      fact.tools += 1;
-    const found = replyOf$1(line, at.slice(0, HOUR_LENGTH));
-    if (found === null)
-      continue;
-    replies.set(found.id, found.reply);
-    for (const [index, [one]] of [...line.slice(line.indexOf(USAGE$1)).matchAll(ADVISOR$1)].entries()) {
-      replies.set(`${found.id}#a${index + 1}`, { model: grab(one, ADVISOR_MODEL$1), hour: found.reply.hour, counts: [countOf$1(one, "input_tokens"), countOf$1(one, "cache_creation_input_tokens"), countOf$1(one, "cache_read_input_tokens"), countOf$1(one, "output_tokens")] });
-    }
-  }
-  const rows = [...replies].map(([id, { model, hour, counts }]) => ["R", path, id, model, hour, ...counts].join("\t"));
-  return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...rows].join(`
+  let hasText = false;
+  const take = (text) => {
+    if (text === "")
+      return;
+    hasText = true;
+    for (const line of text.split(`
+`))
+      takeLine(line, fact, replies);
+  };
+  const rows = () => {
+    if (!hasText)
+      return "";
+    const answers = [...replies].map(([id, { model, hour, counts }]) => ["R", path, id, model, hour, ...counts].join("\t"));
+    return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...answers].join(`
 `) + `
 `;
+  };
+  return { take, rows };
+}
+function takeLine(line, fact, replies) {
+  if (fact.cwd === "" && line.includes('"cwd":"'))
+    fact.cwd = grab(line, CWD);
+  const stamp = line.indexOf(STAMP$1);
+  const at = stamp >= 0 ? line.slice(stamp + STAMP$1.length, stamp + STAMP$1.length + STAMP_LENGTH) : "";
+  if (stamp >= 0) {
+    if (fact.first === "")
+      fact.first = at;
+    fact.last = at;
+  }
+  if (line.includes('"type":"custom-title"'))
+    fact.title = grab(line, CUSTOM_TITLE);
+  else if (fact.title === "" && line.includes('"type":"ai-title"'))
+    fact.title = grab(line, AI_TITLE);
+  if (!line.includes('"type":"assistant"'))
+    return;
+  if (line.includes('"type":"tool_use"'))
+    fact.tools += 1;
+  const found = replyOf$1(line, at.slice(0, HOUR_LENGTH));
+  if (found === null)
+    return;
+  replies.set(found.id, found.reply);
+  for (const [index, [one]] of [...line.slice(line.indexOf(USAGE$1)).matchAll(ADVISOR$1)].entries()) {
+    replies.set(`${found.id}#a${index + 1}`, { model: grab(one, ADVISOR_MODEL$1), hour: found.reply.hour, counts: [countOf$1(one, "input_tokens"), countOf$1(one, "cache_creation_input_tokens"), countOf$1(one, "cache_read_input_tokens"), countOf$1(one, "output_tokens")] });
+  }
 }
 
 const JSONL$3 = ".jsonl";
@@ -904,9 +951,12 @@ async function runAwk$1(io, paths) {
 async function readPlain$1(io, paths, said) {
   const rows = [];
   for (const path of paths) {
-    const text = await io.read(path).catch(() => null);
-    if (text !== null)
-      rows.push(plainRows$1(path, text));
+    const reader = plainReader(path);
+    const rest = await readLines(io.read, path, 0, (text) => (reader.take(text), true)).catch(() => null);
+    if (rest === null)
+      continue;
+    reader.take(rest);
+    rows.push(reader.rows());
   }
   if (rows.length === 0)
     throw new Error(`awk failed and no transcript could be read: ${said}`);
@@ -1316,6 +1366,14 @@ function splitGrep(stdout, paths) {
   }
   return byPath;
 }
+async function mentionsIn(io, path) {
+  const found = [];
+  const take = (text) => (found.push(...text.split(`
+`).filter(mentions)), true);
+  const rest = await readLines(io.read, path, 0, take).catch(() => "");
+  take(rest);
+  return found;
+}
 async function linesOf(io, paths) {
   const argv = ["env", "LC_ALL=C", "grep", "-F", "-H", ...CALLS.flatMap((call) => ["-e", call]), "--", ...paths];
   const done = await io.run(argv, GREP_MS).catch(() => ({ exitCode: -1, stdout: "" }));
@@ -1323,8 +1381,7 @@ async function linesOf(io, paths) {
     return splitGrep(done.stdout, paths);
   const byPath = new Map;
   for (const path of paths)
-    byPath.set(path, (await io.read(path).catch(() => "")).split(`
-`).filter(mentions));
+    byPath.set(path, await mentionsIn(io, path));
   return byPath;
 }
 const newestFirst = (a, b) => (Date.parse(b.last) || 0) - (Date.parse(a.last) || 0);
@@ -1563,56 +1620,6 @@ function filesFromCache(cacheText, project) {
   return files.filter((file) => isMine(isAgentFile(file.path) ? sessions.get(sessionOf(file.path)) ?? file.cwd : file.cwd));
 }
 
-const SLICE_BYTES = 2 * 1024 * 1024;
-const CUT_END = /\uFFFD+$/;
-const CUT_START = /^\uFFFD+/;
-const CUT_MAX_BYTES = 3;
-const MARK_CHARS = 200;
-function bytesOf(text) {
-  let bytes = text.length;
-  for (let index = 0;index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 128)
-      continue;
-    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
-  }
-  return bytes;
-}
-function markOf(text) {
-  const mark = text.slice(-MARK_CHARS);
-  const first = mark.charCodeAt(0);
-  return first >= 56320 && first <= 57343 ? mark.slice(1) : mark;
-}
-async function readLines(io, path, offset, onLines) {
-  let at = offset;
-  let rest = "";
-  for (;; ) {
-    const raw = await io.read(path, { offset: at, length: SLICE_BYTES });
-    const size = bytesOf(raw);
-    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
-    const text = isLast ? raw : raw.replace(CUT_END, "");
-    at += bytesOf(text);
-    rest += text;
-    const cut = rest.lastIndexOf(`
-`) + 1;
-    if (cut > 0) {
-      if (!onLines(rest.slice(0, cut)))
-        return "";
-      rest = rest.slice(cut);
-    }
-    if (isLast || text === "")
-      return rest;
-  }
-}
-async function markAt(io, path, end) {
-  const length = Math.min(end, MARK_CHARS);
-  if (length <= 0)
-    return "";
-  const text = (await io.read(path, { offset: end - length, length }).catch(() => "")).replace(CUT_START, "");
-  return text.endsWith(`
-`) && bytesOf(text) <= length ? text : "";
-}
-
 const TAB$2 = "\t";
 const STAMP = '"timestamp":"';
 const STAMP_CHARS = 24;
@@ -1816,7 +1823,7 @@ async function readPlain(io, paths) {
   const files = [];
   for (const path of paths) {
     const rows = { path, first: "", last: "", events: [], isWhole: true, bytes: 0 };
-    const rest = await readLines(io, path, 0, (text) => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null);
+    const rest = await readLines(io.read, path, 0, (text) => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null);
     if (rest === null)
       continue;
     if (rest !== "")
@@ -2359,6 +2366,22 @@ function foldChildren(helpers) {
     const jobs = new Map(chain.flatMap((one) => one.jobs).map((job) => [job.id, job]));
     return { ...top, ...totals(answers), jobs: [...jobs.values()] };
   });
+}
+
+const CUT_START = /^\uFFFD+/;
+const MARK_CHARS = 200;
+function markOf(text) {
+  const mark = text.slice(-MARK_CHARS);
+  const first = mark.charCodeAt(0);
+  return first >= 56320 && first <= 57343 ? mark.slice(1) : mark;
+}
+async function markAt(io, path, end) {
+  const length = Math.min(end, MARK_CHARS);
+  if (length <= 0)
+    return "";
+  const text = (await io.read(path, { offset: end - length, length }).catch(() => "")).replace(CUT_START, "");
+  return text.endsWith(`
+`) && bytesOf(text) <= length ? text : "";
 }
 
 const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
@@ -3807,7 +3830,7 @@ function keep(path, tail) {
 }
 async function goOn(io, path, tail) {
   let isKnown = false;
-  await readLines(io, path, tail.offset - bytesOf(tail.mark), (text) => {
+  await readLines(io.read, path, tail.offset - bytesOf(tail.mark), (text) => {
     const isFirst = !isKnown;
     if (isFirst && !text.startsWith(tail.mark))
       return false;
@@ -4678,7 +4701,7 @@ async function readLeftOff(io, grown, cache) {
   const known = cache.leftOff[grown.root];
   if (known?.stamp === stamp)
     return known.left;
-  const tail = await run(io, ["tail", "-c", String(TAIL_BYTES), file.path]) || await tailOf(io, file.path, TAIL_BYTES);
+  const tail = await readTail(io.read, file, TAIL_BYTES).catch(() => "");
   const left = leftOffOf(tail, file.title);
   if (isLeftOffEmpty(left))
     return known?.left ?? null;

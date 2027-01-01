@@ -10,6 +10,16 @@
   },
   "plugins": [
     {
+      "name": "starter",
+      "source": "./sets/starter",
+      "description": "Start here. One install brings the nine core mods: the panel, agents, plan, files, usage, scenery, and three safety nets."
+    },
+    {
+      "name": "everything",
+      "source": "./sets/everything",
+      "description": "All 24 mods in one install: the starter set and every extra."
+    },
+    {
       "name": "modz",
       "source": "./mods/modz",
       "description": "The MODZ panel. Opens beside the chat with a live line from every installed mod, one click to each mod's own pane.",

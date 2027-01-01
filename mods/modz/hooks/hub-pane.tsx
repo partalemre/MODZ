@@ -6,6 +6,7 @@ import type { Focus, HubRow, Section } from './hub'
 import { FOLDED_SECTION, SECTIONS } from './hub'
 import { desktopTree } from './hub-desk'
 import { firstRun, isFirstRun } from './first-run'
+import type { Install } from './guide'
 import { GLYPH } from './kit/icons'
 import type { Lead } from './lead'
 import type { NowRow } from './now'
@@ -26,6 +27,7 @@ export type HubActions = {
   onReset: () => unknown
   onFold: (isOpen: boolean) => unknown
   onIntroSeen: () => unknown
+  onCopy: (text: string, press: unknown) => unknown
 }
 
 export type HubView = {
@@ -37,6 +39,8 @@ export type HubView = {
   // The panel's one sentence (lead.ts), and whether its first-time card is still to be read (lead-desk.tsx).
   lead: Lead
   isIntroDue: boolean
+  // The line that brings the core set (guide.ts), for the first-run welcome; null when there is nothing to offer.
+  starter: Install | null
   meta: string
   surface: string
   columns: number

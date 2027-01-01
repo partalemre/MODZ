@@ -132,6 +132,58 @@ test('the first write of a turn takes one snapshot; later writes and other tools
   expect(commits(fake)).toEqual(['git commit-tree tree1 -p head1 -p commit1 -m add a feature -m Checkpoint-Head: head1\nCheckpoint-Index: tree1'])
 })
 
+// One request of the chat's, or of a helper's, read to its end: the pieces that came through.
+const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+async function announce($: any, agentId?: string) {
+  const seen: any[] = []
+  for await (const chunk of $.turn.step({ turnId: 't1', index: 0, model: 'claude-test', messageCount: 1, ...(agentId === undefined ? {} : { agentId }) })) seen.push(chunk)
+
+  return seen
+}
+const answers = (on: any, tool: () => string) =>
+  on('turn.step', async function* (_: any, e: any) {
+    yield { kind: 'tool', index: 0, id: 'call-1', name: tool() }
+    yield { kind: 'input', index: 0, json: '{"file_path":"/w/a.ts"}' }
+
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'tool_use', usage: { ...USAGE, model: e.model } }
+  })
+
+test('a request that names a file tool begins the turn\'s snapshot, the write finds it taken, and the request passes untouched', async ($: any, on: any) => {
+  const fake = newFake()
+  let tool = 'Read'
+  const clock = stub(on, fake)
+  answers(on, () => tool)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.prompt.submit({ text: 'add a feature', ...PROMPT })
+  await announce($)
+  await listed($)
+  expect(commits(fake)).toHaveLength(0)
+  tool = 'Edit'
+  await announce($, 'helper-1')
+  await listed($)
+  expect(commits(fake)).toHaveLength(0)
+  expect((await announce($)).map(chunk => [chunk.kind, chunk.name ?? chunk.json])).toEqual([['tool', 'Edit'], ['input', '{"file_path":"/w/a.ts"}']])
+  await clock.settle()
+  expect(commits(fake)).toHaveLength(1)
+  await $.tool.call({ tool: 'Edit', file_path: '/w/a.ts', old_string: 'x', new_string: 'y' })
+  await announce($)
+  await listed($)
+  expect(commits(fake)).toHaveLength(1)
+})
+
+test('with snapshots off a request that names a file tool takes none', async ($: any, on: any) => {
+  const fake = newFake()
+  stub(on, fake)
+  answers(on, () => 'Write')
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.command.run({ command: 'checkpoint', args: 'off' })
+  await $.prompt.submit({ text: 'add a feature', ...PROMPT })
+  await announce($)
+  await $.tool.call({ tool: 'Write', file_path: '/w/a.ts', content: 'x' })
+  await listed($)
+  expect(commits(fake)).toHaveLength(0)
+})
+
 test('the repository is looked up once per folder, not again on every snapshot', async ($: any, on: any) => {
   const fake = newFake()
   stub(on, fake)

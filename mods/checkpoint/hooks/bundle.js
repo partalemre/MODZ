@@ -2867,10 +2867,11 @@ async function untilSafe(e) {
   const isCleaning = CLEANS_GIT.test(String(e.command ?? ""));
   await (isCleaning ? turn.saved : turn.pending);
 }
+const isFileTool = (tool) => WRITE_TOOLS.has(tool);
 function isWrite(e) {
   const call = e;
   const path = call.file_path ?? call.notebook_path;
-  if (WRITE_TOOLS.has(String(call.tool))) {
+  if (isFileTool(String(call.tool))) {
     if (typeof path === "string")
       turn.files.add(path);
     return true;
@@ -3468,6 +3469,13 @@ function hookCommands(on, settings) {
   on("command.run", { command: TOGGLE }, async ($, e) => (await toggle($, e.args.trim().toLowerCase()), {}));
   on("command.run", { command: PANE }, async ($) => (await askForPage($), {}));
 }
+async function beginPoint($) {
+  if (!turn.isArmed || !await read($, enabledAtom) || !turn.isArmed)
+    return;
+  turn.isArmed = false;
+  const { stored, saved } = take($, { label: turn.label, number: turn.number });
+  Object.assign(turn, { pending: stored, saved });
+}
 function hookTurns(on) {
   on("prompt.submit", async ($, e, next) => (armTurn(e.text), await noteFolder($), next(e))).catch(($, e, next) => next(e));
   on("tool.call", async ($, e, next) => {
@@ -3480,14 +3488,25 @@ function hookTurns(on) {
       await noteFolder($);
     if (!isWrite(e))
       return next(e);
-    if (turn.isArmed && await read($, enabledAtom)) {
-      turn.isArmed = false;
-      const { stored, saved } = take($, { label: turn.label, number: turn.number });
-      Object.assign(turn, { pending: stored, saved });
-    }
+    await beginPoint($);
     await untilSafe(e);
     return next(e);
   }).catch(($, e, next) => next(e));
+  on("turn.step", async function* ($, e, next) {
+    if (e.agentId !== undefined || !turn.isArmed)
+      return yield* next(e);
+    const stream = next(e);
+    for await (const chunk of stream) {
+      if (chunk.kind === "tool" && isFileTool(chunk.name))
+        noteFolder($).then(() => beginPoint($)).catch(() => {
+          return;
+        });
+      yield chunk;
+    }
+    return await stream.result;
+  }).catch(async function* (_$, e, next) {
+    return yield* next(e);
+  });
   on("turn.complete", async ($, e, next) => {
     const { saved } = turn;
     const done = { files: turn.files.size, tools: sortGlyphs(turn.tools) };

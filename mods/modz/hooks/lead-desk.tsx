@@ -30,19 +30,24 @@ export function leadArea(ui: Ui, view: HubView) {
 }
 
 const UNDO_PANE = 'checkpoints'
+const LOOK_PANE = 'skins'
 
-// Shown until the person says so once (kept in `$.store`). The line on undoing stands only where that row does.
+// Shown until the person says so once (kept in `$.store`). The line on undoing stands only where that row does, and the
+// one on the shore only where Look is installed and no village shows that the shore is on already.
 export function introCard(ui: Ui, view: HubView) {
   const { Box, Button, Text } = ui
   if (!view.isIntroDue || view.isEditing || isFirstRun(view)) return null
   const words = hubWords().intro
-  const lines = view.rows.some(row => row.entry.pane === UNDO_PANE) ? [...words.lines, words.undo] : words.lines
+  const has = (pane: string) => view.rows.some(row => row.entry.pane === pane)
+  const canPickView = has(LOOK_PANE) && !view.village
+  const lines = [...words.lines, ...(has(UNDO_PANE) ? [words.undo] : []), ...(canPickView ? [words.view] : [])]
 
   return (
     <Box key="intro" flexDirection="column" rowGap={1} borderStyle="round" borderColor="subtle" paddingX={2} paddingY={1}>
       <Text key="intro-title" bold>{words.title}</Text>
       {lines.map((line, i) => <Text key={`intro-${i}`}>{line}</Text>)}
-      <Box flexDirection="row">
+      <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {canPickView ? <Button key="intro-view" label={words.pickView} variant="primary" onPress={() => view.actions.onOpen(LOOK_PANE)} /> : null}
         <Button key="intro-done" label={words.done} variant="secondary" onPress={() => view.actions.onIntroSeen()} />
       </Box>
     </Box>

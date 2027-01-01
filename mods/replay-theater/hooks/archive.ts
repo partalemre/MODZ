@@ -3,6 +3,8 @@ import { foldSession, inTimeOrder } from './history'
 import type { PastSession } from './history'
 import { eventsOfLine, MAIN, newReader } from './transcript'
 import type { LineReader, TranscriptEvent } from './transcript'
+import { readLines } from './kit/slices'
+import type { ReadRange } from './kit/slices'
 import type { Where } from './pane-io'
 
 // Reading this project's session transcripts: the folder Claude Code keeps them in (the one the session's own
@@ -17,14 +19,13 @@ type Kept = { size: number; mtimeMs: number; session: ReadSession }
 export type ArchiveIo = {
   list: (dir: string) => Promise<ArchiveEntry[]>
   read: (path: string) => Promise<string>
-  pieces: (argv: readonly string[]) => AsyncIterable<string>
+  readRange: ReadRange
   log: (line: string) => void
   kept: Map<string, Kept>
 }
 
-// The engine reads a file whole up to 4 MiB; a larger transcript streams through `dd` (`tail` writes in pieces
-// small enough to be thirty times slower), at most READ_CAP_BLOCKS of its end, so a huge one costs a bounded
-// read and its newest turns are the ones kept.
+// The engine reads a file whole up to 4 MiB; a larger transcript is read a slice at a time (kit/slices.ts), at most
+// READ_CAP_BLOCKS of its end, so a huge one costs a bounded read and its newest turns are the ones kept.
 const MIB = 1024 * 1024
 const FS_READ_MAX = 4 * MIB
 const READ_CAP_BLOCKS = 48
@@ -32,19 +33,6 @@ const KEPT_MAX = 3
 const SUBAGENTS_MAX = 64
 const SESSION_FILE = /^(.+)\.jsonl$/
 const AGENT_FILE = /^agent-(.+)\.jsonl$/
-
-// A spawned child's standard output, piece by piece; a child that wrote only errors fails the read.
-export async function* stdoutOf(stream: AsyncIterable<{ stream: string; text: string }>): AsyncGenerator<string> {
-  let errors = ''
-  let hasOutput = false
-  for await (const chunk of stream) {
-    if (chunk.stream === 'stdout') {
-      hasOutput = true
-      yield chunk.text
-    } else errors += chunk.text
-  }
-  if (!hasOutput && errors.trim() !== '') throw new Error(errors.trim())
-}
 
 const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')))
 
@@ -68,21 +56,22 @@ export async function sessionFiles(io: ArchiveIo, dir: string): Promise<SessionF
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
 }
 
-async function streamLines(io: ArchiveIo, file: { path: string; size: number }, onLine: (line: string) => void): Promise<boolean> {
+async function sliceLines(io: ArchiveIo, file: { path: string; size: number }, onLine: (line: string) => void): Promise<boolean> {
   const skip = Math.max(0, Math.ceil(file.size / MIB) - READ_CAP_BLOCKS)
   const isCut = skip > 0
   // A cut read starts inside a record: its first line is dropped.
   let isHead = isCut
-  let rest = ''
-  for await (const piece of io.pieces(['dd', `if=${file.path}`, `bs=${MIB}`, `skip=${skip}`])) {
-    const parts = (rest + piece).split('\n')
-    rest = parts.pop() ?? ''
-    for (const line of parts) {
-      if (isHead) isHead = false
-      else onLine(line)
-    }
+  const take = (line: string) => {
+    if (isHead) isHead = false
+    else onLine(line)
   }
-  if (rest !== '' && !isHead) onLine(rest)
+  const rest = await readLines(io.readRange, file.path, skip * MIB, text => {
+    // The run ends with its last line's break: nothing stands after it.
+    for (const line of text.slice(0, -1).split('\n')) take(line)
+
+    return true
+  })
+  if (rest !== '') take(rest)
 
   return isCut
 }
@@ -90,9 +79,9 @@ async function streamLines(io: ArchiveIo, file: { path: string; size: number }, 
 // Every line of a transcript, in order; true when only its end was read.
 async function eachLine(io: ArchiveIo, file: { path: string; size: number }, onLine: (line: string) => void): Promise<boolean> {
   if (file.size <= FS_READ_MAX) {
-    // A running session's file may pass the limit after it was listed; the stream below reads it then.
+    // A running session's file may pass the limit after it was listed; the slices below read it then.
     const text = await io.read(file.path).catch((error: unknown) => {
-      io.log(`replay-theater: ${file.path} read whole failed, streaming it (${why(error)})`)
+      io.log(`replay-theater: ${file.path} read whole failed, reading it in slices (${why(error)})`)
 
       return null
     })
@@ -103,7 +92,7 @@ async function eachLine(io: ArchiveIo, file: { path: string; size: number }, onL
     }
   }
 
-  return streamLines(io, file, onLine)
+  return sliceLines(io, file, onLine)
 }
 
 async function ownerOf(io: ArchiveIo, path: string): Promise<string | undefined> {

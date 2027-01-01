@@ -140,7 +140,7 @@ test('a blocked model leaves the local candidates; Try again runs one more call'
   expect((await wordsOf(pane)).texts).toContain('Could not turn these into ideas; here is what repeats.')
 })
 
-test('a chat over 4 MiB is read from its end with tail, its torn first row dropped; a failing tail only skips it', async ($, on) => {
+test('a chat over 4 MiB is read from its end, its torn first row dropped; one that cannot be read is only skipped', async ($, on) => {
   const big = { name: 'big.jsonl', size: 5 * 1024 * 1024, mtimeMs: 9 }
   const w = world(on, {
     ideas: IDEAS, lang: null,
@@ -150,9 +150,9 @@ test('a chat over 4 MiB is read from its end with tail, its torn first row dropp
   })
   await start($)
   await mine($, w)
-  expect(w.ran).toEqual([
-    ['tail', '-c', String(TAIL_BYTES), '--', `${FOLDER}/big.jsonl`],
-    ['tail', '-c', String(TAIL_BYTES), '--', `${FOLDER}/gone.jsonl`],
+  expect(w.ranged).toEqual([
+    { path: `${FOLDER}/big.jsonl`, offset: 5 * 1024 * 1024 - TAIL_BYTES },
+    { path: `${FOLDER}/gone.jsonl`, offset: 6 * 1024 * 1024 - TAIL_BYTES },
   ])
   expect(w.mined).toHaveLength(1)
   expect(w.mined[0]).toContain('"sample":"npm test"')

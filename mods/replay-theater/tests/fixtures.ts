@@ -34,10 +34,11 @@ export type World = {
   isDenying: boolean
   // What `$.env.get` answers: Turkish unless a test clears it for the English default.
   env: Record<string, string>
-  // Folder listings, what `dd` streams for a file, every command spawned, and the plugin store.
+  // Folder listings, the files too large for the engine to read whole, each range read of them (path and first byte),
+  // and the plugin store.
   dirs: Record<string, { name: string; kind: string; size: number; mtimeMs: number; isLink: boolean }[]>
-  streamed: Record<string, string>
-  spawned: string[][]
+  large: Record<string, string>
+  ranges: [string, number][]
   store: Record<string, unknown>
   reads: string[]
 }
@@ -46,25 +47,8 @@ export const newWorld = (): World => ({
   files: { '/w/README.md': 'Call greet(name) to say hi.\n', '/w/src/greet.js': 'export function greet(name) {\n  return `Hi ${name}`\n}\n' },
   ids: [], messages: () => [], modelCalls: [], reply: '1: Selam dosyasını oluşturur.', theme: 'dark', opened: [], closed: [], isPlaced: true, isDenying: false,
   env: { MODZ_LANG: 'tr' },
-  dirs: {}, streamed: {}, spawned: [], store: {}, reads: [],
+  dirs: {}, large: {}, ranges: [], store: {}, reads: [],
 })
-
-// The pieces a spawned `dd if=<path> ...` writes: the file's text cut in two mid-line, as a pipe may.
-async function* ddOf(world: World, e: any) {
-  world.spawned.push([...e.argv])
-  const path = String(e.argv.find((arg: string) => arg.startsWith('if=')) ?? '').slice('if='.length)
-  const text = world.streamed[path]
-  if (text === undefined) {
-    yield { stream: 'stderr', text: 'dd: no such file' }
-
-    return { value: { code: 1, signal: null } }
-  }
-  const half = Math.floor(text.length / 2)
-  yield { stream: 'stdout', text: text.slice(0, half) }
-  yield { stream: 'stdout', text: text.slice(half) }
-
-  return { value: { code: 0, signal: null } }
-}
 
 function answerTool(world: World, e: any) {
   world.ids.push(e.tool_use_id)
@@ -92,7 +76,8 @@ function engineIo(on: any, world: World) {
   })
   onFs(on, 'fs.read', (_: any, e: any) => {
     world.reads.push(e.path)
-    const text = world.files[e.path]
+    if (e.offset !== undefined) world.ranges.push([e.path, e.offset])
+    const text = e.offset === undefined ? world.files[e.path] : world.large[e.path]
 
     return text === undefined ? Promise.reject(new Error('ENOENT')) : { value: text }
   })
@@ -100,9 +85,6 @@ function engineIo(on: any, world: World) {
     const entries = world.dirs[e.path]
 
     return entries === undefined ? Promise.reject(new Error(`ENOENT ${e.path}`)) : { value: entries }
-  })
-  on('process.spawn', async function* (_: any, e: any) {
-    return yield* ddOf(world, e)
   })
   on('tool.call', (_: any, e: any) => answerTool(world, e))
   on('session.messages', () => ({ value: world.messages(world.ids) }))
@@ -184,7 +166,7 @@ function withArchive(world: World): World {
   const archive = archiveWorld()
   Object.assign(world.dirs, archive.dirs)
   Object.assign(world.files, archive.files)
-  world.streamed[`${DIR}/${BIG_ID}.jsonl`] = TEXTS.big
+  world.large[`${DIR}/${BIG_ID}.jsonl`] = TEXTS.big
 
   return world
 }

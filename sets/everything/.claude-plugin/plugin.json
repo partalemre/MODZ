@@ -1,0 +1,27 @@
+{
+  "name": "everything",
+  "description": "All 24 mods in one install: the starter set and every extra.",
+  "author": {
+    "name": "Faik Emre Partal",
+    "url": "https://github.com/partalemre"
+  },
+  "license": "MIT",
+  "dependencies": [
+    "starter",
+    "savvy-flow",
+    "projects",
+    "handoff",
+    "transceiver",
+    "test-badge",
+    "pr-card",
+    "replay-theater",
+    "session-budget",
+    "cache-tax",
+    "effort-router",
+    "done-ping",
+    "refusal-card",
+    "reflect-mod",
+    "wrapped",
+    "terminal-browser"
+  ]
+}

@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { SURFACES, newWorld, paneOf, plannedTurn, replayCommand, settle, setup, startWithArchive, shownText, texts } from './fixtures'
 import { archiveWorld, BIG_ID, DIR, NOW_ID, OLD_ID } from './transcripts'
 
-const MIB = String(1024 * 1024)
+const MIB = 1024 * 1024
 
 // Going back further than the last turn: this session's turns and this project's past sessions, read from
 // their transcripts, each turn replayed step by step like the live one.
@@ -40,7 +40,7 @@ for (const surface of SURFACES) {
       expect(String(press?.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     }
     expect(await pane.find({ key: 'rt-session-s-empty-open' })).toBeUndefined()
-    expect(world.spawned).toEqual([['dd', `if=${DIR}/${BIG_ID}.jsonl`, `bs=${MIB}`, 'skip=0']])
+    expect(world.ranges).toEqual([[`${DIR}/${BIG_ID}.jsonl`, 0]])
   })
 
   test(`${surface}: a past turn replays step by step, its subagent's edit too, and Finish returns to its turns`, async ($: any, on: any) => {
@@ -105,7 +105,7 @@ test('a transcript past the read cap is read from its end and says so', async ($
   await press(pane, clock, `rt-session-${BIG_ID}-open`)
 
   const shown = await shownIn(pane)
-  expect(world.spawned.at(-1)).toEqual(['dd', `if=${DIR}/${BIG_ID}.jsonl`, `bs=${MIB}`, 'skip=2'])
+  expect(world.ranges.at(-1)).toEqual([`${DIR}/${BIG_ID}.jsonl`, 2 * MIB])
   expect(shown).toContain('çok uzun sohbetin yalnızca son kısmı okundu')
   expect(shown).toContain('1 düzenleme · 1 dosya')
 })
@@ -139,7 +139,7 @@ test('list lines are kept across sessions: a session read before is not read aga
 test('a transcript that cannot be read says so in its row', async ($: any, on: any) => {
   const world = newWorld()
   const clock = await startWithArchive($, on, world)
-  delete world.streamed[`${DIR}/${BIG_ID}.jsonl`]
+  delete world.large[`${DIR}/${BIG_ID}.jsonl`]
   await replayCommand($, clock, 'sessions')
 
   expect(await shownIn(await $.ui.mount(paneOf('terminal')))).toContain('sohbet kaydı okunamadı')

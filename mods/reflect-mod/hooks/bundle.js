@@ -1255,7 +1255,7 @@ const wholeLines = (tail) => {
 };
 async function readChat(disk, o) {
   if (o.size > MAX_FILE_BYTES) {
-    const tail = await disk.tail(o.path, TAIL_BYTES).catch(() => {
+    const tail = await disk.tail(o, TAIL_BYTES).catch(() => {
       return;
     });
     return tail === undefined ? undefined : { text: wholeLines(tail), isPartial: true };
@@ -1389,6 +1389,9 @@ function ideasPane(ui, c, look) {
   const ink = { ui, p: palette(look.isLight), isDesktop: look.surface === "desktop" && ui.Svg !== undefined };
   return ui.Box({ key: "reflect:ideas", flexDirection: "column", gap: 1, children: [head(ink, c.view, look.columns), ...body(ink, c)] });
 }
+
+const SLICE_BYTES = 2 * 1024 * 1024;
+const readTail = (read, file, bytes) => read(file.path, { offset: Math.max(0, file.size - bytes), length: bytes + SLICE_BYTES });
 
 const MIN_REPEATS = 2;
 const TOP_CANDIDATES = 12;
@@ -1592,20 +1595,15 @@ const MINE_COMMAND = "mine";
 const HOME = { plugin: "reflect-mod", key: "home" };
 const MINE_TIMEOUT_MS = 30000;
 const MINE_MAX_TOKENS = 900;
-const TAIL_TIMEOUT_MS = 1e4;
 const COPIED_MS = 3000;
 const NO_SCAN = { read: 0, partial: 0, skipped: 0, hasFolder: true };
 const READING = { status: "reading", ideas: [], candidates: [], failure: null, scan: NO_SCAN };
 let isMining = false;
-async function tailOf($, path, bytes) {
-  const r = await $.process.run(["tail", "-c", String(bytes), "--", path], { timeoutMs: TAIL_TIMEOUT_MS });
-  return r.exitCode === 0 ? r.stdout : undefined;
-}
 const disk = ($) => ({
   exists: (path) => $.fs.exists(path),
   list: (path) => $.fs.list(path),
   read: (path) => $.fs.read(path),
-  tail: (path, bytes) => tailOf($, path, bytes)
+  tail: (file, bytes) => readTail((path, range) => $.fs.read(path, range), file, bytes)
 });
 const setView = ($, view) => update($, ideas, () => view);
 async function readText$1($, path) {

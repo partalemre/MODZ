@@ -36,6 +36,8 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - On Windows a test's file stand-in gets native paths: `/w/a.ts` arrives as `D:\w\a.ts`. Register it with `onFs` (`tests/on-fs.ts`), or with plain `on` when the test's world is a Windows one.
 - The engine reads the system's time zone, not `TZ`.
 
+- `/plugin` is a command of the terminal's own session. Driven as the desktop app drives it (stream-json), the engine answers "/plugin isn't available in this environment" (2.1.358, 2027-01-01; not typed in the app itself). So nothing on the desktop may tell a person to type `/plugin`: hand over `claude plugin install <mod>@modz` in a sentence for Claude, which runs in any shell on both systems.
+- A plugin may hold no code, only `dependencies`: installing it installs them all (`sets/`). Dependencies named in a marketplace entry are not followed from there: `starter` brings `modz` without the `transceiver` that `modz` alone brings, and `modz` loads without it.
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.
 - The app's Projects screen shows no mod (looked up 2027-01-01, not tried): its threads are cloud sessions, where a plugin enabled on the claude.ai account runs its hooks but what it draws is not shown, and the project's main chat is reported to load no plugin at all (anthropics/claude-code issues 120687 and 118753, open). Nothing in MODZ can change that.
 - A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start. Starting one is dearer on Windows; how much on the laptop is not measured yet.

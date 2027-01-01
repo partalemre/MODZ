@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { readRows } from '../hooks/asks-awk'
 import { plainRows } from '../hooks/asks-plain'
-import { SLICE_BYTES, bytesOf } from '../hooks/asks-slices'
+import { SLICE_BYTES, bytesOf } from '../hooks/kit/slices'
 import { chatDigest, forgetTails } from '../hooks/asks-tail'
 import { digestChat } from '../hooks/asks-turns'
 

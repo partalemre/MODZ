@@ -44,7 +44,7 @@ Set `MODZ_THEME=light` or `MODZ_THEME=dark` in the `env` block of `~/.claude/set
 
 ## How it works
 
-- After each prompt, the first `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call waits for one snapshot. Writes in parallel wait for the same snapshot, so none of them lands in it.
+- After each prompt, the first `Write`, `Edit`, `MultiEdit` or `NotebookEdit` call waits for one snapshot. It begins as soon as Claude's reply names the tool, while the file's new text is still being written, so the wait is usually over by then. Writes in parallel wait for the same snapshot, so none of them lands in it.
 - In a git repo, the work tree goes into a private index and is committed under `refs/checkpoints/<session>/<time>`. Your branch, `HEAD`, staging area and stash are never touched, and checkpoint refs are not pushed.
 - Outside a repo, a shadow repo at `~/.cache/claude-checkpoint/<folder>.git` is used. It never runs on your home folder, `/`, or the Downloads, Desktop and Documents folders themselves (a project inside them is fine). A folder's copy that no session has used for 30 days is deleted when a session starts.
 - `.gitignore` is respected. `node_modules` and new files over 5 MB (`maxFileMb`) are skipped; the undo card names the ones a point left out.

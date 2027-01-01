@@ -10,10 +10,14 @@ export type Command = { name: string; description: string; source?: string; plug
 
 export type ModGuide = { mod: string; commands: Array<{ name: string; description: string }>; options: string[] }
 
-export type Install = { mod: string; title: string; summary: string; command: string }
+// `command` is typed in the terminal's own session; `shell` in any shell. The desktop app runs no `/plugin` (its engine
+// answers "/plugin isn't available in this environment"), so there the person sends `shell` to Claude in a sentence.
+export type Install = { mod: string; title: string; summary: string; command: string; shell: string }
 
-// The set a new person is offered first, in this order; the rest follow as the catalog lists them.
-export const CORE = ['modz', 'savvy-progress', 'plan-steps', 'filetree', 'blast-radius', 'secret-guard', 'checkpoint', 'hud-pro']
+// The set a new person is offered first, in this order; the rest follow as the catalog lists them. `bin/modz sets`
+// fails when sets/starter brings other mods than these.
+export const CORE = ['modz', 'savvy-progress', 'plan-steps', 'filetree', 'blast-radius', 'secret-guard', 'checkpoint', 'hud-pro', 'skins']
+const STARTER = 'starter'
 
 const ownerOf = (command: Command): string | undefined => command.plugin?.split('@')[0]
 
@@ -31,12 +35,25 @@ export function guideOf(market: Market, commands: readonly Command[]): ModGuide[
 
 const coreRank = (mod: ModInfo): number => (CORE.includes(mod.name) ? CORE.indexOf(mod.name) : CORE.length)
 
+const linesOf = (plugin: string, market: string) => ({ command: `/plugin install ${plugin}@${market}`, shell: `claude plugin install ${plugin}@${market}` })
+
+// The one line that brings the core set, while the marketplace lists it and more than one of its mods is missing.
+export function starterOf(market: Market): Install | null {
+  const isMissing = (name: string) => market.mods.some(mod => mod.name === name && mod.isEnabled === null && mod.isHealthy)
+  if (market.sets?.includes(STARTER) !== true || CORE.filter(isMissing).length < 2) return null
+
+  return { mod: STARTER, title: catalogWords().starter.title, summary: catalogWords().starter.summary, ...linesOf(STARTER, market.name) }
+}
+
+// What the person copies: the command where it can be typed, and on the desktop a sentence that asks Claude to run it.
+export const copyLine = (install: Install, surface: string): string => (surface === 'terminal' ? install.command : catalogWords().ask(install.shell))
+
 // A mod nobody says is on is not installed (a switched-off one is, and a broken entry cannot be). Core set first.
 export function installsOf(market: Market): Install[] {
   return market.mods
     .filter(mod => mod.isEnabled === null && mod.isHealthy)
     .sort((a, b) => coreRank(a) - coreRank(b))
-    .map(mod => ({ mod: mod.name, title: mod.title, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }))
+    .map(mod => ({ mod: mod.name, title: mod.title, summary: mod.description, ...linesOf(mod.name, market.name) }))
 }
 
 export const commandsLine = (guide: ModGuide): string => guide.commands.map(command => `/${command.name}`).join(' · ')
@@ -61,7 +78,8 @@ export function helpText(market: Market, commands: readonly Command[]): string {
   const guides = guideOf(market, commands)
   const installs = installsOf(market)
   const body = guides.length === 0 ? [words.helpNone] : guides.flatMap(guideLines)
-  const rest = installs.length === 0 ? [] : ['', words.helpInstall, ...installs.map(install => `  ${install.command}`)]
+  const starter = starterOf(market)
+  const rest = installs.length === 0 ? [] : ['', words.helpInstall, ...[...(starter === null ? [] : [starter]), ...installs].map(install => `  ${install.shell}`)]
 
   return [words.helpTitle, words.helpHub, '', ...body, ...rest].join('\n')
 }

@@ -2,7 +2,8 @@
 // pictures are the small wordmark, each row's pixel mark and, with `/skin world on`, the village under the wordmark
 // (village.ts). A row's name is a plain native Button with a label that never changes (a woken engine replays a press
 // only on the same label), its key `open-<pane>`; under it the mod's own value, whole, or while it has none the
-// row's one-line description, dim. The top answers "what is happening now?" (now.ts).
+// row's one-line description, dim. The top says in one sentence whether anything is asked of the person (lead.ts), then
+// what that is and what runs (now.ts).
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
 import { FOLDED_SECTION } from './hub'
@@ -10,7 +11,8 @@ import type { Group, HubView } from './hub-pane'
 import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
 import { hubIconSvg, hubMarkSvg } from './hub-draw'
 import { paneMotion } from './kit/moving'
-import { firstRun, isFirstRun } from './first-run'
+import { firstRun } from './first-run'
+import { introCard, leadArea } from './lead-desk'
 import type { NowLine, NowRow } from './now'
 import type { Counts, VillageRow } from './village'
 import { hubWords } from './words'
@@ -99,7 +101,9 @@ function nowRow(ui: Ui, view: HubView, item: NowRow) {
   const { row } = item
   const pane = row.entry.pane
   const card = row.card
-  const value = card === null || card.detail === '' ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
+  // The plan's count stands at the top beside its bar: the row then says only the step under way.
+  const isToldAbove = card !== null && card.progress !== undefined && !item.needsYou && item.lines.length > 0
+  const value = card === null || card.detail === '' || isToldAbove ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
   const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }))
   const more = item.more > 0 ? [<Text key={`now-${pane}-more`} dimColor>{hubWords().more(item.more)}</Text>] : []
 
@@ -112,30 +116,25 @@ function heading(ui: Ui, opts: { key: string; text: string }) {
   return <Text key={opts.key} bold dimColor>{opts.text}</Text>
 }
 
-// The top: what runs, then what needs the person under its own heading; with nothing, one quiet sentence says so.
-// On first run nothing can run yet: the welcome (first-run.tsx) says what there is instead.
+// Under the panel's sentence (lead-desk.tsx): what needs the person, then what runs, each under its own heading.
 function nowArea(ui: Ui, view: HubView) {
-  const { Box, Text } = ui
+  const { Box } = ui
   const words = hubWords()
   const now = nowRows(view)
-  if (view.isEditing || isFirstRun(view)) return null
   const running = now.filter(item => !item.needsYou)
   const waiting = now.filter(item => item.needsYou)
-  // "Calm" only when nothing at all is going on: above a row that waits for the person it would contradict it.
-  const calm = now.length === 0 ? [<Text key="calm" dimColor>{`${words.idleTitle}. ${words.idleLine}`}</Text>] : []
 
   return [
-    running.length === 0 && waiting.length > 0 ? null : (
-      <Box key="now" flexDirection="column" rowGap={1}>
-        {heading(ui, { key: 'eyebrow-now', text: words.now })}
-        {calm}
-        {running.map(item => nowRow(ui, view, item))}
-      </Box>
-    ),
     waiting.length === 0 ? null : (
       <Box key="needs-you" flexDirection="column" rowGap={1}>
         {heading(ui, { key: 'eyebrow-needs-you', text: words.attention })}
         {waiting.map(item => nowRow(ui, view, item))}
+      </Box>
+    ),
+    running.length === 0 ? null : (
+      <Box key="now" flexDirection="column" rowGap={1}>
+        {heading(ui, { key: 'eyebrow-now', text: words.now })}
+        {running.map(item => nowRow(ui, view, item))}
       </Box>
     ),
   ]
@@ -248,6 +247,8 @@ export function desktopTree(ui: Ui, view: HubView) {
         <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
+      {introCard(ui, view)}
+      {leadArea(ui, view)}
       {villageArea(ui, view)}
       {nowArea(ui, view)}
       {firstRun(ui, view)}

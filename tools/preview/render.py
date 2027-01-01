@@ -41,6 +41,8 @@ THEME_KEYS = {
     "permission": "#b1b9f9", "subtle": "#878785", "inactive": "#878785", "merged": "#af87ff", "remember": "#b1b9f9",
     "planMode": "#48968c", "autoAccept": "#af87ff", "diffAdded": "#225c2b", "diffRemoved": "#7a2936",
 }
+# The light theme's own inks for the keys a word may wear: the dark ones above cannot be read on its page.
+LIGHT_KEYS = {"success": "#2c7a39", "error": "#ab2b3f", "warning": "#966c1e"}
 SPACING = {"padding": "padding", "paddingX": ("padding-left", "padding-right"), "paddingY": ("padding-top", "padding-bottom"),
            "paddingTop": "padding-top", "paddingBottom": "padding-bottom", "paddingLeft": "padding-left",
            "paddingRight": "padding-right", "margin": "margin", "marginX": ("margin-left", "margin-right"),
@@ -52,7 +54,8 @@ SPACING = {"padding": "padding", "paddingX": ("padding-left", "padding-right"), 
 def color(value, theme):
     if not value:
         return None
-    return THEME_KEYS.get(value, THEMES[theme].get(value, value))
+    keys = {**THEME_KEYS, **LIGHT_KEYS} if theme == "light" else THEME_KEYS
+    return keys.get(value, THEMES[theme].get(value, value))
 
 
 def size(value):

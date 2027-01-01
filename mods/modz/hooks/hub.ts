@@ -1,6 +1,6 @@
 // The hub's model: which panes it lists, how a mod's reported card reads, and what leads the head.
 // Pure: no `$`, so the tests and both surfaces share it.
-import type { HubCard, HubLine, HubLive, HubTone } from '../types'
+import type { HubCard, HubLine, HubLive, HubProgress, HubTone } from '../types'
 import type { Market } from './catalog'
 import { ICON_NAMES } from './kit/icons'
 import type { IconName } from './kit/icons'
@@ -115,6 +115,15 @@ function liveOf(value: unknown): HubLive | undefined {
   return typeof live.more === 'number' && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines }
 }
 
+// How far a plan has got, or nothing when the numbers cannot be steps of one.
+function progressOf(value: unknown): HubProgress | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { done, total } = value as { done?: unknown; total?: unknown }
+  const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0
+
+  return isCount(done) && isCount(total) && total > 0 && done <= total ? { done, total } : undefined
+}
+
 // A card as another mod wrote it: anything malformed is dropped rather than drawn; a row's own words are kept short.
 export function cardOf(value: unknown): HubCard | null {
   if (typeof value !== 'object' || value === null) return null
@@ -127,6 +136,7 @@ export function cardOf(value: unknown): HubCard | null {
     section: SECTIONS.includes(card.section as Section) ? (card.section as Section) : undefined,
     badge: textOf(card.badge, BADGE_MAX),
     live: liveOf(card.live),
+    progress: progressOf(card.progress),
     isBandOnly: card.isBandOnly === true ? (true as const) : undefined,
   }
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined))

@@ -158,7 +158,26 @@ const HUB = {
   en: {
     sections: { work: "Work", safety: "Safety", meter: "Meters & settings", upkeep: "Upkeep" },
     idleTitle: "All quiet",
-    idleLine: "Agents, tests and plans show here when they move.",
+    lead: {
+      answer: "Claude is waiting for your answer",
+      answerLine: "Its question stands in the chat.",
+      waiting: (n) => n === 1 ? "1 thing needs you" : `${n} things need you`,
+      alsoWorking: "Claude keeps working meanwhile.",
+      working: "Claude is working",
+      helpers: "Helper agents are working",
+      nothingAsked: "Nothing is needed from you now.",
+      finished: "The plan is done",
+      finishedLine: (total) => total === 1 ? "Its one step is finished." : `All ${total} of its steps are finished.`,
+      quiet: "All quiet",
+      quietLine: "Nothing is running, and nothing is needed from you.",
+      steps: (done, total) => done === 0 ? `A plan of ${count$2(total, "step", "steps")}, none finished yet` : `${done} of ${count$2(total, "step", "steps")} done, ${total - done} to go`
+    },
+    intro: {
+      title: "What this panel is for",
+      lines: ["The top line says what Claude is doing and whether it needs you.", "Press a name to open its page; “‹ modz” brings you back here."],
+      undo: "If something goes wrong, Restore points takes it back.",
+      done: "Got it"
+    },
     now: "Now",
     attention: "Needs you",
     folded: (titles) => foldedLine(titles, (n) => ` and ${count$2(n, "more page", "more pages")}`),
@@ -187,7 +206,7 @@ const HUB = {
       minutes: (n) => `${n}m`,
       hours: (h, m) => `${h}h ${String(m).padStart(2, "0")}m`
     },
-    firstRun: "Only this panel is installed so far. Every mod you install adds a row here.",
+    firstRun: "Only this panel is installed so far. Every mod you install adds a row here: what Claude is doing, what it needs from you, how much allowance is left.",
     addMods: "See the mods to install",
     panel: "modz panel",
     helpTitle: "modz: commands and settings",
@@ -213,7 +232,26 @@ const HUB = {
   tr: {
     sections: { work: "Çalışma", safety: "Güvence", meter: "Ölçüm ve ayarlar", upkeep: "Bakım" },
     idleTitle: "Sakin",
-    idleLine: "Ajan, test ya da plan hareketlenince burada görünür.",
+    lead: {
+      answer: "Claude senden cevap bekliyor",
+      answerLine: "Sorusu sohbette duruyor.",
+      waiting: (n) => `${n} şey seni bekliyor`,
+      alsoWorking: "Claude bu arada çalışmayı sürdürüyor.",
+      working: "Claude çalışıyor",
+      helpers: "Yardımcı ajanlar çalışıyor",
+      nothingAsked: "Şu an senden bir şey beklenmiyor.",
+      finished: "Plan bitti",
+      finishedLine: (total) => total === 1 ? "Tek adımı da tamam." : `${total} adımın hepsi tamam.`,
+      quiet: "Sakin",
+      quietLine: "Çalışan iş yok, senden beklenen bir şey de yok.",
+      steps: (done, total) => done === 0 ? `Planda ${total} adım var, henüz biten yok` : `${total} adımdan ${done} tanesi bitti, ${total - done} adım kaldı`
+    },
+    intro: {
+      title: "Bu panel ne işe yarar?",
+      lines: ["En üstteki cümle, Claude ne yapıyor ve senden bir şey bekliyor mu, onu söyler.", "Bir adın üstüne bas, sayfası açılır; “‹ modz” seni buraya getirir."],
+      undo: "Bir şey ters giderse Geri dönüş noktaları ile geri alırsın.",
+      done: "Anladım"
+    },
     now: "Şu an",
     attention: "Seni bekleyenler",
     folded: (titles) => foldedLine(titles, (n) => ` ve ${n} sayfa daha`),
@@ -242,7 +280,7 @@ const HUB = {
       minutes: (n) => `${n} dk`,
       hours: (h, m) => `${h} sa ${String(m).padStart(2, "0")} dk`
     },
-    firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler.",
+    firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler: Claude ne yapıyor, senden ne bekliyor, ne kadar hakkın kaldı.",
     addMods: "Kurulacak modları gör",
     panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
@@ -393,6 +431,13 @@ function liveOf$1(value) {
     return;
   return typeof live.more === "number" && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines };
 }
+function progressOf$1(value) {
+  if (typeof value !== "object" || value === null)
+    return;
+  const { done, total } = value;
+  const isCount = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
+  return isCount(done) && isCount(total) && total > 0 && done <= total ? { done, total } : undefined;
+}
 function cardOf$3(value) {
   if (typeof value !== "object" || value === null)
     return null;
@@ -406,6 +451,7 @@ function cardOf$3(value) {
     section: SECTIONS.includes(card.section) ? card.section : undefined,
     badge: textOf$5(card.badge, BADGE_MAX),
     live: liveOf$1(card.live),
+    progress: progressOf$1(card.progress),
     isBandOnly: card.isBandOnly === true ? true : undefined
   };
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
@@ -520,7 +566,7 @@ function linesOf$2(card, now) {
 function nowOf$2(rows, now) {
   const items = rows.flatMap((row) => isNow(row.card) ? [{ row, card: row.card }] : []);
   const of = (wantsYou) => items.filter((item) => needsYou(item.card) === wantsYou).sort((a, b) => rankOf$1(a.card) - rankOf$1(b.card));
-  return [...of(false), ...of(true)].map(({ row, card }) => ({ row, lines: linesOf$2(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
+  return [...of(true), ...of(false)].map(({ row, card }) => ({ row, lines: linesOf$2(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
 
@@ -2270,6 +2316,15 @@ function hubMarkSvg(theme) {
   const width = Math.ceil(mark.width + MARK_PAD * 2);
   return { source: inkDoc({ width, height, theme, ink: "edit", body: mark.svg }), alt: "modz", width, height };
 }
+const BAR$3 = { width: 240, height: 6, under: 4, gap: 3, pieces: 16, radius: 3, now: 0.45, rest: 0.16 };
+function progressSvg(progress, theme) {
+  const { width, height, gap, pieces, radius } = BAR$3;
+  const { done, total } = progress;
+  const rect = (x, w, opacity) => `<rect x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="${height}" rx="${radius}" class="fg-plan" opacity="${opacity}"/>`;
+  const piece = (width + gap) / total;
+  const body = total <= pieces ? Array.from({ length: total }, (_, i) => rect(i * piece, piece - gap, i < done ? 1 : i === done ? BAR$3.now : BAR$3.rest)).join("") : rect(0, width, BAR$3.rest) + rect(0, Math.max(height, width * done / total), 1);
+  return { source: inkDoc({ width, height: height + BAR$3.under, theme, ink: "plan", body }), alt: `${done}/${total}`, width, height: height + BAR$3.under };
+}
 const ALARM = { warn: "warn", bad: "danger" };
 function glyphInk(role, card) {
   const hasNews = card !== null && (card.detail !== "" || card.live !== undefined);
@@ -2436,6 +2491,67 @@ function firstRun(ui, view) {
   })));
 }
 
+function leadArea(ui, view) {
+  const { Box, Svg, Text } = ui;
+  if (view.isEditing || isFirstRun(view))
+    return null;
+  const { title, line, isAlarm, progress } = view.lead;
+  const bar = progress === null ? null : progressSvg(progress, view.theme);
+  return h(Box, {
+    key: "lead",
+    flexDirection: "column"
+  }, h(Text, {
+    key: "lead-title",
+    size: "heading",
+    weight: "semibold",
+    color: isAlarm ? "warning" : undefined
+  }, title), line === "" ? null : h(Text, {
+    key: "lead-line",
+    dimColor: true
+  }, line), progress === null || bar === null ? null : h(Box, {
+    key: "lead-plan",
+    flexDirection: "column",
+    paddingTop: 1
+  }, h(Svg, {
+    key: "lead-bar",
+    source: bar.source,
+    alt: bar.alt,
+    width: bar.width,
+    height: bar.height
+  }), h(Text, {
+    key: "lead-steps"
+  }, hubWords().lead.steps(progress.done, progress.total))));
+}
+const UNDO_PANE = "checkpoints";
+function introCard(ui, view) {
+  const { Box, Button, Text } = ui;
+  if (!view.isIntroDue || view.isEditing || isFirstRun(view))
+    return null;
+  const words = hubWords().intro;
+  const lines = view.rows.some((row) => row.entry.pane === UNDO_PANE) ? [...words.lines, words.undo] : words.lines;
+  return h(Box, {
+    key: "intro",
+    flexDirection: "column",
+    rowGap: 1,
+    borderStyle: "round",
+    borderColor: "subtle",
+    paddingX: 2,
+    paddingY: 1
+  }, h(Text, {
+    key: "intro-title",
+    bold: true
+  }, words.title), lines.map((line, i) => h(Text, {
+    key: `intro-${i}`
+  }, line)), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "intro-done",
+    label: words.done,
+    variant: "secondary",
+    onPress: () => view.actions.onIntroSeen()
+  })));
+}
+
 const TONE_COLOR = { bad: "error", warn: "warning" };
 function valueText$1(ui, opts) {
   const { Text } = ui;
@@ -2522,7 +2638,8 @@ function nowRow(ui, view, item) {
   const { row } = item;
   const pane = row.entry.pane;
   const card = row.card;
-  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const isToldAbove = card !== null && card.progress !== undefined && !item.needsYou && item.lines.length > 0;
+  const value = card === null || card.detail === "" || isToldAbove ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
   const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }));
   const more = item.more > 0 ? [h(Text, {
     key: `now-${pane}-more`,
@@ -2539,28 +2656,22 @@ function heading(ui, opts) {
   }, opts.text);
 }
 function nowArea(ui, view) {
-  const { Box, Text } = ui;
+  const { Box } = ui;
   const words = hubWords();
   const now = nowRows(view);
-  if (view.isEditing || isFirstRun(view))
-    return null;
   const running = now.filter((item) => !item.needsYou);
   const waiting = now.filter((item) => item.needsYou);
-  const calm = now.length === 0 ? [h(Text, {
-    key: "calm",
-    dimColor: true
-  }, `${words.idleTitle}. ${words.idleLine}`)] : [];
   return [
-    running.length === 0 && waiting.length > 0 ? null : h(Box, {
-      key: "now",
-      flexDirection: "column",
-      rowGap: 1
-    }, heading(ui, { key: "eyebrow-now", text: words.now }), calm, running.map((item) => nowRow(ui, view, item))),
     waiting.length === 0 ? null : h(Box, {
       key: "needs-you",
       flexDirection: "column",
       rowGap: 1
-    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item)))
+    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item))),
+    running.length === 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-now", text: words.now }), running.map((item) => nowRow(ui, view, item)))
   ];
 }
 function foldHeading(ui, view, group) {
@@ -2692,7 +2803,7 @@ function desktopTree$1(ui, view) {
     ...motion$5.pic("hub-mark", mark)
   }), view.meta === "" ? null : h(Text, {
     dimColor: true
-  }, view.meta)), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view));
+  }, view.meta)), introCard(ui, view), leadArea(ui, view), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view));
 }
 
 const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
@@ -2758,20 +2869,20 @@ function nowTerminal(ui, now, button) {
   const running = now.filter((item) => !item.needsYou);
   const waiting = now.filter((item) => item.needsYou);
   return [
-    running.length === 0 ? null : h(Box, {
-      key: "now",
-      flexDirection: "column"
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button))),
     waiting.length === 0 ? null : h(Box, {
       key: "needs-you",
       flexDirection: "column"
     }, h(Text, {
       bold: true,
       dimColor: true
-    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button)))
+    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button))),
+    running.length === 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button)))
   ];
 }
 
@@ -4156,7 +4267,7 @@ function atWork(a, at, list) {
   }
   return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
 }
-function stateOf$5(a, at, list = []) {
+function stateOf$6(a, at, list = []) {
   const ended = a.endedAt ?? lastHeard(a);
   if (a.status === "failed")
     return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
@@ -4167,7 +4278,7 @@ function stateOf$5(a, at, list = []) {
   const answered = answeredOf(a);
   return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
-const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
+const crewStateOf = (a) => a.crew ?? stateOf$6(a, lastHeard(a));
 const kindOf$3 = (a) => crewStateOf(a).kind;
 const isWorking = (a) => kindOf$3(a) === "working";
 const isOpen = (a) => OPEN$3.includes(kindOf$3(a));
@@ -5032,7 +5143,7 @@ function teeOf(call, before) {
 }
 const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
 const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
-function leadOf(pipe) {
+function leadOf$1(pipe) {
   const plain = pipe.map(callOf).filter((call) => call !== null);
   const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
   const working = calls.filter((call) => !isShaping(call) && !isSilent$1(call) && !(calls.length > 1 && isWait(call)));
@@ -5041,7 +5152,7 @@ function leadOf(pipe) {
   return heaviest ?? working[0] ?? calls[0] ?? null;
 }
 function leadsOf(command, depth = 0) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null).flatMap((call) => {
     const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
     return inline === null ? [call] : leadsOf(inline, depth + 1);
   });
@@ -6790,7 +6901,7 @@ const SECOND$4 = 1000;
 const PATH$1 = /^[~.]?\//;
 const agoOf = (ms) => ms < SECOND$4 ? t().now : t().ago(roughSpan(ms));
 const AT_REST = { done: "done", failed: "failed", stopped: "failed", ended: "ended", silent: "quiet", waiting: "waiting" };
-const stateOf$4 = (a, last) => {
+const stateOf$5 = (a, last) => {
   const rest = AT_REST[crewStateOf(a).kind];
   if (rest !== undefined)
     return rest;
@@ -6826,7 +6937,7 @@ const verbOf = (a, now) => {
 };
 function nowOf$1(a, at) {
   const last = a.history?.at(-1);
-  const state = stateOf$4(a, last);
+  const state = stateOf$5(a, last);
   const kind = last ? kindOf(last.tool) : "other";
   const isLatest = last !== undefined && last.tool === a.lastTool;
   const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
@@ -13196,7 +13307,7 @@ function desktopPane(ui, view, columns) {
   const plan = view.plan;
   if (plan === null || plan.steps.length === 0)
     return deskEmpty(ui);
-  const state = stateOf$3({ ...view, plan });
+  const state = stateOf$4({ ...view, plan });
   const isWaiting = state === "stale";
   const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, crew: view.crew, columns };
   return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf$1(view), isLive: state === "live", isWaiting });
@@ -13205,13 +13316,13 @@ function quietNote(view) {
   const touchedAt = view.touchedAt ?? -1;
   return touchedAt < 0 ? "" : words$2().quietSince(formatDuration(view.now - touchedAt));
 }
-function stateOf$3(view) {
+function stateOf$4(view) {
   const isBusy = hasRunningAgent(view.tracks);
   if (view.touchedAt === null && !isBusy)
     return null;
   return planState(view.plan, { now: view.now, touchedAt: view.touchedAt ?? view.now, isBusy });
 }
-const isLiveView = (view) => stateOf$3(view) === "live";
+const isLiveView = (view) => stateOf$4(view) === "live";
 function noteOf$1(view) {
   if (view.touchedAt === null)
     return "";
@@ -16158,7 +16269,9 @@ const STAGE$1 = { plugin: "modz", key: "stage" };
 const ON = { plugin: "modz", key: "isOn" };
 const DRAWN = { plugin: "modz", key: "drawn" };
 const layoutAtom$1 = atom({ plugin: "modz", key: "layout" }, EMPTY_LAYOUT);
+const introAtom$1 = atom({ plugin: "modz", key: "isIntroDue" }, false);
 const LAYOUT_KEY$1 = "layout";
+const INTRO_KEY$1 = "isIntroSeen";
 function wireLife(on, options) {
   on("session.start", async ($, e, next) => {
     setLang$6(await $.env.get("MODZ_LANG").catch(() => {
@@ -16167,10 +16280,12 @@ function wireLife(on, options) {
     lastFooter.modes = null;
     const started = await next(e);
     await noteEngineUp($);
-    const saved = layoutOf$1(await $.store.get(LAYOUT_KEY$1).catch(() => {
+    const [layout, isIntroSeen] = await Promise.all([$.store.get(LAYOUT_KEY$1).catch(() => {
       return;
-    }));
-    await update($, layoutAtom$1, () => saved);
+    }), $.store.get(INTRO_KEY$1).catch(() => true)]);
+    await update($, layoutAtom$1, () => layoutOf$1(layout));
+    if (isIntroSeen !== true)
+      await update($, introAtom$1, () => true);
     await $.state.set(ON, true);
     await $.state.set(DRAWN, HUB_DRAWN);
     await $.command.register({ name: "modz", description: hubWords().command });
@@ -16552,7 +16667,7 @@ function groupsOf(view) {
   return GROUPS.map((group) => [group, mods.filter((mod) => mod.group === group)]).filter(([, list]) => list.length > 0);
 }
 const guideFor = (guides, mod) => guides.find((guide) => guide.mod === mod.name) ?? null;
-function stateOf$2(mod) {
+function stateOf$3(mod) {
   const words = catalogWords();
   if (!mod.isHealthy)
     return { glyph: "✕", color: "error", word: words.brokenWord };
@@ -16562,7 +16677,7 @@ function stateOf$2(mod) {
 }
 function terminalRow(ui, mod, guide) {
   const { Box, Text } = ui;
-  const state = stateOf$2(mod);
+  const state = stateOf$3(mod);
   const asked = guide === null ? "" : guideLine(guide);
   return h(Box, {
     key: `mod-${mod.name}`,
@@ -17528,7 +17643,7 @@ const MANY = {
 };
 const RANK = ["done", "live", "stopped", "failed"];
 const isTold = (tool) => !HOUSEKEEPING.test(tool);
-function stateOf$1(call) {
+function stateOf$2(call) {
   if (call.isInterrupted === true)
     return "stopped";
   if (call.isErrored === true)
@@ -17561,7 +17676,7 @@ const toldOf = (call, lang, isWhole) => ({
   said: plainCall(call.tool, call.input, lang),
   name: nameOf$1(call.input, isWhole),
   file: fileOf(call.input),
-  state: stateOf$1(call),
+  state: stateOf$2(call),
   call
 });
 const keyOf = (told) => {
@@ -17610,7 +17725,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$2(call), files: file === undefined ? [] : [file], ids, call };
 }
 async function detailOf($, draw, step) {
   const id = step.call?.tool_use_id;
@@ -17838,6 +17953,36 @@ async function showHub(io) {
   await io.show(HUB_PANE, false);
 }
 
+function turnOf(self) {
+  if (typeof self !== "object" || self === null)
+    return null;
+  const { asks, isWorking } = self;
+  return { asks: Array.isArray(asks) ? asks.length : 0, isWorking: isWorking === true };
+}
+const HELPERS_PANE = "agents";
+function stateOf$1(now, turn, plan) {
+  const words = hubWords().lead;
+  const waiting = now.filter((item) => item.needsYou).length;
+  const running = now.filter((item) => !item.needsYou);
+  const isWorking = turn?.isWorking ?? running.length > 0;
+  if (turn !== null && turn.asks > 0)
+    return { title: words.answer, line: words.answerLine, isAlarm: true };
+  if (waiting > 0)
+    return { title: words.waiting(waiting), line: isWorking ? words.alsoWorking : "", isAlarm: true };
+  if (isWorking)
+    return { title: words.working, line: words.nothingAsked, isAlarm: false };
+  if (running.some((item) => item.row.entry.pane === HELPERS_PANE))
+    return { title: words.helpers, line: words.nothingAsked, isAlarm: false };
+  if (plan !== null && plan.done >= plan.total)
+    return { title: words.finished, line: words.finishedLine(plan.total), isAlarm: false };
+  return { title: words.quiet, line: words.quietLine, isAlarm: false };
+}
+function leadOf(o) {
+  const plan = o.plan?.progress ?? null;
+  return { ...stateOf$1(o.now, o.turn, plan), progress: plan !== null && plan.done < plan.total ? plan : null };
+}
+
+const PLAN_PANE = "plan";
 function metaOf(market, hasUpdate) {
   if (market.mods.length === 0)
     return hubWords().unreadable;
@@ -17847,7 +17992,9 @@ function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf$2(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  const now = nowOf$2(rows, parts.now);
+  const plan = rows.find((row) => row.entry.pane === PLAN_PANE)?.card ?? null;
+  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self) }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
 }
 function withDigits(view) {
@@ -17858,7 +18005,7 @@ function withDigits(view) {
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf$2(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
-  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
+  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
 const PAGE = { dark: "#14131a", light: "#f9f7f2" };
@@ -18451,7 +18598,9 @@ const upkeepAtom = atom({ plugin: "modz", key: "isUpkeepOpen" }, false);
 const beatAtom = atom({ plugin: "modz", key: "beat" }, 0);
 const updatesAtom = atom({ plugin: "modz", key: "updates" }, null);
 const unansweredAtom = atom({ plugin: "modz", key: "unanswered" }, null);
+const introAtom = atom({ plugin: "modz", key: "isIntroDue" }, false);
 const LAYOUT_KEY = "layout";
+const INTRO_KEY = "isIntroSeen";
 const DEFAULT_COLUMNS = 80;
 async function themeNow($) {
   return themeOf(await $.env.get("MODZ_THEME").catch(() => {
@@ -18469,6 +18618,10 @@ const swapOf = ($) => ({
   later: (ms, work) => $.clock.after(ms, work),
   log: (text) => $.ui.log(`modz: ${text}`, { to: "debug" })
 });
+async function introSeen($) {
+  await update($, introAtom, () => false);
+  await $.store.set(INTRO_KEY, true);
+}
 async function saveLayout($, change) {
   const next = change(await read($, layoutAtom));
   await update($, layoutAtom, () => next);
@@ -18500,7 +18653,8 @@ function actionsOf($) {
     onMove: (opts) => run("moving a row", () => saveLayout($, (layout) => moveUp(layout, opts))),
     onHide: (opts) => run("hiding a row", () => saveLayout($, (layout) => setHidden(layout, opts))),
     onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT)),
-    onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen))
+    onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen)),
+    onIntroSeen: () => run("putting the first-time card away", () => introSeen($))
   };
 }
 const MINUTE_MS = 60000;
@@ -18536,7 +18690,7 @@ async function frameOf($, site) {
   return { ...site, theme, actions: actionsOf($), village };
 }
 async function partsOf($) {
-  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue] = await Promise.all([
     read($, beatAtom),
     read($, cardsAtom),
     read($, layoutAtom),
@@ -18546,9 +18700,11 @@ async function partsOf($) {
     read($, unansweredAtom),
     $.clock.now().catch(() => Date.now()),
     read($, updatesAtom),
-    read($, upkeepAtom)
+    read($, upkeepAtom),
+    valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
+    read($, introAtom)
   ]);
-  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen };
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue };
 }
 async function hubDrawn($, e, toView) {
   const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;

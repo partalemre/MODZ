@@ -19,8 +19,8 @@ Sırada:
 4. Test paketi kısalsın ve GitHub'da her PR'da, Linux yanında Windows makinesinde de çalışsın.
 
 ## 3. Fayda ve kolaylık
-1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın.
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı.
+1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Sırada alt sayfalar.)
 3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun.
 

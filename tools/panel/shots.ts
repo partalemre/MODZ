@@ -9,6 +9,8 @@ export type Shot = {
   /** Only the panel is installed. */
   isFirstRun?: boolean
   isWorld?: boolean
+  /** The first-time card was never put away. */
+  isNew?: boolean
   /** Buttons pressed before the picture, by key. */
   presses?: string[]
 }
@@ -26,23 +28,30 @@ const quiet = (tr: boolean): Record<string, Record<string, unknown>> => ({
   skins: card('skins', 'Tidemark', 'idle'),
 })
 
-const plan = (now: number, tr: boolean) => card('plan', tr ? '6 adımdan 2’si bitti' : '2 of 6 steps done', 'live', {
-  live: { lines: [{ label: tr ? 'Adım 3/6: Giriş formunu bağla' : 'Step 3 of 6: Wire up the sign-in form', since: now - 3 * MINUTE }] },
+// This chat as savvy-progress tells it: whether its turn runs, and the questions open to the person.
+const self = (now: number, isWorking: boolean, asks: string[] = []) => ({ self: { id: 'a', project: '/work', title: 'Giriş', isWorking, asks, since: now - 4 * MINUTE } })
+
+const plan = (now: number, tr: boolean) => card('plan', tr ? '2/6 adım' : '2 of 6 steps', 'live', {
+  progress: { done: 2, total: 6 },
+  live: { lines: [{ label: tr ? 'Giriş formunu bağla' : 'Wire up the sign-in form', since: now - 3 * MINUTE }] },
 })
 
 const busy = (now: number, tr: boolean): Record<string, Record<string, unknown>> => ({
   ...quiet(tr),
   'plan-steps': plan(now, tr),
-  'savvy-progress': card('agents', tr ? '2 yardımcı ajan çalışıyor' : '2 helper agents working', 'live', {
+  'savvy-progress': { ...self(now, true), ...card('agents', tr ? '2 yardımcı ajan çalışıyor' : '2 helper agents working', 'live', {
     live: { lines: [{ label: tr ? 'Hata sözlerini yazıyor' : 'Writing the error words', since: now - 2 * MINUTE, value: '$0.84' }, { label: tr ? 'Eski formu inceliyor' : 'Reading the old form', since: now - MINUTE, value: '$0.31' }] },
-  }),
+  }) },
 })
 
 export const SHOTS: Shot[] = [
-  { name: 'first-run', isFirstRun: true },
-  { name: 'opened', isReal: true },
+  { name: 'first-run', isFirstRun: true, isNew: true },
+  { name: 'opened', isReal: true, isNew: true },
   { name: 'quiet', says: (_now, tr) => quiet(tr) },
   { name: 'busy', says: busy },
+  { name: 'village', isWorld: true, says: busy },
+  { name: 'asked', says: (now, tr) => ({ ...busy(now, tr), 'savvy-progress': self(now, true, ['q1']) }) },
+  { name: 'done', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': self(now, false), 'plan-steps': card('plan', tr ? '6/6 bitti' : '6 of 6 done', 'ok', { progress: { done: 6, total: 6 } }) }) },
   {
     name: 'waiting',
     says: (now, tr) => ({
@@ -52,5 +61,7 @@ export const SHOTS: Shot[] = [
     }),
   },
   { name: 'upkeep', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep'] },
+  // Each page as it stands before anything has happened in the chat.
+  ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },
 ]

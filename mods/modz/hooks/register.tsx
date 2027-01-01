@@ -53,7 +53,10 @@ const beatAtom = atom({ plugin: 'modz', key: 'beat' } as const, 0)
 const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Updates | null)
 // The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
 const unansweredAtom = atom({ plugin: 'modz', key: 'unanswered' } as const, null as string | null)
+// The first-time card, mirrored from `$.store` the same way; not due until the store has said so.
+const introAtom = atom({ plugin: 'modz', key: 'isIntroDue' } as const, false)
 const LAYOUT_KEY = 'layout'
+const INTRO_KEY = 'isIntroSeen'
 const DEFAULT_COLUMNS = 80
 
 // The drawings follow the app they are drawn in (light or dark, as the Svg's own media query sees it). Claude
@@ -76,6 +79,11 @@ const swapOf = ($: EngineInterface): Swap => ({
   later: (ms, work) => $.clock.after(ms, work),
   log: text => $.ui.log(`modz: ${text}`, { to: 'debug' }),
 })
+
+async function introSeen($: EngineInterface): Promise<void> {
+  await update($, introAtom, () => false)
+  await $.store.set(INTRO_KEY, true)
+}
 
 async function saveLayout($: EngineInterface, change: (layout: HubLayout) => HubLayout): Promise<void> {
   const next = change(await read($, layoutAtom))
@@ -115,6 +123,7 @@ function actionsOf($: EngineInterface): HubActions {
     onHide: opts => run('hiding a row', () => saveLayout($, layout => setHidden(layout, opts))),
     onReset: () => run('resetting the hub', () => saveLayout($, () => EMPTY_LAYOUT)),
     onFold: isOpen => run('folding upkeep', () => update($, upkeepAtom, () => isOpen)),
+    onIntroSeen: () => run('putting the first-time card away', () => introSeen($)),
   }
 }
 
@@ -158,10 +167,11 @@ async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
 async function partsOf($: EngineInterface): Promise<Parts> {
   // Side by side, each atom still read so it redraws the hub (the beat, cards.ts, for that alone); hud-pro says when
   // its Usage pane hosts the other meter mods.
-  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
-    $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false })), marketSoon(diskOf($)), read($, unansweredAtom), $.clock.now().catch(() => Date.now()), read($, updatesAtom), read($, upkeepAtom)])
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
+    $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false })), marketSoon(diskOf($)), read($, unansweredAtom), $.clock.now().catch(() => Date.now()), read($, updatesAtom), read($, upkeepAtom),
+    valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), read($, introAtom)])
 
-  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen }
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue }
 }
 
 // The hub's facts and its frame (theme, village) side by side: one round of waiting, not two.

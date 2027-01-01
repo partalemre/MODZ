@@ -13,6 +13,7 @@ import type { Weather } from './weather'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
+const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const asking = atom({ plugin: 'savvy-progress', key: 'asking' } as const, false)
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
@@ -124,6 +125,17 @@ async function hasDimiLog($: EngineInterface): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/** What a working scene shows the moment it happens: who is at work and how each stands, outside workers too, a question
+ *  for the person, the plan. The rest (what each helper is at, its words, its cost) moves many times a second with many
+ *  helpers at work and is read by the clock instead (foot-hook.tsx). Told as one text, to be compared. */
+export async function newsOf($: EngineInterface): Promise<string> {
+  const plan = $.state.get({ plugin: 'plan-steps', key: 'tasks' }).then(got => got.value, () => undefined)
+  const [mood, isAsking, index, steps, live] = await Promise.all([read($, crab), read($, asking), read($, crewIndex), plan, read($, outsideLive)])
+  const hasLog = live.runs.some(run => run.worker === 'dimi') && (await hasDimiLog($))
+
+  return JSON.stringify([mood, isAsking, index, steps, live.runs.map(run => [run.id, run.state]), hasLog])
 }
 
 // What the session strip asks of the engine (strip.tsx); built here, where `$` is.

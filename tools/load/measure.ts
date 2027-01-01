@@ -2,11 +2,13 @@
 // Usage: bun tools/load/measure.ts [minutes=30] [mod,mod...|all] [--hub] [--detail] [--each]
 //   --world   with the world behind the chat and the scene on the box      --windows  as on Windows (no Clients move it)
 //   --spawn=N each program start N ms dearer: an assumed slow machine, not a measured one
+//   --crowd=N instead of idling, N helpers at work all that time (crowd.ts)
 //   --hub     with the modz panel open      --detail  each call by its argument      --each  every mod alone, one line each
 import { mkdirSync, mkdtempSync, readdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { crowd } from './crowd'
 import { Engine } from './engine'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -84,7 +86,9 @@ try {
   const startDraws = new Map(engine.sites.map(site => [site.requestId, site.draws]))
   const c1 = cpu()
   const kids = engine.childCpu
-  await engine.advance(Number(minutes) * 60_000)
+  const helpers = Number([...flags].find(flag => flag.startsWith('--crowd='))?.slice('--crowd='.length) ?? 0)
+  if (helpers > 0) await crowd(engine, { helpers, seconds: Number(minutes) * 60 })
+  else await engine.advance(Number(minutes) * 60_000)
   const idleCpu = (cpu() - c1) / 1000
   const sum = (from: Map<string, number>, op: string) => [...from].filter(([key]) => key.endsWith(` ${op}`)).reduce((all, [, n]) => all + n, 0)
   const both = (op: string) => `${sum(startCounts, op)}/${sum(engine.counts, op) - sum(startCounts, op)}`

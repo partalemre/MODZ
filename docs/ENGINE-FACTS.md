@@ -19,6 +19,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - The message box is 122 columns of 8.4 pt on macOS, 768 pt (107 columns of 7.15 pt) on Windows.
 - Every place and size lands on whole screen pixels (`foot-grain.ts`); otherwise Windows at 125 or 150 % shows seams.
 - A filled Box swallows the click under it. A `Client` hears the pointer only where it draws something.
+- A drawing is asked for again by every write of what it read. What moves many times a second (the helpers' list) is read by a timer that then moves one counter the drawing reads (`foot-hook.tsx` readAhead); only what must show at once is read in the drawing itself (`newsOf`).
 
 ## Clients
 - Each `Client` loads a page of the app's own. On a bad start that page never comes until the app is quit, and a late answer (over 2 s) takes down all of a plugin's Clients together. Use few and light ones, listen to `ui.fault`, and have the hook draw the whole scene.

@@ -139,6 +139,19 @@ const PROBE = 'savvy-foot-probe'
 const CLIENTS = 'savvy-foot'
 // The screen the scout told of last: the scene stays laid out for it whatever becomes of the Clients.
 let screen: Screen | null = null
+// Kept on this machine, so the next session's first drawing, and one whose Clients never come (on Windows they often do
+// not), is laid out for the real screen. Without it Windows is taken for 100 %: at 125 to 175 % the crabs stand too big
+// and their signs cover their heads (tools/window --untold).
+const SCREEN_KEY = 'foot-screen'
+let isKeptAsked = false
+async function recallScreen($: EngineInterface): Promise<void> {
+  if (isKeptAsked || screen !== null) return
+  isKeptAsked = true
+  const kept = screenOf({ screen: await $.store.get(SCREEN_KEY).catch(() => undefined) })
+  screen ??= kept ?? null
+}
+const keepScreen = ($: EngineInterface, seen: Screen): Promise<void> =>
+  $.store.set(SCREEN_KEY, seen).catch(cause => $.ui.log(`savvy-progress: the screen was not kept: ${String(cause)}`, { to: 'debug' }))
 // Whether the Clients are in the drawing: from the scout's word that it runs until one of them falls.
 const clients = { isLive: false, since: 0, falls: 0, quietUntil: 0 }
 // After a fall nothing of the scene's is loaded for so long, longer after each in a row. One that loaded and only
@@ -351,8 +364,10 @@ function onClients(on: On): void {
   on('ui.message', async ($, e, next) => {
     const seen = e.element === PROBE ? screenOf(e.data) : undefined
     if (seen !== undefined) {
-      const isNew = !clients.isLive || screen?.cell !== seen.cell || screen.scale !== seen.scale
+      const isMoved = screen?.cell !== seen.cell || screen.scale !== seen.scale
+      const isNew = !clients.isLive || isMoved
       screen = seen
+      if (isMoved) await keepScreen($, seen)
       if (!clients.isLive) clients.since = await $.clock.now()
       clients.isLive = true
       if (isNew) await redraw($)
@@ -413,6 +428,7 @@ export function onFoot(on: On): void {
     if (!isKept) facts.at = now
     const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec)
     platform ??= await platformOf($)
+    await recallScreen($)
     tellScreen(platform, screen)
     const onBeat = (isAtWork: boolean) => {
       facts.isAtWork = isAtWork

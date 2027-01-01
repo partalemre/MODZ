@@ -82,7 +82,8 @@ const inScheme = (svg: string, isLight: boolean): string => svg.replaceAll('(pre
 
 /** The whole window of `computer` at `shot`, `ms` into its motion, as a page. The foot scene is the one the hook draws
  *  by itself: with Clients running (a Mac) the same scene moves more smoothly than this. */
-export function pageOf(shot: Shot, computer: Computer, ms = 0): string {
+/** `isTold`: the scout Client has told the scene its screen's scale; otherwise it goes by the system alone. */
+export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): string {
   const beat = Math.floor(ms / BEAT.ms)
   const on = COMPUTERS[computer]
   const scheme = shot.isLight ? 'light' : 'dark'
@@ -92,7 +93,7 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0): string {
   const pane = on.wide - LIST
   const room = footRoom({ floatColumns: Math.floor(pane / on.cell), floatRows: 14 }, on.platform)
   const wide = room.cols * on.cell
-  tellScreen(on.platform, { cell: on.cell, scale: on.scale })
+  tellScreen(on.platform, isTold ? { cell: on.cell, scale: on.scale } : null)
   const inks = groundSeen(sky, scheme, null)
   const props = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
   const laid = laidOf(props)

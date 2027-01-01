@@ -11918,6 +11918,18 @@ const roomOf = (pane) => {
 const PROBE = "savvy-foot-probe";
 const CLIENTS = "savvy-foot";
 let screen = null;
+const SCREEN_KEY = "foot-screen";
+let isKeptAsked = false;
+async function recallScreen($) {
+  if (isKeptAsked || screen !== null)
+    return;
+  isKeptAsked = true;
+  const kept = screenOf({ screen: await $.store.get(SCREEN_KEY).catch(() => {
+    return;
+  }) });
+  screen ??= kept ?? null;
+}
+const keepScreen = ($, seen) => $.store.set(SCREEN_KEY, seen).catch((cause) => $.ui.log(`savvy-progress: the screen was not kept: ${String(cause)}`, { to: "debug" }));
 const clients = { isLive: false, since: 0, falls: 0, quietUntil: 0 };
 const SECOND = 1000;
 const WAITS = { load: [15, 30, 60, 120], late: [2, 5, 15, 60] };
@@ -12102,8 +12114,11 @@ function onClients(on) {
   on("ui.message", async ($, e, next) => {
     const seen = e.element === PROBE ? screenOf(e.data) : undefined;
     if (seen !== undefined) {
-      const isNew = !clients.isLive || screen?.cell !== seen.cell || screen.scale !== seen.scale;
+      const isMoved = screen?.cell !== seen.cell || screen.scale !== seen.scale;
+      const isNew = !clients.isLive || isMoved;
       screen = seen;
+      if (isMoved)
+        await keepScreen($, seen);
       if (!clients.isLive)
         clients.since = await $.clock.now();
       clients.isLive = true;
@@ -12167,6 +12182,7 @@ function onFoot(on) {
       facts.at = now;
     const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec);
     platform ??= await platformOf($);
+    await recallScreen($);
     tellScreen(platform, screen);
     const onBeat = (isAtWork) => {
       facts.isAtWork = isAtWork;

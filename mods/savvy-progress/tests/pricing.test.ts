@@ -20,9 +20,11 @@ const PRICED: readonly (readonly [model: string, usd: number])[] = [
   ['claude-opus-4-1-20250805', 123],
   ['claude-3-5-haiku-20241022', 6.56],
   ['claude-fable-5', 82],
+  ['claude-opus-5-6', 32.4],
   ['claude-opus-5-5', 32.4],
   ['claude-opus-5', 41],
   ['claude-opus-4-8', 41],
+  ['claude-sonnet-5-6', 16.2],
   ['claude-sonnet-5-5', 16.2],
   ['claude-sonnet-5', 16.4],
   ['claude-sonnet-4-6', 24.6],
@@ -40,7 +42,7 @@ for (const [model, usd] of PRICED) {
 // below fails until pricing.ts (and cache-tax's table, its source) has its row.
 const CURRENT = [
   'claude-fable-5-2', 'claude-mythos-5-2', 'claude-fable-5-1', 'claude-mythos-5-1', 'claude-fable-5', 'claude-mythos-5',
-  'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5',
+  'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5',
 ]
 
 test('every current model id has a row of its own, in every spelling the engine gives it', () => {

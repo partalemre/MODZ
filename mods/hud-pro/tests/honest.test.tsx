@@ -27,12 +27,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
 const gauge = (id: string) => ({ id, percent: 10, resetsAt: new Date(MS_PER_HOUR).toISOString() })
 
-test('the allowance\'s verdict says why there is no pace yet, not always "too few measurements"', () => {
+test('with no pace yet the verdict says what is left, and the details why, not always "too few measurements"', () => {
   setLang('tr')
-  const say = (pace: any) => allowanceOf({ paces: [pace], shares: [], nowMs: 0 })?.verdict
-  expect(say({ gauge: gauge('five_hour'), readings: 1, perHour: null, fullAt: null })).toContain('ölçüm az')
-  expect(say({ gauge: gauge('five_hour'), readings: 4, perHour: null, fullAt: null })).toContain('dakikayı bulmadı')
-  expect(say({ gauge: gauge('seven_day'), readings: 9, perHour: null, fullAt: null })).toContain('Hafta yeni başladı')
+  const say = (pace: any) => allowanceOf({ paces: [pace], shares: [], nowMs: 0 })
+  expect(say({ gauge: gauge('five_hour'), readings: 1, perHour: null, fullAt: null })).toMatchObject({ verdict: '5 saatlik haktan %90 kaldı', details: [expect.stringContaining('ölçüm az'), expect.anything()] })
+  expect(say({ gauge: gauge('five_hour'), readings: 4, perHour: null, fullAt: null })).toMatchObject({ details: [expect.stringContaining('dakikayı bulmadı'), expect.anything()] })
+  expect(say({ gauge: gauge('seven_day'), readings: 9, perHour: null, fullAt: null })).toMatchObject({ verdict: 'Haftalık haktan %90 kaldı', details: [expect.stringContaining('Hafta yeni başladı'), expect.anything()] })
 })
 
 test('before anything is measured the pane does not also say the account has no allowance', async ($, on) => {

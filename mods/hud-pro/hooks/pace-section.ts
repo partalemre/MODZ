@@ -39,7 +39,8 @@ export function whyNoPace(pace: Pace, nowMs: number): string {
   return says.tooShort(minutes)
 }
 
-type Verdict = Pick<Allowance, 'verdict' | 'tone'>
+// `why`: what the details say first, where the head could not tell a pace.
+type Verdict = Pick<Allowance, 'verdict' | 'tone'> & { why?: string }
 
 // The window a person should hear about: the fullest of those still in their window, else the first.
 const riskiest = (paces: readonly Pace[]): Pace | undefined => [...paces].sort((a, b) => b.gauge.percent - a.gauge.percent)[0]
@@ -56,7 +57,9 @@ function verdictOf(paces: readonly Pace[], nowMs: number): Verdict | null {
   if (blind !== undefined) return { verdict: says.rateOnly(longLabelOf(blind.gauge.id), rateText(blind.perHour ?? 0)), tone: 'neutral' }
   const pace = riskiest(live) ?? paces[0]
   if (pace === undefined) return null
-  if (pace.perHour === null || isRefilled(pace, nowMs)) return { verdict: whyNoPace(pace, nowMs), tone: 'neutral' }
+  if (isRefilled(pace, nowMs)) return { verdict: whyNoPace(pace, nowMs), tone: 'neutral' }
+  // No pace yet: what is left is known all the same, and is what the person came to read.
+  if (pace.perHour === null) return { verdict: says.left(longLabelOf(pace.gauge.id), percentText(PERCENT - Math.round(pace.gauge.percent))), tone: 'neutral', why: whyNoPace(pace, nowMs) }
   const isAll = live.length > 1 && live.every(each => each.perHour !== null)
 
   return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: 'neutral' }
@@ -87,10 +90,11 @@ function shareLines(pace: Pace, shares: readonly TurnShare[]): string[] {
 
 /** The verdict, the refill times and the details for every allowance window; null on an account with none. */
 export function allowanceOf(spec: { paces: readonly Pace[]; shares: readonly TurnShare[]; nowMs: number }): Allowance | null {
-  const verdict = verdictOf(spec.paces, spec.nowMs)
+  const head = verdictOf(spec.paces, spec.nowMs)
   const measured = spec.paces[0]
-  if (verdict === null || measured === undefined) return null
+  if (head === null || measured === undefined) return null
+  const { why, ...verdict } = head
   const rates = spec.paces.flatMap(pace => (pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))]))
 
-  return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...rates, ...shareLines(measured, spec.shares)] }
+  return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...(why === undefined ? [] : [why]), ...rates, ...shareLines(measured, spec.shares)] }
 }

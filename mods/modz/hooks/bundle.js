@@ -16039,6 +16039,7 @@ const EN$1 = {
   fills: (window, time) => `At this pace the ${window} runs out around ${time}, before it refills`,
   usedUp: (window) => `The ${window} is used up`,
   rateOnly: (window, rate) => `The ${window} is rising ${rate} an hour; when it refills is not known`,
+  left: (window, percent) => `${percent} of the ${window} is left`,
   refilled: (window) => `The ${window} has refilled; its pace shows after a few turns`,
   tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
   tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
@@ -16062,6 +16063,7 @@ const TR$1 = {
   fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
   usedUp: (window) => `${capital(window)} doldu`,
   rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
+  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
   refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
   tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
@@ -16133,8 +16135,10 @@ function verdictOf(paces, nowMs) {
   const pace = riskiest(live) ?? paces[0];
   if (pace === undefined)
     return null;
-  if (pace.perHour === null || isRefilled(pace, nowMs))
+  if (isRefilled(pace, nowMs))
     return { verdict: whyNoPace(pace, nowMs), tone: "neutral" };
+  if (pace.perHour === null)
+    return { verdict: says.left(longLabelOf(pace.gauge.id), percentText(PERCENT$1 - Math.round(pace.gauge.percent))), tone: "neutral", why: whyNoPace(pace, nowMs) };
   const isAll = live.length > 1 && live.every((each) => each.perHour !== null);
   return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: "neutral" };
 }
@@ -16159,12 +16163,13 @@ function shareLines(pace, shares) {
   return [...head, ...before.length === 0 ? [] : [says.before(before.join(BEFORE_SEPARATOR))], ...none === 0 ? [] : [says.noShares(none)], says.sharesNote];
 }
 function allowanceOf(spec) {
-  const verdict = verdictOf(spec.paces, spec.nowMs);
+  const head = verdictOf(spec.paces, spec.nowMs);
   const measured = spec.paces[0];
-  if (verdict === null || measured === undefined)
+  if (head === null || measured === undefined)
     return null;
+  const { why, ...verdict } = head;
   const rates = spec.paces.flatMap((pace) => pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))]);
-  return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...rates, ...shareLines(measured, spec.shares)] };
+  return { ...verdict, resets: resetLines(spec.paces, spec.nowMs), details: [...why === undefined ? [] : [why], ...rates, ...shareLines(measured, spec.shares)] };
 }
 
 function seriesOf(history, id) {

@@ -36,7 +36,7 @@ const TRADES = ['build', 'search', 'test', 'design', 'read']
 const NOW = 10 * 3_600_000
 
 const run = (o: Record<string, unknown>) => ({ type: 'general-purpose', description: 'Draw the scene', model: 'claude-opus-5-6', effort: 'high', status: 'running', startedAt: NOW - 60_000, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 1.2, steps: 1, round: 1, toolCount: 1, lastKind: 'edit', ...o })
-const specOf = (shot: Shot) => ({
+export const specOf = (shot: Shot) => ({
   width: 900,
   crew: [run({ id: 'main', isMain: true, model: 'claude-fable-5-2', trade: 'design' })],
   mood: shot.mood,
@@ -48,7 +48,7 @@ const specOf = (shot: Shot) => ({
 
 const px = (cells: unknown, unit: number): string => (typeof cells === 'number' ? `${cells * unit}px` : String(cells))
 // A tree of the surface's boxes as HTML: only what the scene draws with.
-function html(node: unknown, cell: number): string {
+export function html(node: unknown, cell: number): string {
   if (Array.isArray(node)) return node.map(one => html(one, cell)).join('')
   if (node === null || typeof node !== 'object') return typeof node === 'string' || typeof node === 'number' ? Bun.escapeHTML(String(node)) : ''
   const { type, props = {}, children } = node as Tree
@@ -60,12 +60,12 @@ function html(node: unknown, cell: number): string {
   return `<div style="position:${props.position ?? 'relative'};${[...places, ...heights].join(';')};background:${props.backgroundColor ?? 'none'}">${inner}</div>`
 }
 
-const LINES = ['The sky, the hills and the scene below are drawn by the same hour.', 'A reply has to stay easy to read over every one of them: dawn, noon, dusk, night, rain, snow and fog.', 'Six files were changed and the tests ran on both engines.', 'The next step is to look at it in the real window.']
+export const LINES = ['The sky, the hills and the scene below are drawn by the same hour.', 'A reply has to stay easy to read over every one of them: dawn, noon, dusk, night, rain, snow and fog.', 'Six files were changed and the tests ran on both engines.', 'The next step is to look at it in the real window.']
 
 // The foot scene's hook steps it on by these where no Client moves it (foot-hook.tsx, PACE.work).
 const BEAT = { ms: 600, ticks: 4 }
 // Holds every loop of the page at one moment, so the same frame is the same picture on any machine.
-const holdAt = (ms: number): string => `<script>document.getAnimations().forEach(a=>{a.pause();a.currentTime=Number(a.currentTime??0)+${ms}});document.querySelectorAll('svg').forEach(s=>{s.pauseAnimations();s.setCurrentTime(${ms / 1000})})</script>`
+export const holdAt = (ms: number): string => `<script>document.getAnimations().forEach(a=>{a.pause();a.currentTime=Number(a.currentTime??0)+${ms}});document.querySelectorAll('svg').forEach(s=>{s.pauseAnimations();s.setCurrentTime(${ms / 1000})})</script>`
 
 /** The whole window of `computer` at `shot`, `ms` into its motion, as a page. The foot scene is the one the hook draws
  *  by itself: with Clients running (a Mac) the same scene moves more smoothly than this. */

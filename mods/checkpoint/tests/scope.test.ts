@@ -159,6 +159,8 @@ test('the list and the count stay with the chat\'s folder while a helper works i
   stub(on, fake)
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   const hub = async () => (await $.command.run({ command: 'modz-hub', args: '' })).text
+  // The start does not wait for the card: asked again until it is there.
+  for (let tries = 0; tries < 200 && (await hub()) === 'undefined'; tries++);
   expect(await hub()).toBe('1 geri dönüş noktası')
 
   // The helper's copy holds two points of its own, and the engine answers its folder while it works.

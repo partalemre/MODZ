@@ -38,6 +38,22 @@ export function hubMarkSvg(theme: Theme): Drawing & { width: number } {
   return { source: inkDoc({ width, height, theme, ink: 'edit', body: mark.svg }), alt: 'modz', width, height }
 }
 
+// A plan as a short bar: one piece a step while they can be told apart, one whole bar past that. Narrower than the
+// narrowest pane, so it is never scaled.
+const BAR = { width: 240, height: 6, under: 4, gap: 3, pieces: 16, radius: 3, now: 0.45, rest: 0.16 }
+
+export function progressSvg(progress: { done: number; total: number }, theme: Theme): Drawing & { width: number } {
+  const { width, height, gap, pieces, radius } = BAR
+  const { done, total } = progress
+  const rect = (x: number, w: number, opacity: number) => `<rect x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="${height}" rx="${radius}" class="fg-plan" opacity="${opacity}"/>`
+  const piece = (width + gap) / total
+  const body = total <= pieces
+    ? Array.from({ length: total }, (_, i) => rect(i * piece, piece - gap, i < done ? 1 : i === done ? BAR.now : BAR.rest)).join('')
+    : rect(0, width, BAR.rest) + rect(0, Math.max(height, (width * done) / total), 1)
+
+  return { source: inkDoc({ width, height: height + BAR.under, theme, ink: 'plan', body }), alt: `${done}/${total}`, width, height: height + BAR.under }
+}
+
 // A state that needs the person outranks the mod's colour.
 const ALARM: Partial<Record<HubCard['tone'], RoleName>> = { warn: 'warn', bad: 'danger' }
 

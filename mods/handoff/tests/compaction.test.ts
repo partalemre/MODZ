@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { MINUTE, bandOf, buttonsOf, compactBy, measure, newWorld, paneOf, said, start, stub } from './stubs'
+import { MINUTE, bandOf, buttonsOf, compactBy, measure, newWorld, paneOf, said, start, stub, until } from './stubs'
 
 // Compaction under control: working notes written before any compaction, offered back after it, one question near
 // the auto-compaction point, the notes listed in the pane, old ones pruned.
@@ -124,8 +124,9 @@ test('notes older than seven days are pruned when a session starts', async ($: a
   const old = { path: '/w/.claude/handoff/2026-01-01-0900-compact.md', at: -8 * DAY, kind: 'compact', trigger: 'auto', text: '# old' }
   const fresh = { path: '/w/.claude/handoff/2026-01-08-0900-compact.md', at: -DAY, kind: 'compact', trigger: 'auto', text: '# fresh' }
   const world = newWorld({ store: { 'notes:/w': [old, fresh] }, files: { [old.path]: '# old', [fresh.path]: '# fresh' } })
-  stub(on, world)
+  const clock = stub(on, world)
   await start($, 'terminal')
+  await until(clock, () => (world.store['notes:/w'] as any[]).length === 1)
 
   expect(world.files[old.path]).toBeUndefined()
   expect(world.files[fresh.path]).toBe('# fresh')

@@ -388,13 +388,20 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   da yeni sürüm varsa bir söz. Bölümler: Çalışma (Plan, Ajanlar, Dosyalar, Son turu izle, Ekip odaları), Güvence,
   Ölçüm ve ayarlar, en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
   katlı gelir, başlığı kendi düğmesidir (`fold-upkeep`, etiketi hep "Bakım"; açık/kapalı yanındaki `Text`'te).
-- **"Şu an" alanı:** hub'ın başında, bölümlerin üstünde (`now.ts`); "Şu an ne oluyor?" sorusunu yanıtlar. Sıra:
-  planın şimdiki adımı (plan-steps'in `live` satırı), çalışan ajanlar, `live` taşıyan öteki kartlar; ardından kendi
-  başlığı altında **Seni bekleyenler**: `bad`, sonra `warn` kartlar (başarısız test, izin bekleyen komut). `warn` yalnız
-  kişiden bir şey istenince yazılır: kaydedilmemiş dosya işin olağan hâlidir, `idle` kalır (2027-01-01). Kullanım
-  kendi bölümünde kalır. Her biri modun kendi satırıdır, bölümünden yukarı **taşınmış** (aynı anahtarlar), altında
+- **Tek cümle (`lead.ts`, masaüstü):** hub'ın başında, her satırdan önce okunur: "Claude senden cevap bekliyor", "2 şey
+  seni bekliyor", "Claude çalışıyor", "Yardımcı ajanlar çalışıyor", "Plan bitti" ya da "Sakin"; bu sırayla ilk uyan.
+  Bekleyen varsa cümle `warning` rengindedir. Çalışıp çalışmadığını savvy-progress'in `self` değeri söyler; o mod yoksa
+  çalışan satırlar. Kartın isteğe bağlı `progress: { done, total }` alanı (plan-steps yazar) cümlenin altında çubuk ve
+  "6 adımdan 2 tanesi bitti, 4 adım kaldı" olur; kalan süre ölçülmediği için söylenmez. Plan satırı o zaman yalnız süren
+  adımı yazar.
+- **Tanıtım kartı (`lead-desk.tsx`):** panelin ne işe yaradığını üç cümlede söyler; "Anladım" denene dek en üstte durur,
+  sonra bir daha çıkmaz (`$.store` `isIntroSeen`).
+- **"Şu an" alanı:** cümlenin altında, bölümlerin üstünde (`now.ts`). Sıra: kendi başlığı altında **Seni bekleyenler**:
+  `bad`, sonra `warn` kartlar (başarısız test, izin bekleyen komut). `warn` yalnız kişiden bir şey istenince yazılır:
+  kaydedilmemiş dosya işin olağan hâlidir, `idle` kalır (2027-01-01). Ardından **Şu an**: planın şimdiki adımı
+  (plan-steps'in `live` satırı), çalışan ajanlar, `live` taşıyan öteki kartlar. Kullanım kendi bölümünde kalır. Her biri modun kendi satırıdır, bölümünden yukarı **taşınmış** (aynı anahtarlar), altında
   değeri ve canlı satırları düz yazı olarak ("görev · 12 dk · $0,84"). Taşınan satır bölümünde bir daha çizilmez;
-  satırı kalmayan bölümün başlığı da çizilmez. Hiçbir şey çalışmıyorken tek soluk cümle "Sakin. …" der; düzenleme
+  satırı kalmayan bölümün başlığı da çizilmez; düzenleme
   sırasında alan çizilmez. Süre metni
   bir dakikanın altında 10 sn'lik adımlarla söylenir ve hub yalnızca `since` taşıyan bir kart varken kendi 10 sn'lik
   vuruşuyla yeniden çizilir (`cards.ts`; yazım yok). Hiçbir şey çalışmıyorken vuruş da yoktur.
@@ -446,7 +453,7 @@ type HubLine = { label: string; since?: number; value?: string }   // ne çalı�
 type HubLive = { lines: HubLine[]; more?: number }
 type HubCard = { pane: string; detail: string; tone: HubTone; at: number
                  title?: string; hint?: string; icon?: string; section?: 'work' | 'safety' | 'meter'; badge?: string
-                 live?: HubLive; isBandOnly?: true }
+                 live?: HubLive; isBandOnly?: true; progress?: { done: number; total: number } }
 ```
 
 | pane | mod | panel başlığı |

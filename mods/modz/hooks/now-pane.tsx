@@ -1,5 +1,5 @@
 // The hub's "Now" area on the terminal (now.ts): a mod's own row, moved up from its section (the same keys, so it is
-// the same row to a press), then its live lines as text under it; what needs the person follows under its own
+// the same row to a press), then its live lines as text under it; what needs the person stands first under its own
 // heading. The desktop draws the area in hub-desk.tsx.
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
@@ -67,16 +67,16 @@ export function nowTerminal(ui: Ui, now: NowRow[], button: (row: HubRow) => unkn
   const waiting = now.filter(item => item.needsYou)
 
   return [
-    running.length === 0 ? null : (
-      <Box key="now" flexDirection="column">
-        <Text bold dimColor>{hubWords().now}</Text>
-        {running.map(item => terminalGroup(ui, item, button))}
-      </Box>
-    ),
     waiting.length === 0 ? null : (
       <Box key="needs-you" flexDirection="column">
         <Text bold dimColor>{hubWords().attention}</Text>
         {waiting.map(item => terminalGroup(ui, item, button))}
+      </Box>
+    ),
+    running.length === 0 ? null : (
+      <Box key="now" flexDirection="column">
+        <Text bold dimColor>{hubWords().now}</Text>
+        {running.map(item => terminalGroup(ui, item, button))}
       </Box>
     ),
   ]

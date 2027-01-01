@@ -11,8 +11,9 @@ import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './moo
 import type { TurnEnd } from './mood'
 import { isSame } from './same'
 import { syncVillage } from './village-self'
-import { forgetOthers, isChatBusy, readAll, readOthers } from './others'
-import { startOutside, watchOutside } from './outside-watch'
+import { areOthersShown, forgetOthers, isChatBusy, readAll, readOthers } from './others'
+import { hasOutside, startOutside, watchOutside } from './outside-watch'
+import { pacer, stir } from './rest'
 
 // The session as the other chats on this machine and the home crab see it, the side where `$` is.
 // This session's heartbeat goes to the store when what it says changes and on each slow beat, so
@@ -175,9 +176,14 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
   await startOutside($)
   await firstBeat($)
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)))
-  $.clock.every(SCAN_MS, () => void glance($))
-  // The outside workers at work on this machine: outside-watch.ts says which of these ticks look at all.
-  $.clock.every(SCAN_MS, () => void watchOutside($))
+  // One timer for both looks, each tick made only while there is something to keep up with (rest.ts). The outside
+  // workers at work on this machine: outside-watch.ts says which of these ticks look at all.
+  const isDue = pacer(() => areOthersShown() || hasOutside())
+  $.clock.every(SCAN_MS, () => {
+    if (!isDue()) return
+    void glance($)
+    void watchOutside($)
+  })
   $.clock.after(0, () => void nameFirst($))
 }
 
@@ -227,6 +233,7 @@ function onSession(on: On): void {
 // Only the main loop moves the chat and the crab; a subagent's run is its own crab's business.
 function onTurns(on: On): void {
   on('turn.start', async ($, e, next) => {
+    stir()
     const result = await next(e)
     await changeAndPublish($, prev => ({ ...prev, isWorking: true, title: prev.title || titleOf(e.text) }))
     await moveCrab($, started).catch(error => log($, 'the crab missed a turn', error))
@@ -235,6 +242,7 @@ function onTurns(on: On): void {
 
   // Nothing waits once the turn is over: a dialog does not outlive its turn.
   on('turn.complete', { reason: ANY_END }, async ($, e, next) => {
+    stir()
     const result = await next(e)
     if (e.agentId !== undefined) return result
     expectTitle()
@@ -254,6 +262,7 @@ function onAsks(on: On): void {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: ANY_TOOL }, async ($, e, next) => {
+    stir()
     const id = (e as { tool_use_id?: unknown }).tool_use_id
     if (typeof id === 'string' && e.tool === QUESTION_TOOL) await changeAndPublish($, prev => withAsk(prev, id))
     try {

@@ -124,19 +124,22 @@ async function isLightNow($: EngineInterface): Promise<boolean> {
   return resolveLight({ override, theme: rows.find(row => row.key === 'theme')?.value })
 }
 
+// The repository's note and working notes, and the hub's card for them.
+async function loadAll(io: Io, settings: Settings): Promise<void> {
+  const repo = await repoOf(io)
+  await loadNote(io, repo)
+  await loadNotes(io, repo)
+  await writeHub(io, settings)
+}
+
 function hookSession(on: On, settings: Settings): void {
   on('session.start', async ($, e, next) => {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     const io = ioOf($)
-    try {
-      await $.command.register({ name: COMMAND, description: words().commandHelp, argumentHint: '[show]' })
-      const repo = await repoOf(io)
-      await loadNote(io, repo)
-      await loadNotes(io, repo)
-      await writeHub(io, settings)
-    } catch (error) {
-      io.log(`could not start (${reasonOf(error)})`)
-    }
+    const failed = (error: unknown) => io.log(`could not start (${reasonOf(error)})`)
+    await $.command.register({ name: COMMAND, description: words().commandHelp, argumentHint: '[show]' }).catch(failed)
+    // Not waited for: it starts git, and the session's start would stand still for it. A request reads the note anew.
+    void loadAll(io, settings).catch(failed)
 
     return next(e)
   })

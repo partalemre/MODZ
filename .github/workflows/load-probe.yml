@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        mod: [checkpoint, handoff]
+        mod: [savvy-progress, modz]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:

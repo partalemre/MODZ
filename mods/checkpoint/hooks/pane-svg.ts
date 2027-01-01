@@ -16,9 +16,9 @@ export type HeadSpec = { label: string; meta: string; lead: string; rest: string
 
 const HEAD_LEAD_Y = 18
 const HEAD_PAD_BOTTOM = 6
-const SUB_LINE_H = 18
+const SUB_LINE_H = 20
 const LEAD: Font = { size: 16, weight: 600 }
-const SUB: Font = { size: 12 }
+const SUB: Font = { size: 13 }
 const LABEL_LINES = 2
 
 const drawing = (frame: Frame, spec: { height: number; body: string; alt: string }): Drawing =>
@@ -82,7 +82,7 @@ export function railSvg(frame: Frame, spec: RowSpec): Drawing {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : '' })
 }
 
-const META: Font = { size: 11, isMono: true }
+const META: Font = { size: 12, isMono: true }
 const STAT_LINE_Y = 17
 const STAT_NOTE_Y = 37
 const STAT_BAR_W = 60
@@ -90,9 +90,9 @@ const STAT_GAP = 12
 const FILE_X = 34
 const FILE_ROW_H = 24
 const FILE_ROW_TALL = 38
-const FILE_NAME: Font = { size: 12.5 }
-const FILE_DIR: Font = { size: 11 }
-const TAG: Font = { size: 11 }
+const FILE_NAME: Font = { size: 13 }
+const FILE_DIR: Font = { size: 12 }
+const TAG: Font = { size: 12 }
 
 const countsOf = (file: UndoFile): string => `+${file.added} −${file.removed}`
 const rightOfFile = (file: UndoFile): number => measure(countsOf(file), META) + (file.isRemoved ? measure(words().willDelete, TAG) + STAT_GAP : 0)
@@ -125,7 +125,7 @@ function moreOf(pending: PendingUndo, y: number): { svg: string; height: number;
   if (more <= 0) return { svg: '', height: 0, text: '' }
   const said = words().moreFiles(more)
 
-  return { svg: text({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: 'lo' }), height: MORE_H, text: said }
+  return { svg: text({ size: 12.5, x: FILE_X, y: y + 15, text: said, ink: 'lo' }), height: MORE_H, text: said }
 }
 
 // "+42 −17" with a bar and what the undo does, then up to five files with their own counts. `isListed`: the files
@@ -139,8 +139,8 @@ export function diffstatSvg(frame: Frame, pending: PendingUndo, isListed = false
   // The file count stands beside the card's question ("7 files will change"); here the numbers say what they count.
   const parts = [words().linesChanged, pending.remove > 0 ? words().toDelete(pending.remove) : ''].filter(part => part !== '').join(' · ')
   const noteX = sumW + STAT_BAR_W + STAT_GAP
-  const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width
-  const note = text({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: 'lo' })
+  const isNoteBeside = noteX + measure(parts, { size: 12.5 }) <= frame.width
+  const note = text({ size: 12.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: 'lo' })
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13
   const drawn = isListed ? [] : pending.files
   const isTall = drawn.some(file => !fileFits(frame, file))

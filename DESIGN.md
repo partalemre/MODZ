@@ -160,6 +160,7 @@ Svg font: `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui`; 
 - **Headline** 17/620 — kart başlığı ("Mesajın bekletiliyor"), pane başlığı.
 - **Title** 14/600 — satır başlığı, ajan adı.
 - **Grup etiketi** (eski adıyla eyebrow) 12/600, cümle düzeni, lo, harf aralığı yok; kartı açmak zorunda değil.
+- **Gövde** 13/400 — paneldeki her cümle ve durum sözü; uygulamanın kendi `Text` boyuna yakın, sayfalar arasında yazı küçülmez.
 - **Label** 12/500 · **Micro** 10.5/500 (tick, birim).
 Svg'de: başlık hi · gövde mid · meta lo. Text ile (kural A): başlık = `bold` · gövde = varsayılan · meta = `dimColor` ·
 vurgu = rolün tema anahtarı (zemin yok).

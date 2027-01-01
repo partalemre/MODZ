@@ -9668,7 +9668,7 @@ const EN$7 = {
   hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   emptyLead: "No restore points yet",
-  emptyRest: "one is saved quietly before the first file change",
+  emptyRest: "One is saved by itself before the first file change.",
   turnsSaved: (turns) => `${plural$4(turns, "turn", "turns")} saved`,
   turn: (number) => `Turn ${number}`,
   saved: "Restore point",
@@ -9715,7 +9715,7 @@ const TR$7 = {
   hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
-  emptyRest: "ilk dosya değişikliğinden önce sessizce alınır",
+  emptyRest: "İlk dosya değişikliğinden önce kendiliğinden alınır.",
   turnsSaved: (turns) => `${turns} tur kayıtlı`,
   turn: (number) => `Tur ${number}`,
   saved: "Geri dönüş noktası",
@@ -9761,9 +9761,9 @@ const words$4 = () => pick$3({ en: EN$7, tr: TR$7 });
 
 const HEAD_LEAD_Y = 18;
 const HEAD_PAD_BOTTOM = 6;
-const SUB_LINE_H = 18;
+const SUB_LINE_H = 20;
 const LEAD = { size: 16, weight: 600 };
-const SUB = { size: 12 };
+const SUB = { size: 13 };
 const LABEL_LINES = 2;
 const drawing = (frame, spec) => ({ source: svgDoc$3({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
@@ -9807,7 +9807,7 @@ function railOf(spec) {
 function railSvg(frame, spec) {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$2(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
 }
-const META$1 = { size: 11, isMono: true };
+const META$1 = { size: 12, isMono: true };
 const STAT_LINE_Y = 17;
 const STAT_NOTE_Y = 37;
 const STAT_BAR_W = 60;
@@ -9815,9 +9815,9 @@ const STAT_GAP = 12;
 const FILE_X = 34;
 const FILE_ROW_H = 24;
 const FILE_ROW_TALL = 38;
-const FILE_NAME = { size: 12.5 };
-const FILE_DIR = { size: 11 };
-const TAG$1 = { size: 11 };
+const FILE_NAME = { size: 13 };
+const FILE_DIR = { size: 12 };
+const TAG$1 = { size: 12 };
 const countsOf$2 = (file) => `+${file.added} −${file.removed}`;
 const rightOfFile = (file) => measure$3(countsOf$2(file), META$1) + (file.isRemoved ? measure$3(words$4().willDelete, TAG$1) + STAT_GAP : 0);
 const fileFits = (frame, file) => FILE_X + measure$3(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
@@ -9838,7 +9838,7 @@ function moreOf(pending, y) {
   if (more <= 0)
     return { svg: "", height: 0, text: "" };
   const said = words$4().moreFiles(more);
-  return { svg: text$1({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
+  return { svg: text$1({ size: 12.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
 }
 function diffstatSvg(frame, pending, isListed = false) {
   const total = pending.added + pending.removed;
@@ -9848,8 +9848,8 @@ function diffstatSvg(frame, pending, isListed = false) {
   const blocks = bar$2({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
   const parts = [words$4().linesChanged, pending.remove > 0 ? words$4().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
   const noteX = sumW + STAT_BAR_W + STAT_GAP;
-  const isNoteBeside = noteX + measure$3(parts, { size: 11.5 }) <= frame.width;
-  const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
+  const isNoteBeside = noteX + measure$3(parts, { size: 12.5 }) <= frame.width;
+  const note = text$1({ size: 12.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
   const drawn = isListed ? [] : pending.files;
   const isTall = drawn.some((file) => !fileFits(frame, file));
@@ -9989,7 +9989,7 @@ function notesOf(pending) {
   const said = words$4();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ""].filter((note) => note !== "");
 }
-const emptyText = () => `${words$4().emptyLead} · ${words$4().emptyRest}`;
+const emptyText = () => `${words$4().emptyLead}. ${words$4().emptyRest}`;
 function targetOf(turn, label, max = LABEL_MAX) {
   if (turn !== null && turn !== undefined)
     return words$4().turn(turn);
@@ -10178,7 +10178,7 @@ function paneTree$2(ui, view, opts) {
   const count = view.entries.length;
   const said = words$4();
   const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
-  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
+  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: ". " } : { lead: said.turnsSaved(turns), rest: "" };
   const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg$1(frame, { label: said.title, meta, ...lead });
   const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0;
@@ -14472,7 +14472,7 @@ const TR$3 = {
     tooLong: "çok uzun sürdü",
     noStart: "başlatılamadı",
     when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
-    none: "Test, kodun doğru çalıştığını kendiliğinden denetler. İstersen sohbete “bu projeye test ekle” yaz. Testlerin başka bir komutla çalışıyorsa onu /plugin içinde test-badge'in testCommand ayarına yaz.",
+    none: "Test, kodun doğru çalıştığını kendiliğinden denetler. İstersen sohbete “bu projeye test ekle” yaz. Testlerin var ama bulunamadıysa onları çalıştıran komutu /plugin içinde, test-badge'in ayarlarına yaz.",
     runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
     runTests: "Testleri çalıştır",
     runLint: "Yazım kuralları denetimini çalıştır",
@@ -14611,7 +14611,7 @@ const EN$3 = {
     tooLong: "took too long",
     noStart: "couldn't start",
     when: "Runs by itself after Claude changes a source file.",
-    none: "Tests check by themselves that the code works. To get some, write “add tests to this project” in the chat. If yours run with another command, set it as testCommand in test-badge's settings, in /plugin.",
+    none: "Tests check by themselves that the code works. To get some, write “add tests to this project” in the chat. If you have tests and they were not found, put the command that runs them in test-badge's settings, in /plugin.",
     runBoth: "Run tests and style-rule check",
     runTests: "Run tests",
     runLint: "Run style-rule check",
@@ -15098,12 +15098,12 @@ function githubSentence(ci) {
 }
 
 const NAME$1 = { size: 13, weight: 500 };
-const STATE = { size: 12 };
+const STATE = { size: 13 };
 const PR = { size: 13, weight: 560 };
-const BODY = { size: 12 };
-const BODY_LINE = 17;
+const BODY = { size: 13 };
+const BODY_LINE = 19;
 const PR_BASE = 16;
-const BODY_GAP = 19;
+const BODY_GAP = 21;
 const TITLE_LINES = 2;
 const SENTENCE_LINES = 6;
 const BOTTOM$1 = 6;
@@ -15277,10 +15277,10 @@ const VERDICT_LINE = 22;
 const VERDICT_BASE = 18;
 const VERDICT_LINES = 3;
 const NAME = { size: 13, weight: 500 };
-const RESULT = { size: 12 };
-const COMMAND = { size: 11.5, isMono: true };
-const NOTE = { size: 12 };
-const NOTE_LINE = 17;
+const RESULT = { size: 13 };
+const COMMAND = { size: 12, isMono: true };
+const NOTE = { size: 13 };
+const NOTE_LINE = 19;
 const NOTE_LINES = 8;
 const LOCAL_ROW_H = 42;
 const BARE_ROW_H = 26;
@@ -15295,7 +15295,7 @@ const WRAP_SLACK = 12;
 const NOTE_GAP = 18;
 const BOTTOM = 6;
 const TITLE$1 = { size: 13, weight: 560 };
-const META = { size: 12 };
+const META = { size: 13 };
 const PATH = { size: 13, weight: 560 };
 const FILE_H = 26;
 const EDGE = 8;

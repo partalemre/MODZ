@@ -57,7 +57,7 @@ export function notesOf(pending: PendingUndo): string[] {
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : '', pending.isIndexMoved ? said.indexBack : '', said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ''].filter(note => note !== '')
 }
 
-export const emptyText = (): string => `${words().emptyLead} · ${words().emptyRest}`
+export const emptyText = (): string => `${words().emptyLead}. ${words().emptyRest}`
 
 /** What the undo goes back to: the turn when it is known, else the prompt's opening words. */
 export function targetOf(turn: number | null | undefined, label: string, max = LABEL_MAX): string {
@@ -241,7 +241,7 @@ export function paneTree(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   const count = view.entries.length
   const said = words()
   const turns = view.entries.filter(entry => titleOf(entry, opts.meta).title !== said.beforeUndo).length
-  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: ' · ' } : { lead: said.turnsSaved(turns), rest: '' }
+  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: '. ' } : { lead: said.turnsSaved(turns), rest: '' }
   // The lead already counts the turns, and the first row says how old the newest is: the meta only counts the points
   // when a safety one is among them. No running age in the drawing either, so its frame holds (DESIGN.md §5).
   const meta = turns === count ? '' : said.hubDetail(count)

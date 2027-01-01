@@ -507,7 +507,7 @@ const EN = {
   hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   emptyLead: "No restore points yet",
-  emptyRest: "one is saved quietly before the first file change",
+  emptyRest: "One is saved by itself before the first file change.",
   turnsSaved: (turns) => `${plural(turns, "turn", "turns")} saved`,
   turn: (number) => `Turn ${number}`,
   saved: "Restore point",
@@ -554,7 +554,7 @@ const TR = {
   hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
-  emptyRest: "ilk dosya değişikliğinden önce sessizce alınır",
+  emptyRest: "İlk dosya değişikliğinden önce kendiliğinden alınır.",
   turnsSaved: (turns) => `${turns} tur kayıtlı`,
   turn: (number) => `Tur ${number}`,
   saved: "Geri dönüş noktası",
@@ -1104,9 +1104,9 @@ function bar(spec) {
 
 const HEAD_LEAD_Y = 18;
 const HEAD_PAD_BOTTOM = 6;
-const SUB_LINE_H = 18;
+const SUB_LINE_H = 20;
 const LEAD = { size: 16, weight: 600 };
-const SUB = { size: 12 };
+const SUB = { size: 13 };
 const LABEL_LINES = 2;
 const drawing = (frame, spec) => ({ source: svgDoc({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
@@ -1150,7 +1150,7 @@ function railOf(spec) {
 function railSvg(frame, spec) {
   return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : "" });
 }
-const META = { size: 11, isMono: true };
+const META = { size: 12, isMono: true };
 const STAT_LINE_Y = 17;
 const STAT_NOTE_Y = 37;
 const STAT_BAR_W = 60;
@@ -1158,9 +1158,9 @@ const STAT_GAP = 12;
 const FILE_X = 34;
 const FILE_ROW_H = 24;
 const FILE_ROW_TALL = 38;
-const FILE_NAME = { size: 12.5 };
-const FILE_DIR = { size: 11 };
-const TAG = { size: 11 };
+const FILE_NAME = { size: 13 };
+const FILE_DIR = { size: 12 };
+const TAG = { size: 12 };
 const countsOf = (file) => `+${file.added} −${file.removed}`;
 const rightOfFile = (file) => measure(countsOf(file), META) + (file.isRemoved ? measure(words().willDelete, TAG) + STAT_GAP : 0);
 const fileFits = (frame, file) => FILE_X + measure(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
@@ -1181,7 +1181,7 @@ function moreOf(pending, y) {
   if (more <= 0)
     return { svg: "", height: 0, text: "" };
   const said = words().moreFiles(more);
-  return { svg: text({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
+  return { svg: text({ size: 12.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
 }
 function diffstatSvg(frame, pending, isListed = false) {
   const total = pending.added + pending.removed;
@@ -1191,8 +1191,8 @@ function diffstatSvg(frame, pending, isListed = false) {
   const blocks = bar({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
   const parts = [words().linesChanged, pending.remove > 0 ? words().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
   const noteX = sumW + STAT_BAR_W + STAT_GAP;
-  const isNoteBeside = noteX + measure(parts, { size: 11.5 }) <= frame.width;
-  const note = text({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
+  const isNoteBeside = noteX + measure(parts, { size: 12.5 }) <= frame.width;
+  const note = text({ size: 12.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
   const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
   const drawn = isListed ? [] : pending.files;
   const isTall = drawn.some((file) => !fileFits(frame, file));
@@ -1882,7 +1882,7 @@ function notesOf(pending) {
   const said = words();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept, pending.big ? said.bigLeft(pending.big) : ""].filter((note) => note !== "");
 }
-const emptyText = () => `${words().emptyLead} · ${words().emptyRest}`;
+const emptyText = () => `${words().emptyLead}. ${words().emptyRest}`;
 function targetOf$1(turn, label, max = LABEL_MAX) {
   if (turn !== null && turn !== undefined)
     return words().turn(turn);
@@ -2071,7 +2071,7 @@ function paneTree(ui, view, opts) {
   const count = view.entries.length;
   const said = words();
   const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
-  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
+  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: ". " } : { lead: said.turnsSaved(turns), rest: "" };
   const meta = turns === count ? "" : said.hubDetail(count);
   const head = headSvg(frame, { label: said.title, meta, ...lead });
   const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0;

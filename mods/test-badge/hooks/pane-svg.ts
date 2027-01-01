@@ -8,7 +8,8 @@ import type { Failure } from '../types'
 
 // The details pane's vector parts: the one sentence, the head of "On this computer" (a row per check, with its
 // command and result), a file's heading, a failure row (pressed as a whole when it has a file to open, so it ends in
-// a chevron) and the heading of output no parser could place. Colour is the outcome's alone.
+// a chevron) and the heading of output no parser could place. Colour is the outcome's alone. Sentences are 13 px, the
+// size of the words the app itself draws on the panel's other pages.
 
 export type Drawing = { source: string; width: number; height: number; alt: string }
 type Frame = { width: number; mode: Mode }
@@ -18,10 +19,10 @@ const VERDICT_LINE = 22
 const VERDICT_BASE = 18
 const VERDICT_LINES = 3
 const NAME = { size: 13, weight: 500 }
-const RESULT = { size: 12 }
-const COMMAND = { size: 11.5, isMono: true }
-const NOTE = { size: 12 }
-const NOTE_LINE = 17
+const RESULT = { size: 13 }
+const COMMAND = { size: 12, isMono: true }
+const NOTE = { size: 13 }
+const NOTE_LINE = 19
 const NOTE_LINES = 8
 const LOCAL_ROW_H = 42
 const BARE_ROW_H = 26
@@ -37,7 +38,7 @@ const WRAP_SLACK = 12
 const NOTE_GAP = 18
 const BOTTOM = 6
 const TITLE = { size: 13, weight: 560 }
-const META = { size: 12 }
+const META = { size: 13 }
 const PATH = { size: 13, weight: 560 }
 const FILE_H = 26
 // The file's count keeps off the drawing's right edge.

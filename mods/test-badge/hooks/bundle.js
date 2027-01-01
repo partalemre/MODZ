@@ -123,7 +123,7 @@ const TR = {
     tooLong: "çok uzun sürdü",
     noStart: "başlatılamadı",
     when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
-    none: "Test, kodun doğru çalıştığını kendiliğinden denetler. İstersen sohbete “bu projeye test ekle” yaz. Testlerin başka bir komutla çalışıyorsa onu /plugin içinde test-badge'in testCommand ayarına yaz.",
+    none: "Test, kodun doğru çalıştığını kendiliğinden denetler. İstersen sohbete “bu projeye test ekle” yaz. Testlerin var ama bulunamadıysa onları çalıştıran komutu /plugin içinde, test-badge'in ayarlarına yaz.",
     runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
     runTests: "Testleri çalıştır",
     runLint: "Yazım kuralları denetimini çalıştır",
@@ -262,7 +262,7 @@ const EN = {
     tooLong: "took too long",
     noStart: "couldn't start",
     when: "Runs by itself after Claude changes a source file.",
-    none: "Tests check by themselves that the code works. To get some, write “add tests to this project” in the chat. If yours run with another command, set it as testCommand in test-badge's settings, in /plugin.",
+    none: "Tests check by themselves that the code works. To get some, write “add tests to this project” in the chat. If you have tests and they were not found, put the command that runs them in test-badge's settings, in /plugin.",
     runBoth: "Run tests and style-rule check",
     runTests: "Run tests",
     runLint: "Run style-rule check",
@@ -1327,13 +1327,13 @@ function githubSentence(ci) {
 
 const HEADLINE = { size: 16, weight: 600 };
 const NAME$1 = { size: 13, weight: 500 };
-const STATE = { size: 12 };
-const CARD_SUB = { size: 12 };
+const STATE = { size: 13 };
+const CARD_SUB = { size: 13 };
 const PR = { size: 13, weight: 560 };
-const BODY = { size: 12 };
-const BODY_LINE = 17;
+const BODY = { size: 13 };
+const BODY_LINE = 19;
 const PR_BASE = 16;
-const BODY_GAP = 19;
+const BODY_GAP = 21;
 const TITLE_LINES = 2;
 const SENTENCE_LINES = 6;
 const BOTTOM$1 = 6;
@@ -2938,10 +2938,10 @@ const VERDICT_LINE = 22;
 const VERDICT_BASE = 18;
 const VERDICT_LINES = 3;
 const NAME = { size: 13, weight: 500 };
-const RESULT = { size: 12 };
-const COMMAND$1 = { size: 11.5, isMono: true };
-const NOTE = { size: 12 };
-const NOTE_LINE = 17;
+const RESULT = { size: 13 };
+const COMMAND$1 = { size: 12, isMono: true };
+const NOTE = { size: 13 };
+const NOTE_LINE = 19;
 const NOTE_LINES = 8;
 const LOCAL_ROW_H = 42;
 const BARE_ROW_H = 26;
@@ -2956,7 +2956,7 @@ const WRAP_SLACK = 12;
 const NOTE_GAP = 18;
 const BOTTOM = 6;
 const TITLE = { size: 13, weight: 560 };
-const META = { size: 12 };
+const META = { size: 13 };
 const PATH = { size: 13, weight: 560 };
 const FILE_H = 26;
 const EDGE = 8;

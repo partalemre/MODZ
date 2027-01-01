@@ -68,7 +68,7 @@ export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string
   const svg = shown.map((layer, depth) => {
     if (layer.length === 0) return ''
     const id = `${name}-${depth}`
-    css.push(slide(`${name}${depth}`, ROUND, (PACE[depth] ?? 300) * HURRY[sky.wind ?? 0], seconds))
+    css.push(slide(`${name}${depth}`, ROUND, Math.round((PACE[depth] ?? 300) * HURRY[sky.wind ?? 0]), seconds))
     // A heap that reaches past the tile's side is drawn at its other side too, so the round has no seam.
     const heaps = layer.flatMap(([x, y, wide], i) => {
       const shape = heap(wide, x + i, depth === 0 ? FAR : NEAR)

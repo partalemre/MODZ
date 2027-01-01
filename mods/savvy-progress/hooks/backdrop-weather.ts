@@ -1,4 +1,4 @@
-import { loopIn, outward, rnd } from './shore-draw'
+import { BEAT, loopIn, outward, rnd } from './shore-draw'
 import type { Sky, Wind } from './sun'
 import type { Weather } from './weather'
 
@@ -30,6 +30,18 @@ const FALLS: Partial<Record<Weather, readonly Sheet[]>> = { rain: RAIN, storm: S
 // How far the wind pushes what falls aside for each px it falls; a flake goes further than a drop.
 const LEAN: Record<Wind, { drop: number; flake: number }> = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } }
 
+// What falls moves this many times in a beat: rain at a film's pace, slow snow at half of it. All of it lands on the one
+// beat, so its sheets are painted in the same frames and not each in its own.
+const FASTER = { drop: 4, flake: 2, breeze: 4 }
+const falls = (seconds: number, faster: number): string => {
+  const steps = Math.round(seconds * BEAT * faster)
+
+  return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`
+}
+// A flake's sway from side to side, in px.
+const SWAY = [-13, -9, 0, 9, 13, 9, 0, -9]
+const swayOf = (i: number): string => loopIn('b-float', 16 + i * 4, SWAY.length)
+
 // Every drop of a tile as one path: straight down, since the whole sheet leans; a flake is a stroke of no length,
 // which a round cap makes a dot.
 const tilePath = ({ wide, tall, count, size }: Sheet, salt: number): string =>
@@ -53,9 +65,9 @@ export function falling({ weather, wind = 0 }: Sky, name = 'b-f'): string {
       const aside = Math.round(lean * tall)
       // The tile leans by a skew, so falling along the lean by one tile's height lands on the same picture.
       const pattern = `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)"><path class="${sheet.draw} s-${isSnow ? 'flake' : 'rain'}" d="${tilePath(sheet, 41 + i * 5)}"/></pattern>`
-      const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation-duration:${sheet.seconds}s" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`
+      const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(sheet.seconds, FASTER[isSnow ? 'flake' : 'drop'])}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`
 
-      return pattern + (isSnow ? `<g class="b-float" style="animation-duration:${7 + i * 3}s">${sheetRect}</g>` : sheetRect)
+      return pattern + (isSnow ? `<g class="b-float" style="${swayOf(i)}">${sheetRect}</g>` : sheetRect)
     })
     .join('')
 }
@@ -65,7 +77,7 @@ const BREATHS = [['M0 330q150-34 270-6t190-16q34-20 14-38t-34 4', 7, 0], ['M0 56
 /** The breaths of a wind over the window; none in still air. */
 export const breathsOf = ({ wind = 0 }: Sky): string =>
   BREATHS.slice(0, wind * 2)
-    .map(([d, seconds, late]) => `<path class="b-breeze s-lit" style="animation-duration:${seconds / wind + 2}s;animation-delay:-${late}s" d="${d}"/>`)
+    .map(([d, seconds, late]) => `<path class="b-breeze s-lit" style="${loopIn('b-breeze', Math.round(seconds / wind) + 2, 4 / FASTER.breeze, Math.round(late))}" d="${d}"/>`)
     .join('')
 
 // A storm lights its clouds from inside now and then: faint, far, never the whole window.
@@ -94,9 +106,9 @@ export function fogBanks(wide = W): string {
 /** The weather's loops. */
 export const weatherCss = `.b-drop,.b-flake,.b-breeze{fill:none;stroke-linecap:round}.b-rfar{stroke-width:1.4;opacity:.45}.b-rnear{stroke-width:2;opacity:.7}
 .b-sfar{stroke-width:3;opacity:.5}.b-smid{stroke-width:4.6;opacity:.75}.b-snear{stroke-width:7;opacity:.9}
-.b-fall{animation:b-fall 1s linear infinite}@keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
-.b-float{animation:b-float 9s ease-in-out infinite alternate}@keyframes b-float{from{transform:translateX(-13px)}to{transform:translateX(13px)}}
-.b-breeze{stroke-width:2.4;opacity:0;animation:b-breeze 8s ease-in-out infinite}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%,60%{opacity:.5}100%{transform:translateX(1500px);opacity:0}}
+@keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
+@keyframes b-float{${[...SWAY, SWAY[0]].map((x, i) => `${(i * 100) / SWAY.length}%{transform:translateX(${x}px)}`).join('')}}
+.b-breeze{stroke-width:2.4;opacity:0}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%{transform:translateX(-160px);opacity:.5}50%{transform:translateX(480px);opacity:.5}75%{transform:translateX(1140px);opacity:.25}100%{transform:translateX(1500px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s steps(1,end) infinite}@keyframes b-sheet{0%,87%{opacity:0}87.5%{opacity:.7}88.5%{opacity:.1}90%{opacity:.45}91%,100%{opacity:0}}
 .b-bank{${loopIn('b-bank', 92, 2)}}@keyframes b-bank{50%{transform:translateX(150px)}}
 `

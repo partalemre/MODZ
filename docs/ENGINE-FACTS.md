@@ -5,10 +5,10 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 ## The backdrop (behind the whole window)
 - Set with `$.theme.set({ backdrop: { scene, glass } })` by `skins`; drawn by a `ui.render` hook on `Backdrop` in `savvy-progress`, which returns one Svg. No script; CSS and SMIL motion run; 131,072 characters at most.
 - The glass over it is 0.5 for the world scene and 0.78 for the sky (`app-look.ts` in skins; `GLASS` in sky-palette.ts must be the same 0.5). Colours are written as they reach the eye and worked back through it, so the drawing is readable by its own inks and the glass never thickens.
-- Inside its `<style>` a bare `<` opens a tag: write `@property` syntax as `"\3c color>"`. An unregistered custom property does not ease, it jumps.
+- Its source may hold no backslash and, inside `<style>`, no bare `<`: the engine refuses the whole tree and nothing new is drawn. So no `@property` with a type. To ease colours, step one plain custom property through keyframes and mix the two colours by it (`color-mix(in srgb,new var(--t),old)`, shore-draw.ts).
 - A new Svg source starts every loop again. Redraws fold to one per 100 ms. Clouds are placed by the clock so nothing jumps.
 - Motion stops when the app's background animation setting is off, with reduced motion, or without a GPU.
-- Child animations are not composited: whatever moves every frame repaints the full window. Everything loops on one shared beat with `steps()` (6 times a second, 4 at rest), so things move in the same repaint; rain and snow are two or three tiled `<pattern>` sheets (GPU load went from about 20 % to 7 %).
+- Child animations are not composited: whatever moves every frame repaints the full window. Everything loops on one shared beat with `steps()`, so things move in the same repaint (6 times a second, 4 at rest; `steps(n)` counts for each stretch between two keyframes, so a loop with a middle keyframe takes half). Anything left on `linear` or `ease` repaints 60 times a second: the sparks alone were two thirds of a working turn's paint. Rain and snow are two or three tiled `<pattern>` sheets (GPU load went from about 20 % to 7 %).
 - A gradient reads `currentColor` from the gradient element, not from the shape it fills.
 
 ## The scene on the message box

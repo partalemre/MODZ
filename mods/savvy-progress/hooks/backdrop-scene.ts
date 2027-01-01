@@ -8,7 +8,7 @@ import { ARC_STEPS, glowCss, lightAt, lightShift } from './backdrop-light'
 import { beach, boat, road, sandY, seaCss, water } from './backdrop-sea'
 import { skyCss, stars, wash } from './backdrop-sky'
 import { breathsOf, falling, fogBanks, sheetLightning, weatherCss } from './backdrop-weather'
-import { atRest, fromFoot, inkCss, loopIn, rnd } from './shore-draw'
+import { atRest, BEAT, fromFoot, inkCss, loopIn, rnd } from './shore-draw'
 import { skyLookOf } from './sky-look'
 import { isDullOf } from './sky-palette'
 import type { Sky } from './sun'
@@ -37,6 +37,9 @@ const MOOD: Partial<Record<CrabMood, string>> = { working: '#E58A5F', happy: '#6
 // in a few sparks together, each lot on a beat of its own.
 const LOTS = 5
 const PER_LOT = 4
+// They glide, so they move twice in a beat; still a fifth of what a screen would draw, which was most of a turn's load.
+// Their way is in this many stretches of one length (moodCss), each slower than the one before.
+const RISE_PARTS = 4
 const embers = (at: (share: number) => { x: string; y: number }): string =>
   Array.from({ length: LOTS }, (_, lot) => {
     const sparks = Array.from({ length: PER_LOT }, (_, k) => {
@@ -46,7 +49,9 @@ const embers = (at: (share: number) => { x: string; y: number }): string =>
       return `<circle cx="${x}" cy="${y.toFixed(0)}" r="${rnd(i, 32) > 0.6 ? 2.8 : 1.9}"/>`
     }).join('')
 
-    return `<g class="b-em" style="animation-duration:${(6 + rnd(lot, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(lot, 34) * 11).toFixed(1)}s;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`
+    const seconds = 6 + Math.floor(rnd(lot, 33) * 5)
+
+    return `<g class="b-em" style="animation:b-em ${seconds}s steps(${(seconds * BEAT * 2) / RISE_PARTS},end) -${Math.floor(rnd(lot, 34) * seconds)}s infinite;--b-rise:${(-150 - rnd(lot, 35) * 170).toFixed(0)}px">${sparks}</g>`
   }).join('')
 
 const MOOD_GLOW = { ry: 150, rx: '62%' }
@@ -58,8 +63,8 @@ const moodGlow = (mood: CrabMood): string => {
   return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === 'working' ? ' b-breath' : ' b-in'}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`
 }
 
-const moodCss = `.b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
-@keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
+const moodCss = `.b-em{fill:#E58A5F;opacity:0}
+@keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
 .b-breath{${loopIn('b-breath', 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `

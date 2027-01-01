@@ -207,11 +207,11 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
       expect(await pane.find({ type: 'Svg' })).toBeUndefined()
-      expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text)).toEqual(['Henüz plan yok', 'Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.'])
+      expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text)).toEqual(['Henüz plan yok', 'Claude bir işi adımlara bölünce adımlar burada görünür. Hemen plan istersen sohbete “önce plan yap” yaz.'])
 
       return
     }
-    expect(await rowText(pane, 'empty')).toBe('Henüz plan yok · Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.')
+    expect(await rowText(pane, 'empty')).toBe('Henüz plan yok · Claude bir işi adımlara bölünce adımlar burada görünür. Hemen plan istersen sohbete “önce plan yap” yaz.')
   })
 }
 

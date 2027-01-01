@@ -35,6 +35,13 @@ const crew = {
 
       return next(e)
     })
+    // This chat's turn is over, and it is alone.
+    on('command.run', { command: 'rest' }, async ($: any, e: any, next: any) => {
+      await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { id: 's', project: 'work', title: 'Köy', isWorking: false, asks: [], since: 1 })
+      await $.state.set({ plugin: 'savvy-progress', key: 'chats' }, [])
+
+      return next(e)
+    })
     // The others exactly as given, as savvy-progress keeps them from their heartbeats.
     on('command.run', { command: 'chats-as' }, async ($: any, e: any, next: any) => {
       await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { id: 's', project: 'work', title: 'Köy', isWorking: true, asks: [], since: 1 })
@@ -268,9 +275,32 @@ test('the banner shows the sky the backdrop behind the chat shows; a value that 
 
   expect(day).not.toBe(dusk)
   expect(rainyDay).not.toBe(day)
-  expect(rainyDay).toContain('class="drop"')
-  // Under a dull sky the banner lays the backdrop's deck, not the strip's dark veil, so it is no darker than the sky.
-  expect(rainyDay?.match(/\.veil\{fill:[^;]+/g)?.at(-1)).not.toBe('.veil{fill:#000')
-  expect(dusk).not.toContain('class="drop"')
+  expect(rainyDay).toContain('class="s-rain"')
+  expect(dusk).not.toContain('class="s-rain"')
   expect(await skyOf({ phase: 'noon', at: 2 })).toBe(own)
+})
+
+test('the shore is a still picture whose every ink has its colour in a dark and in a light window', PLUGINS, async ($: any, on: any) => {
+  await villageOf($, on)
+  for (const sky of [{ phase: 'day', at: 0.4 }, { phase: 'night', at: 0.5, weather: 'storm' }, { phase: 'dawn', at: 0.5, weather: 'snow' }]) {
+    await $.command.run({ command: 'sky', args: JSON.stringify(sky) })
+    const source = (await drawAgain($))?.source ?? ''
+    const inks = new Set([...source.matchAll(/var\(--([a-z]+\d?)\)/g)].map(found => found[1]))
+    expect(inks.size).toBeGreaterThan(10)
+    for (const ink of inks) expect(source.split(`--${ink}:#`).length).toBe(3)
+    expect(source).not.toMatch(/NaN|undefined/)
+  }
+})
+
+test("the lighthouse's lamp is lit by night, and by day only while a chat works", PLUGINS, async ($: any, on: any) => {
+  await villageOf($, on)
+  const lampUnder = async (phase: string) => {
+    await $.command.run({ command: 'sky', args: JSON.stringify({ phase, at: 0.5 }) })
+
+    return (await drawAgain($))?.source.includes('b-beam')
+  }
+  expect(await lampUnder('day')).toBe(true)
+  await $.command.run({ command: 'rest', args: '' })
+  expect(await lampUnder('day')).toBe(false)
+  expect(await lampUnder('night')).toBe(true)
 })

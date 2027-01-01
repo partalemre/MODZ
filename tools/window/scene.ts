@@ -33,8 +33,8 @@ const { footRoom } = await import(`${HOOKS}/foot-room`)
 type Tree = { type?: string; props?: Record<string, any>; children?: unknown }
 /** What differs between the two computers, measured in the app: the cell, the screen's scale, the window, the fonts. */
 export const COMPUTERS = {
-  mac: { platform: 'macos', cell: 8.4, scale: 2, wide: 1512, tall: 949, font: '-apple-system,"Helvetica Neue",sans-serif', mono: 'Menlo,monospace' },
-  windows: { platform: 'windows', cell: 7.15, scale: 1.25, wide: 1536, tall: 816, font: '"Segoe UI",Arial,sans-serif', mono: 'Consolas,monospace' },
+  mac: { platform: 'macos', cell: 8.4, scale: 2, wide: 1512, tall: 949, font: '-apple-system,"Helvetica Neue",sans-serif', mono: '14px/17px Menlo,monospace' },
+  windows: { platform: 'windows', cell: 7.15, scale: 1.25, wide: 1536, tall: 816, font: '"Segoe UI",Arial,sans-serif', mono: '13px/17px Consolas,monospace' },
 } as const
 export type Computer = keyof typeof COMPUTERS
 
@@ -117,7 +117,7 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): s
 body>*{position:absolute}.sky,.glass{inset:0}.sky>svg{display:block;width:100%;height:100%}.glass{background:${look.page[scheme]};opacity:${look.glass}}
 .list{left:0;top:0;bottom:0;width:${LIST}px;background:${ink.list};color:${ink.dim};box-sizing:border-box;padding:70px 20px;line-height:34px}
 .chat{left:${left}px;width:${wide}px;top:${on.tall - BOX.tall - BOX.foot - 420}px}.chat p{margin:0 0 15px}
-.foot{left:${left}px;width:${wide}px;bottom:${BOX.tall + BOX.foot}px;height:${4 * ROW}px;font:14px/${ROW}px ${on.mono}}
+.foot{left:${left}px;width:${wide}px;bottom:${BOX.tall + BOX.foot}px;height:${4 * ROW}px;font:${on.mono}}
 .box{left:${left}px;width:${wide}px;bottom:${BOX.foot}px;height:${BOX.tall}px;box-sizing:border-box;border:1px solid ${ink.dim}66;border-radius:14px;background:${ink.box}}
 </style><div class="sky">${inScheme(backdropSvg({ sky, mood: shot.mood, at: 0, ground: null }), shot.isLight)}</div><div class="glass"></div>
 <div class="list">Scene<br>Backdrop<br>Agents</div><div class="chat">${LINES.map(line => `<p>${line}</p>`).join('')}</div><div class="foot">${layers}</div><div class="box"></div>${holdAt(ms)}`

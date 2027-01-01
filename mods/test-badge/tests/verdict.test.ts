@@ -28,7 +28,7 @@ test('one sentence says the whole state, the worse side first', () => {
   const fail = { tests: outcome({ status: 'fail', passed: 39, total: 42 }), finishedAt: 1 }
 
   expect(sentence({})).toEqual({ sentence: 'No tests run yet', tone: 'neutral' })
-  expect(sentence({ commands: { test: null, lint: null } })).toEqual({ sentence: 'No test command found', tone: 'neutral' })
+  expect(sentence({ commands: { test: null, lint: null } })).toEqual({ sentence: 'No tests found in this project', tone: 'neutral' })
   expect(sentence({ badge: { isRunning: true } })).toEqual({ sentence: 'Running your tests…', tone: 'kiln' })
   expect(sentence({ badge: fail })).toEqual({ sentence: '3 tests failing', tone: 'flare' })
   expect(sentence({ badge: fail, ci: ci('failed', [check('fail')]) }).sentence).toBe('3 tests and 1 automatic check on GitHub failing')
@@ -96,7 +96,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const pane = await $.ui.mount(paneOf(surface))
     const text = shownText(await pane.drawn())
 
-    expect(text).toContain('No test command found')
+    expect(text).toContain('No tests found in this project')
     expect(text).toContain('No change request (pull request) is being followed')
     expect((await pane.find({ key: 'tb-rerun' }))?.props?.label).toBe('Look again')
   })
@@ -141,6 +141,6 @@ test('a file\'s count says failed tests, or problems for style rules, never "err
 test('with no test command the Turkish note says "sen" and names where the command is set', () => {
   setLang('tr')
   const note = words().local.none
-  expect(note).toContain("Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.")
+  expect(note).toContain("/plugin içinde test-badge'in testCommand ayarına yaz.")
   expect(note).not.toMatch(/isteyin|yazın|bu modun ayarlarına/)
 })

@@ -56,7 +56,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 
-  test(`${surface}: before any turn the pane says Claude is waiting, in English`, { timeoutMs: 20_000 }, async ($, on) => {
+  test(`${surface}: before any turn the pane says Claude is ready, in English`, { timeoutMs: 20_000 }, async ($, on) => {
     const clock = world(on, repo({ status: '## main\0' }))
     await $.session.start({ cwd: ROOT, surface, isInteractive: true })
     await clock.settle()
@@ -64,7 +64,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await clock.settle()
     const shown = await texts(ui)
 
-    if (surface === 'desktop') expect(shown).toContain('Claude is waiting')
+    if (surface === 'desktop') expect(shown).toContain('Claude is ready')
     else expect(shown).toContain(' all saved')
     expect(shown).not.toMatch(TURKISH_ONLY)
     await ui.unmount()

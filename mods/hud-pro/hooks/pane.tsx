@@ -4,7 +4,7 @@ import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, sp
 import { seriesOf } from './history'
 import { contextCard } from './context-card'
 import type { CardView, PaneSvg } from './context-card'
-import { detailsFold, rowTree, verdictTree } from './fold'
+import { detailsFold, refillsTree, rowTree, verdictLine } from './fold'
 import { HomeButton } from './home'
 import { barTree, toneText } from './line'
 import type { Ui } from './line'
@@ -23,7 +23,7 @@ import { words } from './words'
 import type { HudSample, HudTurn, HudUsage, UsageRow } from '../types'
 
 // The Usage view, the same on hud-pro's own pane and the hub's Usage page. It answers three questions first, each a
-// block read at a glance: will the allowance last (its meters and one verdict, the pace folded under it), how full is
+// block read at a glance: will the allowance last (one verdict, its meters, the pace folded under them), how full is
 // this chat's memory (one heading, one true size), and what has this chat cost. Then one row each for what the other
 // meter mods publish, their details and commands folded; the history last. Svg figures on the desktop, text rows on
 // the terminal.
@@ -167,7 +167,8 @@ function metersTree(ui: Ui, view: PaneView, limits: readonly GaugeView[]) {
     )
   }
   const tiles = limits.map(gauge => gaugeTile(gauge, view))
-  const spec = { title: pageWords().allowanceTitle, meta, tiles, maxWidth: view.columns * PX_PER_COLUMN }
+  // How many readings stand behind the figures is the terminal's detail; a picture that says "0 readings" only puzzles.
+  const spec = { title: pageWords().allowanceTitle, meta: '', tiles, maxWidth: view.columns * PX_PER_COLUMN }
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) }
 
   return <Svg key="hud-tiles" {...motion.pic('hud-tiles', tilesSvg({ ...spec, isLive: view.isLive }), { shows })} />
@@ -183,9 +184,10 @@ function body(ui: Ui, view: PaneView, usage: HudUsage) {
   // One rhythm: the same gap between every block, none inside one.
   return (
     <Box flexDirection="column" rowGap={1}>
+      {allowance !== null && verdictLine(ui, { text: allowance.verdict, tone: allowance.tone })}
       <Box flexDirection="column">
         {metersTree(ui, view, gauges.filter(gauge => gauge.id !== CONTEXT))}
-        {allowance !== null && verdictTree(ui, { id: 'hud-pace', text: allowance.verdict, tone: allowance.tone, resets: allowance.resets, details: allowance.details, folds })}
+        {allowance !== null && refillsTree(ui, { id: 'hud-pace', resets: allowance.resets, details: allowance.details, folds })}
       </Box>
       <Box flexDirection="column" rowGap={1}>
         {contextCard(ui, cardOf(view, gauges, width))}

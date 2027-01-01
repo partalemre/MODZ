@@ -429,7 +429,7 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   çizilir, panele giden ve hiçbir modun durumuna bağlı olmayan tek yol odur. Terminalde alt bilgi
   motorundur; orada `/modz` var. Masaüstü motoru bu yüzeyde Box/Text/Button kabul eder (`bin/modz desk`).
 - **Hızlı açılış:** hub'ın çizimi okumalarını yan yana yapar (`Promise.all`); meşgul kanca işçisinde her `await` sıra
-  bekler. Katalog (yirmi kadar dosya) 15 sn tutulur; eskimişse çizim eldekini hemen kullanır, yenisini arkada okur.
+  bekler. Katalog (yirmi kadar dosya) 30 dk tutulur; eskimişse çizim eldekini hemen kullanır, yenisini arkada okur.
   Hub öne gelince (`show`) katalog yeniden okunur, değiştiyse vuruş (`beat`) hub'ı yeniden çizer; çizimin içinden
   yazım yapılamadığı için bu iş açılıştadır, çizimde değil.
 - **Köy (`/skin world on`, masaüstü):** wordmark'ın altında projenin her sohbeti bir yengeç; üstüne gelince kartı
@@ -438,6 +438,9 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   satır kimin sohbeti olduğunu, ne yaptığını, adımını ve çalışan yardımcılarını söyler. Bir sohbetin yengeci her
   yerde aynıdır: görünümü tek yerde belirlenir (savvy-progress `home-dress.ts`), her oturum bunu kalp atışıyla
   ötekilere bildirir, köy başka sohbetin yengecine kendi uydurduğu bir renk vermez.
+  Yer, sohbetin arkasındaki kıyının küçüğüdür (`village-shore.ts`): adalar, fener, tekne, palmiye ve kumdakiler arka
+  planın kendi çizimleri, renkler yengeçlerin sahnesininki (`groundSeen`). Yalnız bu alçak banda sığmayanlar (güneş,
+  bulut, su, kumun kenarı) burada yeniden çizilir; hiçbiri kımıldamaz. Bir sohbet çalışırken fenerin lambası yanar.
   Resim kendi çerçevesini doldurur (`width="100%"`, viewBox): sabit genişlik panelden genişken uygulama çerçeveyi
   küçültüyor ve üstüne gelme alanları yengeçlerden kayıyordu (2026-12-07).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde

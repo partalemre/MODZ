@@ -1,6 +1,6 @@
 import { BEAT_S } from './film-parts'
-import { bus, hiss, kick, mixdown, play, wavBase64 } from './synth'
-import type { Bus, Wave } from './synth'
+import { bus, hiss, kick, mixdown, play, RELEASE, together, wavBase64 } from './synth'
+import type { Bus, Heard, Note, Wave } from './synth'
 
 // The film's music: one song in C at the film's beat, a new arrangement for every page. A page is whole bars long, so
 // each turn of the page lands on a downbeat; the hook comes back in different voices so it stays one tune.
@@ -108,19 +108,27 @@ function bassBar(b: Buses, { at, chord, style, tone }: Bar): void {
   for (const mark of ['x', 'o'] as const) {
     for (const step of hits(style.bass, mark)) {
       const midi = chord.bass + (mark === 'o' ? 12 : 0)
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi: midi + 12, wave: style.bassWave ?? 'saw', gain: 0.26, cutoff: 750 * tone, sweep: 2.5 })
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi, wave: 'sine', gain: 0.2 })
+      const wave = style.bassWave ?? 'saw'
+      together(b.music, { at: at + step * STEP, len: STEP * 1.5 + RELEASE, gain: 1, key: `bass ${midi} ${wave} ${tone}` }, alone => {
+        play(alone, { at: 0, len: STEP * 1.5, midi: midi + 12, wave, gain: 0.26, cutoff: 750 * tone, sweep: 2.5 })
+        play(alone, { at: 0, len: STEP * 1.5, midi, wave: 'sine', gain: 0.2 })
+      })
     }
   }
 }
 
+const panOf = (index: number): number => (index - 1.5) * 0.4
+
+// A page's chords: held under it (pad), struck on three steps (keys) and cut short (stab).
 function chordBar(b: Buses, { at, chord, style, tone }: Bar): void {
-  chord.tones.forEach((midi, index) => {
-    const pan = (index - 1.5) * 0.4
-    if (style.pad !== undefined) play(b.music, { at, len: BAR, midi, wave: 'saw', gain: style.pad * 0.13, pan, attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 })
-    for (const step of style.keys === undefined ? [] : [0, 6, 10]) play(b.wet, { at: at + step * STEP, len: 0.5, midi, wave: 'tri', gain: (style.keys ?? 0) * 0.13, pan: -pan, decay: 4, cutoff: 3200 * tone })
-    for (const step of hits(style.stab, 'x')) play(b.wet, { at: at + step * STEP, len: 0.12, midi: midi + 12, wave: 'saw', gain: 0.15, pan: -pan, decay: 12, cutoff: 3000 * tone, sweep: 3 })
-  })
+  const strike = (out: Bus, o: { name: string; at: number; gain: number }, note: Omit<Note, 'at' | 'midi' | 'gain'> & { lift: number; side: 1 | -1 }): void => {
+    together(out, { at: o.at, len: note.len + (note.release ?? RELEASE), gain: o.gain, key: `${o.name} ${chord.tones.join(' ')} ${tone}` }, alone => {
+      chord.tones.forEach((midi, index) => play(alone, { ...note, at: 0, midi: midi + note.lift, gain: 1, pan: note.side * panOf(index) }))
+    })
+  }
+  if (style.pad !== undefined) strike(b.music, { name: 'pad', at, gain: style.pad * 0.13 }, { len: BAR, lift: 0, side: 1, wave: 'saw', attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 })
+  for (const step of style.keys === undefined ? [] : [0, 6, 10]) strike(b.wet, { name: 'keys', at: at + step * STEP, gain: (style.keys ?? 0) * 0.13 }, { len: 0.5, lift: 0, side: -1, wave: 'tri', decay: 4, cutoff: 3200 * tone })
+  for (const step of hits(style.stab, 'x')) strike(b.wet, { name: 'stab', at: at + step * STEP, gain: 0.15 }, { len: 0.12, lift: 12, side: -1, wave: 'saw', decay: 12, cutoff: 3000 * tone, sweep: 3 })
 }
 
 function arpBar(b: Buses, { at, chord, tone }: Bar, o: { arp: Arp; bar: number }): void {
@@ -163,7 +171,7 @@ function ring(b: Buses, at: number, chord: Chord): void {
   landing(b, at, 0.3)
   play(b.music, { at, len: BAR, midi: chord.bass, wave: 'sine', gain: 0.34, release: 0.4 })
   chord.tones.forEach((midi, index) => {
-    play(b.music, { at, len: BAR, midi, wave: 'saw', gain: 0.1, pan: (index - 1.5) * 0.4, attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 })
+    play(b.music, { at, len: BAR, midi, wave: 'saw', gain: 0.1, pan: panOf(index), attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 })
     play(b.wet, { at: at + index * BEAT_S * 0.5, len: 1, midi: midi + 24, wave: 'sine', gain: 0.14, decay: 3.5 })
   })
 }
@@ -201,7 +209,8 @@ function pageInto(b: Buses, page: Page, o: { at: number; index: number }): void 
 /** The whole film's music for these pages, as a base64 WAV exactly as long as the film. */
 export function scoreFor(pages: readonly Page[]): string {
   const total = pages.reduce((sum, page) => sum + page.dur, 0)
-  const b: Buses = { music: bus(total), wet: bus(total), drums: bus(total), kicks: [] }
+  const heard: Heard = new Map()
+  const b: Buses = { music: bus(total, heard), wet: bus(total, heard), drums: bus(total, heard), kicks: [] }
   let at = 0
   pages.forEach((page, index) => {
     pageInto(b, page, { at, index })

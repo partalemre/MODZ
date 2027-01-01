@@ -7,7 +7,7 @@ import { HOUR, MIN, START, bandProps, prompt, run, session, turn, usage, warm, w
 import type { Limits } from './world'
 
 // Published list prices, $ per million tokens: [cache read, 1h cache write (2× input), output].
-// Source: the claude-api skill's model table, cached 2026-11-03, read 2026-11-10.
+// Source: the claude-api skill's model table, cached 2026-12-10, read 2027-01-01.
 const CURRENT: Array<[string, [number, number, number]]> = [
   ['claude-fable-5-2', [0.2, 16, 40]],
   ['claude-mythos-5-2', [0.2, 16, 40]],
@@ -15,8 +15,10 @@ const CURRENT: Array<[string, [number, number, number]]> = [
   ['claude-mythos-5-1', [0.25, 20, 50]],
   ['claude-fable-5', [1, 20, 50]],
   ['claude-mythos-5', [1, 20, 50]],
+  ['claude-opus-5-6', [0.2, 8, 20]],
   ['claude-opus-5-5', [0.2, 8, 20]],
   ['claude-opus-5', [0.5, 10, 25]],
+  ['claude-sonnet-5-6', [0.1, 4, 10]],
   ['claude-sonnet-5-5', [0.1, 4, 10]],
   ['claude-sonnet-5', [0.2, 4, 10]],
   ['claude-haiku-5-5', [0.01, 0.2, 0.5]],

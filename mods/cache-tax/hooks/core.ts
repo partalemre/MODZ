@@ -21,7 +21,7 @@ export const MAX_PINGS = 12
 export const MAX_PING_OUTPUT = 1000
 
 // $ per million tokens, [cache read, 1h cache write (2× input), output]: the published list prices (claude-api
-// skill model table, cached 2026-11-03). Keyed by family and version, matched exactly, so a release not listed
+// skill model table, cached 2026-12-10). Keyed by family and version, matched exactly, so a release not listed
 // here has no price rather than a neighbour's.
 const OPUS_4_5: Price = [0.5, 10, 25]
 const OPUS_4: Price = [1.5, 30, 75]
@@ -33,8 +33,10 @@ const PRICES: Record<string, Price> = {
   'mythos-5-1': [0.25, 20, 50],
   'fable-5': [1, 20, 50],
   'mythos-5': [1, 20, 50],
+  'opus-5-6': [0.2, 8, 20],
   'opus-5-5': [0.2, 8, 20],
   'opus-5': [0.5, 10, 25],
+  'sonnet-5-6': [0.1, 4, 10],
   'sonnet-5-5': [0.1, 4, 10],
   'sonnet-5': [0.2, 4, 10],
   'haiku-5-5': [0.01, 0.2, 0.5],

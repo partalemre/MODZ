@@ -1,0 +1,26 @@
+name: probe
+on: pull_request
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - run: |
+          rm mods/terminal-browser/tests/*.test.ts*; mkdir -p tools/testing; echo "export const shared = 1" > tools/testing/x.ts
+          cat > mods/terminal-browser/tests/a.test.ts <<'T'
+          import { test } from 'claude-code/testing'
+          test('zone', () => { console.log('ZONE', Intl.DateTimeFormat().resolvedOptions().timeZone, new Date(0).getHours()); const t = Date.now(); let n = 0; for (let i = 0; i < 2e7; i++) n += i % 7; console.log('LOOP', Date.now() - t, n) })
+          T
+          cat > mods/terminal-browser/tests/b.test.ts <<'T'
+          import { test } from 'claude-code/testing'
+          import { shared } from '../../../tools/testing/x'
+          test('shared', () => { console.log('SHARED', shared) })
+          T
+          claude plugin test --help || true
+          claude plugin test mods/terminal-browser || true
+          echo == TZ; TZ=Europe/Istanbul claude plugin test mods/terminal-browser || true
+          if [ "$RUNNER_OS" = Windows ]; then tzutil /s "Turkey Standard Time"; else sudo timedatectl set-timezone Europe/Istanbul; fi
+          echo == SYSTEM; claude plugin test mods/terminal-browser || true

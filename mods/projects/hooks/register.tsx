@@ -15,6 +15,7 @@ import { pinned } from './kit/pin'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
+import { platformFrom } from './platform'
 import { requestsHeld } from './requests-block'
 import { loadOnce, wireRequests } from './requests-hooks'
 import type { PaneActions } from './view'
@@ -183,7 +184,11 @@ async function timedRefresh($: EngineInterface): Promise<void> {
 async function settle($: EngineInterface, transcript: string): Promise<void> {
   // A stock Windows names the home folder only in USERPROFILE.
   const home = (await $.env.get('HOME').catch(() => undefined)) || (await $.env.get('USERPROFILE').catch(() => undefined))
-  kept.platform = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT' ? 'win32' : (await $.process.run(['uname', '-s'], { timeoutMs: 3000 }).catch(() => ({ stdout: '' }))).stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
+  kept.platform = await platformFrom({
+    os: () => $.env.get('OS'),
+    told: async () => (await $.session.info()).platform,
+    uname: async () => (await $.process.run(['uname', '-s'], { timeoutMs: 3000 })).stdout,
+  })
   kept.paths = pathsOf(transcript, home ?? '')
   if (kept.paths !== null && (await read($, snapshotAtom)) === null) {
     const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => '')

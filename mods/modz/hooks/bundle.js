@@ -1764,6 +1764,7 @@ const TOAST_MS = 12000;
 let isHeadAsked = false;
 let isAutoFailed = false;
 const FILL_GAP_MS = 60000;
+const LISTING_GAP_MS = 5000;
 let filledAt = 0;
 const NO_MATCH = "zzqqxxjj";
 const CONNECTORS = { server: "ccd_connectors", tool: "session_connectors_status" };
@@ -1856,6 +1857,8 @@ function askLinks($) {
   return asking;
 }
 async function refreshWeights($, breakdown) {
+  if ((breakdown?.skills?.skillFrontmatter ?? []).length === 0)
+    return false;
   const config = await jsonAt($, (await placesOf$1($))?.json);
   const enabled = (await $.settings.read().catch(() => ({}))).enabledPlugins;
   const now = await $.clock.now().catch(() => Date.now());
@@ -1909,7 +1912,7 @@ async function fill$1($) {
   await refreshLinks($, breakdown);
   await refreshUpdates($, false).catch(log($, "reading the updates"));
   if (!await refreshWeights($, breakdown))
-    filledAt = 0;
+    filledAt = Date.now() - FILL_GAP_MS + LISTING_GAP_MS;
 }
 function fillSideRows($) {
   const now = Date.now();

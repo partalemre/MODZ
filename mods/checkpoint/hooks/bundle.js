@@ -3455,7 +3455,7 @@ function hookCommands(on, settings) {
     }
     const done = await next(e);
     await noteFolder($);
-    await greetHub($);
+    greetHub($);
     const home = await homeOf($);
     retireOld($, settings.keepDays).catch((cause) => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: "debug" }));
     dropStale$1(runnerOf($), home, diskFor($, home)).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));

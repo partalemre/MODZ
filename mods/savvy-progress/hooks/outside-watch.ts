@@ -235,6 +235,9 @@ export const expectOutside = (at: number): void => {
   memory.expectUntil = at + EXPECT_MS
 }
 
+/** Whether the last look found an outside worker at work. */
+export const hasOutside = (): boolean => memory.hasRuns
+
 // Whether this tick looks. Nothing drawn anywhere: none does. Unknown surfaces count as attached.
 async function isLookDue($: Engine, now: number): Promise<boolean> {
   const isLively = memory.hasRuns || now < memory.expectUntil

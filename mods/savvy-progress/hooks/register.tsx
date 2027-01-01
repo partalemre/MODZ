@@ -17,6 +17,7 @@ import type { Lang } from './i18n'
 import { readingOf, trackLimit } from './limit'
 import { onPane } from './pane'
 import { onPresence } from './presence'
+import { pacer } from './rest'
 import { reconcile } from './roster'
 import { isSame } from './same'
 import { HUB_PANE } from './state'
@@ -189,7 +190,7 @@ async function look($: EngineInterface): Promise<void> {
 }
 
 // A look a second while a helper works or is silent, started by the write that says so (a spawn seen here makes a run
-// at once); otherwise (none, or only waiting ones) a look every few seconds.
+// at once); otherwise (none, or only waiting ones) a look every few seconds, fewer once the chat is still (rest.ts).
 function startBeat($: EngineInterface): void {
   let busy: { cancel: () => void } | null = null
   const tick = (): void => {
@@ -203,8 +204,9 @@ function startBeat($: EngineInterface): void {
     busy ??= $.clock.every(BUSY_TICK_MS, tick)
   }
   whenBusy(hurry)
+  const isDue = pacer()
   $.clock.every(IDLE_TICK_MS, () => {
-    if (busy === null) tick()
+    if (busy === null && isDue()) tick()
   })
   // Helpers a reload found at work were written by the engine before it.
   if (isCrewBusy()) hurry()

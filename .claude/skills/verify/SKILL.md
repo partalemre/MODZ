@@ -24,6 +24,7 @@ description: Verifies a MODZ mod change by building its bundle, running its test
 `bun tools/load/measure.ts 30 all --world [--windows] [--hub] [--spawn=100]`: every mod on a stand-in engine, a session's start and 30 idle minutes in a few seconds. Compare the same line before and after: what the start waits for, calls out of the worker, drawings and the text they send. `--detail` names each call.
 
 ## Before merging, once
+- The pull request's `tests` run validates and tests every mod on Linux and Windows, in about five minutes; its summary page names what failed. Merge only when both are green on today's `gelistirme`. Where no engine loads hooks (a cloud session), this run is the test.
 - `bin/modz check` (every mod, on the CLI and on the desktop engine where there is one; about ten minutes), then `bun tools/board/figures.ts`, then `git status --porcelain`: CI (`bundle-match`) fails when a committed `bundle.js` or `figures.js` differs from its source.
 
 ## Only on the Mac

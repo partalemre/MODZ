@@ -16,7 +16,7 @@ Sırada:
 1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Kalan: ajan kalabalığı; Windows'ta sahnenin boşta çizimi; panel açıkken her dakika yeniden okunan mod listesi.
 2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır.
 3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama.
-4. Test paketi kısalsın ve GitHub'da her PR'da, Linux yanında Windows makinesinde de çalışsın.
+4. Her PR'da GitHub bütün modları Linux ve Windows makinesinde sınıyor; zaman aşımına düşen testler hızlandı (1 Ocak 2027, PR #195). Kalan: en uzun süren testler `savvy-progress` ve `modz`'da.
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)

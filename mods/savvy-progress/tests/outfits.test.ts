@@ -34,10 +34,11 @@ const KEYS = ['fable', 'heavy', 'careful', 'medium', 'light', 'explore', 'other'
 const MOODS: (CrabMood | undefined)[] = [undefined, 'sleeping', 'working', 'happy', 'worried']
 const LOOKS = 32
 
-test('no crab is bare: every key, mood, look, accent and dimming wears a hat, a body piece and a held thing', () => {
-  const bare: string[] = []
-  for (const costume of KEYS) {
-    for (const mood of MOODS) {
+// A test for each mood: together they are 6,400 crabs, and the time limit is one test's own.
+for (const mood of MOODS) {
+  test(`no crab is bare: every key, look, accent and dimming wears a hat, a body piece and a held thing (${mood ?? 'no mood'})`, () => {
+    const bare: string[] = []
+    for (const costume of KEYS) {
       for (let slot = 0; slot < LOOKS; slot++) {
         const look = lookAt(slot)
         for (const accent of [undefined, '#123456']) {
@@ -45,13 +46,13 @@ test('no crab is bare: every key, mood, look, accent and dimming wears a hat, a 
           const parts = partsOf(svg, look.shell)
           // A teammate is a person, not an agent at work: a cap and a scarf, nothing in its claws.
           const isHeldOptional = costume === 'mate'
-          if (!parts.hat || !parts.worn || (!parts.held && !isHeldOptional)) bare.push(`${costume}/${mood}/${slot}: ${JSON.stringify(parts)}`)
+          if (!parts.hat || !parts.worn || (!parts.held && !isHeldOptional)) bare.push(`${costume}/${slot}: ${JSON.stringify(parts)}`)
         }
       }
     }
-  }
-  expect(bare).toEqual([])
-})
+    expect(bare).toEqual([])
+  })
+}
 
 test('every job, tier and the no-job case dress the crab', () => {
   const tiers = [...Object.keys(TIER_MODEL).map(tier => `savvy-${tier}`), 'general-purpose', 'Explore']

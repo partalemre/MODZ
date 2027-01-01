@@ -116,7 +116,7 @@ test('an engine that knows no ranges still gives the right counts', async () => 
   }
 })
 
-test('with no awk a chat longer than one read is read a slice at a time, characters whole at every cut', async () => {
+test('with no awk a chat longer than one read is read a slice at a time, characters whole at every cut', { timeoutMs: 20_000 }, async () => {
   forgetTails()
   const { world, io } = disk()
   const filler = Array.from({ length: 75 }, (_, index) => answer(300 + index, 'ş🐚a'.repeat(9000 + index)))

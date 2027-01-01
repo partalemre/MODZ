@@ -333,8 +333,8 @@ const padTopOf = (drawn: string): number => (FOOT_ROWS.rest - Math.min(...[...dr
 const PILL_ROOM = 23.5 + 1
 
 // Second review (2026-12-07): walking crabs at both strides too, the pads at rest, and the pill inside the scene.
-test('client: at rest nothing stands higher than the room the app leaves over the message box, walking or not, the thought inside the scene and away from the helpers', () => {
-  for (const cols of [30, 60, 97, 122, 144]) {
+for (const cols of [30, 60, 97, 122, 144]) {
+  test(`client: at rest nothing stands higher than the room the app leaves over the message box, walking or not, the thought inside the scene and away from the helpers (${cols} columns)`, () => {
     for (const at of [0, 4, 8]) {
       for (const helpers of crowds) {
         const made = footOf(scene({ steps: steps(9, at), helpers }), cols)
@@ -373,8 +373,8 @@ test('client: at rest nothing stands higher than the room the app leaves over th
         if (room >= PILL_ROOM) expect(Math.sign(mid - x)).toBe(away)
       }
     }
-  }
-})
+  })
+}
 
 test('arrive: a helper of every class lands under the room over the message box', () => {
   for (const cols of [30, 97, 144]) {

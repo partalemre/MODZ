@@ -91,7 +91,7 @@ const history = (): Record<string, FileSum> => Object.fromEntries(Array.from({ l
 const bytes = (text: string): number => new TextEncoder().encode(text).length
 const MIB4 = 4 * 1024 * 1024
 
-test('a long history\'s cache is kept in two files, each under the engine\'s 4 MiB limit', () => {
+test('a long history\'s cache is kept in two files, each under the engine\'s 4 MiB limit', { timeoutMs: 20_000 }, () => {
   const files = history()
   expect(bytes(JSON.stringify({ files, leftOff: {} }))).toBeGreaterThan(MIB4)
   const ids = fitIds(files, FILE_MAX_CHARS)

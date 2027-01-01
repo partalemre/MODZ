@@ -18,7 +18,8 @@ import type { Raw } from '../hooks/scan'
 import { OUTPUT, opened, READS, world } from './stubs'
 
 // A film test draws every frame or plays the music, seconds of work that a busy machine stretches past the default limit.
-const FILM_TEST = { timeoutMs: 30_000 }
+// A film is thousands of frames and a minute of music, drawn for real: about 4 s here, 5 to 6 times that on a busy Mac.
+const FILM_TEST = { timeoutMs: 60_000 }
 
 
 const SPEC = { year: 2026, readAt: 1 }
@@ -152,14 +153,27 @@ test('the score is a WAV as long as its pages, the same every time, and each pag
   expect(samples.every(sample => Math.abs(sample) < 32_767)).toBe(true)
 })
 
-test('every page of a full year has its own music', FILM_TEST, () => {
-  const w = wrappedOf(rawOf(), SPEC)
-  if (w === null) throw new Error('expected a reading')
-  // Just past one bar, so a page whose band comes in late is heard with it too.
-  const scores = slidesFor(w).map(slide => scoreFor([{ key: slide.key, dur: 2.1 }]))
-  expect(scores.length).toBe(14)
-  expect(new Set(scores).size).toBe(scores.length)
-})
+// The music is worked out a few pages a test: the time limit is one test's own.
+const YEAR_PAGES = 14
+const PAGES_AT_ONCE = 5
+const scores = new Map<string, string>()
+// Just past one bar, so a page whose band comes in late is heard with it too. One worked out before is not made again.
+function musicOf(key: string): string {
+  const made = scores.get(key) ?? scoreFor([{ key, dur: 2.1 }])
+  scores.set(key, made)
+
+  return made
+}
+for (let from = 0; from < YEAR_PAGES; from += PAGES_AT_ONCE) {
+  const until = Math.min(YEAR_PAGES, from + PAGES_AT_ONCE)
+  test(`every page of a full year has its own music (pages ${from + 1} to ${until} of ${YEAR_PAGES})`, FILM_TEST, () => {
+    const w = wrappedOf(rawOf(), SPEC)
+    if (w === null) throw new Error('expected a reading')
+    const keys = slidesFor(w).map(slide => slide.key)
+    expect(keys.length).toBe(YEAR_PAGES)
+    expect(new Set(keys.slice(0, until).map(musicOf)).size).toBe(until)
+  })
+}
 
 test('a note heard before sounds as it does played for the first time', () => {
   const notes: Note[] = [

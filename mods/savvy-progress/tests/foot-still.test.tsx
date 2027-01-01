@@ -4,8 +4,8 @@ import { expect } from 'claude-code/testing'
 
 import type { AgentRun } from '../types'
 import { footOf } from '../hooks/foot'
-import { crabFrame } from '../hooks/foot-client'
 import type { FootCrab } from '../hooks/foot-client'
+import { BEATS, crabFrame } from '../hooks/foot-gait'
 import { cellWidth, dotOf, tellScreen } from '../hooks/foot-grain'
 import { groundSeen } from '../hooks/foot-ground'
 import { laidOf } from '../hooks/foot-hook'
@@ -97,13 +97,14 @@ test('still: a crab standing shows what its Client draws, pixel for pixel; one a
   const dot = dotOf(props.lead.size)
   const ofBoxes = (nodes: unknown[]): Map<string, string> =>
     painted((nodes as { props: Record<string, number> & { backgroundColor: string } }[]).map(({ props: p }) => [Math.round(((p.left ?? 0) * 8.4) / dot), Math.round(((p.top ?? 0) * 17) / dot), Math.round(((p.width ?? 0) * 8.4) / dot), Math.round(((p.height ?? 0) * 17) / dot), p.backgroundColor]))
-  const frame = (crab: FootCrab, isUp: boolean) => painted(crabFrame(crab, isUp).map(([x, y, w, h, c]) => [x, y, w, h, c]))
-  const [up, down] = [frame(props.lead, true), frame(props.lead, false)]
+  const frame = (crab: FootCrab, beat: number) => painted(crabFrame(crab, beat).map(([x, y, w, h, c]) => [x, y, w, h, c]))
+  const frames = [...BEATS].map(beat => frame(props.lead, Number(beat)))
+  const up = frames[0]!
   const whole = ofBoxes(stillCrab(UI, props, 0, false))
   expect(whole.size).toBe(up.size)
   expect([...whole.values()].sort()).toEqual([...up.values()].sort())
   const steady = ofBoxes(stillCrab(UI, props, 0, true))
-  expect(steady.size).toBe([...up.keys()].filter(key => down.get(key)?.startsWith('#')).length)
+  expect(steady.size).toBe([...up.keys()].filter(key => frames.slice(1).every(one => one.get(key)?.startsWith('#'))).length)
   expect(steady.size).toBeLessThan(whole.size)
   expect(steady.size).toBeGreaterThan(whole.size * 0.8)
 })
@@ -118,7 +119,8 @@ test('still: with no Client a beat steps the crabs at work and what lives on the
   const land = (tree: { back: unknown[] }) => tree.back.filter(node => /"key":"(land|shade|castle|fire)/.test(JSON.stringify(node)))
   expect(land(two)).toEqual(land(one))
   // The two helpers step at other times: of the first three crabs, one is up while its neighbour is down.
-  expect(drawn(scene(2), 107, { beat: 4 }).lead).toEqual(one.lead)
+  // A round is over after eight beats.
+  expect(drawn(scene(2), 107, { beat: 10 }).lead).toEqual(one.lead)
   expect(drawn(scene(2), 107, { beat: 3, isMoved: true })).toEqual(drawn(scene(2), 107, { beat: 2, isMoved: true }))
 })
 

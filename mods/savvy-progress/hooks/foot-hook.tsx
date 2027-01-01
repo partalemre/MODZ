@@ -11,6 +11,7 @@ import type { ArriveProps } from './foot-arrive'
 import { FOOT_ROWS } from './foot-client'
 import { tellScreen } from './foot-grain'
 import type { Screen } from './foot-grain'
+import { bodyOf } from './foot-gait'
 import { groundSeen } from './foot-ground'
 import type { FootProps } from './foot-client'
 import type { GroundProps } from './foot-far'
@@ -25,6 +26,7 @@ import type { Beat } from './foot-still'
 import { sceneBand, turf } from './foot-turf'
 import { footRoom } from './foot-room'
 import type { FootRoom } from './foot-room'
+import { noPlaces, onTheWay } from './foot-walk'
 import type { Inks } from './shore-ink'
 import { groundIn } from './sky-look'
 import { sceneFacts } from './strip'
@@ -79,11 +81,14 @@ function comers(props: FootProps, cols: number, { now, isMoved }: { now: number;
     const age = now - (set?.at ?? 0)
     crab.landsIn = isMoved ? Math.max(0, ARRIVE_MS - age) : 0
 
-    return set === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: crab.rects, seat: i, way: set.turn, age }]
+    return set === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, size: crab.size, rects: bodyOf(crab.rects), seat: i, way: set.turn, age }]
   })
 
   return { cols, laid: laidOf(props), crabs }
 }
+
+// Where each crab stood in the last drawing, so that one whose place changes walks there (foot-walk.ts).
+const places = noPlaces()
 
 // The scene's facts last drawn whole in this session, for a draw that fails. Only data is kept, never the tree: the
 // tree is built anew from them with the `$` of the draw at hand, so nothing of an older draw's is ever handed back.
@@ -96,6 +101,7 @@ export const forgetFoot = (): void => {
   lastSpec = null
   lastInks = null
   cue = null
+  places.crabs.clear()
   Object.assign(facts, { at: 0, news: '', isAhead: false, isAtWork: false })
 }
 
@@ -189,6 +195,8 @@ const RESTED_MS = 600 * SECOND
 // `untilMs`: how long after the last thing that happened a pace at rest holds.
 type Pace = { ms: number; ticks: number; untilMs?: number }
 const WORK: Pace = { ms: 600, ticks: 4 }
+// A crab on its way is drawn more often, for the second or two it takes.
+const WALK: Pace = { ms: 200, ticks: 1 }
 const LAST_REST: Pace = { ms: 300 * SECOND, ticks: 3 }
 const RESTS: readonly Pace[] = [{ ms: 2400, ticks: 3, untilMs: 120 * SECOND }, { ms: 12 * SECOND, ticks: 3, untilMs: RESTED_MS }, LAST_REST]
 // `due`: when the beat asked for comes. `beaten`: when the beat to be drawn next was due; none when something else asks
@@ -235,12 +243,15 @@ function factsOn($: EngineInterface): void {
   })
 }
 
+/** What goes on in a drawing: a crab at work, one on its way to another place. */
+type Stir = { isAtWork: boolean; isWalking: boolean }
+
 // The next beat is asked for by the drawing before it: a scene no surface shows is not drawn, and so asks for none.
-function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
+function beatOn($: EngineInterface, { isAtWork, isWalking, now }: Stir & { now: number }): void {
   if (isMovedByClients()) return
-  motion.isAtRest = !isAtWork
+  motion.isAtRest = !isAtWork && !isWalking
   if (isAtWork) motion.stirred = now
-  const pace = isAtWork ? WORK : (RESTS.find(one => now - motion.stirred < (one.untilMs ?? Infinity)) ?? LAST_REST)
+  const pace = isWalking ? WALK : isAtWork ? WORK : (RESTS.find(one => now - motion.stirred < (one.untilMs ?? Infinity)) ?? LAST_REST)
   // One beat at a time: a later one gives way to a sooner, so work after a long rest does not wait for the rest's beat.
   // One long overdue is not waited for either.
   if (motion.due !== null && motion.due.at <= now + pace.ms && now - motion.due.at < LATE_MS) return
@@ -271,7 +282,18 @@ function cueOf($: EngineInterface, spec: SceneSpec, now: number): Pick<LifeProps
   return { cue: { ...told, age: now - at } }
 }
 
-type Room = Pick<LifeProps, 'cue'> & FootRoom & { now: number; inks: Inks; onBeat: (isAtWork: boolean) => void }
+// Where Clients walk the crabs the hook draws them standing again a moment after the last is there.
+const WALK_SPARE = 200
+let arrival: object | null = null
+function whenArrived($: EngineInterface, ms: number): void {
+  const asked = {}
+  arrival = asked
+  $.clock.after(ms + WALK_SPARE, () => {
+    if (arrival === asked) void redraw($)
+  })
+}
+
+type Room = Pick<LifeProps, 'cue'> & FootRoom & { now: number; inks: Inks; onBeat: (stir: Stir) => void; onWalk?: (ms: number) => void }
 
 // What the cards say as last told their Client. Told again at most this often: each telling is a drawing the Client has
 // to answer in time, and the words change with every step of every agent.
@@ -280,7 +302,7 @@ let told: { at: number; shape: string; props: FootProps } | null = null
 function cardsOf(props: FootProps, now: number): FootProps {
   const shape = JSON.stringify([props.cols, laidOf(props), props.lead.id, props.helpers.map(helper => helper.id)])
   if (told !== null && told.shape === shape && now - told.at < CARDS_MS) return told.props
-  const still = ({ sign: _, ...crab }: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
+  const still = ({ sign: _, walk: _walk, ...crab }: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
   told = { at: now, shape, props: { ...props, only: props.lead.id, isLively: false, lead: still(props.lead), helpers: props.helpers.map(still) } }
 
   return told.props
@@ -291,10 +313,13 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   const { Box, Client } = ui
   const { cols, from } = sceneBand(room.cols)
   const { inks } = room
-  const props = inLight(footOf(spec, cols), spec.sky.phase, inks)
+  const lit = inLight(footOf(spec, cols), spec.sky.phase, inks)
   const isMoved = isMovedByClients()
-  const coming = comers(props, cols, { now: room.now, isMoved })
-  const laid = laidOf(props)
+  const coming = comers(lit, cols, { now: room.now, isMoved })
+  const laid = laidOf(lit)
+  const props = onTheWay(lit, laid, places, room.now)
+  const walks = [props.lead, ...props.helpers].flatMap(crab => (crab.walk === undefined ? [] : [crab.walk.ms - crab.walk.age]))
+  if (isMoved && walks.length > 0) room.onWalk?.(Math.max(...walks))
   const ground: GroundProps = { cols, laid, air: props.air, inks }
   const life: LifeProps = { ...ground, isLively: props.isLively, ...(room.cue === undefined ? {} : { cue: room.cue }) }
   const plan: PlanProps = { cols, laid, isAllDone: laid.steps.length > 0 && laid.steps.every(state => state === 'done') }
@@ -326,7 +351,7 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
       <Client key="savvy-foot" module="./foot-client.tsx" props={{ ...(isMoved ? sceneOf(props, props.lead.id) : cardsOf(props, room.now)), maxRows: room.rows }} width={cols} />
     </Box>
   ) : null
-  room.onBeat(room.cue !== undefined || props.isLively || props.helpers.some(crab => crab.isMoving))
+  room.onBeat({ isAtWork: room.cue !== undefined || props.isLively || props.helpers.some(crab => crab.isMoving), isWalking: walks.length > 0 })
   const beat: Beat = { beat: motion.beat, t: motion.t }
   // What the Clients take is told in thousands: their words change all the time, the growth on the land should not.
   const spent = cards === null ? 0 : Math.ceil(JSON.stringify([live, cards]).length / 4000) * 4000
@@ -430,12 +455,12 @@ export function onFoot(on: On): void {
     platform ??= await platformOf($)
     await recallScreen($)
     tellScreen(platform, screen)
-    const onBeat = (isAtWork: boolean) => {
-      facts.isAtWork = isAtWork
-      beatOn($, isAtWork, now)
-      if (isAtWork) factsOn($)
+    const onBeat = (stir: Stir) => {
+      facts.isAtWork = stir.isAtWork
+      beatOn($, { ...stir, now })
+      if (stir.isAtWork) factsOn($)
     }
-    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isKept && !isAhead ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat })
+    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isKept && !isAhead ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat, onWalk: ms => whenArrived($, ms) })
     // Come to rest by facts read ahead: the first thing to happen is to be drawn at once again.
     if (isKept && !facts.isAtWork) await listenForWork($)
     lastSpec = spec
@@ -453,7 +478,7 @@ export function onFoot(on: On): void {
 
       const now = await $.clock.now()
 
-      return footTree(ui, lastSpec, { ...roomOf(e.props), now, inks: lastInks ?? groundSeen(lastSpec.sky, 'dark', null), onBeat: isAtWork => beatOn($, isAtWork, now) })
+      return footTree(ui, lastSpec, { ...roomOf(e.props), now, inks: lastInks ?? groundSeen(lastSpec.sky, 'dark', null), onBeat: stir => beatOn($, { ...stir, now }) })
     } catch (cause) {
       $.ui.log(`savvy-progress: the scene's last facts could not be drawn either: ${String(cause)}`, { to: 'debug' })
       return next(e)

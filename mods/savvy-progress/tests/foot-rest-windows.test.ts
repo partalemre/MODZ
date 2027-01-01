@@ -28,9 +28,27 @@ test('rest: the beats thin out while nothing happens, and work after a long rest
 test('rest: what happens between two beats that move the facts last read is drawn at once too', async () => {
   const scene = sceneOn('windows', 9_000_000)
   await scene.drawn()
+  // With a plan the session's crab walks to its place first.
+  await scene.write('plan-steps', 'tasks', [{ subject: 'Step', status: 'pending' }])
+  expect(await scene.pass(0)).toBe(1)
+  const walk = await scene.pass(3600)
+  expect([walk > 3, walk < 18]).toEqual([true, true])
   for (let beat = 0; beat < 5; beat += 1) {
     expect([beat, await scene.pass(2400)]).toEqual([beat, 1])
     await scene.write('plan-steps', 'tasks', [{ subject: `Step ${beat}`, status: 'pending' }])
     expect([beat, await scene.pass(0)]).toEqual([beat, 1])
   }
+})
+
+test('walk: with no Client the hook draws the way in short beats, and is back at its own pace once the crab is there', async () => {
+  const plan = (at: number) => [0, 1, 2, 3].map(i => ({ subject: `Step ${i}`, status: i < at ? 'completed' : i === at ? 'in_progress' : 'pending' }))
+  const scene = sceneOn('windows', 50_000_000)
+  await scene.write('plan-steps', 'tasks', plan(0))
+  await scene.drawn()
+  await scene.pass(6000)
+  await scene.write('plan-steps', 'tasks', plan(1))
+  const walking = await scene.pass(2000)
+  expect([walking > 6, walking < 14]).toEqual([true, true])
+  await scene.pass(3000)
+  expect(await scene.pass(6000)).toBeLessThan(12)
 })

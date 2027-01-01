@@ -3,10 +3,11 @@
 // Where they run, they move it and open its cards; where they do not (the owner's laptop, a whole evening, 2026-12-24),
 // the hook draws it a beat on now and then. The parts are drawn by the Clients' own
 // modules, called here by hand.
-import { crabFrame, signOver } from './foot-client'
+import { signOver } from './foot-client'
 import type { FootCrab, FootProps } from './foot-client'
 import Far from './foot-far'
 import type { GroundProps } from './foot-far'
+import { BEATS, crabFrame } from './foot-gait'
 import { FOOT_CELL, cellWidth, screenScale } from './foot-grain'
 import { cells, ink } from './foot-ink'
 import type { InkBox } from './foot-ink'
@@ -18,6 +19,7 @@ import Near from './foot-near'
 import Plan from './foot-plan'
 import type { PlanProps } from './foot-plan'
 import { covering } from './foot-sprite'
+import { walkedTo } from './foot-walk'
 import type { Inks } from './shore-ink'
 import { rgbOf } from './sky-palette'
 
@@ -88,13 +90,15 @@ function land(ui: Ui, cols: number, sand: string): Part[] {
 
 // --- The crabs. -----------------------------------------------------------------------------------------------
 
+const isOnWay = (crab: FootCrab): boolean => walkedTo(crab.walk) !== 0
+
 type Pixels = (string | undefined)[][]
 const OFF = 4
 const SPAN = 40
 
-function pixelsOf(crab: FootCrab, isUp: boolean): Pixels {
+function pixelsOf(crab: FootCrab, beat: number): Pixels {
   const grid: Pixels = Array.from({ length: SPAN }, () => Array.from({ length: SPAN }, () => undefined))
-  for (const [x, y, wide, tall, c] of crabFrame(crab, isUp)) {
+  for (const [x, y, wide, tall, c] of crabFrame(crab, beat, isOnWay(crab))) {
     for (const row of grid.slice(Math.max(0, y + OFF), y + OFF + tall)) row.fill(c, Math.max(0, x + OFF), Math.min(SPAN, x + OFF + wide))
   }
 
@@ -104,28 +108,32 @@ function pixelsOf(crab: FootCrab, isUp: boolean): Pixels {
 const isSolid = (c: string | undefined): boolean => c !== undefined && !c.startsWith('rgba')
 
 /** One crab where it stands. `isMoved`: a Client steps it on top of this, so of one at work only the pixels its Client
- *  paints over at both strides are drawn: whole to look at while the Client is slow to come, and never seen past it. */
-export function stillCrab(ui: Ui, props: FootProps, seat: number, isMoved: boolean, isUp = true): unknown[] {
+ *  paints over at every beat of its round are drawn: whole to look at while the Client is slow to come, and never seen past it. */
+export function stillCrab(ui: Ui, props: FootProps, seat: number, isMoved: boolean, beat = 0): unknown[] {
   const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
   const at = crabGround(props, props.cols)[seat]
   if (crab === undefined || at === undefined) return []
-  const up = pixelsOf(crab, isMoved || isUp)
-  const down = isMoved && crab.isMoving ? pixelsOf(crab, false) : undefined
+  const first = pixelsOf(crab, isMoved ? 0 : beat)
+  const others = isMoved && crab.isMoving ? [...BEATS].slice(1).map(one => pixelsOf(crab, Number(one))) : []
+  const x0 = at.x + Math.round(walkedTo(crab.walk))
   const dot = dotFor(crab)
 
-  return covering(up.map((row, y) => row.map((c, x) => (down === undefined || isSolid(down[y]?.[x]) ? c : undefined)))).map(([x, y, w, h, c], i) =>
-    ink(ui, ROWS, { key: `b${i}`, x: at.x + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
+  return covering(first.map((row, y) => row.map((c, x) => (others.every(other => isSolid(other[y]?.[x])) ? c : undefined)))).map(([x, y, w, h, c], i) =>
+    ink(ui, ROWS, { key: `b${i}`, x: x0 + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
   )
 }
 
 // One crab's sign, as its own module draws it (foot-sign.tsx).
-const signOf = (ui: Ui, props: FootProps, seat: number, isUp: boolean): Part[] => signOver(ui, props, { seat, rows: ROWS, isUp }).map(node => part('sign', node))
+const signOf = (ui: Ui, props: FootProps, seat: number, isUp: boolean): Part[] => signOver(ui, props, { seat, rows: ROWS, isUp, dx: Math.round(walkedTo((seat === 0 ? props.lead : props.helpers[seat - 1])?.walk)) }).map(node => part('sign', node))
 
 // --- The whole scene. -----------------------------------------------------------------------------------------
 
 // A drawing may be 100000 characters at most, with all the Clients are told in it; what lies around the layers takes
 // some 1500 more.
 export const TREE_MOST = 95_000
+
+// About what a crab's boxes take in characters, one by one, and its sign.
+const TAKES = { box: 128, sign: 2600 }
 
 // The least room the crabs left the growth since these same ones came (ids, width). Strides and signs change their size
 // at every beat: a tree or the castle that had to go stays away until somebody comes or leaves, and never flickers.
@@ -161,11 +169,15 @@ const total = (parts: readonly Part[]): number => parts.reduce((sum, one) => sum
 function crabOf(ui: Ui, { props, ground, isMoved, beat }: StillFacts, seat: number): Part[] {
   const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
   if (crab === undefined || crab.landsIn > 0) return []
-  const isTurn = (beat.beat + seat) % 2 === 0
-  const isUp = !crab.isMoving || isTurn
-  const body = once(`crab-${seat}-${isUp}`, [ground.cols, ground.laid, crab.id, crab.size, crab.isMoving, crab.sign, crab.rects, isMoved], () => stillCrab(ui, props, seat, isMoved, isUp).map(node => part(crab.id, node)))
+  // Its Client draws it along its way, with all it has.
+  const dx = walkedTo(crab.walk)
+  if (isMoved && crab.walk !== undefined) return []
+  const turn = beat.beat + seat * 3
+  const isTurn = turn % 2 === 0
+  const now = crab.isMoving || dx !== 0 ? turn % BEATS.length : 0
+  const body = once(`crab-${seat}-${isMoved ? 0 : now}`, [ground.cols, ground.laid, crab.id, crab.size, crab.isMoving, crab.sign, crab.rects, isMoved, dx], () => stillCrab(ui, props, seat, isMoved, now).map(node => part(crab.id, node)))
 
-  return isMoved || crab.sign === undefined ? body : [...body, ...once(`sign-${seat}-${isTurn}`, [ground.cols, ground.laid, crab.sign], () => signOf(ui, props, seat, isTurn))]
+  return isMoved || crab.sign === undefined ? body : [...body, ...once(`sign-${seat}-${isTurn}`, [ground.cols, ground.laid, crab.sign, dx], () => signOf(ui, props, seat, isTurn))]
 }
 
 /** The scene in the order it is laid: the land with all that stands and lives on it, each helper, the plan's road, the
@@ -176,14 +188,17 @@ export function stillScene(ui: Ui, facts: StillFacts): StillScene {
   const helpers = props.helpers.map((_, i) => crabOf(ui, facts, i + 1))
   const plan = once('plan', facts.plan, () => partsOf(ui, Plan, facts.plan))
   const lead = crabOf(ui, facts, 0)
+  const offs = [props.lead, ...props.helpers].map(crab => (isMoved && crab.walk !== undefined ? null : Math.round(walkedTo(crab.walk))))
   const back = [
     ...once('land', [props.cols, inks?.sand0], () => (inks === null ? [] : land(ui, props.cols, inks.sand0))),
     ...once('far', ground, () => partsOf(ui, Far, ground)),
-    ...once('cast', ground, () => shadows(ui, ground).map(node => part('cast', node))),
+    ...once('cast', [ground, offs], () => shadows(ui, ground, offs).map(node => part('cast', node))),
     ...once('near', ground, () => partsOf(ui, Near, ground)),
     ...(isMoved ? [] : partsOf(ui, Life, facts.life, { t: beat.t, ref: { props: facts.life, beat: 0 } })),
   ]
-  const room = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter(one => thingOf(one.key) === undefined))
+  // A crab counts for all it has at any beat, so that the room is the same the whole round through.
+  const most = (crab: FootCrab, parts: readonly Part[]): number => Math.max(total(parts), parts.length === 0 ? 0 : crab.rects.length * TAKES.box + TAKES.sign)
+  const room = TREE_MOST - facts.spent - helpers.reduce((sum, parts, i) => sum + most(props.helpers[i] ?? props.lead, parts), 0) - total(plan) - most(props.lead, lead) - total(back.filter(one => thingOf(one.key) === undefined))
   let left = roomFor(JSON.stringify([props.cols, isMoved, props.lead.id, props.helpers.map(crab => crab.id)]), room)
   const things = new Map<string, number>()
   for (const { key, size } of back) {

@@ -16,6 +16,7 @@ import { laidOf, sceneOf } from '../hooks/foot-hook'
 import { crabGround, layout } from '../hooks/foot-lay'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import { groundSeen } from '../hooks/foot-ground'
+import { bodyOf } from '../hooks/foot-gait'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
 import Life from '../hooks/foot-life'
@@ -413,7 +414,7 @@ const boxOf = (drawn: string, key: string): number[] => {
 test('client: a helper stands smaller than the session crab, by its model and effort, feet on the same ground; one coming in lands as it will stand', () => {
   const light = { run: run({ id: 'h1', look: 1, model: 'claude-haiku-5-5', effort: 'low' }), motion: '' as const }
   const foot = footOf(scene({ helpers: [light] }), CELL.cols)
-  const still = { ...foot, lead: { ...foot.lead, isMoving: false }, helpers: foot.helpers.map(helper => ({ ...helper, isMoving: false })) }
+  const still = { ...foot, lead: { ...foot.lead, isMoving: false, rects: bodyOf(foot.lead.rects) }, helpers: foot.helpers.map(helper => ({ ...helper, isMoving: false, rects: bodyOf(helper.rects) })) }
   const drawn = seated(still).draw()
   const helper = still.helpers[0] as (typeof still.helpers)[number]
   const edges = (id: string, crab: { rects: unknown[] }): number[][] => crab.rects.map((_, i) => boxOf(drawn, `${id}-${i}`)).map(([left = 0, , across = 0]) => [left, left + across])

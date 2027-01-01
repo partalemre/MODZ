@@ -7,8 +7,12 @@ import { cellWidth } from './foot-grain'
 import { FOOT_CELL, ink } from './foot-ink'
 import { FOOT_CEIL, FOOT_ROWS, GRID, STEP_SPOT, CROWD, crabsOf, dotFor, layout, nearest, spots } from './foot-lay'
 import type { Place, Spot } from './foot-lay'
+import { crabFrame, isStep } from './foot-gait'
+import { shadowOf } from './foot-light'
 import { signBoxes, signSize } from './foot-sign'
 import type { Sign } from './foot-sign'
+import { walkedTo } from './foot-walk'
+import type { Walk } from './foot-walk'
 
 export { FOOT_CELL } from './foot-ink'
 export { FOOT_CEIL, FOOT_ROWS, crabPlaces, nearest } from './foot-lay'
@@ -29,8 +33,9 @@ export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
 /** `sign`: the picture over its head, what it is at right now (foot-sign.tsx). `size`: how big it stands, 1 being the grid at DOT points a pixel (species.ts). `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
- *  milliseconds from now it stands at its place, 0 once there (until then hooks/foot-arrive.tsx draws it coming). */
-export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number; sign?: Sign }
+ *  milliseconds from now it stands at its place, 0 once there (until then hooks/foot-arrive.tsx draws it coming); `side`: which side its work
+ *  stands on (foot-work.ts); `walk`: it is on its way from another place (foot-walk.ts). */
+export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number; sign?: Sign; side?: 1 | -1; walk?: Walk }
 /** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `count`: the plan's place in
  *  figures ("4/7"), flown on the flag; none with no plan. `air`: the sky's part in the scene (foot-air.ts).
  *  `only`: the one crab this instance draws, by its id; absent, all of the scene. A crab to an instance keeps each
@@ -44,6 +49,10 @@ export type FootProps = { cols: number; steps: FootStep[]; stand: number; count?
 // The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
 const STRIDE = 9
+// On its way along the sand its legs go faster, and it is drawn once in so many frames.
+const WALKING = { stride: 4, every: 2 }
+// A sign changes its picture every other beat.
+const isSignUp = (beat: number): boolean => Math.floor(beat / 2) % 2 === 0
 // A crab that waits on the person stands still; only its sign moves, this slowly.
 const ASK_STRIDE = 27
 // A card stays open this long after the pointer is found off its crab: the region grows as the card opens, and for a
@@ -58,7 +67,7 @@ const HIT = { c: 'rgba(127,127,127,0.004)', under: 2, over: 8 }
 // `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`: when each crab stands at its place, and whether it has been
 // drawn there. `awayAt`: when the pointer was last found off the thing whose card is open, 0 while it is on it.
 // `pinned`: the crab or step a press holds the card open for, '' when none: the pointer leaving does not shut it.
-type Local = { hover: string; pinned?: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
+type Local = { hover: string; pinned?: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number; walks: Record<string, { id: string; from: number; isOver: boolean }> } }
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
@@ -123,9 +132,17 @@ function ticked(cur: Local, surface: Surface): Local | undefined {
   const now = footClock.now()
   // Drawn again when a helper lands, and when the legs change: a working scene redraws a few times a second.
   const isLanding = crabsOf(cur.ref.props).some(crab => cur.ref.shown[crab.id] !== true && isThere(cur.ref, crab, now))
-  const isStep = ownCrabs(cur.ref.props).some(crab => (crab.isMoving && cur.ref.beat % STRIDE === 0) || (crab.sign === 'ask' && cur.ref.beat % ASK_STRIDE === 0))
+  // A walk is drawn every other frame, and once more when it is over.
+  const isWalking = cur.ref.beat % WALKING.every === 0 && ownCrabs(cur.ref.props).some(crab => cur.ref.walks[crab.id]?.isOver === false)
+  const isBeat = cur.ref.beat % STRIDE === 0 && ownCrabs(cur.ref.props).some(crab => crab.isMoving)
+  const isAsking = cur.ref.beat % ASK_STRIDE === 0 && ownCrabs(cur.ref.props).some(crab => crab.sign === 'ask')
+  const stride = cur.stride + (isBeat || isAsking ? 1 : 0)
+  // A beat that changes no picture is not drawn, only counted.
+  const isSeen = isAsking || (isBeat && (isSignUp(stride) !== isSignUp(cur.stride) || ownCrabs(cur.ref.props).some(crab => isStep(crab, stride + seatOf(cur.ref.props, crab)))))
+  if (isLanding || isWalking || isSeen) return { ...cur, stride, landed: cur.landed + (isLanding || isWalking ? 1 : 0) }
+  cur.stride = stride
 
-  return isLanding || isStep ? { ...cur, stride: cur.stride + (isStep ? 1 : 0), landed: cur.landed + (isLanding ? 1 : 0) } : undefined
+  return undefined
 }
 
 const isPinned = (state: Local): boolean => (state.pinned ?? '') !== ''
@@ -162,7 +179,7 @@ function heard(surface: Surface, event: ClientPointerEvent): void {
 }
 
 function seat(props: FootProps, surface: Surface): Local {
-  const state: Local = { hover: '', pinned: '', stride: 0, landed: 0, ref: { props, cols: props.cols, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
+  const state: Local = { hover: '', pinned: '', stride: 0, landed: 0, ref: { props, cols: props.cols, beat: 0, lands: {}, shown: {}, awayAt: 0, walks: {} } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     frames += 1
@@ -205,40 +222,29 @@ function spotAt(ref: Local['ref'], room: Room, event: ClientPointerEvent): Spot 
   return nearest(all.crabs.filter(spot => isOn(spot, spot.half)), x) ?? nearest(all.steps.filter(spot => isOn(spot, reach)), x)
 }
 
-// How each part moves at the two strides, in grid pixels up: the legs lift in turn, the body bobs down, what it
-// carries behind sways down against the bob, and what it holds (any other part) dips while the body is up. Nothing
-// rises over where it stands at rest: a 2-point crab's top row already touches FOOT_CEIL (second review, 2026-12-07).
-type Gait = { by: Record<string, [up: number, down: number]>; held: [up: number, down: number]; aside?: number }
-// Work done with the claws walks on the spot; a reader nods over its page; a searcher looks to one side and back; any
-// other keeps its feet still and moves what it holds.
-const WALK: Gait = { by: { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }, held: [-1, 0] }
-const STAND = { la: [0, 0], lb: [0, 0], bd: [0, 0], bk: [-1, 0] } satisfies Gait['by']
-const GAITS: Partial<Record<Sign, Gait>> = {
-  read: { by: { ...STAND, bd: [0, -1], bk: [0, -1] }, held: [0, -1] },
-  search: { by: STAND, held: [-1, 0], aside: 1 },
-  web: { by: STAND, held: [-1, 0] },
-  message: { by: STAND, held: [0, -2] },
-  agent: { by: STAND, held: [0, -2] },
-  wait: { by: STAND, held: [0, 0] },
-  other: { by: { ...STAND, bd: [0, -1] }, held: [0, -1] },
-}
-const LEGS = ['la', 'lb']
+// One after another the crabs are at other beats of their rounds, so they never move as one.
+export const seatOf = (props: FootProps, crab: FootCrab): number => Math.max(0, crabsOf(props).findIndex(one => one.id === crab.id)) * 3
 
-// One crab's pixels at its size, stepping while it works. A part on the grid's top rows never lifts past row 0. It
-// does not rise under the pointer: only the session crab's instance hears it, and the card's notch says whose it is.
-/** One crab's boxes on its grid at one of the two strides; at rest, both are the same. */
-export function crabFrame(crab: FootCrab, isUp: boolean): FootRect[] {
-  const gait = (crab.sign === undefined ? undefined : GAITS[crab.sign]) ?? WALK
-  const stepOf = (group: string, y: number): number => (!crab.isMoving ? 0 : Math.min(y, (gait.by[group] ?? gait.held)[isUp ? 0 : 1]))
-  const aside = (group: string): number => (crab.isMoving && !isUp && !LEGS.includes(group) ? (gait.aside ?? 0) : 0)
+// Where a crab on its way is at this moment, in points from its place, by this instance's own clock: 0 once there, and
+// at once where less motion is asked for. A walk that is over keeps its name, for the hook may tell of it once more.
+function wayOf(ref: Local['ref'], crab: FootCrab, now: number, isReduced: boolean): number {
+  const { walk } = crab
+  if (walk === undefined) return 0
+  if (ref.walks[crab.id]?.id !== walk.id) ref.walks[crab.id] = { id: walk.id, from: now - walk.age, isOver: isReduced }
+  const known = ref.walks[crab.id]
+  if (known === undefined || known.isOver) return 0
+  const dx = walkedTo(walk, now - known.from)
+  known.isOver = dx === 0
 
-  return crab.rects.map(([x, y, wide, tall, c, group]): FootRect => [x + aside(group), y - stepOf(group, y), wide, tall, c, group])
+  return dx
 }
 
-function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
+// One crab's pixels at its size, stepping while it works. It does not rise under the pointer: only the session crab's
+// instance hears it, and the card's notch says whose it is.
+function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; beat: number; isWalking: boolean }) {
   const dot = dotFor(crab)
 
-  return crabFrame(crab, at.state.stride % 2 === 0).map(([x, y, wide, tall, c], i) =>
+  return crabFrame(crab, at.beat, at.isWalking).map(([x, y, wide, tall, c], i) =>
     ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - tall) * dot, w: wide * dot, h: tall * dot, c }),
   )
 }
@@ -270,10 +276,11 @@ const signSide = (crabs: Spot[], cols: number): number => {
 }
 
 /** The sign of the crab in seat `i` (the session's is 0) as its boxes, none for a crab with nothing to tell. */
-export function signOver(ui: Ui, props: FootProps, at: { seat: number; rows: number; isUp: boolean }): unknown[] {
+export function signOver(ui: Ui, props: FootProps, at: { seat: number; rows: number; isUp: boolean; dx?: number }): unknown[] {
   const crab = crabsOf(props)[at.seat]
   const all = spots(props, props.cols).crabs
-  const spot = all[at.seat]
+  const place = all[at.seat]
+  const spot = place === undefined ? undefined : { ...place, x: place.x + (at.dx ?? 0) }
   if (crab?.sign === undefined || spot === undefined) return []
   const isLead = at.seat === 0
   const wide = props.cols * cellWidth()
@@ -316,6 +323,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   ref.cols = cols
   for (const crab of crabsOf(props)) ref.lands[crab.id] ??= surface.isMotionReduced === true ? 0 : now + crab.landsIn
   for (const crab of crabsOf(props)) if (isThere(ref, crab, now)) ref.shown[crab.id] = true
+  const ways = new Map(ownCrabs(props).map(crab => [crab.id, wayOf(ref, crab, now, surface.isMotionReduced === true)]))
   const room = { cols, rows: rowsOf(state) }
   const all = spots(props, cols)
   const heard = heardSpots(ref, all, now)
@@ -326,10 +334,16 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
       {ownCrabs(props).map(crab => {
         const at = all.crabs.find(spot => spot.key === `c:${crab.id}`)
 
-        return at === undefined || !isThere(ref, crab, now) ? null : pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
+        if (at === undefined || !isThere(ref, crab, now)) return null
+        const dx = ways.get(crab.id) ?? 0
+        const x = at.x + Math.round(dx)
+        // On its way it takes its shadow along (the hook draws none for it then).
+        const shadow = dx === 0 ? [] : shadowOf(ui, props.air, { key: `cast-${crab.id}-`, x, half: at.half, rows: room.rows })
+
+        return [...shadow, ...pixels(ui, crab, { x, lift: at.lift, rows: room.rows, beat: (dx === 0 ? state.stride : Math.floor(ref.beat / WALKING.stride)) + seatOf(props, crab), isWalking: dx !== 0 })]
       })}
       {pads(ui, { rows: room.rows, spots: [...heard.crabs, ...heard.steps], isOpen: open !== undefined })}
-      {crabsOf(props).map((crab, seat) => (ownCrabs(props).includes(crab) && open === undefined && isThere(ref, crab, now) ? signOver(ui, props, { seat, rows: room.rows, isUp: state.stride % 2 === 0 }) : null))}
+      {crabsOf(props).map((crab, seat) => (ownCrabs(props).includes(crab) && open === undefined && isThere(ref, crab, now) ? signOver(ui, props, { seat, rows: room.rows, isUp: isSignUp(state.stride), dx: ways.get(crab.id) ?? 0 }) : null))}
       {open === undefined ? null : card(ui, open, { ...room, isPinned: isPinned(state) })}
     </Box>
   )

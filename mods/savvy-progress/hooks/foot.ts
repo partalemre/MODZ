@@ -7,6 +7,7 @@ import { enrichedLines, outsideCrabs, runRects } from './foot-outside'
 import { OUTSIDE_SIZE } from './outside-figure'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import type { Sign } from './foot-sign'
+import { atWork } from './foot-work'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
 import { hasModelName } from './pane-svg'
@@ -142,7 +143,14 @@ const standsAs = (helper: AgentRun, run: LiveRun | undefined): { size: number; r
 
 const signed = (sign: Sign | undefined): { sign?: Sign } => (sign === undefined ? {} : { sign })
 
+/** The scene's facts as data, each crab at work with its work beside it. */
 export function footOf(spec: SceneSpec, cols: number): FootProps {
+  const props = crewOf(spec, cols)
+
+  return atWork(props, props)
+}
+
+function crewOf(spec: SceneSpec, cols: number): FootProps {
   const lay = layoutOf(spec)
   const now = spec.now ?? 0
   const steps = spec.steps.length > FOOT_STEPS_MAX ? [] : spec.steps

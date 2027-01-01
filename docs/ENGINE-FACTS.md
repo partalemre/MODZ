@@ -32,7 +32,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - A Button needs a real text label; a blank one has no width.
 
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.
-- A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start (each costs about 100 ms and more on Windows with a virus scanner).
+- A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start. Starting one is dearer on Windows; how much on the laptop is not measured yet.
 
 ## Designs that were tried and turned down
 - Crabs in the backdrop behind the chat: lost behind the glass and the words.

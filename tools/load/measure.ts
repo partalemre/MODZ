@@ -1,7 +1,7 @@
 // What the mods cost at a session's start and while it idles, on the stand-in engine (engine.ts).
 // Usage: bun tools/load/measure.ts [minutes=30] [mod,mod...|all] [--hub] [--detail] [--each]
 //   --world   with the world behind the chat and the scene on the box      --windows  as on Windows (no Clients move it)
-//   --spawn=N each program start N ms dearer (Windows with a virus scanner: 100 and more)
+//   --spawn=N each program start N ms dearer: an assumed slow machine, not a measured one
 //   --hub     with the modz panel open      --detail  each call by its argument      --each  every mod alone, one line each
 import { mkdirSync, mkdtempSync, readdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

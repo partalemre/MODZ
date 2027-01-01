@@ -10,6 +10,7 @@ import { stubWorld } from './world'
 
 declare const setTimeout: (work: () => void, ms: number) => unknown
 const SLOW_MS = 50
+const HALF_HOUR_MS = 30 * 60_000
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', surface: 'desktop', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 const FOOTER = { plugin: 'modz', component: 'SessionMode', surface: 'desktop', viewport: { columns: 100, rows: 40 }, props: { modes: [] } } as const
@@ -63,7 +64,11 @@ test('a stale catalog is handed back before any new read ends, and is read anew 
   const at = 1_000_000_000
   const first = await marketSoon(disk, at)
   const { started, ended } = disk
-  const again = await marketSoon(disk, at + 16_000)
+  await marketSoon(disk, at + HALF_HOUR_MS)
+  await pause(SLOW_MS * 3)
+  // An open hub is redrawn all day long; the same catalog is not read again for each of those.
+  expect(disk.started).toBe(started)
+  const again = await marketSoon(disk, at + HALF_HOUR_MS + 1)
   expect(again).toBe(first)
   expect(disk.ended).toBe(ended)
   // The new reading reaches the files a few awaits later.

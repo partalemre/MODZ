@@ -10,11 +10,14 @@ description: Verifies a MODZ mod change by building its bundle, running its test
 2. `claude plugin test mods/<name>`: its tests only.
 3. `bin/preview mods/<name> <out-dir>`: draws the preview trees to PNG. Open them; a passing test does not show an overflowing label. Add `--theme light` for the light theme. Allow two minutes.
 
+## The panel
+`bun tools/panel/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [--en] [--light] [--root=<checkout>]` draws the modz panel in its moments (first run, first opening with every mod, quiet, busy, waiting on the person, customizing; `tools/panel/shots.ts`) from the built bundles, without the engine, so it works in the cloud. Build first. `--root` draws another checkout: a before beside the after.
+
 ## The backdrop or the scene on the message box
 `bun tools/window/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [frames]` draws the whole Claude window: sky, land, glass, chat text and scene, at each computer's own cell, scale and size. Shots are in `tools/window/sky.ts`.
 - Always shoot the same shots before and after the change, and put them side by side.
 - Motion: give `frames` (6 is enough). The sheet shows the window every 0.6 s; if two frames next to each other look the same, nothing is moving.
-- Look for: text easy to read over every sky, one drawing style from the hills to the crabs, nothing cut at the Windows size, light theme too.
+- Look for: text easy to read over every sky, one drawing style from the sky to the crabs, nothing cut at the Windows size, light theme too.
 - It draws the scene as the hook does alone, with no `Client`. On a Mac the Clients move it more smoothly; the Windows laptop shows what the bench shows.
 
 ## Speed

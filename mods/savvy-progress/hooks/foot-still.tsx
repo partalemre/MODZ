@@ -5,7 +5,7 @@
 // modules, called here by hand.
 import Foot, { crabFrame } from './foot-client'
 import type { FootCrab, FootProps } from './foot-client'
-import Far, { RANGES, waveOf } from './foot-far'
+import Far from './foot-far'
 import type { GroundProps } from './foot-far'
 import { FOOT_CELL, cellWidth, screenScale } from './foot-grain'
 import { cells, ink } from './foot-ink'
@@ -13,10 +13,12 @@ import type { InkBox } from './foot-ink'
 import { FOOT_ROWS, GRID, crabGround, dotFor } from './foot-lay'
 import Life from './foot-life'
 import type { LifeProps } from './foot-life'
+import { shadows } from './foot-light'
 import Near from './foot-near'
 import Plan from './foot-plan'
 import type { PlanProps } from './foot-plan'
 import { covering } from './foot-sprite'
+import type { Inks } from './shore-ink'
 import { rgbOf } from './sky-palette'
 
 type Ui = Record<string, any>
@@ -54,38 +56,34 @@ function partsOf(ui: Ui, module: unknown, props: unknown, state?: unknown): Part
 
 // --- The land. ------------------------------------------------------------------------------------------------
 
-// The land thins out over this much at both ends, in points, in so many strips, and no far tree stands there; its line
-// is laid in steps this high. Behind it the conversation's words pass out of sight; it has no edge of its own.
+// The sand the crabs stand on is the backdrop's beach going on (foot-ground.ts), solid, so the conversation's words pass
+// out of sight behind it. Its back is a low dune, which shows only where the message box has grown up over the beach.
+const DUNE = { base: 31, waves: [[7, 140, 2.4], [3, 60, 0.9]] } as const
+const duneAt = (x: number): number => DUNE.waves.reduce<number>((sum, [tall, long, at]) => sum + tall * Math.sin(x / long + at), DUNE.base)
+// It thins out over this much at both ends, in points, in so many strips; its line is laid in steps this high.
 const SHORE = { wide: 72, strips: 6 }
 const STEP = { x: 6, y: 3 }
 
-const mixed = (colour: string, over: number, share: number): [number, number, number] => rgbOf(colour).map(n => Math.round(n * (1 - share) + over * share)) as [number, number, number]
-
-function land(ui: Ui, cols: number, ground: string): Part[] {
+function land(ui: Ui, cols: number, sand: string): Part[] {
   const wide = cols * cellWidth()
   const shore = Math.min(SHORE.wide, wide / 4)
-  const inks = [mixed(ground, 255, 0.045), mixed(ground, 0, 0.26)]
+  const high = (x: number): number => Math.round(duneAt(x) / STEP.y) * STEP.y
+  const strip = shore / SHORE.strips
+  const ends = Array.from({ length: SHORE.strips }, (_, i) => {
+    const share = (i + 1) / (SHORE.strips + 1)
+    const c = `rgba(${rgbOf(sand).join(',')},${cells(share * share * (3 - 2 * share))})`
 
-  return RANGES.flatMap((range, r) => {
-    const rgb = inks[r]?.join(',')
-    const high = (x: number): number => Math.round(waveOf(range, x) / STEP.y) * STEP.y
-    const strip = shore / SHORE.strips
-    const ends = Array.from({ length: SHORE.strips }, (_, i) => {
-      const share = (i + 1) / (SHORE.strips + 1)
-      const c = `rgba(${rgb},${cells(share * share * (3 - 2 * share))})`
+    return [i * strip, wide - (i + 1) * strip].map((x, end) => ({ key: `end${end}${i}`, x, lift: 0, w: strip, h: high(x), c }))
+  }).flat()
+  const runs: InkBox[] = []
+  for (let x = shore; x < wide - shore; x += STEP.x) {
+    const w = Math.min(STEP.x, wide - shore - x)
+    const last = runs.at(-1)
+    if (last !== undefined && last.h === high(x)) last.w += w
+    else runs.push({ key: `run${runs.length}`, x, lift: 0, w, h: high(x), c: sand })
+  }
 
-      return [i * strip, wide - (i + 1) * strip].map((x, end) => ({ key: `${range.key}${end}${i}`, x, lift: 0, w: strip, h: high(x), c }))
-    }).flat()
-    const runs: InkBox[] = []
-    for (let x = shore; x < wide - shore; x += STEP.x) {
-      const w = Math.min(STEP.x, wide - shore - x)
-      const last = runs.at(-1)
-      if (last !== undefined && last.h === high(x)) last.w += w
-      else runs.push({ key: `${range.key}${runs.length}`, x, lift: 0, w, h: high(x), c: `rgb(${rgb})` })
-    }
-
-    return [...ends, ...runs].map(box => part('land', ink(ui, ROWS, { ...box, key: `land-${box.key}` })))
-  })
+  return [...ends, ...runs].map(box => part('land', ink(ui, ROWS, { ...box, key: `land-${box.key}` })))
 }
 
 // --- The crabs. -----------------------------------------------------------------------------------------------
@@ -129,18 +127,20 @@ const thoughtOf = (ui: Ui, props: FootProps): Part[] => partsOf(ui, Foot, { ...p
 export const TREE_MOST = 92_000
 
 // What stands on the land for its own sake, by the first letters of its key: left out, one by one, where a full scene
-// has no room for it. The mill, the cabin, the pond, the plan and the crabs always stand.
-const GROWTH = /^(e|far|near|g|rf|rt)(\d+)/
+// has no room for it. The sand, the plan and the crabs always stand.
+const GROWTH = /^(far|mid|near|rf|rt)(\d+)/
+// The landmarks in the order they are kept, each with all that belongs to it.
+const MARKS = [['fire', /^(fire|glow|flame|spark|smoke)/], ['shade', /^shade/], ['castle', /^(castle|gull)/]] as const
 const thingOf = (key: string): string | undefined => {
-  const found = GROWTH.exec(key)
+  const [, kind, place] = GROWTH.exec(key) ?? []
 
-  return found === null ? undefined : `${found[1]?.replace(/^r[ft]$/, 'r')}${found[2]}`
+  return kind === undefined ? MARKS.find(([, own]) => own.test(key))?.[0] : `${kind.replace(/^r[ft]$/, 'r')}${place}`
 }
 
 /** Where the scene is in its motion: `beat` turns the strides, `t` is the clock of what lives on the land (foot-life.tsx). */
 export type Beat = { beat: number; t: number }
 export type StillScene = { back: unknown[]; helpers: unknown[][]; plan: unknown[]; lead: unknown[] }
-export type StillFacts = { props: FootProps; ground: GroundProps; plan: PlanProps; life: LifeProps; ink: string | null; isMoved: boolean; spent: number; beat: Beat }
+export type StillFacts = { props: FootProps; ground: GroundProps; plan: PlanProps; life: LifeProps; inks: Inks | null; isMoved: boolean; spent: number; beat: Beat }
 
 const nodesOf = (parts: readonly Part[]): unknown[] => parts.map(one => one.node)
 const total = (parts: readonly Part[]): number => parts.reduce((sum, one) => sum + one.size, 0)
@@ -158,20 +158,15 @@ function crabOf(ui: Ui, { props, ground, isMoved, beat }: StillFacts, seat: numb
  *  session crab. `isMoved`: Clients move it, draw what moves and open the cards; `spent`: the
  *  characters they take. */
 export function stillScene(ui: Ui, facts: StillFacts): StillScene {
-  const { props, ground, isMoved, beat } = facts
-  const wide = props.cols * cellWidth()
-  const isInland = ({ node }: Part): boolean => {
-    const x = Number((node as Node).props?.left ?? 0) * cellWidth()
-
-    return x > SHORE.wide && x < wide - SHORE.wide
-  }
+  const { props, ground, inks, isMoved, beat } = facts
   const helpers = props.helpers.map((_, i) => crabOf(ui, facts, i + 1))
   const plan = once('plan', facts.plan, () => partsOf(ui, Plan, facts.plan))
   const thought = isMoved || !props.lead.isMoving ? [] : once('thought', ground, () => thoughtOf(ui, props))
   const lead = [...crabOf(ui, facts, 0), ...thought]
   const back = [
-    ...once('land', [props.cols, facts.ink], () => (facts.ink === null ? [] : land(ui, props.cols, facts.ink))),
-    ...once('far', ground, () => partsOf(ui, Far, ground).filter(one => !/^[fn]\d/.test(one.key) && (!/^e\d/.test(one.key) || isInland(one)))),
+    ...once('land', [props.cols, inks?.sand0], () => (inks === null ? [] : land(ui, props.cols, inks.sand0))),
+    ...once('far', ground, () => partsOf(ui, Far, ground)),
+    ...once('cast', ground, () => shadows(ui, ground).map(node => part('cast', node))),
     ...once('near', ground, () => partsOf(ui, Near, ground)),
     ...(isMoved ? [] : partsOf(ui, Life, facts.life, { t: beat.t, ref: { props: facts.life, beat: 0 } })),
   ]
@@ -181,10 +176,11 @@ export function stillScene(ui: Ui, facts: StillFacts): StillScene {
     const name = thingOf(key)
     if (name !== undefined) things.set(name, (things.get(name) ?? 0) + size)
   }
-  // Every other one first, so a scene that is short of room thins out all along and not at one end.
-  const names = [...things.keys()]
+  // The landmarks first, then every other one, so a scene that is short of room thins out all along and not at one end.
+  const marks: string[] = MARKS.map(([name]) => name)
+  const names = [...things.keys()].filter(name => !marks.includes(name))
   const stays = new Set<string>()
-  for (const name of [...names.filter((_, i) => i % 2 === 0), ...names.filter((_, i) => i % 2 === 1)]) {
+  for (const name of [...marks, ...names.filter((_, i) => i % 2 === 0), ...names.filter((_, i) => i % 2 === 1)]) {
     left -= things.get(name) ?? 0
     if (left >= 0) stays.add(name)
   }

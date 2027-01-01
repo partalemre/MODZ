@@ -107,9 +107,11 @@ export function offPicture({ isOn, isLight }: { isOn: boolean; isLight: boolean 
 
 export type BackdropChoice = 'none' | 'sky' | 'world'
 
-// Dusk on dark, day on light: the sky savvy-progress paints follows the time of day.
-const SKY = { dark: ['#2a2340', '#7b5a86'], light: ['#8fc8ec', '#f4e2c6'] } as const
-const LAND = { dark: ['#2d4434', '#1f3226'], light: ['#7fae6a', '#5e8f4e'] } as const
+// The shore savvy-progress draws (its shore-ink.ts), as the window shows it: dusk on dark, day on light.
+const SHORE = {
+  dark: { sky: ['#4b2270', '#8a4230'], sun: '#c9804a', cape: '#3a2450', sea: '#4a2858', sand: '#6d4650' },
+  light: { sky: ['#9ccdf6', '#b6ecf8'], sun: '#ffdf8a', cape: '#a6e29a', sea: '#86d8ee', sand: '#fbd9b4' },
+} as const
 const CRAB = '#e2663f'
 
 function crab(x: number, y: number): string {
@@ -119,14 +121,16 @@ function crab(x: number, y: number): string {
 function scenery(kind: BackdropChoice, scheme: 'dark' | 'light'): string {
   const { width, height } = BACKDROP_PICTURE
   if (kind === 'none') return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`
-  const [top, bottom] = SKY[scheme]
+  const { sky, sun, cape, sea, sand } = SHORE[scheme]
   const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`
 
   return [
-    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>`,
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/></linearGradient></defs>`,
     `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
-    `<path d="M0 40 Q25 30 50 38 T${width} 34 ${foot}" fill="${LAND[scheme][0]}"/>`,
-    `<path d="M0 48 Q30 42 60 47 T${width} 45 ${foot}" fill="${LAND[scheme][1]}"/>`,
+    `<circle cx="40" cy="${scheme === 'dark' ? 23 : 12}" r="5" fill="${sun}"/>`,
+    `<path d="M${width - 40} 26 Q${width - 22} 12 ${width} 20 V26Z" fill="${cape}"/>`,
+    `<path d="M0 26 H${width} ${foot}" fill="${sea}"/>`,
+    `<path d="M0 37 Q30 34 60 37 T${width} 36 ${foot}" fill="${sand}"/>`,
   ].join('')
 }
 

@@ -56,9 +56,9 @@ export const SKY_SCENE = 'modz-sky'
 export const SKY_GLASS = { blur: 0, opacity: 0.78 }
 
 export const WORLD_SCENE = 'modz-world'
-// The world needs a clearer veil than the sky's: its land carries the open strip's crabs (measured in the app).
-// savvy-progress' sky-palette.ts (GLASS) picks the sky's colours for what shows through this: change both together.
-export const WORLD_GLASS = { blur: 0, opacity: 0.66 }
+// The world needs a clearer veil than the sky's: the session's crabs stand on its beach, and its colours are to be seen.
+// savvy-progress' sky-palette.ts (GLASS) picks the shore's colours for what shows through this: change both together.
+export const WORLD_GLASS = { blur: 0, opacity: 0.5 }
 
 // The chat sits on `surface-1`, which the design system resolves from its grey scale (make-colors.js: gray-850 in
 // the dark, gray-10 in the light), a hair off the `surface-0` a look names.
@@ -85,15 +85,14 @@ type Look = { colors?: unknown; backdrop?: Backdrop }
 // `$.theme`, where the engine has one (Claude Code 2.1.319 and later).
 export type AppTheme = { set(look: Look): Promise<unknown>; clear(): Promise<unknown> }
 
-// `skin` when `app` is on; `isSky` names the moving sky that savvy-progress draws behind the chat, `isWorld` the sky
-// with land at the window's foot, under the session strip drawn open; `ground` the look's, whose glass may be thicker.
-export type PaintAsk = { skin: Skin | undefined; isSky: boolean; isWorld: boolean; ground?: SkyGround | null }
+// `skin` when `app` is on; `isSky` names the shore that savvy-progress draws behind the chat, `isWorld` the same
+// with the session's crabs on its beach, through a clearer glass.
+export type PaintAsk = { skin: Skin | undefined; isSky: boolean; isWorld: boolean }
 
-// The world wins over the sky: it is the same sky with more in it.
-function backdropOf({ isSky, isWorld, ground }: PaintAsk): Backdrop | undefined {
-  const thick = (glass: typeof SKY_GLASS): typeof SKY_GLASS => ({ ...glass, opacity: Math.max(glass.opacity, ground?.glass ?? 0) })
-  if (isWorld) return { scene: WORLD_SCENE, glass: thick(WORLD_GLASS) }
-  return isSky ? { scene: SKY_SCENE, glass: thick(SKY_GLASS) } : undefined
+// The world wins over the sky: it is the same shore with more on it.
+function backdropOf({ isSky, isWorld }: PaintAsk): Backdrop | undefined {
+  if (isWorld) return { scene: WORLD_SCENE, glass: WORLD_GLASS }
+  return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined
 }
 
 export type AppPainter = {

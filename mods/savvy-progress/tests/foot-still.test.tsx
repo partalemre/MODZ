@@ -7,6 +7,7 @@ import { footOf } from '../hooks/foot'
 import { crabFrame } from '../hooks/foot-client'
 import type { FootCrab } from '../hooks/foot-client'
 import { cellWidth, dotOf, tellScreen } from '../hooks/foot-grain'
+import { groundSeen } from '../hooks/foot-ground'
 import { laidOf } from '../hooks/foot-hook'
 import { screenOf } from '../hooks/foot-probe'
 import { stillCrab, stillScene } from '../hooks/foot-still'
@@ -32,12 +33,13 @@ const scene = (helpers: number, sky: Partial<SceneSpec['sky']> = {}, steps = 7):
   helpers: Array.from({ length: helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model: MODELS[i], trade: TRADES[i] } as Partial<AgentRun> & { id: string }), motion: '' as const })),
   now: NOW,
 })
-function drawn(spec: SceneSpec, cols: number, o: { isMoved?: boolean; spent?: number; ink?: string; beat?: number } = {}) {
+function drawn(spec: SceneSpec, cols: number, o: { isMoved?: boolean; spent?: number; beat?: number } = {}) {
   const props = footOf(spec, cols)
   const laid = laidOf(props)
-  const ground = { cols, laid, air: props.air }
+  const inks = groundSeen(spec.sky, 'dark', null)
+  const ground = { cols, laid, air: props.air, inks }
 
-  return stillScene(UI, { props, ground, life: { ...ground, isLively: true }, plan: { cols, laid, isAllDone: false }, ink: o.ink ?? '#181826', isMoved: o.isMoved ?? false, spent: o.spent ?? 0, beat: { beat: o.beat ?? 0, t: (o.beat ?? 0) * 4 } })
+  return stillScene(UI, { props, ground, life: { ...ground, isLively: true }, plan: { cols, laid, isAllDone: false }, inks, isMoved: o.isMoved ?? false, spent: o.spent ?? 0, beat: { beat: o.beat ?? 0, t: (o.beat ?? 0) * 4 } })
 }
 const onWindows = <T,>(act: () => T, scale = 1): T => {
   tellScreen('windows', { cell: 7.15, scale })
@@ -57,7 +59,7 @@ test('still: with any crew, plan and screen the scene fits what a drawing may ho
         const tree = drawn(scene(helpers, {}, steps), cols)
         const size = JSON.stringify(tree).length
         expect([platform, helpers, steps, size < 96_000, size]).toEqual([platform, helpers, steps, true, size])
-        expect([count(tree.back, 'land-') > 30, tree.helpers.filter(one => one.length > 20).length, tree.lead.length > 20, /NaN|undefined/.test(JSON.stringify(tree))]).toEqual([true, helpers, true, false])
+        expect([count(tree.back, 'land-') > 12, tree.helpers.filter(one => one.length > 20).length, tree.lead.length > 20, /NaN|undefined/.test(JSON.stringify(tree))]).toEqual([true, helpers, true, false])
       }
     }
   }
@@ -71,9 +73,9 @@ test('still: with any crew, plan and screen the scene fits what a drawing may ho
 })
 
 test('still: pictures of it at every hour, on the screens a laptop has', () => {
-  const skies: [string, Partial<SceneSpec['sky']>, string][] = [['day', {}, '#1E2229'], ['autumn', { wind: 2, season: 'autumn' }, '#1E2229'], ['night', { phase: 'night' }, '#181826'], ['rain', { weather: 'rain', wind: 1 }, '#211B1E'], ['snow', { weather: 'snow', season: 'winter' }, '#292A30']]
+  const skies: [string, Partial<SceneSpec['sky']>][] = [['day', {}], ['autumn', { wind: 2, season: 'autumn' }], ['night', { phase: 'night' }], ['rain', { weather: 'rain', wind: 1 }], ['snow', { weather: 'snow', season: 'winter' }]]
   onWindows(() => {
-    for (const [label, sky, ink] of skies) console.log(`@@STILL@@${label}@@${JSON.stringify(drawn(scene(3, sky), 107, { ink }))}`)
+    for (const [label, sky] of skies) console.log(`@@STILL@@${label}@@${JSON.stringify(drawn(scene(3, sky), 107))}`)
     for (const beat of [1, 2, 3]) console.log(`@@STILL@@beat${beat}@@${JSON.stringify(drawn(scene(beat - 1, { wind: 1 }), 107, { beat }))}`)
     console.log(`@@STILL@@full@@${JSON.stringify(drawn(scene(5, {}, 12), 107))}`)
     console.log(`@@STILL@@moved@@${JSON.stringify(drawn(scene(3), 107, { isMoved: true, spent: 25_000 }))}`)
@@ -113,7 +115,7 @@ test('still: with no Client a beat steps the crabs at work and what lives on the
   expect(two.back).not.toEqual(one.back)
   expect(two.plan).toBe(two.plan)
   expect(two.plan).toEqual(one.plan)
-  const land = (tree: { back: unknown[] }) => tree.back.filter(node => /"key":"(land|mill|cabin|pond)/.test(JSON.stringify(node)))
+  const land = (tree: { back: unknown[] }) => tree.back.filter(node => /"key":"(land|shade|castle|fire)/.test(JSON.stringify(node)))
   expect(land(two)).toEqual(land(one))
   // The two helpers step at other times: of the first three crabs, one is up while its neighbour is down.
   expect(drawn(scene(2), 107, { beat: 4 }).lead).toEqual(one.lead)

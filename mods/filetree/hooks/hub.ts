@@ -16,7 +16,8 @@ export function hubOf(s: HubInput): HubShown {
   const w = words()
   if (s.isRunning && s.touched > 0) return { detail: w.hubLive(s.touched, edited), tone: 'live' }
   if (!s.hasRepo) return edited > 0 ? { detail: w.hubEditedLast(edited), tone: 'idle' } : { detail: w.hubNoRepo, tone: 'idle' }
-  if (s.changed > 0) return { detail: w.hubUncommitted(s.changed), tone: 'warn' }
+  // Ordinary in the middle of any work, and nothing is asked of the person: never the tone that says "needs you".
+  if (s.changed > 0) return { detail: w.hubUncommitted(s.changed), tone: 'idle' }
   if (s.sha) return { detail: w.hubCommit, tone: 'ok' }
 
   return { detail: w.hubClean, tone: 'ok' }

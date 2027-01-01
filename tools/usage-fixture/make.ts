@@ -1,7 +1,7 @@
 // Remakes the Usage page's preview data from the mods' own functions: one fixture per mod (its inputs and what its
 // section function made of them, which that mod's tests check field by field), and the hub's preview fixture made
 // of the three. A test cannot import another mod's files, so this is the one place they meet.
-// Run: bun tools/usage-fixture/make.ts   (after a change to the budget, cache-tax or memory words)
+// Run: TZ=Europe/Istanbul bun tools/usage-fixture/make.ts   (after a change to the budget, cache-tax or memory words)
 import { writeFileSync } from 'node:fs'
 
 import { freshState } from '../../mods/cache-tax/hooks/core'

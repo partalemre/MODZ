@@ -421,11 +421,14 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   session-budget, cache-tax ve effort-router o zaman bölümlerini Kullanım paneline verir ve hub kartı yazmaz. Hub
   bu değeri çizerken okur ve bu üç modun satırını (bilinen Efor satırı dahil, eski bir kartı kalmış olsa bile)
   çizmez (`hub.ts: withHosted`).
-- **Komut ve ayar dizini:** `/modz help` ve katalog panelinin "Komutlar ve ayarlar" bölümü, kurulu her modun slash
+- **Komut ve ayar dizini:** `/modz help` ve terminaldeki katalog, kurulu her modun slash
   komutlarını (`$.command.list()`; motor komutun hangi eklentiden geldiğini söyler, tablo tutulmaz) ve ayarlarının
   yerini (manifest'teki `userConfig` anahtarları, `/plugin` altında) listeler. Kurulu olmayan her mod için katalog
   tam kurulum satırını (`/plugin install <mod>@modz`) seçilebilir metin ve "Kopyala" düğmesiyle verir; çekirdek set
   önce: modz, savvy-progress, plan-steps, filetree, blast-radius, secret-guard, checkpoint, hud-pro (`guide.ts`).
+- **Modlar sayfası (masaüstü):** her mod insanın bildiği adıyla (`meta.ts` `title`; paneldeki sayfasının adıyla aynı
+  sözler), altında tek satır ne yaptığı, varsa komutu; kod adı sağda soluk. Seçenek adları, sürüm ve kaynak orada
+  yazılmaz: seçenekler Ayarlar sayfasında, kaynak README'dedir. Çizim yok, hepsi söz (2027-01-01).
 
 - **Eve dönüş:** hub çalıştıkça `{ plugin: 'modz', key: 'isOn' }` `true`'dur. Hub'ın açtığı her panel bunu çizerken
   okur ve açıksa ağacın başına `HomeButton` (`kit/home.tsx`, "‹ modz") koyar. Basınca mod kendi

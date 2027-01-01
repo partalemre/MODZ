@@ -100,16 +100,18 @@ test('a published section is checked before it is drawn', () => {
 })
 
 for (const surface of SURFACES) {
-  test(`${surface}: with too few readings the verdict says so instead of forecasting`, async ($, on) => {
+  test(`${surface}: with too few readings the verdict says what is left instead of forecasting, and its fold says why`, async ($, on) => {
     const clock = stubSession(on, five(30), ENGLISH)
     await start($, surface)
     await measureFive($, clock, [30])
     const ui = await $.ui.mount({ ...PANE, surface })
 
-    expect(await ui.find({ type: 'Text', text: /^Not enough measurements to tell the pace yet: 1 of 3/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^70% of the 5-hour allowance is left$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^Not enough measurements/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /At this pace/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeUndefined()
     await ui.press({ key: 'fold-hud-pace' })
+    expect(await ui.find({ type: 'Text', text: /^Not enough measurements to tell the pace yet: 1 of 3/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeDefined()
   })
 

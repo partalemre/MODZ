@@ -20,8 +20,8 @@ Sırada:
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027, PR #208).
-3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın. Ayarlar sayfası geldi (1 Ocak 2027, `modz/hooks/settings.ts`): on bir seçenek, düz sözlerle, tek basışla; Claude Code'un kendi ayar dosyasına yazılır. Kalan: az kullanılan modlar.
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027, PR #208). En üstteki cümle, hız ölçülemediğinde nedenini değil ne kadar hak kaldığını söyler (1 Ocak 2027).
+3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın. Ayarlar sayfası geldi (1 Ocak 2027, `modz/hooks/settings.ts`): on bir seçenek, düz sözlerle, tek basışla; Claude Code'un kendi ayar dosyasına yazılır. Modlar sayfası da sadeleşti: her mod düz adıyla, seçenek ve kaynak yazıları olmadan, işine göre gruplu (1 Ocak 2027). Modlar birleştirilmeyecek: her biri ayrı kurulup kapatılabiliyor, kurulu olanı birleştirmek kullanıcının kurulumunu bozar; panelde zaten tek yerde duruyorlar.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun. En büyük neden bulundu (1 Ocak 2027): kelime süzgeci "bundan böyle", "artık", "her seferinde", "bir dahaki sefere" gibi günlük sözleri tanımıyordu; denenen 55 uydurma cümlenin 42'si modele hiç gitmiyordu, şimdi 3'ü gitmiyor. Sorulmayan son mesajların nedeni `/reflect-queue` listesinde yazıyor.
 
 ## 4. Windows eşitliği

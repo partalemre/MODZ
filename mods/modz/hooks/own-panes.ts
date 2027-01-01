@@ -4,8 +4,8 @@ import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { diskOf } from './disk'
-import type { Drawing } from './draw'
 import { MODS_PANE, SIDE_PANES } from './hub'
+import type { Drawing } from './hub-draw'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { isSame } from './kit/same'
 import { stableDrawings } from './kit/stable'
@@ -36,9 +36,8 @@ function freshMarket($: EngineInterface): void {
       .catch(cause => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: 'debug' })))
 }
 
-// The hub's and the catalog's drawings, kept per what they show (stable.ts); forgotten when the pane opens again.
+// The hub's drawings, kept per what they show (stable.ts); forgotten when the pane opens again.
 export const hubDrawings = stableDrawings<Drawing>()
-export const catalogDrawings = stableDrawings<Drawing>()
 
 // Whether this engine has put a pane of the hub's in the panel. A draw asked for the hub before that is a tab the
 // desktop kept from before the engine restarted (register.tsx: paneHooks).
@@ -61,7 +60,6 @@ export const toTop = ($: EngineInterface): Promise<unknown> =>
 export async function show($: EngineInterface, pane: string, isFocused = true): Promise<void> {
   hubKept.isHeld = true
   if (pane === HUB_PANE) hubDrawings.reset()
-  if (pane === MODS_PANE) catalogDrawings.reset()
   // Written only when it moves: a kept tab is reopened from a timer a draw started, where a write is denied, and
   // there the stage already says the hub (or nothing, which draws the hub).
   const staged = paneOf((await $.state.get(STAGE)).value)

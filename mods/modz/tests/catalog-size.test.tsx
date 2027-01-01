@@ -10,8 +10,8 @@ const COMMANDS = [
   { name: 'hud', description: 'Shows or hides the HUD line', source: 'plugin', plugin: 'hud-pro@modz' },
   { name: 'steps', description: 'Opens the plan', source: 'plugin', plugin: 'plan-steps' },
 ]
-// 175,631 characters with a drawing per row, 50,373 with words; the rest is the head's and the groups' drawings.
-const SIZE_MAX = 55_000
+// 175,631 characters with a drawing per row, 50,373 with words under drawn heads; words alone are a fifth of that.
+const SIZE_MAX = 20_000
 
 test('the desktop Mods page stays light', async ($: any, on: any) => {
   stubWorld(on, { env: {} })
@@ -24,13 +24,15 @@ test('the desktop Mods page stays light', async ($: any, on: any) => {
   expect(await ui.find({ type: 'Svg', key: 'row-done-ping' })).toBeUndefined()
 })
 
-test('a desktop row says its options whole, never cut with "…"', async ($: any, on: any) => {
+test('a desktop row says what the person calls the mod, what it does and its command, and none of its option names', async ($: any, on: any) => {
   stubWorld(on, { env: {} })
   on('command.list', () => ({ value: COMMANDS }))
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount(CATALOG)
-  const row = JSON.stringify(await ui.find({ key: 'mod-done-ping' }))
+  const row = async (name: string): Promise<string> => JSON.stringify(await ui.find({ key: `mod-${name}` }))
 
-  expect(row).toMatch(/Options under \/plugin: thresholdSeconds, pingOnPermission, [\w, ]+"/)
-  expect(row).not.toContain('…')
+  expect(await row('done-ping')).toContain('Notifications')
+  expect(await row('done-ping')).not.toContain('thresholdSeconds')
+  expect(await row('plan-steps')).toContain('/steps')
+  expect(await row('terminal-browser')).toContain('terminal only')
 })

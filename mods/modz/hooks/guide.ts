@@ -10,7 +10,7 @@ export type Command = { name: string; description: string; source?: string; plug
 
 export type ModGuide = { mod: string; commands: Array<{ name: string; description: string }>; options: string[] }
 
-export type Install = { mod: string; summary: string; command: string }
+export type Install = { mod: string; title: string; summary: string; command: string }
 
 // The set a new person is offered first, in this order; the rest follow as the catalog lists them.
 export const CORE = ['modz', 'savvy-progress', 'plan-steps', 'filetree', 'blast-radius', 'secret-guard', 'checkpoint', 'hud-pro']
@@ -36,7 +36,7 @@ export function installsOf(market: Market): Install[] {
   return market.mods
     .filter(mod => mod.isEnabled === null && mod.isHealthy)
     .sort((a, b) => coreRank(a) - coreRank(b))
-    .map(mod => ({ mod: mod.name, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }))
+    .map(mod => ({ mod: mod.name, title: mod.title, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }))
 }
 
 export const commandsLine = (guide: ModGuide): string => guide.commands.map(command => `/${command.name}`).join(' · ')

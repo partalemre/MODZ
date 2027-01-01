@@ -10,7 +10,7 @@ import { stubWorld } from './world'
 const CATALOG = { plugin: 'modz', component: 'Pane', requestId: 'modz-mods', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 
 const mod = (name: string, state: Partial<ModInfo> = {}): ModInfo =>
-  ({ name, version: null, description: `${name} does its thing`, group: 'other', surfaces: [], upstream: null, isHealthy: true, isEnabled: null, options: [], ...state })
+  ({ name, title: name, version: null, description: `${name} does its thing`, group: 'other', surfaces: [], upstream: null, isHealthy: true, isEnabled: null, options: [], ...state })
 
 const market = (mods: ModInfo[]): Market => ({ name: 'modz', mods })
 
@@ -114,7 +114,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(toasts).toEqual(['Copied. Paste it into the message box.'])
   })
 
-  test(`the catalog lists what each installed mod can be asked and set (${surface})`, async ($: any, on: any) => {
+  test(`the catalog lists what each installed mod can be asked, and in the terminal set (${surface})`, async ($: any, on: any) => {
     stubWorld(on, { env: {} })
     on('command.list', () => ({ value: COMMANDS }))
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
@@ -122,7 +122,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const said = (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
 
     expect(said.some((line: string) => line.includes('/hud'))).toBe(true)
-    expect(said.some((line: string) => line.includes('Options under /plugin: thresholdSeconds'))).toBe(true)
+    expect(said.some((line: string) => line.includes('Options under /plugin: thresholdSeconds'))).toBe(surface === 'terminal')
     expect(await ui.find({ type: 'Text', text: /^\/plugin install / })).toBeUndefined()
   })
 }

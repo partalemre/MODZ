@@ -49,12 +49,12 @@ test('with no reset known it says the rate, never "lasts"; a used-up one says no
   expect(say([pace({ id: 'five_hour', percent: 100, resetsAt: null, perHour: 30 })])?.verdict).toBe('The 5-hour allowance is used up')
 })
 
-test('a weekly window with no reset is paced by its readings, and says why when they are too few', () => {
+test('a weekly window with no reset is paced by its readings, and says what is left, and why no more, when they are too few', () => {
   setLang('en')
   const usage = { gauges: [gauge('seven_day', 30, null)], costUsd: null, context: null }
   const history = [10, 20].map(minute => ({ t: NOW - minute * 60_000, percents: { seven_day: 30 } }))
   const [only] = pacesOf({ usage, history, nowMs: NOW })
-  expect(say(only === undefined ? [] : [only])?.verdict).toMatch(/^Not enough measurements to tell the pace yet: 2 of 3/)
+  expect(say(only === undefined ? [] : [only])).toMatchObject({ verdict: '70% of the weekly allowance is left', details: [expect.stringMatching(/^Not enough measurements to tell the pace yet: 2 of 3/), expect.anything()] })
 })
 
 test('a window whose reset passed says it refilled, never a red "used up" nor "0 of 3"', () => {

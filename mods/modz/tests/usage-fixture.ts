@@ -72,12 +72,8 @@ export const USAGE_FIXTURE = {
      "note": "Ara verirsen baştan okumak $5,81",
      "tone": "neutral",
      "details": [
-      "model · Fable 5.2",
-      "hazır mı · evet, 58 dk kaldı",
-      "hafıza · 363,1k token",
       "bedel · baştan okumak $5,81 (hazırken bir tur $0,07)",
       "uzun süre hazır tutma (/keepwarm) · kapalı",
-      "değer mi · 80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin, ama uzun süre hazır tutma bir seferde en çok 12 tazeleme yapar",
       "koruma · yalnızca uyarır",
       "baştan okundu · 0 kez, $0,00",
       "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
@@ -211,12 +207,8 @@ export const USAGE_FIXTURE = {
      "note": "After a break, reading it all again costs $5.81",
      "tone": "neutral",
      "details": [
-      "model · Fable 5.2",
-      "kept ready · yes, 58m left",
-      "chat memory · 363.1k tokens",
       "cost · full re-read $5.81 (a turn while ready $0.07)",
       "keep ready for longer (/keepwarm) · off",
-      "worth it · up to 80 refreshes cost the same as one full re-read; at one every 50m, that covers ≈2d 18h away, though one stretch of keeping it ready for longer stops after 12",
       "guard · only warns",
       "read again in full · 0 times, $0.00",
       "$ are estimates at list prices; on a subscription the share of your usage allowance is what counts."

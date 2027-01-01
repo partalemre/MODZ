@@ -20,7 +20,7 @@ import { EMPTY_LAYOUT, moveUp, setHidden } from './layout'
 import type { HubLayout } from './layout'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { pinned } from './kit/pin'
-import { catalogDrawings, closeQuietly, copy, hubKept, openHub, show, titleOf, toTop } from './own-panes'
+import { closeQuietly, copy, hubKept, openHub, show, titleOf, toTop } from './own-panes'
 import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
@@ -307,12 +307,11 @@ function paneHooks(on: On): void {
 
 async function catalogPage($: EngineInterface, e: any) {
   const ui = $.ui.resolve(e)
-  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
   const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: 'debug' }))
-  const [market, commands, theme] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => []), themeNow($)])
+  const [market, commands] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => [])])
   keepMarket(market)
 
-  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, onHome, onCopy: (text, press) => copy($, text, press) }))
 }
 
 // The footer with `modes` for the labels, its button's press bound to this draw's `$`.

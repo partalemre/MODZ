@@ -44,11 +44,10 @@ test('its one row says if the chat is ready and what a break costs; the facts an
   const [ready] = cacheSection(s, START + 5 * MIN).rows ?? []
   expect(ready).toMatchObject({ id: 'cache', name: 'Ucuz devam süresi', value: expect.stringMatching(/^55 ?dk daha$/), tone: 'neutral' })
   expect(ready?.note).toMatch(/^Ara verirsen baştan okumak \$/)
-  expect(ready?.details?.[0]).toBe('model · Fable 5.2')
+  // What the page says above it already is not said again.
+  expect(ready?.details?.[0]).toMatch(/^bedel · /)
   // Inside the fold no fact tells a command to type; keepwarm is only named, by its long name, apart from the app's hour.
   expect((ready?.details ?? []).filter(line => /\/(keepwarm|cache-tax)/.test(line))).toEqual(['uzun süre hazır tutma (/keepwarm) · kapalı'])
-  // Its count is said as the memory figure is said elsewhere, and "chat" not twice.
-  expect(ready?.details).toContain('hafıza · 363,1k token')
   expect(ready?.details).toContain('baştan okundu · 0 kez, $0,00')
   expect(ready?.commands?.map(command => command.text)).toEqual(['/keepwarm', '/cache-tax guard refuse'])
   const [cold] = cacheSection(s, START + 2 * HOUR).rows ?? []
@@ -61,9 +60,6 @@ test('its one row says if the chat is ready and what a break costs; the facts an
   expect(cacheSection({ ...s, compacted: true }, START + 5 * MIN).rows?.[0]?.value).toBe('özetlendi · ilk tur bekleniyor')
   // A model with no price row: no dollar figure is made up.
   expect(cacheSection({ ...s, lastModel: 'gateway-model' }, START + 5 * MIN).rows?.[0]?.note).toBeUndefined()
-  // A break-even past what one stretch sends says so, naming no command.
-  const even = (ready?.details ?? []).find(line => line.startsWith('değer mi'))
-  expect(even).toMatch(/bir seferde en çok 12 tazeleme yapar$/)
 })
 
 test('the section is published at start and after each turn', { plugins: [HUD] } as any, async ($: any, on: any) => {

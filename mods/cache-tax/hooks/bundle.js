@@ -197,12 +197,6 @@ function fmtTok(n) {
     return decimal((n / 1e6).toFixed(1)) + "M";
   return n >= 1000 ? Math.round(n / 1000) + "k" : String(n);
 }
-const shortDecimal = (n) => decimal(n.toFixed(1).replace(/\.0$/, ""));
-function fmtCount(n) {
-  if (n >= 1e6)
-    return `${shortDecimal(n / 1e6)}M`;
-  return n >= 1000 ? `${shortDecimal(n / 1000)}k` : String(Math.round(n));
-}
 
 const statusIcons = {
   dark: {
@@ -1247,14 +1241,12 @@ const EN = {
   ifPaused: (usd) => `After a break, reading it all again costs ${usd}`,
   nextReads: (usd) => `Your next message reads it all again: ${usd}`,
   hint: "Claude keeps the chat ready for an hour after each answer, so a message sent within it costs little. After a longer break it reads the whole chat again, and that message costs more.",
-  model: "model",
   keepReady: "keep ready for longer (/keepwarm)",
   rereadLabel: "read again in full",
   rereads: (count, paid) => `${count} ${count === 1 ? "time" : "times"}, ${paid}`,
   keepOff: "off",
   waiting: "waiting for the first answer",
   always: " (always on)",
-  evenCap: (most) => `, though one stretch of keeping it ready for longer stops after ${most}`,
   guard: { warn: "only warns", refuse: "holds a costly message once", floor: (usd) => `holds a message of ${usd} or more once` },
   keepOn: [{ text: "/keepwarm", says: "Keep the chat ready for 6 hours with small refreshes" }],
   keepStop: [{ text: "/keepwarm off", says: "Stop keeping it ready" }],
@@ -1270,14 +1262,12 @@ const TR = {
   ifPaused: (usd) => `Ara verirsen baştan okumak ${usd}`,
   nextReads: (usd) => `Sonraki mesaj sohbeti baştan okur: ${usd}`,
   hint: "Claude her yanıttan sonra sohbeti bir saat hazır tutar; bu süre içinde yazdığın mesaj ucuza gelir. Ara uzarsa sohbeti baştan okur ve o mesaj daha pahalı olur.",
-  model: "model",
   keepReady: "uzun süre hazır tutma (/keepwarm)",
   rereadLabel: "baştan okundu",
   rereads: (count, paid) => `${count} kez, ${paid}`,
   keepOff: "kapalı",
   waiting: "ilk yanıt bekleniyor",
   always: " (hep açık)",
-  evenCap: (most) => `, ama uzun süre hazır tutma bir seferde en çok ${most} tazeleme yapar`,
   guard: { warn: "yalnızca uyarır", refuse: "pahalı mesajı bir kez bekletir", floor: (usd) => `${usd} ve üstündeki mesajı bir kez bekletir` },
   keepOn: [{ text: "/keepwarm", says: "Sohbeti küçük tazelemelerle 6 saat hazır tut" }],
   keepStop: [{ text: "/keepwarm off", says: "Hazır tutmayı durdur" }],
@@ -1316,18 +1306,12 @@ function guardText(s) {
     return guard.warn;
   return s.guardFloor ? guard.floor(fmtUsd(s.guardFloor)) : guard.refuse;
 }
-const evenText = (s, pings) => say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + (pings > MAX_PINGS ? rowWords().evenCap(MAX_PINGS) : "");
 function detailsOf(s, now) {
   const { labels } = say();
   const hasPrice = s.lastModel === null || priceOf(s.lastModel, s.ctx) !== null;
-  const pings = breakEvenPings(s);
   return [
-    `${rowWords().model} · ${s.lastModel === null ? say().noModel : modelName(s.lastModel)}`,
-    `${labels.state} · ${stateRow(s, now)}`,
-    `${labels.context} · ${say().context(fmtCount(s.ctx))}`,
     `${labels.cost} · ${hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice}`,
     `${rowWords().keepReady} · ${keepText(s, now)}`,
-    ...pings === null ? [] : [`${labels.even} · ${evenText(s, pings)}`],
     `${labels.guard} · ${guardText(s)}`,
     `${rowWords().rereadLabel} · ${rowWords().rereads(s.misses.length, rereadPaidText(s))}`,
     bandWords().listPrice

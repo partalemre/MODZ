@@ -14,8 +14,8 @@ what runs, choosing when it changes, and keeping the parts you do not need off. 
 - **Code from other projects.** Some mods are adapted from other open-source repos, listed in
   [upstreams.json](upstreams.json). Their code is copied into this repo, reviewed, and changes only through a commit
   here; nothing is fetched from those repos at run time.
-- **What each mod reads, writes, runs and sends** is in the README table "What each mod can touch". Install only the
-  mods you will use.
+- **What each mod reads, writes, runs and sends** is in the table
+  [What each mod can touch](docs/REFERENCE.md#what-each-mod-can-touch). Install only the mods you will use.
 
 ## Updates are yours to choose
 
@@ -38,11 +38,12 @@ Off by default, except where the mod's job needs it:
 | `savvy-progress` | Open-Meteo (the place, rounded to about a town's width) | only with `MODZ_WEATHER=on` |
 | `test-badge`, `pr-card` | GitHub, through your `gh` | when they show CI or pull requests |
 | `terminal-browser` | the pages you open, and its own CLI on 127.0.0.1 | when you use it |
-| `transceiver` (comes with `modz`) | claude.ai and the private GitHub repo you share | when you use a room or ask another machine |
+| `transceiver` (an extra) | claude.ai and the private GitHub repo you share | when you use a room or ask another machine |
 
 ## Transceiver
 
-Transceiver comes with `modz` and lives in [its own repo](https://github.com/partalemre/transceiver). It links your
+Transceiver lives in [its own repo](https://github.com/partalemre/transceiver). The `starter` set leaves it out; installing
+`modz` by itself, or `everything`, brings it. It links your
 own computers, your team and your agents, with no server of its own: rooms are private claude.ai artifacts and a
 private GitHub repo you share, reached with your own logins.
 

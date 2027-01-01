@@ -6329,7 +6329,8 @@ const PIXEL_GLYPHS = {
   trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
   globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
   clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
-  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."],
+  sliders: [".XX....", "XXXXXXX", ".XX....", ".......", "....XX.", "XXXXXXX", "....XX."]
 };
 const FALLBACK = PIXEL_GLYPHS.cube;
 const ROUND$1 = 0.22;

@@ -1,5 +1,5 @@
-// The hub's top, answering "what is happening now?": the plan's current step, the agents at work, anything else that
-// runs, then what needs the person (a failure, a held command, a limit near). Each is a mod's own row lifted to the
+// The hub's top, answering "what is asked of me, and what is happening now?": what needs the person (a failure, a held
+// command, a limit near), then the plan's current step, the agents at work and anything else that runs. Each is a mod's own row lifted to the
 // top, with the lines of its live payload (HubLive) under it. Pure: no `$`.
 import type { HubCard } from '../types'
 import type { HubRow } from './hub'
@@ -8,7 +8,7 @@ import { hubWords } from './words'
 export type NowLine = { label: string; value: string }
 
 // A row in the area, its live lines and how many more its mod has than the lines say.
-// `needsYou`: a failure or a warning, drawn under its own heading after the running work.
+// `needsYou`: a failure or a warning, drawn under its own heading before the running work.
 export type NowRow = { row: HubRow; lines: NowLine[]; more: number; needsYou: boolean }
 
 const SECOND = 1_000
@@ -28,8 +28,8 @@ export function elapsedText(ms: number): string {
   return minutes < HOUR_M ? ago.minutes(minutes) : ago.hours(Math.floor(minutes / HOUR_M), minutes % HOUR_M)
 }
 
-// The running work in the order a person asks of it: where the plan is, who works on it, then the rest. What needs
-// the person follows, a failure before a warning.
+// What needs the person leads, a failure before a warning; the running work follows in the order a person asks of it:
+// where the plan is, who works on it, then the rest.
 const LIVE_FIRST = ['plan', 'agents']
 const RANK_BAD = 0
 const RANK_WARN = 1
@@ -55,12 +55,12 @@ function linesOf(card: HubCard, now: number): NowLine[] {
   })
 }
 
-// The area's rows: the running ones first in their order, then what needs the person; one rank keeps the hub's order.
+// The area's rows: what needs the person first, then the running ones in their order; one rank keeps the hub's order.
 export function nowOf(rows: HubRow[], now: number): NowRow[] {
   const items = rows.flatMap(row => (isNow(row.card) ? [{ row, card: row.card }] : []))
   const of = (wantsYou: boolean) => items.filter(item => needsYou(item.card) === wantsYou).sort((a, b) => rankOf(a.card) - rankOf(b.card))
 
-  return [...of(false), ...of(true)].map(({ row, card }) => ({ row, lines: linesOf(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }))
+  return [...of(true), ...of(false)].map(({ row, card }) => ({ row, lines: linesOf(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }))
 }
 
 // Whether any card shows a time that runs: only then does the hub redraw on its own beat.

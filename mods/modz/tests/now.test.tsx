@@ -115,25 +115,25 @@ test('a running time is told as short as a glance needs', () => {
   expect([4_000, 47_000, 4 * MINUTE + 30_000, 65 * MINUTE].map(elapsedText)).toEqual(['now', '40s', '4m', '1h 05m'])
 })
 
-test('the plan step leads, then the agents, then what needs the person; the usage and a quiet row stay below', () => {
+test('what needs the person leads, then the plan step, then the agents; the usage and a quiet row stay below', () => {
   setLang(undefined)
   const held: HubCard = { pane: 'checkpoints', detail: 'snapshot failed', tone: 'warn', at: 1 }
   const quiet: HubCard = { pane: 'skins', detail: 'tidemark', tone: 'idle', at: 1 }
   const rows = rowsOf({ 'savvy-progress': agents(START - 4 * MINUTE), 'test-badge': tests, checkpoint: held, 'hud-pro': usage, skins: quiet, 'plan-steps': plan }, () => 'listed')
   const now = nowOf(rows, START)
 
-  expect(now.map(item => [item.row.entry.pane, item.needsYou])).toEqual([['plan', false], ['agents', false], ['tests', true], ['checkpoints', true]])
-  expect(now[1]?.lines).toEqual([{ label: 'auth akışını incele', value: '4m · $0,31' }, { label: 'testleri yaz', value: '4m' }, { label: 'hub dosyasını böl', value: '4m' }])
-  expect(now[1]?.more).toBe(2)
-  expect(now[0]?.lines).toEqual([{ label: 'register dosyasını böl', value: '' }])
+  expect(now.map(item => [item.row.entry.pane, item.needsYou])).toEqual([['tests', true], ['checkpoints', true], ['plan', false], ['agents', false]])
+  expect(now[3]?.lines).toEqual([{ label: 'auth akışını incele', value: '4m · $0,31' }, { label: 'testleri yaz', value: '4m' }, { label: 'hub dosyasını böl', value: '4m' }])
+  expect(now[3]?.more).toBe(2)
+  expect(now[2]?.lines).toEqual([{ label: 'register dosyasını böl', value: '' }])
 })
 
-test('desktop: the top answers what happens now in Text: the plan step, each running agent, then what needs the person', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
+test('desktop: the top answers in Text: what needs the person, then the plan step and each running agent', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
   const { ui } = await busyHub($, on, 'desktop')
   const seen = await texts(ui)
 
   for (const line of ['register dosyasını böl', 'auth akışını incele · 4 dk · $0,31', 'testleri yaz · 4 dk', '+2 tane daha', '41/42 geçti']) expect(seen).toContain(line)
-  const order = ['Şu an', 'register dosyasını böl', 'auth akışını incele · 4 dk · $0,31', 'Seni bekleyenler', '41/42 geçti'].map(line => seen.indexOf(line))
+  const order = ['1 şey seni bekliyor', 'Seni bekleyenler', '41/42 geçti', 'Şu an', 'register dosyasını böl', 'auth akışını incele · 4 dk · $0,31'].map(line => seen.indexOf(line))
   expect([...order].sort((a, b) => a - b)).toEqual(order)
 })
 

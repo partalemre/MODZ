@@ -7,6 +7,7 @@ import { FOLDED_SECTION, SECTIONS } from './hub'
 import { desktopTree } from './hub-desk'
 import { firstRun, isFirstRun } from './first-run'
 import { GLYPH } from './kit/icons'
+import type { Lead } from './lead'
 import type { NowRow } from './now'
 import { detailText, glyphColor, nowTerminal } from './now-pane'
 import type { Theme } from './theme'
@@ -24,6 +25,7 @@ export type HubActions = {
   onHide: (opts: { pane: string; isHidden: boolean }) => unknown
   onReset: () => unknown
   onFold: (isOpen: boolean) => unknown
+  onIntroSeen: () => unknown
 }
 
 export type HubView = {
@@ -32,6 +34,9 @@ export type HubView = {
   focus: Focus | null
   // What fails, waits or runs now, drawn above the sections (now.ts); empty while nothing does.
   now: NowRow[]
+  // The panel's one sentence (lead.ts), and whether its first-time card is still to be read (lead-desk.tsx).
+  lead: Lead
+  isIntroDue: boolean
   meta: string
   surface: string
   columns: number

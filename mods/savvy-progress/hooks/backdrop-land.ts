@@ -64,8 +64,9 @@ const smoke = (): string => {
     return [x + w * 0.72, -(onCape(x) - down) - h - w * 0.42] as const
   })
   const pots = tops.map(([x, y]) => `M${n1(x - 2)} ${n1(y - 2)}h4v8h-4z`).join('')
-  // The puffs that are as old as each other go up as one.
-  const puffs = times(SMOKE.puffs, i => `<path class="b-smoke s-lit" style="animation-delay:-${i * (SMOKE.seconds / SMOKE.puffs)}s" d="${tops.map(([x, y]) => `M${n1(x)} ${n1(y - 6)}h0`).join('')}"/>`).join('')
+  // The puffs that are as old as each other go up as one. Told on the path how they look: where nothing moves (the
+  // panel's village) the first one alone hangs over its chimney.
+  const puffs = times(SMOKE.puffs, i => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="${i === 0 ? 0.6 : 0}" style="animation-delay:-${i * (SMOKE.seconds / SMOKE.puffs)}s" d="${tops.map(([x, y]) => `M${n1(x)} ${n1(y - 6)}h0`).join('')}"/>`).join('')
 
   return `<path class="f-wood" d="${pots}"/>${puffs}`
 }
@@ -136,7 +137,7 @@ export function landCss(sky: Sky, seconds: number): string {
 
   const wind = sky.wind ?? 0
 
-  return `.b-mill{${loopIn('b-mill', TURN[wind] ?? 6, 1)}}@keyframes b-mill{to{transform:rotate(90deg)}}.b-smoke{fill:none;stroke-width:8;stroke-linecap:round;opacity:0;${loopIn('b-smoke', SMOKE.seconds, 2)}}@keyframes b-smoke{0%{opacity:.75;transform:none}50%{opacity:.5;transform:translate(${DRIFT[wind]}px,-17px)}100%{opacity:0;transform:translate(${n1((DRIFT[wind] ?? 7) * 2.4)}px,-32px)}}
+  return `.b-mill{${loopIn('b-mill', TURN[wind] ?? 6, 1)}}@keyframes b-mill{to{transform:rotate(90deg)}}.b-smoke{opacity:0;${loopIn('b-smoke', SMOKE.seconds, 2)}}@keyframes b-smoke{0%{opacity:.75;transform:none}50%{opacity:.5;transform:translate(${DRIFT[wind]}px,-17px)}100%{opacity:0;transform:translate(${n1((DRIFT[wind] ?? 7) * 2.4)}px,-32px)}}
 .b-palm{${loopIn('b-palm', sway.seconds, 2)}}@keyframes b-palm{50%{transform:rotate(${sway.deg}deg)}}
 .b-beam{${loopIn('b-beam', BEAM_S, 4, seconds)}}@keyframes b-beam{0%,100%{transform:scaleX(1);opacity:.9}25%{transform:scaleX(.02);opacity:.5}50%{transform:scaleX(-1);opacity:.9}75%{transform:scaleX(-.02);opacity:.5}}
 `

@@ -9,25 +9,25 @@ Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir
 
 Sırada:
 1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
-2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, `modz/hooks/pages/plan.tsx`). Yalnız manzara kapalıyken görünen yedek çizim eski araziyi kullanıyor (`strip-land.ts`).
+2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Yalnız manzara kapalıyken görünen yedek çizim eski araziyi kullanıyor (`strip-land.ts`).
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 
 ## 2. Hız ve sağlamlık
-1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Ajan kalabalığı da ölçülüyor (`--crowd=8`, 1 Ocak 2027): en ağır yer sahnenin her ajan adımında baştan çizilmesiydi; olgular artık çizimin dışında, iki saniyede bir okunuyor. 8 ajan, 3 dakika: MacBook yolunda 362 çizim 92'ye, Windows yolunda 390 çizim 301'e indi (taklit motorda ölçüldü, gerçek pencerede değil). Kalan: Windows'ta bir çizimin boyu (kalabalıkta yaklaşık 92.000 harf).
+1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Ajan kalabalığı da ölçülüyor (`--crowd=8`, 1 Ocak 2027, PR #209): en ağır yer sahnenin her ajan adımında baştan çizilmesiydi; olgular artık çizimin dışında, iki saniyede bir okunuyor. 8 ajan, 3 dakika: MacBook yolunda 362 çizim 92'ye, Windows yolunda 390 çizim 301'e indi (taklit motorda ölçüldü, gerçek pencerede değil). Kalan: Windows'ta bir çizimin boyu (kalabalıkta yaklaşık 92.000 harf).
 2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır. Bakıldı (1 Ocak 2027): masaüstündeki panellerin hiçbiri `Client` kullanmıyor, yalnız terminaldeki dosya ağacı ve terminal tarayıcısı kullanıyor.
-3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama. Panelin çizilemeyen sayfası artık boş kalmaz: ne olduğunu söyler, geri yolu durur, 3, 15 ve 60 saniye sonra kendini yeniden çizer ve nedeni yazar; `/modz check` haftanın düşen çizimlerini sayar (1 Ocak 2027, `modz/hooks/faults.tsx`). Kalan: kök neden, bir kayıt gelince.
+3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama. Panelin çizilemeyen sayfası artık boş kalmaz: ne olduğunu söyler, geri yolu durur, 3, 15 ve 60 saniye sonra kendini yeniden çizer ve nedeni yazar; `/modz check` haftanın düşen çizimlerini sayar (1 Ocak 2027, PR #209, `modz/hooks/faults.tsx`). Kalan: kök neden, bir kayıt gelince.
 4. Her PR'da GitHub bütün modları Linux ve Windows makinesinde sınıyor; zaman aşımına düşen testler hızlandı (1 Ocak 2027, PR #195). Kalan: en uzun süren testler `savvy-progress` ve `modz`'da.
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027).
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027, PR #208).
 3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun.
 
 ## 4. Windows eşitliği
 1. Her modun yolu, kabuk komutu ve ev klasörü Windows'ta sınansın.
-2. 100, 125, 150 ve 175 ölçekte sahne ve paneller resim olarak karşılaştırılsın. Sahne karşılaştırıldı (1 Ocak 2027, `tools/window --scale=1.5 --untold`): her ölçekte pikseller eşit. Ekranın ölçeği oturumlar arasında saklanıyor, `Client` gelmese de sahne doğru boyda açılıyor. Paneller de karşılaştırıldı (`tools/panel --scale=1.5`): dört ölçekte yerleşim aynı. Kalan: yüzde yüz ölçekte işaretin yengecin başına binmesi.
-3. Dizüstünde gerçek pencerede görülecekler kısa bir liste olarak tutulsun.
+2. 100, 125, 150 ve 175 ölçekte sahne ve paneller resim olarak karşılaştırılsın. Sahne karşılaştırıldı (1 Ocak 2027, PR #209, `tools/window --scale=1.5 --untold`): her ölçekte pikseller eşit. Ekranın ölçeği oturumlar arasında saklanıyor, `Client` gelmese de sahne doğru boyda açılıyor. Paneller de karşılaştırıldı (`tools/panel --scale=1.5`): dört ölçekte yerleşim aynı. Kalan: yüzde yüz ölçekte işaretin yengecin başına binmesi.
+3. Gerçek pencerede görülecekler kısa bir liste olarak tutuluyor: [GERCEK-PENCERE.md](GERCEK-PENCERE.md) (1 Ocak 2027).
 
 ## Sürekli bakım
 Haftada bir: düşen ya da oynak testler, motorun yeni sürümü, ölü kod, gerçeğin gerisinde kalan belgeler, kullanıcıların açtığı konular.

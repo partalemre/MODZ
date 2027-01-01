@@ -11095,6 +11095,10 @@ function ink$1(ui, rows, box) {
 
 const FOOT_ROWS = { rest: 4, tall: 14 };
 const CROWD = 4;
+const BADGES_MAX = 12;
+const BADGES_CROWD = 7;
+const isStudded = ({ steps, helpers }) => steps.length > (helpers.length >= CROWD ? BADGES_CROWD : BADGES_MAX);
+const STUD = { w: 5, h: 6 };
 const FOOT_CEIL = 53;
 const GROUND = 1;
 const GRID$1 = { w: 30, feet: 26 };
@@ -11166,12 +11170,15 @@ function spots(props, cols) {
 
 const EDGE$1 = 12;
 const MARK_CLEAR = 15;
-function clearOf(laid, cols) {
+const STUD_CLEAR = STUD.w / 2 + 3;
+function clearOf(laid, cols, isBehind = false) {
   const lay = layout(laid, cols);
+  const isLow = isStudded(laid);
+  const clear = isLow ? STUD_CLEAR : MARK_CLEAR;
   return [
     ...crabGround(laid, cols).map((at) => [at.x - at.half, at.x + at.half]),
     ...laid.count === undefined ? [] : [[lay.flag - FLAG.clear, lay.flag + flagWide(laid.count)]],
-    ...lay.steps.map((x) => [x - MARK_CLEAR, x + MARK_CLEAR])
+    ...isLow && isBehind ? [] : lay.steps.map((x) => [x - clear, x + clear])
   ];
 }
 const MARKS$1 = {
@@ -11186,7 +11193,7 @@ const TRIES = 24;
 const PLACED = [["shade", 41], ["castle", 42], ["fire", 43]];
 function landmarks(laid, cols) {
   const wide = cols * cellWidth();
-  const taken = clearOf(laid, cols);
+  const taken = clearOf(laid, cols, true);
   const found = {};
   for (const [name, salt] of PLACED) {
     const { half } = MARKS$1[name];
@@ -11213,7 +11220,7 @@ function thing(ui, at) {
 }
 function grovesOf(ui, { cols, laid, air, inks }, row) {
   const wide = cols * cellWidth();
-  const taken = [...clearOf(laid, cols), ...landmarkSpans(landmarks(laid, cols))];
+  const taken = [...clearOf(laid, cols, row !== "near"), ...landmarkSpans(landmarks(laid, cols))];
   const letters = lettersIn(inks);
   const { lift, stray, gap, things, salt } = ROWS$4[row];
   const dot = dotOf(ROWS$4[row].dot);
@@ -11457,10 +11464,6 @@ const PLAN_INK = { gold: "#F2C14E", goldDeep: "#8A6118", violet: "#B19CF3", rim:
 const BADGE = { rows: ["..ooooo..", ".offfffo.", "offfffffo", "offfffffo", "offfffffo", "offfffffo", "offfffffo", ".offfffo.", "..ooooo.."], size: 1.5 };
 const TICK = ["....x", "...xx", "x.xx.", "xxx..", ".x..."];
 const DIGITS = ["xxx x.x x.x x.x xxx", ".x. xx. .x. .x. xxx", "xxx ..x xxx x.. xxx", "xxx ..x .xx ..x xxx", "x.x x.x xxx ..x ..x", "xxx x.. xxx ..x xxx", "xxx x.. xxx x.x xxx", "xxx ..x ..x .x. .x.", "xxx x.x xxx x.x xxx", "xxx x.x xxx ..x xxx"].map((rows) => rows.split(" "));
-const BADGES_MAX = 12;
-const BADGES_CROWD = 7;
-const isStudded = ({ steps, helpers }) => steps.length > (helpers.length >= CROWD ? BADGES_CROWD : BADGES_MAX);
-const STUD = { w: 5, h: 6 };
 const ROAD = { h: 3 };
 const numberRows = (n) => {
   const digits = String(n).split("").map((digit) => DIGITS[Number(digit)] ?? []);

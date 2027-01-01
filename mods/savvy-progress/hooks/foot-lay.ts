@@ -9,6 +9,13 @@ import type { FootCrab, FootLine, FootProps } from './foot-client'
 export const FOOT_ROWS = { rest: 4, tall: 14 }
 /** So many helpers fill the scene: what else stands in it is drawn with fewer boxes (a drawing may hold 100000 characters). */
 export const CROWD = 4
+// A plan of more steps than this sets its steps as plain studs on the road, so the badges do not crowd it; fewer with
+// a crowd of helpers on it.
+export const BADGES_MAX = 12
+const BADGES_CROWD = 7
+export const isStudded = ({ steps, helpers }: Pick<Laid, 'steps' | 'helpers'>): boolean => steps.length > (helpers.length >= CROWD ? BADGES_CROWD : BADGES_MAX)
+/** A stud, in points, without its rim of one. */
+export const STUD = { w: 5, h: 6 }
 /** What stands at rest stays under this, in points over the message box: at the conversation's foot the app's last line
  *  ends 54.6 pt up while Claude works (measured in the app, 2026-12-07), and the thought's pill once stood across it. */
 export const FOOT_CEIL = 53

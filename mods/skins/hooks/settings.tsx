@@ -53,9 +53,10 @@ export type Parts = { look: Look; ui: PaneUi; model: SettingsModel; actions: Set
 
 const OFF = 'off'
 const HOTKEYS = 9
-// The desktop's cell, measured against its reply column (svg-kit.ts). A tile is as wide as its picture: a width in
-// columns would be read at another cell size on another surface; its columns only count the tiles a row holds.
-const PX_PER_COLUMN = 7.2
+// A desktop panel reports about 9 px a column (a 365 px one reads 40), wider than the reply column's cell: counted at
+// that one's size, one look stood in each row and half the panel was empty. A tile is as wide as its picture: a width
+// in columns would be read at another cell size on another surface; its columns only count the tiles a row holds.
+const PX_PER_COLUMN = 9
 const LOOK_COLUMNS = Math.ceil(LOOK_PICTURE.width / PX_PER_COLUMN)
 const BACKDROP_COLUMNS = Math.ceil(BACKDROP_PICTURE.width / PX_PER_COLUMN)
 const GAP = 2
@@ -192,18 +193,24 @@ export function settingsPane(parts: Parts) {
   const { Box } = ui
   const words = pageWords()
   const isTerminal = look.surface === 'terminal'
+  const looks = (
+    <Box key="presets" flexDirection="column" rowGap={1}>
+      {heading(ui, { title: words.presets, hint: words.presetsHint })}
+      {presets(parts)}
+    </Box>
+  )
+  // What stands behind the chat changes the window most, so on the desktop it comes first; a terminal cannot show it.
+  const backdrop = (
+    <Box key="backdrop" flexDirection="column" rowGap={1}>
+      {heading(ui, { title: words.backdrop, hint: isTerminal ? words.backdropHint : words.backdropNeeds })}
+      {backdrops(parts)}
+    </Box>
+  )
 
   return (
     <Box flexDirection="column" rowGap={1}>
       {home === undefined ? null : HomeButton(ui, home, say().settingsTitle)}
-      <Box key="presets" flexDirection="column" rowGap={1}>
-        {heading(ui, { title: words.presets, hint: words.presetsHint })}
-        {presets(parts)}
-      </Box>
-      <Box key="backdrop" flexDirection="column" rowGap={1}>
-        {heading(ui, { title: words.backdrop, hint: words.backdropHint })}
-        {backdrops(parts)}
-      </Box>
+      {isTerminal ? [looks, backdrop] : [backdrop, looks]}
       {isTerminal ? null : foldRow(parts)}
       {isTerminal || model.isOpen ? customise(parts) : null}
     </Box>

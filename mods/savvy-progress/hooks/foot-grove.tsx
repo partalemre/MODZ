@@ -42,7 +42,7 @@ export function thing(ui: Ui, at: Thing) {
 /** A row of the sand's small things, less what would meet a crab, the plan or a landmark, or leave the scene. */
 export function grovesOf(ui: Ui, { cols, laid, air, inks }: GroundProps, row: Row) {
   const wide = cols * cellWidth()
-  const taken = [...clearOf(laid, cols), ...landmarkSpans(landmarks(laid, cols))]
+  const taken = [...clearOf(laid, cols, row !== 'near'), ...landmarkSpans(landmarks(laid, cols))]
   const letters = lettersIn(inks)
   const { lift, stray, gap, things, salt } = ROWS[row]
   const dot = dotOf(ROWS[row].dot)

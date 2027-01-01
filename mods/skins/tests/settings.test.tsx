@@ -9,7 +9,7 @@ const SURFACES = ['terminal', 'desktop'] as const
 type Surface = (typeof SURFACES)[number]
 
 const SITE = { plugin: 'skins', viewport: { columns: 100, rows: 30 } } as const
-const USUAL_COLUMNS = 50
+const USUAL_COLUMNS = 40
 const NARROW_COLUMNS = 34
 const WIDE_COLUMNS = 80
 // Eight ready looks and "Kapalı"; three backgrounds.
@@ -169,9 +169,9 @@ test('desktop: shut, the page is the pictures and one "Özelleştir"; no key box
 
   expect(drawn.filter(node => node.type === 'Svg')).toHaveLength(LOOK_TILES + BACKDROP_TILES)
   // The page's height, held: five rows of looks, one of backgrounds, and nothing under "Özelleştir".
-  const rows = drawn.filter(node => /^row-(22|14)-/.test(String(node.props?.key)))
-  expect(rows.filter(node => String(node.props?.key).startsWith('row-22-'))).toHaveLength(5)
-  expect(rows.filter(node => String(node.props?.key).startsWith('row-14-'))).toHaveLength(1)
+  const rows = drawn.filter(node => /^row-(17|11)-/.test(String(node.props?.key)))
+  expect(rows.filter(node => String(node.props?.key).startsWith('row-17-'))).toHaveLength(5)
+  expect(rows.filter(node => String(node.props?.key).startsWith('row-11-'))).toHaveLength(1)
   expect(await ui.find({ key: 'customise-body' })).toBeUndefined()
   // Each look, each background and "Özelleştir": nothing else asks for a press while it is shut.
   expect(buttons.map(node => node.props?.key)).toHaveLength(LOOK_TILES + BACKDROP_TILES + 1)
@@ -189,17 +189,17 @@ test('desktop: shut, the page is the pictures and one "Özelleştir"; no key box
   expect(await ui.find({ type: 'Text', text: /terminalde işe yarar/ })).toBeDefined()
 })
 
-test('desktop: two looks a row at 50 columns, one at 34; the three backgrounds in one row, then one a row', async ($, on) => {
+test('desktop: two looks a row as the panel opens (40 columns), one at 34; the three backgrounds in one row, then one a row', async ($, on) => {
   stubEngine(on)
   await begin($, 'desktop')
   const tilesIn = async (ui: Mounted, key: string) => ((await ui.find({ key })) as Node | undefined)?.children?.length
   const usual = await $.ui.mount(pane('desktop', USUAL_COLUMNS))
-  expect(await tilesIn(usual, 'row-22-0')).toBe(2)
-  expect(await tilesIn(usual, 'row-14-0')).toBe(3)
+  expect(await tilesIn(usual, 'row-17-0')).toBe(2)
+  expect(await tilesIn(usual, 'row-11-0')).toBe(3)
   await usual.unmount()
   const narrow = await $.ui.mount(pane('desktop', NARROW_COLUMNS))
-  expect(await tilesIn(narrow, 'row-22-0')).toBe(1)
-  expect(await tilesIn(narrow, 'row-14-0')).toBe(1)
+  expect(await tilesIn(narrow, 'row-17-0')).toBe(1)
+  expect(await tilesIn(narrow, 'row-11-0')).toBe(1)
 })
 
 test('desktop: the pictures keep their very sources across a width change, and entered as the pane opened', async ($, on) => {

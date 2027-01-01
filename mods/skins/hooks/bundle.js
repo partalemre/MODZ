@@ -6065,8 +6065,8 @@ function paneMotion() {
   };
 }
 
-const LOOK_PICTURE = { width: 156, height: 60 };
-const BACKDROP_PICTURE = { width: 100, height: 60 };
+const LOOK_PICTURE = { width: 150, height: 60 };
+const BACKDROP_PICTURE = { width: 96, height: 60 };
 const RADIUS = 8;
 const DARK_PAGE = 0.5;
 const LIGHT_PAGE = 0.06;
@@ -6189,6 +6189,7 @@ const EN = {
   inUse: "✓",
   backdrop: "Background",
   backdropHint: "Desktop only; the sky needs the Agents mod",
+  backdropNeeds: "the sky and the crabs come with the Agents mod",
   backdrops: { none: "Plain", sky: "Sky", world: "With crabs" },
   backdropAlt: { none: "The chat on a plain page", sky: "The chat with a sky and land behind it", world: "The chat with a sky, land and crabs on the message box" },
   lookAlt: (name) => `How the chat looks in ${name}`,
@@ -6234,6 +6235,7 @@ const TR = {
   inUse: "✓",
   backdrop: "Arka plan",
   backdropHint: "Yalnız masaüstü; gökyüzü için Ajanlar modu gerekir",
+  backdropNeeds: "gökyüzü ve yengeçler Ajanlar moduyla gelir",
   backdrops: { none: "Sade", sky: "Gökyüzü", world: "Yengeçli" },
   backdropAlt: { none: "Sade bir sayfada sohbet", sky: "Arkasında gökyüzü ve arazi olan sohbet", world: "Arkasında gökyüzü, arazi ve mesaj kutusunda yengeçler olan sohbet" },
   lookAlt: (name) => `Sohbetin ${name} görünümündeki hali`,
@@ -6473,7 +6475,7 @@ function customise(parts) {
 
 const OFF = "off";
 const HOTKEYS = 9;
-const PX_PER_COLUMN = 7.2;
+const PX_PER_COLUMN = 9;
 const LOOK_COLUMNS = Math.ceil(LOOK_PICTURE.width / PX_PER_COLUMN);
 const BACKDROP_COLUMNS = Math.ceil(BACKDROP_PICTURE.width / PX_PER_COLUMN);
 const GAP = 2;
@@ -6605,18 +6607,20 @@ function settingsPane(parts) {
   const { Box } = ui;
   const words = pageWords();
   const isTerminal = look.surface === "terminal";
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, home === undefined ? null : HomeButton(ui, home, say$1().settingsTitle), h(Box, {
+  const looks = h(Box, {
     key: "presets",
     flexDirection: "column",
     rowGap: 1
-  }, heading(ui, { title: words.presets, hint: words.presetsHint }), presets(parts)), h(Box, {
+  }, heading(ui, { title: words.presets, hint: words.presetsHint }), presets(parts));
+  const backdrop = h(Box, {
     key: "backdrop",
     flexDirection: "column",
     rowGap: 1
-  }, heading(ui, { title: words.backdrop, hint: words.backdropHint }), backdrops(parts)), isTerminal ? null : foldRow(parts), isTerminal || model.isOpen ? customise(parts) : null);
+  }, heading(ui, { title: words.backdrop, hint: isTerminal ? words.backdropHint : words.backdropNeeds }), backdrops(parts));
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, home === undefined ? null : HomeButton(ui, home, say$1().settingsTitle), isTerminal ? [looks, backdrop] : [backdrop, looks], isTerminal ? null : foldRow(parts), isTerminal || model.isOpen ? customise(parts) : null);
 }
 
 const BACKDROP_PREFS = { none: { sky: false, world: false }, sky: { sky: true, world: false }, world: { sky: false, world: true } };

@@ -110,7 +110,7 @@ test('the pane says what the mod does and lists the notes with their age; Delete
   await clock.advance(3 * 60 * MINUTE)
   const pane = await $.ui.mount(paneOf('terminal'))
 
-  expect(await pane.find({ text: /Before the chat is summarized/ })).toBeDefined()
+  expect(await pane.find({ text: /Before a long chat is summarized/ })).toBeDefined()
   expect(await pane.find({ text: /3 h ago/ })).toBeDefined()
   const [path] = Object.keys(world.files)
   expect(buttonsOf(await pane.drawn())).toContain(`handoff-drop-${path}`)

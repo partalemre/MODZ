@@ -111,5 +111,6 @@ export const SHOTS: Shot[] = [
   { name: 'plan-night', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'night', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
   { name: 'usage', says: spent, presses: ['open-usage'] },
   { name: 'usage-open', says: (now, tr) => { const said = spent(now, tr); return { ...said, 'hud-pro': { ...said['hud-pro'], open: ['hud-pace', 'hud-cost', 'cache'] } } }, presses: ['open-usage'] },
+  { name: 'settings', says: (_now, tr) => quiet(tr), presses: ['open-modz-settings', 'set-on-modz.openOnStart'] },
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },
 ]

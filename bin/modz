@@ -181,6 +181,13 @@ cmd_check() {
     echo "✘ the lines above give words an old grey: use bold, the default ink, dimColor or a theme key"
     failed=1
   fi
+  # A setting the panel's Settings page names and its mod does not declare would silently not be shown.
+  local key
+  while IFS=. read -r m key; do
+    grep -q "\"$key\"" "$MODS/$m/.claude-plugin/plugin.json" && continue
+    echo "✘ mods/modz/hooks/settings.ts names $m.$key, which $m's plugin.json does not declare"
+    failed=1
+  done < <(sed -nE "s/.*key: '([a-z-]+\.[A-Za-z]+)'.*/\1/p" "$MODS/modz/hooks/settings.ts")
   for m in "${targets[@]}"; do
     echo "== $m"
     check_with claude "$MODS/$m" cli || failed=1

@@ -57,9 +57,11 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
     writeFileSync(join(home, '.claude.json'), JSON.stringify({ skillUsage: {} }))
     const env: Record<string, string> = { HOME: home, PATH: process.env.PATH ?? '', PLATFORM: COMPUTERS[computer].platform, MODZ_ROOT: ROOT, SESSION: '11111111-1111-4111-8111-111111111111', GIT_CONFIG_GLOBAL: '/dev/null', MODZ_LANG: isTurkish ? 'tr' : 'en' }
     const engine = new Engine({ cwd, home, env }, START)
-    for (const mod of shot.isReal ? ALL : ['modz']) {
+    for (const mod of shot.isFirstRun ? ['modz'] : ALL) {
       const manifest = JSON.parse(readFileSync(join(ROOT, 'mods', mod, '.claude-plugin/plugin.json'), 'utf8'))
-      await engine.load(join(ROOT, 'mods', mod), mod, Object.fromEntries(Object.entries((manifest.userConfig ?? {}) as Record<string, Any>).map(([key, one]) => [key, one.default])))
+      const options = Object.fromEntries(Object.entries((manifest.userConfig ?? {}) as Record<string, Any>).map(([key, one]) => [key, one.default]))
+      engine.offer(mod, options)
+      if (shot.isReal || mod === 'modz') await engine.load(join(ROOT, 'mods', mod), mod, options)
     }
     Object.assign(engine.nouns, (await engine.raise('engine.create', {}, () => engine.nouns)) ?? {})
     if (!shot.isNew) engine.store.set('modz isIntroSeen', 'true')

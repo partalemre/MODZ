@@ -4,7 +4,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { HubCard, Links, Updates, Weights } from '../types'
-import { LINKS_PANE, UPDATES_PANE, WEIGHT_PANE } from './hub'
+import { LINKS_PANE, SETTINGS_PANE, UPDATES_PANE, WEIGHT_PANE } from './hub'
 import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
 import { HUB_PANE } from './kit/stage'
@@ -14,6 +14,9 @@ import { linksTree } from './links-pane'
 import { diskOf } from './disk'
 import { setAutoUpdate, updatesOf } from './market'
 import { copy, openHub } from './own-panes'
+import { settingsOf } from './settings'
+import type { Value } from './settings'
+import { settingsTree } from './settings-pane'
 import { updatesCard } from './updates'
 import { updatesTree } from './upkeep-pane'
 import { weightTree } from './weight-pane'
@@ -191,12 +194,42 @@ async function setAuto($: EngineInterface, isOn: boolean): Promise<void> {
   await $.ui.invalidate('ui.render')
 }
 
+// What was picked on the Settings page since it opened, and the press that could not be saved.
+const picked = new Map<string, Value>()
+let unsaved: string | null = null
+
+// Claude Code writes the choice where its own settings screen would, in the person's settings file.
+async function setChoice($: EngineInterface, key: string, value: Value): Promise<void> {
+  try {
+    const answer = await $.config.set({ key, value })
+    if (answer.deny !== undefined) throw new Error(answer.deny)
+    picked.set(key, value)
+    unsaved = null
+  } catch (cause) {
+    unsaved = key
+    log($, `setting ${key}`)(cause)
+  }
+  await $.ui.invalidate('ui.render')
+}
+
+async function settingsPage($: EngineInterface, e: any) {
+  const onHome = () => void openHub($).catch(log($, 'opening the hub'))
+  const onSet = (key: string, value: Value) => void setChoice($, key, value).catch(log($, 'redrawing the settings'))
+  const rows = await $.config.list().catch(() => [])
+
+  return pinned(e, settingsTree($.ui.resolve(e), { groups: settingsOf(rows, picked), failed: unsaved, onHome, onSet }))
+}
+
 // One of the hub's own panes was put in the panel: what it shows is read anew.
 export function refreshSide($: EngineInterface, pane: string): void {
   if (pane === HUB_PANE) fillSideRows($)
   if (pane === LINKS_PANE) void askLinks($).catch(log($, 'reading the connections'))
   if (pane === WEIGHT_PANE) void breakdownOf($).then(breakdown => refreshWeights($, breakdown)).catch(log($, 'weighing the plugins'))
   if (pane === UPDATES_PANE) void refreshUpdates($, false).catch(log($, 'reading the updates'))
+  if (pane === SETTINGS_PANE) {
+    picked.clear()
+    unsaved = null
+  }
 }
 
 // Both rows read anew, a minute apart at most: as the session starts, when a mod reports and when the hub comes
@@ -255,6 +288,7 @@ export async function sidePage($: EngineInterface, e: any, page: string) {
   if (page === LINKS_PANE) return linksPage($, e)
   if (page === WEIGHT_PANE) return weightPage($, e)
   if (page === UPDATES_PANE) return updatesPage($, e)
+  if (page === SETTINGS_PANE) return settingsPage($, e)
 
   return null
 }

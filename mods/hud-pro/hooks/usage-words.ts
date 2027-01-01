@@ -11,7 +11,8 @@ type UsageWords = {
   fills: (window: string, time: string) => string
   usedUp: (window: string) => string
   rateOnly: (window: string, rate: string) => string
-  // What is left of it: the head where no pace can be told yet; why not waits in the details.
+  // What is left of it, as part of a line (the hub's row) or, its first letter raised, the page's head where no pace can
+  // be told yet; why not waits in the details.
   left: (window: string, percent: string) => string
   refilled: (window: string) => string
   tooFew: (count: number, needed: number, minutes: number) => string
@@ -59,7 +60,8 @@ const EN: UsageWords = {
     [days > 0 ? plural(days, 'day') : '', hours > 0 ? plural(hours, 'hour') : '', days === 0 && (minutes > 0 || hours === 0) ? plural(minutes, 'minute') : ''].filter(part => part !== '').join(' '),
 }
 
-const capital = (text: string): string => `${text.charAt(0).toLocaleUpperCase('tr')}${text.slice(1)}`
+/** With its first letter raised, where it opens a sentence. */
+export const capital = (text: string): string => `${text.charAt(0).toLocaleUpperCase('tr')}${text.slice(1)}`
 
 const TR: UsageWords = {
   rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
@@ -68,7 +70,7 @@ const TR: UsageWords = {
   fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
   usedUp: window => `${capital(window)} doldu`,
   rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
-  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
+  left: (window, percent) => `${window}tan ${percent} kaldı`,
   refilled: window => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
   tooShort: minutes => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,

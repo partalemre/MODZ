@@ -16036,7 +16036,7 @@ const TR$1 = {
   fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
   usedUp: (window) => `${capital(window)} doldu`,
   rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
-  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
+  left: (window, percent) => `${window}tan ${percent} kaldı`,
   refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
   tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
@@ -16111,7 +16111,7 @@ function verdictOf(paces, nowMs) {
   if (isRefilled(pace, nowMs))
     return { verdict: whyNoPace(pace, nowMs), tone: "neutral" };
   if (pace.perHour === null)
-    return { verdict: says.left(longLabelOf(pace.gauge.id), percentText(PERCENT$1 - Math.round(pace.gauge.percent))), tone: "neutral", why: whyNoPace(pace, nowMs) };
+    return { verdict: capital(says.left(longLabelOf(pace.gauge.id), percentText(PERCENT$1 - Math.round(pace.gauge.percent)))), tone: "neutral", why: whyNoPace(pace, nowMs) };
   const isAll = live.length > 1 && live.every((each) => each.perHour !== null);
   return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: "neutral" };
 }

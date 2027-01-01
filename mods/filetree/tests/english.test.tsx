@@ -49,8 +49,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(shown).not.toMatch(TURKISH_ONLY)
     if (surface === 'terminal') expect(shown).toContain('Done')
     if (surface === 'desktop') {
-      const labels = ['Touched by Claude this turn', 'changed', 'Changed since the last saved version', 'All files', 'Close folders', 'Hidden files', 'More options', 'changed and not saved yet']
+      const labels = ['Touched by Claude this turn', 'changed', 'Changed since the last saved version', 'All files', 'More options', 'changed and not saved yet']
       for (const label of labels) expect(shown).toContain(label)
+      await ui.press({ key: 'more' })
+      await clock.settle()
+      const open = await texts(ui)
+      for (const label of ['Close folders', 'Hidden files', 'Sizes', 'Refresh']) expect(open).toContain(label)
+      expect(open).not.toMatch(TURKISH_ONLY)
       for (const kicker of ['TOUCHED BY CLAUDE', 'ALL FILES', 'DONE']) expect(shown).not.toContain(kicker)
     }
     await ui.unmount()

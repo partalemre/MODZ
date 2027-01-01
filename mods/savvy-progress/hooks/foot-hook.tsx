@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { isWorldAsked, stripIo } from './band-io'
+import { isWorldAsked, listenForWork, stripIo } from './band-io'
 import { showDimiLog, showPane } from './band-pane'
 import { footOf } from './foot'
 import { OPEN_AGENTS, OPEN_LOG } from './foot-outside'
@@ -161,23 +161,43 @@ async function redraw($: EngineInterface): Promise<void> {
   }
 }
 
-// Where no Client moves the scene the hook draws it a beat on: at work about as often as a crab steps, at rest seldom.
+// Where no Client moves the scene the hook draws it a beat on: at work about as often as a crab steps, at rest seldom,
+// and the seldomer the longer nothing has happened: each beat is the whole scene built and sent again, and nobody
+// watches a chat left alone. The last pace only keeps the sky at the hour.
+// After so long at rest the beats are so far apart that each asks for the session's facts.
+const RESTED_MS = 600 * SECOND
 // `ticks`: how far what lives on the land moves on in a beat, in its own clock's ticks (foot-life.tsx).
-const PACE = { work: { ms: 600, ticks: 4 }, rest: { ms: 2400, ticks: 3 } }
-const motion = { beat: 0, t: 0, isDue: false, isBeat: false }
-// Of the beats at work one in so many asks for the session's facts anew; the others move the facts last read.
+// `untilMs`: how long after the last thing that happened a pace at rest holds.
+type Pace = { ms: number; ticks: number; untilMs?: number }
+const WORK: Pace = { ms: 600, ticks: 4 }
+const LAST_REST: Pace = { ms: 300 * SECOND, ticks: 3 }
+const RESTS: readonly Pace[] = [{ ms: 2400, ticks: 3, untilMs: 120 * SECOND }, { ms: 12 * SECOND, ticks: 3, untilMs: RESTED_MS }, LAST_REST]
+// `due`: when the beat asked for comes. `beaten`: when the beat to be drawn next was due; none when something else asks
+// for the drawing. `stirred`: when something last happened, other than a beat.
+type Motion = { beat: number; t: number; due: { at: number } | null; beaten: number | null; isAtRest: boolean; stirred: number }
+const motion: Motion = { beat: 0, t: 0, due: null, beaten: null, isAtRest: false, stirred: 0 }
+// A beat drawn later than this was waited for by a sleeping computer or a hidden chat: someone is back.
+const LATE_MS = 5 * SECOND
+// Of the beats one in so many asks for the session's facts anew; the others move the facts last read.
 const FACTS_EVERY = 4
 
 // The next beat is asked for by the drawing before it: a scene no surface shows is not drawn, and so asks for none.
-function beatOn($: EngineInterface, isAtWork: boolean): void {
-  if (isMovedByClients() || motion.isDue) return
-  motion.isDue = true
-  const { ms, ticks } = isAtWork ? PACE.work : PACE.rest
-  $.clock.after(ms, () => {
-    motion.isDue = false
-    motion.isBeat = isAtWork
+function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
+  if (isMovedByClients()) return
+  motion.isAtRest = !isAtWork
+  if (isAtWork) motion.stirred = now
+  const pace = isAtWork ? WORK : (RESTS.find(one => now - motion.stirred < (one.untilMs ?? Infinity)) ?? LAST_REST)
+  // One beat at a time: a later one gives way to a sooner, so work after a long rest does not wait for the rest's beat.
+  // One long overdue is not waited for either.
+  if (motion.due !== null && motion.due.at <= now + pace.ms && now - motion.due.at < LATE_MS) return
+  const due = { at: now + pace.ms }
+  motion.due = due
+  $.clock.after(pace.ms, () => {
+    if (motion.due !== due) return
+    motion.due = null
+    motion.beaten = due.at
     motion.beat += 1
-    motion.t += ticks
+    motion.t += pace.ticks
     void redraw($)
   })
 }
@@ -318,13 +338,17 @@ export function onFoot(on: On): void {
       return next(e)
     }
     await read($, beatAtom)
-    const isMoveOnly = motion.isBeat && !isMovedByClients() && motion.beat % FACTS_EVERY !== 0
-    motion.isBeat = false
+    const now = await $.clock.now()
+    const isBeat = motion.beaten !== null && now - motion.beaten < LATE_MS
+    if (!isBeat) motion.stirred = now
+    const isMoveOnly = isBeat && !isMovedByClients() && motion.beat % FACTS_EVERY !== 0 && now - motion.stirred < RESTED_MS
+    motion.beaten = null
+    if (isMoveOnly && motion.isAtRest) await listenForWork($)
     const spec = isMoveOnly && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX)
     const ground = isMoveOnly && lastGround !== null ? lastGround : await groundOf($, spec)
     platform ??= await platformOf($)
     tellScreen(platform, screen)
-    const tree = footTree(ui, spec, { ...roomOf(e.props), now: await $.clock.now(), ground, onBeat: isAtWork => beatOn($, isAtWork) })
+    const tree = footTree(ui, spec, { ...roomOf(e.props), now, ground, onBeat: isAtWork => beatOn($, isAtWork, now) })
     lastSpec = spec
     lastGround = ground
 
@@ -338,7 +362,9 @@ export function onFoot(on: On): void {
       const ui = $.ui.resolve(e) as Ui
       if (!('Client' in ui)) return next(e)
 
-      return footTree(ui, lastSpec, { ...roomOf(e.props), now: await $.clock.now(), ground: lastGround, onBeat: isAtWork => beatOn($, isAtWork) })
+      const now = await $.clock.now()
+
+      return footTree(ui, lastSpec, { ...roomOf(e.props), now, ground: lastGround, onBeat: isAtWork => beatOn($, isAtWork, now) })
     } catch (cause) {
       $.ui.log(`savvy-progress: the scene's last facts could not be drawn either: ${String(cause)}`, { to: 'debug' })
       return next(e)

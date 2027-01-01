@@ -1,24 +1,21 @@
-// The village: with the world asked for (`/skin world on`, desktop), the top of the hub is a strip of the same land
-// the session's strip stands on, one crab per chat of this project. Each stands along it as far as its plan has got
+// The village: with the world asked for (`/skin world on`, desktop), the top of the hub is a small view of the shore
+// behind the chat (village-shore.ts), one crab per chat of this project. Each stands along it as far as its plan has got
 // (no plan: at the start), walks while its chat works and stands while it rests; hovering a crab says its chat, its
 // state and its step in words. savvy-progress' own pure drawing is used, as on the Agents page (pages/agents.tsx).
 // Nothing here ticks: the clock comes in whole minutes, so the same facts give the same source and the app keeps its
-// frame. The land's sway and twinkle are left out, so a resting village is a still picture (rule D).
+// frame, and a resting village is a still picture (rule D).
 import { planIn, sharedPlanOf } from '../../savvy-progress/hooks/chats'
 import { crab } from '../../savvy-progress/hooks/crabs'
 import type { CrabOptions } from '../../savvy-progress/hooks/crabs'
+import { textWidth } from '../../savvy-progress/hooks/format'
 import { dressIn, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
-import { groundY, landOf } from '../../savvy-progress/hooks/strip-land'
-import { groundIn, skyLookOf } from '../../savvy-progress/hooks/sky-look'
-import type { SkyLook } from '../../savvy-progress/hooks/sky-look'
-import { seenOf } from '../../savvy-progress/hooks/sky-palette'
-import type { Scheme } from '../../savvy-progress/hooks/sky-palette'
 import { skyOf } from '../../savvy-progress/hooks/sun'
 import type { Sky } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
 import { elapsedText } from './now'
+import { FOOT_Y, shoreOf } from './village-shore'
 import { hubWords } from './words'
 
 export type ChatState = 'working' | 'waiting' | 'idle'
@@ -42,15 +39,13 @@ export type Banner = { source: string; alt: string; width: number; height: numbe
 export type Kept = { self: unknown; crew: unknown; chats: unknown; tasks: unknown }
 
 export const BANNER_H = 72
-// The land is drawn for the strip's 120 px; the banner shows the band from just above the hills to the ground's fade.
-const TOP = 38
 const MAX_CRABS = 6
 const PAD = 14
 const CRAB = { w: 30, feet: 26, scale: 1 }
 const GAP = CRAB.w + 2
 const HIT = { halfW: 16, halfH: 15 }
-// "+N" sits in the sky at the top right, over the crabs' heads.
-const MORE = { size: 11, top: 17, room: 26 }
+// "+N" sits on a small plate at the top right, over the crabs' heads and the palms.
+const MORE = { size: 11, top: 8, h: 16, room: 26 }
 const RADIUS = 10
 // Each crab carries a numbered tag over its head, and the line under the banner that says whose it is starts with
 // the same number in the same colour: bright enough for a dark sky, dark enough under the number for a light one.
@@ -219,36 +214,26 @@ const waitMark = (lift: number): string => `<g class="wait" transform="translate
 
 type Drawn = { body: string; hover: string }
 
-// The land's sky in the colours the backdrop's sky reaches the eye in through the app's glass (sky-palette.ts): the
-// panel has no glass, so it draws that result itself, the haze over the whole sky included, a dull sky's deck in
-// place of the strip's dark veil, and a cloud as faint as one seen through it.
-function skyInks(sky: Sky, scheme: Scheme, look: SkyLook): string {
-  const wash = look.wash(sky, scheme)
-  const ink = look.ink[scheme]
-  const faint = (alpha: number): string => (alpha * (1 - look.glass)).toFixed(2)
-
-  return `.s0{stop-color:${seenOf([wash.haze, wash.top], scheme, look)}}.s1{stop-color:${seenOf([wash.haze, wash.horizon], scheme, look)}}.sky{opacity:1}` +
-    `.cloud{fill:${ink.cloud[0]};opacity:${faint(ink.cloud[1])}}.veil{fill:${ink.deck[0]};opacity:${faint(ink.deck[1])}}`
-}
-// After the land's own style, so these win.
-const skyCss = (sky: Sky, look: SkyLook): string => `<style>${skyInks(sky, 'light', look)}@media (prefers-color-scheme: dark){${skyInks(sky, 'dark', look)}}</style>`
-
-// One crab standing on the ground at `x`, drawn in the land's coordinates; its hit area and card in the banner's.
+// One crab standing on the ground at `x`, its shadow on the sand, and its hit area and card.
 function crabAt(chat: VillageChat, opts: { x: number; key: string; width: number; tag: number }): Drawn {
   const { x, key } = opts
   // A tag over the head only where there is more than one crab to tell apart (`tag` 0: none); a balloon goes over it.
   const tagged = opts.tag > 0 ? tagMark(opts.tag) : ''
   const mark = tagged + (chat.state === 'waiting' ? waitMark(opts.tag > 0 ? TAG.h + TAG.over : 0) : '')
   const body = crab(0, -CRAB.feet, { ...chat.dress, isWalking: chat.state === 'working', scale: CRAB.scale }) + mark
-  const foot = groundY(x) + 1
-  const target = { x, y: foot - TOP - HIT.halfH, ...HIT }
+  const target = { x, y: FOOT_Y - HIT.halfH, ...HIT }
   const card = cardSvg(key, cardLines(chat), target, { width: opts.width, height: BANNER_H })
 
-  return { body: `<g transform="translate(${(x - CRAB.w / 2).toFixed(1)},${foot.toFixed(1)})"><g class="lift lift-${key}">${body}</g></g>`, hover: hoverPair(target, card) }
+  return { body: `<g transform="translate(${(x - CRAB.w / 2).toFixed(1)},${FOOT_Y.toFixed(1)})"><g class="lift lift-${key}">${body}</g></g>`, hover: hoverPair(target, card) }
 }
 
-const moreText = (more: number, width: number): string =>
-  more <= 0 ? '' : `<text class="m" x="${width - PAD}" y="${MORE.top}" text-anchor="end" font-family="${FONT}" font-size="${MORE.size}" font-weight="600">+${more}</text>`
+const moreText = (more: number, width: number): string => {
+  if (more <= 0) return ''
+  const text = `+${more}`
+  const w = Math.ceil(textWidth(text, MORE.size)) + 10
+
+  return `<rect class="cbg" x="${width - 8 - w}" y="${MORE.top}" width="${w}" height="${MORE.h}" rx="5"/><text class="ct" x="${width - 8 - w / 2}" y="${MORE.top + 12}" text-anchor="middle" font-family="${FONT}" font-size="${MORE.size}" font-weight="600">${text}</text>`
+}
 
 function altOf(chats: readonly VillageChat[], more: number): string {
   const words = hubWords().village
@@ -273,10 +258,12 @@ export function villageSvg(facts: VillageFacts): Banner {
   const isCrowd = shown.length > 1
   const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }))
   const sky = facts.sky ?? skyOf(facts.now, undefined)
-  const land = landOf(width, sky)
+  const shore = shoreOf({ width, height: BANNER_H, sky, ground: facts.ground, isWorking: facts.chats.some(chat => chat.state === 'working') })
+  // Under the crabs, which hop when pointed at: a shadow stays on the sand.
+  const shadows = `<g class="b-root">${xs.map(x => `<ellipse class="f-sand2" cx="${x.toFixed(1)}" cy="${FOOT_Y}" rx="13" ry="2"/>`).join('')}</g>`
   // Others first, this chat last: its crab and its hit area lie on top.
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)]
-  const world = `<g transform="translate(0,${-TOP})">${land.open}${skyCss(sky, skyLookOf(groundIn(facts.ground)))}${land.back}${order.map(one => one.body).join('')}${land.front}${land.close}</g>`
+  const world = `${shore.back}${shadows}${order.map(one => one.body).join('')}${shore.front}`
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`
   const keys = drawn.map((_, i) => `v${i}`)
   // One group holds the crabs and their hit areas: a hovered area lifts its crab (hopCss) only inside a shared group.

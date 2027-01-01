@@ -48,6 +48,13 @@ test('with no word of the chat itself the running rows alone say whether anythin
   expect(said({}, undefined).title).toBe('All quiet')
 })
 
+test('another chat that waits is said under the sentence, unless this one waits itself', () => {
+  const turn = turnOf(working)
+  expect(leadOf({ now: [], plan: null, turn, elsewhere: 1 })).toMatchObject({ title: 'Claude is working', line: 'Another chat is waiting for you.', isAlarm: false, isLineAlarm: true })
+  expect(leadOf({ now: [], plan: null, turn })).toMatchObject({ line: 'Nothing is needed from you now.', isLineAlarm: false })
+  expect(leadOf({ now: [], plan: null, turn: turnOf({ asks: ['q'], isWorking: true }), elsewhere: 1 })).toMatchObject({ line: 'Its question stands in the chat.', isLineAlarm: false })
+})
+
 test('a count that cannot be steps of a plan is dropped from the card', () => {
   const read = (progress: unknown) => cardOf({ pane: 'plan', detail: '', tone: 'live', at: 1, progress })?.progress
 

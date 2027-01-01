@@ -36,7 +36,7 @@ export function viewOf(parts: Parts, frame: Frame): HubView {
   const now = nowOf(rows, parts.now)
   const plan = rows.find(row => row.entry.pane === PLAN_PANE)?.card ?? null
 
-  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self) }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
+  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
 
   return withDigits(view)
 }

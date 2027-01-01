@@ -1,0 +1,40 @@
+# What the engine and the app really do
+
+Measured while building MODZ (October to December 2026), mostly on engine 2.1.335. Check a fact again when the engine has moved on, and correct it here.
+
+## The backdrop (behind the whole window)
+- Set with `$.theme.set({ backdrop: { scene, glass } })` by `skins`; drawn by a `ui.render` hook on `Backdrop` in `savvy-progress`, which returns one Svg. No script; CSS and SMIL motion run; 131,072 characters at most.
+- The glass over it is 0.66 for the world scene (`WORLD_GLASS` in skins, `GLASS` in sky-palette.ts: change both). Colours are chosen for what shows through it, so a colour looks about a third as strong as written.
+- A new Svg source starts every loop again. Redraws fold to one per 100 ms. Clouds are placed by the clock so nothing jumps.
+- Motion stops when the app's background animation setting is off, with reduced motion, or without a GPU.
+- Child animations are not composited: whatever moves every frame repaints the full window. Slow movers use `steps()`; rain and snow are two or three tiled `<pattern>` sheets (GPU load went from about 20 % to 7 %).
+- A gradient reads `currentColor` from the gradient element, not from the shape it fills.
+
+## The scene on the message box
+- Floated from a zero-width `BesidePrompt` cell: `<Box position="absolute" anchor="above">`. Only `Box`, `Text` and `Client` are allowed there; `Svg`, `Button`, `blur` and hidden hover cards are refused, sometimes without a word.
+- Anything in `AbovePrompt` gets the app's own card around it. Nothing of the scene may go there.
+- Any drawn tree, a hook's or a Client's, may hold 100,000 characters. Join boxes (`merged`, `covering`).
+- The rest area is 4 rows of 17 pt. The chat's last line can reach 53 pt above the box, so nothing at rest stands higher.
+- The message box is 122 columns of 8.4 pt on macOS, 768 pt (107 columns of 7.15 pt) on Windows.
+- Every place and size lands on whole screen pixels (`foot-grain.ts`); otherwise Windows at 125 or 150 % shows seams.
+- A filled Box swallows the click under it. A `Client` hears the pointer only where it draws something.
+
+## Clients
+- Each `Client` loads a page of the app's own. On a bad start that page never comes until the app is quit, and a late answer (over 2 s) takes down all of a plugin's Clients together. Use few and light ones, listen to `ui.fault`, and have the hook draw the whole scene.
+- A Client's module imports nothing of the mod's. Markdown links inside one are dead text.
+- Each frame's tree is sent whole: small trees move at 60 fps, a 40,000-character one at 20 to 30.
+
+## Loading and testing
+- Sessions load `hooks/bundle.js`. The desktop app carries its own engine, sometimes older and sometimes newer than the CLI.
+- `claude plugin test` accepts trees the desktop refuses. It runs about 12 times slower than Bun: a test that times out there may point at a squared loop.
+- `tsc` is skipped until `mods/<mod>/.claude-plugin/types` exists; the engine writes it when it loads the mod.
+- The engine finds state by reading literals in each file, not by following imports: every file names the state it reads.
+- A Button needs a real text label; a blank one has no width.
+
+## Designs that were tried and turned down
+- Crabs in the backdrop behind the chat: lost behind the glass and the words.
+- The scene in a framed panel above the prompt: it must never look framed.
+- Numbers (cost, limits) in a row beside the scene. They belong on the hover card, and they must be there.
+- A thick green line for the plan: green trees and green steps ran together. Done steps are gold, the running one violet.
+- A full-window colour wash: it read as "the app turned blue".
+- Crabs rushing about at rest: walking means work.

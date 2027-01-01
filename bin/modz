@@ -107,7 +107,8 @@ cmd_build() {
 # refuse. The engine in the newest version folder; empty when there is none.
 desktop_engine() {
   local base="$HOME/Library/Application Support/Claude/claude-code" newest bin
-  newest="$(ls "$base" 2>/dev/null | sort -V | tail -1)"
+  # Version folders only: the app keeps files of its own beside them (predownload-version).
+  newest="$(ls "$base" 2>/dev/null | grep -E '^[0-9]+(\.[0-9]+)+$' | sort -V | tail -1)" || true
   [[ -n "$newest" ]] || return 0
   for bin in "$base/$newest"/*/claude.app/Contents/MacOS/claude; do
     [[ -x "$bin" ]] && { echo "$bin"; return 0; }

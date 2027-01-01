@@ -1,6 +1,6 @@
 """Render mod UI trees (as `ui.drawn()` returns them) to PNG, approximating the desktop Code tab.
 
-Usage: python3 -I render.py <dump.txt> <out-dir> [--theme dark|light] [--width 760]
+Usage: python3 -I render.py <dump.txt> <out-dir> [--theme dark|light] [--width 760] [--font <css font list>]
 <dump.txt> holds lines `@@TREE@@<label>@@<json>`; each label becomes <out-dir>/<label>.png.
 Svg elements are drawn exactly; Box/Text/Button are an approximation (1 layout unit = 8px).
 """
@@ -209,10 +209,13 @@ def node(element, theme):
     return f"<div data-kind='{html.escape(str(kind))}'>{inner}</div>"
 
 
-def page(tree, theme, width):
+FONT = "-apple-system,BlinkMacSystemFont,Inter,sans-serif"
+
+
+def page(tree, theme, width, font=FONT):
     t = THEMES[theme]
     return (f"<html><body style='margin:0;background:{t['bg']};color:{t['text']};"
-            f"font:14px/1.45 -apple-system,BlinkMacSystemFont,Inter,sans-serif'>"
+            f"font:14px/1.45 {html.escape(font)}'>"
             f"<div style='width:{width}px;padding:20px'>{node(tree, theme)}</div></body></html>")
 
 
@@ -250,6 +253,7 @@ def main():
     args = sys.argv[1:]
     theme = args[args.index("--theme") + 1] if "--theme" in args else "dark"
     width = int(args[args.index("--width") + 1]) if "--width" in args else 760
+    font = args[args.index("--font") + 1] if "--font" in args else FONT
     out_dir = Path(args[1])
     out_dir.mkdir(parents=True, exist_ok=True)
     for line in Path(args[0]).read_text().splitlines():
@@ -260,7 +264,7 @@ def main():
         out = out_dir / f"{label}.png"
         # A tree drawn for the light theme says so in its label; its Svg must see a light scheme too.
         scheme = "light" if re.search(r"(^|-)light(-|$)", label) else theme
-        shoot(page(json.loads(match.group(2)), scheme, width), out, width, scheme)
+        shoot(page(json.loads(match.group(2)), scheme, width, font), out, width, scheme)
         print(out)
 
 

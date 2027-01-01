@@ -292,5 +292,5 @@ test('the shut upkeep fold names its first row, then how many more, so it fits b
   setLang('tr')
 
   expect(hubWords().folded(['Modlar'])).toBe('▸ Modlar')
-  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar +3')
+  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar ve 3 sayfa daha')
 })

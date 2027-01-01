@@ -74,7 +74,7 @@ test('hub card: written at start, live during a turn, then what git leaves', { t
   const clock = world(on, w)
   await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
   await clock.settle()
-  expect(await hub($)).toMatchObject({ pane: 'files', detail: '2 değişiklik kaydedilmedi', tone: 'warn' })
+  expect(await hub($)).toMatchObject({ pane: 'files', detail: 'son kayıttan beri 2 dosya değişti', tone: 'idle' })
   await $.turn.start({ text: 'go', turnId: 't1' })
   await $.tool.call({ tool: 'Read', file_path: `${root}/a.ts` } as any)
   await clock.settle()

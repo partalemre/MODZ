@@ -110,43 +110,43 @@ const pick$4 = (table) => table[current$5];
 
 const count$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const FOLDED_NAMES = 1;
-const foldedLine = (titles) => {
+const foldedLine = (titles, more) => {
   const rest = titles.length - FOLDED_NAMES;
-  return `▸ ${titles.slice(0, FOLDED_NAMES).join(" · ")}${rest > 0 ? ` +${rest}` : ""}`;
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(" · ")}${rest > 0 ? more(rest) : ""}`;
 };
 const PANES = {
   en: {
-    agents: { title: "Agents", hint: "Helper agents: who does what, and what they found" },
+    agents: { title: "Agents", hint: "Who is helping, and what they found" },
     files: { title: "Files", hint: "Files Claude read and changed" },
-    plan: { title: "Plan", hint: "The plan: where we are, what comes next" },
+    plan: { title: "Plan", hint: "Where we are, what comes next" },
     transceiver: { title: "Team messages", hint: "Chat rooms with your team (Transceiver)" },
     tests: { title: "Tests", hint: "How the last test run went" },
     checkpoints: { title: "Restore points", hint: "Take back what a turn changed" },
-    replay: { title: "Watch last turn", hint: "Step through what the last turn changed in your files" },
-    usage: { title: "Usage", hint: "How much of your allowance is used, and the cost" },
+    replay: { title: "Watch last turn", hint: "What the last turn changed, step by step" },
+    usage: { title: "Usage", hint: "Your allowance so far, and the cost" },
     effort: { title: "Thinking level", hint: "How hard Claude thinks each turn" },
-    handoff: { title: "Note for the next chat", hint: "A summary carried into a fresh chat when this one fills up" },
+    handoff: { title: "Note for the next chat", hint: "Carries a summary into a fresh chat" },
     skins: { title: "Look", hint: "Theme and colors" },
     "modz-mods": { title: "Mods", hint: "Installed mods and whether they work" },
-    "modz-links": { title: "Tool connections", hint: "Outside tools (MCP): working, waiting or broken" },
-    "modz-weight": { title: "Unused add-ons", hint: "Installed plugins and skills you never use" },
+    "modz-links": { title: "Tool connections", hint: "Outside tools (MCP) and their state" },
+    "modz-weight": { title: "Unused add-ons", hint: "Installed, but never used" },
     "modz-updates": { title: "Updates", hint: "New MODZ versions, by hand or automatic" }
   },
   tr: {
-    agents: { title: "Ajanlar", hint: "Yardımcı ajanlar: kim ne yapıyor, ne buldu" },
-    files: { title: "Dosyalar", hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
-    plan: { title: "Plan", hint: "Plan: nerede kaldık, sırada ne var" },
+    agents: { title: "Ajanlar", hint: "Yardımcılar: kim ne yapıyor, ne buldu" },
+    files: { title: "Dosyalar", hint: "Okunan ve değişen dosyalar" },
+    plan: { title: "Plan", hint: "Nerede kaldık, sırada ne var" },
     transceiver: { title: "Ekip mesajları", hint: "Ekibinle sohbet odaları (Transceiver)" },
     tests: { title: "Testler", hint: "Testlerin son sonucu" },
     checkpoints: { title: "Geri dönüş noktaları", hint: "Bir turun yaptıklarını geri al" },
-    replay: { title: "Son turu izle", hint: "Son turun dosyalarda değiştirdiklerini adım adım göster" },
-    usage: { title: "Kullanım", hint: "Kullanım hakkının ne kadarı gitti, maliyet" },
+    replay: { title: "Son turu izle", hint: "Son turda ne değişti, adım adım" },
+    usage: { title: "Kullanım", hint: "Hakkının ne kadarı gitti, maliyeti" },
     effort: { title: "Düşünme düzeyi", hint: "Claude her turda ne kadar derin düşünüyor" },
-    handoff: { title: "Sonraki sohbete not", hint: "Sohbet dolunca yeni sohbete taşınan özet" },
+    handoff: { title: "Sonraki sohbete not", hint: "Yeni sohbete taşınan özet" },
     skins: { title: "Görünüm", hint: "Tema ve renkler" },
     "modz-mods": { title: "Modlar", hint: "Kurulu modlar ve çalışıp çalışmadıkları" },
-    "modz-links": { title: "Araç bağlantıları", hint: "Dış araçlar (MCP): çalışan, bekleyen, bozuk" },
-    "modz-weight": { title: "Kullanılmayan eklentiler", hint: "Kurulu ama hiç kullanmadığın eklenti ve beceriler" },
+    "modz-links": { title: "Araç bağlantıları", hint: "Dış araçlar (MCP) ve durumları" },
+    "modz-weight": { title: "Kullanılmayan eklentiler", hint: "Kurulu ama hiç kullanılmamış" },
     "modz-updates": { title: "Güncellemeler", hint: "Yeni MODZ sürümleri: elle ya da otomatik" }
   }
 };
@@ -161,7 +161,7 @@ const HUB = {
     idleLine: "Agents, tests and plans show here when they move.",
     now: "Now",
     attention: "Needs you",
-    folded: (titles) => foldedLine(titles),
+    folded: (titles) => foldedLine(titles, (n) => ` and ${count$2(n, "more page", "more pages")}`),
     open: "Open",
     openPane: (title) => `Open ${title}`,
     unreadable: "the mod list could not be read",
@@ -216,7 +216,7 @@ const HUB = {
     idleLine: "Ajan, test ya da plan hareketlenince burada görünür.",
     now: "Şu an",
     attention: "Seni bekleyenler",
-    folded: (titles) => foldedLine(titles),
+    folded: (titles) => foldedLine(titles, (n) => ` ve ${n} sayfa daha`),
     open: "Aç",
     openPane: (title) => `${title} panelini aç`,
     unreadable: "mod listesi okunamadı",
@@ -1454,7 +1454,7 @@ async function marketOf(disk) {
     return { name: "", mods: [] };
   }
 }
-const MARKET_TTL_MS = 15000;
+const MARKET_TTL_MS = 30 * 60000;
 let marketKept = null;
 function marketSoon(disk, now = Date.now()) {
   if (marketKept !== null && now - marketKept.at <= MARKET_TTL_MS)
@@ -2464,6 +2464,7 @@ function nameLine$2(ui, view, row) {
     dimColor: true
   }, badge.toLocaleLowerCase()));
 }
+const NAME_INSET = 1;
 function rowBox(ui, view, opts) {
   const { Box, Svg } = ui;
   const { row } = opts;
@@ -2484,14 +2485,19 @@ function rowBox(ui, view, opts) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, nameLine$2(ui, view, row), opts.under), opts.controls ?? null);
+  }, nameLine$2(ui, view, row), h(Box, {
+    key: `under-${pane}`,
+    flexDirection: "column",
+    paddingLeft: view.isEditing ? 0 : NAME_INSET
+  }, opts.under)), opts.controls ?? null);
 }
 function listedRow(ui, view, opts) {
   const { Text } = ui;
   const { row } = opts;
   const pane = row.entry.pane;
   const card = row.card;
-  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const hasNews = card !== null && card.detail !== "" && card.detail !== row.entry.hint;
+  const value = hasNews ? valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail }) : null;
   const hint = value !== null || row.entry.hint === "" ? null : h(Text, {
     key: `hint-${pane}`,
     dimColor: true
@@ -10075,7 +10081,7 @@ const EN$6 = {
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files$1(touched)} read this turn`,
   hubEditedLast: (n) => `${files$1(n)} edited last turn`,
   hubNoRepo: "no file changed yet",
-  hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
+  hubUncommitted: (n) => `${count$1(n, "file", "files")} changed since the last saved version`,
   hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
@@ -10157,7 +10163,7 @@ const TR$6 = {
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
   hubNoRepo: "henüz dosya değişmedi",
-  hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
+  hubUncommitted: (n) => `son kayıttan beri ${n} dosya değişti`,
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };

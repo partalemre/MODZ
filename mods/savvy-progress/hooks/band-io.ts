@@ -107,6 +107,12 @@ export async function isWorldAsked($: EngineInterface): Promise<boolean> {
   }
 }
 
+/** Reads what changes first when a resting session wakes. A drawing is asked for again only by what it read, so one
+ *  that goes by facts read before reads these still: a prompt after a long rest shows at once. */
+export async function listenForWork($: EngineInterface): Promise<void> {
+  await Promise.all([read($, crab), read($, agents), read($, tally), read($, outsideLive), $.state.get({ plugin: 'plan-steps', key: 'tasks' }).catch(() => undefined)])
+}
+
 // Whether a mod showing Dimi's step log is in the hub. Asked only while a run of Dimi's is listed: reading the hub's
 // cards has the scene drawn again at each change of one.
 async function hasDimiLog($: EngineInterface): Promise<boolean> {

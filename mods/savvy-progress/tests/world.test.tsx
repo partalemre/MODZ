@@ -1,10 +1,10 @@
 // The world look (`/skin world on`): the window's backdrop is the sky with the land at its foot
-// (hooks/backdrop-scene.ts `worldSvg`); nothing of this mod stands over the message box as a band, and the session's
+// (hooks/backdrop-scene.ts `backdropSvg`); nothing of this mod stands over the message box as a band, and the session's
 // scene stands on the box's top edge, drawn in cells by a client module, under everything the conversation shows.
 import { expect } from 'claude-code/testing'
 
 import type { AgentRun } from '../types'
-import { backdropKey, WORLD_SCENE, worldSvg } from '../hooks/backdrop-scene'
+import { backdropKey, WORLD_SCENE, backdropSvg } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
@@ -15,6 +15,7 @@ import { seated } from './foot-seat'
 import { laidOf, sceneOf } from '../hooks/foot-hook'
 import { crabGround } from '../hooks/foot-lay'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
+import { groundSeen } from '../hooks/foot-ground'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
 import Life from '../hooks/foot-life'
@@ -24,8 +25,8 @@ import type { SceneSpec } from '../hooks/strip-scene'
 import { luminance } from '../hooks/sky-palette'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
 
-// What the desktop draws of a scene of many short tags (look.md, Length): above this it can leave the scene out.
-const DESKTOP_ROOM = 55_000
+// What the desktop takes is 131072 characters (docs/ENGINE-FACTS.md).
+const DESKTOP_ROOM = 80_000
 const NOW = 10 * 3_600_000
 const MINUTE = 60 * SECOND
 const REDUCED = /@media \(prefers-reduced-motion: reduce\)\{\*\{animation:none!important/
@@ -428,22 +429,23 @@ test('client: a helper stands smaller than the session crab, by its model and ef
   expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 
-test('far: two ranges of hills and their pines in light and shade, still, small', () => {
+test('far: what stands up the sand is in the shore`s own inks, still, small', () => {
   const surface: any = { elements: { Box: 'Box', Text: 'Text' } }
   const ground = lifeOf()
   const drawn = JSON.stringify(Far(ground as never, surface))
+  const inks = new Set<string>(Object.values(ground.inks))
 
-  // Light and shade only, so the hills sit on any sky; no colour of their own.
-  for (const key of ['f0', 'n0', 'e0-0']) expect(drawn).toMatch(new RegExp(`"key":"${key}"[^}]*"backgroundColor":"rgba\\((255,255,255|0,0,0),`))
+  for (const [, c = ''] of drawn.matchAll(/"backgroundColor":"([^"]+)"/g)) expect(inks.has(c), c).toBe(true)
   // Sent once, and again only when the scene is laid out anew.
   expect(drawn.length).toBeLessThan(TREE_MAX)
   expect(JSON.stringify(Far(ground as never, surface))).toBe(drawn)
 })
 
 const lifeOf = (more: Partial<LifeProps> = {}): LifeProps => {
-  const foot = footOf(scene({ sky: { phase: 'day', at: 0.4 } }), 122)
+  const sky = { phase: 'day', at: 0.4 } as const
+  const foot = footOf(scene({ sky }), 122)
 
-  return { cols: 122, laid: laidOf(foot), air: foot.air, isLively: true, ...more }
+  return { cols: 122, laid: laidOf(foot), air: foot.air, inks: groundSeen(sky, 'dark', null), isLively: true, ...more }
 }
 
 function living(props: LifeProps) {
@@ -507,17 +509,17 @@ test('client: an idle scene asks for no redraw, and reduced motion stills a work
 
 const HEAVIEST: BackdropSpec = { sky: { phase: 'night', at: 0.3, weather: 'storm' }, mood: 'working', at: NOW }
 
-test('the world is the sky and the three ranges at the foot, no scene in it, the same each time, short enough', () => {
-  const svg = worldSvg(HEAVIEST)
+test('the world is the whole shore down to the beach, no crab in it, the same each time, short enough', () => {
+  const svg = backdropSvg(HEAVIEST)
   const root = /^<svg[^>]*>/.exec(svg)?.[0] ?? ''
 
   expect(root).not.toContain('viewBox')
-  for (const range of ['b-far', 'b-mid', 'b-near']) expect(svg).toContain(`<path class="${range}"`)
+  for (const piece of ['b-sky', 'b-sea', 'b-sand']) expect(svg).toContain(`url(#${piece})`)
   expect(svg).not.toContain('class="turf"')
   expect(svg).not.toContain('<g class="bd">')
   expect(svg.length).toBeLessThan(DESKTOP_ROOM)
   expect(svg).toMatch(REDUCED)
-  expect(worldSvg(HEAVIEST)).toBe(svg)
+  expect(backdropSvg(HEAVIEST)).toBe(svg)
   expect(backdropKey({ ...HEAVIEST, at: NOW + MINUTE })).toBe(backdropKey(HEAVIEST))
 })
 
@@ -554,12 +556,12 @@ async function mainWrote($: any, world: { stepAnswer?: string }, words: string):
   while (step.done !== true) step = await stream.next()
 }
 
-test('desktop: the world a look names is the sky and land alone, kept while nothing it shows changes', async ($: any, on: any) => {
+test('desktop: the world a look names is the shore alone, kept while nothing it shows changes', async ($: any, on: any) => {
   const { clock } = await setup($, on)
   const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop', props: { scene: WORLD_SCENE, plugin: 'skins', glass: false } })
   const before = (await ui.find({ type: 'Svg' }))?.props?.source as string
 
-  expect(before).toContain('<path class="b-near"')
+  expect(before).toContain('url(#b-sand)')
   expect(before).not.toContain('class="turf"')
   await clock.advance(MINUTE)
   expect((await ui.find({ type: 'Svg' }))?.props?.source).toBe(before)
@@ -797,11 +799,7 @@ test('world: once the world is turned off, a draw that throws with it back on is
 // The scene as it floats from the cell beside the prompt: the box anchored over the message box.
 const floated = (node: any): any => (node?.props?.anchor === 'above' ? node : (node?.children ?? []).map(floated).find(Boolean))
 // The colour of the scene's land, where it is solid.
-const landInk = async (ui: any): Promise<string> => {
-  const [, red, green, blue] = /"key":"land-f0"[^}]*"rgb\((\d+),(\d+),(\d+)\)"/.exec(await layer(ui, 'land')) ?? []
-
-  return `#${[red, green, blue].map(n => Number(n).toString(16).padStart(2, '0')).join('')}`
-}
+const landInk = async (ui: any): Promise<string> => /"key":"land-run0"[^}]*"(#[0-9a-f]{6})"/i.exec(await layer(ui, 'land'))?.[1] ?? ''
 
 test('world: the ground follows the window: a light one gets the light backdrop\'s colour, and with the world off nothing is painted', SKINS, async ($: any, on: any) => {
   await setup($, on)
@@ -815,7 +813,7 @@ test('world: the ground follows the window: a light one gets the light backdrop\
   await light.unmount()
 
   expect(luminance(lightInk)).toBeGreaterThan(0.4)
-  expect(luminance(darkInk)).toBeLessThan(0.05)
+  expect(luminance(darkInk)).toBeLessThan(0.1)
   await askWorld($, false)
   const off = await $.ui.mount(FOOT as never)
   expect(JSON.stringify(await off.drawn())).not.toContain('"land-')

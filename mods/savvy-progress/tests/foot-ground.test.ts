@@ -1,45 +1,50 @@
+// The crabs' sand and the backdrop's are one beach (hooks/foot-ground.ts, foot-light.tsx): the same colour where they
+// meet, the same things on it, the same light.
 import { expect, test } from 'claude-code/testing'
 
-import { worldSvg } from '../hooks/backdrop-scene'
+import type { FootProps } from '../hooks/foot-client'
+import { airOf } from '../hooks/foot-air'
 import { groundSeen } from '../hooks/foot-ground'
-import { gapOf, rgbOf } from '../hooks/sky-palette'
-import type { Sky } from '../hooks/sun'
+import { inLight, shadows } from '../hooks/foot-light'
+import { backdropSvg } from '../hooks/backdrop-scene'
+import { gapOf, GLASS, hexOf, PAGE, rgbOf } from '../hooks/sky-palette'
+import type { Scheme } from '../hooks/sky-palette'
+import type { Phase, Sky } from '../hooks/sun'
+import { GROUNDS } from './sky-grounds'
 
-const sky = (phase: Sky['phase'], weather?: Sky['weather']): Sky => ({ phase, at: 0.5, weather })
+const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
+const WEATHERS = [undefined, 'rain', 'snow', 'fog', 'storm'] as const
+// What the backdrop's drawing says its near sand is, as the app's glass lets it through.
+function sandBehind(sky: Sky, scheme: Scheme, ground?: (typeof GROUNDS)[string]): string {
+  const sheets = backdropSvg({ sky, mood: 'sleeping', ground }).split('@media (prefers-color-scheme: dark)')
+  const drawn = /--sand0:(#[0-9a-f]{6})/i.exec(sheets[scheme === 'light' ? 0 : 1] ?? '')?.[1] ?? ''
+  const [page, glass] = [ground?.[scheme].page ?? PAGE[scheme], ground?.glass ?? GLASS]
 
-test('the ground is the colour the backdrop shows at the window\'s foot, by hour and weather', () => {
-  // Read off worldSvg drawn by Chrome at 1440 x 900 under the app's glass, 60 px up from its foot (2026-12-23,
-  // Tidemark, dark). The mix was first held against the real window (2026-12-13, the sky before this one) and met it
-  // within one step of a channel.
-  const DRAWN: [Sky, string][] = [
-    [sky('day'), '#1E2229'],
-    [{ phase: 'dusk', at: 0.98 }, '#2D1C17'],
-    [sky('night'), '#181826'],
-    [{ phase: 'dusk', at: 0.98, weather: 'rain' }, '#211B1E'],
-    [sky('day', 'snow'), '#292A30'],
-    [sky('night', 'storm'), '#14151C'],
-  ]
+  return hexOf(rgbOf(drawn).map((v, i) => v * (1 - glass) + (rgbOf(page)[i] ?? 0) * glass))
+}
 
-  for (const [at, drawn] of DRAWN) expect(gapOf(groundSeen(at, 'dark', null), drawn), `${at.phase} ${at.weather}`).toBeLessThanOrEqual(1)
+test('the sand under the crabs is the very colour the backdrop shows beside it, at every hour, weather, scheme and look', () => {
+  for (const scheme of ['dark', 'light'] as const)
+    for (const phase of PHASES)
+      for (const weather of WEATHERS)
+        for (const ground of [undefined, GROUNDS.nord, GROUNDS.noir]) {
+          const sky: Sky = { phase, at: 0.5, weather }
+          expect(gapOf(groundSeen(sky, scheme, ground).sand0, sandBehind(sky, scheme, ground)), `${scheme} ${phase} ${weather} ${ground?.muted}`).toBeLessThanOrEqual(1)
+        }
 })
 
-test('the ground moves with the hour, the weather and the window, as the backdrop does', () => {
-  // Dusk's orange band reaches the foot through the three ranges: warmer than night's.
-  const [duskRed, , duskBlue] = rgbOf(groundSeen(sky('dusk'), 'dark', null))
-  const [nightRed, , nightBlue] = rgbOf(groundSeen(sky('night'), 'dark', null))
-  expect(duskRed - duskBlue).toBeGreaterThan(nightRed - nightBlue + 20)
-  // A dull sky lays its veil, snow lies on the near range: each its own colour.
-  expect(groundSeen(sky('night', 'rain'), 'dark', null)).not.toBe(groundSeen(sky('night'), 'dark', null))
-  expect(rgbOf(groundSeen(sky('night', 'snow'), 'dark', null))[0]).toBeGreaterThan(rgbOf(groundSeen(sky('night', 'rain'), 'dark', null))[0] ?? 0)
-  // A light window's ground is the light page under a thin shade.
-  expect(rgbOf(groundSeen(sky('day'), 'light', null)).every(channel => channel > 200)).toBe(true)
-})
+const LAID = { stand: 0.5, steps: ['done', 'now', 'next'], lead: { size: 2 }, helpers: [{ size: 1.5 }] } as const
+const CRAB = { size: 2, rects: [[0, 0, 4, 4, '#ff6040', 'bd'], [1, 1, 1, 1, 'rgba(0,0,0,0.5)', 'bd']] }
 
-test('the ground is mixed from the numbers the backdrop is drawn with: each range\'s shade is in its style sheet', () => {
-  const css = worldSvg({ sky: sky('night'), mood: 'sleeping' })
+test('the hour`s light falls on the crabs: least by day, most by night, and their shadows lie to the side only where there is a light', () => {
+  const props = { lead: CRAB, helpers: [CRAB] } as unknown as FootProps
+  const moved = (phase: Phase): number => gapOf(String(inLight(props, phase, groundSeen({ phase, at: 0.5 }, 'dark', null)).lead.rects[0]?.[4]), '#ff6040')
+  expect(moved('day')).toBeGreaterThan(0)
+  expect(moved('night')).toBeGreaterThan(moved('day'))
+  expect(moved('night')).toBeLessThan(60)
+  expect(inLight(props, 'night', groundSeen({ phase: 'night', at: 0.5 }, 'dark', null)).helpers[0]?.rects[1]?.[4]).toBe('rgba(0,0,0,0.5)')
 
-  expect(css).toContain('.b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}')
-  expect(css).toContain('.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}')
-  expect(css).toContain('.b-veil{fill:#000;opacity:.05}')
-  expect(css).toContain('.b-veil{opacity:.08}')
+  const laid = (sky: Sky) => shadows({ Box: 'Box' }, { laid: LAID, cols: 100, air: airOf(sky) })
+  expect(laid({ phase: 'dusk', at: 0.5 }).length).toBeGreaterThan(laid({ phase: 'dusk', at: 0.5, weather: 'rain' }).length)
+  expect(airOf({ phase: 'dusk', at: 0.5 }).lean).toBeGreaterThan(airOf({ phase: 'day', at: 0.5 }).lean)
 })

@@ -8,6 +8,7 @@ import { setLang } from '../hooks/i18n'
 import { footOf, merged } from '../hooks/foot'
 import { crabRects } from '../hooks/crabs'
 import { FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
+import { groundSeen } from '../hooks/foot-ground'
 import { laidOf, sceneOf } from '../hooks/foot-hook'
 import { lookAt } from '../hooks/looks'
 import Far from '../hooks/foot-far'
@@ -48,8 +49,10 @@ const still = (surface: Record<string, unknown> = {}) => ({ elements: UI, state:
 type Shown = { isNight: boolean; hover?: string; outside?: SceneSpec['outside']; sky?: Partial<Sky>; steps?: SceneSpec['steps'] }
 function layers(helpers: number, opts: Shown) {
   const base = scene(helpers, opts.isNight)
-  const foot = footOf({ ...base, ...(opts.steps === undefined ? {} : { steps: opts.steps }), sky: { ...base.sky, season: 'summer', ...opts.sky }, outside: opts.outside }, COLS)
-  const facts = { cols: COLS, laid: laidOf(foot), air: foot.air }
+  const sky: Sky = { ...base.sky, season: 'summer', ...opts.sky }
+  const foot = footOf({ ...base, ...(opts.steps === undefined ? {} : { steps: opts.steps }), sky, outside: opts.outside }, COLS)
+  const inks = groundSeen(sky, 'dark', null)
+  const facts = { cols: COLS, laid: laidOf(foot), air: foot.air, inks }
   const life: any = { ...still(), setState: (next: unknown) => (life.state = next) }
   Life({ ...facts, isLively: true } as never, life)
   life.state = { ...life.state, t: 40 }
@@ -60,7 +63,7 @@ function layers(helpers: number, opts: Shown) {
 
     return JSON.parse(seat.draw())
   }
-  const ground = { type: 'Box', props: { width: COLS, height: FOOT_ROWS.rest, children: [turf(UI, COLS)] } }
+  const ground = { type: 'Box', props: { width: COLS, height: FOOT_ROWS.rest, children: [turf(UI, COLS, inks.sand2)] } }
   const plan = { cols: COLS, laid: facts.laid, isAllDone: foot.steps.every(step => step.state === 'done') }
 
   return [ground, Far(facts as never, still() as never), Near(facts as never, still() as never), Life({ ...facts, isLively: true } as never, life), ...foot.helpers.map(crab), Plan(plan as never, still() as never), crab(foot.lead)].map(tree => JSON.parse(JSON.stringify(tree)))

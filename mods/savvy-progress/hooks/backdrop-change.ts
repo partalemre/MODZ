@@ -1,8 +1,8 @@
 import type { Sky } from './sun'
 
 // When the hour or the weather moves on, the backdrop does not swap: for a few seconds the drawing carries what was
-// there before and lets it go. The old sky's wash fades out over the new one, the old light sets while the new one
-// rises (or slides to its new place), old clouds thin away while new ones drift in, rain or snow starts slowly,
+// there before and lets it go. Every colour of the shore turns into its new one (shore-draw.ts, inkCss), the old light
+// sets while the new one rises (or slides to its new place), old clouds thin away while new ones drift in, rain or snow starts slowly,
 // fog rolls in, and a storm opens with one flash. Each piece plays once: its resting state, which reduced motion
 // shows, is the new steady picture, and every keyframe starts from the old one (`backwards`, never `forwards`).
 
@@ -11,8 +11,10 @@ export type Was = { sky: Sky; at: number }
 
 /** How long the change plays out; after it the backdrop is drawn again with no trace of it. */
 export const SETTLE_MS = 16_000
+/** How long the colours take to turn, in seconds. */
+export const TURN_S = 9
 
-// The sun moves in steps this coarse (backdrop-scene.ts, ARC_STEPS): a step is a change worth easing.
+// The sun moves in steps this coarse (backdrop-light.ts, ARC_STEPS): a step is a change worth easing.
 const ARC_STEPS = 24
 const stepOf = (sky: Sky): number => Math.round(sky.at * ARC_STEPS)
 
@@ -37,20 +39,16 @@ export type ChangeParts = {
   elapsed: number
   // How far the light moved, in the window's px, when it is the same light.
   shift: { x: number; y: number }
-  // The sky's wash changes: its hour, or a dull sky coming or going.
-  isWash: boolean
 }
 
 /** The css of a change: each class names the piece it moves. */
-export function changeCss({ from, to, elapsed, shift, isWash }: ChangeParts): string {
+export function changeCss({ from, to, elapsed, shift }: ChangeParts): string {
   const isPhase = from.phase !== to.phase
   const isWeather = isOther(from, to)
   // Clouds and stars belong to the hour as well as the weather.
   const isScene = isPhase || isWeather
   const isSameLight = lightKind(from) === lightKind(to)
   const rules = [
-    // The old wash over the new sky, fading: from its own strength in each scheme (--b-was) to nothing.
-    isWash ? `.b-was{opacity:0;${once('b-was', { seconds: 9 }, elapsed)}}@keyframes b-was{from{opacity:var(--b-was)}}` : '',
     isSameLight
       ? `.b-lt{${once('b-lt', { seconds: 7 }, elapsed)}}@keyframes b-lt{from{transform:translate(${-shift.x}px,${-shift.y}px)}}`
       : `.b-lt{${once('b-rise', { seconds: 8, delay: 3, ease: 'cubic-bezier(.2,.8,.2,1)' }, elapsed)}}@keyframes b-rise{from{transform:translateY(140px);opacity:0}}` +
@@ -71,8 +69,8 @@ export function changeCss({ from, to, elapsed, shift, isWash }: ChangeParts): st
 // flash at every new session.
 export const isFirstFlash = (from: Sky, to: Sky): boolean => to.weather === 'storm' && from.weather !== undefined && from.weather !== 'storm'
 
-// The bolt of the first flash, from the deck down towards the hills, with one fork; drawn as strokes in a glow.
-const BOLT = 'M1084 330l-16 58 12 10-26 66 14 10-30 82 10 8-22 74M1054 464l-30 34-6 40'
+// The bolt of the first flash, from the ceiling down towards the sea, with one fork; drawn as strokes in a glow.
+const BOLT = 'M1004 190l-16 48 12 10-26 56 14 10-30 62 10 8-22 64M974 304l-30 34-6 30'
 
-export const flashSvg = (width: number, height: number): string =>
-  `<g class="b-flash"><rect width="${width}" height="${height}" fill="#ECE8E1" opacity=".22"/><path d="${BOLT}" fill="none" stroke="#ECE8E1" stroke-width="14" stroke-linejoin="bevel" opacity=".18"/><path d="${BOLT}" fill="none" stroke="#F4F1EA" stroke-width="3.5" stroke-linejoin="miter"/></g>`
+export const flashSvg = (): string =>
+  `<g class="b-flash"><rect class="f-foam" width="100%" height="100%" opacity=".3"/><path class="s-foam" d="${BOLT}" fill="none" stroke-width="14" stroke-linejoin="bevel" opacity=".3"/><path class="s-foam" d="${BOLT}" fill="none" stroke-width="3.5" stroke-linejoin="miter"/></g>`

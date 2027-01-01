@@ -76,7 +76,7 @@ test('a tool that is not installed is “no test command found”, never a red b
   expect(world.statuses.filter(text => text !== undefined)).toEqual([])
   const pane = await $.ui.mount(paneOf('terminal'))
   const text = (await pane.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
-  expect(text).toContain('Test komutu bulunamadı')
+  expect(text).toContain('Bu projede test bulunamadı')
 })
 
 test('Flutter runs the tests of the edited files where they exist', async ($: any, on: any) => {

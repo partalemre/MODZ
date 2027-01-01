@@ -9992,8 +9992,8 @@ const EN$6 = {
   untouchedSub: "No files read or edited last turn.",
   committing: "Claude is saving a new version",
   thinking: "Claude is thinking",
-  waiting: "Claude is waiting",
-  waitingSub: "No files touched this session yet",
+  waiting: "Claude is ready",
+  waitingSub: "What it reads and changes shows up here.",
   pillLive: { read: "Reading", edit: "Editing", commit: "Saved" },
   pillDone: { read: "Opened", edit: "Edited", commit: "Saved" },
   rowLive: { read: "reading", edit: "editing" },
@@ -10074,8 +10074,8 @@ const TR$6 = {
   untouchedSub: "Son turda dosya okumadı, düzenlemedi.",
   committing: "Claude yeni sürüm kaydediyor",
   thinking: "Claude düşünüyor",
-  waiting: "Claude bekliyor",
-  waitingSub: "Bu oturumda henüz dosyaya dokunmadı",
+  waiting: "Claude hazır",
+  waitingSub: "Okuduğu ve değiştirdiği dosyalar burada görünür.",
   pillLive: { read: "Okunuyor", edit: "Düzenleniyor", commit: "Kaydedildi" },
   pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
   rowLive: { read: "okunuyor", edit: "düzenleniyor" },
@@ -11721,7 +11721,7 @@ const EN$4 = {
   allDone: "done",
   paneFailed: "The plan could not be drawn; here is the plain list.",
   emptyLead: "No plan yet",
-  emptyHow: "Steps show up here once a task list or an approved plan arrives.",
+  emptyHow: "When Claude splits work into steps, they show up here. To get a plan now, write “make a plan first” in the chat.",
   tasksLabel: "task list",
   approvedLabel: "approved plan",
   subagent: "helper agent",
@@ -11769,7 +11769,7 @@ const TR$4 = {
   allDone: "tamam",
   paneFailed: "Plan çizilemedi, düz liste gösteriliyor.",
   emptyLead: "Henüz plan yok",
-  emptyHow: "Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.",
+  emptyHow: "Claude bir işi adımlara bölünce adımlar burada görünür. Hemen plan istersen sohbete “önce plan yap” yaz.",
   tasksLabel: "görev listesi",
   approvedLabel: "onaylı plan",
   subagent: "yardımcı ajan",
@@ -13252,7 +13252,7 @@ const TR$3 = {
   verdict: {
     running: "Testler çalışıyor…",
     notRun: "Henüz test çalıştırılmadı",
-    noCommand: "Test komutu bulunamadı",
+    noCommand: "Bu projede test bulunamadı",
     everything: "Her şey yolunda",
     passHere: "Bu bilgisayarda tüm testler geçti",
     noneRan: "Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı",
@@ -13286,7 +13286,7 @@ const TR$3 = {
     tooLong: "çok uzun sürdü",
     noStart: "başlatılamadı",
     when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
-    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.",
+    none: "Test, kodun doğru çalıştığını kendiliğinden denetler. İstersen sohbete “bu projeye test ekle” yaz. Testlerin başka bir komutla çalışıyorsa onu /plugin içinde test-badge'in testCommand ayarına yaz.",
     runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
     runTests: "Testleri çalıştır",
     runLint: "Yazım kuralları denetimini çalıştır",
@@ -13391,7 +13391,7 @@ const EN$3 = {
   verdict: {
     running: "Running your tests…",
     notRun: "No tests run yet",
-    noCommand: "No test command found",
+    noCommand: "No tests found in this project",
     everything: "Everything passes",
     passHere: "All tests pass on this computer",
     noneRan: "No tests ran: the test command found no tests to run",
@@ -13425,7 +13425,7 @@ const EN$3 = {
     tooLong: "took too long",
     noStart: "couldn't start",
     when: "Runs by itself after Claude changes a source file.",
-    none: "This project has no test command. Looked in package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml and phpunit.xml. Ask Claude to add tests, or set a test command in this mod's settings.",
+    none: "Tests check by themselves that the code works. To get some, write “add tests to this project” in the chat. If yours run with another command, set it as testCommand in test-badge's settings, in /plugin.",
     runBoth: "Run tests and style-rule check",
     runTests: "Run tests",
     runLint: "Run style-rule check",
@@ -14531,8 +14531,8 @@ const EN$2 = {
   readings: (count) => plural$1(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
-  ahead: (points) => `${plural$1(points, "point", "points")} ahead of an even pace`,
-  pace: (percent) => `even pace ${percent}`,
+  ahead: (points) => `${plural$1(points, "point", "points")} over even use`,
+  pace: (percent) => `even use would be at ${percent}`,
   turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural$1(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
   resetsAfter: (reset) => `refills in ${reset}`,
@@ -14581,8 +14581,8 @@ const TR$2 = {
   readings: (count) => `${count} ölçüm`,
   sessionAt: (cost) => `oturum ${cost}`,
   range: (low, high) => `aralık ${low}–${high}`,
-  ahead: (points) => `eşit hızdan ${points} puan önde`,
-  pace: (percent) => `eşit hızda ${percent}`,
+  ahead: (points) => `eşit harcamaya göre ${points} puan fazla`,
+  pace: (percent) => `eşit harcansaydı ${percent} olurdu`,
   turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: (reset) => `yenilenme ${reset}`,
   resetsAfter: (reset) => `${reset} sonra yenilenir`,
@@ -15435,12 +15435,13 @@ function rowTree(ui, spec) {
     wrap: "wrap"
   }, row.hint), detailsFold(ui, { id: spec.id, details: row.details ?? [], folds, row }));
 }
-function verdictTree(ui, spec) {
+const verdictLine = (ui, spec) => toned$1(ui, { ...spec, bold: true });
+function refillsTree(ui, spec) {
   const { Box, Text } = ui;
   return h(Box, {
-    key: `verdict-${spec.id}`,
+    key: `refills-${spec.id}`,
     flexDirection: "column"
-  }, toned$1(ui, { text: spec.text, tone: spec.tone }), spec.resets.map((line, index) => h(Text, {
+  }, spec.resets.map((line, index) => h(Text, {
     key: `reset-${spec.id}-${index}`,
     dimColor: true,
     wrap: "wrap"
@@ -15896,7 +15897,7 @@ function metersTree(ui, view, limits) {
     }, meta)), limits.map((gauge) => terminalRow$1(ui, gauge, view)));
   }
   const tiles = limits.map((gauge) => gaugeTile(gauge, view));
-  const spec = { title: pageWords().allowanceTitle, meta, tiles, maxWidth: view.columns * PX_PER_COLUMN$2 };
+  const spec = { title: pageWords().allowanceTitle, meta: "", tiles, maxWidth: view.columns * PX_PER_COLUMN$2 };
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) };
   return h(Svg, {
     key: "hud-tiles",
@@ -15912,9 +15913,9 @@ function body(ui, view, usage) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, h(Box, {
+  }, allowance !== null && verdictLine(ui, { text: allowance.verdict, tone: allowance.tone }), h(Box, {
     flexDirection: "column"
-  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && verdictTree(ui, { id: "hud-pace", text: allowance.verdict, tone: allowance.tone, resets: allowance.resets, details: allowance.details, folds })), h(Box, {
+  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && refillsTree(ui, { id: "hud-pace", resets: allowance.resets, details: allowance.details, folds })), h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, contextCard(ui, cardOf$1(view, gauges, width)), detailsFold(ui, { id: "hud-memory", details: memoryDetails(view), folds })), usage.costUsd !== null && rowTree(ui, { id: "hud-cost", row: costRow(view, usage.costUsd), folds }), sectionsTree(ui, restOf(view)), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));

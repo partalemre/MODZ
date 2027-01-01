@@ -112,13 +112,15 @@ export function rowTree(ui: Ui, spec: { id: string; row: UsageRow; folds: Folds 
   )
 }
 
-/** The allowance's verdict: one sentence in its tone, when each window refills, the details folded under it. */
-export function verdictTree(ui: Ui, spec: { id: string; text: string; tone: UsageTone; resets: readonly string[]; details: readonly string[]; folds: Folds }) {
+/** The allowance's verdict, one sentence in its tone: the page's answer, so it stands over the meters it is read from. */
+export const verdictLine = (ui: Ui, spec: { text: string; tone: UsageTone }) => toned(ui, { ...spec, bold: true })
+
+/** When each window refills, and the details of the pace folded under it. */
+export function refillsTree(ui: Ui, spec: { id: string; resets: readonly string[]; details: readonly string[]; folds: Folds }) {
   const { Box, Text } = ui
 
   return (
-    <Box key={`verdict-${spec.id}`} flexDirection="column">
-      {toned(ui, { text: spec.text, tone: spec.tone })}
+    <Box key={`refills-${spec.id}`} flexDirection="column">
       {spec.resets.map((line, index) => <Text key={`reset-${spec.id}-${index}`} dimColor wrap="wrap">{line}</Text>)}
       {detailsFold(ui, { id: spec.id, details: spec.details, folds: spec.folds })}
     </Box>

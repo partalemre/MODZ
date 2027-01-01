@@ -34,7 +34,7 @@ The sentence is red only for failures, amber for lint errors alone or a run that
 - Five seconds after the turn ends; quick turns in a row give one run. A turn that starts first holds it until that turn ends, so it never runs beside Claude's own work.
 - One run at a time; a run requested during one waits and runs once afterwards.
 - **Where:** in the nearest folder above the last edited file that has its own checks (in a monorepo, the edited package, not the root suite), never above the session's working directory. A configured `testCommand` / `lintCommand` runs in the working directory.
-- Each command runs under `nice -n 10` (on Windows through `cmd /c`, with no `nice`, and `python` for `python3`) with a 120-second timeout, with `CI=1` (so vitest and jest do not start watch mode) and `FORCE_COLOR=0`. Tests run first, then lint. A tool that is not installed (exit 127, cmd's "not recognized", Python without pytest) reads as "No test command found", not as a failure.
+- Each command runs under `nice -n 10` (on Windows through `cmd /c`, with no `nice`, and `python` for `python3`) with a 120-second timeout, with `CI=1` (so vitest and jest do not start watch mode) and `FORCE_COLOR=0`. Tests run first, then lint. A tool that is not installed (exit 127, cmd's "not recognized", Python without pytest) reads as "No tests found in this project", not as a failure.
 - **A failed run, offered to your next prompt:** the prompt box shows a dim suggestion, `Fix the failing checks test-badge found` (Tab takes it). Only when you send that suggestion does Claude get the command and its failures as context with it. Nothing is sent otherwise, and there is no model call.
 
 ## CI watch
@@ -67,7 +67,7 @@ A cancelled check counts as failed. `/test-badge off` stops the watch too.
 | `Gemfile` and `.rspec` or `spec/` | `bundle exec rspec` | |
 | `phpstan.neon(.dist)` | | `vendor/bin/phpstan analyse --no-progress --no-ansi` |
 
-`<python>` is the project's own: `.venv/bin/python` (uv and plain venvs), `venv/bin/python`, `poetry run python` when `poetry.lock` exists, else `python3`. A venv kept elsewhere (pyenv, conda) is not found; set `testCommand` for it. An Xcode project gets no command (it needs a scheme and a simulator): the pane says "No test command found".
+`<python>` is the project's own: `.venv/bin/python` (uv and plain venvs), `venv/bin/python`, `poetry run python` when `poetry.lock` exists, else `python3`. A venv kept elsewhere (pyenv, conda) is not found; set `testCommand` for it. An Xcode project gets no command (it needs a scheme and a simulator): the pane says "No tests found in this project".
 
 Counts are read from jest, vitest, pytest, unittest, cargo, mocha, node:test, bun, deno, phpunit, rspec, XCTest, Maven, Gradle (its failing run's `N tests completed, M failed`; a passing `-q` run prints none), and flutter/dart output; go test counts packages, not single tests, so a Go run shows passed or failed without a count. A run that found no test at all ("Ran 0 tests", "0 examples", "no tests ran", go's "[no test files]") says "no tests ran" in amber on every surface, never a green pass. Lint errors are read from eslint, tsc, flutter/dart analyze and phpstan. Any other tool falls back to its exit code (`tests passed` / `tests failed`, `lint clean` / `lint failed`). Failures are read from the output; no extra command is run. If no parser recognises a failing run's output, its last 6 lines are shown. At most 50 failures per check are kept.
 

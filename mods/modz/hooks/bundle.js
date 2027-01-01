@@ -27,6 +27,7 @@ const PATHS = {
   gauge: "M5.6 18.4a9 9 0 1 1 12.8 0M12 13.5l3.5-4.5M13 13.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z",
   rewind: "M11.5 6.5v11L4 12zM20 6.5v11L12.5 12z",
   plug: "M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v4.5",
+  sliders: "M3.5 8h3.5M11.5 8h9M3.5 16h9M17 16h3.5M11.5 8a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0zM17 16a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0z",
   layers: "M12 3.5l8.5 4.5L12 12.5 3.5 8zM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5",
   search: "M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15 15l5.5 5.5",
   globe: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z",
@@ -62,7 +63,8 @@ const GLYPH$2 = {
   bolt: "ϟ",
   gauge: "◔",
   rewind: "«",
-  plug: "⏚"
+  plug: "⏚",
+  sliders: "≡"
 };
 
 const EMPTY_LAYOUT = { hidden: [], order: [] };
@@ -400,7 +402,7 @@ const BASES = [
   { pane: "effort", mod: "effort-router", icon: "bolt", role: "run", section: "meter" },
   { pane: "handoff", mod: "handoff", icon: "flag", role: "plan", section: "meter" },
   { pane: "skins", mod: "skins", icon: "eye", role: "edit", section: "meter" },
-  { pane: SETTINGS_PANE, mod: "modz", icon: "pencil", role: "read", section: "meter" },
+  { pane: SETTINGS_PANE, mod: "modz", icon: "sliders", role: "read", section: "meter" },
   { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "upkeep" },
   { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "upkeep" },
   { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "upkeep" },
@@ -2517,7 +2519,8 @@ const PIXEL_GLYPHS = {
   trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
   globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
   clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
-  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."],
+  sliders: [".XX....", "XXXXXXX", ".XX....", ".......", "....XX.", "XXXXXXX", "....XX."]
 };
 const FALLBACK = PIXEL_GLYPHS.cube;
 const ROUND = 0.22;

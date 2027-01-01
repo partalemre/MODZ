@@ -59,7 +59,7 @@ const BASES: EntryBase[] = [
   { pane: 'effort', mod: 'effort-router', icon: 'bolt', role: 'run', section: 'meter' },
   { pane: 'handoff', mod: 'handoff', icon: 'flag', role: 'plan', section: 'meter' },
   { pane: 'skins', mod: 'skins', icon: 'eye', role: 'edit', section: 'meter' },
-  { pane: SETTINGS_PANE, mod: 'modz', icon: 'pencil', role: 'read', section: 'meter' },
+  { pane: SETTINGS_PANE, mod: 'modz', icon: 'sliders', role: 'read', section: 'meter' },
   { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'upkeep' },
   { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'upkeep' },
   { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'upkeep' },

@@ -41,6 +41,7 @@ export const PIXEL_GLYPHS: Record<string, readonly string[]> = {
   globe: ['..XXX..', '.X.X.X.', 'X..X..X', 'XXXXXXX', 'X..X..X', '.X.X.X.', '..XXX..'],
   clock: ['..XXX..', '.X...X.', 'X..X..X', 'X..XX.X', 'X.....X', '.X...X.', '..XXX..'],
   plug: ['.X.X.', '.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..', '..X..'],
+  sliders: ['.XX....', 'XXXXXXX', '.XX....', '.......', '....XX.', 'XXXXXXX', '....XX.'],
 }
 
 const FALLBACK = PIXEL_GLYPHS.cube as readonly string[]

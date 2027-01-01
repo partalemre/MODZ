@@ -28,13 +28,13 @@ function onActiveCache(on) {
   on("state.set", { plugin: "skins", key: "isLight" }, forget);
 }
 
-const channels$1 = (hex) => [
+const channels = (hex) => [
   parseInt(hex.slice(1, 3), 16),
   parseInt(hex.slice(3, 5), 16),
   parseInt(hex.slice(5, 7), 16)
 ];
 const toHex = (rgb) => `#${rgb.map((value) => Math.round(Math.max(0, Math.min(255, value))).toString(16).padStart(2, "0")).join("")}`;
-const deepen = (hex, amount) => toHex(channels$1(hex).map((value) => value * (1 - amount)));
+const deepen = (hex, amount) => toHex(channels(hex).map((value) => value * (1 - amount)));
 function toLight(palette) {
   const deep = (hex) => deepen(hex, 0.45);
   return {
@@ -1083,42 +1083,18 @@ function makeColors({ only, contrast, ...definition }) {
   return { theme, problems: checkColors(theme) };
 }
 
-const AA = 4.5;
-const GLASS_STEP = 0.01;
-const GLASS_MAX = 0.95;
 const FALLBACK = {
   dark: { page: "#1f1e1d", text: "#c3c0b6", dim: "#7d7a72" },
   light: { page: "#faf9f5", text: "#3d3d3a", dim: "#8f8c84" }
 };
-const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4 };
-const LUMA = [0.2126, 0.7152, 0.0722];
-const FLARE = 0.05;
-const luminance = (hex) => channels(hex).reduce((sum, value, i) => {
-  const s = value / 255;
-  return sum + (s <= LINEAR.knee ? s / LINEAR.low : ((s + LINEAR.offset) / LINEAR.scale) ** LINEAR.power) * (LUMA[i] ?? 0);
-}, 0);
-const contrast = (a, b) => {
-  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + FLARE) / (lo + FLARE);
-};
-const veiled = (ink, page, share) => `#${channels(ink).map((value, i) => Math.round(value + share * ((channels(page)[i] ?? 0) - value)).toString(16).padStart(2, "0")).join("")}`;
-function glassFor(side, ink, base) {
-  let glass = base;
-  while (glass < GLASS_MAX && contrast(veiled(ink, side.page, glass), side.text) < AA)
-    glass += GLASS_STEP;
-  return Math.round(glass * 100) / 100;
-}
 const sideOf = (anchors, scheme, page) => ({
   page: page ?? anchors["surface-1"] ?? anchors["surface-0"] ?? FALLBACK[scheme].page,
   text: anchors["text-primary"] ?? FALLBACK[scheme].text,
   dim: anchors["text-muted"] ?? FALLBACK[scheme].dim
 });
-function skyGroundOf(anchors, look, base) {
+function skyGroundOf(anchors, look, glass) {
   const { muted, pages } = look;
-  const dark = sideOf(anchors.dark, "dark", pages.dark);
-  const light = sideOf(anchors.light, "light", pages.light);
-  return { dark, light, muted, glass: Math.max(glassFor(dark, "#ffffff", base), glassFor(light, "#000000", base)) };
+  return { dark: sideOf(anchors.dark, "dark", pages.dark), light: sideOf(anchors.light, "light", pages.light), muted, glass };
 }
 
 const DARK = { page: 0.5, menu: 0.45, muted: 0.3 };
@@ -1155,7 +1131,7 @@ function appColors(skin) {
 const SKY_SCENE = "modz-sky";
 const SKY_GLASS = { blur: 0, opacity: 0.78 };
 const WORLD_SCENE = "modz-world";
-const WORLD_GLASS = { blur: 0, opacity: 0.66 };
+const WORLD_GLASS = { blur: 0, opacity: 0.5 };
 const SURFACE_1 = { dark: "gray-850", light: "gray-10" };
 const pagesOf = (colors) => {
   const inputs = colors?.inputs;
@@ -1166,11 +1142,10 @@ const pagesOf = (colors) => {
   return { dark: page("dark"), light: page("light") };
 };
 const groundOfSkin = (skin, colors = appColors(skin)) => skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity);
-function backdropOf({ isSky, isWorld, ground }) {
-  const thick = (glass) => ({ ...glass, opacity: Math.max(glass.opacity, ground?.glass ?? 0) });
+function backdropOf({ isSky, isWorld }) {
   if (isWorld)
-    return { scene: WORLD_SCENE, glass: thick(WORLD_GLASS) };
-  return isSky ? { scene: SKY_SCENE, glass: thick(SKY_GLASS) } : undefined;
+    return { scene: WORLD_SCENE, glass: WORLD_GLASS };
+  return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined;
 }
 function appPainter() {
   let isPainted = false;
@@ -1905,7 +1880,7 @@ async function paint($, prefs, isAsked) {
   try {
     if (JSON.stringify(await read$1($, groundAtom)) !== JSON.stringify(ground))
       await update($, groundAtom, () => ground);
-    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world, ground });
+    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world });
     if (!isFit && isAsked)
       $.ui.toast(say$1().appUnfit(prefs.skin));
   } catch (error) {
@@ -6142,8 +6117,10 @@ function offPicture({ isOn, isLight }) {
   const app = appOf(isLight);
   return chat$1({ ground: app.ground, fg: app.fg, muted: app.muted, accent: app.fg, run: app.muted, edit: app.muted, link: app.link, ok: app.muted }, isOn);
 }
-const SKY = { dark: ["#2a2340", "#7b5a86"], light: ["#8fc8ec", "#f4e2c6"] };
-const LAND = { dark: ["#2d4434", "#1f3226"], light: ["#7fae6a", "#5e8f4e"] };
+const SHORE = {
+  dark: { sky: ["#4b2270", "#8a4230"], sun: "#c9804a", cape: "#3a2450", sea: "#4a2858", sand: "#6d4650" },
+  light: { sky: ["#9ccdf6", "#b6ecf8"], sun: "#ffdf8a", cape: "#a6e29a", sea: "#86d8ee", sand: "#fbd9b4" }
+};
 const CRAB = "#e2663f";
 function crab(x, y) {
   return `<g fill="${CRAB}"><ellipse cx="${x}" cy="${y}" rx="4" ry="2.6"/><circle cx="${x - 5}" cy="${y - 2.5}" r="1.4"/><circle cx="${x + 5}" cy="${y - 2.5}" r="1.4"/></g>`;
@@ -6152,13 +6129,15 @@ function scenery(kind, scheme) {
   const { width, height } = BACKDROP_PICTURE;
   if (kind === "none")
     return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`;
-  const [top, bottom] = SKY[scheme];
+  const { sky, sun, cape, sea, sand } = SHORE[scheme];
   const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`;
   return [
-    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>`,
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/></linearGradient></defs>`,
     `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
-    `<path d="M0 40 Q25 30 50 38 T${width} 34 ${foot}" fill="${LAND[scheme][0]}"/>`,
-    `<path d="M0 48 Q30 42 60 47 T${width} 45 ${foot}" fill="${LAND[scheme][1]}"/>`
+    `<circle cx="40" cy="${scheme === "dark" ? 23 : 12}" r="5" fill="${sun}"/>`,
+    `<path d="M${width - 40} 26 Q${width - 22} 12 ${width} 20 V26Z" fill="${cape}"/>`,
+    `<path d="M0 26 H${width} ${foot}" fill="${sea}"/>`,
+    `<path d="M0 37 Q30 34 60 37 T${width} 36 ${foot}" fill="${sand}"/>`
   ].join("");
 }
 function backdropPicture(kind, opts) {

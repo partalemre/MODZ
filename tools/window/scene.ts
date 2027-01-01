@@ -10,10 +10,11 @@ import type { Shot } from './sky'
 plugin({ name: 'engine', setup: build => void build.module('claude-code', () => ({ exports: { atom: () => ({}), read: () => undefined, update: () => undefined }, loader: 'object' })) })
 
 const HOOKS = '../../mods/savvy-progress/hooks'
-const { worldSvg } = await import(`${HOOKS}/backdrop-scene`)
+const { backdropSvg } = await import(`${HOOKS}/backdrop-scene`)
 const { skyLookOf } = await import(`${HOOKS}/sky-look`)
 const { groundSeen } = await import(`${HOOKS}/foot-ground`)
 const { footOf } = await import(`${HOOKS}/foot`)
+const { inLight } = await import(`${HOOKS}/foot-light`)
 const { laidOf } = await import(`${HOOKS}/foot-hook`)
 const { stillScene } = await import(`${HOOKS}/foot-still`)
 const { tellScreen } = await import(`${HOOKS}/foot-grain`)
@@ -60,12 +61,15 @@ function html(node: unknown, cell: number): string {
   return `<div style="position:${props.position ?? 'relative'};${[...places, ...heights].join(';')};background:${props.backgroundColor ?? 'none'}">${inner}</div>`
 }
 
-const LINES = ['The sky, the hills and the scene below are drawn by the same hour.', 'A reply has to stay easy to read over every one of them: dawn, noon, dusk, night, rain, snow and fog.', 'Six files were changed and the tests ran on both engines.', 'The next step is to look at it in the real window.']
+const LINES = ['The sky, the sea and the scene below are drawn by the same hour.', 'A reply has to stay easy to read over every one of them: dawn, noon, dusk, night, rain, snow and fog.', 'Six files were changed and the tests ran on both engines.', 'The next step is to look at it in the real window.']
 
 // The foot scene's hook steps it on by these where no Client moves it (foot-hook.tsx, PACE.work).
 const BEAT = { ms: 600, ticks: 4 }
 // Holds every loop of the page at one moment, so the same frame is the same picture on any machine.
 const holdAt = (ms: number): string => `<script>document.getAnimations().forEach(a=>{a.pause();a.currentTime=Number(a.currentTime??0)+${ms}});document.querySelectorAll('svg').forEach(s=>{s.pauseAnimations();s.setCurrentTime(${ms / 1000})})</script>`
+
+// The drawing chooses its colours by the system's scheme, which this page cannot set for itself: here the shot chooses.
+const inScheme = (svg: string, isLight: boolean): string => svg.replaceAll('(prefers-color-scheme: dark)', isLight ? 'not all' : 'all')
 
 /** The whole window of `computer` at `shot`, `ms` into its motion, as a page. The foot scene is the one the hook draws
  *  by itself: with Clients running (a Mac) the same scene moves more smoothly than this. */
@@ -80,10 +84,11 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0): string {
   const room = footRoom({ floatColumns: Math.floor(pane / on.cell), floatRows: 14 }, on.platform)
   const wide = room.cols * on.cell
   tellScreen(on.platform, { cell: on.cell, scale: on.scale })
-  const props = footOf(specOf(shot), room.cols)
+  const inks = groundSeen(sky, scheme, null)
+  const props = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
   const laid = laidOf(props)
-  const ground = { cols: room.cols, laid, air: props.air }
-  const scene = stillScene({ Box: 'Box', Text: 'Text' }, { props, ground, life: { ...ground, isLively: true }, plan: { cols: room.cols, laid, isAllDone: false }, ink: groundSeen(sky, scheme, null), isMoved: false, spent: 0, beat: { beat, t: beat * BEAT.ticks } })
+  const ground = { cols: room.cols, laid, air: props.air, inks }
+  const scene = stillScene({ Box: 'Box', Text: 'Text' }, { props, ground, life: { ...ground, isLively: true }, plan: { cols: room.cols, laid, isAllDone: false }, inks, isMoved: false, spent: 0, beat: { beat, t: beat * BEAT.ticks } })
   const layers = [scene.back, ...scene.helpers, scene.plan, scene.lead].map(layer => html(layer, on.cell)).join('')
   const left = LIST + (pane - wide) / 2
 
@@ -94,6 +99,6 @@ body>*{position:absolute}.sky,.glass{inset:0}.sky>svg{display:block;width:100%;h
 .chat{left:${left}px;width:${wide}px;top:${on.tall - BOX.tall - BOX.foot - 420}px}.chat p{margin:0 0 15px}
 .foot{left:${left}px;width:${wide}px;bottom:${BOX.tall + BOX.foot}px;height:${4 * ROW}px;font:14px/${ROW}px ${on.mono}}
 .box{left:${left}px;width:${wide}px;bottom:${BOX.foot}px;height:${BOX.tall}px;box-sizing:border-box;border:1px solid ${ink.dim}66;border-radius:14px;background:${ink.box}}
-</style><div class="sky">${worldSvg({ sky, mood: shot.mood, at: 0, ground: null })}</div><div class="glass"></div>
+</style><div class="sky">${inScheme(backdropSvg({ sky, mood: shot.mood, at: 0, ground: null }), shot.isLight)}</div><div class="glass"></div>
 <div class="list">Scene<br>Backdrop<br>Agents</div><div class="chat">${LINES.map(line => `<p>${line}</p>`).join('')}</div><div class="foot">${layers}</div><div class="box"></div>${holdAt(ms)}`
 }

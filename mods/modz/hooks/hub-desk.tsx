@@ -47,6 +47,9 @@ function nameLine(ui: Ui, view: HubView, row: HubRow) {
   )
 }
 
+// The app draws a plain button's label about 6 px inside its box: a cell brings the words under the name in line with it.
+const NAME_INSET = 1
+
 // One row: its mark, then a column of the name and what is under it; while customizing, Up and Hide at the right.
 function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; controls?: unknown }) {
   const { Box, Svg } = ui
@@ -59,7 +62,7 @@ function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; co
       <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.width} height={icon.height} />
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {nameLine(ui, view, row)}
-        {opts.under}
+        <Box key={`under-${pane}`} flexDirection="column" paddingLeft={view.isEditing ? 0 : NAME_INSET}>{opts.under}</Box>
       </Box>
       {opts.controls ?? null}
     </Box>
@@ -73,7 +76,9 @@ function listedRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[] |
   const { row } = opts
   const pane = row.entry.pane
   const card = row.card
-  const value = card === null || card.detail === '' ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
+  // A mod with nothing to report yet may send its own description: that is a hint, not news.
+  const hasNews = card !== null && card.detail !== '' && card.detail !== row.entry.hint
+  const value = hasNews ? valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail }) : null
   const hint = value !== null || row.entry.hint === '' ? null : <Text key={`hint-${pane}`} dimColor>{row.entry.hint}</Text>
   const controls = view.isEditing ? rowControls(ui, view, opts) : undefined
 

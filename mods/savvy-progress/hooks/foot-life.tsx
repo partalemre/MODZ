@@ -1,20 +1,21 @@
 // What moves on the foot scene's ground (hooks/foot-hook.tsx paints it over the still ground and under the plan and
-// every crab): the windmill's sails, the cabin's smoke, the pond's duck, tall grass in the wind, birds and butterflies
-// by day, fireflies by night, leaves on a windy day, rain and snow. Only what moves is here, a few dozen boxes: the
+// every crab): the campfire and its smoke, a gull on the sand, tall grass in the wind, gulls and butterflies by day,
+// fireflies by night, leaves on a windy day, rain and snow. Only what moves is here, a few dozen boxes: the
 // surface sends a frame's tree whole, and everything still in it would be sent again at each frame. It is astir while
 // the session works and slow while it rests; reduced motion and a window out of sight still it.
 import type { ClientModule, ClientSurface } from 'claude-code'
 
-import { isSnowy, isWet, lit } from './foot-air'
+import { isSnowy, isWet } from './foot-air'
+import { isBurning } from './foot-far'
 import type { GroundProps } from './foot-far'
 import { cellWidth, dotOf } from './foot-grain'
 import { ink as inkIn } from './foot-ink'
 import type { InkBox } from './foot-ink'
 import { FOOT_ROWS, GROUND } from './foot-lay'
-import { grassInk } from './foot-near'
-import { CABIN, MILL, clearOf, landmarkSpans, landmarks } from './foot-place'
+import { MARKS, clearOf, hearth, landmarkSpans, landmarks } from './foot-place'
 import { thing } from './foot-grove'
 import { meets, seeded as rnd, spriteBoxes } from './foot-sprite'
+import { rgbOf } from './sky-palette'
 
 export type LifeProps = GroundProps & { isLively: boolean }
 
@@ -33,47 +34,53 @@ const ink = (ui: Ui, box: InkBox) => inkIn(ui, ROWS, box)
 // `n` going round from 0 to `size`, whatever its sign.
 const round = (n: number, size: number): number => ((n % size) + size) % size
 
-// The mill's four sails: each a row of squares along its arm, turning faster the harder it blows.
-const SAILS = { arms: 4, w: 2.5, step: 3, turn: [0.035, 0.09, 0.2], c: '#E4DCCF' }
-function sails({ ui, props, t }: Stage, x: number) {
-  const hub = MILL.lift + MILL.hub * dotOf(MILL.dot)
-  const at = t * (SAILS.turn[props.air.wind] ?? 0)
+const sheer = (hex: string, alpha: number): string => `rgba(${rgbOf(hex).join(',')},${alpha.toFixed(2)})`
 
-  return Array.from({ length: SAILS.arms * MILL.arm }, (_, i) => {
-    const [arm, k] = [Math.floor(i / MILL.arm), (i % MILL.arm) + 1]
-    const angle = at + (arm * Math.PI) / 2
+// The campfire's flames, by turns in three pictures, leaning with the wind; a few sparks go up with them. By day, and
+// in the wet, only smoke rises from it.
+const FLAMES = [
+  ['....e.....', '...ee.e...', '...eee....', '..eeffee..', '..effffe..', '.eefggfee.', '.effgggfe.', '..efggfe..'],
+  ['.....e....', '..e.ee....', '...eeee...', '..eeffe...', '.eefffee..', '.effggfe..', '.efgggffe.', '..efggfe..'],
+  ['......e...', '...e.ee...', '...eeee...', '...effee..', '..eefffe..', '..efggffe.', '.effgggfe.', '..efggfe..'],
+].map(rows => spriteBoxes(rows, { e: '#C9622F', f: '#E79A3C', g: '#FBE08A' }))
+const SPARKS = { most: 5, life: 20 }
+function fire({ ui, props, t }: Stage, x: number) {
+  const dot = dotOf(MARKS.fire.dot)
+  const sparks = Array.from({ length: SPARKS.most }, (_, i) => {
+    const age = round(t + (i * SPARKS.life) / SPARKS.most, SPARKS.life)
 
-    return ink(ui, { key: `sail${i}`, x: x + Math.cos(angle) * k * SAILS.step - SAILS.w / 2, lift: hub + Math.sin(angle) * k * SAILS.step - SAILS.w / 2, w: SAILS.w, h: SAILS.w, c: lit(SAILS.c, props.air) })
+    return ink(ui, { key: `spark${i}`, x: x + Math.sin(i * 2.4 + age * 0.3) * 7 + age * props.air.wind * 0.6, lift: hearth() + 10 + age, w: 1.5, h: 1.5, c: sheer('#FFC46B', 1 - age / SPARKS.life) })
   })
+
+  return [...thing(ui, { key: 'flame', x, lift: hearth() - dot, dot, boxes: FLAMES[t % FLAMES.length] ?? [], tall: 8, wide: 10 }), ...sparks]
 }
 
-// The cabin's smoke: puffs that rise from the flue, lean with the wind, grow and thin away.
-const SMOKE = { puffs: 4, life: 26, up: 0.75 }
-function smoke({ ui, props, t }: Stage, x: number) {
-  const dot = dotOf(CABIN.dot)
-
-  return Array.from({ length: SMOKE.puffs }, (_, i) => {
+// The fire's smoke: puffs that rise, lean with the wind, grow and thin away.
+const SMOKE = { puffs: 4, life: 26, up: 0.9 }
+const smoke = ({ ui, props, t }: Stage, x: number) =>
+  Array.from({ length: SMOKE.puffs }, (_, i) => {
     const age = round(t + (i * SMOKE.life) / SMOKE.puffs, SMOKE.life)
-    const size = 2 + age * 0.12
+    const size = 2 + age * 0.14
 
-    return ink(ui, { key: `smoke${i}`, x: x + CABIN.flue.x * dot + age * (0.15 + props.air.wind * 0.55), lift: CABIN.lift + 10 * dot + age * SMOKE.up, w: size, h: size, c: `rgba(214,214,226,${(0.45 * (1 - age / SMOKE.life)).toFixed(2)})` })
+    return ink(ui, { key: `smoke${i}`, x: x + age * (0.2 + props.air.wind * 0.55), lift: hearth() + age * SMOKE.up, w: size, h: size, c: sheer(props.inks.lit, 0.5 * (1 - age / SMOKE.life)) })
   })
-}
 
-// The duck on the pond, paddling from bank to bank; it sits still on ice.
-const DUCK = { rows: ['.hh..', 'ohh..', '.wwww', '.www.'], mirror: ['..hh.', '..hho', 'wwww.', '.www.'], inks: { h: '#3F7F6A', o: '#E39A4B', w: '#EDE6DA' }, reach: 14 }
-function duck({ ui, props, t }: Stage, x: number) {
-  const at = isSnowy(props.air) ? 0 : t * 0.045
-  const rows = Math.cos(at) < 0 ? DUCK.rows : DUCK.mirror
-  const inks = Object.fromEntries(Object.entries(DUCK.inks).map(([key, hex]) => [key, lit(hex, props.air)]))
+// The gull about the sandcastle: it walks a few steps, stands and pecks, and turns back.
+const GULL = { stand: ['.ww...', 'yww...', '.wwwwb', '..wwb.', '..y.y.'], peck: ['......', '......', '.wwwwb', 'wwwwb.', 'y.y.y.'], reach: 20, walk: 0.05 }
+const mirrored = (rows: readonly string[]): string[] => rows.map(row => [...row].reverse().join(''))
+function gull({ ui, props, t }: Stage, x: number) {
+  const at = t * GULL.walk
+  const isStill = Math.abs(Math.cos(at)) < 0.35
+  const rows = isStill && t % 8 < 3 ? GULL.peck : GULL.stand
+  const facing = Math.cos(at) < 0 ? rows : mirrored(rows)
 
-  return thing(ui, { key: 'duck', x: x + Math.sin(at) * DUCK.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(rows, inks), tall: rows.length, wide: 5 })
+  return thing(ui, { key: 'gull', x: x + Math.sin(at) * GULL.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(facing, { w: props.inks.foam, b: props.inks.belly, y: props.inks.lamp }), tall: 5, wide: 6 })
 }
 
 // Tall grass that leans with the wind passing over it: a foot that stands and a tip that moves.
 const REEDS = { most: 16, w: 1.5, foot: 4, tip: 4.5, sway: [0.8, 2, 3.4] }
 function reeds({ ui, props, wide, t }: Stage, taken: readonly [number, number][]) {
-  const c = grassInk(props.air)
+  const c = props.inks.leaf1
   const far = REEDS.sway[props.air.wind] ?? 0
 
   return Array.from({ length: REEDS.most }, (_, i) => {
@@ -85,8 +92,8 @@ function reeds({ ui, props, wide, t }: Stage, taken: readonly [number, number][]
   })
 }
 
-// Birds by day, crossing in a loose three with their wings up and down; none in rain, snow or a strong wind.
-const BIRD = { up: ['b...b', '.b.b.', '..b..'], down: ['.....', '.bbb.', 'b...b'], ink: '#3B3A52', pace: 2.1, lift: 40 }
+// Gulls by day, crossing in a loose three with their wings up and down; none in rain, snow or a strong wind.
+const BIRD = { up: ['b...b', '.b.b.', '..b..'], down: ['.....', '.bbb.', 'b...b'], pace: 2.1, lift: 40 }
 function birds({ ui, props, wide, t }: Stage) {
   const lead = round(t * BIRD.pace, wide * 2.4) - 40
 
@@ -95,19 +102,19 @@ function birds({ ui, props, wide, t }: Stage) {
     if (x < EDGE || x > wide - EDGE) return []
     const rows = (t + i) % 6 < 3 ? BIRD.up : BIRD.down
 
-    return thing(ui, { key: `bird${i}`, x, lift: BIRD.lift + dy + Math.sin(t * 0.08 + i) * 2, dot: dotOf(1), boxes: spriteBoxes(rows, { b: lit(BIRD.ink, props.air) }), tall: 3, wide: 5 })
+    return thing(ui, { key: `bird${i}`, x, lift: BIRD.lift + dy + Math.sin(t * 0.08 + i) * 2, dot: dotOf(1), boxes: spriteBoxes(rows, { b: props.inks.foam }), tall: 3, wide: 5 })
   })
 }
 
 // Butterflies on a calm warm day: a body and two wings that close and open as it wanders.
-function butterflies({ ui, wide, t }: Stage) {
+function butterflies({ ui, props, wide, t }: Stage) {
   return [0, 1].flatMap(i => {
     const x = 40 + rnd(i, 7) * (wide - 80) + Math.sin(t * 0.05 + i * 3) * 34
     const lift = GROUND + 16 + Math.sin(t * 0.13 + i * 3) * 8
     const span = (t + i) % 2 === 0 ? 3 : 1.5
-    const c = i === 0 ? '#D58FBE' : '#E3BE72'
+    const c = i === 0 ? props.inks.bloom : props.inks.lamp
 
-    return [ink(ui, { key: `bl${i}`, x: x - span, lift, w: span, h: 3.5, c }), ink(ui, { key: `br${i}`, x: x + 1, lift, w: span, h: 3.5, c }), ink(ui, { key: `bb${i}`, x, lift: lift - 0.5, w: 1, h: 3, c: '#4F4A57' })]
+    return [ink(ui, { key: `bl${i}`, x: x - span, lift, w: span, h: 3.5, c }), ink(ui, { key: `br${i}`, x: x + 1, lift, w: span, h: 3.5, c }), ink(ui, { key: `bb${i}`, x, lift: lift - 0.5, w: 1, h: 3, c: props.inks.wood })]
   })
 }
 
@@ -123,13 +130,13 @@ const fireflies = ({ ui, wide, t }: Stage) =>
   })
 
 // Leaves torn loose by the wind, tumbling across.
-const LEAF = { most: 7, inks: ['#D09A62', '#A9704B', '#C9B469'], pace: [0, 5, 9] }
+const LEAF = { most: 7, inks: ['leaf0', 'roof', 'leaf1'], pace: [0, 5, 9] } as const
 const leaves = ({ ui, props, wide, t }: Stage) =>
   Array.from({ length: LEAF.most }, (_, i) => {
     const x = round(rnd(i, 61) * wide + t * (LEAF.pace[props.air.wind] ?? 0) * (0.7 + rnd(i, 62) * 0.6), wide)
     const isFlat = (t + i) % 4 < 2
 
-    return ink(ui, { key: `leaf${i}`, x, lift: GROUND + 6 + rnd(i, 63) * 34 + Math.sin(t * 0.3 + i * 2) * 5, w: isFlat ? 3 : 1.5, h: isFlat ? 1.5 : 3, c: lit(LEAF.inks[i % LEAF.inks.length] ?? '', props.air) })
+    return ink(ui, { key: `leaf${i}`, x, lift: GROUND + 6 + rnd(i, 63) * 34 + Math.sin(t * 0.3 + i * 2) * 5, w: isFlat ? 3 : 1.5, h: isFlat ? 1.5 : 3, c: props.inks[LEAF.inks[i % LEAF.inks.length] ?? 'leaf0'] })
   })
 
 // Rain slants with the wind and splashes where it lands; snow drifts down, swaying.
@@ -138,16 +145,16 @@ const rain = ({ ui, props, wide, t }: Stage) =>
   Array.from({ length: FALL.drops }, (_, i) => {
     const fallen = round(rnd(i, 71) * FALL.high + t * (13 + rnd(i, 72) * 5), FALL.high)
     const x = round(rnd(i, 73) * wide + fallen * 0.35 * props.air.wind + Math.floor(t / 4) * 37 * rnd(i, 74), wide)
-    if (fallen > FALL.high - 9) return ink(ui, { key: `drop${i}`, x: x - 2, lift: GROUND + 2, w: 5, h: 1, c: 'rgba(190,212,238,0.6)' })
+    if (fallen > FALL.high - 9) return ink(ui, { key: `drop${i}`, x: x - 2, lift: GROUND + 2, w: 5, h: 1, c: sheer(props.inks.foam, 0.7) })
 
-    return ink(ui, { key: `drop${i}`, x, lift: FALL.high - fallen - 7, w: 1, h: 7, c: 'rgba(170,198,230,0.55)' })
+    return ink(ui, { key: `drop${i}`, x, lift: FALL.high - fallen - 7, w: 1, h: 7, c: sheer(props.inks.rain, 0.8) })
   })
 const snow = ({ ui, props, wide, t }: Stage) =>
   Array.from({ length: FALL.flakes }, (_, i) => {
     const fallen = round(rnd(i, 81) * FALL.high + t * (0.8 + rnd(i, 82) * 0.8), FALL.high)
     const size = rnd(i, 84) < 0.4 ? 2 : 1.5
 
-    return ink(ui, { key: `flake${i}`, x: round(rnd(i, 83) * wide + Math.sin(t * 0.08 + i) * 5 + t * props.air.wind * 1.4, wide), lift: FALL.high - fallen, w: size, h: size, c: 'rgba(240,244,252,0.85)' })
+    return ink(ui, { key: `flake${i}`, x: round(rnd(i, 83) * wide + Math.sin(t * 0.08 + i) * 5 + t * props.air.wind * 1.4, wide), lift: FALL.high - fallen, w: size, h: size, c: sheer(props.inks.flake, 0.95) })
   })
 
 // What flies, by the hour and the weather: nothing in rain or snow.
@@ -183,9 +190,9 @@ const Life: ClientModule<LifeProps, Local> = (props, surface: Surface) => {
 
   return (
     <Box width={cols} height={ROWS}>
-      {at.mill === undefined ? null : sails(stage, at.mill)}
-      {at.cabin === undefined ? null : smoke(stage, at.cabin)}
-      {at.pond === undefined ? null : duck(stage, at.pond)}
+      {at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire)}
+      {at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire)}
+      {at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle)}
       {reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)])}
       {flying(stage)}
       {air.wind > 0 && !isSnowy(air) ? leaves(stage) : null}

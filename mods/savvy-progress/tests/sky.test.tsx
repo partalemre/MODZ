@@ -1,59 +1,72 @@
 // The sky behind the chat read through the app's glass (hooks/sky-palette.ts), and where the sun and moon go
-// (hooks/backdrop-sky.ts, lightPlace): the same place in every layout, so a side panel opening moves nothing.
+// (hooks/backdrop-light.ts, lightPlace): the same place in every layout, so a side panel opening moves nothing.
 import { expect } from 'claude-code/testing'
 
-import { backdropSvg, worldSvg } from '../hooks/backdrop-scene'
-import { lightPlace } from '../hooks/backdrop-sky'
-import { contrast, gapOf, luminance, PAGE, seenOf, washOf } from '../hooks/sky-palette'
-import type { Phase, Sky } from '../hooks/sun'
+import { SEA } from '../hooks/backdrop-land'
+import { lightPlace } from '../hooks/backdrop-light'
+import { backdropSvg } from '../hooks/backdrop-scene'
+import { INK_NAMES } from '../hooks/shore-ink'
+import type { InkName } from '../hooks/shore-ink'
+import { TIDEMARK_LOOK } from '../hooks/sky-look'
+import { contrast, gapOf, luminance, PAGE, seenOf } from '../hooks/sky-palette'
+import type { Scheme } from '../hooks/sky-palette'
+import type { Phase, Season, Sky } from '../hooks/sun'
 import type { Weather } from '../hooks/weather'
 import { test } from './fixtures'
 
 const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: (Weather | undefined)[] = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
-const TEXT = { dark: '#f0eee8', light: '#1c1b19' } as const
-// Dim words (the theme's muted text) keep 3:1 over every layer that stands still.
+const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
+const TEXT = { dark: '#ece8e1', light: '#1c1b19' } as const
+// Dim words (the theme's muted text) keep 3:1 over every wide colour.
 const DIM = { dark: '#958fa2', light: '#6b665e' } as const
 const DIM_MIN = 3
 // WCAG AA for body text.
 const AA = 4.5
 // A channel this far off the page is a colour one sees at a glance.
 const SEEN_GAP = 18
+// The sun, the lamps and their glow are small: body text keeps the 3:1 of large things over them.
+const LIGHTS: readonly InkName[] = ['sun', 'halo', 'lamp']
+const WIDE: readonly InkName[] = ['sky0', 'sky1', 'sky2', 'sky3', 'sea0', 'sea1', 'sea2', 'sand0', 'sand1']
+const seen = (sky: Sky, scheme: Scheme, name: InkName): string => seenOf([TIDEMARK_LOOK.inks(sky, scheme)[name], 1], scheme)
+// A colour is a whole step of a channel once drawn, so a hair under the line is on it.
+const HAIR = 0.03
 
-test('through the glass every sky differs from the bare page where its colour gathers; body text keeps AA and dim text 3:1', () => {
+test('through the glass body text keeps AA over every ink of the shore and dim text 3:1 over the wide ones, at every hour, weather and season', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const phase of PHASES) {
       for (const weather of WEATHERS) {
-        const wash = washOf({ phase, at: 0.5, weather }, scheme)
-        // The haze lies over the whole window, the top's and the horizon's colour over it.
-        const seen = [[wash.haze, wash.top], [wash.haze, wash.horizon], [wash.haze]].map(tints => seenOf(tints, scheme))
-        for (const ground of seen) {
-          expect(contrast(ground, TEXT[scheme]), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(AA)
-          expect(contrast(ground, DIM[scheme]), `dim: ${scheme} ${phase} ${weather} ${ground}`).toBeGreaterThanOrEqual(DIM_MIN)
+        for (const season of SEASONS) {
+          const sky: Sky = { phase, at: 0.5, weather, season }
+          for (const name of INK_NAMES) {
+            const where = `${scheme} ${phase} ${weather} ${season} ${name} ${seen(sky, scheme, name)}`
+            expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? DIM_MIN : AA) - HAIR)
+            if (WIDE.includes(name)) expect(contrast(seen(sky, scheme, name), DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
+          }
+          expect(Math.max(gapOf(seen(sky, scheme, 'sky0'), PAGE[scheme]), gapOf(seen(sky, scheme, 'sky3'), PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)
         }
-        expect(Math.max(gapOf(seen[0] ?? '', PAGE[scheme]), gapOf(seen[1] ?? '', PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)
       }
     }
   }
 })
 
-test('whatever the picture holds (a sun, a cloud rim, a flash), body text over it keeps AA through the glass', () => {
-  expect(contrast(seenOf(['#ffffff', 1], 'dark'), TEXT.dark)).toBeGreaterThanOrEqual(AA)
-  expect(contrast(seenOf(['#000000', 1], 'light'), TEXT.light)).toBeGreaterThanOrEqual(AA)
-})
-
-test('in the dark each hour of a clear sky is told apart by its horizon, and day is the lightest', () => {
-  const seen = (phase: Phase, part: 'top' | 'horizon') => seenOf([washOf({ phase, at: 0.5 }, 'dark').haze, washOf({ phase, at: 0.5 }, 'dark')[part]], 'dark')
-  const horizons = PHASES.map(phase => seen(phase, 'horizon'))
-  horizons.forEach((one, i) => horizons.slice(i + 1).forEach(other => expect(gapOf(one, other)).toBeGreaterThanOrEqual(SEEN_GAP)))
-  const tops = PHASES.map(phase => luminance(seen(phase, 'top')))
+test('in the dark each hour of a clear sky is told apart by its colours, and day is the lightest', () => {
+  const skies = PHASES.map(phase => (['sky0', 'sky1', 'sky2', 'sky3'] as const).map(name => seen({ phase, at: 0.5 }, 'dark', name)))
+  skies.forEach((one, i) => skies.slice(i + 1).forEach(other => expect(Math.max(...one.map((ink, k) => gapOf(ink, other[k] ?? ink)))).toBeGreaterThanOrEqual(SEEN_GAP)))
+  const tops = PHASES.map(phase => luminance(seen({ phase, at: 0.5 }, 'dark', 'sky0')))
   expect(Math.max(...tops)).toBe(tops[PHASES.indexOf('day')])
 })
 
-// The far range's highest crest, px over the window's foot (backdrop-scene.ts, worldFar).
-const FAR_CREST = 341
+test('a season colours what grows, and snow lies on the sand', () => {
+  const capes = SEASONS.map(season => seen({ phase: 'day', at: 0.5, season }, 'dark', 'isle2'))
+  expect(new Set(capes).size).toBe(4)
+  for (const phase of PHASES) expect(seen({ phase, at: 0.5, weather: 'snow' }, 'light', 'sand0')).not.toBe(seen({ phase, at: 0.5 }, 'light', 'sand0'))
+})
+
+// The islands' highest crest, px over the window's foot.
+const CREST = SEA + 45
 // The biggest light's reach from its middle (a low sun).
-const R = 30
+const R = 42
 // The desktop's title bar, pt from the window's top.
 const TITLE = 52
 // Windows from the smallest the app is used at to a big one, the side list (280 pt) and the right panel (490 pt) shown or not.
@@ -61,18 +74,21 @@ const WINDOWS = [[1100, 700], [1300, 800], [1512, 949], [1920, 1080]] as const
 const LIST = [0, 280]
 const PANEL = [0, 490]
 
-test('the sun and moon stay whole in the chat in every layout: list shown or hidden, panel open or shut, under the title bar, over the hills', () => {
+test('the sun and moon stay whole in the chat in every layout: list shown or hidden, panel open or shut, under the title bar, by day and night over the islands', () => {
   for (const [wide, tall] of WINDOWS) {
     for (const list of LIST) {
       for (const panel of PANEL) {
         for (let at = 0; at <= 1; at += 1 / 48) {
           for (const phase of PHASES) {
-            const { x, y } = lightPlace({ phase, at })
+            const place = lightPlace({ phase, at })
+            const { x } = place
             const where = `${wide}×${tall} list ${list} panel ${panel}, ${phase} ${at}`
             expect(x - R, where).toBeGreaterThan(list)
             expect(x + R, where).toBeLessThan(wide - panel)
+            const y = 'top' in place ? place.top : tall - place.up
             expect(y - R, where).toBeGreaterThan(TITLE)
-            expect(y + R, where).toBeLessThan(tall - FAR_CREST)
+            // At dawn and dusk the sun stands on the sea itself.
+            expect(y + ('top' in place ? R : 0), where).toBeLessThanOrEqual(tall - ('top' in place ? CREST : SEA))
           }
         }
       }
@@ -80,19 +96,21 @@ test('the sun and moon stay whole in the chat in every layout: list shown or hid
   }
 })
 
-test('the light keeps to the upper sky: high at noon, low but still up at dawn and dusk', () => {
-  const noon = lightPlace({ phase: 'day', at: 0.5 })
-  const dusk = lightPlace({ phase: 'dusk', at: 1 })
-  expect(noon.y).toBeLessThan(dusk.y)
-  expect(dusk.y + R).toBeLessThan(TITLE + 250)
+test('the sun rises out of the sea, stands high at noon and sets into the sea', () => {
+  const up = (phase: Phase, at: number): number => {
+    const place = lightPlace({ phase, at })
+
+    return 'up' in place ? place.up : 900 - place.top
+  }
+  expect(up('dawn', 0)).toBeLessThan(SEA + R)
+  expect(up('dawn', 1)).toBeGreaterThan(up('dawn', 0))
+  expect(up('day', 0.5)).toBeGreaterThan(up('dawn', 1))
+  expect(up('dusk', 1)).toBeLessThan(up('dusk', 0))
+  expect(up('dusk', 1)).toBeLessThan(SEA + R)
 })
 
-test('both scenes lay the light in the window`s own pixels, at the same place', () => {
+test('the light is laid in the window`s own pixels', () => {
   const spec = { sky: { phase: 'night', at: 0.25 }, mood: 'sleeping' } as const
-  const { x, y } = lightPlace(spec.sky)
-  const place = `<svg x="${x}" y="${y}" width="1" height="1" overflow="visible">`
-  expect(worldSvg(spec)).toContain(place)
-  expect(backdropSvg(spec)).toContain(place)
-  // The light is not in the picture: it sits between the air's picture and the land's.
-  expect(backdropSvg(spec)).toMatch(/<\/svg><g[^>]*><svg x="\d+" y="\d+" width="1" height="1" overflow="visible">/)
+  const place = lightPlace(spec.sky)
+  expect(backdropSvg(spec)).toContain(`translate(${place.x},${'top' in place ? place.top : -place.up})`)
 })

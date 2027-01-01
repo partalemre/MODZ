@@ -76,9 +76,11 @@ export async function marketOf(disk: Disk): Promise<Market> {
   }
 }
 
-// Every card a mod writes redraws the hub; the catalog (some twenty files, settings and links) is read again only
-// after MARKET_TTL_MS, so a busy session does not reread it on each redraw. The catalog pane always reads it fresh.
-const MARKET_TTL_MS = 15_000
+// Every card a mod writes redraws the hub, and an open hub is redrawn about once a minute even at rest. The catalog
+// (some twenty files, settings and links) changes only when a person installs or switches a mod, which reloads this
+// one; the hub coming forward and the catalog pane read it anew. So a redraw rereads it only this rarely: at 15 s an
+// open, idle hub read 720 files in half an hour.
+const MARKET_TTL_MS = 30 * 60_000
 let marketKept: { at: number; market: Promise<Market>; last: Market | null } | null = null
 
 // A stale catalog is drawn at once and read anew behind it, for the next draw: the hub opened after a quiet spell must

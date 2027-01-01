@@ -21,28 +21,64 @@ export function sceneOn(platform: string, from: number) {
   onFoot(on as never)
   const clock = { now: from }
   const values: Record<string, unknown> = { 'skins:prefs': { world: true } }
-  const timers: { at: number }[] = []
+  const timers: { at: number; run: () => void }[] = []
+  // What the last drawing read, and whether any of it was written since: the engine draws again only then.
+  const reads = new Set<string>()
+  let isDue = false
   const nothing = async () => undefined
   const $ = {
     ui: { resolve: () => ({ Box: 'Box', Text: 'Text', Client: 'Client' }), log: () => undefined, invalidate: nothing },
     state: {
-      get: async ({ plugin, key }: { plugin: string; key: string }) => ({ value: values[`${plugin}:${key}`] }),
-      set: async ({ plugin, key }: { plugin: string; key: string }, value: unknown) => void (values[`${plugin}:${key}`] = value),
+      get: async ({ plugin, key }: { plugin: string; key: string }) => {
+        reads.add(`${plugin}:${key}`)
+
+        return { value: values[`${plugin}:${key}`] }
+      },
+      set: async ({ plugin, key }: { plugin: string; key: string }, value: unknown) => {
+        values[`${plugin}:${key}`] = value
+        isDue ||= reads.has(`${plugin}:${key}`)
+      },
     },
-    clock: { now: async () => clock.now, after: (ms: number) => void timers.push({ at: clock.now + ms }) },
+    clock: { now: async () => clock.now, after: (ms: number, run: () => void) => void timers.push({ at: clock.now + ms, run }) },
     session: { info: async () => ({ platform }), usage: async () => ({}) },
     env: { get: nothing }, store: { get: nothing, set: nothing }, fs: { read: nothing }, http: { fetch: async () => ({ text: '' }) },
   }
   const call = (event: string, e: unknown) => handlers.get(event)?.($, e, async () => ({ type: 'engine' }))
   const drawn = async () => {
+    reads.clear()
+    isDue = false
     const text = JSON.stringify(await call('ui.render', ROW))
     const clients = [...text.matchAll(/"type":"Client"/g)].length
 
     return { clients, isWhole: WHOLE.every(key => text.includes(`"key":"${key}"`)), hasScout: text.includes('foot-probe') }
   }
+  const settled = () => new Promise<void>(done => void setTimeout(done, 0))
+  // Lets the time run as the engine does: each timer at its moment, and a drawing for each that wrote what was read.
+  // Tells how often the scene was drawn.
+  const pass = async (ms: number): Promise<number> => {
+    const end = clock.now + ms
+    for (let draws = 0; ; ) {
+      await settled()
+      if (isDue) {
+        await drawn()
+        draws += 1
+        continue
+      }
+      const next = timers.toSorted((a, b) => a.at - b.at)[0]
+      if (next === undefined || next.at > end) {
+        clock.now = end
+
+        return draws
+      }
+      timers.splice(timers.indexOf(next), 1)
+      clock.now = Math.max(clock.now, next.at)
+      next.run()
+    }
+  }
 
   return {
-    clock, timers, drawn,
+    clock, timers, drawn, pass,
+    write: (plugin: string, key: string, value: unknown) => $.state.set({ plugin, key }, value),
     alive: () => call('ui.message', { element: 'savvy-foot-probe', data: { screen: { cell: platform === 'windows' ? 7.15 : 8.4, scale: 2 } } }),
     fall: (element: string, phase: string) => call('ui.fault', { element, phase, reason: 'its shell did not start' }),
   }

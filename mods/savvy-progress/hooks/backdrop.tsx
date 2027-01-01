@@ -5,8 +5,8 @@ import type { SkyGround } from '../types'
 import { stripIo } from './band-io'
 import { isMoved, SETTLE_MS } from './backdrop-change'
 import type { Was } from './backdrop-change'
-import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
-import { ARC_STEPS } from './backdrop-sky'
+import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE } from './backdrop-scene'
+import { ARC_STEPS } from './backdrop-light'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
@@ -14,8 +14,8 @@ import { skyNow } from './sky-now'
 import type { Sky } from './sun'
 
 // The backdrop behind the conversation (backdrop-scene.ts), drawn where the skins mod's look names this mod's scene
-// (`/skin sky on`, in its one `$.theme.set`), or the world, the sky with land at the window's foot, under the open
-// session strip (`/skin world on`). Any other backdrop is left to whoever set it.
+// (`/skin sky on`, in its one `$.theme.set`), or the world, the same shore under the session's own scene
+// (`/skin world on`). Any other backdrop is left to whoever set it.
 
 // State refs live in each file that reads them: the scan follows literals, not imports. Reading them is what has
 // the drawing made again: `crab` when the session starts or ends a turn, `skyStep` when the sun has moved on.
@@ -84,8 +84,7 @@ export function onBackdrop(on: On): void {
   on('ui.render', { component: 'Backdrop' } as never, async ($, e, next) => {
     const ui = $.ui.resolve(e) as Ui
     const asked = e.props as { scene?: unknown; plugin?: unknown }
-    const isWorld = asked.scene === WORLD_SCENE
-    if ((asked.scene !== SKY_SCENE && !isWorld) || asked.plugin !== PAINTER || !('Svg' in ui)) return next(e)
+    if ((asked.scene !== SKY_SCENE && asked.scene !== WORLD_SCENE) || asked.plugin !== PAINTER || !('Svg' in ui)) return next(e)
     const { Svg } = ui
     watch($)
     await read($, skyStep)
@@ -97,11 +96,9 @@ export function onBackdrop(on: On): void {
       settleLater($)
     }
     const moving = was !== undefined && now - was.at < SETTLE_MS ? was : undefined
-    // The scene's name leads the key: the sky and the world show the same facts in different drawings.
-    const key = `${String(asked.scene)} ${backdropKey(spec)}${moving === undefined ? '' : ` moving ${moving.at}`}`
+    const key = `${backdropKey(spec)}${moving === undefined ? '' : ` moving ${moving.at}`}`
     if (drawn?.key !== key) {
-      const shown = { ...spec, was: moving }
-      drawn = { key, sky: spec.sky, source: isWorld ? worldSvg(shown) : backdropSvg(shown) }
+      drawn = { key, sky: spec.sky, source: backdropSvg({ ...spec, was: moving }) }
       later($, 'the panel was not told the sky', () => tell($, spec.sky))
     }
 

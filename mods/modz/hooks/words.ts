@@ -11,47 +11,49 @@ export type PaneWords = { title: string; hint: string }
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 // Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. One name, then how many
-// more: two names ("Modlar · Araç bağlantıları") wrapped under the label in a 34-column pane.
+// pages more, in words: two names ("Modlar · Araç bağlantıları") wrapped under the label in a 34-column pane.
 const FOLDED_NAMES = 1
-const foldedLine = (titles: string[]): string => {
+const foldedLine = (titles: string[], more: (n: number) => string): string => {
   const rest = titles.length - FOLDED_NAMES
 
-  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? ` +${rest}` : ''}`
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? more(rest) : ''}`
 }
 
+// Each hint stands on one line of the panel as the app opens it (365 px, about 42 letters): a wrapped one made the list
+// a screen longer than the laptop's window.
 const PANES = {
   en: {
-    agents: { title: 'Agents', hint: 'Helper agents: who does what, and what they found' },
+    agents: { title: 'Agents', hint: 'Who is helping, and what they found' },
     files: { title: 'Files', hint: 'Files Claude read and changed' },
-    plan: { title: 'Plan', hint: 'The plan: where we are, what comes next' },
+    plan: { title: 'Plan', hint: 'Where we are, what comes next' },
     transceiver: { title: 'Team messages', hint: 'Chat rooms with your team (Transceiver)' },
     tests: { title: 'Tests', hint: 'How the last test run went' },
     checkpoints: { title: 'Restore points', hint: 'Take back what a turn changed' },
-    replay: { title: 'Watch last turn', hint: 'Step through what the last turn changed in your files' },
-    usage: { title: 'Usage', hint: 'How much of your allowance is used, and the cost' },
+    replay: { title: 'Watch last turn', hint: 'What the last turn changed, step by step' },
+    usage: { title: 'Usage', hint: 'Your allowance so far, and the cost' },
     effort: { title: 'Thinking level', hint: 'How hard Claude thinks each turn' },
-    handoff: { title: 'Note for the next chat', hint: 'A summary carried into a fresh chat when this one fills up' },
+    handoff: { title: 'Note for the next chat', hint: 'Carries a summary into a fresh chat' },
     skins: { title: 'Look', hint: 'Theme and colors' },
     'modz-mods': { title: 'Mods', hint: 'Installed mods and whether they work' },
-    'modz-links': { title: 'Tool connections', hint: 'Outside tools (MCP): working, waiting or broken' },
-    'modz-weight': { title: 'Unused add-ons', hint: 'Installed plugins and skills you never use' },
+    'modz-links': { title: 'Tool connections', hint: 'Outside tools (MCP) and their state' },
+    'modz-weight': { title: 'Unused add-ons', hint: 'Installed, but never used' },
     'modz-updates': { title: 'Updates', hint: 'New MODZ versions, by hand or automatic' },
   },
   tr: {
-    agents: { title: 'Ajanlar', hint: 'Yardımcı ajanlar: kim ne yapıyor, ne buldu' },
-    files: { title: 'Dosyalar', hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
-    plan: { title: 'Plan', hint: 'Plan: nerede kaldık, sırada ne var' },
+    agents: { title: 'Ajanlar', hint: 'Yardımcılar: kim ne yapıyor, ne buldu' },
+    files: { title: 'Dosyalar', hint: 'Okunan ve değişen dosyalar' },
+    plan: { title: 'Plan', hint: 'Nerede kaldık, sırada ne var' },
     transceiver: { title: 'Ekip mesajları', hint: 'Ekibinle sohbet odaları (Transceiver)' },
     tests: { title: 'Testler', hint: 'Testlerin son sonucu' },
     checkpoints: { title: 'Geri dönüş noktaları', hint: 'Bir turun yaptıklarını geri al' },
-    replay: { title: 'Son turu izle', hint: 'Son turun dosyalarda değiştirdiklerini adım adım göster' },
-    usage: { title: 'Kullanım', hint: 'Kullanım hakkının ne kadarı gitti, maliyet' },
+    replay: { title: 'Son turu izle', hint: 'Son turda ne değişti, adım adım' },
+    usage: { title: 'Kullanım', hint: 'Hakkının ne kadarı gitti, maliyeti' },
     effort: { title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar derin düşünüyor' },
-    handoff: { title: 'Sonraki sohbete not', hint: 'Sohbet dolunca yeni sohbete taşınan özet' },
+    handoff: { title: 'Sonraki sohbete not', hint: 'Yeni sohbete taşınan özet' },
     skins: { title: 'Görünüm', hint: 'Tema ve renkler' },
     'modz-mods': { title: 'Modlar', hint: 'Kurulu modlar ve çalışıp çalışmadıkları' },
-    'modz-links': { title: 'Araç bağlantıları', hint: 'Dış araçlar (MCP): çalışan, bekleyen, bozuk' },
-    'modz-weight': { title: 'Kullanılmayan eklentiler', hint: 'Kurulu ama hiç kullanmadığın eklenti ve beceriler' },
+    'modz-links': { title: 'Araç bağlantıları', hint: 'Dış araçlar (MCP) ve durumları' },
+    'modz-weight': { title: 'Kullanılmayan eklentiler', hint: 'Kurulu ama hiç kullanılmamış' },
     'modz-updates': { title: 'Güncellemeler', hint: 'Yeni MODZ sürümleri: elle ya da otomatik' },
   },
 } as const
@@ -70,7 +72,7 @@ const HUB = {
     idleLine: 'Agents, tests and plans show here when they move.',
     now: 'Now',
     attention: 'Needs you',
-    folded: (titles: string[]) => foldedLine(titles),
+    folded: (titles: string[]) => foldedLine(titles, n => ` and ${count(n, 'more page', 'more pages')}`),
     open: 'Open',
     openPane: (title: string) => `Open ${title}`,
     unreadable: 'the mod list could not be read',
@@ -125,7 +127,7 @@ const HUB = {
     idleLine: 'Ajan, test ya da plan hareketlenince burada görünür.',
     now: 'Şu an',
     attention: 'Seni bekleyenler',
-    folded: (titles: string[]) => foldedLine(titles),
+    folded: (titles: string[]) => foldedLine(titles, n => ` ve ${n} sayfa daha`),
     open: 'Aç',
     openPane: (title: string) => `${title} panelini aç`,
     unreadable: 'mod listesi okunamadı',

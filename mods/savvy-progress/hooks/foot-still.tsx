@@ -123,8 +123,19 @@ const signOf = (ui: Ui, props: FootProps, seat: number, isUp: boolean): Part[] =
 
 // --- The whole scene. -----------------------------------------------------------------------------------------
 
-// A drawing may be 100000 characters at most, with all the Clients are told in it.
-export const TREE_MOST = 92_000
+// A drawing may be 100000 characters at most, with all the Clients are told in it; what lies around the layers takes
+// some 1500 more.
+export const TREE_MOST = 95_000
+
+// The least room the crabs left the growth since these same ones came (ids, width). Strides and signs change their size
+// at every beat: a tree or the castle that had to go stays away until somebody comes or leaves, and never flickers.
+const tightest = { by: '', left: Infinity }
+function roomFor(by: string, left: number): number {
+  tightest.left = tightest.by === by ? Math.min(tightest.left, left) : left
+  tightest.by = by
+
+  return tightest.left
+}
 
 // What stands on the land for its own sake, by the first letters of its key: left out, one by one, where a full scene
 // has no room for it. The sand, the plan and the crabs always stand.
@@ -172,7 +183,8 @@ export function stillScene(ui: Ui, facts: StillFacts): StillScene {
     ...once('near', ground, () => partsOf(ui, Near, ground)),
     ...(isMoved ? [] : partsOf(ui, Life, facts.life, { t: beat.t, ref: { props: facts.life, beat: 0 } })),
   ]
-  let left = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter(one => thingOf(one.key) === undefined))
+  const room = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter(one => thingOf(one.key) === undefined))
+  let left = roomFor(JSON.stringify([props.cols, isMoved, props.lead.id, props.helpers.map(crab => crab.id)]), room)
   const things = new Map<string, number>()
   for (const { key, size } of back) {
     const name = thingOf(key)
@@ -183,8 +195,11 @@ export function stillScene(ui: Ui, facts: StillFacts): StillScene {
   const names = [...things.keys()].filter(name => !marks.includes(name))
   const stays = new Set<string>()
   for (const name of [...marks, ...names.filter((_, i) => i % 2 === 0), ...names.filter((_, i) => i % 2 === 1)]) {
-    left -= things.get(name) ?? 0
-    if (left >= 0) stays.add(name)
+    const size = things.get(name) ?? 0
+    // What is too big for the room that is left makes way for something smaller, not for a bare beach.
+    if (size > left) continue
+    left -= size
+    stays.add(name)
   }
 
   return { back: nodesOf(back.filter(one => thingOf(one.key) === undefined || stays.has(thingOf(one.key) ?? ''))), helpers: helpers.map(nodesOf), plan: nodesOf(plan), lead: nodesOf(lead) }

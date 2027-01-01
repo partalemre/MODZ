@@ -394,7 +394,8 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   kırmızı, `warn` amber); değeri yokken yerinde soluk açıklama (`hint`). Adın altında tek satır: değer ne ölçtüğünü
   zaten söyler ("5 saatlik hak %44 kullanıldı"), açıklama yalnız başlığı tekrarlardı (2026-12-07). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
   da yeni sürüm varsa bir söz. Bölümler: Çalışma (Plan, Ajanlar, Dosyalar, Son turu izle, Ekip odaları), Güvence,
-  Ölçüm ve ayarlar, en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
+  Ölçüm ve ayarlar (Kullanım, Sonraki sohbete not, Görünüm, Ayarlar: modların seçeneklerinden insanın değiştirmek
+  isteyeceği birkaçı, tek sayfada, tek basışla), en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
   katlı gelir, başlığı kendi düğmesidir (`fold-upkeep`, etiketi hep "Bakım"; açık/kapalı yanındaki `Text`'te).
 - **Tek cümle (`lead.ts`, masaüstü):** hub'ın başında, her satırdan önce okunur: "Claude senden cevap bekliyor", "2 şey
   seni bekliyor", "Claude çalışıyor", "Yardımcı ajanlar çalışıyor", "Plan bitti" ya da "Sakin"; bu sırayla ilk uyan.

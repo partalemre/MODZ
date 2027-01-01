@@ -11,6 +11,7 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 6. Plan sayfasında yengeç, adım bitince sonraki taşa yürüyor. Resmin kenarları ilk sayfadaki resimle aynı hizada. (PR 209)
 7. Gündüz, sol listedeki ve paneldeki soluk yazılar rahat okunuyor. (PR 208)
 8. Yeni sohbet açılınca geri dönüş noktaları satırı bir an sonra geliyor. (PR 197)
+9. Panelin Ayarlar sayfasında bir basış "Açık"ı "Kapalı" yapıyor, yeni sohbette de öyle kalıyor.
 
 ## Yalnız MacBook
 1. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198)

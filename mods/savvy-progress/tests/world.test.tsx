@@ -390,8 +390,9 @@ test('arrive: a helper of every class lands under the room over the message box'
 // Each filled box's edges, in points: on the window's 2x screen an edge between two device pixels blurs.
 const edgesOf = (drawn: string): number[] => [...drawn.matchAll(/"left":(-?[\d.]+),"top":(-?[\d.]+),"width":([\d.]+),"height":([\d.]+),"backgroundColor"/g)]
   .flatMap(found => [Number(found[1]) * FOOT_CELL.w, Number(found[2]) * FOOT_CELL.h, (Number(found[1]) + Number(found[3])) * FOOT_CELL.w, (Number(found[2]) + Number(found[4])) * FOOT_CELL.h])
-// Every edge is set an eighth of a pixel aside, the same way (foot-ink.tsx), and kept to a ten-thousandth of a cell.
-const isHalf = (pt: number): boolean => Math.abs(pt * 2 - Math.round(pt * 2)) < 0.15
+// Every edge is set an eighth of a pixel aside, the same way (foot-ink.tsx), and kept to a thousandth of a cell: a screen rounds it
+// right until it strays by a quarter.
+const isHalf = (pt: number): boolean => Math.abs(pt * 2 - Math.round(pt * 2)) < 0.17
 
 test('crisp: every edge of the crabs, the land and what lives on it falls on a half point', () => {
   const mixed = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-5'].map((model, i) => ({ run: run({ id: `h${i}`, look: i + 1, model }), motion: '' as const }))

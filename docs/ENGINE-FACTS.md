@@ -14,7 +14,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 ## The scene on the message box
 - Floated from a zero-width `BesidePrompt` cell: `<Box position="absolute" anchor="above">`. Only `Box`, `Text` and `Client` are allowed there; `Svg`, `Button`, `blur` and hidden hover cards are refused, sometimes without a word.
 - Anything in `AbovePrompt` gets the app's own card around it. Nothing of the scene may go there.
-- Any drawn tree, a hook's or a Client's, may hold 100,000 characters. Join boxes (`merged`, `covering`).
+- Any drawn tree, a hook's or a Client's, may hold 100,000 characters. Join boxes (`merged`, `covering`). One box takes about 150, whatever it paints; five helpers with their signs take 60,000. What has no room is left out for as long as the same crabs are there (`roomFor` in foot-still.tsx): worked out anew at every beat it flickered.
 - The rest area is 4 rows of 17 pt. The chat's last line can reach 53 pt above the box, so nothing at rest stands higher.
 - The message box is 122 columns of 8.4 pt on macOS, 768 pt (107 columns of 7.15 pt) on Windows.
 - Every place and size lands on whole screen pixels (`foot-grain.ts`); otherwise Windows at 125 or 150 % shows seams.
@@ -37,6 +37,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - The engine reads the system's time zone, not `TZ`.
 
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.
+- The app's Projects screen shows no mod (looked up 2027-01-01, not tried): its threads are cloud sessions, where a plugin enabled on the claude.ai account runs its hooks but what it draws is not shown, and the project's main chat is reported to load no plugin at all (anthropics/claude-code issues 120687 and 118753, open). Nothing in MODZ can change that.
 - A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start. Starting one is dearer on Windows; how much on the laptop is not measured yet.
 
 ## Designs that were tried and turned down

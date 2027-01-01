@@ -38,7 +38,8 @@ export const MODS_PANE = 'modz-mods'
 export const LINKS_PANE = 'modz-links'
 export const WEIGHT_PANE = 'modz-weight'
 export const UPDATES_PANE = 'modz-updates'
-export const SIDE_PANES: readonly string[] = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE]
+export const SETTINGS_PANE = 'modz-settings'
+export const SIDE_PANES: readonly string[] = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE, SETTINGS_PANE]
 
 // A blank pane of the hub's that stands in while a person's click on the hub holds the panel (register.tsx: openPane).
 export const HOLD_PANE = 'modz-hold'
@@ -58,6 +59,7 @@ const BASES: EntryBase[] = [
   { pane: 'effort', mod: 'effort-router', icon: 'bolt', role: 'run', section: 'meter' },
   { pane: 'handoff', mod: 'handoff', icon: 'flag', role: 'plan', section: 'meter' },
   { pane: 'skins', mod: 'skins', icon: 'eye', role: 'edit', section: 'meter' },
+  { pane: SETTINGS_PANE, mod: 'modz', icon: 'pencil', role: 'read', section: 'meter' },
   { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'upkeep' },
   { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'upkeep' },
   { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'upkeep' },

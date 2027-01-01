@@ -127,6 +127,7 @@ const PANES = {
     effort: { title: "Thinking level", hint: "How hard Claude thinks each turn" },
     handoff: { title: "Note for the next chat", hint: "Carries a summary into a fresh chat" },
     skins: { title: "Look", hint: "Theme and colors" },
+    "modz-settings": { title: "Settings", hint: "Notifications, plain words, this panel" },
     "modz-mods": { title: "Mods", hint: "Installed mods and whether they work" },
     "modz-links": { title: "Tool connections", hint: "Outside tools (MCP) and their state" },
     "modz-weight": { title: "Unused add-ons", hint: "Installed, but never used" },
@@ -144,6 +145,7 @@ const PANES = {
     effort: { title: "Düşünme düzeyi", hint: "Claude her turda ne kadar derin düşünüyor" },
     handoff: { title: "Sonraki sohbete not", hint: "Yeni sohbete taşınan özet" },
     skins: { title: "Görünüm", hint: "Tema ve renkler" },
+    "modz-settings": { title: "Ayarlar", hint: "Bildirimler, anlatım ve bu panel" },
     "modz-mods": { title: "Modlar", hint: "Kurulu modlar ve çalışıp çalışmadıkları" },
     "modz-links": { title: "Araç bağlantıları", hint: "Dış araçlar (MCP) ve durumları" },
     "modz-weight": { title: "Kullanılmayan eklentiler", hint: "Kurulu ama hiç kullanılmamış" },
@@ -381,7 +383,8 @@ const MODS_PANE = "modz-mods";
 const LINKS_PANE = "modz-links";
 const WEIGHT_PANE = "modz-weight";
 const UPDATES_PANE = "modz-updates";
-const SIDE_PANES = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE];
+const SETTINGS_PANE = "modz-settings";
+const SIDE_PANES = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE, SETTINGS_PANE];
 const HOLD_PANE = "modz-hold";
 const BASES = [
   { pane: "plan", mod: "plan-steps", icon: "list", role: "plan", section: "work" },
@@ -395,6 +398,7 @@ const BASES = [
   { pane: "effort", mod: "effort-router", icon: "bolt", role: "run", section: "meter" },
   { pane: "handoff", mod: "handoff", icon: "flag", role: "plan", section: "meter" },
   { pane: "skins", mod: "skins", icon: "eye", role: "edit", section: "meter" },
+  { pane: SETTINGS_PANE, mod: "modz", icon: "pencil", role: "read", section: "meter" },
   { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "upkeep" },
   { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "upkeep" },
   { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "upkeep" },
@@ -1642,6 +1646,170 @@ async function copy($, text, press) {
   }
 }
 
+const MINUTE$5 = 60;
+const SPECS = [
+  { key: "modz.plainWords", group: "chat", en: { title: "Say each step in plain words", hint: "One short sentence under each step." }, tr: { title: "Adımları düz cümleyle anlat", hint: "Her adımın altında kısa bir açıklama." } },
+  { key: "modz.sayWhy", group: "chat", en: { title: "Say why before each step", hint: "Claude says what comes first; replies grow." }, tr: { title: "Her adımın nedenini yaz", hint: "Ne yapacağını önce söyler, cevap uzar." } },
+  { key: "modz.keepReplyLanguage", group: "chat", en: { title: "Keep to my language", hint: "An English report never changes the reply." }, tr: { title: "Benim dilimde kal", hint: "İngilizce bir rapor cevabın dilini bozmaz." } },
+  { key: "plan-steps.holdFinish", group: "chat", en: { title: "Go on until the plan is done", hint: "With steps left, it goes on twice at most." }, tr: { title: "Plan bitene kadar sürdür", hint: "Adım kaldıysa en çok iki kez sürdürür." } },
+  { key: "handoff.summarize", group: "chat", en: { title: "Summary in the note", hint: "A small model writes where things stand." }, tr: { title: "Nota özet ekle", hint: "Küçük bir model nerede kaldığını yazar." } },
+  {
+    key: "done-ping.thresholdSeconds",
+    group: "news",
+    en: { title: "Tell me when work is done", hint: "Only for work that took at least this long." },
+    tr: { title: "İş bitince haber ver", hint: "Yalnız en az bu kadar süren işlerde." },
+    choices: [{ value: 30, en: "30 s", tr: "30 sn" }, { value: MINUTE$5, en: "1 min", tr: "1 dk" }, { value: 3 * MINUTE$5, en: "3 min", tr: "3 dk" }, { value: 10 * MINUTE$5, en: "10 min", tr: "10 dk" }]
+  },
+  { key: "done-ping.pingOnPermission", group: "news", en: { title: "Tell me when it asks", hint: "When Claude waits for your yes or your answer." }, tr: { title: "Soru sorunca haber ver", hint: "Claude onayını ya da cevabını beklerken." } },
+  { key: "done-ping.quietWhenFocused", group: "news", en: { title: "Quiet while I look", hint: "No notification while this window is in front." }, tr: { title: "Bakarken sessiz kal", hint: "Bu pencere öndeyken bildirim gelmez." } },
+  {
+    key: "done-ping.soundPack",
+    group: "news",
+    en: { title: "Sound", hint: "Two short sounds: work done, and waiting for you." },
+    tr: { title: "Ses", hint: "İki kısa ses: iş bitti ve seni bekliyor." },
+    choices: [{ value: "off", en: "Normal", tr: "Normal" }, { value: "chime", en: "Chime", tr: "Çan" }, { value: "soft", en: "Soft", tr: "Yumuşak" }, { value: "retro", en: "Retro", tr: "Retro" }]
+  },
+  { key: "modz.openOnStart", group: "panel", en: { title: "Open with each chat", hint: "This panel opens by itself in a new chat." }, tr: { title: "Sohbetle birlikte aç", hint: "Yeni sohbette bu panel kendiliğinden açılır." } },
+  { key: "filetree.follow", group: "panel", on: "on", off: "off", en: { title: "Files follow Claude", hint: "The list moves to the file it works on." }, tr: { title: "Dosyalar Claude’u izlesin", hint: "Liste, üstünde çalıştığı dosyaya gider." } }
+];
+const SAY = {
+  en: {
+    lead: "A change counts from the next chat on.",
+    groups: { chat: "In the chat", news: "Notifications", panel: "The panel" },
+    on: "On",
+    off: "Off",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+    locked: "Set by your organization.",
+    failed: "It could not be saved. Try again.",
+    unread: "The settings could not be read in this chat.",
+    elsewhere: "Theme and scenery are on the Look page, new versions on the Updates page."
+  },
+  tr: {
+    lead: "Değişiklik yeni sohbetlerde geçerli olur.",
+    groups: { chat: "Sohbette", news: "Bildirimler", panel: "Panel" },
+    on: "Açık",
+    off: "Kapalı",
+    turnOn: "Aç",
+    turnOff: "Kapat",
+    locked: "Bunu kurumun belirliyor.",
+    failed: "Kaydedilemedi. Yeniden dene.",
+    unread: "Ayarlar bu sohbette okunamadı.",
+    elsewhere: "Tema ve manzara Görünüm sayfasında, yeni sürümler Güncellemeler sayfasında."
+  }
+};
+const settingWords = () => pick$4(SAY);
+const isValue = (value) => ["boolean", "string", "number"].includes(typeof value);
+function settingsOf(rows, picked = new Map) {
+  const listed = new Map((Array.isArray(rows) ? rows : []).filter((row) => typeof row?.key === "string" && isValue(row.value)).map((row) => [row.key, row]));
+  const language = pick$4({ en: "en", tr: "tr" });
+  const shown = SPECS.flatMap((spec) => {
+    const row = listed.get(spec.key);
+    if (row === undefined)
+      return [];
+    const value = picked.get(spec.key) ?? row.value;
+    const on = spec.on ?? true;
+    const choices = (spec.choices ?? []).map((choice) => ({ value: choice.value, label: choice[language] }));
+    const isKnown = choices.some((choice) => isPicked(value, choice.value));
+    const setting = { key: spec.key, ...spec[language], value, isLocked: row.isLocked === true, isOn: isPicked(value, on), on, off: spec.off ?? false, choices, other: choices.length > 0 && !isKnown ? String(value) : null };
+    return [{ group: spec.group, setting }];
+  });
+  return ["chat", "news", "panel"].map((key) => ({ key, title: settingWords().groups[key], settings: shown.filter((one) => one.group === key).map((one) => one.setting) })).filter((group) => group.settings.length > 0);
+}
+const isPicked = (value, choice) => String(value) === String(choice);
+
+function switchOf$1(ui, view, one) {
+  const { Button } = ui;
+  const say = settingWords();
+  return one.isOn ? h(Button, {
+    key: `set-off-${one.key}`,
+    label: say.turnOff,
+    variant: "secondary",
+    onPress: () => view.onSet(one.key, one.off)
+  }) : h(Button, {
+    key: `set-on-${one.key}`,
+    label: say.turnOn,
+    variant: "secondary",
+    onPress: () => view.onSet(one.key, one.on)
+  });
+}
+function choicesOf(ui, view, one) {
+  const { Box, Button, Text } = ui;
+  return h(Box, {
+    key: "choices",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, one.other === null ? null : h(Box, {
+    key: "other",
+    paddingX: 1
+  }, h(Text, {
+    bold: true
+  }, `✓ ${one.other}`)), one.choices.map((choice) => isPicked(one.value, choice.value) || one.isLocked ? h(Box, {
+    key: `is-${one.key}-${choice.value}`,
+    paddingX: 1
+  }, h(Text, {
+    bold: isPicked(one.value, choice.value),
+    dimColor: !isPicked(one.value, choice.value)
+  }, `${isPicked(one.value, choice.value) ? "✓ " : ""}${choice.label}`)) : h(Button, {
+    key: `set-${one.key}-${choice.value}`,
+    label: choice.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.onSet(one.key, choice.value)
+  })));
+}
+function settingRow(ui, view, one) {
+  const { Box, Text } = ui;
+  const say = settingWords();
+  const isSwitch = one.choices.length === 0;
+  return h(Box, {
+    key: one.key,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    bold: true
+  }, one.title)), h(Box, {
+    flexGrow: 1,
+    minWidth: 1
+  }), isSwitch ? h(Text, {
+    dimColor: !one.isOn
+  }, one.isOn ? say.on : say.off) : null, isSwitch && !one.isLocked ? switchOf$1(ui, view, one) : null), h(Text, {
+    dimColor: true
+  }, one.hint), isSwitch ? null : choicesOf(ui, view, one), one.isLocked ? h(Text, {
+    dimColor: true
+  }, say.locked) : null, view.failed === one.key ? h(Text, {
+    color: "error"
+  }, say.failed) : null);
+}
+function settingsTree(ui, view) {
+  const { Box, Text } = ui;
+  const say = settingWords();
+  return headed(ui, h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true
+  }, view.groups.length === 0 ? say.unread : say.lead), view.groups.map((group) => h(Box, {
+    key: `group-${group.key}`,
+    flexDirection: "column",
+    rowGap: 1,
+    marginTop: 1
+  }, h(Text, {
+    bold: true,
+    dimColor: true
+  }, group.title), group.settings.map((one) => settingRow(ui, view, one)))), h(Text, {
+    dimColor: true
+  }, say.elsewhere)), { pane: SETTINGS_PANE, onHome: view.onHome });
+}
+
 const IDLE_DAYS = 30;
 const DAY_MS$2 = 24 * 60 * 60 * 1000;
 const usageKey = (skill) => skill.name.includes(":") || skill.pluginName === undefined ? skill.name : `${skill.pluginName}:${skill.name}`;
@@ -1944,6 +2112,27 @@ async function setAuto($, isOn) {
   await refreshUpdates($, false);
   await $.ui.invalidate("ui.render");
 }
+const picked = new Map;
+let unsaved = null;
+async function setChoice($, key, value) {
+  try {
+    const answer = await $.config.set({ key, value });
+    if (answer.deny !== undefined)
+      throw new Error(answer.deny);
+    picked.set(key, value);
+    unsaved = null;
+  } catch (cause) {
+    unsaved = key;
+    log($, `setting ${key}`)(cause);
+  }
+  await $.ui.invalidate("ui.render");
+}
+async function settingsPage($, e) {
+  const onHome = () => void openHub($).catch(log($, "opening the hub"));
+  const onSet = (key, value) => void setChoice($, key, value).catch(log($, "redrawing the settings"));
+  const rows = await $.config.list().catch(() => []);
+  return pinned(e, settingsTree($.ui.resolve(e), { groups: settingsOf(rows, picked), failed: unsaved, onHome, onSet }));
+}
 function refreshSide($, pane) {
   if (pane === HUB_PANE)
     fillSideRows($);
@@ -1953,6 +2142,10 @@ function refreshSide($, pane) {
     breakdownOf($).then((breakdown) => refreshWeights($, breakdown)).catch(log($, "weighing the plugins"));
   if (pane === UPDATES_PANE)
     refreshUpdates($, false).catch(log($, "reading the updates"));
+  if (pane === SETTINGS_PANE) {
+    picked.clear();
+    unsaved = null;
+  }
 }
 async function fill$1($) {
   setLang$6(await $.env.get("MODZ_LANG").catch(() => {
@@ -1999,6 +2192,8 @@ async function sidePage($, e, page) {
     return weightPage($, e);
   if (page === UPDATES_PANE)
     return updatesPage($, e);
+  if (page === SETTINGS_PANE)
+    return settingsPage($, e);
   return null;
 }
 function wireUpkeep(on) {

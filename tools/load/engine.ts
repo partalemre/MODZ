@@ -93,6 +93,20 @@ export class Engine {
     this.errors.set(text, (this.errors.get(text) ?? 0) + 1)
   }
 
+  /** The rows of Claude Code's own settings screen; `offer` adds a mod's options as `<mod>.<option>`. */
+  settings: { key: string; label: string; kind: string; value: unknown; isLocked: boolean }[] = [{ key: 'theme', label: 'Theme', kind: 'enum', value: 'dark', isLocked: false }]
+
+  choose(key: string, value: unknown): { value: unknown } {
+    const row = this.settings.find(one => one.key === key)
+    if (row === undefined) throw new Error(`$.config.set: no /config row with key ${key}`)
+    row.value = value
+    return { value }
+  }
+
+  offer(mod: string, options: Record<string, unknown>): void {
+    for (const [name, value] of Object.entries(options)) this.settings.push({ key: `${mod}.${name}`, label: name, kind: typeof value, value, isLocked: false })
+  }
+
   async load(root: string, mod: string, options: Record<string, unknown>): Promise<number> {
     const from = performance.now()
     // A module of its own for each engine, as each session has: what a mod keeps beside its state is not the last one's.
@@ -225,8 +239,8 @@ export class Engine {
       'tool.register': counted('tool.register', none, () => undefined),
       'command.list': counted('command.list', none, () => this.commands.map(one => ({ ...one }))),
       'command.register': counted('command.register', none, (spec: Any) => void this.commands.push({ ...spec, source: 'plugin', plugin: mod })),
-      'config.list': counted('config.list', none, () => [{ key: 'theme', label: 'Theme', kind: 'enum', value: 'dark', isLocked: false }]),
-      'config.set': counted('config.set', e => e.key, async (e: Any) => (await this.raise('config.set', e, one => ({ value: one.value }), mod))),
+      'config.list': counted('config.list', none, () => this.settings.map(row => ({ ...row }))),
+      'config.set': counted('config.set', e => e.key, async (e: Any) => (await this.raise('config.set', e, one => this.choose(one.key, one.value), mod))),
       'theme.set': counted('theme.set', none, () => ({})),
       'theme.clear': counted('theme.clear', none, () => ({})),
       'agent.list': counted('agent.list', none, () => []),

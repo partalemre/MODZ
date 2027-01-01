@@ -11,9 +11,9 @@ type Ui = Record<string, any>
 /** The kinds of work's inks the scene uses (theme.ts): done, under way, and the path walked. */
 export const INK = { ok: '#6FC593', okDeep: '#1F6C42', run: '#B19CF3' }
 
-/** A place in cells to a ten-thousandth, a fiftieth of a screen pixel: a Client's drawn tree may be 100000 characters
- *  at most, and a long fraction on each of a box's four sides is a third of a box. */
-export const cells = (n: number): number => Math.round(n * 10_000) / 10_000
+/** A place in cells to a thousandth, at most a fiftieth of a screen pixel and well inside ASIDE: a drawing may be
+ *  100000 characters at most, and a long fraction on each of a box's four sides is a third of a box. */
+export const cells = (n: number): number => Math.round(n * 1000) / 1000
 
 // The scene's corner may itself lie a half pixel off the screen's grid (a row of 17 points is 21¼ pixels at 125 %),
 // where each edge would be rounded this way or that by the last digit. An eighth of a pixel aside, every edge of the

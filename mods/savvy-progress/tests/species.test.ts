@@ -75,9 +75,9 @@ test('every creature in every outfit stays on its grid, differs from the others 
   }
 })
 
-test('merged boxes paint the same picture in few boxes, the body whole under what moves', () => {
-  for (const costume of OUTFITS) {
-    for (const kind of [undefined, ...FAMILIES]) {
+for (const kind of [undefined, ...FAMILIES]) {
+  test(`merged boxes paint the same picture in few boxes, the body whole under what moves (${kind ?? 'the crab'})`, () => {
+    for (const costume of OUTFITS) {
       const painted = crabRects({ costume, look: { ...lookAt(3), ...(kind === undefined ? {} : { kind }) } })
       const few = merged(painted)
       // See-through glass is mixed into what it covers (foot.ts `over`): a box in cells has one colour.
@@ -85,5 +85,5 @@ test('merged boxes paint the same picture in few boxes, the body whole under wha
       expect(few.length).toBeLessThan(130)
       expect(few[0]?.[5]).toBe('bd')
     }
-  }
-})
+  })
+}

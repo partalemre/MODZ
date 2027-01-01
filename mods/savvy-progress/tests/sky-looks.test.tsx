@@ -45,10 +45,12 @@ function readsOver(name: string, ground: (typeof GROUNDS)[string], skies: { phas
   }
 }
 
-test('in every look and scheme body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones', () => {
-  const skies = PHASES.flatMap(phase => WEATHERS.map(weather => ({ phase, weather })))
-  for (const [name, ground] of Object.entries(GROUNDS)) readsOver(name, ground, skies)
-})
+// A test for each look: the time limit is one look's own.
+for (const [name, ground] of Object.entries(GROUNDS)) {
+  test(`in every scheme body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones (${name})`, () => {
+    readsOver(name, ground, PHASES.flatMap(phase => WEATHERS.map(weather => ({ phase, weather }))))
+  })
+}
 
 test('in every look a clear sky tells its hours apart in the dark and stands off the bare page', () => {
   for (const [name, ground] of Object.entries(GROUNDS)) {

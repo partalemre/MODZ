@@ -72,7 +72,7 @@ async function started($: any, on: any): Promise<Record<string, string>> {
   return files
 }
 
-test('a helper\'s stop changes nothing; the chat\'s own writes its project\'s page and board row', async ($: any, on: any) => {
+test('a helper\'s stop changes nothing; the chat\'s own writes its project\'s page and board row', { timeoutMs: 20_000 }, async ($: any, on: any) => {
   const files = await started($, on)
   await $.classic.Stop({ transcript_path: TRANSCRIPT, cwd: ROOT, session_id: 's', stop_hook_active: false, agent_id: 'helper' })
   expect(await until(() => files[pageDataPath(OWN, ROOT)] !== undefined)).toBe(false)

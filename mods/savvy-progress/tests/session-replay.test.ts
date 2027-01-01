@@ -100,7 +100,7 @@ function upTo(moment: Moment): World {
 
 // A long session is checked in stretches, each a test that carries the one replay on: the time limit holds for one
 // stretch, not for a day and a half of beats.
-const STRETCH_MS = 6 * 3_600_000
+const STRETCH_MS = 2 * 3_600_000
 
 for (const name of Object.keys(SESSIONS) as Name[]) {
   const session = SESSIONS[name]

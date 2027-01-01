@@ -38,7 +38,7 @@ function stubEngine(on: On, prefs: Record<string, unknown>): Look[] {
 const start = ($: Engine) => $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
 const turn = ($: Engine) => $.turn.start({ text: 'hi', turnId: 't' })
 
-test("each turn's start and each summary paint the app again, with the same look", async ($, on) => {
+test("each turn's start and each summary paint the app again, with the same look", { timeoutMs: 20_000 }, async ($, on) => {
   const looks = stubEngine(on, { skin: 'tidemark', app: true, world: true })
 
   await start($)

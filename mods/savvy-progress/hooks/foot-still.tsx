@@ -4,7 +4,7 @@
 // the hook draws it a beat on now and then. The parts are drawn by the Clients' own
 // modules, called here by hand.
 import { signOver } from './foot-client'
-import type { FootCrab, FootProps } from './foot-client'
+import type { FootCrab, FootProps, FootRect } from './foot-client'
 import Far from './foot-far'
 import type { GroundProps } from './foot-far'
 import { BEATS, crabFrame } from './foot-gait'
@@ -19,6 +19,7 @@ import Near from './foot-near'
 import Plan from './foot-plan'
 import type { PlanProps } from './foot-plan'
 import { covering } from './foot-sprite'
+import type { SpriteBox } from './foot-sprite'
 import { walkedTo } from './foot-walk'
 import type { Inks } from './shore-ink'
 import { rgbOf } from './sky-palette'
@@ -93,13 +94,16 @@ function land(ui: Ui, cols: number, sand: string): Part[] {
 const isOnWay = (crab: FootCrab): boolean => walkedTo(crab.walk) !== 0
 
 type Pixels = (string | undefined)[][]
-const OFF = 4
-const SPAN = 40
+// The grid grows to what the crab has about it: its work, its lantern's light.
+const edgesOf = (rects: readonly FootRect[]): { x: number; y: number; w: number; h: number } => {
+  const [x, y] = [Math.min(...rects.map(rect => rect[0])), Math.min(...rects.map(rect => rect[1]))]
 
-function pixelsOf(crab: FootCrab, beat: number): Pixels {
-  const grid: Pixels = Array.from({ length: SPAN }, () => Array.from({ length: SPAN }, () => undefined))
-  for (const [x, y, wide, tall, c] of crabFrame(crab, beat, isOnWay(crab))) {
-    for (const row of grid.slice(Math.max(0, y + OFF), y + OFF + tall)) row.fill(c, Math.max(0, x + OFF), Math.min(SPAN, x + OFF + wide))
+  return { x, y, w: Math.max(...rects.map(rect => rect[0] + rect[2])) - x, h: Math.max(...rects.map(rect => rect[1] + rect[3])) - y }
+}
+function pixelsOf(rects: readonly FootRect[], edge: ReturnType<typeof edgesOf>): Pixels {
+  const grid: Pixels = Array.from({ length: edge.h }, () => Array.from({ length: edge.w }, () => undefined))
+  for (const [x, y, wide, tall, c] of rects) {
+    for (const row of grid.slice(Math.max(0, y - edge.y), Math.max(0, y - edge.y + tall))) row.fill(c, Math.max(0, x - edge.x), Math.max(0, x - edge.x + wide))
   }
 
   return grid
@@ -107,19 +111,37 @@ function pixelsOf(crab: FootCrab, beat: number): Pixels {
 
 const isSolid = (c: string | undefined): boolean => c !== undefined && !c.startsWith('rgba')
 
+// The poses already worked out: a crowd goes through the same few over and over, a helper at every change of its work.
+const POSES_MOST = 300
+const posesKept = new Map<string, SpriteBox[]>()
+
+// The first of these poses as few boxes, less every pixel that is not painted in all of them.
+function posed(poses: readonly FootRect[][]): SpriteBox[] {
+  const [first = [], ...others] = poses
+  const key = JSON.stringify(poses.map(rects => rects.map(rect => rect.slice(0, 5))))
+  const known = posesKept.get(key)
+  if (known !== undefined) return known
+  const edge = edgesOf(first)
+  const grids = others.map(rects => pixelsOf(rects, edge))
+  const boxes = covering(pixelsOf(first, edge).map((row, y) => row.map((c, x) => (grids.every(grid => isSolid(grid[y]?.[x])) ? c : undefined)))).map(([x, y, w, h, c]): SpriteBox => [x + edge.x, y + edge.y, w, h, c])
+  if (posesKept.size >= POSES_MOST) posesKept.clear()
+  posesKept.set(key, boxes)
+
+  return boxes
+}
+
 /** One crab where it stands. `isMoved`: a Client steps it on top of this, so of one at work only the pixels its Client
  *  paints over at every beat of its round are drawn: whole to look at while the Client is slow to come, and never seen past it. */
 export function stillCrab(ui: Ui, props: FootProps, seat: number, isMoved: boolean, beat = 0): unknown[] {
   const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
   const at = crabGround(props, props.cols)[seat]
   if (crab === undefined || at === undefined) return []
-  const first = pixelsOf(crab, isMoved ? 0 : beat)
-  const others = isMoved && crab.isMoving ? [...BEATS].slice(1).map(one => pixelsOf(crab, Number(one))) : []
+  const poses = isMoved && crab.isMoving ? [...BEATS].map(Number) : [isMoved ? 0 : beat]
   const x0 = at.x + Math.round(walkedTo(crab.walk))
   const dot = dotFor(crab)
 
-  return covering(first.map((row, y) => row.map((c, x) => (others.every(other => isSolid(other[y]?.[x])) ? c : undefined)))).map(([x, y, w, h, c], i) =>
-    ink(ui, ROWS, { key: `b${i}`, x: x0 + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
+  return posed(poses.map(one => crabFrame(crab, one, isOnWay(crab)))).map(([x, y, w, h, c], i) =>
+    ink(ui, ROWS, { key: `b${i}`, x: x0 + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - h) * dot, w: w * dot, h: h * dot, c }),
   )
 }
 

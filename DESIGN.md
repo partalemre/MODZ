@@ -313,7 +313,9 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   döner, deneyenin şişesi kaynayıp renk değiştirir. Bir tur sekiz vuruştur ve her vuruş tek başına iyi bir resimdir;
   Windows'ta vuruş 0,6 saniyede bir gelir. Hiçbir şey yengecin kendi tepesini geçmez; iş, bayrağa ve adım numaralarına değmeyen
   yanda durur; dört ve daha çok yardımcıda yalnız oturumun yengecinde vardır. **Yürüyüş** (`foot-walk.ts`): adım bitince yengeçler
-  yeni yerlerine yürür, gölgeleri ve işaretleri onlarla gider.
+  yeni yerlerine yürür, gölgeleri ve işaretleri onlarla gider. **Hava ve saat** (`foot-wear.ts`): karda şapkalarında kar
+  birikir, yağmurda damla süzülür, gece oturumun yengecinin yanında fener yanar, güzel günde dinlenen güneş gözlüğü takar; plan
+  bitince hepsi birden sevinir. Kuru günde arada bir kaplumbağa kumu boydan boya geçer (`foot-life.tsx`).
   **İşaret** (`foot-sign.tsx`, hangisinin taşınacağını `sign-of.ts` söyler): her yengecin başında o an yaptığını anlatan
   bir piksel resim durur: kitap okuma, büyüteç arama, kalem yazma, terminal oku komut, deney şişesi test, sandık
   kaydetme, küre web, mektup mesaj, yengeç ajan, kum saati bekleme; geçen test yeşil tik, düşen iş kırmızı çarpı,

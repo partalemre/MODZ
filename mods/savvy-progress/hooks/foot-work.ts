@@ -112,13 +112,13 @@ function lids(rects: readonly FootRect[]): FootRect[] {
 const BADGE = 9
 
 /** Which side of the crab in seat `i` its work stands on: away from its neighbours, if that is inside the scene and
- *  clear of the plan's badges, which are drawn over the helpers' feet. */
-export function workSide(laid: Laid, cols: number, seat: number): 1 | -1 {
+ *  clear of the plan's badges, which are drawn over the helpers' feet. `isFree`: whether both hold for that side. */
+export function workSide(laid: Laid, cols: number, seat: number): { side: 1 | -1; isFree: (side: 1 | -1) => boolean } {
   const ground = crabGround(laid, cols)
   const own = ground[seat]
   const lead = ground[0]
   const helper = ground[1]
-  if (own === undefined || lead === undefined) return 1
+  if (own === undefined || lead === undefined) return { side: 1, isFree: () => false }
   const away = seat === 0 ? lead.x - (helper?.x ?? -Infinity) : own.x - lead.x
   const { flag, steps } = layout(laid, cols)
   const end = laid.count === undefined ? cols * cellWidth() : flag - FLAG.clear
@@ -128,19 +128,21 @@ export function workSide(laid: Laid, cols: number, seat: number): 1 | -1 {
   const isClear = (side: 1 | -1): boolean => isStudded(laid) || steps.every(x => (x - own.x) * side < inner - BADGE || (x - own.x) * side > reach + BADGE)
   const sides: readonly (1 | -1)[] = away < 0 ? [-1, 1] : [1, -1]
 
-  return sides.find(side => isInside(side) && isClear(side)) ?? sides.find(isInside) ?? sides[0] ?? 1
+  const isFree = (side: 1 | -1): boolean => isInside(side) && isClear(side)
+
+  return { side: sides.find(isFree) ?? sides.find(isInside) ?? sides[0] ?? 1, isFree }
 }
 
 // How far under the crab its work begins, in pixels of its grid.
 const REACH_IN = 5
-const flipped = (rects: readonly FootRect[]): FootRect[] => rects.map(([x, ...rest]): FootRect => [GRID.w - x - rest[1], ...rest])
+export const flipped = (rects: readonly FootRect[]): FootRect[] => rects.map(([x, ...rest]): FootRect => [GRID.w - x - rest[1], ...rest])
 
 /** The scene's facts with each crab's work beside it. Of a full scene only the session's own has it: the others stand
  *  close, and a drawing holds only so much. */
 export function atWork(props: FootProps, laid: Laid): FootProps {
   const own = <T extends FootProps['lead']>(crab: T, seat: number): T => {
     if (!crab.isMoving) return crab
-    const side = workSide(laid, props.cols, seat)
+    const { side } = workSide(laid, props.cols, seat)
     const isPlain = seat > 0 && props.helpers.length >= CROWD
     const pieces = isPlain || crab.sign === undefined ? [] : (WORKS[crab.sign] ?? [])
     const work = pieces.map(([x, y, w, h, c, beats = BEATS]): FootRect => [x, y, w, h, c, at(beats)])

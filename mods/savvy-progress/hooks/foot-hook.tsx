@@ -12,6 +12,7 @@ import { FOOT_ROWS } from './foot-client'
 import { tellScreen } from './foot-grain'
 import type { Screen } from './foot-grain'
 import { bodyOf } from './foot-gait'
+import { cheering } from './foot-wear'
 import { groundSeen } from './foot-ground'
 import type { FootProps } from './foot-client'
 import type { GroundProps } from './foot-far'
@@ -313,7 +314,8 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   const { Box, Client } = ui
   const { cols, from } = sceneBand(room.cols)
   const { inks } = room
-  const lit = inLight(footOf(spec, cols), spec.sky.phase, inks)
+  const crew = footOf(spec, cols)
+  const lit = inLight(room.cue?.kind === 'done' ? cheering(crew) : crew, spec.sky.phase, inks)
   const isMoved = isMovedByClients()
   const coming = comers(lit, cols, { now: room.now, isMoved })
   const laid = laidOf(lit)

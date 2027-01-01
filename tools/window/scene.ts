@@ -27,6 +27,7 @@ const { footOf } = await import(`${HOOKS}/foot`)
 const { inLight } = await import(`${HOOKS}/foot-light`)
 const { laidOf } = await import(`${HOOKS}/foot-hook`)
 const { stillScene } = await import(`${HOOKS}/foot-still`)
+const { cheering } = await import(`${HOOKS}/foot-wear`)
 const { noPlaces, onTheWay } = await import(`${HOOKS}/foot-walk`)
 const { tellScreen } = await import(`${HOOKS}/foot-grain`)
 const { footRoom } = await import(`${HOOKS}/foot-room`)
@@ -107,7 +108,8 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): s
   const wide = room.cols * on.cell
   tellScreen(on.platform, isTold ? { cell: on.cell, scale: on.scale } : null)
   const inks = groundSeen(sky, scheme, null)
-  const stood = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
+  const crew = footOf(specOf(shot), room.cols)
+  const stood = inLight(shot.moment === 'done' ? cheering(crew) : crew, sky.phase, inks)
   const laid = laidOf(stood)
   // The plan has just gone on a step: the crabs are on their way from the one before.
   const places = noPlaces()

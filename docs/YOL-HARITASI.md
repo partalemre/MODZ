@@ -9,7 +9,7 @@ Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir
 
 Sırada:
 1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
-2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Yalnız manzara kapalıyken görünen yedek çizim eski araziyi kullanıyor (`strip-land.ts`).
+2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Kalan tek eski tepe çizimi (`strip-land.ts`, `sceneSvg`) artık hiçbir pencerede görünmüyor: manzara kapalıyken sahne hiç çizilmiyor (1 Ocak 2027'de koddan doğrulandı). Kalan: bu ölü çizimi ve onu sınayan testleri kaldırmak; görünen bir şeyi değiştirmez.
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 
 ## 2. Hız ve sağlamlık

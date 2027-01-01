@@ -32,7 +32,8 @@ const modz = {
   },
 }
 
-type World = { isRepo: boolean; refs: string; argv: string[]; opened: any[] }
+// `late`: the first listing (the start's) is answered with this, and only once it settles.
+type World = { isRepo: boolean; refs: string; late?: Promise<string>; argv: string[]; opened: any[] }
 
 async function start($: any, on: any, world: World) {
   const clock = mock.clock(on)
@@ -48,7 +49,12 @@ async function start($: any, on: any, world: World) {
     world.argv.push(line)
     if (line.includes('rev-parse --show-toplevel')) return world.isRepo ? ok('/w\n/w/.git\n') : ok('', 128)
     if (line.includes('rev-parse --git-dir')) return ok('', 128)
-    if (line.includes('for-each-ref')) return ok(world.refs)
+    if (line.includes('for-each-ref')) {
+      const { late } = world
+      world.late = undefined
+
+      return late === undefined ? ok(world.refs) : late.then(refs => ok(refs))
+    }
 
     return ok()
   })
@@ -56,22 +62,42 @@ async function start($: any, on: any, world: World) {
 }
 
 const hub = async ($: any) => JSON.parse((await $.command.run({ command: 'modz-hub', args: '' })).text)
+// The start does not wait for the card: asked again until it is there.
+async function greeted($: any) {
+  for (let tries = 0; tries < 200 && (await hub($)) === null; tries++);
+
+  return hub($)
+}
+
 const worldOf = (over: Partial<World> = {}): World => ({ isRepo: true, refs: '', argv: [], opened: [], ...over })
 
 test('the hub card counts the checkpoints there at session start, and is rewritten only when it changes', { plugins: [modz] }, async ($: any, on: any) => {
   const world = worldOf({ refs: refsOf(12) })
   await start($, on, world)
-  const first = await hub($)
+  const first = await greeted($)
   expect(first).toMatchObject({ pane: 'checkpoints', detail: '12 geri dönüş noktası', tone: 'ok' })
 
   await $.command.run({ command: 'checkpoints', args: '' })
   expect((await hub($)).at).toBe(first.at)
 })
 
+test('a count written while the start still lists is newer, and stays', { plugins: [modz] }, async ($: any, on: any) => {
+  let answer = (_: string) => {}
+  const world = worldOf({ refs: refsOf(3), late: new Promise(resolve => (answer = resolve)) })
+  await start($, on, world)
+  for (let tries = 0; tries < 200 && world.late !== undefined; tries++) await hub($)
+  await $.command.run({ command: 'checkpoints', args: '' })
+  expect(await greeted($)).toMatchObject({ detail: '3 geri dönüş noktası' })
+
+  answer(refsOf(2))
+  for (let tries = 0; tries < 20; tries++) await hub($)
+  expect(await hub($)).toMatchObject({ detail: '3 geri dönüş noktası' })
+})
+
 test('with no checkpoints the card is idle and empty, and a folder without a repo gets none made at start', { plugins: [modz] }, async ($: any, on: any) => {
   const world = worldOf({ isRepo: false })
   await start($, on, world)
-  expect(await hub($)).toMatchObject({ pane: 'checkpoints', detail: '', tone: 'idle' })
+  expect(await greeted($)).toMatchObject({ pane: 'checkpoints', detail: '', tone: 'idle' })
   expect(world.argv.some(line => line.includes('init'))).toBe(false)
 })
 

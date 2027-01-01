@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { newWorld, start, stub } from './stubs'
+import { newWorld, start, stub, until } from './stubs'
 
 // Notes past their week go with their files when a session starts, and a file that will not go never costs the list.
 
@@ -20,6 +20,7 @@ test('a stale note leaves with its file, without a Unix command', async ($: any,
   const clock = stub(on, world)
   world.store = oldAndNew(clock.now()).world.store
   await start($, 'terminal')
+  await until(clock, () => (world.store['notes:/w'] as any[]).length === 1)
 
   expect(Object.keys(world.files)).toEqual([fresh])
   expect(world.files[old]).toBeUndefined()

@@ -2964,9 +2964,13 @@ async function writeHub($, entries) {
   await $.state.set(HUB, card);
 }
 async function greetHub($) {
+  const writtenAt = async () => (await $.state.get(HUB)).value?.at;
   try {
+    const before = await writtenAt();
     const repo = await repoOf($, true);
-    await writeHub($, repo === null ? [] : await list$1(runnerOf($), repo));
+    const entries = repo === null ? [] : await list$1(runnerOf($), repo);
+    if (await writtenAt() === before)
+      await writeHub($, entries);
   } catch (error) {
     $.ui.log(`checkpoint: could not count checkpoints (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }

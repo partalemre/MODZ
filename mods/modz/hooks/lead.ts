@@ -4,8 +4,9 @@ import type { HubCard, HubProgress } from '../types'
 import type { NowRow } from './now'
 import { hubWords } from './words'
 
-/** `isAlarm`: the person is waited on, so the sentence takes the waiting colour; `progress`: a plan with steps left. */
-export type Lead = { title: string; line: string; isAlarm: boolean; progress: HubProgress | null }
+/** `isAlarm`: the person is waited on, so the sentence takes the waiting colour; `isLineAlarm`: only in another chat, so
+ *  the line under it does; `progress`: a plan with steps left. */
+export type Lead = { title: string; line: string; isAlarm: boolean; isLineAlarm: boolean; progress: HubProgress | null }
 
 /** What savvy-progress says of this chat (`self`), as read: questions open to the person, and whether a turn runs. */
 export type Turn = { asks: number; isWorking: boolean }
@@ -20,7 +21,7 @@ export function turnOf(self: unknown): Turn | null {
 
 const HELPERS_PANE = 'agents'
 
-function stateOf(now: NowRow[], turn: Turn | null, plan: HubProgress | null): Omit<Lead, 'progress'> {
+function stateOf(now: NowRow[], turn: Turn | null, plan: HubProgress | null): Omit<Lead, 'progress' | 'isLineAlarm'> {
   const words = hubWords().lead
   const waiting = now.filter(item => item.needsYou).length
   const running = now.filter(item => !item.needsYou)
@@ -35,8 +36,13 @@ function stateOf(now: NowRow[], turn: Turn | null, plan: HubProgress | null): Om
   return { title: words.quiet, line: words.quietLine, isAlarm: false }
 }
 
-export function leadOf(o: { now: NowRow[]; plan: HubCard | null; turn: Turn | null }): Lead {
+/** `elsewhere`: how many other chats of the project wait for the person, as the village counts them. "Nothing is needed
+ *  from you" over a picture with a waiting crab would be untrue, so they take that line. */
+export function leadOf(o: { now: NowRow[]; plan: HubCard | null; turn: Turn | null; elsewhere?: number }): Lead {
   const plan = o.plan?.progress ?? null
+  const state = stateOf(o.now, o.turn, plan)
+  const elsewhere = o.elsewhere ?? 0
+  const isLineAlarm = !state.isAlarm && elsewhere > 0
 
-  return { ...stateOf(o.now, o.turn, plan), progress: plan !== null && plan.done < plan.total ? plan : null }
+  return { ...state, ...(isLineAlarm ? { line: hubWords().lead.elsewhere(elsewhere) } : {}), isLineAlarm, progress: plan !== null && plan.done < plan.total ? plan : null }
 }

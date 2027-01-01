@@ -81,8 +81,8 @@ const EN$2 = {
   readings: (count) => plural$1(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
-  ahead: (points) => `${plural$1(points, "point", "points")} ahead of an even pace`,
-  pace: (percent) => `even pace ${percent}`,
+  ahead: (points) => `${plural$1(points, "point", "points")} over even use`,
+  pace: (percent) => `even use would be at ${percent}`,
   turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural$1(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
   resetsAfter: (reset) => `refills in ${reset}`,
@@ -131,8 +131,8 @@ const TR$2 = {
   readings: (count) => `${count} ölçüm`,
   sessionAt: (cost) => `oturum ${cost}`,
   range: (low, high) => `aralık ${low}–${high}`,
-  ahead: (points) => `eşit hızdan ${points} puan önde`,
-  pace: (percent) => `eşit hızda ${percent}`,
+  ahead: (points) => `eşit harcamaya göre ${points} puan fazla`,
+  pace: (percent) => `eşit harcansaydı ${percent} olurdu`,
   turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: (reset) => `yenilenme ${reset}`,
   resetsAfter: (reset) => `${reset} sonra yenilenir`,
@@ -1537,12 +1537,13 @@ function rowTree(ui, spec) {
     wrap: "wrap"
   }, row.hint), detailsFold(ui, { id: spec.id, details: row.details ?? [], folds, row }));
 }
-function verdictTree(ui, spec) {
+const verdictLine = (ui, spec) => toned(ui, { ...spec, bold: true });
+function refillsTree(ui, spec) {
   const { Box, Text } = ui;
   return h(Box, {
-    key: `verdict-${spec.id}`,
+    key: `refills-${spec.id}`,
     flexDirection: "column"
-  }, toned(ui, { text: spec.text, tone: spec.tone }), spec.resets.map((line, index) => h(Text, {
+  }, spec.resets.map((line, index) => h(Text, {
     key: `reset-${spec.id}-${index}`,
     dimColor: true,
     wrap: "wrap"
@@ -2093,7 +2094,7 @@ function metersTree(ui, view, limits) {
     }, meta)), limits.map((gauge) => terminalRow(ui, gauge, view)));
   }
   const tiles = limits.map((gauge) => gaugeTile(gauge, view));
-  const spec = { title: pageWords().allowanceTitle, meta, tiles, maxWidth: view.columns * PX_PER_COLUMN };
+  const spec = { title: pageWords().allowanceTitle, meta: "", tiles, maxWidth: view.columns * PX_PER_COLUMN };
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) };
   return h(Svg, {
     key: "hud-tiles",
@@ -2109,9 +2110,9 @@ function body(ui, view, usage) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, h(Box, {
+  }, allowance !== null && verdictLine(ui, { text: allowance.verdict, tone: allowance.tone }), h(Box, {
     flexDirection: "column"
-  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && verdictTree(ui, { id: "hud-pace", text: allowance.verdict, tone: allowance.tone, resets: allowance.resets, details: allowance.details, folds })), h(Box, {
+  }, metersTree(ui, view, gauges.filter((gauge) => gauge.id !== CONTEXT)), allowance !== null && refillsTree(ui, { id: "hud-pace", resets: allowance.resets, details: allowance.details, folds })), h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, contextCard(ui, cardOf(view, gauges, width)), detailsFold(ui, { id: "hud-memory", details: memoryDetails(view), folds })), usage.costUsd !== null && rowTree(ui, { id: "hud-cost", row: costRow(view, usage.costUsd), folds }), sectionsTree(ui, restOf(view)), view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg }));

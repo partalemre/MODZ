@@ -98,7 +98,7 @@ for (const surface of SURFACES) {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
-    const sentence = 'No plan yet · Steps show up here once a task list or an approved plan arrives.'
+    const sentence = 'No plan yet · When Claude splits work into steps, they show up here. To get a plan now, write “make a plan first” in the chat.'
     if (surface === 'desktop') {
       expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text).join(' · ')).toBe(sentence)
 

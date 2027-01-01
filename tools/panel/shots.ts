@@ -44,12 +44,20 @@ const busy = (now: number, tr: boolean): Record<string, Record<string, unknown>>
   }) },
 })
 
+// The village's sky and the other chats of the project, as savvy-progress tells them.
+const under = (says: Record<string, Record<string, unknown>>, sky: Any, chats: Any[] = []): Record<string, Record<string, unknown>> => ({ ...says, 'savvy-progress': { ...says['savvy-progress'], sky, chats } })
+const crowd = (tr: boolean): Any[] => [
+  { id: 'b', project: '/work', title: tr ? 'Ödeme sayfası' : 'Payment page', state: 'waiting', minutes: 3, plan: { done: 3, total: 5, at: 4, step: tr ? 'Hata sözlerini yaz' : 'Write the error words' } },
+  { id: 'c', project: '/work', title: tr ? 'Belgeler' : 'Docs', state: 'idle', minutes: 20 },
+]
+
 export const SHOTS: Shot[] = [
   { name: 'first-run', isFirstRun: true, isNew: true },
   { name: 'opened', isReal: true, isNew: true },
   { name: 'quiet', says: (_now, tr) => quiet(tr) },
   { name: 'busy', says: busy },
-  { name: 'village', isWorld: true, says: busy },
+  { name: 'village', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'day', at: 0.35, season: 'summer' }) },
+  { name: 'village-crowd', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'dusk', at: 0.4, season: 'summer' }, crowd(tr)) },
   { name: 'asked', says: (now, tr) => ({ ...busy(now, tr), 'savvy-progress': self(now, true, ['q1']) }) },
   { name: 'done', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': self(now, false), 'plan-steps': card('plan', tr ? '6/6 bitti' : '6 of 6 done', 'ok', { progress: { done: 6, total: 6 } }) }) },
   {

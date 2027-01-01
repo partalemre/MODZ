@@ -54,6 +54,8 @@ const keyOf = (ref: Any): string => [ref.plugin, ref.key, ref.id].filter(part =>
 // one that is not there, so a measurement asks no network and shows nothing on the screen.
 const RUN_HERE = new Set(['git', 'find', 'grep', 'uname', 'ps', 'head', 'tail', 'cat', 'ls', 'stat', 'du', 'sh', 'mkdir', 'rm'])
 
+let loads = 0
+
 export class Engine {
   now: number
   hooks: Hook[] = []
@@ -93,7 +95,8 @@ export class Engine {
 
   async load(root: string, mod: string, options: Record<string, unknown>): Promise<number> {
     const from = performance.now()
-    const { register } = await import(resolve(root, 'hooks/bundle.js'))
+    // A module of its own for each engine, as each session has: what a mod keeps beside its state is not the last one's.
+    const { register } = await import(`${resolve(root, 'hooks/bundle.js')}?load=${(loads += 1)}`)
     const on = (event: string, ...rest: Any[]) => {
       const hook: Hook = { mod, event, matcher: rest.length > 1 ? rest[0] : null, run: rest.at(-1), fix: null }
       this.hooks.push(hook)

@@ -12,13 +12,13 @@ type Ui = Record<string, any>
 export function leadArea(ui: Ui, view: HubView) {
   const { Box, Svg, Text } = ui
   if (view.isEditing || isFirstRun(view)) return null
-  const { title, line, isAlarm, progress } = view.lead
+  const { title, line, isAlarm, isLineAlarm, progress } = view.lead
   const bar = progress === null ? null : progressSvg(progress, view.theme)
 
   return (
     <Box key="lead" flexDirection="column">
       <Text key="lead-title" size="heading" weight="semibold" color={isAlarm ? 'warning' : undefined}>{title}</Text>
-      {line === '' ? null : <Text key="lead-line" dimColor>{line}</Text>}
+      {line === '' ? null : <Text key="lead-line" dimColor={!isLineAlarm} color={isLineAlarm ? 'warning' : undefined}>{line}</Text>}
       {progress === null || bar === null ? null : (
         <Box key="lead-plan" flexDirection="column" paddingTop={1}>
           <Svg key="lead-bar" source={bar.source} alt={bar.alt} width={bar.width} height={bar.height} />

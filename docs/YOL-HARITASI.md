@@ -9,7 +9,7 @@ Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir
 
 Sırada:
 1. **Anlam.** Sahne işi anlatsın: araştıran, yazan, test eden ajan farklı hareket etsin; adım bitince, test düşünce, izin beklenince ve iş tamamlanınca kendine özgü kısa bir an yaşansın.
-2. **Paneldeki köy.** modz panelinin başındaki küçük resim hâlâ eski tepeleri çiziyor (`modz/hooks/village.ts`, `strip-land.ts`); o da aynı kıyı olsun. Terminal dışındaki oturum şeridi de aynı araziyi kullanıyor.
+2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol ve sahnenin yedek çizimleri hâlâ eski araziyi kullanıyor (`strip-land.ts`).
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 
 ## 2. Hız ve sağlamlık
@@ -20,7 +20,7 @@ Sırada:
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Sırada alt sayfalar.)
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.)
 3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun.
 

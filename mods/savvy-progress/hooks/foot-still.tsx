@@ -3,7 +3,7 @@
 // Where they run, they move it and open its cards; where they do not (the owner's laptop, a whole evening, 2026-12-24),
 // the hook draws it a beat on now and then. The parts are drawn by the Clients' own
 // modules, called here by hand.
-import Foot, { crabFrame } from './foot-client'
+import { crabFrame, signOver } from './foot-client'
 import type { FootCrab, FootProps } from './foot-client'
 import Far from './foot-far'
 import type { GroundProps } from './foot-far'
@@ -114,12 +114,12 @@ export function stillCrab(ui: Ui, props: FootProps, seat: number, isMoved: boole
   const dot = dotFor(crab)
 
   return covering(up.map((row, y) => row.map((c, x) => (down === undefined || isSolid(down[y]?.[x]) ? c : undefined)))).map(([x, y, w, h, c], i) =>
-    ink(ui, ROWS, { key: `${crab.id}-${i}`, x: at.x + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
+    ink(ui, ROWS, { key: `b${i}`, x: at.x + (x - OFF - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }),
   )
 }
 
-// The session crab's thought, as its own module draws it.
-const thoughtOf = (ui: Ui, props: FootProps): Part[] => partsOf(ui, Foot, { ...props, only: props.lead.id }).filter(one => one.key.startsWith('th'))
+// One crab's sign, as its own module draws it (foot-sign.tsx).
+const signOf = (ui: Ui, props: FootProps, seat: number, isUp: boolean): Part[] => signOver(ui, props, { seat, rows: ROWS, isUp }).map(node => part('sign', node))
 
 // --- The whole scene. -----------------------------------------------------------------------------------------
 
@@ -145,13 +145,16 @@ export type StillFacts = { props: FootProps; ground: GroundProps; plan: PlanProp
 const nodesOf = (parts: readonly Part[]): unknown[] => parts.map(one => one.node)
 const total = (parts: readonly Part[]): number => parts.reduce((sum, one) => sum + one.size, 0)
 
-// One crab at the stride whose turn it is; helpers one after another step at other times.
+// One crab at the stride whose turn it is, its sign with it where no Client draws that; helpers one after another step
+// at other times.
 function crabOf(ui: Ui, { props, ground, isMoved, beat }: StillFacts, seat: number): Part[] {
   const crab = seat === 0 ? props.lead : props.helpers[seat - 1]
   if (crab === undefined || crab.landsIn > 0) return []
-  const isUp = !crab.isMoving || (beat.beat + seat) % 2 === 0
+  const isTurn = (beat.beat + seat) % 2 === 0
+  const isUp = !crab.isMoving || isTurn
+  const body = once(`crab-${seat}-${isUp}`, [ground.cols, ground.laid, crab.id, crab.size, crab.isMoving, crab.sign, crab.rects, isMoved], () => stillCrab(ui, props, seat, isMoved, isUp).map(node => part(crab.id, node)))
 
-  return once(`crab-${seat}-${isUp}`, [ground.cols, ground.laid, crab.id, crab.size, crab.isMoving, crab.rects, isMoved], () => stillCrab(ui, props, seat, isMoved, isUp).map(node => part(crab.id, node)))
+  return isMoved || crab.sign === undefined ? body : [...body, ...once(`sign-${seat}-${isTurn}`, [ground.cols, ground.laid, crab.sign], () => signOf(ui, props, seat, isTurn))]
 }
 
 /** The scene in the order it is laid: the land with all that stands and lives on it, each helper, the plan's road, the
@@ -161,8 +164,7 @@ export function stillScene(ui: Ui, facts: StillFacts): StillScene {
   const { props, ground, inks, isMoved, beat } = facts
   const helpers = props.helpers.map((_, i) => crabOf(ui, facts, i + 1))
   const plan = once('plan', facts.plan, () => partsOf(ui, Plan, facts.plan))
-  const thought = isMoved || !props.lead.isMoving ? [] : once('thought', ground, () => thoughtOf(ui, props))
-  const lead = [...crabOf(ui, facts, 0), ...thought]
+  const lead = crabOf(ui, facts, 0)
   const back = [
     ...once('land', [props.cols, inks?.sand0], () => (inks === null ? [] : land(ui, props.cols, inks.sand0))),
     ...once('far', ground, () => partsOf(ui, Far, ground)),

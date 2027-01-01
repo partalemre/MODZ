@@ -14,6 +14,7 @@ import type { Weather } from './weather'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
+const asking = atom({ plugin: 'savvy-progress', key: 'asking' } as const, false)
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
 const tally = atom({ plugin: 'savvy-progress', key: 'tally' } as const, NO_TALLY)
 const HOME = { plugin: 'savvy-progress', key: 'home' } as const
@@ -110,7 +111,7 @@ export async function isWorldAsked($: EngineInterface): Promise<boolean> {
 /** Reads what changes first when a resting session wakes. A drawing is asked for again only by what it read, so one
  *  that goes by facts read before reads these still: a prompt after a long rest shows at once. */
 export async function listenForWork($: EngineInterface): Promise<void> {
-  await Promise.all([read($, crab), read($, agents), read($, tally), read($, outsideLive), $.state.get({ plugin: 'plan-steps', key: 'tasks' }).catch(() => undefined)])
+  await Promise.all([read($, crab), read($, asking), read($, agents), read($, tally), read($, outsideLive), $.state.get({ plugin: 'plan-steps', key: 'tasks' }).catch(() => undefined)])
 }
 
 // Whether a mod showing Dimi's step log is in the hub. Asked only while a run of Dimi's is listed: reading the hub's
@@ -144,6 +145,7 @@ export const stripIo = ($: EngineInterface): StripIo => ({
     return { ...live, claims: await read($, outsideClaims), hasLog: live.runs.some(run => run.worker === 'dimi') && (await hasDimiLog($)) }
   },
   mood: async () => (await read($, crab)).mood,
+  isAsking: () => read($, asking),
   home: value => $.state.set(HOME, value),
   teamShown: {
     read: async () => (await $.state.get(TEAM_SHOWN)).value,

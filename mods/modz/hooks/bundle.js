@@ -3302,7 +3302,8 @@ const en = {
   andMore: (first, n) => `${first} and ${plural$5(n, "more task", "more tasks")}`,
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-  stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
+  stripResting: { sleeping: "resting", working: "working", happy: "finished, your turn", worried: "its last work was cut short" },
+  stripAsks: "waiting for your answer",
   stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
   stripTeam: {
     away: (name) => `${name} is not working right now`,
@@ -3532,7 +3533,8 @@ const ru = {
   andMore: (first, n) => `${first} и ещё задач: ${n}`,
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
-  stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
+  stripResting: { sleeping: "отдыхает", working: "работает", happy: "закончил, ваш ход", worried: "последняя работа прервана" },
+  stripAsks: "ждёт вашего ответа",
   stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
   stripTeam: {
     away: (name) => `${name} сейчас не работает`,
@@ -3783,7 +3785,8 @@ const tr = {
   andMore: (first, n) => `${first} ve ${n} iş daha`,
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
-  stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
+  stripResting: { sleeping: "dinleniyor", working: "çalışıyor", happy: "işini bitirdi, sıra sende", worried: "son işi yarıda kaldı" },
+  stripAsks: "senden cevap bekliyor",
   stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
   stripTeam: {
     away: (name) => `${name} şu an çalışmıyor`,

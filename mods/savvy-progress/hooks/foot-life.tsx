@@ -6,18 +6,22 @@
 import type { ClientModule, ClientSurface } from 'claude-code'
 
 import { isSnowy, isWet } from './foot-air'
+import { CUE_MS } from './foot-cue'
+import type { Cue } from './foot-cue'
 import { isBurning } from './foot-far'
 import type { GroundProps } from './foot-far'
 import { cellWidth, dotOf } from './foot-grain'
 import { ink as inkIn } from './foot-ink'
 import type { InkBox } from './foot-ink'
-import { FOOT_ROWS, GROUND } from './foot-lay'
+import { FOOT_ROWS, GROUND, layout } from './foot-lay'
+import { PLAN_INK } from './foot-plan'
 import { MARKS, clearOf, hearth, landmarkSpans, landmarks } from './foot-place'
 import { thing } from './foot-grove'
 import { meets, seeded as rnd, spriteBoxes } from './foot-sprite'
 import { rgbOf } from './sky-palette'
 
-export type LifeProps = GroundProps & { isLively: boolean }
+/** `cue`: the moment to play once over the sand (foot-cue.ts). */
+export type LifeProps = GroundProps & { isLively: boolean; cue?: Cue }
 
 const ROWS = FOOT_ROWS.rest
 /** The surface is asked for a frame this often; a resting scene takes one in REST_EVERY. */
@@ -25,7 +29,8 @@ export const LIFE_TICK_MS = 140
 const REST_EVERY = 7
 const EDGE = 12
 
-type Local = { t: number; ref: { props: LifeProps; beat: number } }
+// `cue`: the moment last heard of and the tick it began at.
+type Local = { t: number; ref: { props: LifeProps; beat: number; cue?: { id: string; from: number } } }
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
 type Stage = { ui: Ui; props: LifeProps; wide: number; t: number }
@@ -157,6 +162,50 @@ const snow = ({ ui, props, wide, t }: Stage) =>
     return ink(ui, { key: `flake${i}`, x: round(rnd(i, 83) * wide + Math.sin(t * 0.08 + i) * 5 + t * props.air.wind * 1.4, wide), lift: FALL.high - fallen, w: size, h: size, c: sheer(props.inks.flake, 0.95) })
   })
 
+// A step ticked off: sparks burst from its badge, rise and fall back to the sand, each on its own way.
+const BURST = { most: 14, up: 6, pull: 0.36, out: 2.8, inks: [PLAN_INK.gold, '#FFF3C4', PLAN_INK.violet] }
+const burst = ({ ui }: Stage, { x, key, age }: { x: number; key: string; age: number }) =>
+  Array.from({ length: BURST.most }, (_, i) => {
+    const turn = (i / (BURST.most - 1)) * 2 - 1
+    const lift = GROUND + 12 + age * BURST.up * (0.7 + rnd(i, 91) * 0.4) * (1 - Math.abs(turn) * 0.35) - BURST.pull * age * age
+    if (lift < GROUND || lift > FALL.high) return null
+    const size = age > 10 ? 2 : 3
+
+    return ink(ui, { key: `${key}-${i}`, x: x + turn * age * BURST.out, lift, w: size, h: size, c: BURST.inks[i % BURST.inks.length] ?? PLAN_INK.gold })
+  })
+
+// The whole plan done: paper in the plan's colours and the crabs' comes down over the sand, turning as it falls, and
+// lies there for a breath.
+const PAPER = { most: 46, pace: 1.5, inks: [PLAN_INK.gold, PLAN_INK.violet, '#F2727F', '#5CC8C2', '#FFF3C4'] }
+const paper = ({ ui, wide }: Stage, age: number) =>
+  Array.from({ length: PAPER.most }, (_, i) => {
+    const fallen = (age - rnd(i, 95) * 16) * PAPER.pace * (0.8 + rnd(i, 96) * 0.6)
+    if (fallen < 0) return null
+    const lift = Math.max(GROUND + 1, FALL.high - fallen)
+    const isFlat = lift <= GROUND + 1 || (age + i) % 4 < 2
+
+    return ink(ui, { key: `paper${i}`, x: EDGE + rnd(i, 97) * (wide - 2 * EDGE) + Math.sin(age * 0.25 + i) * 4, lift, w: isFlat ? 4 : 2, h: isFlat ? 1.5 : 4, c: PAPER.inks[i % PAPER.inks.length] ?? PLAN_INK.gold })
+  })
+
+// The tick a moment is at, while it plays: counted from when this instance first heard of it.
+function cueAge(ref: Local['ref'], t: number): number | undefined {
+  const { cue } = ref.props
+  if (cue === undefined) return undefined
+  if (ref.cue?.id !== cue.id) ref.cue = { id: cue.id, from: t - Math.round(cue.age / LIFE_TICK_MS) }
+  const age = t - ref.cue.from
+
+  return age * LIFE_TICK_MS < CUE_MS[cue.kind] ? age : undefined
+}
+function moment(stage: Stage, ref: Local['ref']) {
+  const age = cueAge(ref, stage.t)
+  const { cue, laid, cols } = stage.props
+  if (cue === undefined || age === undefined) return null
+  const { steps } = layout(laid, cols)
+  const sparks = cue.steps.slice(-4).map(step => burst(stage, { x: steps[step] ?? 0, key: `burst${step}`, age }))
+
+  return cue.kind === 'done' ? [...sparks, paper(stage, age)] : sparks
+}
+
 // What flies, by the hour and the weather: nothing in rain or snow.
 function flying(stage: Stage) {
   const { air } = stage.props
@@ -173,7 +222,7 @@ function seat(props: LifeProps, surface: Surface): Local {
     const cur = surface.state
     if (cur === undefined || surface.isMotionReduced === true || surface.isWindowFocused === false) return
     cur.ref.beat += 1
-    if (cur.ref.props.isLively || cur.ref.beat % REST_EVERY === 0) surface.setState({ ...cur, t: cur.t + 1 })
+    if (cur.ref.props.isLively || cueAge(cur.ref, cur.t) !== undefined || cur.ref.beat % REST_EVERY === 0) surface.setState({ ...cur, t: cur.t + 1 })
   })
 
   return state
@@ -198,6 +247,7 @@ const Life: ClientModule<LifeProps, Local> = (props, surface: Surface) => {
       {air.wind > 0 && !isSnowy(air) ? leaves(stage) : null}
       {isWet(air) ? rain(stage) : null}
       {isSnowy(air) ? snow(stage) : null}
+      {moment(stage, state.ref)}
     </Box>
   )
 }

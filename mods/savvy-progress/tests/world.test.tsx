@@ -13,7 +13,7 @@ import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces } from '../hooks/foot-clien
 import Plan from '../hooks/foot-plan'
 import { seated } from './foot-seat'
 import { laidOf, sceneOf } from '../hooks/foot-hook'
-import { crabGround } from '../hooks/foot-lay'
+import { crabGround, layout } from '../hooks/foot-lay'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import { groundSeen } from '../hooks/foot-ground'
 import Far from '../hooks/foot-far'
@@ -329,8 +329,8 @@ const topRow = <T extends { rects: unknown[] }>(crab: T): T => ({ ...crab, rects
 const walking = <T extends { rects: unknown[] }>(crab: T): T => ({ ...topRow(crab), isMoving: true })
 // How far over the box the unseen pads reach, in points.
 const padTopOf = (drawn: string): number => (FOOT_ROWS.rest - Math.min(...[...drawn.matchAll(/"key":"hit-[^"]*"[^}]*?"top":(-?[\d.]+)/g)].map(found => Number(found[1])))) * FOOT_CELL.h
-// The thought's pill as foot-client.tsx draws it: its width and the bubble past its side.
-const PILL_ROOM = 29 + 1
+// The session's sign as foot-sign.tsx draws it: its width and its tail past its side.
+const PILL_ROOM = 23.5 + 1
 
 // Second review (2026-12-07): walking crabs at both strides too, the pads at rest, and the pill inside the scene.
 test('client: at rest nothing stands higher than the room the app leaves over the message box, walking or not, the thought inside the scene and away from the helpers', () => {
@@ -347,9 +347,11 @@ test('client: at rest nothing stands higher than the room the app leaves over th
           expect(drawn).toContain('"key":"th1"')
           expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
           expect(padTopOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-          for (const key of ['th1', 'th2', 'th3', 'th6.5', 'th13', 'th19.5']) {
+          const end = (layout(foot, cols).flag + HAIR) / FOOT_CELL.w
+          for (const key of ['th1', 'th2', 'th3', 'tht', 'thp0']) {
             const [left, , wide] = boxOf(drawn, key) as [number, number, number]
-            expect([key, left >= 0, left + wide <= cols + HAIR]).toEqual([key, true, true])
+            // Inside the scene, and off the flag that carries the plan's count.
+            expect([key, left >= 0, left + wide <= Math.max(end, wide) + HAIR]).toEqual([key, true, true])
           }
           for (const helper of foot.helpers) {
             const one = seated({ ...foot, only: helper.id })
@@ -367,7 +369,7 @@ test('client: at rest nothing stands higher than the room the app leaves over th
         expect(Math.abs(mid - x)).toBeGreaterThan(20)
         if (helper === undefined) continue
         const away = -Math.sign(helper.x - x)
-        const room = away > 0 ? cols * FOOT_CELL.w - x - 15 * foot.lead.size : x - 15 * foot.lead.size
+        const room = away > 0 ? layout(foot, cols).flag - x - 15 * foot.lead.size : x - 15 * foot.lead.size
         if (room >= PILL_ROOM) expect(Math.sign(mid - x)).toBe(away)
       }
     }

@@ -253,6 +253,8 @@ export type Strings = {
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
+  /** What the session crab does while a question or a permission ask of its is open. */
+  stripAsks: string
   /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
   stripCard: { done: string; now: string; next: string; by: string; task: string; where: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
   /** The teammate in the scene: whether they work now, and what they or their AI wrote. */

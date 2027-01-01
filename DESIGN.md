@@ -303,6 +303,14 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   nokta; bekleyen: sönük nokta). **Ekip** istemcisi (`foot-client.tsx`): yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
   her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
   an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
+  **İşaret** (`foot-sign.tsx`, hangisinin taşınacağını `sign-of.ts` söyler): her yengecin başında o an yaptığını anlatan
+  bir piksel resim durur: kitap okuma, büyüteç arama, kalem yazma, terminal oku komut, deney şişesi test, sandık
+  kaydetme, küre web, mektup mesaj, yengeç ajan, kum saati bekleme; geçen test yeşil tik, düşen iş kırmızı çarpı,
+  dinlenen uyku harfleri. Kâğıt her saatte açık, çevresi koyudur. Kişiden cevap beklenirken işaret kehribar renkli ve
+  en büyük olandır; sahne o an durur, kart "senden cevap bekliyor" der (1,2 sn'den kısa süren soru gösterilmez).
+  İşaret bayraktaki sayının ve 53 noktanın üstüne çıkmaz. Kıyafet işi, işaret o anı söyler; yengeç de ona göre
+  kıpırdar (okuyan başını sallar, arayan yana bakar, yazan adım atar). **Anlar** (`foot-cue.ts`, `foot-life.tsx`):
+  biten adımın rozetinden bir kez kıvılcım sıçrar (2,7 sn), bütün plan bitince kuma bir kez konfeti iner (6 sn).
   Kart açıldığı ilk çizimde tamdır, adım adım girmez: zamanlayıcıyla üç karede girerken sahibi onu "saniyede 5 kare"
   açılıyor gördü (2026-12-07); işaretçi aynı yengecin üstünde gezerken hiçbir şey yeniden çizilmez.
   **Tür ve boy** (`species.ts`): her ajan modelinin ailesinin canlısıdır (Fable kıskaçları havada yengeç, Mythos
@@ -320,7 +328,7 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   kutularda çizilir, yazıda çizilmez. Dolu kutu altındaki tıklamayı yutar: bu yüzden sahnenin arkasında tam boy sis
   yoktur, derinliği kumun tonları ve sıraları verir. Yuvarlak, tik ve çiçek birer yazı işaretidir (kutu köşeli, işaret pürüzsüz
   çizilir); yeri ölçülmüş ortasına göre hesaplanır. İstemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok
-  100000 karakterdir; en çok beş yardımcı çizilir, on ikiden uzun planın işaretleri düz noktadır. Kural D'nin
+  100000 karakterdir; en çok beş yardımcı çizilir, on ikiden (dört ve fazla yardımcıyla yediden) uzun planın işaretleri düz noktadır. Kural D'nin
   buradaki hâli: iş sürerken otlar rüzgârda eğilir ve bayrak dalgalanır (130 ms'de bir kare); dinlenirken sahne dokuz
   karede bir nefes alır, yani yaşayan bir yer olarak kalır ama dikkat çekmez; hareket azaltılınca ya da pencere
   arkadayken durur, gelen yardımcı o zaman doğrudan yerinde durur.

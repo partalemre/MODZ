@@ -7,6 +7,8 @@ import type { FootCrab, FootLine, FootProps } from './foot-client'
 /** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
  *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
 export const FOOT_ROWS = { rest: 4, tall: 14 }
+/** So many helpers fill the scene: what else stands in it is drawn with fewer boxes (a drawing may hold 100000 characters). */
+export const CROWD = 4
 /** What stands at rest stays under this, in points over the message box: at the conversation's foot the app's last line
  *  ends 54.6 pt up while Claude works (measured in the app, 2026-12-07), and the thought's pill once stood across it. */
 export const FOOT_CEIL = 53

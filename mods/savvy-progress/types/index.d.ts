@@ -439,6 +439,8 @@ declare module 'claude-code' {
       // This chat for the hub's village, written only when what it shows changed (hooks/village-self.ts).
       village: VillageSelf | null
       crab: HomeCrab
+      // A question or a permission ask of this chat's has stood open for a moment: the scene's crab asks for the person.
+      asking: boolean
       // What the sky behind the conversation showed when an idle session last looked (hooks/backdrop.tsx): the phase
       // of the day, the sun's step, the weather and the mood, so the drawing is made again when the hour moves on.
       skyStep: string

@@ -6,10 +6,12 @@ import { airOf } from './foot-air'
 import { enrichedLines, outsideCrabs, runRects } from './foot-outside'
 import { OUTSIDE_SIZE } from './outside-figure'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
+import type { Sign } from './foot-sign'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
 import { hasModelName } from './pane-svg'
 import { covering } from './foot-sprite'
+import { helperSign, leadSign } from './sign-of'
 import { LEAD_SIZE, sizeOf } from './species'
 import type { LiveRun } from './outside-live'
 import type { CardLine } from './strip-card'
@@ -138,6 +140,8 @@ function plain(lines: readonly CardLine[], who: Who = { name: '', isLive: false 
 const standsAs = (helper: AgentRun, run: LiveRun | undefined): { size: number; rects: FootRect[] } =>
   run === undefined ? { size: sizeOf(helper), rects: merged(crabRects({ ...dressOf(helper), look: lookOf(helper) })) } : { size: OUTSIDE_SIZE, rects: merged(runRects(run)) }
 
+const signed = (sign: Sign | undefined): { sign?: Sign } => (sign === undefined ? {} : { sign })
+
 export function footOf(spec: SceneSpec, cols: number): FootProps {
   const lay = layoutOf(spec)
   const now = spec.now ?? 0
@@ -150,11 +154,11 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
   return {
     cols,
     air: airOf(spec.sky),
-    isLively: spec.mood === 'working',
+    isLively: spec.mood === 'working' && spec.isAsking !== true,
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
     ...(spec.steps.length === 0 ? {} : { count: `${lay.standIndex + 1}/${spec.steps.length}` }),
-    lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
+    lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined && spec.isAsking !== true, isNew: false, isLeaving: false, landsIn: 0, sign: leadSign(spec) },
     helpers: [...shown.slice(Math.max(0, shown.length - (FOOT_HELPERS_MAX - outside.length))).map(helper => ({
       id: helper.run.id,
       ...standsAs(helper.run, enrich[helper.run.id]),
@@ -163,6 +167,7 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
       isNew: helper.motion === 'arrive',
       isLeaving: helper.motion === 'leave',
       landsIn: 0,
+      ...signed(helperSign(helper)),
     })), ...outside.map(crab => ({ ...crab, rects: merged(crab.rects) }))],
   }
 }

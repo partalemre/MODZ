@@ -125,7 +125,8 @@ export const en: Strings = {
   andMore: (first, n) => `${first} and ${plural(n, 'more task', 'more tasks')}`,
   stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
+  stripResting: { sleeping: 'resting', working: 'working', happy: 'finished, your turn', worried: 'its last work was cut short' },
+  stripAsks: 'waiting for your answer',
   stripCard: { done: 'done', now: 'under way now', next: 'up next', by: 'Worked on by', task: 'Task', where: 'Where', doing: 'Now', time: 'Time', cost: 'Cost', main: 'Claude, this chat itself', ended: 'finished, leaving', failed: 'failed, leaving', stopped: 'stopped, leaving', gone: 'ended with no result known, leaving' },
   stripTeam: {
     away: name => `${name} is not working right now`,

@@ -6,6 +6,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HubCard, Updates } from '../types'
 import { wireCards } from './cards'
+import { drawFell, drawnWhole, fallenPage } from './faults'
 import { footerTree, lastFooter } from './footer'
 import { checkFacts, checkText } from './check'
 import { helpText } from './guide'
@@ -35,7 +36,7 @@ import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
 import { chatsOf, skyIn, villageSvg, villageWidth } from './village'
 import type { Banner } from './village'
-import { hubWords } from './words'
+import { hubWords, paneWords } from './words'
 
 const PANE = HUB_PANE
 const TITLE = 'modz'
@@ -250,29 +251,48 @@ async function reopenKept($: EngineInterface): Promise<void> {
   if ((await $.ui.panes()).length === 0) await show($, PANE, false)
 }
 
+const homeOf = ($: EngineInterface) => () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: 'debug' }))
+
+// What the panel shows now: the page the stage names, or the hub.
+async function stagedTree($: EngineInterface, e: any, staged: string | null) {
+  if (staged === MODS_PANE) return catalogPage($, e)
+  const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null
+  if (side !== null) return side
+  if (staged !== null && HUB_DRAWN.includes(staged))
+    return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome: homeOf($) }))
+  if (!hubKept.isHeld) {
+    hubKept.isHeld = true
+    $.clock.after(0, () => void reopenKept($).catch(cause => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: 'debug' })))
+  }
+
+  return hubDrawn($, e, viewOf)
+}
+
 function paneHooks(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const staged = paneOf((await $.state.get(STAGE)).value)
-    if (staged === MODS_PANE) return catalogPage($, e)
-    const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null
-    if (side !== null) return side
-    if (staged !== null && HUB_DRAWN.includes(staged)) {
-      const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: 'debug' }))
+    const tree = await stagedTree($, e, paneOf((await $.state.get(STAGE)).value))
+    drawnWhole()
 
-      return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome }))
-    }
-    if (!hubKept.isHeld) {
-      hubKept.isHeld = true
-      $.clock.after(0, () => void reopenKept($).catch(cause => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: 'debug' })))
-    }
-    return hubDrawn($, e, viewOf)
+    return tree
   }).catch(async ($, e, next) => {
     // The drawing threw or ran out of time. The engine would draw nothing and drop every row's press, so the tree
-    // the desktop still shows would go dead: the plain rows keep the hub, and the presses, alive.
+    // the desktop still shows would go dead. A page that fell says so, with the way back; the hub keeps its plain
+    // rows, and says so too if even those cannot be drawn. Each is drawn again by itself soon after (faults.tsx).
     const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
     if (kind === 're-entry') return next(e)
-    $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: 'debug' })
-    return hubDrawn($, e, plainViewOf)
+    const staged = await $.state.get(STAGE).then(got => paneOf(got.value), () => null)
+    const page = staged !== null && (OWN_PANES.includes(staged) || HUB_DRAWN.includes(staged)) && staged !== PANE ? staged : null
+    const reason = String(next.error.message ?? next.error.kind)
+    $.ui.log(`modz: the ${page ?? 'hub'} fell back to its plain view: ${reason}`, { to: 'debug' })
+    await drawFell($, page ?? 'hub', reason)
+    if (page !== null) return pinned(e, await fallenPage($, $.ui.resolve(e), { title: paneWords(page).title, onHome: homeOf($) }))
+    try {
+      return await hubDrawn($, e, plainViewOf)
+    } catch (cause) {
+      await drawFell($, 'hub-plain', String(cause))
+
+      return pinned(e, await fallenPage($, $.ui.resolve(e), { onHome: null }))
+    }
   })
 
   on('ui.render', { component: 'Pane', requestId: HOLD_PANE }, async ($, e) => {
@@ -317,6 +337,7 @@ function footerHooks(on: On): void {
     // whole draw this session, the app's own mode labels stay, never an empty footer.
     const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
     if (kind === 're-entry' || e.surface !== 'desktop' || lastFooter.modes === null) return next(e)
+    void drawFell($, 'footer', String(next.error.message ?? next.error.kind))
     try {
       return footerOf($, e, lastFooter.modes)
     } catch (cause) {

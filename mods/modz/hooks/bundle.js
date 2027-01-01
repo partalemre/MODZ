@@ -200,6 +200,7 @@ const HUB = {
     noAnswer: "did not answer: its panel did not open",
     inBand: (title) => `${title} has no panel: its question waits above the message box.`,
     plain: "plain view: the drawing failed",
+    fallen: { said: "This page could not be drawn just now.", next: "It is tried again by itself in a moment. Your work is not affected.", again: "Try again" },
     more: (n) => `+${n} more`,
     ago: {
       now: "now",
@@ -275,6 +276,7 @@ const HUB = {
     noAnswer: "yanıt vermedi: paneli açılmadı",
     inBand: (title) => `${title} modunun paneli yok: sorusu mesaj kutusunun üstünde bekliyor.`,
     plain: "düz görünüm: çizim başarısız",
+    fallen: { said: "Bu sayfa şu an çizilemedi.", next: "Birazdan kendiliğinden yeniden denenir. İşin bundan etkilenmez.", again: "Yeniden dene" },
     more: (n) => `+${n} tane daha`,
     ago: {
       now: "şimdi",
@@ -532,13 +534,13 @@ const paneOf = (value) => {
   return typeof pane === "string" && pane !== "" ? pane : null;
 };
 
-const SECOND$7 = 1000;
+const SECOND$8 = 1000;
 const MINUTE_S$1 = 60;
 const HOUR_M = 60;
 const STEP_S = 10;
 function elapsedText(ms) {
   const ago = hubWords().ago;
-  const seconds = Math.max(0, Math.floor(ms / SECOND$7));
+  const seconds = Math.max(0, Math.floor(ms / SECOND$8));
   if (seconds < STEP_S)
     return ago.now;
   if (seconds < MINUTE_S$1)
@@ -1465,7 +1467,7 @@ async function enabledPlugins(disk) {
     return {};
   }
 }
-async function homeOf$1(disk) {
+async function homeOf$2(disk) {
   const home = await disk.env.home().catch(() => {
     return;
   }) || await disk.env.userProfile().catch(() => {
@@ -1474,7 +1476,7 @@ async function homeOf$1(disk) {
   return home ? home.replaceAll("\\", "/").replace(/\/+$/, "") : undefined;
 }
 async function skillLinks(disk) {
-  const home = await homeOf$1(disk);
+  const home = await homeOf$2(disk);
   const cwd = await disk.cwd().catch(() => {
     return;
   });
@@ -1523,7 +1525,7 @@ async function keepUpdated(disk) {
   const install = installOf(disk.root);
   if (install === undefined)
     return;
-  const home = await homeOf$1(disk);
+  const home = await homeOf$2(disk);
   const configDir = await disk.env.configDir() ?? (home === undefined ? undefined : `${home}/.claude`);
   if (configDir === undefined)
     return;
@@ -1539,7 +1541,7 @@ async function keepUpdated(disk) {
   disk.log(`modz: auto-update turned on for the ${install.market} marketplace`);
 }
 async function settingsPathOf(disk) {
-  const home = await homeOf$1(disk);
+  const home = await homeOf$2(disk);
   const configDir = await disk.env.configDir() ?? (home === undefined ? undefined : `${home}/.claude`);
   return configDir === undefined ? undefined : `${configDir}/settings.json`;
 }
@@ -1593,13 +1595,13 @@ function stableDrawings() {
 const TITLE$2 = "modz";
 const titleOf$2 = (pane) => pane === null || pane === HUB_PANE ? TITLE$2 : `${TITLE$2} · ${paneWords(pane).title}`;
 const STAGE$3 = { plugin: "modz", key: "stage" };
-const beatAtom$2 = atom({ plugin: "modz", key: "beat" }, 0);
+const beatAtom$3 = atom({ plugin: "modz", key: "beat" }, 0);
 function freshMarket($) {
   const before = keptMarket();
   $.clock.after(0, () => void marketOf(diskOf($)).then(async (market) => {
     keepMarket(market);
     if (before !== null && !isSame(market, before))
-      await update($, beatAtom$2, (n) => n + 1);
+      await update($, beatAtom$3, (n) => n + 1);
   }).catch((cause) => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: "debug" })));
 }
 const hubDrawings = stableDrawings();
@@ -2006,12 +2008,12 @@ function wireUpkeep(on) {
 }
 
 const cardsAtom$1 = atom({ plugin: "modz", key: "cards" }, {});
-const beatAtom$1 = atom({ plugin: "modz", key: "beat" }, 0);
+const beatAtom$2 = atom({ plugin: "modz", key: "beat" }, 0);
 const BEAT_MS = 1e4;
 let beat = null;
 async function redrawShown($) {
   if ((await $.ui.panes()).some((pane) => pane.id === HUB_PANE && pane.isShown))
-    await update($, beatAtom$1, (n) => n + 1);
+    await update($, beatAtom$2, (n) => n + 1);
 }
 function keepBeat($, cards) {
   if (!hasRunningClock(cards)) {
@@ -2034,6 +2036,117 @@ function wireCards(on) {
     keepBeat($, await update($, cardsAtom$1, (cards) => ({ ...cards, [from]: card })));
     return done;
   }).catch(($, e, next) => next(e));
+}
+
+const KEPT = 300;
+const KEY_MAX = 48;
+const ID_SHOWN = 8;
+const ERROR_MAX = 200;
+const FILE = "modz-presses.log";
+const FAULT = /^(\S+) draw (\S+) failed: (.*?)(?: #\S*)?$/;
+const FAULTS_FOR_MS = 7 * 24 * 60 * 60000;
+const waiting = [];
+const nowOf$1 = ($) => $.clock.now().catch(() => Date.now());
+const stamp$3 = (ms) => new Date(ms).toISOString();
+async function fileOf$2($) {
+  const disk = diskOf($);
+  const dir = await disk.env.configDir().catch(() => {
+    return;
+  }) ?? await homeOf$2(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
+  return dir === undefined ? undefined : `${dir}/${FILE}`;
+}
+async function flush($) {
+  const path = await fileOf$2($);
+  if (path === undefined || waiting.length === 0)
+    return;
+  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
+  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
+  const kept = (await $.fs.read(path).catch(() => "")).split(`
+`).filter(Boolean);
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
+`)}
+`);
+}
+const quiet$1 = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+const noteEngineUp = async ($) => {
+  waiting.push(`${stamp$3(await nowOf$1($))} engine up`);
+};
+function noteFault($, fault) {
+  waiting.push(`${stamp$3(fault.at)} draw ${fault.what} failed: ${fault.reason.replace(/\s+/g, " ").slice(0, ERROR_MAX)}`);
+  flush($).catch(quiet$1($));
+}
+function faultsIn(text, now) {
+  return text.split(`
+`).flatMap((line) => {
+    const [, at, what, reason] = FAULT.exec(line) ?? [];
+    const ms = Date.parse(at ?? "");
+    return what === undefined || reason === undefined || !(now - ms < FAULTS_FOR_MS) ? [] : [{ at: ms, what, reason }];
+  });
+}
+async function faultsOf($, now) {
+  const path = await fileOf$2($);
+  return path === undefined ? [] : faultsIn(await $.fs.read(path).catch(() => ""), now);
+}
+function wirePressLog(on) {
+  on("ui.press", { plugin: "*" }, async ($, e, next) => {
+    const at = await nowOf$1($);
+    const line = (end) => {
+      waiting.push(`${stamp$3(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
+      return flush($).catch(quiet$1($));
+    };
+    try {
+      const pressed = await next(e);
+      line(`ok ${await nowOf$1($) - at}ms`);
+      return pressed;
+    } catch (cause) {
+      line(`failed: ${String(cause).slice(0, ERROR_MAX)}`);
+      throw cause;
+    }
+  });
+}
+
+const beatAtom$1 = atom({ plugin: "modz", key: "beat" }, 0);
+const SECOND$7 = 1000;
+const WAITS$1 = [3 * SECOND$7, 15 * SECOND$7, 60 * SECOND$7];
+const NOTED_EVERY = 60 * SECOND$7;
+const fallen = { tries: 0, isWaiting: false, notedAt: new Map };
+const waitAfter = (tries) => WAITS$1[tries] ?? null;
+const drawnWhole = () => {
+  fallen.tries = 0;
+};
+const drawAgain = ($) => update($, beatAtom$1, (n) => n + 1).catch((cause) => $.ui.log(`modz: the panel could not be drawn again: ${String(cause)}`, { to: "debug" }));
+async function drawFell($, what, reason) {
+  const now = await $.clock.now().catch(() => Date.now());
+  const last = fallen.notedAt.get(what);
+  if (last === undefined || now - last >= NOTED_EVERY) {
+    fallen.notedAt.set(what, now);
+    $.clock.after(0, () => noteFault($, { at: now, what, reason }));
+  }
+  const wait = waitAfter(fallen.tries);
+  if (fallen.isWaiting || wait === null)
+    return;
+  fallen.isWaiting = true;
+  fallen.tries += 1;
+  $.clock.after(wait, () => {
+    fallen.isWaiting = false;
+    drawAgain($);
+  });
+}
+async function fallenPage($, ui, page) {
+  await read($, beatAtom$1).catch(() => 0);
+  const { Box, Text, Button } = ui;
+  const words = hubWords().fallen;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, page.onHome === null ? null : HomeButton(ui, page.onHome, page.title), h(Text, null, words.said), h(Text, {
+    dimColor: true
+  }, words.next), h(Button, {
+    key: "modz-draw-again",
+    label: words.again,
+    variant: "secondary",
+    onPress: () => drawAgain($)
+  }));
 }
 
 const PANEL_KEY = "modz-panel";
@@ -2062,12 +2175,17 @@ const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has
 const PROBE_MODEL = "haiku";
 const PROBE_TIMEOUT_MS = 20000;
 const PROBE_MAX_TOKENS = 8;
+const JUST_NOW_MS = 1e4;
 const EN$9 = {
   title: "MODZ check: what Claude Code answers in this chat",
   version: "Claude Code version",
   surfaces: "Where this chat draws",
   cost: "Cost reading",
   model: "Small model (rule and safety checks)",
+  draws: "Panel drawings this week",
+  noFaults: "none failed",
+  faults: (n, last) => `${n} failed, the last ${last}`,
+  ago: (time) => `${time} ago`,
   system: "System",
   mods: "Mods on",
   none: "none",
@@ -2084,6 +2202,10 @@ const WORDS$c = {
     surfaces: "Bu sohbetin çizildiği yer",
     cost: "Maliyet okuması",
     model: "Küçük model (kural ve güvenlik kontrolleri)",
+    draws: "Bu haftaki panel çizimleri",
+    noFaults: "hiçbiri düşmedi",
+    faults: (n, last) => `${n} tanesi düştü, sonuncusu ${last}`,
+    ago: (time) => `${time} önce`,
     system: "Sistem",
     mods: "Açık modlar",
     none: "yok",
@@ -2096,8 +2218,8 @@ const WORDS$c = {
 const line$3 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
 function checkText(facts) {
   const w = pick$4(WORDS$c);
-  const probes = [line$3(w.version, facts.version), line$3(w.surfaces, facts.surfaces), line$3(w.cost, facts.cost), line$3(w.model, facts.model)];
-  const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model].every((probe) => probe.isOk);
+  const probes = [line$3(w.version, facts.version), line$3(w.surfaces, facts.surfaces), line$3(w.cost, facts.cost), line$3(w.model, facts.model), line$3(w.draws, facts.draws)];
+  const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model, facts.draws].every((probe) => probe.isOk);
   return [w.title, "", ...probes, `  ${w.system}: ${facts.system}`, `  ${w.mods}: ${facts.mods.join(", ") || w.none}`, "", isAllOk ? w.allOk : w.someFailed].join(`
 `);
 }
@@ -2108,18 +2230,30 @@ async function modelProbe($) {
     return { isOk: true, said: PROBE_MODEL };
   return { isOk: false, said: reply.reason === "api-error" ? `${reply.reason} ${reply.status ?? ""} ${reply.error ?? ""}`.trim() : reply.reason };
 }
+function drawsProbe(faults, now) {
+  const w = pick$4(WORDS$c);
+  const last = faults.at(-1);
+  if (last === undefined)
+    return { isOk: true, said: w.noFaults };
+  return { isOk: false, said: `${w.faults(faults.length, w.ago(elapsedText(Math.max(JUST_NOW_MS, now - last.at))))} (${last.what}: ${last.reason})` };
+}
+async function drawsOf($) {
+  const now = await $.clock.now();
+  return drawsProbe(await faultsOf($, now), now);
+}
 async function checkFacts($, mods) {
   const w = pick$4(WORDS$c);
-  const [version, surfaces, cost, model, os] = await Promise.all([
+  const [version, surfaces, cost, model, draws, os] = await Promise.all([
     $.session.version().then((v) => ({ isOk: true, said: v.version }), failed),
     $.session.surfaces().then((list) => list.length > 0 ? { isOk: true, said: list.join(", ") } : { isOk: false, said: w.noSurface }, failed),
     $.session.usage().then((u) => u.cost === undefined ? { isOk: false, said: w.noCost } : { isOk: true, said: `$${u.cost.usd.toFixed(2)}` }, failed),
     modelProbe($).catch(failed),
+    drawsOf($).catch(failed),
     $.env.get("OS").catch(() => {
       return;
     })
   ]);
-  return { version, surfaces, cost, model, system: os === "Windows_NT" ? "Windows" : "macOS / Linux", mods };
+  return { version, surfaces, cost, model, draws, system: os === "Windows_NT" ? "Windows" : "macOS / Linux", mods };
 }
 
 const CORE = ["modz", "savvy-progress", "plan-steps", "filetree", "blast-radius", "secret-guard", "checkpoint", "hud-pro"];
@@ -4043,7 +4177,7 @@ function pageHandlers(act) {
 }
 
 const INK$1 = "#1F1E1D";
-const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+const stamp$2 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   for (const run of row.matchAll(/(.)\1*/g)) {
     const c = map[run[0][0] ?? ""];
     if (c)
@@ -4128,7 +4262,7 @@ function legs$1(f, c) {
     f([x, 22, 2, 4], c, cls);
 }
 function holding$1(f, arm, rows, map) {
-  stamp$3(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+  stamp$2(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
 }
 const PINCER$1 = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
 const HOLDER$1 = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
@@ -4136,24 +4270,24 @@ const BACK$1 = "bk";
 const BODIES$1 = {
   fable: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo };
-    stamp$3(f, { x: 1, y: 10, rows: PINCER$1, map, cls: BACK$1 });
+    stamp$2(f, { x: 1, y: 10, rows: PINCER$1, map, cls: BACK$1 });
     holding$1(f, arm, HOLDER$1, map);
     core$1(f, tones);
     legs$1(f, tones.c);
   },
   mythos: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$2.m };
-    stamp$3(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK$1 });
     holding$1(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
     core$1(f, tones);
     legs$1(f, tones.c);
   },
   opus: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned$4(tones.c, -0.6) };
-    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$1 });
     holding$1(f, arm, HOLDER$1, map);
     core$1(f, tones);
     legs$1(f, tones.c);
@@ -4161,15 +4295,15 @@ const BODIES$1 = {
   sonnet: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD$1.m, d: "#CDB78C" };
     const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
-    stamp$3(f, { x: 0, y: 7, rows: shell, map, cls: BACK$1 });
-    stamp$3(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 7, rows: shell, map, cls: BACK$1 });
+    stamp$2(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK$1 });
     holding$1(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
     core$1(f, tones);
     legs$1(f, tones.c);
   },
   haiku: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE$1 };
-    stamp$3(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$1 });
+    stamp$2(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$1 });
     holding$1(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
     core$1(f, tones);
     const slim = [[8, "la"], [12, "lb"], [16, "la"], [20, "lb"]];
@@ -4941,7 +5075,7 @@ const lookOf$2 = (args) => ({
   has: (...flags) => args.some((arg) => flags.includes(arg)),
   letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
 });
-const fileOf$2 = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+const fileOf$1 = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
 function gitSpecial({ verb, plain, has, letter }) {
   const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
   if (act !== undefined)
@@ -4976,8 +5110,8 @@ function gitSpecial({ verb, plain, has, letter }) {
   if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
     return { say: "listTags", kind: "read" };
   if (verb === "rm" && has("--cached"))
-    return { say: "untrack", kind: "save", x: fileOf$2(plain.slice(1)) };
-  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf$2(plain.slice(1)) } : null;
+    return { say: "untrack", kind: "save", x: fileOf$1(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf$1(plain.slice(1)) } : null;
 }
 function apiSpecial(args) {
   const line = args.join(" ");
@@ -5015,7 +5149,7 @@ function specialOf(call) {
   if (name === "claude" && (look.verb === "install" || look.verb === "update"))
     return { say: "claudeInstall", kind: "install" };
   if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
-    return { say: "deleteFolder", kind: "delete", x: fileOf$2(look.plain) };
+    return { say: "deleteFolder", kind: "delete", x: fileOf$1(look.plain) };
   if (name === "docker" && look.plain.includes("prune"))
     return { say: "dockerPrune", kind: "delete" };
   if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
@@ -5023,7 +5157,7 @@ function specialOf(call) {
   if (name === "find" && look.has("-delete"))
     return { say: "findDelete", kind: "delete" };
   if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
-    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf$2(look.plain) : "" };
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf$1(look.plain) : "" };
   return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
 }
 
@@ -6086,7 +6220,7 @@ function joinLive(runs, at) {
   return { figures: sorted.slice(0, max), enrich, more: Math.max(0, sorted.length - max) };
 }
 
-const homeOf = (crab, list) => {
+const homeOf$1 = (crab, list) => {
   const kind = homeKind(list);
   return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind };
 };
@@ -6114,7 +6248,7 @@ function paneDataOf(state) {
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf(state.crab, list),
+    home: homeOf$1(state.crab, list),
     chats: state.chats,
     ...outsideOf(state),
     ...state.gone === undefined ? {} : { gone: state.gone }
@@ -6228,7 +6362,7 @@ const WORK_COLOR$1 = {
   guard: AMBER$2.d
 };
 const mortarboard$1 = (f, t) => {
-  stamp$3(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$2.d, h: TIDE$2.m, d: "#17426B" } });
+  stamp$2(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$2.d, h: TIDE$2.m, d: "#17426B" } });
   f([5, 6, 1, 2], t);
   f([4, 8, 3, 2], t);
 };
@@ -6236,76 +6370,76 @@ const WORK_COSTUMES$1 = {
   read: (f, t, look) => {
     crabBody$1(f, {}, look);
     mortarboard$1(f, t);
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$2.m, d: TIDE$2.d } });
-    stamp$3(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$2.d, w: WHITE$1, g: EDGE$4 } });
-    stamp$3(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE$1, g: EDGE$4 }, cls: "pg" });
+    stamp$2(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$2.m, d: TIDE$2.d } });
+    stamp$2(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$2.d, w: WHITE$1, g: EDGE$4 } });
+    stamp$2(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE$1, g: EDGE$4 }, cls: "pg" });
   },
   write: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$2.d, l: "#C8673F", b: KILN$2.m, d: "#6E2C12", w: WHITE$1, t } });
-    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$2.m, d: KILN$2.d, w: WHITE$1 } });
-    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$2.d, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$2.d } });
+    stamp$2(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$2.d, l: "#C8673F", b: KILN$2.m, d: "#6E2C12", w: WHITE$1, t } });
+    stamp$2(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$2.m, d: KILN$2.d, w: WHITE$1 } });
+    stamp$2(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$2.d, k: INK$1 }, cls: "it" });
+    stamp$2(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$2.d } });
   },
   test: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE$1, o: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$2.d, c: "#A9D6F5", k: INK$1 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$2.m, t } });
-    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$2.m }, cls: "it" });
+    stamp$2(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE$1, o: EDGE$4 } });
+    stamp$2(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$2.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$2(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$2.m, t } });
+    stamp$2(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$2.m }, cls: "it" });
     f([25, 1, 1, 1], MOSS$2.m, "bub");
     f([27, 0, 1, 1], MOSS$2.m, "bub");
   },
   ship: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "box" }, look);
-    stamp$3(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD$1.m, d: WOOD$1.d, t } });
-    stamp$3(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD$1.d } });
-    stamp$3(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$2.m, b: WOOD$1.m, d: WOOD$1.d } });
-    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM$1, t: AMBER$2.m }, cls: "box" });
+    stamp$2(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD$1.m, d: WOOD$1.d, t } });
+    stamp$2(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD$1.d } });
+    stamp$2(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$2.m, b: WOOD$1.m, d: WOOD$1.d } });
+    stamp$2(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM$1, t: AMBER$2.m }, cls: "box" });
   },
   radio: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$2.d, t: IRIS$2.m } });
+    stamp$2(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$2.d, t: IRIS$2.m } });
     f([7, 13, 1, 2], IRIS$2.d);
     f([8, 15, 2, 1], IRIS$2.d);
-    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$2.d, w: WHITE$1, t } });
-    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL$1.s, d: IRIS$2.d, s: IRIS$2.m, l: "#CFE9FF" }, cls: "it" });
+    stamp$2(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$2.d, w: WHITE$1, t } });
+    stamp$2(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL$1.s, d: IRIS$2.d, s: IRIS$2.m, l: "#CFE9FF" }, cls: "it" });
     f([24, 5, 2, 1], "#CFE9FF", "ant");
-    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$2.m }, cls: "sig" });
+    stamp$2(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$2.m }, cls: "sig" });
   },
   lead: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$2.d, y: t, k: "#5E1A45" } });
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$2.m, d: ORCHID$2.d, w: WHITE$1, a: AMBER$2.m } });
-    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$2.d, w: WHITE$1, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$2.m }, cls: "sig" });
+    stamp$2(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$2.d, y: t, k: "#5E1A45" } });
+    stamp$2(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$2.m, d: ORCHID$2.d, w: WHITE$1, a: AMBER$2.m } });
+    stamp$2(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$2.d, w: WHITE$1, k: INK$1 }, cls: "it" });
+    stamp$2(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$2.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$2.m, h: "#F2B3DE", d: ORCHID$2.d } });
+    stamp$2(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$2.m, h: "#F2B3DE", d: ORCHID$2.d } });
     f([14, 4, 2, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$2.d, a: ORCHID$2.m } });
-    stamp$3(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$2.d, w: "#CFE3FF" }, cls: "it" });
+    stamp$2(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$2.d, a: ORCHID$2.m } });
+    stamp$2(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$2.d, w: "#CFE3FF" }, cls: "it" });
   },
   review: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE$1, g: "#D2D1C8", o: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$3.d, d: "#8A1626", w: WHITE$1 } });
+    stamp$2(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE$1, g: "#D2D1C8", o: EDGE$4 } });
+    stamp$2(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$3.d, d: "#8A1626", w: WHITE$1 } });
     f([27, 8, 1, 7], WOOD$1.m, "it");
-    stamp$3(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD$1.d, t }, cls: "it" });
+    stamp$2(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD$1.d, t }, cls: "it" });
   },
   design: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$3.m, h: "#F8B3BA", d: FLARE$3.d } });
-    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$2.m, y: AMBER$2.m, r: FLARE$3.m, g: MOSS$2.m } });
-    stamp$3(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL$1.h, h: WOOD$1.m }, cls: "it" });
-    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$2.m, r: FLARE$3.m, b: TIDE$2.m, g: MOSS$2.m } });
+    stamp$2(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$3.m, h: "#F8B3BA", d: FLARE$3.d } });
+    stamp$2(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$2.m, y: AMBER$2.m, r: FLARE$3.m, g: MOSS$2.m } });
+    stamp$2(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL$1.h, h: WOOD$1.m }, cls: "it" });
+    stamp$2(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$2.m, r: FLARE$3.m, b: TIDE$2.m, g: MOSS$2.m } });
   },
   guard: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL$1, r: FLARE$3.m, y: AMBER$2.m } });
-    stamp$3(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL$1, y: WOOD$1.d, t } });
-    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL$1.d, t: FLARE$3.m, w: WHITE$1 }, cls: "sh" });
+    stamp$2(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL$1, r: FLARE$3.m, y: AMBER$2.m } });
+    stamp$2(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL$1, y: WOOD$1.d, t } });
+    stamp$2(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL$1.d, t: FLARE$3.m, w: WHITE$1 }, cls: "sh" });
   }
 };
 const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
@@ -6353,15 +6487,15 @@ ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{anima
 </style>`;
 const everyday$1 = (f, t, look) => {
   crabBody$1(f, { front: -4, cls: "it" }, look);
-  stamp$3(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$3.m, d: FLARE$3.d, w: WHITE$1, c: WHITE$1, e: EDGE$4 } });
-  stamp$3(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$2.d, d: TIDE$2.d, l: TIDE$2.m, t } });
-  stamp$3(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE$1, e: EDGE$4 }, cls: "it" });
+  stamp$2(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$3.m, d: FLARE$3.d, w: WHITE$1, c: WHITE$1, e: EDGE$4 } });
+  stamp$2(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$2.d, d: TIDE$2.d, l: TIDE$2.m, t } });
+  stamp$2(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE$1, e: EDGE$4 }, cls: "it" });
 };
 const COSTUMES$1 = {
   fable: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     f([6, 8, 18, 14], "rgba(169,214,245,.28)");
-    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$2.m, d: LAGOON$2.d, w: WHITE$1, t } });
+    stamp$2(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$2.m, d: LAGOON$2.d, w: WHITE$1, t } });
     f([6, 7, 18, 1], "#E6E8EE");
     f([5, 8, 1, 14], "#E6E8EE");
     f([24, 8, 1, 14], "#E6E8EE");
@@ -6370,30 +6504,30 @@ const COSTUMES$1 = {
     f([8, 10, 1, 2], "#fff");
     f([14, 4, 2, 3], "#C9CCD2");
     f([13, 2, 4, 2], LAGOON$2.m, "ant");
-    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$2.m, d: LAGOON$2.d, a: AMBER$2.m }, cls: "it" });
+    stamp$2(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$2.m, d: LAGOON$2.d, a: AMBER$2.m }, cls: "it" });
     f([28, 0, 1, 3], AMBER$2.m, "star");
     f([27, 1, 3, 1], AMBER$2.m, "star");
   },
   heavy: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$2.m, c: LAGOON$2.d, d: LAGOON$2.d } });
+    stamp$2(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$2.m, c: LAGOON$2.d, d: LAGOON$2.d } });
     f([6, 9, 18, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$2.d, d: "#0B4A4D" } });
-    stamp$3(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$2.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    stamp$2(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$2.d, d: "#0B4A4D" } });
+    stamp$2(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$2.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
     f([24, 6, 2, 4], WOOD$1.d, "it");
     f([23, 1, 1, 2], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmmllmmmm...", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$2.m, l: "#F6C2A6", d: KILN$2.d } });
+    stamp$2(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmmllmmmm...", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$2.m, l: "#F6C2A6", d: KILN$2.d } });
     f([10, 6, 3, 2], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$2.d, w: WHITE$1, d: "#6E2C12" } });
-    stamp$3(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL$1.h, s: STEEL$1.s, d: STEEL$1.d }, cls: "it" });
+    stamp$2(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$2.d, w: WHITE$1, d: "#6E2C12" } });
+    stamp$2(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL$1.h, s: STEEL$1.s, d: STEEL$1.d }, cls: "it" });
   },
   medium: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "pan" }, look);
-    stamp$3(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE$1, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE$1, e: EDGE$4, k: STEEL$1.d } });
+    stamp$2(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE$1, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$4 } });
+    stamp$2(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE$1, e: EDGE$4, k: STEEL$1.d } });
     f([22, 8, 7, 2], "#4A4A48", "pan");
     f([22, 8, 7, 1], "#77777A", "pan");
     f([26, 10, 1, 1], "#4A4A48", "pan");
@@ -6401,19 +6535,19 @@ const COSTUMES$1 = {
   },
   light: (f, t, look) => {
     crabBody$1(f, { front: -4 }, look);
-    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$2.m, w: WHITE$1, d: IRIS$2.d, k: INK$1 } });
+    stamp$2(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$2.m, w: WHITE$1, d: IRIS$2.d, k: INK$1 } });
     f([7, 15, 2, 7], IRIS$2.m);
     f([21, 15, 2, 7], IRIS$2.m);
-    stamp$3(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$4, w: WHITE$1, k: t } });
+    stamp$2(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$4, w: WHITE$1, k: t } });
     f([25, 0, 1, 10], STEEL$1.s);
-    stamp$3(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
+    stamp$2(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$2.d, w: WHITE$1, g: AMBER$2.m } });
+    stamp$2(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$2.d, w: WHITE$1, g: AMBER$2.m } });
     f([8, 10, 14, 1], INK$1);
     f([18, 11, 4, 3], INK$1);
-    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$2.m, t } });
+    stamp$2(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$2.m, t } });
     f([27, 5, 1, 9], STEEL$1.h, "it");
     f([28, 6, 1, 8], STEEL$1.d, "it");
     f([26, 14, 4, 1], AMBER$2.m, "it");
@@ -6421,8 +6555,8 @@ const COSTUMES$1 = {
   other: everyday$1,
   mate: (f, _t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE$1, b: "#3E8E7E", r: "#2E6B5F" } });
-    stamp$3(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE$1 } });
+    stamp$2(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE$1, b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$2(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE$1 } });
   }
 };
 const FACES$1 = {
@@ -6549,19 +6683,19 @@ function outsideRects(worker, at) {
   const look = drawnLookOf$1({ id: at.id, outside: { worker } });
   const mark = MARKS[worker];
   crabBody$1(f, { front: -4, cls: "it" }, at.isDone ? { ...look, face: HAPPY } : look);
-  stamp$3(f, { x: 7, y: 5, rows: ["...mmmmmmmmmm...", "..mmmmmmmmmmmm..", "..mmmmmmmmmmmm..", ".dddddddddddddddddd"], map: { m: CAP.m, d: CAP.d } });
+  stamp$2(f, { x: 7, y: 5, rows: ["...mmmmmmmmmm...", "..mmmmmmmmmmmm..", "..mmmmmmmmmmmm..", ".dddddddddddddddddd"], map: { m: CAP.m, d: CAP.d } });
   f([12, 6, 6, 1], mark.c);
-  stamp$3(f, { x: 9, y: 15, rows: ["..........ww", "........ww..", "......ww....", "....ww......", "..ww........"], map: { w: WHITE$1 } });
-  stamp$3(f, { x: 4, y: 18, rows: ["eeeeee", "ewwwwe", "ewmmwe", "eeeeee"], map: { e: EDGE$4, w: WHITE$1, m: mark.c } });
+  stamp$2(f, { x: 9, y: 15, rows: ["..........ww", "........ww..", "......ww....", "....ww......", "..ww........"], map: { w: WHITE$1 } });
+  stamp$2(f, { x: 4, y: 18, rows: ["eeeeee", "ewwwwe", "ewmmwe", "eeeeee"], map: { e: EDGE$4, w: WHITE$1, m: mark.c } });
   const tall = mark.rows.length;
   f([26, tall + 1, 1, 14 - tall], WOOD$1.d, "it");
-  stamp$3(f, { x: 22, y: 0, rows: ["eeeeeeeee", ...mark.rows.map(() => "ewwwwwwwe"), "eeeeeeeee"], map: { e: INK$1, w: WHITE$1 }, cls: "it" });
-  stamp$3(f, { x: 26 - (tall - 1) / 2, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
+  stamp$2(f, { x: 22, y: 0, rows: ["eeeeeeeee", ...mark.rows.map(() => "ewwwwwwwe"), "eeeeeeeee"], map: { e: INK$1, w: WHITE$1 }, cls: "it" });
+  stamp$2(f, { x: 26 - (tall - 1) / 2, y: 1, rows: mark.rows, map: { m: mark.c }, cls: "it" });
   const digit = DIGITS[Math.min(at.helpers ?? 0, DIGITS.length) - 1];
   if (digit !== undefined) {
     f([1, 0, 5, 9], mark.c);
     f([0, 1, 7, 7], mark.c);
-    stamp$3(f, { x: 1, y: 1, rows: digit, map: { m: WHITE$1 } });
+    stamp$2(f, { x: 1, y: 1, rows: digit, map: { m: WHITE$1 } });
   }
   return rects;
 }
@@ -6782,7 +6916,7 @@ const verbOf = (a, now) => {
     return s.completed;
   return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
-function nowOf$1(a, at) {
+function nowOf(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$5(a, last);
   const kind = last ? kindOf(last.tool) : "other";
@@ -8106,7 +8240,7 @@ const capital$1 = (s) => upper$2(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
 function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
-  const now = nowOf$1(a, ctx.at);
+  const now = nowOf(a, ctx.at);
   const stuck = stuckOf(a, ctx.at);
   const quiet = stuck?.isQuiet === true ? stuck.reason : undefined;
   const key = quiet === undefined ? NOW_KEY[now.state] : "warning";
@@ -10237,7 +10371,7 @@ function visibleRows(t, shown = []) {
   walk(t.root, 0);
   return rows;
 }
-function stamp$2(ms, now = Date.now()) {
+function stamp$1(ms, now = Date.now()) {
   if (!ms)
     return "";
   const d = new Date(ms);
@@ -10429,7 +10563,7 @@ function shaParts(input) {
   const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words$3().onBranch(input.branch)}`, cls: "lo" }] : [];
   return [...sha, ...branch];
 }
-const quiet$1 = (label, lead, sub) => ({
+const quiet = (label, lead, sub) => ({
   label,
   title: { lead, name: "", tail: "" },
   sub: [{ text: sub, cls: "mid" }]
@@ -10457,7 +10591,7 @@ function doneHero(input) {
     const sub = [{ text: names(turn.touches), cls: "mid" }];
     return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
   }
-  return quiet$1(w.done, w.untouched, w.untouchedSub);
+  return quiet(w.done, w.untouched, w.untouchedSub);
 }
 function runningHero(input) {
   const { turn } = input;
@@ -10469,14 +10603,14 @@ function runningHero(input) {
     const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
     return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
   }
-  return quiet$1(w.now, w.thinking, tally(turn));
+  return quiet(w.now, w.thinking, tally(turn));
 }
 function heroOf$1(input) {
   const { turn } = input;
   if (turn.isRunning)
     return { ...runningHero(input), isLive: true };
   if (!turn.hasRun)
-    return quiet$1(words$3().now, words$3().waiting, words$3().waitingSub);
+    return quiet(words$3().now, words$3().waiting, words$3().waitingSub);
   return doneHero(input);
 }
 const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
@@ -10880,7 +11014,7 @@ function metaOf$2(ctx, r) {
       return n.id in t.dirSizes ? formatSize(t.dirSizes[n.id] ?? -1) : "…";
     return n.kind === "file" || n.kind === "link" && n.size > 0 ? formatSize(n.size) : "";
   }
-  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$2(n.mtime, ctx.now);
+  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$1(n.mtime, ctx.now);
 }
 const fit$2 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
 function gitColorOf(status, theme) {
@@ -12074,7 +12208,7 @@ function legs(f, c) {
     f([x, 22, 2, 4], c, cls);
 }
 function holding(f, arm, rows, map) {
-  stamp$1(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+  stamp(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
 }
 const PINCER = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
 const HOLDER = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
@@ -12082,24 +12216,24 @@ const BACK = "bk";
 const BODIES = {
   fable: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo };
-    stamp$1(f, { x: 1, y: 10, rows: PINCER, map, cls: BACK });
+    stamp(f, { x: 1, y: 10, rows: PINCER, map, cls: BACK });
     holding(f, arm, HOLDER, map);
     core(f, tones);
     legs(f, tones.c);
   },
   mythos: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$1.m };
-    stamp$1(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
-    stamp$1(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
+    stamp(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
+    stamp(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
     holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
     core(f, tones);
     legs(f, tones.c);
   },
   opus: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned$2(tones.c, -0.6) };
-    stamp$1(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK });
-    stamp$1(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK });
-    stamp$1(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK });
+    stamp(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK });
+    stamp(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK });
+    stamp(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK });
     holding(f, arm, HOLDER, map);
     core(f, tones);
     legs(f, tones.c);
@@ -12107,15 +12241,15 @@ const BODIES = {
   sonnet: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD.m, d: "#CDB78C" };
     const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
-    stamp$1(f, { x: 0, y: 7, rows: shell, map, cls: BACK });
-    stamp$1(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK });
+    stamp(f, { x: 0, y: 7, rows: shell, map, cls: BACK });
+    stamp(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK });
     holding(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
     core(f, tones);
     legs(f, tones.c);
   },
   haiku: (f, arm, tones) => {
     const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE };
-    stamp$1(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
+    stamp(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK });
     holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
     core(f, tones);
     const slim = [[8, "la"], [12, "lb"], [16, "la"], [20, "lb"]];
@@ -12129,7 +12263,7 @@ function creature(f, arm, look) {
 }
 
 const INK = "#1F1E1D";
-const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   for (const run of row.matchAll(/(.)\1*/g)) {
     const c = map[run[0][0] ?? ""];
     if (c)
@@ -12191,7 +12325,7 @@ const WORK_COLOR = {
   guard: AMBER$1.d
 };
 const mortarboard = (f, t) => {
-  stamp$1(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
+  stamp(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
   f([5, 6, 1, 2], t);
   f([4, 8, 3, 2], t);
 };
@@ -12199,76 +12333,76 @@ const WORK_COSTUMES = {
   read: (f, t, look) => {
     crabBody(f, {}, look);
     mortarboard(f, t);
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
-    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE, g: EDGE$2 } });
-    stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$2 }, cls: "pg" });
+    stamp(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
+    stamp(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE, g: EDGE$2 } });
+    stamp(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$2 }, cls: "pg" });
   },
   write: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE, t } });
-    stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE } });
-    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN$1.d, k: INK }, cls: "it" });
-    stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$2, t: KILN$1.d } });
+    stamp(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE, t } });
+    stamp(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE } });
+    stamp(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN$1.d, k: INK }, cls: "it" });
+    stamp(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$2, t: KILN$1.d } });
   },
   test: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$2 } });
-    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK } });
-    stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$2, m: MOSS$1.m, t } });
-    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
+    stamp(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$2 } });
+    stamp(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK } });
+    stamp(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$2, m: MOSS$1.m, t } });
+    stamp(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
     f([25, 1, 1, 1], MOSS$1.m, "bub");
     f([27, 0, 1, 1], MOSS$1.m, "bub");
   },
   ship: (f, t, look) => {
     crabBody(f, { front: -4, cls: "box" }, look);
-    stamp$1(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
-    stamp$1(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
-    stamp$1(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD.m, d: WOOD.d } });
-    stamp$1(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$1.m }, cls: "box" });
+    stamp(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
+    stamp(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
+    stamp(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD.m, d: WOOD.d } });
+    stamp(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$1.m }, cls: "box" });
   },
   radio: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
+    stamp(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
     f([7, 13, 1, 2], IRIS$1.d);
     f([8, 15, 2, 1], IRIS$1.d);
-    stamp$1(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE, t } });
-    stamp$1(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
+    stamp(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE, t } });
+    stamp(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
     f([24, 5, 2, 1], "#CFE9FF", "ant");
-    stamp$1(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
+    stamp(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
   },
   lead: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$2, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE, a: AMBER$1.m } });
-    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE, k: INK }, cls: "it" });
-    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
+    stamp(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$2, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
+    stamp(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE, a: AMBER$1.m } });
+    stamp(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE, k: INK }, cls: "it" });
+    stamp(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
+    stamp(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
     f([14, 4, 2, 1], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
-    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
+    stamp(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
+    stamp(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
   },
   review: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$2 } });
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$2.d, d: "#8A1626", w: WHITE } });
+    stamp(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$2 } });
+    stamp(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$2.d, d: "#8A1626", w: WHITE } });
     f([27, 8, 1, 7], WOOD.m, "it");
-    stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
+    stamp(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
   },
   design: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$2.m, h: "#F8B3BA", d: FLARE$2.d } });
-    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$2, w: WHITE, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$2.m, g: MOSS$1.m } });
-    stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
-    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$2.m, b: TIDE$1.m, g: MOSS$1.m } });
+    stamp(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$2.m, h: "#F8B3BA", d: FLARE$2.d } });
+    stamp(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$2, w: WHITE, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$2.m, g: MOSS$1.m } });
+    stamp(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
+    stamp(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$2.m, b: TIDE$1.m, g: MOSS$1.m } });
   },
   guard: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$2.m, y: AMBER$1.m } });
-    stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
-    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$2.m, w: WHITE }, cls: "sh" });
+    stamp(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$2.m, y: AMBER$1.m } });
+    stamp(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
+    stamp(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$2.m, w: WHITE }, cls: "sh" });
   }
 };
 
@@ -12297,15 +12431,15 @@ const drawnLookOf = (a) => {
 
 const everyday = (f, t, look) => {
   crabBody(f, { front: -4, cls: "it" }, look);
-  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$2.m, d: FLARE$2.d, w: WHITE, c: WHITE, e: EDGE$2 } });
-  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
-  stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$2 }, cls: "it" });
+  stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$2.m, d: FLARE$2.d, w: WHITE, c: WHITE, e: EDGE$2 } });
+  stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
+  stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$2 }, cls: "it" });
 };
 const COSTUMES = {
   fable: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     f([6, 8, 18, 14], "rgba(169,214,245,.28)");
-    stamp$1(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE, t } });
+    stamp(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE, t } });
     f([6, 7, 18, 1], "#E6E8EE");
     f([5, 8, 1, 14], "#E6E8EE");
     f([24, 8, 1, 14], "#E6E8EE");
@@ -12314,30 +12448,30 @@ const COSTUMES = {
     f([8, 10, 1, 2], "#fff");
     f([14, 4, 2, 3], "#C9CCD2");
     f([13, 2, 4, 2], LAGOON$1.m, "ant");
-    stamp$1(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
+    stamp(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
     f([28, 0, 1, 3], AMBER$1.m, "star");
     f([27, 1, 3, 1], AMBER$1.m, "star");
   },
   heavy: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
+    stamp(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
     f([6, 9, 18, 1], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
-    stamp$1(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    stamp(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
+    stamp(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
     f([24, 6, 2, 4], WOOD.d, "it");
     f([23, 1, 1, 2], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmmllmmmm...", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
+    stamp(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmmllmmmm...", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
     f([10, 6, 3, 2], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE, d: "#6E2C12" } });
-    stamp$1(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
+    stamp(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE, d: "#6E2C12" } });
+    stamp(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
   },
   medium: (f, t, look) => {
     crabBody(f, { front: -4, cls: "pan" }, look);
-    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$2 } });
-    stamp$1(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE, e: EDGE$2, k: STEEL.d } });
+    stamp(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$2 } });
+    stamp(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE, e: EDGE$2, k: STEEL.d } });
     f([22, 8, 7, 2], "#4A4A48", "pan");
     f([22, 8, 7, 1], "#77777A", "pan");
     f([26, 10, 1, 1], "#4A4A48", "pan");
@@ -12345,19 +12479,19 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE, d: IRIS$1.d, k: INK } });
+    stamp(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE, d: IRIS$1.d, k: INK } });
     f([7, 15, 2, 7], IRIS$1.m);
     f([21, 15, 2, 7], IRIS$1.m);
-    stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$2, w: WHITE, k: t } });
+    stamp(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$2, w: WHITE, k: t } });
     f([25, 0, 1, 10], STEEL.s);
-    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
+    stamp(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE, g: AMBER$1.m } });
+    stamp(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE, g: AMBER$1.m } });
     f([8, 10, 14, 1], INK);
     f([18, 11, 4, 3], INK);
-    stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON$1.m, t } });
+    stamp(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON$1.m, t } });
     f([27, 5, 1, 9], STEEL.h, "it");
     f([28, 6, 1, 8], STEEL.d, "it");
     f([26, 14, 4, 1], AMBER$1.m, "it");
@@ -12365,8 +12499,8 @@ const COSTUMES = {
   other: everyday,
   mate: (f, _t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE, b: "#3E8E7E", r: "#2E6B5F" } });
-    stamp$1(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE } });
+    stamp(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE, b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE } });
   }
 };
 const FACES = {
@@ -16965,55 +17099,6 @@ async function pageTree($, e, o) {
   }, HomeButton(o.ui, o.onHome, paneWords(o.page).title), page);
 }
 
-const KEPT = 300;
-const KEY_MAX = 48;
-const ID_SHOWN = 8;
-const ERROR_MAX = 200;
-const FILE = "modz-presses.log";
-const waiting = [];
-const nowOf = ($) => $.clock.now().catch(() => Date.now());
-const stamp = (ms) => new Date(ms).toISOString();
-async function fileOf$1($) {
-  const disk = diskOf($);
-  const dir = await disk.env.configDir().catch(() => {
-    return;
-  }) ?? await homeOf$1(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
-  return dir === undefined ? undefined : `${dir}/${FILE}`;
-}
-async function flush($) {
-  const path = await fileOf$1($);
-  if (path === undefined || waiting.length === 0)
-    return;
-  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
-  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
-  const kept = (await $.fs.read(path).catch(() => "")).split(`
-`).filter(Boolean);
-  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
-`)}
-`);
-}
-const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
-const noteEngineUp = async ($) => {
-  waiting.push(`${stamp(await nowOf($))} engine up`);
-};
-function wirePressLog(on) {
-  on("ui.press", { plugin: "*" }, async ($, e, next) => {
-    const at = await nowOf($);
-    const line = (end) => {
-      waiting.push(`${stamp(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
-      return flush($).catch(quiet($));
-    };
-    try {
-      const pressed = await next(e);
-      line(`ok ${await nowOf($) - at}ms`);
-      return pressed;
-    } catch (cause) {
-      line(`failed: ${String(cause).slice(0, ERROR_MAX)}`);
-      throw cause;
-    }
-  });
-}
-
 const PANE$1 = HUB_PANE;
 const OWN_PANES = [PANE$1, MODS_PANE, ...SIDE_PANES];
 const STAGE$1 = { plugin: "modz", key: "stage" };
@@ -18934,29 +19019,43 @@ async function reopenKept($) {
   if ((await $.ui.panes()).length === 0)
     await show($, PANE, false);
 }
+const homeOf = ($) => () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: "debug" }));
+async function stagedTree($, e, staged) {
+  if (staged === MODS_PANE)
+    return catalogPage($, e);
+  const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null;
+  if (side !== null)
+    return side;
+  if (staged !== null && HUB_DRAWN.includes(staged))
+    return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome: homeOf($) }));
+  if (!hubKept.isHeld) {
+    hubKept.isHeld = true;
+    $.clock.after(0, () => void reopenKept($).catch((cause) => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: "debug" })));
+  }
+  return hubDrawn($, e, viewOf);
+}
 function paneHooks(on) {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-    const staged = paneOf((await $.state.get(STAGE)).value);
-    if (staged === MODS_PANE)
-      return catalogPage($, e);
-    const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null;
-    if (side !== null)
-      return side;
-    if (staged !== null && HUB_DRAWN.includes(staged)) {
-      const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: "debug" }));
-      return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome }));
-    }
-    if (!hubKept.isHeld) {
-      hubKept.isHeld = true;
-      $.clock.after(0, () => void reopenKept($).catch((cause) => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: "debug" })));
-    }
-    return hubDrawn($, e, viewOf);
+    const tree = await stagedTree($, e, paneOf((await $.state.get(STAGE)).value));
+    drawnWhole();
+    return tree;
   }).catch(async ($, e, next) => {
     const kind = next.error.kind;
     if (kind === "re-entry")
       return next(e);
-    $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: "debug" });
-    return hubDrawn($, e, plainViewOf);
+    const staged = await $.state.get(STAGE).then((got) => paneOf(got.value), () => null);
+    const page = staged !== null && (OWN_PANES.includes(staged) || HUB_DRAWN.includes(staged)) && staged !== PANE ? staged : null;
+    const reason = String(next.error.message ?? next.error.kind);
+    $.ui.log(`modz: the ${page ?? "hub"} fell back to its plain view: ${reason}`, { to: "debug" });
+    await drawFell($, page ?? "hub", reason);
+    if (page !== null)
+      return pinned(e, await fallenPage($, $.ui.resolve(e), { title: paneWords(page).title, onHome: homeOf($) }));
+    try {
+      return await hubDrawn($, e, plainViewOf);
+    } catch (cause) {
+      await drawFell($, "hub-plain", String(cause));
+      return pinned(e, await fallenPage($, $.ui.resolve(e), { onHome: null }));
+    }
   });
   on("ui.render", { component: "Pane", requestId: HOLD_PANE }, async ($, e) => {
     const { Box } = $.ui.resolve(e);
@@ -18987,6 +19086,7 @@ function footerHooks(on) {
     const kind = next.error.kind;
     if (kind === "re-entry" || e.surface !== "desktop" || lastFooter.modes === null)
       return next(e);
+    drawFell($, "footer", String(next.error.message ?? next.error.kind));
     try {
       return footerOf($, e, lastFooter.modes);
     } catch (cause) {

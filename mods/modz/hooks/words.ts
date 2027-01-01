@@ -111,6 +111,7 @@ const HUB = {
     noAnswer: 'did not answer: its panel did not open',
     inBand: (title: string) => `${title} has no panel: its question waits above the message box.`,
     plain: 'plain view: the drawing failed',
+    fallen: { said: 'This page could not be drawn just now.', next: 'It is tried again by itself in a moment. Your work is not affected.', again: 'Try again' },
     more: (n: number) => `+${n} more`,
     ago: {
       now: 'now',
@@ -186,6 +187,7 @@ const HUB = {
     noAnswer: 'yanıt vermedi: paneli açılmadı',
     inBand: (title: string) => `${title} modunun paneli yok: sorusu mesaj kutusunun üstünde bekliyor.`,
     plain: 'düz görünüm: çizim başarısız',
+    fallen: { said: 'Bu sayfa şu an çizilemedi.', next: 'Birazdan kendiliğinden yeniden denenir. İşin bundan etkilenmez.', again: 'Yeniden dene' },
     more: (n: number) => `+${n} tane daha`,
     ago: {
       now: 'şimdi',

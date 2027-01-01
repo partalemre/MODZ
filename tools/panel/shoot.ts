@@ -60,11 +60,12 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
       await engine.load(join(ROOT, 'mods', mod), mod, Object.fromEntries(Object.entries((manifest.userConfig ?? {}) as Record<string, Any>).map(([key, one]) => [key, one.default])))
     }
     Object.assign(engine.nouns, (await engine.raise('engine.create', {}, () => engine.nouns)) ?? {})
-    if (shot.isWorld) engine.store.set('skins prefs', JSON.stringify({ world: true }))
+    if (!shot.isNew) engine.store.set('modz isIntroSeen', 'true')
     await engine.raise('classic.SessionStart', { source: 'startup', cwd, transcript_path: join(home, 'now.jsonl') }, () => ({}))
     await engine.raise('session.start', { cwd, surface: 'desktop', isInteractive: true }, () => ({ cwd }))
     await engine.raise('command.run', { command: 'modz', args: '' }, () => ({ text: '' }))
     await engine.advance(SETTLE_MS)
+    if (shot.isWorld) await engine.dollar('skins').state.set({ plugin: 'skins', key: 'prefs' }, { world: true })
     for (const [mod, values] of Object.entries(shot.says?.(engine.now, isTurkish) ?? {})) for (const [key, value] of Object.entries(values)) await engine.dollar(mod).state.set({ plugin: mod, key }, value)
     await engine.advance(0)
     const e = { surface: 'desktop', component: 'Pane', requestId: 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: 'modz' } }

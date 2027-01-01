@@ -11,6 +11,9 @@ export type HubLine = { label: string; since?: number; value?: string }
 // What a mod has running now: a few lines, and how many more there are than the lines say ("+2 more").
 export type HubLive = { lines: HubLine[]; more?: number }
 
+// How far a plan has got, in steps: the hub draws it as a bar under its first sentence.
+export type HubProgress = { done: number; total: number }
+
 // One mod's line on the hub, written by that mod under `{ plugin: '<mod>', key: 'hub' }`. A mod the hub
 // does not know names its own row with the optional fields; for a known mod the hub's own words win.
 // `live` puts the mod's running work on the hub itself; left out, the row is its one line as before.
@@ -25,6 +28,7 @@ export type HubCard = {
   section?: HubSection
   badge?: string
   live?: HubLive
+  progress?: HubProgress
   // The mod has no pane: what it holds is answered on its own card above the prompt. Its row is drawn only while
   // `detail` says something, and a press says where to answer instead of asking for a pane.
   isBandOnly?: true
@@ -83,6 +87,8 @@ declare module 'claude-code' {
       layout: HubLayout
       isEditing: boolean
       isUpkeepOpen: boolean
+      // Whether the first-time card on the hub is still to be read (hooks/lead-desk.tsx).
+      isIntroDue: boolean
       isOn: boolean
       unanswered: string | null
       beat: number

@@ -24,7 +24,10 @@ const ON = { plugin: 'modz', key: 'isOn' } as const
 const DRAWN = { plugin: 'modz', key: 'drawn' } as const
 // The person's arrangement, mirrored from `$.store` (kept across sessions) so a change redraws the hub.
 const layoutAtom = atom({ plugin: 'modz', key: 'layout' } as const, EMPTY_LAYOUT)
+// Whether the hub's first-time card is still to be read (lead-desk.tsx), from `$.store` in the same way.
+const introAtom = atom({ plugin: 'modz', key: 'isIntroDue' } as const, false)
 const LAYOUT_KEY = 'layout'
+const INTRO_KEY = 'isIntroSeen'
 
 type On = Parameters<Register>[0]
 type Options = Parameters<Register>[1]
@@ -37,8 +40,10 @@ export function wireLife(on: On, options: Options): void {
     lastFooter.modes = null
     const started = await next(e)
     await noteEngineUp($)
-    const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))
-    await update($, layoutAtom, () => saved)
+    // A store that cannot be read counts the card as read: better never shown than shown at every start.
+    const [layout, isIntroSeen] = await Promise.all([$.store.get(LAYOUT_KEY).catch(() => undefined), $.store.get(INTRO_KEY).catch(() => true)])
+    await update($, layoutAtom, () => layoutOf(layout))
+    if (isIntroSeen !== true) await update($, introAtom, () => true)
     await $.state.set(ON, true)
     // The pages this hub draws in its own pane: their mods then ask for them here rather than open a pane.
     await $.state.set(DRAWN, HUB_DRAWN)

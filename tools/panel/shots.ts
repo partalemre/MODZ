@@ -61,5 +61,7 @@ export const SHOTS: Shot[] = [
     }),
   },
   { name: 'upkeep', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep'] },
+  // Each page as it stands before anything has happened in the chat.
+  ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },
 ]

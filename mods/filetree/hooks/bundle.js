@@ -3610,14 +3610,12 @@ const EN = {
   allSaved: "everything is saved",
   noRepo: "This folder has no version history (git), so changes are not tracked.",
   touchedTitle: "Touched by Claude this turn",
-  touchedNone: "Claude has not touched a file this turn yet.",
   changedTitle: "Changed since the last saved version",
   foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
   hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
   foundNone: "No file matches.",
   treeTitle: "All files",
   hiddenShown: "hidden files and folders shown",
-  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
   moreRows: (n) => `${n} more rows: use Find a file`,
   moreRowsFound: (n) => `${n} more rows`,
   did: { read: "read", edit: "changed", commit: "saved" },
@@ -3636,14 +3634,12 @@ const TR = {
   allSaved: "hepsi kayıtlı",
   noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
   touchedTitle: "Claude'un bu turda dokundukları",
-  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
   changedTitle: "Son kayıttan beri değişenler",
   foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
   hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
   foundNone: "Eşleşen dosya yok.",
   treeTitle: "Tüm dosyalar",
   hiddenShown: "gizli dosya ve klasörler gösteriliyor",
-  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
   moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
   moreRowsFound: (n) => `${n} satır daha`,
   did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
@@ -4636,7 +4632,7 @@ function desktopRow(ctx, r) {
 }
 
 const TOOL_KEYS = { r: "refresh", c: "collapse", s: "size", u: "up", p: "cwd", ".": "hidden", x: "unselect" };
-const MORE_KEYS = ["size", "up", "cwd", "unselect"];
+const MORE_KEYS = ["hidden", "collapse", "size", "up", "cwd", "refresh", "unselect"];
 function toolLabels() {
   const { tools } = words();
   return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
@@ -4677,19 +4673,16 @@ function drawMore(ui, bar) {
   const isOn = isOnOf(t);
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
-    flexDirection: "column",
-    gap: 1
-  }, h(Box, {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 1
+    columnGap: 2
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
     dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
-  }))));
+  })));
 }
 
 function segView(ui, seg, key) {
@@ -4847,42 +4840,22 @@ function treeHead(ui, s, act) {
   return h(Box, {
     key: "ft-tree-head",
     flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    wrap: "wrap"
-  }, w.treeTitle), h(Box, {
+  }, h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
+    justifyContent: "space-between",
     alignItems: "center"
-  }, h(Button, {
-    key: "collapse",
-    plain: true,
-    dimColor: true,
-    label: labels.collapse,
-    onPress: act.tool.collapse
-  }), h(Button, {
-    key: "refresh",
-    plain: true,
-    dimColor: true,
-    label: labels.refresh,
-    onPress: act.tool.refresh
-  }), h(Button, {
-    key: "hidden",
-    plain: true,
-    dimColor: !s.t.showHidden,
-    label: labels.hidden,
-    onPress: act.tool.hidden
-  }), h(Button, {
+  }, h(Text, {
+    bold: true
+  }, w.treeTitle), h(Button, {
     key: "more",
     plain: true,
     dimColor: !s.t.showTools,
     label: labels.more,
     onPress: act.tool.more
-  })), h(Text, {
+  })), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }), s.t.showHidden ? h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
+  }, w.hiddenShown) : null);
 }
 function treeRows(ui, s, at) {
   const { act } = at;
@@ -4943,7 +4916,7 @@ function drawDesktop(ui, frame, act) {
   return cardColumn(ui, { gap: 1, paddingBottom: CARD_ROOM }, [
     home,
     statusLines(ui, s),
-    fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }),
+    fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), ctx }),
     fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }),
     drawFind(ui, { t, act: act.tool, search: find }),
     t.query.trim() ? foundList(ui, { s, act, ctx }) : null,

@@ -29,7 +29,6 @@ const LONG = {
 };
 const shortLabels = () => pick(SHORT);
 const longLabels = () => pick(LONG);
-const usedWord = () => pick({ en: "used", tr: "kullanıldı" });
 const paceWords = () => pick({
   en: { ends: (time) => `at this pace runs out around ${time}`, lasts: "at this pace it lasts until it refills" },
   tr: { ends: (time) => `bu hızla ${time} civarı biter`, lasts: "bu hızla yenilenene kadar yetiyor" }
@@ -359,6 +358,56 @@ const TR$1 = {
 };
 const pageWords = () => pick({ en: EN$1, tr: TR$1 });
 
+const plural = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
+const EN = {
+  rate: (window, percent, rate) => `${window} ${percent} used · rising ${rate} an hour`,
+  lasts: (window) => `At this pace the ${window} lasts until it refills`,
+  allLast: "At this pace both allowances last until they refill",
+  fills: (window, time) => `At this pace the ${window} runs out around ${time}, before it refills`,
+  usedUp: (window) => `The ${window} is used up`,
+  rateOnly: (window, rate) => `The ${window} is rising ${rate} an hour; when it refills is not known`,
+  left: (window, percent) => `${percent} of the ${window} is left`,
+  refilled: (window) => `The ${window} has refilled; its pace shows after a few turns`,
+  tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
+  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
+  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
+  refills: (window, when, wait) => `The ${window} refills ${when} · in ${wait}`,
+  refill: (when, wait) => `refills ${when} · in ${wait}`,
+  lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
+  before: (shares) => `Turns before, newest first: ${shares}`,
+  noShares: (count) => `The last ${plural(count, "turn")} took no share of it`,
+  sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
+  noTurns: "How much each turn used shows here once a turn ends.",
+  today: "today",
+  days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  span: ({ days, hours, minutes }) => [days > 0 ? plural(days, "day") : "", hours > 0 ? plural(hours, "hour") : "", days === 0 && (minutes > 0 || hours === 0) ? plural(minutes, "minute") : ""].filter((part) => part !== "").join(" ")
+};
+const capital = (text) => `${text.charAt(0).toLocaleUpperCase("tr")}${text.slice(1)}`;
+const TR = {
+  rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
+  lasts: (window) => `Bu hızla ${window} yenilenene kadar yetiyor`,
+  allLast: "Bu hızla iki hak da yenilenene kadar yetiyor",
+  fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
+  usedUp: (window) => `${capital(window)} doldu`,
+  rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
+  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
+  refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
+  tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
+  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
+  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
+  refills: (window, when, wait) => `${capital(window)} yenilenme: ${when} · ${wait} sonra`,
+  refill: (when, wait) => `yenilenme: ${when} · ${wait} sonra`,
+  lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
+  before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
+  noShares: (count) => `Son ${count} turda kullanım hakkından pay gitmedi`,
+  sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
+  noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
+  today: "bugün",
+  days: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
+  span: ({ days, hours, minutes }) => [days > 0 ? `${days} gün` : "", hours > 0 ? `${hours} saat` : "", days === 0 && (minutes > 0 || hours === 0) ? `${minutes} dakika` : ""].filter((part) => part !== "").join(" ")
+};
+const usageWords = () => pick({ en: EN, tr: TR });
+
 const HUB_PANE = "usage";
 const SEVEN_DAY$1 = "seven_day";
 const HUB_GAUGES = [FIVE_HOUR, SEVEN_DAY$1];
@@ -383,7 +432,7 @@ function hubOf(usage, told = { pace: null, nowMs: 0 }) {
   const gauges = HUB_GAUGES.flatMap((id) => usage?.gauges.filter((gauge) => gauge.id === id) ?? []);
   const detail = gauges.map((gauge) => {
     const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ");
-    const said = isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
+    const said = isFull(gauge.percent) ? words().limitFull(label) : usageWords().left(label, percentText(100 - Math.round(gauge.percent)));
     const pace = paceText(gauge, told);
     return pace === "" ? said : `${said}, ${pace}`;
   });
@@ -966,56 +1015,6 @@ function pacesOf(spec) {
   const rank = (gauge) => gauge.id === FIVE_HOUR ? 0 : 1;
   return [...gauges].sort((a, b) => rank(a) - rank(b)).map((gauge) => paceFor(gauge, spec));
 }
-
-const plural = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
-const EN = {
-  rate: (window, percent, rate) => `${window} ${percent} used · rising ${rate} an hour`,
-  lasts: (window) => `At this pace the ${window} lasts until it refills`,
-  allLast: "At this pace both allowances last until they refill",
-  fills: (window, time) => `At this pace the ${window} runs out around ${time}, before it refills`,
-  usedUp: (window) => `The ${window} is used up`,
-  rateOnly: (window, rate) => `The ${window} is rising ${rate} an hour; when it refills is not known`,
-  left: (window, percent) => `${percent} of the ${window} is left`,
-  refilled: (window) => `The ${window} has refilled; its pace shows after a few turns`,
-  tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
-  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
-  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
-  refills: (window, when, wait) => `The ${window} refills ${when} · in ${wait}`,
-  refill: (when, wait) => `refills ${when} · in ${wait}`,
-  lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
-  before: (shares) => `Turns before, newest first: ${shares}`,
-  noShares: (count) => `The last ${plural(count, "turn")} took no share of it`,
-  sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
-  noTurns: "How much each turn used shows here once a turn ends.",
-  today: "today",
-  days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-  span: ({ days, hours, minutes }) => [days > 0 ? plural(days, "day") : "", hours > 0 ? plural(hours, "hour") : "", days === 0 && (minutes > 0 || hours === 0) ? plural(minutes, "minute") : ""].filter((part) => part !== "").join(" ")
-};
-const capital = (text) => `${text.charAt(0).toLocaleUpperCase("tr")}${text.slice(1)}`;
-const TR = {
-  rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
-  lasts: (window) => `Bu hızla ${window} yenilenene kadar yetiyor`,
-  allLast: "Bu hızla iki hak da yenilenene kadar yetiyor",
-  fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
-  usedUp: (window) => `${capital(window)} doldu`,
-  rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
-  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
-  refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
-  tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
-  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
-  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
-  refills: (window, when, wait) => `${capital(window)} yenilenme: ${when} · ${wait} sonra`,
-  refill: (when, wait) => `yenilenme: ${when} · ${wait} sonra`,
-  lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
-  before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
-  noShares: (count) => `Son ${count} turda kullanım hakkından pay gitmedi`,
-  sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
-  noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
-  today: "bugün",
-  days: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"],
-  span: ({ days, hours, minutes }) => [days > 0 ? `${days} gün` : "", hours > 0 ? `${hours} saat` : "", days === 0 && (minutes > 0 || hours === 0) ? `${minutes} dakika` : ""].filter((part) => part !== "").join(" ")
-};
-const usageWords = () => pick({ en: EN, tr: TR });
 
 const MINUTE_MS$2 = 60000;
 const HOUR_MINUTES = 60;

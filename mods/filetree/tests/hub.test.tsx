@@ -123,7 +123,7 @@ test('with the hub on an opened Files pane reports itself shown, and steps aside
   expect(closed).toEqual(['filetree'])
 })
 
-test('desktop toolbar: the tree header holds its actions, hidden folders stay hidden until asked, the rest under Diğer seçenekler', { timeoutMs: 20_000 }, async ($, on) => {
+test('desktop toolbar: the tree header holds one control, Diğer seçenekler, which opens the rest; hidden folders stay hidden until asked', { timeoutMs: 20_000 }, async ($, on) => {
   const root = '/Users/k/MODZ'
   const clock = world(on, { root, files: ['.env', 'a.ts'], status: '## main\0', heads: { [root]: ['1111111aaaa'] } })
   await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
@@ -131,17 +131,19 @@ test('desktop toolbar: the tree header holds its actions, hidden folders stay hi
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props })
   await clock.settle()
   const shown = await texts(ui)
-  for (const label of ['Klasörleri kapat', 'Gizli dosyalar', 'Diğer seçenekler', 'gizli dosya ve klasörler (.git, .claude…) gösterilmiyor']) expect(shown).toContain(label)
-  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön']) expect(shown).not.toContain(label)
+  expect(shown).toContain('Diğer seçenekler')
+  for (const label of ['Klasörleri kapat', 'Gizli dosyalar', 'Yenile', 'Boyutlar', 'Üst klasör', 'Projeye dön', 'gizli dosya ve klasörler gösteriliyor']) expect(shown).not.toContain(label)
+  // No heading over an empty list.
+  expect(shown).not.toContain("Claude'un bu turda dokundukları")
   expect(shown).not.toContain('.env')
+  await ui.press({ key: 'more' })
+  await clock.settle()
   await ui.press({ key: 'hidden' })
   await clock.settle()
   expect(await texts(ui)).toContain('.env')
   expect(await texts(ui)).toContain('gizli dosya ve klasörler gösteriliyor')
-  await ui.press({ key: 'more' })
-  await clock.settle()
   const open = await texts(ui)
-  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Diğer seçenekler']) expect(open).toContain(label)
+  for (const label of ['Klasörleri kapat', 'Gizli dosyalar', 'Yenile', 'Boyutlar', 'Üst klasör', 'Projeye dön', 'Diğer seçenekler']) expect(open).toContain(label)
   // The desktop is pointed at: no keyboard legend.
   expect(open).not.toContain('Ağaç seçiliyken')
   await ui.unmount()

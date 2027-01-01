@@ -1,5 +1,4 @@
-// The desktop pane's toolbar: the search field, the tree's Collapse, Refresh and More and, on demand, the rest.
-// Every action stays one click away, and each has a key the tree takes while it has focus. All of them are
+// The desktop pane's toolbar: the search field and, behind the tree's one "More", its actions. Each has a key the tree takes while it has focus. All of them are
 // low-weight upkeep, so none is a filled button (DESIGN.md §0.6).
 
 import type { ElementTable } from 'claude-code'
@@ -29,8 +28,7 @@ export type Toolbar = {
 // The tree's single-key shortcuts (rows.tsx posts every key it gets); j k h l and y are its own.
 export const TOOL_KEYS: Record<string, ToolKey> = { r: 'refresh', c: 'collapse', s: 'size', u: 'up', p: 'cwd', '.': 'hidden', x: 'unselect' }
 
-// Hidden files have their own switch on the tree's header (desktop.tsx).
-const MORE_KEYS: ToolKey[] = ['size', 'up', 'cwd', 'unselect']
+const MORE_KEYS: ToolKey[] = ['hidden', 'collapse', 'size', 'up', 'cwd', 'refresh', 'unselect']
 
 // Each label is a fixed noun; a switch shows its state by its strength (full when on, dim when off). A desktop replays
 // a press after waking only onto a button whose label did not change (kit/press.tsx).
@@ -59,20 +57,6 @@ export function drawFind(ui: ElementTable<'desktop'>, bar: Toolbar) {
   )
 }
 
-// The tree's actions, on its header row. They wrap under the folder's name rather than leave the pane.
-export function drawActions(ui: ElementTable<'desktop'>, bar: Toolbar) {
-  const { Box, Button } = ui
-  const { t, act } = bar
-  const labels = toolLabels()
-  return (
-    <Box flexDirection="row" flexShrink={0} columnGap={1} alignItems="center">
-      <Button key="collapse" plain dimColor label={labels.collapse} onPress={act.collapse} />
-      <Button key="refresh" plain dimColor label={labels.refresh} onPress={act.refresh} />
-      <Button key="more" plain dimColor={!isOnOf(t).more} label={labels.more} onPress={act.more} />
-    </Box>
-  )
-}
-
 // What "More" opens: the rest of the actions. The tree's keys are not listed: the desktop is pointed at, not typed at.
 export function drawMore(ui: ElementTable<'desktop'>, bar: Toolbar) {
   const { Box, Button } = ui
@@ -82,12 +66,10 @@ export function drawMore(ui: ElementTable<'desktop'>, bar: Toolbar) {
   const isOn = isOnOf(t)
   const more = MORE_KEYS.filter(k => k !== 'unselect' || t.selected)
   return (
-    <Box flexDirection="column" gap={1}>
-      <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {more.map(k => (
-          <Button key={k} plain dimColor={isOn[k] !== true} label={labels[k]} onPress={act[k]} />
-        ))}
-      </Box>
+    <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
+      {more.map(k => (
+        <Button key={k} plain dimColor={isOn[k] !== true} label={labels[k]} onPress={act[k]} />
+      ))}
     </Box>
   )
 }

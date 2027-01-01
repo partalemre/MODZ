@@ -48,8 +48,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
     else expect(await ui.find({ key: 'ft-rows' })).toBeDefined()
     expect(JSON.stringify(await ui.drawn())).toContain('a.ts')
 
-    // The desktop page refreshes on its own and keeps only the controls the owner uses (filetree desktop.tsx).
-    const tool = surface === 'desktop' ? 'collapse' : 'refresh'
+    // The desktop page keeps one control by the tree, which opens the rest (filetree desktop.tsx).
+    const tool = surface === 'desktop' ? 'more' : 'refresh'
     await ui.press({ key: tool })
     await ui.input({ key: 'q', text: 'a.t', kind: 'change' })
     await ui.input({ key: 'q', text: 'a.ts' })

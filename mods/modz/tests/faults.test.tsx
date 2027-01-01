@@ -16,7 +16,7 @@ async function broken($: any, on: any) {
   const state = { isBroken: true, written: {} as Record<string, string> }
   on('state.get', { plugin: 'plan-steps', key: 'tasks' }, (_: unknown, e: any, next: any) => {
     // A list with a hole in it: the page throws over it. (A stand-in that throws by itself is only skipped.)
-    return state.isBroken ? { value: [null] } : next(e)
+    return state.isBroken ? { value: { value: [null], version: 1 } } : next(e)
   })
   onFs(on, 'fs.write', (_: unknown, e: { path: string; content?: string; text?: string }) => {
     state.written[e.path] = String(e.content ?? e.text)

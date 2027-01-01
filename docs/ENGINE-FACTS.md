@@ -37,6 +37,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - The engine reads the system's time zone, not `TZ`.
 
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.
+- The app's Projects screen shows no mod (looked up 2027-01-01, not tried): its threads are cloud sessions, where a plugin enabled on the claude.ai account runs its hooks but what it draws is not shown, and the project's main chat is reported to load no plugin at all (anthropics/claude-code issues 120687 and 118753, open). Nothing in MODZ can change that.
 - A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start. Starting one is dearer on Windows; how much on the laptop is not measured yet.
 
 ## Designs that were tried and turned down

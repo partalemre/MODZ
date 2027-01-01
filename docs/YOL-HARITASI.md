@@ -31,3 +31,5 @@ Sırada:
 
 ## Sürekli bakım
 Haftada bir: düşen ya da oynak testler, motorun yeni sürümü, ölü kod, gerçeğin gerisinde kalan belgeler, kullanıcıların açtığı konular.
+
+Her hafta bakılacak: uygulamanın Projeler ekranı modlara çizim yeri açtı mı (anthropics/claude-code 120687). 1 Ocak 2027'de kapalıydı. Açılınca ilk iş sahne ve panelin orada da görünmesi.

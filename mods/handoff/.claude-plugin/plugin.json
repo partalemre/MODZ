@@ -1,6 +1,6 @@
 {
   "name": "handoff",
-  "description": "Saves working notes before the chat is summarized to free its memory (compact) and offers them back after; when the memory is nearly full it asks once: summarize now or hand off to a fresh chat",
+  "description": "Writes a note of the work before a chat's memory fills, and offers it to your next chat in the project, so a fresh chat goes on where this one stopped.",
   "author": {
     "name": "Faik Emre Partal"
   },

@@ -1,6 +1,6 @@
 {
   "name": "pr-card",
-  "description": "When Claude opens a change request (pull request) on GitHub, shows a card under it in the chat: whether its automatic checks pass, whether a reviewer approved it, whether it can be merged, and which files it changes. It keeps the card up to date through the GitHub tool (gh).",
+  "description": "The pull request Claude opens, as a card in the chat: the files that changed most on the desktop; checks, review and merge state in the terminal.",
   "author": {
     "name": "Faik Emre Partal"
   },

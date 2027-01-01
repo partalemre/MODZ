@@ -1,6 +1,6 @@
 {
   "name": "hud-pro",
-  "description": "One quiet line above your message box, in the terminal and the desktop app: how much of the 5-hour and weekly usage allowance is used and when it refills, how full the chat's memory is, and the chat's ≈cost; /hud full shows the details",
+  "description": "How much of your allowance is left and when it refills, what fills the chat's memory, and what the chat has cost. One quiet line, and a page with 7 or 30 days of history.",
   "author": {
     "name": "Faik Emre Partal",
     "url": "https://github.com/partalemre"

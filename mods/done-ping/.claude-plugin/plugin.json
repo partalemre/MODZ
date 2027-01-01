@@ -1,6 +1,6 @@
 {
   "name": "done-ping",
-  "description": "A notification when a long turn (your message and its answer) finishes or Claude waits on you (a permission or a question): the desktop app's own notification where it can, else a macOS banner with the project, what happened and a short detail",
+  "description": "A notification when a long turn ends or Claude waits for you, with optional sounds. On the desktop it adds only what the app does not say: failed tests and turns that ended on an error.",
   "author": {
     "name": "Faik Emre Partal"
   },

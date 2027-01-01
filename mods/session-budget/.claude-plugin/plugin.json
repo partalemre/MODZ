@@ -1,6 +1,6 @@
 {
   "name": "session-budget",
-  "description": "A spending cap for one chat (a share of the 5-hour usage allowance, or dollars): a note at 80%, and at 100% it asks Continue anyway or Stop before your next message goes",
+  "description": "A spending limit for one chat, in dollars or as a share of your allowance: warns at 80%, asks at 100%, and asks before new helper agents when the allowance runs low.",
   "author": { "name": "Faik Emre Partal" },
   "types": "./types/index.d.ts"
 }

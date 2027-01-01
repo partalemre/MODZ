@@ -1,6 +1,6 @@
 {
   "name": "cache-tax",
-  "description": "Keeps the chat ready (the one-hour prompt cache) during breaks, so your next message does not make Claude read the whole chat again at full price. After a long break or a model change it holds your message on a card with the estimated cost. Keeping the chat ready sends small requests that cost tokens. Requires Claude Code 2.1.287+.",
+  "description": "Says what coming back to a chat after a break will cost, before you send. Can keep the chat ready meanwhile, only when you ask; that uses tokens, and it stops by itself.",
   "author": {
     "name": "Karan Bansal"
   },

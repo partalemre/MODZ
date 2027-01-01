@@ -1,6 +1,6 @@
 {
   "name": "modz",
-  "description": "The MODZ hub: one press on modz under the prompt opens it on the right; agents, files, plan, tests, checkpoints, replay, usage, look and every mod, one click away",
+  "description": "The panel beside the chat: what Claude is doing, and whether it needs you. Below that, one line for each installed mod and one press to open it.",
   "author": {
     "name": "Faik Emre Partal"
   },

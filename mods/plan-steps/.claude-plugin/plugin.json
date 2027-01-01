@@ -1,6 +1,6 @@
 {
   "name": "plan-steps",
-  "description": "Shows the plan's steps when there is one (task list, approved plan or plan file): the /steps panel and a quiet line under the chat; keeps an open plan when the chat is cleared (/clear) or summarized (compact), and asks before an answer leaves steps open",
+  "description": "The plan's steps, and where the work is. The plan comes back after /clear and after a long chat is summarized, and a turn that ends with steps open offers to go on.",
   "author": {
     "name": "Faik Emre Partal"
   },

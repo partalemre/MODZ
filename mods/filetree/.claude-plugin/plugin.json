@@ -1,6 +1,6 @@
 {
   "name": "filetree",
-  "description": "A file tree of what Claude touches: what it is doing now, the files it touched this turn, and which changes are not saved yet (git status)",
+  "description": "The files Claude touches: what it is working on now, what changed this turn, and what is not saved as a version yet. Does nothing until you open it.",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Kurt Buhler"

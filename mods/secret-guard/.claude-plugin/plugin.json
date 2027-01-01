@@ -1,6 +1,6 @@
 {
   "name": "secret-guard",
-  "description": "Catches secret keys (passwords, API keys, tokens) before they are written into a file or saved in a version, and stops the secrets file (.env) from being saved with your work. A card shows each key half-hidden and asks you to move it to the secrets file, allow it once, or cancel. Keys you paste into the chat reach Claude only as stand-ins, and /rec hides keys on screen while you record (Turkish with MODZ_LANG=tr).",
+  "description": "Keeps secret keys and tokens out of files and commits: stops a write, git add, commit or push that carries one. Keys you paste reach the model as placeholders, and /rec hides them on screen.",
   "author": {
     "name": "Faik Emre Partal",
     "url": "https://github.com/partalemre"

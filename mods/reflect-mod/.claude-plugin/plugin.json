@@ -1,6 +1,6 @@
 {
   "name": "reflect-mod",
-  "description": "claude-reflect as a Claude Code mod: notices when you correct Claude (a quick word check in Turkish and English, then one small model check) and offers, on a card above your message box, to save the correction as a lasting rule in the instructions file you choose (CLAUDE.md); /mine finds what keeps going wrong across past chats and suggests rules, automations (hooks), skills or mods",
+  "description": "Notices when you correct Claude in a way worth keeping, and saves it to CLAUDE.md as a rule when you say yes. /reflect-undo takes the last one back; /mine finds what keeps going wrong across chats.",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Bayram Annakov",

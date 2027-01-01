@@ -1,6 +1,6 @@
 {
   "name": "skins",
-  "description": "Looks (skins) for Claude Code's chat: styled tool rows, reply lines and busy words, and living ASCII scenes above your message box. /skin swaps them live.",
+  "description": "How the chat looks: eight colour themes that change at once with /skin, and (with savvy-progress) a living shore behind it. Never cuts Claude's output short.",
   "author": { "name": "hellosverre", "url": "https://github.com/hellosverre" },
   "license": "MIT",
   "keywords": ["claude-code-mods", "claude-mods", "function-hooks", "theme", "skin"],

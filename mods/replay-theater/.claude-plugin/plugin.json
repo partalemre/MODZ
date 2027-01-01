@@ -1,6 +1,6 @@
 {
   "name": "replay-theater",
-  "description": "Replay Theater: step through the file edits of the last turn, or of any earlier turn and past session read from the saved conversations, with what each step does, the plan step it served and the changed lines in color.",
+  "description": "Plays back what the last turn changed, step by step, with the lines before and after. Earlier turns and past chats too. Opens with /replay.",
   "author": {
     "name": "Claude Code DevRel"
   },

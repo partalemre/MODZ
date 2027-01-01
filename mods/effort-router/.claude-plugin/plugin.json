@@ -1,6 +1,6 @@
 {
   "name": "effort-router",
-  "description": "Shows how hard Claude thought on each turn (effort) and which model answered; can send a simple message at a lower thinking level",
+  "description": "Shows how hard Claude thought about each turn, and with which model. If you turn it on, light requests go with less effort; one press sends a request again at your own effort.",
   "author": {
     "name": "Faik Emre Partal"
   },

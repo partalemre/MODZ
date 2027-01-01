@@ -1,6 +1,6 @@
 {
   "name": "checkpoint",
-  "description": "Quietly saves a restore point before each turn's first file change; /checkpoints lists the turns and undoes one after you confirm",
+  "description": "A quiet restore point before each turn's first change, so a turn can be undone. /checkpoints lists them. Files git ignores are not covered.",
   "author": {
     "name": "Faik Emre Partal"
   },

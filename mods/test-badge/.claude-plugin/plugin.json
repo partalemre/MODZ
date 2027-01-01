@@ -1,6 +1,6 @@
 {
   "name": "test-badge",
-  "description": "After Claude changes your code, runs the project's tests and its style-rule check (lint) on their own and shows the result in one line (tests 41/42 · style rules: 2 errors · 4s ago), with a panel that lists each failing test and where it is. It also follows the automatic checks GitHub runs on your open change request (pull request), through the gh tool.",
+  "description": "Runs your project's tests when code changes, once you allow it for the folder, and shows how they went. Offers a failed run to your next message, and watches the checks of your pull request on GitHub.",
   "author": {
     "name": "Faik Emre Partal"
   },

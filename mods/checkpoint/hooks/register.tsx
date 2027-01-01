@@ -11,7 +11,7 @@ import { withHome } from './home'
 import { pinned } from './pin'
 import { shownOf } from './stage'
 import { hookStage } from './stage-hook'
-import { armTurn, isWrite, turn, untilSafe } from './turn'
+import { armTurn, isFileTool, isWrite, turn, untilSafe } from './turn'
 import { setLang } from './lang'
 import { themeFrom } from './tidemark'
 import { META_KEY, diskFor, enabledAtom, gitOf, greetHub, homeOf, isHelperAway, metaAtom, noteFolder, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
@@ -148,7 +148,15 @@ function hookCommands(on: On, settings: Settings): void {
   on('command.run', { command: PANE }, async $ => (await askForPage($), {}))
 }
 
-// Both hooks hand the event on untouched: nothing reaches the prompt or a tool result.
+// The turn's one snapshot, begun by its first write or as that write is announced.
+async function beginPoint($: EngineInterface): Promise<void> {
+  if (!turn.isArmed || !(await read($, enabledAtom)) || !turn.isArmed) return
+  turn.isArmed = false
+  const { stored, saved } = take($, { label: turn.label, number: turn.number })
+  Object.assign(turn, { pending: stored, saved })
+}
+
+// Every hook hands the event on untouched: nothing reaches the prompt, a request or a tool result.
 function hookTurns(on: On): void {
   on('prompt.submit', async ($, e, next) => (armTurn(e.text), await noteFolder($), next(e))).catch(($, e, next) => next(e))
 
@@ -159,15 +167,27 @@ function hookTurns(on: On): void {
     if (await isHelperAway($, e)) return next(e)
     if (e.agentId === undefined) await noteFolder($)
     if (!isWrite(e)) return next(e)
-    if (turn.isArmed && (await read($, enabledAtom))) {
-      turn.isArmed = false
-      const { stored, saved } = take($, { label: turn.label, number: turn.number })
-      Object.assign(turn, { pending: stored, saved })
-    }
+    await beginPoint($)
     await untilSafe(e)
 
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  // The chat's own request names a file tool before it writes out what goes in the file, which takes seconds: the
+  // snapshot is taken meanwhile, so the write itself seldom waits for git (each of its programs is dear on Windows).
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId !== undefined || !turn.isArmed) return yield* next(e)
+    const stream = next(e)
+    for await (const chunk of stream) {
+      // Not waited for: the response goes on as it came, and a failure shows as a write's own would.
+      if (chunk.kind === 'tool' && isFileTool(chunk.name)) void noteFolder($).then(() => beginPoint($)).catch(() => undefined)
+      yield chunk
+    }
+
+    return await stream.result
+  }).catch(async function* (_$, e, next) {
+    return yield* next(e)
+  })
 
   // The turn's files and tools join its checkpoint once it ends.
   on('turn.complete', async ($, e, next) => {

@@ -6306,7 +6306,7 @@ function onTurns(on) {
     if (!e.agentId)
       await host.setTurn((cur) => ({ ...NO_TURN, ...cur, isRunning: false }));
     if (!e.agentId)
-      await hubAfterTurn(host);
+      hubAfterTurn(host);
     return result;
   });
   on("ui.message", async ($, e, next) => {

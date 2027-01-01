@@ -44,6 +44,17 @@ const matches = (want: unknown, got: unknown): boolean => {
 }
 const hears = (pattern: string, event: string): boolean =>
   pattern === event || pattern === '*' || (pattern.endsWith('.*') && event.startsWith(pattern.slice(0, -1)) && !pattern.startsWith('!')) || (pattern.startsWith('!') && !hears(pattern.slice(1), event))
+// A stream as `next(e)` hands it over: `result` settles with what it returned.
+const withResult = (stream: AsyncGenerator<Any, Any>): AsyncGenerator<Any, Any> => {
+  let settle: (value: unknown) => void = () => undefined
+  const result = new Promise(done => void (settle = done))
+  const read = async function* () {
+    const value = yield* stream
+    settle(value)
+    return value
+  }
+  return Object.assign(read(), { result })
+}
 // A session lists its skills a moment after it starts.
 const LISTING_MS = 1000
 // Answered inside the worker.
@@ -143,9 +154,9 @@ export class Engine {
     const heard = this.hooks.filter(hook => hears(hook.event, event) && (hook.matcher === null || matches(hook.matcher, e)))
     const step = (at: number, arg: Any): AsyncGenerator<Any, Any> => {
       const hook = heard[at]
-      if (hook === undefined) return core(arg)
+      if (hook === undefined) return withResult(core(arg))
 
-      return hook.run(this.dollar(hook.mod), arg, Object.assign((given: Any) => step(at + 1, given ?? arg), { event, origin: { plugin: 'engine' }, signal: new AbortController().signal }))
+      return withResult(hook.run(this.dollar(hook.mod), arg, Object.assign((given: Any) => step(at + 1, given ?? arg), { event, origin: { plugin: 'engine' }, signal: new AbortController().signal })))
     }
 
     return step(0, e)

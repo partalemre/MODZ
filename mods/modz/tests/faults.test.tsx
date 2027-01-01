@@ -9,15 +9,14 @@ import { stubWorld } from './world'
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', surface: 'desktop', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 const LOG = '/home/u/.claude/modz-presses.log'
 
-// A world whose Plan page cannot be drawn while `world.isBroken`: what the page reads first throws.
+// A world whose Plan page cannot be drawn while `world.isBroken`: the plan it reads is no plan.
 async function broken($: any, on: any) {
   const clock = mock.clock(on)
   const world = stubWorld(on, { hasOwnClock: true, env: { MODZ_LANG: 'tr', HOME: '/home/u' } })
   const state = { isBroken: true, written: {} as Record<string, string> }
   on('state.get', { plugin: 'plan-steps', key: 'tasks' }, (_: unknown, e: any, next: any) => {
-    if (state.isBroken) throw new Error('the plan cannot be read')
-
-    return next(e)
+    // A list with a hole in it: the page throws over it. (A stand-in that throws by itself is only skipped.)
+    return state.isBroken ? { value: [null] } : next(e)
   })
   onFs(on, 'fs.write', (_: unknown, e: { path: string; content?: string; text?: string }) => {
     state.written[e.path] = String(e.content ?? e.text)

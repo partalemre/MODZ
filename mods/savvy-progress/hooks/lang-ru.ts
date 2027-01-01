@@ -123,7 +123,8 @@ export const ru: Strings = {
   andMore: (first, n) => `${first} и ещё задач: ${n}`,
   stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
-  stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },
+  stripResting: { sleeping: 'отдыхает', working: 'работает', happy: 'закончил, ваш ход', worried: 'последняя работа прервана' },
+  stripAsks: 'ждёт вашего ответа',
   stripCard: { done: 'готово', now: 'идёт сейчас', next: 'следующий', by: 'Работали', task: 'Задача', where: 'Где', doing: 'Сейчас', time: 'Время', cost: 'Стоимость', main: 'Claude, сам этот чат', ended: 'закончил, уходит', failed: 'не справился, уходит', stopped: 'остановлен, уходит', gone: 'закрыт без итога, уходит' },
   stripTeam: {
     away: name => `${name} сейчас не работает`,

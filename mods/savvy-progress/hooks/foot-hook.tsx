@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { isWorldAsked, listenForWork, stripIo } from './band-io'
 import { showDimiLog, showPane } from './band-pane'
 import { footOf } from './foot'
+import { CUE_MS, cueNow } from './foot-cue'
 import { OPEN_AGENTS, OPEN_LOG } from './foot-outside'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
@@ -28,6 +29,7 @@ import type { Inks } from './shore-ink'
 import { groundIn } from './sky-look'
 import { sceneFacts } from './strip'
 import type { SceneSpec } from './strip-scene'
+import { isDone } from './strip-stones'
 
 // With the skins mod's `/skin world on` (desktop only) the session's scene stands on the message box's top edge:
 // under everything the conversation shows, the app's own task list included, with no frame around it. The engine
@@ -49,7 +51,7 @@ let isSeated = false
 // The scene as one crab's instance needs it: every crab's place and size, its own boxes, and, for the session crab's
 // instance (the one that hears the pointer and draws the one card), every crab's card lines.
 // The others' own doings are left out for an instance that does not hear, so a helper's step is told to that helper.
-const bare = (crab: FootProps['lead'], isHeard: boolean): FootProps['lead'] => (isHeard ? { ...crab, rects: [] } : { ...crab, rects: [], lines: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
+const bare = ({ sign: _, ...crab }: FootProps['lead'], isHeard: boolean): FootProps['lead'] => (isHeard ? { ...crab, rects: [] } : { ...crab, rects: [], lines: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
 export const sceneOf = (props: FootProps, only: string): FootProps => {
   const isHeard = only === props.lead.id
   const own = (crab: FootProps['lead']): FootProps['lead'] => (crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard))
@@ -93,6 +95,7 @@ let lastInks: Inks | null = null
 export const forgetFoot = (): void => {
   lastSpec = null
   lastInks = null
+  cue = null
 }
 
 // The colours the backdrop shows behind the scene (foot-ground.ts), from what the skins mod tells of its look: what
@@ -204,7 +207,21 @@ function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
   })
 }
 
-type Room = FootRoom & { now: number; inks: Inks; onBeat: (isAtWork: boolean) => void }
+// The moment that plays (foot-cue.ts): one of this session's plan alone.
+let cue: ReturnType<typeof cueNow> = null
+function cueOf($: EngineInterface, spec: SceneSpec, now: number): Pick<LifeProps, 'cue'> {
+  const last = cue
+  // Drawn with less motion asked for it simply does not move: the Client keeps its clock still (foot-life.tsx).
+  cue = cueNow(last, { ticked: spec.ticked ?? [], isAllDone: spec.steps.length > 0 && spec.steps.every(isDone), now })
+  if (cue === null) return {}
+  const { at, ...told } = cue
+  // Over, it is taken out of the drawing, so a Client loaded later does not play it again.
+  if (cue !== last) $.clock.after(CUE_MS[cue.kind], () => void redraw($))
+
+  return { cue: { ...told, age: now - at } }
+}
+
+type Room = Pick<LifeProps, 'cue'> & FootRoom & { now: number; inks: Inks; onBeat: (isAtWork: boolean) => void }
 
 // What the cards say as last told their Client. Told again at most this often: each telling is a drawing the Client has
 // to answer in time, and the words change with every step of every agent.
@@ -213,7 +230,7 @@ let told: { at: number; shape: string; props: FootProps } | null = null
 function cardsOf(props: FootProps, now: number): FootProps {
   const shape = JSON.stringify([props.cols, laidOf(props), props.lead.id, props.helpers.map(helper => helper.id)])
   if (told !== null && told.shape === shape && now - told.at < CARDS_MS) return told.props
-  const still = (crab: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
+  const still = ({ sign: _, ...crab }: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], isMoving: false, isNew: false, isLeaving: false, landsIn: 0 })
   told = { at: now, shape, props: { ...props, only: props.lead.id, isLively: false, lead: still(props.lead), helpers: props.helpers.map(still) } }
 
   return told.props
@@ -229,7 +246,7 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   const coming = comers(props, cols, { now: room.now, isMoved })
   const laid = laidOf(props)
   const ground: GroundProps = { cols, laid, air: props.air, inks }
-  const life: LifeProps = { ...ground, isLively: props.isLively }
+  const life: LifeProps = { ...ground, isLively: props.isLively, ...(room.cue === undefined ? {} : { cue: room.cue }) }
   const plan: PlanProps = { cols, laid, isAllDone: laid.steps.length > 0 && laid.steps.every(state => state === 'done') }
   const layer = { position: 'absolute', left: from, bottom: 0, width: cols }
   // Each names its module in so many words: the engine reads them off this file.
@@ -259,7 +276,7 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
       <Client key="savvy-foot" module="./foot-client.tsx" props={{ ...(isMoved ? sceneOf(props, props.lead.id) : cardsOf(props, room.now)), maxRows: room.rows }} width={cols} />
     </Box>
   ) : null
-  room.onBeat(props.isLively || props.helpers.some(crab => crab.isMoving))
+  room.onBeat(room.cue !== undefined || props.isLively || props.helpers.some(crab => crab.isMoving))
   const beat: Beat = { beat: motion.beat, t: motion.t }
   // What the Clients take is told in thousands: their words change all the time, the growth on the land should not.
   const spent = cards === null ? 0 : Math.ceil(JSON.stringify([live, cards]).length / 4000) * 4000
@@ -351,7 +368,7 @@ export function onFoot(on: On): void {
     const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec)
     platform ??= await platformOf($)
     tellScreen(platform, screen)
-    const tree = footTree(ui, spec, { ...roomOf(e.props), now, inks, onBeat: isAtWork => beatOn($, isAtWork, now) })
+    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isMoveOnly ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat: isAtWork => beatOn($, isAtWork, now) })
     lastSpec = spec
     lastInks = inks
 

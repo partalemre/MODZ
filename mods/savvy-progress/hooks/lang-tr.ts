@@ -159,7 +159,8 @@ export const tr: Strings = {
   andMore: (first, n) => `${first} ve ${n} iş daha`,
   stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-  stripResting: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'keyifli', worried: 'tedirgin' },
+  stripResting: { sleeping: 'dinleniyor', working: 'çalışıyor', happy: 'işini bitirdi, sıra sende', worried: 'son işi yarıda kaldı' },
+  stripAsks: 'senden cevap bekliyor',
   stripCard: { done: 'bitti', now: 'şu an sürüyor', next: 'sırada', by: 'Çalışan', task: 'Görevi', where: 'Nerede', doing: 'Şu an', time: 'Süre', cost: 'Maliyet', main: 'Claude, bu sohbetin kendisi', ended: 'işini bitirdi, ayrılıyor', failed: 'başarısız, ayrılıyor', stopped: 'durduruldu, ayrılıyor', gone: 'sonucu bilinmeden kapandı, ayrılıyor' },
   stripTeam: {
     away: name => `${name} şu an çalışmıyor`,

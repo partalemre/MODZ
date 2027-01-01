@@ -52,6 +52,8 @@ export type SceneSpec = {
   width: number
   crew: readonly AgentRun[]
   mood: CrabMood
+  /** A question or a permission ask of this chat's stands open: it waits on the person. */
+  isAsking?: boolean
   steps: readonly Step[]
   sky: Sky
   from?: number
@@ -158,7 +160,7 @@ function leadLines(spec: SceneSpec, lay: Layout, doing: string): CardLine[] {
 }
 
 /** The session crab's card, for a surface that draws it apart from this scene (foot.ts). */
-export const leadCard = (spec: SceneSpec): CardLine[] => leadLines(spec, layoutOf(spec), leadOf(spec, false).doing)
+export const leadCard = (spec: SceneSpec): CardLine[] => leadLines(spec, layoutOf(spec), spec.isAsking === true ? t().stripAsks : leadOf(spec, false).doing)
 
 // Feet on the ground at `x`, the drawing `w` wide.
 const standing = (x: number, w: number, body: string): string => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`

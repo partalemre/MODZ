@@ -37,13 +37,22 @@ const TRADES = ['build', 'search', 'test', 'design', 'read']
 const NOW = 10 * 3_600_000
 
 const run = (o: Record<string, unknown>) => ({ type: 'general-purpose', description: 'Draw the scene', model: 'claude-opus-5-6', effort: 'high', status: 'running', startedAt: NOW - 60_000, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 1.2, steps: 1, round: 1, toolCount: 1, lastKind: 'edit', ...o })
+// What the crab in seat `i` is at; the session's last call failed or passed where the shot says so.
+const doing = ({ kinds, moment }: Shot, i: number) => {
+  const isOver = i === 0 && (moment === 'fail' || moment === 'pass')
+
+  return { lastKind: kinds?.[i] ?? 'edit', ...(isOver ? { history: [{ tool: 'Bash', target: '', at: NOW - 9000, endAt: NOW - 1000, isError: moment === 'fail' }] } : {}) }
+}
+const cueOf = ({ moment }: Shot, age: number) => (moment === 'step' || moment === 'done' ? { cue: { id: moment, kind: moment, steps: moment === 'step' ? [2] : [6], age } } : {})
 const specOf = (shot: Shot) => ({
   width: 900,
-  crew: [run({ id: 'main', isMain: true, model: 'claude-fable-5-2', trade: 'design' })],
+  crew: shot.mood === 'working' ? [run({ id: 'main', isMain: true, model: 'claude-fable-5-2', trade: 'design', ...doing(shot, 0) })] : [],
+  home: 'fable',
   mood: shot.mood,
-  steps: Array.from({ length: 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < 3 ? 'completed' : i === 3 ? 'in_progress' : 'pending' })),
+  isAsking: shot.moment === 'ask',
+  steps: Array.from({ length: 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < 3 || shot.moment === 'done' ? 'completed' : i === 3 ? 'in_progress' : 'pending' })),
   sky: asSky(shot),
-  helpers: Array.from({ length: shot.helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model: MODELS[i], trade: TRADES[i] }), motion: '' })),
+  helpers: Array.from({ length: shot.helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model: MODELS[i], trade: TRADES[i], ...doing(shot, i + 1) }), motion: '' })),
   now: NOW,
 })
 
@@ -88,7 +97,7 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0): string {
   const props = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
   const laid = laidOf(props)
   const ground = { cols: room.cols, laid, air: props.air, inks }
-  const scene = stillScene({ Box: 'Box', Text: 'Text' }, { props, ground, life: { ...ground, isLively: true }, plan: { cols: room.cols, laid, isAllDone: false }, inks, isMoved: false, spent: 0, beat: { beat, t: beat * BEAT.ticks } })
+  const scene = stillScene({ Box: 'Box', Text: 'Text' }, { props, ground, life: { ...ground, isLively: true, ...cueOf(shot, ms) }, plan: { cols: room.cols, laid, isAllDone: shot.moment === 'done' }, inks, isMoved: false, spent: 0, beat: { beat, t: beat * BEAT.ticks } })
   const layers = [scene.back, ...scene.helpers, scene.plan, scene.lead].map(layer => html(layer, on.cell)).join('')
   const left = LIST + (pane - wide) / 2
 

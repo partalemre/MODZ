@@ -47,6 +47,8 @@ export type StripIo = {
   // ran that started one: the scene joins them to this chat's couriers (outside-join.ts).
   outside: () => Promise<{ runs: readonly OutsideRun[]; root: string; claims: readonly OutsideClaim[]; hasLog?: boolean }>
   mood: () => Promise<CrabMood>
+  // Whether a question or a permission ask of this chat's stands open.
+  isAsking: () => Promise<boolean>
   // Writes this mod's `teamShown`: the room whose teammate chip is drawn, or null.
   // Drawing is pure (the engine refuses a write made while ui.render runs), so `write` is done just after the draw.
   teamShown: { read: () => Promise<unknown>; write: (value: { roomId: string } | null) => void }
@@ -63,7 +65,7 @@ const FULL = 100
 const MINUTE_MS = 60_000
 
 // `cost` is null where the engine keeps no cost ledger or its answer failed: unknown, never a made-up $0.
-type Facts = { cost: number | null; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
+type Facts = { cost: number | null; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; isAsking: boolean; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
 
 // Another mod's list, read at the boundary: anything that is not a step is left out.
 const stepsFrom = (value: unknown): Step[] =>
@@ -106,6 +108,7 @@ async function factsOf(io: StripIo): Promise<Facts> {
     all,
     crew: all.filter(isWorking),
     mood: await io.mood(),
+    isAsking: await io.isAsking(),
     steps: stepsFrom(await io.plan().catch(() => undefined)),
     limits: withPace((usage?.rateLimits ?? []).flatMap(limit => runwayOf(limit, now) ?? []), await io.pace().catch(() => undefined)),
     now,
@@ -168,6 +171,7 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
     crew: facts.crew.filter(a => a.isMain === true),
     ...(home === undefined ? {} : { home }),
     mood: facts.mood,
+    isAsking: facts.isAsking,
     steps: facts.steps,
     sky,
     ...(from === undefined ? {} : { from }),

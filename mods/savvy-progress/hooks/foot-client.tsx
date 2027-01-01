@@ -4,9 +4,11 @@ import type { Air } from './foot-air'
 import { card, fitSpot, pressOnCard } from './foot-card'
 import type { Room } from './foot-card'
 import { cellWidth } from './foot-grain'
-import { FOOT_CELL, INK, ink } from './foot-ink'
-import { FOOT_CEIL, FOOT_ROWS, GRID, STEP_SPOT, crabsOf, dotFor, nearest, spots } from './foot-lay'
+import { FOOT_CELL, ink } from './foot-ink'
+import { FOOT_CEIL, FOOT_ROWS, GRID, STEP_SPOT, CROWD, crabsOf, dotFor, layout, nearest, spots } from './foot-lay'
 import type { Place, Spot } from './foot-lay'
+import { signBoxes, signSize } from './foot-sign'
+import type { Sign } from './foot-sign'
 
 export { FOOT_CELL } from './foot-ink'
 export { FOOT_CEIL, FOOT_ROWS, crabPlaces, nearest } from './foot-lay'
@@ -26,9 +28,9 @@ export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: 
 export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 /** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
-/** `size`: how big it stands, 1 being the grid at DOT points a pixel (species.ts). `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
+/** `sign`: the picture over its head, what it is at right now (foot-sign.tsx). `size`: how big it stands, 1 being the grid at DOT points a pixel (species.ts). `isMoving`: at work, so its legs step; `isNew`: just started; `isLeaving`: just ended; `landsIn`: how many
  *  milliseconds from now it stands at its place, 0 once there (until then hooks/foot-arrive.tsx draws it coming). */
-export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number }
+export type FootCrab = { id: string; size: number; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean; landsIn: number; sign?: Sign }
 /** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `count`: the plan's place in
  *  figures ("4/7"), flown on the flag; none with no plan. `air`: the sky's part in the scene (foot-air.ts).
  *  `only`: the one crab this instance draws, by its id; absent, all of the scene. A crab to an instance keeps each
@@ -42,6 +44,8 @@ export type FootProps = { cols: number; steps: FootStep[]; stand: number; count?
 // The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
 const STRIDE = 9
+// A crab that waits on the person stands still; only its sign moves, this slowly.
+const ASK_STRIDE = 27
 // A card stays open this long after the pointer is found off its crab: the region grows as the card opens, and for a
 // moment that can put the pointer beside it. The owner saw a card open and shut over and over under a still pointer
 // (2026-12-07). The wait and the pad over the crab (HIT) both stand against it. Going from one crab to another is no
@@ -119,7 +123,7 @@ function ticked(cur: Local, surface: Surface): Local | undefined {
   const now = footClock.now()
   // Drawn again when a helper lands, and when the legs change: a working scene redraws a few times a second.
   const isLanding = crabsOf(cur.ref.props).some(crab => cur.ref.shown[crab.id] !== true && isThere(cur.ref, crab, now))
-  const isStep = cur.ref.beat % STRIDE === 0 && ownCrabs(cur.ref.props).some(crab => crab.isMoving)
+  const isStep = ownCrabs(cur.ref.props).some(crab => (crab.isMoving && cur.ref.beat % STRIDE === 0) || (crab.sign === 'ask' && cur.ref.beat % ASK_STRIDE === 0))
 
   return isLanding || isStep ? { ...cur, stride: cur.stride + (isStep ? 1 : 0), landed: cur.landed + (isLanding ? 1 : 0) } : undefined
 }
@@ -204,16 +208,31 @@ function spotAt(ref: Local['ref'], room: Room, event: ClientPointerEvent): Spot 
 // How each part moves at the two strides, in grid pixels up: the legs lift in turn, the body bobs down, what it
 // carries behind sways down against the bob, and what it holds (any other part) dips while the body is up. Nothing
 // rises over where it stands at rest: a 2-point crab's top row already touches FOOT_CEIL (second review, 2026-12-07).
-const STEP: Record<string, [up: number, down: number]> = { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }
-const HELD: [up: number, down: number] = [-1, 0]
+type Gait = { by: Record<string, [up: number, down: number]>; held: [up: number, down: number]; aside?: number }
+// Work done with the claws walks on the spot; a reader nods over its page; a searcher looks to one side and back; any
+// other keeps its feet still and moves what it holds.
+const WALK: Gait = { by: { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }, held: [-1, 0] }
+const STAND = { la: [0, 0], lb: [0, 0], bd: [0, 0], bk: [-1, 0] } satisfies Gait['by']
+const GAITS: Partial<Record<Sign, Gait>> = {
+  read: { by: { ...STAND, bd: [0, -1], bk: [0, -1] }, held: [0, -1] },
+  search: { by: STAND, held: [-1, 0], aside: 1 },
+  web: { by: STAND, held: [-1, 0] },
+  message: { by: STAND, held: [0, -2] },
+  agent: { by: STAND, held: [0, -2] },
+  wait: { by: STAND, held: [0, 0] },
+  other: { by: { ...STAND, bd: [0, -1] }, held: [0, -1] },
+}
+const LEGS = ['la', 'lb']
 
 // One crab's pixels at its size, stepping while it works. A part on the grid's top rows never lifts past row 0. It
 // does not rise under the pointer: only the session crab's instance hears it, and the card's notch says whose it is.
 /** One crab's boxes on its grid at one of the two strides; at rest, both are the same. */
 export function crabFrame(crab: FootCrab, isUp: boolean): FootRect[] {
-  const stepOf = (group: string, y: number): number => (!crab.isMoving ? 0 : Math.min(y, (STEP[group] ?? HELD)[isUp ? 0 : 1]))
+  const gait = (crab.sign === undefined ? undefined : GAITS[crab.sign]) ?? WALK
+  const stepOf = (group: string, y: number): number => (!crab.isMoving ? 0 : Math.min(y, (gait.by[group] ?? gait.held)[isUp ? 0 : 1]))
+  const aside = (group: string): number => (crab.isMoving && !isUp && !LEGS.includes(group) ? (gait.aside ?? 0) : 0)
 
-  return crab.rects.map(([x, y, wide, tall, c, group]): FootRect => [x, y - stepOf(group, y), wide, tall, c, group])
+  return crab.rects.map(([x, y, wide, tall, c, group]): FootRect => [x + aside(group), y - stepOf(group, y), wide, tall, c, group])
 }
 
 function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
@@ -224,42 +243,53 @@ function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local
   )
 }
 
-// The session crab's thought while it works: a small pill beside its head, three dots in it, on the side its helpers
-// do not stand on, and never over the crab's own top. `tail`: the little bubble towards the crab, past the pill's side.
-const PILL = { w: 29, h: 15, drop: 11, dot: 3, dots: [6.5, 13, 19.5], tail: 1 }
+// The session crab's sign stands beside its head, on the side its helpers do not stand on, and never over the crab's
+// own top; a helper's stands over its head, so crabs side by side keep their own. `drop`: how far under the crab's top
+// the session's begins; `tuck`: how far it comes in over the crab where it must stand on its helpers' side; `over`: how far over a helper's head its own floats where there is room.
+const SIGN = { drop: 11, tuck: 10, over: 3, tail: 1, nod: 1 }
 
-/** Where the thought's pill stands, in points: on `side` if it fits inside the scene, else on the other side, and at
- *  worst held inside the scene's ends; never over FOOT_CEIL. */
-export function pillAt(at: Spot, way: { side: number; wide: number }): Place & { side: number } {
-  const xOf = (side: number): number => (side > 0 ? at.x + at.half : at.x - at.half - PILL.w)
-  const isInside = (side: number): boolean => xOf(side) - PILL.tail >= 0 && xOf(side) + PILL.w + PILL.tail <= way.wide
+/** Where the session crab's sign stands, in points: on `side` if it fits before `wide`, the scene's end or the plan's
+ *  flag, else on the other side, and at worst held inside the scene's ends; never over FOOT_CEIL. */
+export function pillAt(at: Spot, way: { side: number; wide: number; w: number; h: number }): Place & { side: number } {
+  const xOf = (side: number): number => (side > 0 ? at.x + at.half : at.x - at.half - way.w)
+  const isInside = (side: number): boolean => xOf(side) - SIGN.tail >= 0 && xOf(side) + way.w + SIGN.tail <= way.wide
   const side = [way.side, -way.side].find(isInside) ?? way.side
-  const x = Math.max(PILL.tail, Math.min(way.wide - PILL.w - PILL.tail, xOf(side)))
+  const tuck = side === way.side ? 0 : -side * SIGN.tuck
+  const x = Math.max(SIGN.tail, Math.min(way.wide - way.w - SIGN.tail, xOf(side) + tuck))
 
-  return { x, lift: Math.min(at.lift + at.tall - PILL.drop, FOOT_CEIL - PILL.h), side }
+  return { x, lift: Math.min(at.lift + at.tall - SIGN.drop, FOOT_CEIL - way.h), side }
 }
 
-function thought(ui: Ui, at: Spot, way: { rows: number; side: number; wide: number }) {
-  const { rows } = way
-  const pill = pillAt(at, way)
-  const side = pill.side
-
-  return [
-    ink(ui, rows, { key: 'th1', x: pill.x + 2.5, lift: pill.lift, w: PILL.w - 5, h: PILL.h, c: 'subtle' }),
-    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2.5, w: PILL.w, h: PILL.h - 5, c: 'subtle' }),
-    ...PILL.dots.map(dx => ink(ui, rows, { key: `th${dx}`, x: pill.x + dx, lift: pill.lift + 6, w: PILL.dot, h: PILL.dot, c: INK.run })),
-    ink(ui, rows, { key: 'th3', x: side > 0 ? pill.x - 1 : pill.x + PILL.w - 2.5, lift: pill.lift - 4, w: 3, h: 3, c: 'subtle' }),
-  ]
-}
-
-
-// The thought goes away from the helpers; with none, to the side with more room.
-const thoughtSide = (crabs: Spot[], cols: number): number => {
+// The session's sign goes away from the helpers; with none, to the side with more room.
+const signSide = (crabs: Spot[], cols: number): number => {
   const [lead, helper] = crabs
   if (lead === undefined) return 1
   if (helper !== undefined) return helper.x > lead.x ? -1 : 1
 
   return lead.x > (cols * cellWidth()) / 2 ? -1 : 1
+}
+
+/** The sign of the crab in seat `i` (the session's is 0) as its boxes, none for a crab with nothing to tell. */
+export function signOver(ui: Ui, props: FootProps, at: { seat: number; rows: number; isUp: boolean }): unknown[] {
+  const crab = crabsOf(props)[at.seat]
+  const all = spots(props, props.cols).crabs
+  const spot = all[at.seat]
+  if (crab?.sign === undefined || spot === undefined) return []
+  const isLead = at.seat === 0
+  const wide = props.cols * cellWidth()
+  const size = signSize(crab.sign, isLead)
+  const base = { key: 'th', sign: crab.sign, isLead, isPlain: !isLead && props.helpers.length >= CROWD, isUp: at.isUp, rows: at.rows }
+  if (!isLead) {
+    const x = Math.max(0, Math.min(wide - size.w, spot.x - size.w / 2))
+
+    return signBoxes(ui, { ...base, x, lift: Math.min(spot.lift + spot.tall + SIGN.over, FOOT_CEIL - size.h), tail: { x: spot.x - x, lift: -2 } })
+  }
+  // The flag past the last step carries the plan's count: the sign never covers it.
+  const end = props.count === undefined ? wide : layout(props, props.cols).flag
+  const pill = pillAt(spot, { side: signSide(all, props.cols), wide: end, w: size.w, h: size.h })
+  const nod = crab.sign === 'ask' && !at.isUp ? SIGN.nod : 0
+
+  return signBoxes(ui, { ...base, x: pill.x, lift: pill.lift - nod, tail: { x: pill.side > 0 ? 5 : size.w - 5, lift: -2 } })
 }
 
 // The unseen pads over every crab that stands and every step's mark, for the instance that hears the pointer: a
@@ -290,7 +320,6 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const all = spots(props, cols)
   const heard = heardSpots(ref, all, now)
   const open = state.hover === '' ? undefined : openSpot(ref, room, state.hover)
-  const lead = hears(props) ? all.crabs[0] : undefined
 
   return (
     <Box width={cols} height={room.rows}>
@@ -300,7 +329,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
         return at === undefined || !isThere(ref, crab, now) ? null : pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
       })}
       {pads(ui, { rows: room.rows, spots: [...heard.crabs, ...heard.steps], isOpen: open !== undefined })}
-      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, lead, { rows: room.rows, side: thoughtSide(all.crabs, cols), wide: cols * cellWidth() }) : null}
+      {crabsOf(props).map((crab, seat) => (ownCrabs(props).includes(crab) && open === undefined && isThere(ref, crab, now) ? signOver(ui, props, { seat, rows: room.rows, isUp: state.stride % 2 === 0 }) : null))}
       {open === undefined ? null : card(ui, open, { ...room, isPinned: isPinned(state) })}
     </Box>
   )

@@ -8,7 +8,7 @@ Her iş `gelistirme` dalına ayrı PR olarak girer. Biten işin yanına tarih ve
 Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir kıyı oldu; her saat, hava, mevsim ve açık tema kendi renklerinde. İkisi de ancak çizilerek görüldü; gerçek pencerede denenecekler PR'da.
 
 Sırada:
-1. **Anlam.** Sahne işi anlatsın: araştıran, yazan, test eden ajan farklı hareket etsin; adım bitince, test düşünce, izin beklenince ve iş tamamlanınca kendine özgü kısa bir an yaşansın.
+1. **Anlam** (1 Ocak 2027). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
 2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol ve sahnenin yedek çizimleri hâlâ eski araziyi kullanıyor (`strip-land.ts`).
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 

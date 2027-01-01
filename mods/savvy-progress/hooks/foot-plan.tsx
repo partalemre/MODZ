@@ -2,7 +2,7 @@ import type { ClientModule, ClientSurface } from 'claude-code'
 
 import { FOOT_CELL, cellWidth, dotOf, screenScale, snap } from './foot-grain'
 import { cells, ink } from './foot-ink'
-import { FLAG, FOOT_ROWS, GROUND, crabGround, flagWide, layout } from './foot-lay'
+import { CROWD, FLAG, FOOT_ROWS, GROUND, crabGround, flagWide, layout } from './foot-lay'
 import type { LaidFacts } from './foot-lay'
 import { spriteBoxes } from './foot-sprite'
 
@@ -25,8 +25,11 @@ export const PLAN_INK = { gold: '#F2C14E', goldDeep: '#8A6118', violet: '#B19CF3
 const BADGE = { rows: ['..ooooo..', '.offfffo.', 'offfffffo', 'offfffffo', 'offfffffo', 'offfffffo', 'offfffffo', '.offfffo.', '..ooooo..'], size: 1.5 }
 const TICK = ['....x', '...xx', 'x.xx.', 'xxx..', '.x...']
 const DIGITS = ['xxx x.x x.x x.x xxx', '.x. xx. .x. .x. xxx', 'xxx ..x xxx x.. xxx', 'xxx ..x .xx ..x xxx', 'x.x x.x xxx ..x ..x', 'xxx x.. xxx ..x xxx', 'xxx x.. xxx x.x xxx', 'xxx ..x ..x .x. .x.', 'xxx x.x xxx x.x xxx', 'xxx x.x xxx ..x xxx'].map(rows => rows.split(' '))
-// A plan of more steps than this sets its steps as plain studs on the road, so the badges do not crowd it.
+// A plan of more steps than this sets its steps as plain studs on the road, so the badges do not crowd it; fewer with
+// a crowd of helpers on it.
 export const BADGES_MAX = 12
+const BADGES_CROWD = 7
+const isStudded = ({ steps, helpers }: LaidFacts): boolean => steps.length > (helpers.length >= CROWD ? BADGES_CROWD : BADGES_MAX)
 const STUD = { w: 5, h: 6 }
 const ROAD = { h: 3 }
 
@@ -59,7 +62,7 @@ function badge(ui: Ui, at: { key: string; x: number; boxes: ReturnType<typeof sp
 function step(ui: Ui, props: PlanProps, at: { i: number; x: number }) {
   const state = props.laid.steps[at.i]
   const key = `m${at.i}`
-  if (props.laid.steps.length > BADGES_MAX) {
+  if (isStudded(props.laid)) {
     const c = state === 'done' ? PLAN_INK.gold : state === 'now' ? PLAN_INK.violet : PLAN_INK.pale
 
     return [ink(ui, ROWS, { key: `${key}o`, x: at.x - STUD.w / 2 - 1, lift: 0, w: STUD.w + 2, h: STUD.h + 1, c: PLAN_INK.rim }), ink(ui, ROWS, { key, x: at.x - STUD.w / 2, lift: 0, w: STUD.w, h: STUD.h, c })]

@@ -26,6 +26,7 @@ import { pacer, stir } from './rest'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const self = atom({ plugin: 'savvy-progress', key: 'self' } as const, null)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
+const asking = atom({ plugin: 'savvy-progress', key: 'asking' } as const, false)
 
 type On = Parameters<Register>[0]
 
@@ -170,6 +171,7 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
     const project = await projectName($, cwd)
     const prev = await read($, self)
     await update($, self, () => (prev ? { ...prev, project, endedId: undefined } : { ...blankSelf(at), project }))
+    await tellAsking($)
   } catch (error) {
     log($, 'other chats and the crab wait for the next beat', error)
   }
@@ -204,10 +206,23 @@ async function crabEnded($: EngineInterface, reason: TurnEnd): Promise<void> {
   }
 }
 
+// Whether this chat waits on the person, for the scene: its own value, since `self` changes with every heartbeat. An
+// ask answered within a moment (by a rule, by the app's own judge) never shows.
+const ASK_SHOWN_MS = 1200
+async function tellAsking($: EngineInterface): Promise<void> {
+  const isAsking = ((await read($, self))?.asks.length ?? 0) > 0
+  if ((await read($, asking)) !== isAsking) await update($, asking, () => isAsking)
+}
+const askOpened = async ($: EngineInterface, id: string): Promise<void> => {
+  await changeAndPublish($, prev => withAsk(prev, id))
+  $.clock.after(ASK_SHOWN_MS, () => void tellAsking($).catch(error => log($, 'the scene did not hear of an ask', error)))
+}
+
 // A tool call resolved (run or refused): a permission ask or a question it opened waits no more.
 async function askClosed($: EngineInterface, id: unknown): Promise<void> {
   if (typeof id !== 'string' || !(await read($, self))?.asks.includes(id)) return
   await changeAndPublish($, prev => withoutAsk(prev, id))
+  await tellAsking($)
 }
 
 function onSession(on: On): void {
@@ -223,6 +238,7 @@ function onSession(on: On): void {
       await $.store.delete(keyOf(e.sessionId))
       const at = await $.clock.now()
       await update($, self, prev => ({ ...blankSelf(at), project: prev?.project ?? '', endedId: e.sessionId }))
+      await tellAsking($)
     } catch (error) {
       log($, 'heartbeat not removed', error)
     }
@@ -247,6 +263,7 @@ function onTurns(on: On): void {
     if (e.agentId !== undefined) return result
     expectTitle()
     await changeAndPublish($, prev => ({ ...prev, isWorking: false, asks: [] }))
+    await tellAsking($)
     await crabEnded($, e.reason)
     return result
   }).catch(($, e, next) => next(e))
@@ -257,14 +274,14 @@ function onAsks(on: On): void {
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
     const id = e.tool_use_id
-    if (verdict.decision === 'ask' && id !== undefined) await changeAndPublish($, prev => withAsk(prev, id))
+    if (verdict.decision === 'ask' && id !== undefined) await askOpened($, id)
     return verdict
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: ANY_TOOL }, async ($, e, next) => {
     stir()
     const id = (e as { tool_use_id?: unknown }).tool_use_id
-    if (typeof id === 'string' && e.tool === QUESTION_TOOL) await changeAndPublish($, prev => withAsk(prev, id))
+    if (typeof id === 'string' && e.tool === QUESTION_TOOL) await askOpened($, id)
     try {
       return await next(e)
     } finally {

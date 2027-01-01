@@ -30,6 +30,9 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - `tsc` is skipped until `mods/<mod>/.claude-plugin/types` exists; the engine writes it when it loads the mod.
 - The engine finds state by reading literals in each file, not by following imports: every file names the state it reads.
 - A Button needs a real text label; a blank one has no width.
+- A mod's tests import nothing from outside the mod's folder; the engine refuses the file.
+- On Windows a test's file stand-in gets native paths: `/w/a.ts` arrives as `D:\w\a.ts`. Register it with `onFs` (`tests/on-fs.ts`), or with plain `on` when the test's world is a Windows one.
+- The engine reads the system's time zone, not `TZ`.
 
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.
 - A session's start waits for every `session.start` hook, one inside the other: a program one of them waits for holds the whole start. Starting one is dearer on Windows; how much on the laptop is not measured yet.

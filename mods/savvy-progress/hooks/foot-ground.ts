@@ -10,8 +10,7 @@ import type { Sky } from './sun'
 // The foot scene's own inks (hooks/foot-hook.tsx). The scene floats over the end of the conversation, and what it does not
 // paint lets the words through: scrolled up, lines of text ran through the crabs. So the scene's sand (foot-still.tsx) is
 // solid, and the words pass behind it. It is the beach of the window's backdrop going on: the same inks, as the glass over
-// the backdrop lets them through, so no edge shows where the one ends and the other begins (the owner asked for one
-// picture, 2027-01-01).
+// the backdrop lets them through, so no edge shows where the one ends and the other begins.
 
 // What stands on the sand here is as near as the crabs are, and no words lie over it: it keeps more light and colour
 // than the same thing far down the beach, half the way to the crabs' own.

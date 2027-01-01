@@ -29,12 +29,12 @@ const HOURS: Record<Phase, Hour> = {
   },
   dusk: {
     sky: ['#2a1a66', '#5a2470', '#86304e', '#8c4a22'], sun: '#8d5632', halo: '#8d4a20', lit: '#9a5650', cloud: '#793a63', belly: '#4f2a68',
-    isle: ['#64305f', '#48265c', '#2e1f4c'], isleLit: '#7a3a48', sea: ['#7a3448', '#4c2860', '#2c2358'], wave: '#8a4a52', road: '#8c6a3a', foam: '#8a6a78',
+    isle: ['#64305f', '#48265c', '#2e1f4c'], isleLit: '#4c3350', sea: ['#7a3448', '#4c2860', '#2c2358'], wave: '#8a4a52', road: '#8c6a3a', foam: '#8a6a78',
     sand: ['#5e3c48', '#6d4650', '#49303f'], leaf: ['#5a4458', '#3a3050', '#261f40'], house: '#6d5564', roof: '#5a2b40', lamp: '#8d6a3c',
   },
   night: {
     sky: ['#0b1030', '#101a48', '#182a5e', '#24406c'], sun: '#8a8a82', halo: '#3c5088', lit: '#4a5c8c', cloud: '#2c3c6c', belly: '#1c2850',
-    isle: ['#1c3260', '#142650', '#0e1b3a'], isleLit: '#22406c', sea: ['#1a3564', '#10264f', '#0c2046'], wave: '#33568a', road: '#7c8290', foam: '#6c84a4',
+    isle: ['#1c3260', '#142650', '#0e1b3a'], isleLit: '#17304f', sea: ['#1a3564', '#10264f', '#0c2046'], wave: '#33568a', road: '#7c8290', foam: '#6c84a4',
     sand: ['#2a2f4c', '#343a5a', '#1f2440'], leaf: ['#25506a', '#1a3a54', '#12283f'], house: '#3c4466', roof: '#2c2a4a', lamp: '#8d7a45',
   },
 }

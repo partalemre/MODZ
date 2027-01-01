@@ -177,7 +177,7 @@ test('desktop: the scene a look names is drawn as one moving frame, kept as time
 
   expect(svg?.props?.isInteractive).toBe(true)
   expect(svg?.props?.source).not.toContain('<g class="b-em"')
-  expect(String(svg?.props?.alt)).toContain('gökyüzü')
+  expect(String(svg?.props?.alt)).toContain('kıyı')
   // A minute on nothing it shows has changed: the very same drawing, so the app keeps its frame.
   await clock.advance(60 * SECOND)
   expect((await (await mount()).find({ type: 'Svg' }))?.props?.source).toBe(svg?.props?.source)

@@ -4,15 +4,15 @@ permissions: { contents: read }
 env: { TZ: Europe/Istanbul }
 jobs:
   mods:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest], mod: [savvy-progress, skins, modz] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest], ref: [head, base], mod: [savvy-progress, skins, modz] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref == 'base' && github.event.pull_request.base.sha || '' }}" }
       - run: npm install -g @anthropic-ai/claude-code@2.1.358
       - run: |
           claude plugin test mods/${{ matrix.mod }} > out.txt 2>&1 && code=0 || code=$?
-          grep -v '@@TREE@@' out.txt | tail -c 400000 || true
-          echo "== FAILED"; grep '^(fail)' out.txt || true
+          grep -v '@@' out.txt | cut -c1-400 || true
           exit $code

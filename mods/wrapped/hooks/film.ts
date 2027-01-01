@@ -4,7 +4,7 @@ import { ease, H, W } from './film-parts'
 import { scoreFor } from './score'
 import { segments, slidesFor } from './story'
 import type { Slide } from './story'
-import { toPic } from './kit/svg'
+import type { SvgPic } from './kit/svg'
 
 // The film: the story's pages one after another, each next page sliding up over the last. Sixty frames a second, for
 // the moves and the counters; crabs keep their pixel gait. A frame the same as the one before is not drawn twice.
@@ -42,7 +42,15 @@ export function frameAt(spec: CardSpec, slides: Slide[], frame: number): string 
   }
   const body = frameBody(spec, slides, { index, t: Math.min(t, (slides[index] as Slide).dur), step: Math.floor((frame * STEP_FPS) / FPS) })
 
-  return standalone(toPic({ body, width: W, height: H, alt: '' }))
+  return standalone(frameSvg(body))
+}
+
+// A frame is a picture of its own with no <style>: `toPic` would work out the motion rules of thousands of frames only
+// for `standalone` to drop them, which was most of a film's time.
+function frameSvg(body: string): SvgPic {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="">${body}</svg>`
+
+  return { source, width: W, height: H, alt: '' }
 }
 
 export type FilmIo = {

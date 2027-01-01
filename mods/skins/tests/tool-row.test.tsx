@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { doneOf, plainCall } from '../hooks/kit/plain'
 import { modzRow } from './modz-beneath'
 import { runSkin, start, stubEngine } from './world'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The desktop tool row says what the call does before what tool it used: the owner could not read rows that led
 // with "Bash" or "Read" in a colour of their own.

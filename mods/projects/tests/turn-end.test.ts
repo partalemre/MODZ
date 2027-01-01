@@ -3,7 +3,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { boardOfScript, dataScript } from '../hooks/board'
 import { ledgerPath, pageDataPath } from '../hooks/page-key'
 import type { Project, Snapshot } from '../types'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The chat's own turn end, not a helper's, brings its project's page and board row up to date, after the hook returned.
 

@@ -15,7 +15,7 @@ import type { LiveRun } from '../hooks/outside-live'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
 import { PANE, SECOND, finish, pageText, setup, spawn, test, tool } from './fixtures'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 const MINUTE = 60 * SECOND
 const STARTED = 1_800_000_000_000

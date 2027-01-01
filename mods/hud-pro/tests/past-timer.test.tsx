@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { PAST_REFRESH_MS } from '../hooks/past-hook'
 import { start, stubSession } from './stubs'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The history read costs a scan of the transcripts: it runs only while the pane or the hub's Usage page that shows
 // it is up, stops when neither is, and at the session's end, and two never run at once.

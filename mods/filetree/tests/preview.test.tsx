@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }

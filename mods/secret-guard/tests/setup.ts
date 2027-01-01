@@ -1,5 +1,5 @@
 // The engine beneath secret-guard in tests: files, git answers, the dialog answered with `choice`.
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // `env` is what `$.env.get` answers: MODZ_LANG=tr for the Turkish tests, unset for the English ones.
 export type Setup = { /** git answers cut at the engine's output cap, by key. */ truncated?: string[]; /** Where the session works now (`/work` when not given), and each folder git was started in. */ cwd?: string; gitDirs?: string[]; /** Folders that are not there: git started in one fails to spawn. */ missing?: string[]; choice: string; env: Record<string, string>; asked: string[]; files: Record<string, string>; ran: any[]; git: Record<string, string>; cards: string[][]; trees: any[]; dialogs: any[]; theme: string; surface: 'terminal' | 'desktop'; columns?: number; surfaces?: string[]; statuses: (string | undefined)[]; stored: unknown[]; drawn?: unknown }

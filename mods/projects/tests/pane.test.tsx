@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import type { Project, Snapshot } from '../types'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 const TURKISH = /[çğıöşüİ]/
 const COUNTS = { open: 14, doing: 4, written: 4, live: 150, seen: 47, dropped: 3, next: [{ id: 'R9', text: 'Export button', state: 'doing' as const }], done: [], changedAt: '' }

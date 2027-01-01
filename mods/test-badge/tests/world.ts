@@ -1,5 +1,5 @@
 import { mock } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The host test-badge runs against: a package.json project whose checks fail, and the engine's answers.
 

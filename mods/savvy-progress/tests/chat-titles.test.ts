@@ -3,7 +3,7 @@ import { expect } from 'claude-code/testing'
 import { HEARTBEAT_MS } from '../hooks/chats'
 import { TITLE_FOUND_MS, TITLE_TAIL_BYTES, isDue, isSessionId, sidebarTitleOf } from '../hooks/chat-titles'
 import { test, mainEnd, mainStart, setup } from './fixtures'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // Each chat named as the app's sidebar names it, from its own transcript's title lines: the file's end where its path
 // is known, else one `find`+`grep` (a stand-in here), never more often than the cache allows.

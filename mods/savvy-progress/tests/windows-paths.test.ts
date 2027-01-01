@@ -7,7 +7,7 @@ import { filesMarkdown } from '../hooks/log'
 import { touchFile, touchedPaths } from '../hooks/touched'
 import type { AgentRun } from '../types'
 import { setup, test } from './fixtures'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The same surfaces on Windows, whose tools name a file `C:\proj\a.ts`: its step keeps the path, its name links to it
 // and its hover card is read, as on macOS.

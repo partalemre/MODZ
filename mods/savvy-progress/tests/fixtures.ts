@@ -1,5 +1,5 @@
 import { mock, test as engineTest } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // Each engine test boots a session; on a loaded machine (a full `modz check`) the 5 s default trips. Same budget as filetree.
 const TEST_BUDGET = { timeoutMs: 20_000 }

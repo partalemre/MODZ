@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { readGit } from '../hooks/collect'
 import type { Io } from '../hooks/collect'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // What a refresh costs and leaves behind: the hub card, the "scanning" line, the error line and git's commands.
 const REFRESH_MS = 120_000

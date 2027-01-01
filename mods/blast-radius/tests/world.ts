@@ -1,6 +1,6 @@
 import { mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // A stand-in for Claude Code under the plugin: process runs answered from a table,
 // the pane opened or not, sleeps that a test may hold open.

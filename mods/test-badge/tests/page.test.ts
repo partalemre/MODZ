@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The Tests page the MODZ hub draws in its own pane: /test-badge details asks the hub for it, the hub's stage closes
 // this mod's own pane, and a press on the page (modz.act) does what the pane's own button does.

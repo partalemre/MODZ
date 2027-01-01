@@ -1,4 +1,5 @@
 import { mock } from 'claude-code/testing'
+import { onFs } from './on-fs'
 
 // The figures awk would print for one year, and the engine's edges the pane meets.
 
@@ -54,18 +55,18 @@ export function world(on: any, o: { awk: { exitCode: number; stdout: string; std
 
     return { value: undefined }
   })
-  on('fs.list', (_: unknown, e: any) => ({ value: e.path.endsWith('projects') ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0 }] : [{ name: 'abc.jsonl', kind: 'file', size: 9, mtimeMs: Date.UTC(2030, 0, 2) }] }))
+  onFs(on, 'fs.list', (_: unknown, e: any) => ({ value: e.path.endsWith('projects') ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0 }] : [{ name: 'abc.jsonl', kind: 'file', size: 9, mtimeMs: Date.UTC(2030, 0, 2) }] }))
   // The finished video (kit/file-open.ts sends it to QuickTime Player): only it is there.
-  on('fs.stat', (_: unknown, e: any) => {
+  onFs(on, 'fs.stat', (_: unknown, e: any) => {
     if (e.path.endsWith('.jsonl') && o.chat !== undefined) return { value: { kind: 'file', size: o.chat.length, mtimeMs: 0, isLink: false } }
     if (!/\.mp4$/.test(e.path)) throw new Error(`ENOENT ${e.path}`)
     return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 0, isLink: false } }
   })
-  on('fs.read', (_: unknown, e: any) => {
+  onFs(on, 'fs.read', (_: unknown, e: any) => {
     if (!e.path.endsWith('.jsonl') || o.chat === undefined) throw new Error(`ENOENT ${e.path}`)
     return { value: o.chat.slice(e.offset ?? 0, (e.offset ?? 0) + (e.length ?? o.chat.length)) }
   })
-  on('fs.write', (_: unknown, e: any) => {
+  onFs(on, 'fs.write', (_: unknown, e: any) => {
     written.set(e.path, e.text)
 
     return { value: undefined }

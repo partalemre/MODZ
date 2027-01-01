@@ -1,5 +1,5 @@
 import { mock } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The engine stand-ins the filetree tests share: one repo folder, its git, and the session around it.
 

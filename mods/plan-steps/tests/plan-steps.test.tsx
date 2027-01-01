@@ -1,5 +1,5 @@
 import { expect, mock, test as baseTest } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The footer line is off by default (the session strip shows the plan); these tests read it, so it is asked for.
 const ASKED = { statusLine: true }

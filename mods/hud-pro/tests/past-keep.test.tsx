@@ -5,7 +5,7 @@ import { readReplies, SLICE_BYTES } from '../hooks/past-plain'
 import { scanLog } from '../hooks/past-scan'
 import type { HudDay, HudLog } from '../types'
 import { breakdowns, PANE, start, store, stubSession, USAGE } from './stubs'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The history log in its own file: moved out of the store once and never lost, and read with no awk where there is none.
 

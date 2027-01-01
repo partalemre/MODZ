@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { hubOf } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 const VITEST_FAIL = ' FAIL  src/a.test.ts > a > b\nAssertionError: x\n ❯ src/a.test.ts:4:2\n Tests  1 failed | 41 passed (42)'
 const ESLINT_FAIL = "/w/src/u.ts\n   3:7  error  'x' is unused  no-unused-vars\n   9:1  error  Unexpected any  no-explicit-any\n✖ 2 problems (2 errors, 0 warnings)"

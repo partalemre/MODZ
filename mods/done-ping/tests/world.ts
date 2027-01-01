@@ -1,6 +1,6 @@
 // The world beneath the mod, shared by the test files: a spied host (processes, tools, files) and a turn.
 import { mock } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 export type Surface = 'terminal' | 'desktop'
 

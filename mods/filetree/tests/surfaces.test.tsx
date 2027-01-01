@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { setLang } from '../hooks/lang'
 import { ancestorsOf, formatSize, replaceChildren, toNodes } from '../hooks/tree'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 type World = {
   os: 'darwin' | 'linux' | 'win32'

@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // A chat that was already running when the mod loaded (a reload, a new build) never hears its SessionStart: the tool
 // and the next prompt find its project themselves.

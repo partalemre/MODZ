@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { IDLE_LOOK_MS } from '../hooks/outside-watch'
 import { test, setup, SECOND, PANE, pageText, tool } from './fixtures'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The watcher on its 5 s beat (outside-watch.ts), on a machine of the test's own: one `codex exec` rollout comes, works,
 // ends and leaves; a machine with neither tool costs no command at all. The files are stand-ins of the real shapes.

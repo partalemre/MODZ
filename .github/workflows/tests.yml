@@ -11,8 +11,6 @@ concurrency:
 env:
   # Raise it when a new release has passed here: a pull request must not turn red because the engine moved.
   CLAUDE_CODE_VERSION: 2.1.358
-  # A person's computer names a zone with a city, which the weather tests look up; the runners stand at UTC.
-  TZ: Europe/Istanbul
 jobs:
   mods:
     strategy:
@@ -26,6 +24,15 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # A person's computer stands in a zone that names a city, which the weather tests look up; the runners stand at
+      # UTC. The engine reads the system's zone and not TZ.
+      - if: runner.os == 'Linux'
+        run: sudo timedatectl set-timezone Europe/Istanbul
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-TimeZone -Id 'Turkey Standard Time'
+      - name: Every copy of tests/on-fs.ts is the same
+        run: for copy in mods/*/tests/on-fs.ts; do cmp "$copy" mods/wrapped/tests/on-fs.ts; done
       - run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
       - name: Validate and test every mod
         run: |

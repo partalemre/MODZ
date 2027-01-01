@@ -5,7 +5,7 @@ import { addRow, closeLog, dayKey, dayStart, EMPTY_LOG, openLog, parseLine } fro
 import { rootOf } from '../hooks/past-hook'
 import { scanLog } from '../hooks/past-scan'
 import { PANE, start, stubSession } from './stubs'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The Usage pane's history: transcript lines read into days (each reply once), the 7- and 30-day figures and
 // heatmap, the cheap rescan, and the card on both surfaces, absent when the transcripts cannot be read.

@@ -1,5 +1,5 @@
 import { mock } from 'claude-code/testing'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 // The engine around the handoff mod: a repo at /w, a store, a transcript, git and the model, all fakes.
 

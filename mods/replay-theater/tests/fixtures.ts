@@ -1,7 +1,7 @@
 import { mock } from 'claude-code/testing'
 
 import { archiveWorld, BIG_ID, DIR, NOW_ID, TEXTS } from './transcripts'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 export const SURFACES = ['terminal', 'desktop'] as const
 export type Surface = (typeof SURFACES)[number]

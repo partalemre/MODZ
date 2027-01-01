@@ -2,7 +2,7 @@
 import { mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { onFs } from '../../../tools/testing/on-fs'
+import { onFs } from './on-fs'
 
 
 export const VOID = { value: undefined } as never

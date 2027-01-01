@@ -858,12 +858,12 @@ async function stepsOfTurn(turn, cwd) {
 const SLICE_BYTES = 2 * 1024 * 1024;
 const CUT_END = /\uFFFD+$/;
 const CUT_MAX_BYTES = 3;
+const ONE_BYTE = /[\0-\x7f]+/g;
 function bytesOf(text) {
   let bytes = text.length;
-  for (let index = 0;index < text.length; index += 1) {
-    const code = text.charCodeAt(index);
-    if (code < 128)
-      continue;
+  const wide = text.replace(ONE_BYTE, "");
+  for (let index = 0;index < wide.length; index += 1) {
+    const code = wide.charCodeAt(index);
     bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
   }
   return bytes;
@@ -876,7 +876,7 @@ async function readLines(read, path, offset, onLines) {
     const size = bytesOf(raw);
     const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
     const text = isLast ? raw : raw.replace(CUT_END, "");
-    at += bytesOf(text);
+    at += text === raw ? size : bytesOf(text);
     rest += text;
     const cut = rest.lastIndexOf(`
 `) + 1;

@@ -11,12 +11,15 @@ export const SLICE_BYTES = 2 * 1024 * 1024
 const CUT_END = /\uFFFD+$/
 const CUT_MAX_BYTES = 3
 
+const ONE_BYTE = /[\0-\x7f]+/g
+
 /** How many bytes `text` takes on disk (UTF-8). */
 export function bytesOf(text: string): number {
   let bytes = text.length
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.charCodeAt(index)
-    if (code < 0x80) continue
+  // A transcript is nearly all one-byte characters, and the engine walks a string slowly: only the rest is walked.
+  const wide = text.replace(ONE_BYTE, '')
+  for (let index = 0; index < wide.length; index += 1) {
+    const code = wide.charCodeAt(index)
     // A surrogate pair is two units and four bytes: two for each half.
     bytes += code < 0x800 || (code >= 0xd800 && code <= 0xdfff) ? 1 : 2
   }
@@ -35,7 +38,7 @@ export async function readLines(read: ReadRange, path: string, offset: number, o
     // Less than asked for is the end; more is an engine that knows no ranges and gave the whole file.
     const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES
     const text = isLast ? raw : raw.replace(CUT_END, '')
-    at += bytesOf(text)
+    at += text === raw ? size : bytesOf(text)
     rest += text
     const cut = rest.lastIndexOf('\n') + 1
     if (cut > 0) {

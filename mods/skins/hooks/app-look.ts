@@ -48,14 +48,29 @@ const sceneAnchorsOf = (skin: Skin): { dark: AppGround; light: AppGround } => {
   return { dark: lifted(own.dark), light: lifted(own.light) }
 }
 
+// The look is put back at every turn's start, and making its colours twice held the turn each time: the same colours
+// are made once. Colours tried out in the design tool pass through too, so the store starts anew now and then.
+const made = new Map<string, unknown>()
+const MADE_MAX = 16
+
 // The colours for both modes, or undefined for a skin the desktop would refuse to paint (a made skin's colours
 // may be too close to read) or the design system cannot use. `isOverScene`: the chat lies on a picture.
 export function appColors(skin: Skin, isOverScene = false): unknown {
+  const key = JSON.stringify([skin.label, skin.palette, skin.light, skin.app, isOverScene])
+  if (!made.has(key)) {
+    if (made.size >= MADE_MAX) made.clear()
+    made.set(key, colorsOf(skin, isOverScene))
+  }
+
+  return made.get(key)
+}
+
+function colorsOf(skin: Skin, isOverScene: boolean): unknown {
   try {
-    const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) }
+    const plain = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) }
     // A skin that names its own ground keeps it; the roles still come from its palette.
     const anchors = isOverScene ? sceneAnchorsOf(skin) : anchorsOf(skin)
-    const own = { dark: { ...made.dark, gray: { anchors: anchors.dark } }, light: { ...made.light, gray: { anchors: anchors.light } } }
+    const own = { dark: { ...plain.dark, gray: { anchors: anchors.dark } }, light: { ...plain.light, gray: { anchors: anchors.light } } }
     const { theme, problems } = makeColors({ label: skin.label, ...own })
 
     return problems.some(line => line.startsWith(UNPAINTED)) ? undefined : theme

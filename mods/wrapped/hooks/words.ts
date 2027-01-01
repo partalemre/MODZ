@@ -108,7 +108,7 @@ export const words = () =>
       paneTitle: 'Wrapped',
       // The page's name beside "‹ modz", in plain words.
       pageTitle: 'Wrapped',
-      commandHelp: 'Your year with Claude Code: a card and a video. /wrapped 2025 picks a year',
+      commandHelp: (canFilm: boolean) => `Your year with Claude Code: a card${canFilm ? ' and a video' : ' to share'}. /wrapped 2025 picks a year`,
       hubHint: 'Your year with Claude Code on one card',
       hubDetail: (w: Wrapped) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, 'prompt', 'prompts')}`,
       opened: 'Wrapped pane opened.',
@@ -171,7 +171,7 @@ export const words = () =>
       filmNoFfmpeg: 'ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.',
       paneTitle: 'Yıl özeti',
       pageTitle: 'Yıl özeti',
-      commandHelp: 'Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer',
+      commandHelp: (canFilm: boolean) => `Claude Code ile yılın: ${canFilm ? 'kart ve video' : 'paylaşılacak bir kart'}. /wrapped 2025 başka bir yılı seçer`,
       hubHint: 'Claude Code ile yılın tek kartta',
       hubDetail: (w: Wrapped) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
       opened: 'Wrapped paneli açıldı.',

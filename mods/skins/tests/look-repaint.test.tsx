@@ -109,7 +109,7 @@ test('with the app look off a ready look pressed changes the chat, and the windo
   expect(world.looks.at(-1)?.backdrop?.scene).toBe('modz-sky')
 })
 
-test('a background pressed on the page paints the window in the same act, the look kept', { timeoutMs: 20_000 }, async ($, on) => {
+test('a background pressed on the page paints the window in the same act, the look kept', async ($, on) => {
   const world = stubEngine(on, { skin: 'nord', app: true })
   await begin($)
   const ui = await $.ui.mount(PANE)
@@ -155,7 +155,7 @@ test('a colour swatch pressed draws the page once and leaves the app as it is', 
   expect(world.looks.length).toBe(looks)
 })
 
-test('every look keeps the glass of its backdrop: the drawing itself keeps words reading', { timeoutMs: 20_000 }, async ($, on) => {
+test('every look keeps the glass of its backdrop: the drawing itself keeps words reading', async ($, on) => {
   const world = stubEngine(on, { skin: 'tidemark', app: true, world: true })
   await begin($)
   const ui = await $.ui.mount(PANE)

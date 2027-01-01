@@ -18,8 +18,10 @@ import type { Raw } from '../hooks/scan'
 import { OUTPUT, opened, READS, world } from './stubs'
 
 // A film test draws every frame or plays the music, seconds of work that a busy machine stretches past the default limit.
-// A film is thousands of frames and a minute of music, drawn for real: about 4 s here, 5 to 6 times that on a busy Mac.
-const FILM_TEST = { timeoutMs: 60_000 }
+const FILM_TEST = { timeoutMs: 30_000 }
+// The button makes a whole film through the engine, 2,160 frames and their music: 3 to 4 s on the check's Linux, and a
+// busy Mac has taken six times that. There is no smaller film, so these two have twice the time.
+const WHOLE_FILM_TEST = { timeoutMs: 60_000 }
 
 
 const SPEC = { year: 2026, readAt: 1 }
@@ -379,7 +381,7 @@ test('sharing on X copies the image and opens a post with the words filled in, s
   expect(await ui.find({ type: 'Text', text: /Cmd\+V/ })).toBeDefined()
 })
 
-test('the film button draws, encodes, opens the video and removes its frames', FILM_TEST, async ($: any, on: any) => {
+test('the film button draws, encodes, opens the video and removes its frames', WHOLE_FILM_TEST, async ($: any, on: any) => {
   const { ui, clock, runs, written } = await opened($, on, { awk: LONE_READS })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'film' })
@@ -398,7 +400,7 @@ test('the film button draws, encodes, opens the video and removes its frames', F
   expect(await ui.find({ type: 'Text', text: /Video saved/ })).toBeDefined()
 })
 
-test('a failed encode says why and still removes the frames', FILM_TEST, async ($: any, on: any) => {
+test('a failed encode says why and still removes the frames', WHOLE_FILM_TEST, async ($: any, on: any) => {
   const { ui, clock, runs } = await opened($, on, { awk: LONE_READS, ffmpeg: 1 })
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'film' })
@@ -555,4 +557,13 @@ test('the image Windows cannot draw stays an SVG', async () => {
   const io = { svg: 'a.svg', png: 'a.png', width: 540, height: 960, scale: 2 }
   expect(await windowsImage(async () => ({ exitCode: 3 }), io)).toBe('none')
   expect(await windowsImage(async () => Promise.reject(new Error('ENOENT')), io)).toBe('none')
+})
+
+test('the command says a video only where one can be made', () => {
+  for (const lang of ['en', 'tr'] as const) {
+    setLang(lang)
+    expect(words().commandHelp(true)).toContain('video')
+    expect(words().commandHelp(false)).not.toContain('video')
+  }
+  setLang('en')
 })

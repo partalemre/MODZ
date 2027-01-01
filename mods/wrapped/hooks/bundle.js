@@ -873,7 +873,7 @@ const words = () => pick({
     filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
     paneTitle: "Wrapped",
     pageTitle: "Wrapped",
-    commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
+    commandHelp: (canFilm) => `Your year with Claude Code: a card${canFilm ? " and a video" : " to share"}. /wrapped 2025 picks a year`,
     hubHint: "Your year with Claude Code on one card",
     hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
     opened: "Wrapped pane opened.",
@@ -936,7 +936,7 @@ const words = () => pick({
     filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
     paneTitle: "Yıl özeti",
     pageTitle: "Yıl özeti",
-    commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
+    commandHelp: (canFilm) => `Claude Code ile yılın: ${canFilm ? "kart ve video" : "paylaşılacak bir kart"}. /wrapped 2025 başka bir yılı seçer`,
     hubHint: "Claude Code ile yılın tek kartta",
     hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
     opened: "Wrapped paneli açıldı.",
@@ -3147,7 +3147,7 @@ const register = (on) => {
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
-    await $.command.register({ name: "wrapped", description: words().commandHelp });
+    await $.command.register({ name: "wrapped", description: words().commandHelp(!await isOnWindows($)) });
     await hubFromStore($).catch(() => $.ui.log("wrapped: no hub card", { to: "debug" }));
     return next(e);
   });

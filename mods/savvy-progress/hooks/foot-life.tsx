@@ -82,6 +82,25 @@ function gull({ ui, props, t }: Stage, x: number) {
   return thing(ui, { key: 'gull', x: x + Math.sin(at) * GULL.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(facing, { w: props.inks.foam, b: props.inks.belly, y: props.inks.lamp }), tall: 5, wide: 6 })
 }
 
+// Now and then a turtle crosses the whole beach behind the crabs, on a dry day: it lifts one pair of feet, then the
+// other, stops to look about, and is gone for a good while.
+const TURTLE = {
+body: ['...SSSSS......', '..SsSsSsS..gg.', '.SsSSsSSsS.gkg', 'SSSSSSSSSSSggg', '.gggggggggggg.'],
+  feet: ['.gg.....gg....', '..gg...gg.....'],
+  inks: { S: '#3F8F63', s: '#8CCB7A', g: '#C9D68C', k: '#1F1E1D' },
+  pace: 0.55, rounds: 4, from: 0.55, stop: 46, looks: 10,
+}
+function turtle({ ui, wide, t }: Stage) {
+  // Its way in ticks, with a stop of `looks` in each `stop`.
+  const walked = Math.floor(t / TURTLE.stop) * (TURTLE.stop - TURTLE.looks) + Math.min(t % TURTLE.stop, TURTLE.stop - TURTLE.looks)
+  const isStill = t % TURTLE.stop >= TURTLE.stop - TURTLE.looks
+  const x = round(walked * TURTLE.pace + wide * (TURTLE.rounds - TURTLE.from), wide * TURTLE.rounds)
+  if (x < EDGE * 2 || x > wide - EDGE * 2) return null
+  const feet = TURTLE.feet[isStill ? 0 : Math.floor(t / 2) % 2] ?? ''
+
+  return thing(ui, { key: 'turtle', x, lift: GROUND + 4, dot: dotOf(1.5), boxes: spriteBoxes([...TURTLE.body, feet], TURTLE.inks), tall: 6, wide: 14 })
+}
+
 // Tall grass that leans with the wind passing over it: a foot that stands and a tip that moves.
 const REEDS = { most: 16, w: 1.5, foot: 4, tip: 4.5, sway: [0.8, 2, 3.4] }
 function reeds({ ui, props, wide, t }: Stage, taken: readonly [number, number][]) {
@@ -242,6 +261,7 @@ const Life: ClientModule<LifeProps, Local> = (props, surface: Surface) => {
       {at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire)}
       {at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire)}
       {at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle)}
+      {air.isNight || isWet(air) || isSnowy(air) ? null : turtle(stage)}
       {reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)])}
       {flying(stage)}
       {air.wind > 0 && !isSnowy(air) ? leaves(stage) : null}

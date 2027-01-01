@@ -7,6 +7,7 @@ import { enrichedLines, outsideCrabs, runRects } from './foot-outside'
 import { OUTSIDE_SIZE } from './outside-figure'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
 import type { Sign } from './foot-sign'
+import { inWeather } from './foot-wear'
 import { atWork } from './foot-work'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
@@ -147,7 +148,7 @@ const signed = (sign: Sign | undefined): { sign?: Sign } => (sign === undefined 
 export function footOf(spec: SceneSpec, cols: number): FootProps {
   const props = crewOf(spec, cols)
 
-  return atWork(props, props)
+  return inWeather(atWork(props, props), props, spec.sky.phase)
 }
 
 function crewOf(spec: SceneSpec, cols: number): FootProps {

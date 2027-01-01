@@ -7,6 +7,8 @@ Her iş `gelistirme` dalına ayrı PR olarak girer. Biten işin yanına tarih ve
 ## 1. Sahne ve arka plan
 Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir kıyı oldu; her saat, hava, mevsim ve açık tema kendi renklerinde. İkisi de ancak çizilerek görüldü; gerçek pencerede denenecekler PR'da.
 
+Deniz canlandı (1 Ocak 2027, PR #221): arada bir yunuslar atlıyor, uzakta balina soluk alıyor, dalgalar kumda kırılıyor, değirmen rüzgâra göre dönüyor, bacalar tütüyor. Bütün hareketler artık ortak vuruşta; pencere iş günü saniyede 30 yerine 8, gece boşta 16 yerine 4 kez boyanıyor (başsız Chromium'da ölçüldü, gerçek pencerede değil).
+
 Sırada:
 1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
 2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Kalan tek eski tepe çizimi (`strip-land.ts`, `sceneSvg`) artık hiçbir pencerede görünmüyor: manzara kapalıyken sahne hiç çizilmiyor (1 Ocak 2027'de koddan doğrulandı). Kalan: bu ölü çizimi ve onu sınayan testleri kaldırmak; görünen bir şeyi değiştirmez.
@@ -14,6 +16,7 @@ Sırada:
 
 ## 2. Hız ve sağlamlık
 1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Ajan kalabalığı da ölçülüyor (`--crowd=8`, 1 Ocak 2027, PR #209): en ağır yer sahnenin her ajan adımında baştan çizilmesiydi; olgular artık çizimin dışında, iki saniyede bir okunuyor. 8 ajan, 3 dakika: MacBook yolunda 362 çizim 92'ye, Windows yolunda 390 çizim 301'e indi (taklit motorda ölçüldü, gerçek pencerede değil). Kalabalıkta kumsalda duranlar (ağaç, kale) çizim sınırına takılıp adımdan adıma kaybolup geliyordu; artık yardımcı gelip gidene kadar aynı kalıyor ve kutular az yer tutuyor (1 Ocak 2027). Uzun planda kumsalın boş kalmasının nedeni sınır değilmiş: on ikiden çok adımda her adımın iki yanı boş bırakılınca bütün kumsal kapanıyordu. Arkada duranlar artık alçak adım taşlarının gerisinde kalıyor; kumsal uzun planda da dolu (1 Ocak 2027, `foot-place.ts` `clearOf`).
+   Bir isteğin ilk dosya değişikliği artık geri dönüş noktasını beklemiyor, turun sonu da git'i beklemiyor (1 Ocak 2027, PR #219): her programın 100 ms geç başladığı varsayılan taklit motorda ilk değişiklik 538 ms yerine 1 ms, turun sonu 146 ms yerine 1 ms tutuluyor. `tools/load --work=N` ile ölçülür.
 2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır. Bakıldı (1 Ocak 2027): masaüstündeki panellerin hiçbiri `Client` kullanmıyor, yalnız terminaldeki dosya ağacı ve terminal tarayıcısı kullanıyor.
 3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama. Panelin çizilemeyen sayfası artık boş kalmaz: ne olduğunu söyler, geri yolu durur, 3, 15 ve 60 saniye sonra kendini yeniden çizer ve nedeni yazar; `/modz check` haftanın düşen çizimlerini sayar (1 Ocak 2027, PR #209, `modz/hooks/faults.tsx`). Kalan: kök neden, bir kayıt gelince.
 4. Her PR'da GitHub bütün modları Linux ve Windows makinesinde sınıyor; zaman aşımına düşen testler hızlandı (1 Ocak 2027, PR #195). Kalan: en uzun süren testler `savvy-progress` ve `modz`'da.
@@ -25,7 +28,7 @@ Sırada:
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun. En büyük neden bulundu (1 Ocak 2027): kelime süzgeci "bundan böyle", "artık", "her seferinde", "bir dahaki sefere" gibi günlük sözleri tanımıyordu; denenen 55 uydurma cümlenin 42'si modele hiç gitmiyordu, şimdi 3'ü gitmiyor. Sorulmayan son mesajların nedeni `/reflect-queue` listesinde yazıyor.
 
 ## 4. Windows eşitliği
-1. Her modun yolu, kabuk komutu ve ev klasörü Windows'ta sınansın.
+1. Her modun yolu, kabuk komutu ve ev klasörü Windows'ta sınansın. 4 MiB'i aşan sohbetler Windows'ta sessizce sayılmıyordu; artık Projeler, `/replay` ve `/mine` onları parça parça okuyor (1 Ocak 2027, PR #220). Yıl özetinin görseli Windows'ta da kopyalanıp paylaşılıyor; video yalnız Mac'te yapılabildiği için düğmesi Windows'ta çıkmıyor (1 Ocak 2027, PR #222).
 2. 100, 125, 150 ve 175 ölçekte sahne ve paneller resim olarak karşılaştırılsın. Sahne karşılaştırıldı (1 Ocak 2027, PR #209, `tools/window --scale=1.5 --untold`): her ölçekte pikseller eşit. Ekranın ölçeği oturumlar arasında saklanıyor, `Client` gelmese de sahne doğru boyda açılıyor. Paneller de karşılaştırıldı (`tools/panel --scale=1.5`): dört ölçekte yerleşim aynı. Yüzde yüz ölçekte işaret yengecin şapkasına biner, yüzü açık kalır: o ekranda yengeç ya bu boyda ya yarısı kadar çizilebilir, kutunun üstündeki yer sabit (1 Ocak 2027'de yeniden bakıldı, böyle bırakıldı).
 3. Gerçek pencerede görülecekler kısa bir liste olarak tutuluyor: [GERCEK-PENCERE.md](GERCEK-PENCERE.md) (1 Ocak 2027).
 

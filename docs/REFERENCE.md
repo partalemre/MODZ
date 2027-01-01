@@ -37,7 +37,7 @@ The nine in **bold** come with `starter`.
 | | `refusal-card` | When the model's safeguards flag your request and the turn stops, a card above the prompt shows what you asked, with one press that puts a `/feedback` false-positive report in the prompt box. Nothing is sent until you press Enter there and confirm Claude Code's own form |
 | | `reflect-mod` | Saves corrections worth keeping to your CLAUDE.md (this project by default); `/reflect-undo` takes the last one back out; `/mine` turns friction that repeats across past chats into ideas |
 | | **`skins`** | The living shore behind the chat, with the crabs on it or without; themes for the transcript, switched live with `/skin`; small ASCII scenes above the prompt. It never cuts output short and leaves MCP tool rows as they are |
-| | `wrapped` | Your year with Claude Code as a story and a video, read from your own transcripts: which agents did the work, month by month; it says what kind of work it was (Game, TypeScript file), and real names show only if you press for them |
+| | `wrapped` | Your year with Claude Code as a story (on macOS also as a video), read from your own transcripts: which agents did the work, month by month; it says what kind of work it was (Game, TypeScript file), and real names show only if you press for them |
 | | `terminal-browser` | A browser inside the terminal that the agent can drive. Terminal only; needs the external `terminal-browser` CLI |
 
 ## Commands
@@ -68,7 +68,7 @@ The nine in **bold** come with `starter`.
 | `/reflect-undo` | `reflect-mod` | Takes the last saved rule back out of CLAUDE.md |
 | `/mine` | `reflect-mod` | Finds what keeps repeating in your recent chats |
 | `/skin [gallery\|name\|list\|off\|scene ...]` | `skins` | Opens the skin settings or switches a skin |
-| `/wrapped [year]` | `wrapped` | Your year with Claude Code as a card and a video |
+| `/wrapped [year]` | `wrapped` | Your year with Claude Code as a card; on macOS also as a video |
 | `/browser [url]` | `terminal-browser` | Opens the terminal browser (terminal only) |
 
 ## Model tokens

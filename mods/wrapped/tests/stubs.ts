@@ -40,10 +40,11 @@ export const TRANSCRIPT = '/home/me/.claude/projects/-work/abc.jsonl'
 
 // `awk: null`: a machine with no awk; `chat`: what the one transcript holds.
 // The engine's edges: the transcripts' folder, awk's answer, the disk and the converter.
-export function world(on: any, o: { awk: { exitCode: number; stdout: string; stderr: string } | null; home?: Record<string, string>; chat?: string; sips?: number; ffmpeg?: number; lang?: 'en' | 'tr' }) {
+export function world(on: any, o: { awk: { exitCode: number; stdout: string; stderr: string } | null; home?: Record<string, string>; chat?: string; sips?: number; powershell?: number; ffmpeg?: number; lang?: 'en' | 'tr' }) {
   const store = new Map<string, unknown>()
   const written = new Map<string, string>()
   const runs: string[][] = []
+  const envs: Record<string, string>[] = []
   mock.env(on, { MODZ_LANG: o.lang ?? 'en', ...(o.home ?? { HOME: '/home/me' }) })
   on('command.register', () => ({ value: { command: 'wrapped' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -73,15 +74,17 @@ export function world(on: any, o: { awk: { exitCode: number; stdout: string; std
   })
   on('process.run', (_: unknown, e: any) => {
     runs.push([...e.argv])
+    envs.push({ ...e.init?.env })
 
     if (e.argv[0] === 'awk' && o.awk === null) return { deny: 'posix_spawn awk failed: ENOENT' }
     if (e.argv[0] === 'awk') return { value: o.awk }
+    if (e.argv[0] === 'powershell') return { value: { exitCode: o.powershell ?? 0, stdout: '', stderr: '' } }
     const isEncode = e.argv[0] === 'ffmpeg' && e.argv.length > 2
 
     return { value: { exitCode: isEncode ? (o.ffmpeg ?? 0) : e.argv[0] === 'sips' ? (o.sips ?? 0) : 0, stdout: '', stderr: isEncode ? 'boom' : '' } }
   })
 
-  return { store, written, runs }
+  return { store, written, runs, envs }
 }
 
 export async function opened($: any, on: any, o: Parameters<typeof world>[1] & { surface?: 'desktop' | 'terminal' }) {

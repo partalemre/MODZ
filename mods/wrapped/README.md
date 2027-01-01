@@ -15,9 +15,9 @@ This is the one loud page in MODZ: a year in review earns colour blocks, where t
 
 `/wrapped` opens the story for this year; `/wrapped 2025` picks another. The first read walks every transcript once, a few minutes on a big archive, and is kept, so it opens at once afterwards. **Read again** refreshes it. **Next** and **Back** turn the pages.
 
-- **Copy image** puts the last page on your clipboard, ready to paste anywhere, and keeps it at `~/Downloads/wrapped-<year>.png`. The clipboard needs macOS; elsewhere you get the `.svg`.
-- **Share on X** does the same and opens a post in your browser with the words filled in; press Cmd+V there to add the image. Nothing is uploaded or sent for you.
-- **Make the video** builds a vertical story of about a minute at 60 frames a second, 1080×1920, `~/Downloads/wrapped-<year>.mp4`, and opens it. It needs macOS and `ffmpeg` (`brew install ffmpeg`), and takes a few minutes. It has its own music, made on your machine: one song whose arrangement changes with every page, each page turning on a downbeat and the shapes moving on the beat.
+- **Copy image** puts the last page on your clipboard, ready to paste anywhere, and keeps it at `~/Downloads/wrapped-<year>.png`. On Windows the image is drawn by Edge, which comes with the system. Where neither works you get the `.svg`.
+- **Share on X** does the same and opens a post in your browser with the words filled in; press Cmd+V (Ctrl+V on Windows) there to add the image. Nothing is uploaded or sent for you.
+- **Make the video** builds a vertical story of about a minute at 60 frames a second, 1080×1920, `~/Downloads/wrapped-<year>.mp4`, and opens it. It needs macOS and `ffmpeg` (`brew install ffmpeg`), so the button is not there on Windows, and takes a few minutes. It has its own music, made on your machine: one song whose arrangement changes with every page, each page turning on a downbeat and the shapes moving on the beat.
 - **Names are hidden from the start.** Projects and files read by their kind (for example "a web app", "a TypeScript file") on the pages, image, video and text, and your hardest agent's task is left out. **Show real names** puts them in; **Back to categories** hides them again. The post's words never name a project.
 
 ## What the figures mean
@@ -35,4 +35,4 @@ Nothing leaves your machine and no model tokens are used.
 - **~ novels** is output tokens at about 130,000 tokens a novel, thinking included.
 - A time zone off the whole hour can put a prompt in the next hour.
 
-It needs `awk` on your PATH (macOS and Linux have it; on Windows, Git Bash).
+Nothing to install for the story itself: where there is no `awk`, as on Windows, the mod reads the transcripts itself.

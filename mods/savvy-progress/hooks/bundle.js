@@ -4532,6 +4532,7 @@ function placeOfGeocode(text, zone) {
 }
 
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex$2 = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const asking$1 = atom({ plugin: "savvy-progress", key: "asking" }, false);
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
@@ -4622,6 +4623,14 @@ async function hasDimiLog($) {
   } catch {
     return false;
   }
+}
+async function newsOf($) {
+  const plan = $.state.get({ plugin: "plan-steps", key: "tasks" }).then((got) => got.value, () => {
+    return;
+  });
+  const [mood, isAsking, index, steps, live] = await Promise.all([read($, crab$5), read($, asking$1), read($, crewIndex$2), plan, read($, outsideLive)]);
+  const hasLog = live.runs.some((run) => run.worker === "dimi") && await hasDimiLog($);
+  return JSON.stringify([mood, isAsking, index, steps, live.runs.map((run) => [run.id, run.state]), hasLog]);
 }
 const stripIo = ($) => ({
   usage: () => $.session.usage(),
@@ -11881,6 +11890,7 @@ const forgetFoot = () => {
   lastSpec = null;
   lastInks = null;
   cue = null;
+  Object.assign(facts, { at: 0, news: "", isAhead: false, isAtWork: false });
 };
 async function inksOf($, spec) {
   try {
@@ -11908,6 +11918,18 @@ const roomOf = (pane) => {
 const PROBE = "savvy-foot-probe";
 const CLIENTS = "savvy-foot";
 let screen = null;
+const SCREEN_KEY = "foot-screen";
+let isKeptAsked = false;
+async function recallScreen($) {
+  if (isKeptAsked || screen !== null)
+    return;
+  isKeptAsked = true;
+  const kept = screenOf({ screen: await $.store.get(SCREEN_KEY).catch(() => {
+    return;
+  }) });
+  screen ??= kept ?? null;
+}
+const keepScreen = ($, seen) => $.store.set(SCREEN_KEY, seen).catch((cause) => $.ui.log(`savvy-progress: the screen was not kept: ${String(cause)}`, { to: "debug" }));
 const clients = { isLive: false, since: 0, falls: 0, quietUntil: 0 };
 const SECOND = 1000;
 const WAITS = { load: [15, 30, 60, 120], late: [2, 5, 15, 60] };
@@ -11932,6 +11954,31 @@ const RESTS = [{ ms: 2400, ticks: 3, untilMs: 120 * SECOND }, { ms: 12 * SECOND,
 const motion = { beat: 0, t: 0, due: null, beaten: null, isAtRest: false, stirred: 0 };
 const LATE_MS = 5 * SECOND;
 const FACTS_EVERY = 4;
+const FACTS_MS = 2 * SECOND;
+const facts = { at: 0, news: "", isAhead: false, isAtWork: false, isAsked: false };
+async function readAhead($) {
+  try {
+    const spec = await sceneFacts(stripIo($), SPEC_PX);
+    const isMoved = JSON.stringify(spec) !== JSON.stringify(lastSpec);
+    lastSpec = spec;
+    facts.at = await $.clock.now();
+    facts.isAhead = true;
+    return isMoved;
+  } catch (cause) {
+    $.ui.log(`savvy-progress: the scene's facts were not read ahead: ${String(cause)}`, { to: "debug" });
+    facts.at = 0;
+    return true;
+  }
+}
+function factsOn($) {
+  if (facts.isAsked || !isMovedByClients())
+    return;
+  facts.isAsked = true;
+  $.clock.after(FACTS_MS, () => {
+    facts.isAsked = false;
+    readAhead($).then((isMoved) => isMoved ? redraw($) : factsOn($));
+  });
+}
 function beatOn($, isAtWork, now) {
   if (isMovedByClients())
     return;
@@ -11950,7 +11997,10 @@ function beatOn($, isAtWork, now) {
     motion.beaten = due.at;
     motion.beat += 1;
     motion.t += pace.ticks;
-    redraw($);
+    if (facts.isAtWork && motion.beat % FACTS_EVERY === 0)
+      readAhead($).then(() => redraw($));
+    else
+      redraw($);
   });
 }
 let cue = null;
@@ -12064,8 +12114,11 @@ function onClients(on) {
   on("ui.message", async ($, e, next) => {
     const seen = e.element === PROBE ? screenOf(e.data) : undefined;
     if (seen !== undefined) {
-      const isNew = !clients.isLive || screen?.cell !== seen.cell || screen.scale !== seen.scale;
+      const isMoved = screen?.cell !== seen.cell || screen.scale !== seen.scale;
+      const isNew = !clients.isLive || isMoved;
       screen = seen;
+      if (isMoved)
+        await keepScreen($, seen);
       if (!clients.isLive)
         clients.since = await $.clock.now();
       clients.isLive = true;
@@ -12118,11 +12171,28 @@ function onFoot(on) {
     motion.beaten = null;
     if (isMoveOnly && motion.isAtRest)
       await listenForWork($);
-    const spec = isMoveOnly && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX);
+    const news = await newsOf($);
+    const isAhead = facts.isAhead;
+    const isHeld = facts.isAtWork && news === facts.news && (isAhead || now - facts.at < FACTS_MS);
+    facts.isAhead = false;
+    facts.news = news;
+    const isKept = (isMoveOnly || isHeld) && lastSpec !== null;
+    const spec = isKept && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX);
+    if (!isKept)
+      facts.at = now;
     const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec);
     platform ??= await platformOf($);
+    await recallScreen($);
     tellScreen(platform, screen);
-    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isMoveOnly ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat: (isAtWork) => beatOn($, isAtWork, now) });
+    const onBeat = (isAtWork) => {
+      facts.isAtWork = isAtWork;
+      beatOn($, isAtWork, now);
+      if (isAtWork)
+        factsOn($);
+    };
+    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isKept && !isAhead ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat });
+    if (isKept && !facts.isAtWork)
+      await listenForWork($);
     lastSpec = spec;
     lastInks = inks;
     return tree;

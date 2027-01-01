@@ -84,16 +84,22 @@ async function lastReply($: EngineInterface): Promise<string> {
   return ''
 }
 
+/** Keeps a found rule; where no card comes of it, the trace says why. */
+async function keepFound($: EngineInterface, found: Parameters<typeof record>[1]) {
+  const why = await record(io($), found)
+  if (why !== undefined) await noteDecision(io($), { why })
+}
+
 /** One prompt, end to end: one cheap model call at most, outside the prompt's own dispatch. */
 async function checkOne($: EngineInterface, text: string) {
-  if ((await $.store.get('paused')) === true) return
+  if ((await $.store.get('paused')) === true) return noteDecision(io($), { why: 'paused' })
   const root = await $.session.root()
   const files = [await fileFor($, 'project', root), await fileFor($, 'global', root)]
   const told = remembered(text)
   if (told !== undefined) {
     const rule = cleanRule(told)
     if (rule === undefined) return $.ui.toast(words().ruleShape)
-    return record(io($), { verdict: { isRule: true, rule, scope: 'global', confidence: 1 }, root, isExplicit: true, said: text, files })
+    return keepFound($, { verdict: { isRule: true, rule, scope: 'global', confidence: 1 }, root, isExplicit: true, said: text, files })
   }
   const r = await $.model.complete({
     model, system: SYSTEM, prompt: checkPrompt(text, await lastReply($), root), maxTokens: CHECK_MAX_TOKENS, timeoutMs: CHECK_TIMEOUT_MS,
@@ -103,7 +109,7 @@ async function checkOne($: EngineInterface, text: string) {
   if (verdict === undefined) return noteDecision(io($), { why: 'unreadable' })
   if (!verdict.isRule) return noteDecision(io($), { why: 'model-no', score: verdict.confidence })
   if (verdict.confidence < MIN_CONFIDENCE) return noteDecision(io($), { why: 'low-score', score: verdict.confidence })
-  await record(io($), { verdict, root, isExplicit: false, said: text, files })
+  await keepFound($, { verdict, root, isExplicit: false, said: text, files })
 }
 
 /** Works through the queue one prompt at a time; each found rule shows at once, and one failure stops nothing. */

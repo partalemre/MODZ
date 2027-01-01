@@ -304,3 +304,27 @@ test("the lighthouse's lamp is lit by night, and by day only while a chat works"
   expect(await lampUnder('day')).toBe(false)
   expect(await lampUnder('night')).toBe(true)
 })
+
+// The Plan page's own picture, on top of the page the hub opens.
+async function planPageOf($: any, on: any, world: 'on' | 'off') {
+  await villageOf($, on, { world, done: 1 })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'open-plan' })
+  const hero = (await ui.findAll({ type: 'Svg' })).find((one: any) => one.props?.isInteractive === true && one.props?.width > 200)
+  await ui.unmount()
+
+  return String(hero?.props.source ?? '')
+}
+
+test('with the world on, the Plan page walks its steps along the same shore', PLUGINS, async ($: any, on: any) => {
+  const source = await planPageOf($, on, 'on')
+  expect(source).toContain('id="vs-sea"')
+  expect(source).toContain('class="way"')
+  expect(source).toContain('class="flag"')
+})
+
+test('with the world off, the Plan page keeps its plain land', PLUGINS, async ($: any, on: any) => {
+  const source = await planPageOf($, on, 'off')
+  expect(source).not.toContain('id="vs-sea"')
+  expect(source).toContain('class="way"')
+})

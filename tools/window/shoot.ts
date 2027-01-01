@@ -1,5 +1,5 @@
 // Shoots the window (scene.ts) in a headless Chrome.
-// Usage: bun tools/window/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [frames]
+// Usage: bun tools/window/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [frames] [--scale=1.5] [--untold]
 // With `frames` each shot is also taken that many times, FRAME_MS apart, and laid out on one sheet (<name>-motion.png):
 // how the scene moves cannot be judged from a still.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,7 +10,13 @@ import { COMPUTERS, pageOf } from './scene'
 import type { Computer } from './scene'
 import { SHOTS } from './sky'
 
-const [out, which = 'both', asked = 'all', framesAsked = '1'] = process.argv.slice(2)
+const given = process.argv.slice(2)
+const [out, which = 'both', asked = 'all', framesAsked = '1'] = given.filter(arg => !arg.startsWith('--'))
+// Windows at another scale of the screen's, told to the scene as its scout Client tells it, or not told at all.
+const scale = Number(given.find(arg => arg.startsWith('--scale='))?.slice('--scale='.length) ?? COMPUTERS.windows.scale)
+if (!(scale >= 1 && scale <= 4)) throw new Error('--scale is the screen scale, such as 1.5')
+COMPUTERS.windows.scale = scale
+const isUntold = given.includes('--untold')
 const names = asked === 'all' ? undefined : asked
 const frames = Number(framesAsked)
 if (out === undefined) throw new Error('usage: bun tools/window/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [frames]')
@@ -52,12 +58,12 @@ try {
     for (const shot of SHOTS.filter(({ name }) => names === undefined || names.split(',').includes(name))) {
       const size = COMPUTERS[computer]
       const picture = resolve(out, `${computer}-${shot.name}.png`)
-      shoot(pageOf(shot, computer, SETTLED_MS), picture, size)
+      shoot(pageOf(shot, computer, SETTLED_MS, !isUntold), picture, size)
       console.log(picture)
       if (frames === 1) continue
       const taken = Array.from({ length: frames }, (_, i) => {
         const frame = join(pages, `${computer}-${shot.name}-${i}.png`)
-        shoot(pageOf(shot, computer, SETTLED_MS + i * FRAME_MS), frame, { ...size, scale: 1 })
+        shoot(pageOf(shot, computer, SETTLED_MS + i * FRAME_MS, !isUntold), frame, { ...size, scale: 1 })
 
         return frame
       })

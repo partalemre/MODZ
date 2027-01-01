@@ -452,6 +452,8 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   Yer, sohbetin arkasındaki kıyının küçüğüdür (`village-shore.ts`): adalar, fener, tekne, palmiye ve kumdakiler arka
   planın kendi çizimleri, renkler yengeçlerin sahnesininki (`groundSeen`). Yalnız bu alçak banda sığmayanlar (güneş,
   bulut, su, kumun kenarı) burada yeniden çizilir; hiçbiri kımıldamaz. Bir sohbet çalışırken fenerin lambası yanar.
+  Plan sayfasının yolu da bu kıyıda yürür (`pages/plan.tsx`): taşlar ön kumda, hedefin bayrağı palmiyelerin solunda,
+  yolun altında başka bir şey yatmaz; manzara kapalıyken sayfa kendi sade arazisini çizer.
   Resim kendi çerçevesini doldurur (`width="100%"`, viewBox): sabit genişlik panelden genişken uygulama çerçeveyi
   küçültüyor ve üstüne gelme alanları yengeçlerden kayıyordu (2026-12-07).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde

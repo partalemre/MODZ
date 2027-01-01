@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { isWorldAsked, listenForWork, stripIo } from './band-io'
+import { isWorldAsked, listenForWork, newsOf, stripIo } from './band-io'
 import { showDimiLog, showPane } from './band-pane'
 import { footOf } from './foot'
 import { CUE_MS, cueNow } from './foot-cue'
@@ -96,6 +96,7 @@ export const forgetFoot = (): void => {
   lastSpec = null
   lastInks = null
   cue = null
+  Object.assign(facts, { at: 0, news: '', isAhead: false, isAtWork: false })
 }
 
 // The colours the backdrop shows behind the scene (foot-ground.ts), from what the skins mod tells of its look: what
@@ -138,6 +139,19 @@ const PROBE = 'savvy-foot-probe'
 const CLIENTS = 'savvy-foot'
 // The screen the scout told of last: the scene stays laid out for it whatever becomes of the Clients.
 let screen: Screen | null = null
+// Kept on this machine, so the next session's first drawing, and one whose Clients never come (on Windows they often do
+// not), is laid out for the real screen. Without it Windows is taken for 100 %: at 125 to 175 % the crabs stand too big
+// and their signs cover their heads (tools/window --untold).
+const SCREEN_KEY = 'foot-screen'
+let isKeptAsked = false
+async function recallScreen($: EngineInterface): Promise<void> {
+  if (isKeptAsked || screen !== null) return
+  isKeptAsked = true
+  const kept = screenOf({ screen: await $.store.get(SCREEN_KEY).catch(() => undefined) })
+  screen ??= kept ?? null
+}
+const keepScreen = ($: EngineInterface, seen: Screen): Promise<void> =>
+  $.store.set(SCREEN_KEY, seen).catch(cause => $.ui.log(`savvy-progress: the screen was not kept: ${String(cause)}`, { to: 'debug' }))
 // Whether the Clients are in the drawing: from the scout's word that it runs until one of them falls.
 const clients = { isLive: false, since: 0, falls: 0, quietUntil: 0 }
 // After a fall nothing of the scene's is loaded for so long, longer after each in a row. One that loaded and only
@@ -186,6 +200,41 @@ const LATE_MS = 5 * SECOND
 // Of the beats one in so many asks for the session's facts anew; the others move the facts last read.
 const FACTS_EVERY = 4
 
+// At work the facts are read by the clock, outside the drawing: a drawing is asked for again by every write of what it
+// read, and with many helpers at work those come several times a second, each the whole scene built and sent again
+// (measured with tools/load --crowd). Only what counts as news is still drawn the moment it happens (band-io.ts newsOf).
+// `isAhead`: read for the drawing about to come; `isAtWork`: as the last drawing stood; `isAsked`: a reading is due.
+const FACTS_MS = 2 * SECOND
+const facts = { at: 0, news: '', isAhead: false, isAtWork: false, isAsked: false }
+
+// Reads the facts for the next drawing. Tells whether they moved; a failed reading leaves the drawing to read them.
+async function readAhead($: EngineInterface): Promise<boolean> {
+  try {
+    const spec = await sceneFacts(stripIo($), SPEC_PX)
+    const isMoved = JSON.stringify(spec) !== JSON.stringify(lastSpec)
+    lastSpec = spec
+    facts.at = await $.clock.now()
+    facts.isAhead = true
+
+    return isMoved
+  } catch (cause) {
+    $.ui.log(`savvy-progress: the scene's facts were not read ahead: ${String(cause)}`, { to: 'debug' })
+    facts.at = 0
+
+    return true
+  }
+}
+
+// Where Clients move the scene no beat draws it: the facts alone are looked at, and drawn when they moved.
+function factsOn($: EngineInterface): void {
+  if (facts.isAsked || !isMovedByClients()) return
+  facts.isAsked = true
+  $.clock.after(FACTS_MS, () => {
+    facts.isAsked = false
+    void readAhead($).then(isMoved => (isMoved ? redraw($) : factsOn($)))
+  })
+}
+
 // The next beat is asked for by the drawing before it: a scene no surface shows is not drawn, and so asks for none.
 function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
   if (isMovedByClients()) return
@@ -203,7 +252,8 @@ function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
     motion.beaten = due.at
     motion.beat += 1
     motion.t += pace.ticks
-    void redraw($)
+    if (facts.isAtWork && motion.beat % FACTS_EVERY === 0) void readAhead($).then(() => redraw($))
+    else void redraw($)
   })
 }
 
@@ -314,8 +364,10 @@ function onClients(on: On): void {
   on('ui.message', async ($, e, next) => {
     const seen = e.element === PROBE ? screenOf(e.data) : undefined
     if (seen !== undefined) {
-      const isNew = !clients.isLive || screen?.cell !== seen.cell || screen.scale !== seen.scale
+      const isMoved = screen?.cell !== seen.cell || screen.scale !== seen.scale
+      const isNew = !clients.isLive || isMoved
       screen = seen
+      if (isMoved) await keepScreen($, seen)
       if (!clients.isLive) clients.since = await $.clock.now()
       clients.isLive = true
       if (isNew) await redraw($)
@@ -364,11 +416,28 @@ export function onFoot(on: On): void {
     const isMoveOnly = isBeat && !isMovedByClients() && motion.beat % FACTS_EVERY !== 0 && now - motion.stirred < RESTED_MS
     motion.beaten = null
     if (isMoveOnly && motion.isAtRest) await listenForWork($)
-    const spec = isMoveOnly && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX)
+    const news = await newsOf($)
+    // Drawn by facts already read: a beat that only moves them, a reading done just before, or a working scene asked for
+    // again so soon that the next reading by the clock will tell.
+    const isAhead = facts.isAhead
+    const isHeld = facts.isAtWork && news === facts.news && (isAhead || now - facts.at < FACTS_MS)
+    facts.isAhead = false
+    facts.news = news
+    const isKept = (isMoveOnly || isHeld) && lastSpec !== null
+    const spec = isKept && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX)
+    if (!isKept) facts.at = now
     const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec)
     platform ??= await platformOf($)
+    await recallScreen($)
     tellScreen(platform, screen)
-    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isMoveOnly ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat: isAtWork => beatOn($, isAtWork, now) })
+    const onBeat = (isAtWork: boolean) => {
+      facts.isAtWork = isAtWork
+      beatOn($, isAtWork, now)
+      if (isAtWork) factsOn($)
+    }
+    const tree = footTree(ui, spec, { ...roomOf(e.props), ...cueOf($, isKept && !isAhead ? { ...spec, ticked: [] } : spec, now), now, inks, onBeat })
+    // Come to rest by facts read ahead: the first thing to happen is to be drawn at once again.
+    if (isKept && !facts.isAtWork) await listenForWork($)
     lastSpec = spec
     lastInks = inks
 

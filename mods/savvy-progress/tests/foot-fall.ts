@@ -11,7 +11,7 @@ const ROW = { surface: 'desktop', component: 'BesidePrompt', requestId: 'beside'
 const WHOLE = ['turf', 'land', 'plan', 'lead']
 
 // The hooks as the engine holds them, over an engine of plain data whose clock the test turns.
-export function sceneOn(platform: string, from: number) {
+export function sceneOn(platform: string, from: number, kept: Record<string, unknown> = {}) {
   const handlers = new Map<string, Handler>()
   const on = (event: string, ...rest: unknown[]) => {
     handlers.set(event, rest.at(-1) as Handler)
@@ -41,7 +41,7 @@ export function sceneOn(platform: string, from: number) {
     },
     clock: { now: async () => clock.now, after: (ms: number, run: () => void) => void timers.push({ at: clock.now + ms, run }) },
     session: { info: async () => ({ platform }), usage: async () => ({}) },
-    env: { get: nothing }, store: { get: nothing, set: nothing }, fs: { read: nothing }, http: { fetch: async () => ({ text: '' }) },
+    env: { get: nothing }, store: { get: async (key: string) => kept[key], set: async (key: string, value: unknown) => void (kept[key] = value) }, fs: { read: nothing }, http: { fetch: async () => ({ text: '' }) },
   }
   const call = (event: string, e: unknown) => handlers.get(event)?.($, e, async () => ({ type: 'engine' }))
   const drawn = async () => {

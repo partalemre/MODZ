@@ -178,6 +178,18 @@ const TR$1 = {
   undoneGone: (rule, path) => `reflect: “${rule}” ${path} içinde zaten yoktu; dosyaya dokunulmadı`,
   writtenHead: "reflect’in yazdıkları:",
   nothingHere: "Burada henüz bir şey bulunmadı.",
+  silentHead: "Kurala benzeyip de sorulmayan son mesajlar:",
+  silent: {
+    "model-no": "kalıcı bir kural sayılmadı",
+    "low-score": "kural olduğundan emin olunamadı",
+    "no-answer": "denetleyen modelden cevap gelmedi",
+    unreadable: "denetleyen modelin cevabı anlaşılmadı",
+    "not-typed-here": "mesaj buraya elle yazılmamıştı",
+    error: "denetim hata verdi",
+    "already-saved": "kural zaten kayıtlıydı",
+    "skipped-before": "aynı kurala daha önce “Kaydetme” denmişti",
+    paused: "arama duraklatılmıştı"
+  },
   status: { pending: "bekliyor", saved: "kayıtlı", skipped: "atlandı" },
   scope: { global: "tüm projeler", project: "bu proje" },
   queueHead: (waiting, total) => `${waiting} bekliyor, toplam ${total} (bu proje ve tüm projeler)`,
@@ -216,6 +228,18 @@ const EN$1 = {
   undoneGone: (rule, path) => `reflect: “${rule}” was no longer in ${path}; the file was left as it was`,
   writtenHead: "What reflect wrote:",
   nothingHere: "Nothing found here yet.",
+  silentHead: "The last messages that looked like a rule and were not asked about:",
+  silent: {
+    "model-no": "not taken for a standing rule",
+    "low-score": "not sure enough it was a rule",
+    "no-answer": "the checking model gave no answer",
+    unreadable: "the checking model’s answer could not be read",
+    "not-typed-here": "the message was not typed here",
+    error: "the check failed",
+    "already-saved": "the rule was already saved",
+    "skipped-before": "you chose “Don't save” for the same rule before",
+    paused: "looking for rules was paused"
+  },
   status: { pending: "waiting", saved: "saved", skipped: "skipped" },
   scope: { global: "all projects", project: "this project" },
   queueHead: (waiting, total) => `${waiting} waiting, ${total} in all (this project and all projects)`,
@@ -441,9 +465,9 @@ const SAME = 0.6;
 const SAME_BULLET = 0.8;
 const TRIVIAL = new RegExp("^(y|yes|yep|ok|okay|k|go|go on|go ahead|continue|proceed|next|done|thanks|thank you|ty|great|nice|" + "cool|lgtm|tamam|tamamdır|tmm|evet|olur|peki|devam|devam et|sağol|sağ ol|teşekkürler|teşekkür ederim|eyvallah|harika|" + "süper|güzel|anladım|aynen|okey|да|ок|окей|ага|го|давай|дальше|продолжай|спасибо|отлично|\\d{1,3})[\\s.!)]*$", "i");
 const W = (body) => `(?<![\\p{L}\\p{N}])(${body})(?![\\p{L}\\p{N}])`;
-const STANDING_EN = "always|from now on|going forward|next time|in (the )?future";
-const STANDING_TR = "asla|hiçbir zaman|her zaman|hep|daima|bundan sonra";
-const STANDING_RU = "никогда|всегда";
+const STANDING_EN = "always|from (now|here) on|from today( on)?|going forward|next time|in (the )?future|make (it|this|that) a rule";
+const STANDING_TR = "asla|hiçbir zaman|her zaman|hep|daima|bundan (sonra(ki|kiler|kilerde)?|böyle)|(bir )?(dahaki|sonraki) (sefer|defa)(e|ye|lere)?|kural (yap|olsun)|kural olarak (kaydet|ekle|yaz)";
+const STANDING_RU = "никогда|всегда|впредь|отныне|с этого момента";
 const STANDING = new RegExp(W(`${STANDING_EN}|${STANDING_TR}|${STANDING_RU}`), "u");
 const SHAPES = [
   /^(no|nope|nah|hayır|нет)\s*[,.!:;—–-]/u,
@@ -452,11 +476,26 @@ const SHAPES = [
   new RegExp(`(?<!(^|\\s)(i|we|it|they|that|this)\\s)${W("don'?t|do not|never|stop|quit|avoid|no more")}\\s+\\p{L}`, "u"),
   new RegExp(W(`${STANDING_EN}|instead( of)?|rather than|prefer`), "u"),
   new RegExp(W("i (told you|said|asked you|want you to|'d rather|would rather)|you (keep|always|never|forgot|should|shouldn'?t|must)"), "u"),
-  new RegExp(W("remember (that|to)|keep in mind"), "u"),
+  new RegExp(W("remember (that|this|to)|keep in mind|keep doing (it|this|that)|(every|each) time you|(after|before) (every|each)"), "u"),
+  new RegExp(`^${W("(every|each) time|by default|no longer")}`, "u"),
   new RegExp(W("(yapma|etme|kullanma|ekleme|yazma|silme|değiştirme|dokunma|koyma|bırakma|çalıştırma|gönderme)(y[ıi]n([ıi]z)?)?"), "u"),
-  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma`), "u"),
-  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)`), "u")
+  new RegExp(W(`${STANDING_TR}|sakın|yerine|tercih|istemiyorum|kaç kere|söylemiştim|demiştim|unutma|hatırla|aklında (tut|olsun|kalsın)|not al|sormadan|kalıcı (yap|olsun)`), "u"),
+  new RegExp(W("\\p{L}+m[ae]s[ıi]n(l[ae]r)?|bir daha (\\p{L}+ ){0,4}\\p{L}+m[ae](y[ıi]n([ıi]z)?)?"), "u"),
+  new RegExp(W("her (\\p{L}+ ){1,2}(sonra|önce|sonunda|başında|bitince|bittiğinde)|her (iş|cevap|mesaj|pr|commit)['’ ]?[dt][ae]"), "u"),
+  new RegExp(`^${W("(standart|varsayılan) olarak")}`, "u"),
+  new RegExp(W(`${STANDING_RU}|вместо|не (надо|нужно|делай|используй|пиши|трогай)|запомни|больше не \\p{L}+(й|йте|ь|ьте)`), "u"),
+  new RegExp(`^${W("каждый раз")}`, "u")
 ];
+const HABIT = new RegExp(W("artık|sürekli|mutlaka|her (seferinde|defasında)|ileride( de)?"), "gu");
+const POLITE = new RegExp(W("lütfen|tamam mı|olur mu"), "gu");
+const REPORTS = /(yor\p{L}*|[dt][ıiuü](m|k|n|n[ıiuü]z|l[ae]r)?|m[ıiuü]ş\p{L}*|(^|\s)(m[ıiuü]\p{L}*|var|yok|değil|neden|niye))$/u;
+function isHabitOrder(text) {
+  return (text.match(/[^.!?\n]+/g) ?? []).some((sentence) => {
+    const rest = sentence.replace(HABIT, " ");
+    const order = rest.replace(POLITE, " ").replace(/[^\p{L}\p{N}]+$/u, "").trim();
+    return rest !== sentence && order !== "" && !REPORTS.test(order);
+  });
+}
 const SECRET = [
   /\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abprs]|glpat)[-_][A-Za-z0-9_-]{8,}/i,
   /\bAKIA[0-9A-Z]{16}\b/,
@@ -468,7 +507,7 @@ const SECRET = [
 ];
 const looksSecret = (s) => SECRET.some((re) => re.test(s));
 const isTrivial = (text) => TRIVIAL.test(text.trim());
-const hasTrigger = (text) => [text.toLocaleLowerCase("tr"), text.toLowerCase()].some((t) => SHAPES.some((re) => re.test(t.trim())));
+const hasTrigger = (text) => [text.toLocaleLowerCase("tr"), text.toLowerCase()].some((t) => SHAPES.some((re) => re.test(t.trim())) || isHabitOrder(t));
 const LEAD = MAX_PROMPT / 4;
 const SPACE = /\s/;
 function markerAt(text) {
@@ -611,7 +650,8 @@ async function record(io, f) {
   if (same !== undefined) {
     same.count += 1;
     same.lastAt = now;
-    return saveItems(io, list);
+    await saveItems(io, list);
+    return same.status === "pending" ? undefined : same.status === "saved" ? "already-saved" : "skipped-before";
   }
   const texts = await Promise.all(f.files.map((path) => io.read(path)));
   const isKnown = texts.some((text) => isKnownIn(text, v.rule));
@@ -629,6 +669,7 @@ async function record(io, f) {
     said: f.said.slice(0, MAX_SAID)
   });
   await saveItems(io, list);
+  return isKnown ? "already-saved" : undefined;
 }
 async function decide(io, d) {
   const list = await items(io);
@@ -657,6 +698,8 @@ const SYSTEM$1 = [
   'fly", "the grok CLI flag is --output-format plain") are rules. One-off redirects for the current task ("wrong file",',
   '"try again", "stop", "the other one"), questions, task requests and approvals are not. Messages may be in any',
   "language. The assistant reply is context to resolve what the user refers to; a rule must come from the USER message.",
+  'A message that makes the way just worked permanent ("always do it like this", "bundan sonra hep böyle yap") IS a rule:',
+  "name in it what the assistant reply shows was done. If the reply does not show it, is_rule is false.",
   "",
   "If it is a rule, write it as ONE imperative line in the language of the user message, at most 25 words, that makes",
   'sense to someone who never saw this conversation. scope "project" only when it is about this repository itself (its',
@@ -750,12 +793,21 @@ function ioOf$1($) {
   return { get: (key) => $.store.get(key), set: (key, value) => $.store.set(key, value), now: () => $.clock.now(), read: (path) => readText$2($, path) };
 }
 const widest = (table) => Math.max(...Object.values(table).map((word) => word.length));
+async function silentLines($) {
+  const counts = new Map;
+  for (const { why } of await decisions(ioOf$1($)))
+    counts.set(why, (counts.get(why) ?? 0) + 1);
+  if (counts.size === 0)
+    return [];
+  const says = words();
+  return ["", says.silentHead, ...[...counts].map(([why, count]) => `  ${count} × ${says.silent[why]}`)];
+}
 async function queueText($) {
   const root = await $.session.root();
   const list = (await items(ioOf$1($))).filter((l) => isHere(l, root));
   const written = (await writtenList(ioOf$1($))).map((w) => `  ${w.path}: ${w.rule}`);
   const says = words();
-  const tail = written.length === 0 ? [] : ["", says.writtenHead, ...written];
+  const tail = [...written.length === 0 ? [] : ["", says.writtenHead, ...written], ...await silentLines($)];
   if (list.length === 0)
     return [says.nothingHere, ...tail].join(`
 `);
@@ -1738,9 +1790,14 @@ async function lastReply($) {
   }
   return "";
 }
+async function keepFound($, found) {
+  const why = await record(io($), found);
+  if (why !== undefined)
+    await noteDecision(io($), { why });
+}
 async function checkOne($, text) {
   if (await $.store.get("paused") === true)
-    return;
+    return noteDecision(io($), { why: "paused" });
   const root = await $.session.root();
   const files = [await fileFor($, "project", root), await fileFor($, "global", root)];
   const told = remembered(text);
@@ -1748,7 +1805,7 @@ async function checkOne($, text) {
     const rule = cleanRule(told);
     if (rule === undefined)
       return $.ui.toast(words().ruleShape);
-    return record(io($), { verdict: { isRule: true, rule, scope: "global", confidence: 1 }, root, isExplicit: true, said: text, files });
+    return keepFound($, { verdict: { isRule: true, rule, scope: "global", confidence: 1 }, root, isExplicit: true, said: text, files });
   }
   const r = await $.model.complete({
     model,
@@ -1766,7 +1823,7 @@ async function checkOne($, text) {
     return noteDecision(io($), { why: "model-no", score: verdict.confidence });
   if (verdict.confidence < MIN_CONFIDENCE)
     return noteDecision(io($), { why: "low-score", score: verdict.confidence });
-  await record(io($), { verdict, root, isExplicit: false, said: text, files });
+  await keepFound($, { verdict, root, isExplicit: false, said: text, files });
 }
 async function drain($) {
   if (isDraining)

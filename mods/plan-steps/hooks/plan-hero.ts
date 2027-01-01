@@ -3,18 +3,21 @@ import type { Dress } from './plan-crew'
 import { svgDoc } from './ui/theme'
 import type { Theme } from './ui/theme'
 
-// The picture at the top of the Plan page: the plan as a path of stones over a small land, as in the strip above
-// the prompt. Done stones are lit with their tick, the step under way rings softly, the steps to come wait dim, and
+// The picture at the top of the Plan page: the plan as a path of stones over a small land, or, where the MODZ panel
+// draws the page with the shore behind the chat, over that same shore (`scene`). Done stones are lit with their tick, the step under way rings softly, the steps to come wait dim, and
 // the session's crab stands at the step under way with its helpers beside it, their legs at work while they run.
 // Only a change moves anything, once: a stone that just finished pops in and draws its tick, then the crab walks
 // over the ground to the next stone while the lit path grows under it; a helper who just arrived hops in. The source
 // stays byte-identical while nothing changes, so the frame is kept and its few loops run on (DESIGN.md §5).
 
+/** A place to stand on instead of the plain land: its two layers in a picture `height` tall, its flat ground at
+ *  `foot`, and the `end` px at its right that the goal's flag keeps clear of (palms stand there). */
+export type HeroScene = { back: string; front: string; height: number; foot: number; end: number }
 export type HeroStep = { title: string; isDone: boolean }
 /** A helper on the step under way: its task, and the crab it is (plan-crew.ts; a courier in its worker's colour). */
 export type HeroHelper = { task: string; dress: Dress }
 /** `stand`: the step under way (or the next one to do); `steps.length` once every step is done; `lead`: the session's crab. */
-export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; lead: Dress; helpers: HeroHelper[]; theme: Theme; alt: string; tip: (at: number, title: string) => string }
+export type HeroSpec = { width: number; steps: HeroStep[]; stand: number; isLive: boolean; lead: Dress; helpers: HeroHelper[]; theme: Theme; scene?: HeroScene; alt: string; tip: (at: number, title: string) => string }
 /** What moves on this draw: where the crab walks in from, the stones just done, the helpers just come. */
 export type Cues = { from?: number; fresh: number[]; arrived: number }
 
@@ -30,24 +33,29 @@ const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 } as const
 const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 } as const
 const HOP_DELAY = 0.2
 const HOP_STAGGER = 0.12
+const RADIUS = 12
+// Over a picture the marks need more than the panel's faint lines.
+const SCENE_CSS = '<style>.way{stroke:var(--mid)}.st circle[stroke="var(--line2)"]{stroke:var(--mid)}rect.flag{fill:var(--mid);opacity:1}</style>'
 const SCHEME = '<style>:root{color-scheme:light dark}</style>'
 
-type Lay = { x0: number; x1: number; goal: number; at: (i: number) => number; standX: number; hasStones: boolean }
+type Lay = { x0: number; x1: number; goal: number; at: (i: number) => number; standX: number; hasStones: boolean; height: number; y: (x: number) => number; line: (from: number, to: number) => string }
 
-export function layOf(spec: Pick<HeroSpec, 'width' | 'steps' | 'stand'>): Lay {
+export function layOf(spec: Pick<HeroSpec, 'width' | 'steps' | 'stand' | 'scene'>): Lay {
   const n = spec.steps.length
   const x0 = PAD + EDGE
-  const goal = spec.width - PAD - GOAL_INSET
+  const goal = spec.width - PAD - GOAL_INSET - (spec.scene?.end ?? 0)
   const x1 = Math.max(x0, goal - GOAL_ROOM)
   const at = (i: number) => (n <= 1 ? (x0 + x1) / 2 : x0 + ((x1 - x0) * i) / (n - 1))
   const standX = spec.stand >= n ? goal - EDGE : at(spec.stand)
+  const foot = spec.scene?.foot
+  const y = foot === undefined ? groundY : () => foot
+  const line = (from: number, to: number) => (foot === undefined ? groundLine(from, to, LIFT) : `M${f1(from)} ${foot + LIFT}H${f1(to)}`)
 
-  return { x0, x1, goal, at, standX, hasStones: n <= 1 || (x1 - x0) / (n - 1) >= MIN_GAP }
+  return { x0, x1, goal, at, standX, hasStones: n <= 1 || (x1 - x0) / (n - 1) >= MIN_GAP, height: spec.scene?.height ?? LAND.h, y, line }
 }
 
 const f1 = (n: number): string => n.toFixed(1)
 const xml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const onPath = (x: number): string => `translate(${f1(x)},${f1(groundY(x) + LIFT)})`
 
 const CHECK = 'M-2.3 .2L-.7 1.8L2.4-1.5'
 
@@ -61,7 +69,7 @@ function stoneSvg(spec: HeroSpec, i: number, o: { lay: Lay; cues: Cues }): strin
   else if (i === spec.stand && spec.isLive) mark = '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/><circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>'
   else if (i === spec.stand) mark = '<circle r="5" fill="none" stroke="var(--lo)" stroke-width="1.6"/><circle r="2.3" fill="var(--lo)"/>'
 
-  return `<g transform="${onPath(o.lay.at(i))}"><g class="st">${tip}${mark}</g></g>`
+  return `<g transform="translate(${f1(o.lay.at(i))},${f1(o.lay.y(o.lay.at(i)) + LIFT)})"><g class="st">${tip}${mark}</g></g>`
 }
 
 // The path's dim way ahead, the lit stretch walked, and the stretch just walked growing under the crab. Masked
@@ -70,29 +78,30 @@ function pathSvg(spec: HeroSpec, o: { lay: Lay; cues: Cues; walk: number }): str
   const { lay, cues } = o
   const isReached = spec.stand >= spec.steps.length
   const end = isReached ? lay.goal : lay.standX
-  const holes = lay.hasStones ? spec.steps.map((_, i) => `<circle cx="${f1(lay.at(i))}" cy="${f1(groundY(lay.at(i)) + LIFT)}" r="7.5" fill="#000"/>`).join('') : ''
-  const mask = `<mask id="gaps" maskUnits="userSpaceOnUse"><rect width="${spec.width}" height="${LAND.h}" fill="#fff"/>${holes}</mask>`
-  const way = `<path d="${groundLine(lay.x0, lay.goal, LIFT)}" fill="none" stroke="var(--line2)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>`
+  const holes = lay.hasStones ? spec.steps.map((_, i) => `<circle cx="${f1(lay.at(i))}" cy="${f1(lay.y(lay.at(i)) + LIFT)}" r="7.5" fill="#000"/>`).join('') : ''
+  const mask = `<mask id="gaps" maskUnits="userSpaceOnUse"><rect width="${spec.width}" height="${lay.height}" fill="#fff"/>${holes}</mask>`
+  const way = `<path d="${lay.line(lay.x0, lay.goal)}" fill="none" class="way" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>`
   const fromX = cues.from === undefined ? end : cues.from >= spec.steps.length ? lay.goal : lay.at(cues.from)
   const settled = Math.min(fromX, end)
-  const walked = settled > lay.x0 ? `<path d="${groundLine(lay.x0, settled, LIFT)}" fill="none" class="lit" stroke-width="2.2" stroke-linecap="round"/>` : ''
-  const grows = end > settled ? `<path d="${groundLine(settled, end, LIFT)}" pathLength="1" fill="none" class="lit grow" stroke-width="2.2" stroke-linecap="round" style="animation-duration:${o.walk.toFixed(2)}s"/>` : ''
+  const walked = settled > lay.x0 ? `<path d="${lay.line(lay.x0, settled)}" fill="none" class="lit" stroke-width="2.2" stroke-linecap="round"/>` : ''
+  const grows = end > settled ? `<path d="${lay.line(settled, end)}" pathLength="1" fill="none" class="lit grow" stroke-width="2.2" stroke-linecap="round" style="animation-duration:${o.walk.toFixed(2)}s"/>` : ''
 
   return `<defs>${mask}</defs><g mask="url(#gaps)">${way}${walked}${grows}</g>`
 }
 
 // The flag at the path's end: grey on the way, green once every step is done.
-const goalSvg = (x: number, isReached: boolean): string =>
-  `<g transform="translate(${f1(x)},${f1(groundY(x))})" shape-rendering="crispEdges"><rect fill="var(--lo)" x="0" y="-17" width="1.5" height="17"/><rect class="${isReached ? 'f-ok' : 'flag'}" x="1.5" y="-17" width="8" height="5.5"/></g>`
+const goalSvg = (lay: Lay, isReached: boolean): string =>
+  `<g transform="translate(${f1(lay.goal)},${f1(lay.y(lay.goal))})" shape-rendering="crispEdges"><rect fill="var(--lo)" x="0" y="-17" width="1.5" height="17"/><rect class="${isReached ? 'f-ok' : 'flag'}" x="1.5" y="-17" width="8" height="5.5"/></g>`
 
 const eased = (f: number): number => f * f * (3 - 2 * f)
 
 // The walk as keyframes: the crab follows the land's rise and fall, slow at both ends (strip-motion.ts).
-function walkCss(fromX: number, home: number, seconds: number): string {
+function walkCss(lay: Lay, fromX: number, seconds: number): string {
+  const home = lay.standX
   const frames = Array.from({ length: WALK.samples + 1 }, (_, k) => {
     const x = fromX + (home - fromX) * eased(k / WALK.samples)
 
-    return `${f1((100 * k) / WALK.samples)}%{transform:translate(${f1(x - home)}px,${f1(groundY(x) - groundY(home))}px)}`
+    return `${f1((100 * k) / WALK.samples)}%{transform:translate(${f1(x - home)}px,${f1(lay.y(x) - lay.y(home))}px)}`
   }).join('')
   const strides = Math.max(1, Math.round(seconds / WALK.stride))
 
@@ -100,8 +109,8 @@ function walkCss(fromX: number, home: number, seconds: number): string {
     + `.walkin .la{animation:st ${WALK.stride}s steps(1) ${WALK.delay}s ${strides}}.walkin .lb{animation:st ${WALK.stride}s steps(1) ${(WALK.delay + WALK.stride / 2).toFixed(2)}s ${strides}}`
 }
 
-const standing = (x: number, scale: number, inner: string): string =>
-  `<g transform="translate(${f1(x - (CRAB_GRID.w * scale) / 2)},${f1(groundY(x) + 1)}) scale(${scale})">${inner}</g>`
+const standing = (lay: Lay, x: number, { scale, inner }: { scale: number; inner: string }): string =>
+  `<g transform="translate(${f1(x - (CRAB_GRID.w * scale) / 2)},${f1(lay.y(x) + 1)}) scale(${scale})">${inner}</g>`
 
 // Helpers stand behind the crab, facing the way it goes. After a walk they hop in once it has arrived: they work on
 // the new step, not the old one.
@@ -116,7 +125,7 @@ function helpersSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): 
     const body = `<g class="wk">${crabSvg(helper.dress)}</g>`
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`
 
-    return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`
+    return `<g class="st"><title>${xml(helper.task)}</title>${standing(lay, x, { scale: HELPER.scale, inner: isNew ? hop : body })}</g>`
   }).join('')
 }
 
@@ -126,13 +135,13 @@ function leadSvg(spec: HeroSpec, lay: Lay, o: { cues: Cues; walk: number }): str
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`
 
-  return standing(lay.standX, CRAB_SCALE, inner)
+  return standing(lay, lay.standX, { scale: CRAB_SCALE, inner })
 }
 
 const CSS = [
   LAND_CSS,
   // `rect.flag`: the racer's outfit holds a flag group of its own, which this rule must not dim.
-  '.lit{stroke:var(--ok);opacity:.85}rect.flag{fill:var(--lo);opacity:.6}',
+  '.way{stroke:var(--line2)}.lit{stroke:var(--ok);opacity:.85}rect.flag{fill:var(--lo);opacity:.6}',
   '.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}',
   '.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}',
   '.br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}',
@@ -149,8 +158,10 @@ export function heroSvg(spec: HeroSpec, cues: Cues): { source: string; alt: stri
   const fromX = cues.from === undefined ? lay.standX : cues.from >= spec.steps.length ? lay.goal - EDGE : lay.at(cues.from)
   const walk = Math.min(WALK.max, WALK.min + Math.abs(lay.standX - fromX) * WALK.perPx)
   const stones = lay.hasStones ? spec.steps.map((_, i) => stoneSvg(spec, i, { lay, cues })).join('') : ''
-  const css = CSS + (cues.from === undefined ? '' : walkCss(fromX, lay.standX, walk))
-  const body = SCHEME + landSvg(spec.width) + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay.goal, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk })
+  const css = CSS + (cues.from === undefined ? '' : walkCss(lay, fromX, walk))
+  const { scene } = spec
+  const land = scene === undefined ? landSvg(spec.width) : `<defs><clipPath id="win"><rect width="${spec.width}" height="${scene.height}" rx="${RADIUS}"/></clipPath></defs><g clip-path="url(#win)">${scene.back}${scene.front}</g>${SCENE_CSS}`
+  const body = SCHEME + land + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk })
 
-  return { source: svgDoc({ width: spec.width, height: LAND.h, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: LAND.h }
+  return { source: svgDoc({ width: spec.width, height: lay.height, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: lay.height }
 }

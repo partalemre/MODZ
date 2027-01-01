@@ -112,7 +112,7 @@ export class Engine {
     const step = async (at: number, arg: Any): Promise<Any> => {
       const hook = heard[at]
       if (hook === undefined) return core(arg)
-      const next = Object.assign((given: Any) => step(at + 1, given ?? arg), { event, origin: caller, signal: new AbortController().signal, budget: { ms: 30_000 } })
+      const next = Object.assign((given: Any) => step(at + 1, given ?? arg), { event, origin: { plugin: caller ?? 'engine' }, signal: new AbortController().signal, budget: { ms: 30_000 } })
       try {
         return await hook.run($of(hook.mod), arg, next)
       } catch (cause) {
@@ -121,6 +121,19 @@ export class Engine {
         return hook.fix($of(hook.mod), arg, Object.assign((given: Any) => step(at + 1, given ?? arg), { event, error: { kind: 'threw', message: String(cause) }, signal: next.signal }))
       }
     }
+    return step(0, e)
+  }
+
+  /** `raise` for an event whose hooks hand on what comes piece by piece (`turn.step`). */
+  stream(event: string, e: Any, core: (e: Any) => AsyncGenerator<Any, Any>): AsyncGenerator<Any, Any> {
+    const heard = this.hooks.filter(hook => hears(hook.event, event) && (hook.matcher === null || matches(hook.matcher, e)))
+    const step = (at: number, arg: Any): AsyncGenerator<Any, Any> => {
+      const hook = heard[at]
+      if (hook === undefined) return core(arg)
+
+      return hook.run(this.dollar(hook.mod), arg, Object.assign((given: Any) => step(at + 1, given ?? arg), { event, origin: { plugin: 'engine' }, signal: new AbortController().signal }))
+    }
+
     return step(0, e)
   }
 

@@ -1,0 +1,24 @@
+# Gerçek pencerede bakılacaklar
+
+Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama henüz uygulamanın kendi penceresinde görülmedi. Her satır bir bakışlık. Bakılan satır silinir; yanlış bir şey görülürse yerine ne görüldüğü yazılır. `main` dalına çıkmamış iş kurulu kopyada görünmez.
+
+## İki bilgisayarda da
+1. Yengeçlerin bastığı kum, arkadaki kumsala kenar izi olmadan karışıyor. Mesaj kutusu birkaç satır büyüyünce de öyle. (PR 198)
+2. Saat ya da hava değişince renkler sıçramadan, birkaç saniyede dönüyor. Yağmur ve kıvılcım akıcı. (PR 198, 203)
+3. Yengeçlerin başındaki işaretler okunuyor: kitap, büyüteç, kalem. Claude soru sorunca işaret kehribar oluyor. Adım bitince kıvılcım, plan bitince konfeti görünüyor. (PR 207)
+4. Beş ya da daha çok yardımcı çalışırken sohbet akıcı kalıyor. Karttaki sözler en geç iki saniyede yenileniyor. (PR 209)
+5. Panelin ilk sayfasındaki cümle doğruyu söylüyor: çalışırken "Claude çalışıyor", soru sorunca uyarı renginde. (PR 201)
+6. Plan sayfasında yengeç, adım bitince sonraki taşa yürüyor. Resmin kenarları ilk sayfadaki resimle aynı hizada. (PR 209)
+7. Gündüz, sol listedeki ve paneldeki soluk yazılar rahat okunuyor. (PR 208)
+8. Yeni sohbet açılınca geri dönüş noktaları satırı bir an sonra geliyor. (PR 197)
+
+## Yalnız MacBook
+1. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198)
+
+## Yalnız Windows
+1. İkinci sohbet açılınca yengeçler hemen doğru boyda, işaretler başlarının üstünde. (PR 209)
+2. Uzun bir aradan sonra iş başlayınca yengeçler hemen kımıldıyor. (PR 198)
+3. Yüzde 125 ve 150 ölçekte panelin yazıları taşmıyor, plan çubuğunun parçaları eşit. (PR 200, 201, 208)
+4. Yeni sohbet eskisinden çabuk hazır oluyor. (PR 197)
+
+Panel kaybolur ya da boş kalırsa sohbete `/modz check` yazılır: haftanın düşen çizimlerini ve nedenlerini söyler (PR 209).

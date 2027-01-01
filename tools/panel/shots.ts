@@ -13,6 +13,8 @@ export type Shot = {
   isWorld?: boolean
   /** The first-time card was never put away. */
   isNew?: boolean
+  /** A value, as `<mod>/<key>`, that throws when read: how the panel looks when a page cannot be drawn. */
+  breaks?: string
   /** Buttons pressed before the picture, by key. */
   presses?: string[]
 }
@@ -52,6 +54,14 @@ const crowd = (tr: boolean): Any[] => [
   { id: 'b', project: '/work', title: tr ? 'Ödeme sayfası' : 'Payment page', state: 'waiting', minutes: 3, plan: { done: 3, total: 5, at: 4, step: tr ? 'Hata sözlerini yaz' : 'Write the error words' } },
   { id: 'c', project: '/work', title: tr ? 'Belgeler' : 'Docs', state: 'idle', minutes: 20 },
 ]
+
+// A plan half walked, two helpers on its step.
+const STEPS = { tr: ['Kök nedeni bul', 'Etiketleri düzelt', 'Giriş formunu bağla', 'Hata sözlerini yaz', 'Testleri koş', 'Gerçek pencerede bak'], en: ['Find the cause', 'Fix the labels', 'Wire up the sign-in form', 'Write the error words', 'Run the tests', 'Look at the real window'] }
+function walking(now: number, tr: boolean): Record<string, Record<string, unknown>> {
+  const said = busy(now, tr)
+  const tasks = STEPS[tr ? 'tr' : 'en'].map((subject, i) => ({ id: String(i + 1), subject, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'pending' }))
+  return { ...said, 'plan-steps': { ...said['plan-steps'], tasks } }
+}
 
 // The Usage page of a long day: two allowances, a big memory, and what the other meter mods say of it.
 const HOUR = 60 * MINUTE
@@ -95,6 +105,10 @@ export const SHOTS: Shot[] = [
   { name: 'upkeep', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep'] },
   // Each page as it stands before anything has happened in the chat.
   ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
+  { name: 'plan', says: walking, presses: ['open-plan'] },
+  { name: 'plan-fell', says: walking, breaks: 'plan-steps/tasks', presses: ['open-plan'] },
+  { name: 'plan-shore', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'day', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
+  { name: 'plan-night', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'night', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
   { name: 'usage', says: spent, presses: ['open-usage'] },
   { name: 'usage-open', says: (now, tr) => { const said = spent(now, tr); return { ...said, 'hud-pro': { ...said['hud-pro'], open: ['hud-pace', 'hud-cost', 'cache'] } } }, presses: ['open-usage'] },
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },

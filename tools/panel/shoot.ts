@@ -1,6 +1,6 @@
 // Draws the modz panel in its moments (shots.ts) at each computer's screen: the built bundle runs on the stand-in
 // engine (tools/load/engine.ts) and its tree is drawn by tools/preview/render.py. Works where `claude plugin test` cannot.
-// Usage: bun tools/panel/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [--en] [--light] [--wide=<px>] [--root=<checkout>]
+// Usage: bun tools/panel/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [--en] [--light] [--wide=<px>] [--scale=1.5] [--root=<checkout>]
 //   --root  another checkout to draw, for a before beside an after      --wide  the panel's width (365, as the app opens it)
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,6 +26,8 @@ if (out === undefined) throw new Error('usage: bun tools/panel/shoot.ts <out-dir
 const HERE = resolve(import.meta.dirname, '../..')
 const ROOT = resolve(valueOf('root') ?? HERE)
 const isTurkish = !flags.includes('--en')
+const scaled = valueOf('scale')
+if (scaled !== undefined) COMPUTERS.windows.scale = Number(scaled)
 const wide = Number(valueOf('wide') ?? 365)
 // A 365 px body reads 40 columns (measured in the app).
 const columns = Math.floor(wide / 9.1)
@@ -68,6 +70,10 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
     if (shot.isWorld) await engine.dollar('skins').state.set({ plugin: 'skins', key: 'prefs' }, { world: true })
     for (const [mod, values] of Object.entries(shot.says?.(engine.now, isTurkish) ?? {})) for (const [key, value] of Object.entries(values)) await engine.dollar(mod).state.set({ plugin: mod, key }, value)
     await engine.advance(0)
+    if (shot.breaks !== undefined) {
+      const get = engine.state.get.bind(engine.state)
+      engine.state.get = (key: string) => (key === shot.breaks ? raise(`${key} cannot be read`) : get(key))
+    }
     const e = { surface: 'desktop', component: 'Pane', requestId: 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: 'modz' } }
     const draw = () => engine.raise('ui.render', e, () => null)
     for (const key of shot.presses ?? []) {

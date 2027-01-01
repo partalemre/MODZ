@@ -5,7 +5,7 @@ import type { Tracks } from './progress'
 import { filesText } from './plan-files'
 import { cueKeeper } from './hero-cues'
 import { heroSvg } from './plan-hero'
-import type { HeroHelper } from './plan-hero'
+import type { HeroHelper, HeroScene } from './plan-hero'
 import { NO_CREW, plainHelper } from './plan-crew'
 import type { Crew } from './plan-crew'
 import { stepDot } from './ui/steps'
@@ -24,9 +24,11 @@ export type Ui = Record<string, any>
 // A courier's worker as savvy-progress recognised it, by the Agent call's tool_use_id: `task` is its description
 // without the "Sol:"/"Neon:"/"Dimi:" prefix. Read from its published `agents`; without that mod there are none.
 export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini' | 'dimi'; task: string }>
+/** The shore to draw the journey on at a width, told by the MODZ panel where the same shore lies behind the chat. */
+export type SceneAt = (width: number, isLive: boolean) => HeroScene
 // `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way;
 // `isWaiting`: known to have gone quiet. Neither: unknown, and then nothing claims either (no live colour, no "waiting").
-export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; crew?: Crew; columns: number }
+export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; crew?: Crew; scene?: SceneAt; columns: number }
 
 // The journey's cues (hero-cues.ts), forgotten as the pane opens: it is shown settled, then moves on changes.
 const heroCues = cueKeeper()
@@ -40,6 +42,10 @@ const ROOM_STEPS = 12
 // About 9 px a column on the desktop (savvy-progress strip-chips.ts: 8.8); a little under, so the picture never
 // runs past the pane's right edge. Below the floor the stones are too close to tell apart, above it they float.
 const PX_PER_COL = 8.5
+// Over the panel's shore the picture is as wide as the village on the panel's first page (modz village.ts), and like it
+// scales itself into whatever frame it gets, so the two share their edges and no hover parts from its stone.
+const SHORE_PX_PER_COL = 9
+const fitted = (source: string): string => source.replace(/ width="\d+" height="\d+" viewBox/, ' width="100%" viewBox')
 const HERO_W = { min: 200, max: 720 } as const
 
 type Entry = { key: string; state: DotState; isDone: boolean; step?: Step; more?: string }
@@ -238,18 +244,19 @@ function heroOf(ui: Ui, view: DeskView) {
   const current = currentIndex(steps, view.tracks)
   const next = steps.findIndex(step => step.status !== 'completed')
   const stand = current >= 0 ? current : next < 0 ? steps.length : next
-  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * PX_PER_COL)))
+  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * (view.scene === undefined ? PX_PER_COL : SHORE_PX_PER_COL))))
   const helpers = current >= 0 ? helpersOf(view, current) : []
   const done = steps.map(step => step.status === 'completed')
   const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ''}:${steps.length}`, stand, done, helpers: helpers.length }
   // Live only when known to be (pane.tsx): an unknown last move claims nothing, so the ring does not spread.
   const { isLive } = view
   const lead = (view.crew ?? NO_CREW).lead
-  const sig = JSON.stringify([width, view.theme, isLive, steps.map(step => [step.title, step.status]), lead, helpers])
+  const scene = view.scene?.(width, isLive)
+  const sig = JSON.stringify([scene, width, view.theme, isLive, steps.map(step => [step.title, step.status]), lead, helpers])
   const say = words()
-  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, lead, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, lead, helpers, theme: view.theme, ...(scene === undefined ? {} : { scene }), alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
   const hero = heroSvg(spec, heroCues.cuesOf(sig, seen))
-  return <Svg key="journey" source={hero.source} alt={hero.alt} width={hero.width} height={hero.height} isInteractive />
+  return <Svg key="journey" source={scene === undefined ? hero.source : fitted(hero.source)} alt={hero.alt} width={hero.width} height={hero.height} isInteractive />
 }
 
 export function deskPlan(ui: Ui, view: DeskView) {

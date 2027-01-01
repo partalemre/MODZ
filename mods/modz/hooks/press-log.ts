@@ -16,6 +16,9 @@ const ID_SHOWN = 8
 // A failure's message is kept to its start, as a key is.
 const ERROR_MAX = 200
 const FILE = 'modz-presses.log'
+// A failed drawing's line: ` draw <page> failed: <reason>`. A reason may run over lines: kept as one.
+const FAULT = /^(\S+) draw (\S+) failed: (.*?)(?: #\S*)?$/
+const FAULTS_FOR_MS = 7 * 24 * 60 * 60_000
 // Lines not yet on disk: the engine's start waits here for the first press, so a session nobody clicks in writes nothing.
 const waiting: string[] = []
 
@@ -49,6 +52,31 @@ const quiet = ($: EngineInterface) => (cause: unknown) => $.ui.log(`modz: the pr
 // `session.start` hook, since a module may hook that event once.
 export const noteEngineUp = async ($: EngineInterface): Promise<void> => {
   waiting.push(`${stamp(await nowOf($))} engine up`)
+}
+
+export type Fault = { at: number; what: string; reason: string }
+
+/** A drawing of the panel failed (faults.tsx): a line beside the presses, for `/modz check`. */
+export function noteFault($: EngineInterface, fault: Fault): void {
+  waiting.push(`${stamp(fault.at)} draw ${fault.what} failed: ${fault.reason.replace(/\s+/g, ' ').slice(0, ERROR_MAX)}`)
+  void flush($).catch(quiet($))
+}
+
+/** The failed drawings among the record's lines in the week before `now`, oldest first. */
+export function faultsIn(text: string, now: number): Fault[] {
+  return text.split('\n').flatMap(line => {
+    const [, at, what, reason] = FAULT.exec(line) ?? []
+    const ms = Date.parse(at ?? '')
+
+    return what === undefined || reason === undefined || !(now - ms < FAULTS_FOR_MS) ? [] : [{ at: ms, what, reason }]
+  })
+}
+
+/** The week's failed drawings, this session's and the others'; none where nothing was ever written. */
+export async function faultsOf($: EngineInterface, now: number): Promise<Fault[]> {
+  const path = await fileOf($)
+
+  return path === undefined ? [] : faultsIn(await $.fs.read(path).catch(() => ''), now)
 }
 
 export function wirePressLog(on: On): void {

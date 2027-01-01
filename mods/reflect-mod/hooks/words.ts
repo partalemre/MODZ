@@ -1,4 +1,5 @@
 import { pick } from './lang'
+import type { Why } from './trace'
 
 // Every word the card, its toasts and the commands show, in English and Turkish. The prompt prefilter's
 // trigger words (rules.ts) are detection, not UI: they stay bilingual whatever the language.
@@ -43,6 +44,18 @@ const TR = {
   undoneGone: (rule: string, path: string) => `reflect: “${rule}” ${path} içinde zaten yoktu; dosyaya dokunulmadı`,
   writtenHead: 'reflect’in yazdıkları:',
   nothingHere: 'Burada henüz bir şey bulunmadı.',
+  silentHead: 'Kurala benzeyip de sorulmayan son mesajlar:',
+  silent: {
+    'model-no': 'kalıcı bir kural sayılmadı',
+    'low-score': 'kural olduğundan emin olunamadı',
+    'no-answer': 'denetleyen modelden cevap gelmedi',
+    unreadable: 'denetleyen modelin cevabı anlaşılmadı',
+    'not-typed-here': 'mesaj buraya elle yazılmamıştı',
+    error: 'denetim hata verdi',
+    'already-saved': 'kural zaten kayıtlıydı',
+    'skipped-before': 'aynı kurala daha önce “Kaydetme” denmişti',
+    paused: 'arama duraklatılmıştı',
+  } as Record<Why, string>,
   status: { pending: 'bekliyor', saved: 'kayıtlı', skipped: 'atlandı' } as Record<Status, string>,
   scope: { global: 'tüm projeler', project: 'bu proje' } as Record<Scope, string>,
   queueHead: (waiting: number, total: number) => `${waiting} bekliyor, toplam ${total} (bu proje ve tüm projeler)`,
@@ -84,6 +97,18 @@ const EN: Words = {
   undoneGone: (rule, path) => `reflect: “${rule}” was no longer in ${path}; the file was left as it was`,
   writtenHead: 'What reflect wrote:',
   nothingHere: 'Nothing found here yet.',
+  silentHead: 'The last messages that looked like a rule and were not asked about:',
+  silent: {
+    'model-no': 'not taken for a standing rule',
+    'low-score': 'not sure enough it was a rule',
+    'no-answer': 'the checking model gave no answer',
+    unreadable: 'the checking model’s answer could not be read',
+    'not-typed-here': 'the message was not typed here',
+    error: 'the check failed',
+    'already-saved': 'the rule was already saved',
+    'skipped-before': 'you chose “Don\'t save” for the same rule before',
+    paused: 'looking for rules was paused',
+  },
   status: { pending: 'waiting', saved: 'saved', skipped: 'skipped' },
   scope: { global: 'all projects', project: 'this project' },
   queueHead: (waiting, total) => `${waiting} waiting, ${total} in all (this project and all projects)`,

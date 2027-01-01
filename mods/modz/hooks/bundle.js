@@ -2025,7 +2025,7 @@ const EN$9 = {
   allOk: "Everything answered. If a panel is still empty, send this text to the mod author.",
   someFailed: "The lines marked ✗ are why a panel shows 0 or stays quiet. Send this text to the mod author."
 };
-const WORDS$b = {
+const WORDS$c = {
   en: EN$9,
   tr: {
     title: "MODZ sınaması: Claude Code bu sohbette neye cevap veriyor",
@@ -2044,7 +2044,7 @@ const WORDS$b = {
 };
 const line$3 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
 function checkText(facts) {
-  const w = pick$4(WORDS$b);
+  const w = pick$4(WORDS$c);
   const probes = [line$3(w.version, facts.version), line$3(w.surfaces, facts.surfaces), line$3(w.cost, facts.cost), line$3(w.model, facts.model)];
   const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model].every((probe) => probe.isOk);
   return [w.title, "", ...probes, `  ${w.system}: ${facts.system}`, `  ${w.mods}: ${facts.mods.join(", ") || w.none}`, "", isAllOk ? w.allOk : w.someFailed].join(`
@@ -2058,7 +2058,7 @@ async function modelProbe($) {
   return { isOk: false, said: reply.reason === "api-error" ? `${reply.reason} ${reply.status ?? ""} ${reply.error ?? ""}`.trim() : reply.reason };
 }
 async function checkFacts($, mods) {
-  const w = pick$4(WORDS$b);
+  const w = pick$4(WORDS$c);
   const [version, surfaces, cost, model, os] = await Promise.all([
     $.session.version().then((v) => ({ isOk: true, said: v.version }), failed),
     $.session.surfaces().then((list) => list.length > 0 ? { isOk: true, said: list.join(", ") } : { isOk: false, said: w.noSurface }, failed),
@@ -2192,13 +2192,13 @@ function paletteOf$4(isLight, inks) {
   }));
   return { ...n, roles };
 }
-const DARK$6 = paletteOf$4(false, {
+const DARK$5 = paletteOf$4(false, {
   base: "255,255,255",
   tint: 0.16,
   line: 0.36,
   alphas: { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, strong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52 }
 });
-const LIGHT$7 = paletteOf$4(true, {
+const LIGHT$6 = paletteOf$4(true, {
   base: "0,0,0",
   tint: 0.1,
   line: 0.32,
@@ -2232,8 +2232,8 @@ const TYPE_CSS = [
 const MOTION_CSS$1 = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
 const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function styleOf$1() {
-  const dark = varsOf$2(DARK$6);
-  return `<style>svg{${varsOf$2(LIGHT$7)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
+  const dark = varsOf$2(DARK$5);
+  return `<style>svg{${varsOf$2(LIGHT$6)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
 }
 const SCHEME$4 = { light: "light", dark: "dark", auto: "light dark" };
 function svgDoc$4(doc) {
@@ -2257,8 +2257,8 @@ const ICON_PX = ICON$2.box + ICON_PAD * 2;
 const NAME_PX$1 = 28;
 function inkDoc(o) {
   const cls = `.fg-${o.ink}`;
-  const dark = `{fill:${DARK$6.roles[o.ink].fg}}`;
-  const css = `:root{color-scheme:${SCHEME$4[o.theme]}}${cls}{fill:${LIGHT$7.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
+  const dark = `{fill:${DARK$5.roles[o.ink].fg}}`;
+  const css = `:root{color-scheme:${SCHEME$4[o.theme]}}${cls}{fill:${LIGHT$6.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
 }
 function hubMarkSvg(theme) {
@@ -3079,7 +3079,7 @@ const crewSay$2 = (c) => {
 };
 const en = {
   pane: "Agents",
-  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
+  backdropAlt: "A shore at the hour and in the weather outside: embers rise while Claude works",
   command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
   cost: "Cost",
   tokens: "Tokens",
@@ -3309,7 +3309,7 @@ const crewSay$1 = (c) => {
 const ru = {
   ...en,
   pane: "Агенты",
-  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
+  backdropAlt: "Берег в здешний час и погоду: пока Claude работает, поднимаются искры",
   command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
   cost: "Стоимость",
   tokens: "Токены",
@@ -3560,7 +3560,7 @@ const crewSay = (c) => {
 };
 const tr = {
   pane: "Ajanlar",
-  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
+  backdropAlt: "Dışarıdaki saatte ve havada bir kıyı: Claude çalışırken kıvılcımlar yükselir",
   command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
   cost: "Maliyet",
   tokens: "Token",
@@ -3840,11 +3840,11 @@ const EM_NARROW = 0.3;
 const EM_WIDE = 0.72;
 const EM_BODY = 0.56;
 const EM_FULL = 1;
-const WIDE$1 = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+const WIDE$2 = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
 const xml$1 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 const clip$4 = (s, max) => s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
 const charEm$3 = (ch) => {
-  if (WIDE$1.test(ch))
+  if (WIDE$2.test(ch))
     return EM_FULL;
   if (/[\s.,:;'|!il1ıİ()[\]]/.test(ch))
     return EM_NARROW;
@@ -4159,9 +4159,9 @@ function stateOf$5(a, at, list = []) {
   return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
 const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
-const kindOf$4 = (a) => crewStateOf(a).kind;
-const isWorking = (a) => kindOf$4(a) === "working";
-const isOpen = (a) => OPEN$3.includes(kindOf$4(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN$3.includes(kindOf$3(a));
 
 const textOf$3 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -4918,7 +4918,7 @@ const KIND_ICON = {
   plan: "list",
   service: "plug"
 };
-const WORDS$a = {
+const WORDS$b = {
   read: ["look", "inceleme"],
   search: ["search", "arama"],
   edit: ["change", "değişiklik"],
@@ -4935,7 +4935,7 @@ const WORDS$a = {
   plan: ["plan", "plan"],
   service: ["connected service", "bağlı servis"]
 };
-const kindWord = (kind, lang) => WORDS$a[kind][lang === "tr" ? 1 : 0];
+const kindWord = (kind, lang) => WORDS$b[kind][lang === "tr" ? 1 : 0];
 const TOOL_KIND = {
   Read: "read",
   NotebookRead: "read",
@@ -5070,7 +5070,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$3(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
@@ -5492,7 +5492,7 @@ function plainCall(tool, input, lang) {
 
 const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
 const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
-const WORDS$9 = [
+const WORDS$a = [
   ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
   [
     "review",
@@ -5582,7 +5582,7 @@ const BRIEF_OPENING = 300;
 const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
 function addWords(score, text, share) {
   const folded = fold(text);
-  for (const [trade, ...tiers] of WORDS$9) {
+  for (const [trade, ...tiers] of WORDS$a) {
     const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS[i] ?? 0 : 0), 0);
     if (points)
       score.set(trade, (score.get(trade) ?? 0) + points * share);
@@ -5602,7 +5602,7 @@ function tradeOfTask(who) {
 function bestOf(score) {
   let best;
   let top = 0;
-  for (const [trade] of WORDS$9) {
+  for (const [trade] of WORDS$a) {
     if ((score.get(trade) ?? 0) > top)
       [best, top] = [trade, score.get(trade) ?? 0];
   }
@@ -5627,7 +5627,7 @@ const OUTSIDE$1 = [
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy },
   { worker: "dimi", prefix: "Dimi", app: "Dimi", isOptIn: true, isCommand: (c) => DIMI.test(c), read: readDimi }
 ];
-const kindOf$2 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
+const kindOf$1 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
 function argOf(command, flags) {
   const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
@@ -5719,7 +5719,7 @@ const specOf = (o, t) => [o.model === undefined ? "" : workerModelName(o.model),
 const TONE$2 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
-  const kind = o && kindOf$2(o.worker);
+  const kind = o && kindOf$1(o.worker);
   if (!o || !kind)
     return;
   const words = t.outside;
@@ -5826,7 +5826,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => kindOf$4(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -5996,7 +5996,7 @@ function paneDataOf(state) {
 }
 const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
 const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$4(a) === kind).length;
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
   return {
     total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
     running: count("working"),
@@ -6605,14 +6605,14 @@ const hopCss = (keys) => `<style>${keys.map((key) => `g:has(>.hk:hover+.cd-${key
 
 const SCENE_H = 120;
 const BASE = 92;
-const STEP$1 = 8;
+const STEP$2 = 8;
 const RADIUS$1 = 12;
 const FADE_END = 8;
 const groundY$1 = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
 const hillY$1 = (x) => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
 const farY$1 = (x) => BASE - 24 + 9 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
 const curve$1 = (y, from, to, lift = 0) => {
-  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP$1)) + 1 }, (_, i) => Math.min(to, from + i * STEP$1));
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP$2)) + 1 }, (_, i) => Math.min(to, from + i * STEP$2));
   return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
 };
 const SKY = {
@@ -6690,11 +6690,11 @@ const CLOUDS = {
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
 };
 const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i)).join("");
-const isDullOf$1 = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 function heavens(sky, width) {
   const { x, y } = arcAt(sky.at, width);
   const isNight = sky.phase === "night";
-  const isDull = isDullOf$1(sky.weather);
+  const isDull = isDullOf(sky.weather);
   const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
   const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN) : sun(x, y, 9, LOW_SUN);
   const fair = isNight ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
@@ -6749,7 +6749,7 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   const x = 10 + rnd$1(i, 10) * (width - 20);
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY$1(x) + 4 + rnd$1(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
-const LIGHT$6 = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
+const LIGHT$5 = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
 function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve$1(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
@@ -6758,7 +6758,7 @@ function landOf(width, sky) {
   const decor = decorOf(width);
   const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY$1)}"/>${pines$1(width)}</g></g>`;
   const ground = `<path d="${under(groundY$1)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve$1(groundY$1, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  const light = LIGHT$6[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT$6[phase]?.[0]}" opacity="${LIGHT$6[phase]?.[1]}" pointer-events="none"/>`;
+  const light = LIGHT$5[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT$5[phase]?.[0]}" opacity="${LIGHT$5[phase]?.[1]}" pointer-events="none"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
 }
 
@@ -6766,7 +6766,7 @@ const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRe
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf$1 = (tool) => {
+const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
@@ -6818,7 +6818,7 @@ const verbOf = (a, now) => {
 function nowOf$1(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$4(a, last);
-  const kind = last ? kindOf$1(last.tool) : "other";
+  const kind = last ? kindOf(last.tool) : "other";
   const isLatest = last !== undefined && last.tool === a.lastTool;
   const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
   const verb = verbOf(a, { state, kind, at });
@@ -7827,12 +7827,12 @@ function paletteOf$3(isLight) {
     roles
   };
 }
-const DARK$5 = paletteOf$3(false);
-const LIGHT$5 = paletteOf$3(true);
-const palette$1 = (isLight) => DARK$5;
+const DARK$4 = paletteOf$3(false);
+const LIGHT$4 = paletteOf$3(true);
+const palette$1 = (isLight) => DARK$4;
 const OWN_BADGES = {
   doc: { dark: { fg: "#B8AADA", tint: alphaOf$4("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$4("#5A4691", LIGHT_ALPHA.tint) } },
-  misc: { dark: { fg: DARK$5.mid, tint: DARK$5.track }, light: { fg: LIGHT$5.mid, tint: LIGHT$5.track } }
+  misc: { dark: { fg: DARK$4.mid, tint: DARK$4.track }, light: { fg: LIGHT$4.mid, tint: LIGHT$4.track } }
 };
 const EXT_KIND$1 = {
   ts: "code",
@@ -8167,14 +8167,14 @@ const outcomeOf = (e, isLive) => {
 };
 const KIND_KEY = { read: "suggestion", edit: "claude", run: "permission", agent: "merged" };
 function glyphOf$3(ui, tool) {
-  const kind = kindOf$1(tool);
+  const kind = kindOf(tool);
   const key = KIND_KEY[kind];
   return h(ui.Text, {
     ...key === undefined ? { dimColor: true } : { color: key }
   }, KIND_GLYPH[kind]);
 }
 function kindIcon(ui, e) {
-  const kind = kindOf$3(e.tool, { command: e.target, file_path: e.path });
+  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
   return h(ui.Svg, {
     key: "kind",
     source: stepIconSvg(kind),
@@ -8406,7 +8406,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = isOpen(a) ? s.lastSaid : kindOf$4(a) === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -8425,7 +8425,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = kindOf$4(a) === "done";
+  const isDone = kindOf$3(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -8507,7 +8507,7 @@ const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running",
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  const kind = kindOf$4(a);
+  const kind = kindOf$3(a);
   if (kind === "working")
     return { color: "claude" };
   return kind === "failed" ? { color: "error" } : { dimColor: true };
@@ -8523,7 +8523,7 @@ function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (kindOf$4(a) === "done")
+  if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return lastStepSay(a);
 }
@@ -8568,7 +8568,7 @@ function markOf$1(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[KIND_STATUS[kindOf$4(a)]] ?? "●");
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf$1(a), look: lookOf$3(a) });
   const alt = [lookOf$3(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -8621,7 +8621,7 @@ function sayTree(ui, a, ctx) {
   if (say === null || ctx.selected === a.id)
     return null;
   const isEnded = !isOpen(a) || isQuiet;
-  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$4(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -9229,8 +9229,8 @@ function paletteOf$2(isLight) {
   const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$3.map((role) => [role, swatch(role)])) };
 }
-const DARK$4 = paletteOf$2(false);
-const LIGHT$4 = paletteOf$2(true);
+const DARK$3 = paletteOf$2(false);
+const LIGHT$3 = paletteOf$2(true);
 const THEME_KEY$1 = {
   tide: "suggestion",
   kiln: "claude",
@@ -9245,7 +9245,7 @@ const varsOf$1 = (palette) => [
   ...ROLES$3.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss$1() {
-  return `svg,.t-dark{${varsOf$1(DARK$4)}}.t-light{${varsOf$1(LIGHT$4)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$4)}}}`;
+  return `svg,.t-dark{${varsOf$1(DARK$3)}}.t-light{${varsOf$1(LIGHT$3)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$3)}}}`;
 }
 function boxColor(role) {
   return THEME_KEY$1[role];
@@ -10763,14 +10763,14 @@ function fitMiddle(text, width, font) {
 }
 
 const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-function mix(a, b, t) {
+function mix$1(a, b, t) {
   const from = channels(a);
   const to = channels(b);
   return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
 }
 const DARK_LO = "#8E8A80";
 const LIGHT_LO = "#77726A";
-const DARK$3 = {
+const DARK$2 = {
   sheet: "#191917",
   card: "#1F1F1C",
   inset: "#171715",
@@ -10788,11 +10788,11 @@ const DARK$3 = {
     warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
     danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
     plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
-    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
+    note: { fg: mix$1("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
     neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
   }
 };
-const LIGHT$3 = {
+const LIGHT$2 = {
   sheet: "#F4F2EC",
   card: "#FFFFFF",
   inset: "#F6F4EF",
@@ -10810,11 +10810,11 @@ const LIGHT$3 = {
     warn: { fg: "#7F5800", tint: "#FBF2D9", line: "#EBD48F" },
     danger: { fg: "#B32336", tint: "#FCE8EA", line: "#F1B9C0" },
     plan: { fg: "#A2317B", tint: "#FBE9F4", line: "#EDBFDC" },
-    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
+    note: { fg: mix$1("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
     neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
   }
 };
-const paletteOf$1 = (isLight) => isLight ? LIGHT$3 : DARK$3;
+const paletteOf$1 = (isLight) => isLight ? LIGHT$2 : DARK$2;
 const TONE_ROLE = {
   purple: "read",
   blue: "read",
@@ -10866,13 +10866,13 @@ function kindInk(kind, pal) {
     code: roles.read.fg,
     test: roles.run.fg,
     doc: pal.mid,
-    data: mix(roles.read.fg, roles.ok.fg, TEAL_SHARE),
+    data: mix$1(roles.read.fg, roles.ok.fg, TEAL_SHARE),
     image: roles.plan.fg,
     other: pal.lo
   };
   return inks[kind];
 }
-const folderInk = (pal) => mix(pal.roles.warn.fg, pal.mid, SAND_SHARE);
+const folderInk = (pal) => mix$1(pal.roles.warn.fg, pal.mid, SAND_SHARE);
 
 const ADD_COLOR$1 = "#98c379";
 const DEL_COLOR$1 = "#e06c75";
@@ -11405,7 +11405,7 @@ function treeRows(ui, s, at) {
   if (s.t.showSize)
     act.sizes(unsized(s.t, win.rows));
   const nodes = new Map(win.rows.map((r) => [r.node.id, r.node]));
-  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
+  const tree = { ctx: at.ctx, rows, fold: act.fold, hoverBg: mix$1(pal.line, pal.sheet, 0.5), activeBg: pal.line, cursor: s.t.cursor };
   const rest = mem.view.max;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
@@ -11831,8 +11831,8 @@ const TR$4 = {
   runningFor: (span) => `${span} sürüyor`,
   from: (source) => `Kaynak: ${source}`
 };
-const WORDS$8 = { en: EN$4, tr: TR$4 };
-const words$2 = () => pick$4(WORDS$8);
+const WORDS$9 = { en: EN$4, tr: TR$4 };
+const words$2 = () => pick$4(WORDS$9);
 
 const MARKERS = { task: "task", görev: "task", step: "step", adım: "step", phase: "phase", aşama: "phase" };
 const markerOf = (word) => MARKERS[word.toLocaleLowerCase("tr")] ?? "";
@@ -12449,12 +12449,12 @@ const crab = (x, y, opts) => {
 };
 
 const LAND = { h: 92, base: 66, fadeEnd: 4 };
-const STEP = 8;
+const STEP$1 = 8;
 const groundY = (x) => LAND.base + 3.4 * Math.sin(x / 61 + 1.3) + 1.8 * Math.sin(x / 23 + 0.4);
 const hillY = (x) => LAND.base - 13 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
 const farY = (x) => LAND.base - 25 + 8 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
 const curve = (y, from, to, lift = 0) => {
-  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP)) + 1 }, (_, i) => Math.min(to, from + i * STEP));
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP$1)) + 1 }, (_, i) => Math.min(to, from + i * STEP$1));
   return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
 };
 const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
@@ -12487,7 +12487,7 @@ function landSvg(width) {
 const CRAB_GRID = { w: 30, feet: 26 };
 const crabSvg = (dress, face = "awake") => crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...face === "happy" ? { mood: "happy" } : {} });
 
-const DARK$2 = {
+const DARK$1 = {
   line: "rgba(255,255,255,.14)",
   lineStrong: "rgba(255,255,255,.24)",
   track: "rgba(255,255,255,.10)",
@@ -12496,7 +12496,7 @@ const DARK$2 = {
   lo: "rgba(255,255,255,.52)",
   on: "rgba(0,0,0,.72)"
 };
-const LIGHT$2 = {
+const LIGHT$1 = {
   line: "rgba(0,0,0,.14)",
   lineStrong: "rgba(0,0,0,.22)",
   track: "rgba(0,0,0,.08)",
@@ -12523,7 +12523,7 @@ const ROLE_NAMES = Object.keys(ROLES$2);
 function palette(isLight) {
   const mode = isLight ? "light" : "dark";
   const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$2[role][mode]]));
-  return { ...isLight ? LIGHT$2 : DARK$2, ...roles };
+  return { ...isLight ? LIGHT$1 : DARK$1, ...roles };
 }
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
@@ -13583,8 +13583,8 @@ function paletteOf(isLight) {
   const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.56) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$1.map((role) => [role, swatch(role)])) };
 }
-const DARK$1 = paletteOf(false);
-const LIGHT$1 = paletteOf(true);
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -13599,7 +13599,7 @@ const varsOf = (palette) => [
   ...ROLES$1.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss() {
-  return `svg,.t-dark{${varsOf(DARK$1)}}.t-light{${varsOf(LIGHT$1)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$1)}}}`;
+  return `svg,.t-dark{${varsOf(DARK)}}.t-light{${varsOf(LIGHT)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT)}}}`;
 }
 
 function countsOf$1(checks) {
@@ -14651,8 +14651,8 @@ const TR$2 = {
   pastLine: (spec) => [`${spec.active}/${spec.range} kullanılan gün`, `${spec.sessions} oturum`, `${spec.tokens} token okunup yazıldı`, `${spec.cache} hazır tutulan`, spec.model === null ? "" : `çoğunlukla ${spec.model}`].filter((part) => part !== "").join(" · "),
   dayTokens: (day, tokens) => `${day}: ${tokens} token`
 };
-const WORDS$7 = { en: EN$2, tr: TR$2 };
-const words = () => pick(WORDS$7);
+const WORDS$8 = { en: EN$2, tr: TR$2 };
+const words = () => pick(WORDS$8);
 
 const THOUSAND = 1000;
 const MILLION = 1e6;
@@ -15103,7 +15103,7 @@ const LABEL_WEIGHT = 600;
 const PERCENT = 100;
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const NARROW = "iljtf.,:;|!'` ·";
-const WIDE = "mwMW@%";
+const WIDE$1 = "mwMW@%";
 const DIGIT_EM = 0.6;
 function measure$1(text, size, isMono = false) {
   if (isMono)
@@ -15111,7 +15111,7 @@ function measure$1(text, size, isMono = false) {
   return [...text].reduce((sum, char) => {
     if (NARROW.includes(char))
       return sum + size * 0.3;
-    if (WIDE.includes(char))
+    if (WIDE$1.includes(char))
       return sum + size * 0.82;
     if (char >= "0" && char <= "9")
       return sum + size * DIGIT_EM;
@@ -16807,7 +16807,7 @@ function outputText(output) {
   return ["stdout", "stderr", "text", "content", "output", "result"].map((key) => fields[key] === undefined ? "" : outputText(fields[key])).filter(Boolean).join(`
 `);
 }
-const WORDS$6 = {
+const WORDS$7 = {
   en: { none: "found nothing", more: (n) => `(+${n} more ${n === 1 ? "line" : "lines"})` },
   tr: { none: "hiçbir şey bulamadı", more: (n) => `(+${n} satır daha)` }
 };
@@ -16815,7 +16815,7 @@ function resultLine(call, lang, opts = {}) {
   const isSearch = call.tool === "Grep" || call.tool === "Glob";
   if (call.tool !== "Bash" && !isSearch || call.output === undefined)
     return "";
-  const words = WORDS$6[lang === "tr" ? "tr" : "en"];
+  const words = WORDS$7[lang === "tr" ? "tr" : "en"];
   const lines = outputText(call.output).split(`
 `).map((line) => line.trim()).filter((line) => line !== "");
   const first = lines[0];
@@ -16828,7 +16828,7 @@ function resultLine(call, lang, opts = {}) {
 const TONE_BG = { removed: "diffRemovedDimmed", added: "diffAddedDimmed", plain: undefined, quiet: undefined, error: undefined };
 const END_KEY = { done: "success", failed: "error", stopped: undefined, live: "claude" };
 const NUM_CELLS$1 = 4;
-const WORDS$5 = {
+const WORDS$6 = {
   en: { copy: "Copy command", keep: "Keep open", kept: "stays open", ends: { done: "✓ done", failed: "✗ did not work", stopped: "— stopped halfway", live: "● under way" } },
   tr: { copy: "Komutu kopyala", keep: "Açık tut", kept: "açık kalacak", ends: { done: "✓ bitti", failed: "✗ başarısız oldu", stopped: "— yarıda kesildi", live: "● sürüyor" } }
 };
@@ -16895,7 +16895,7 @@ function controls(ui, at) {
 function peekCard(ui, peek, at) {
   const { Box, Text } = ui;
   const endKey = END_KEY[peek.end];
-  const words = WORDS$5[at.lang];
+  const words = WORDS$6[at.lang];
   return h(Box, {
     key: `${at.id}-card`,
     flexDirection: "column",
@@ -17160,7 +17160,7 @@ function iconOf(draw, step, hasFrame) {
   });
 }
 
-const WORDS$4 = { en: { open: "details", shut: "close" }, tr: { open: "ayrıntı", shut: "kapat" } };
+const WORDS$5 = { en: { open: "details", shut: "close" }, tr: { open: "ayrıntı", shut: "kapat" } };
 async function openOf($, id) {
   const { value } = await $.state.get({ plugin: "modz", key: "peek", id });
   return value === "open" || value === "kept" ? value : "";
@@ -17193,7 +17193,7 @@ async function keepPeek($, id) {
 const HREF = "https://partalemre.github.io/MODZ/#s-details";
 function opener(ui, at) {
   const { Markdown } = ui;
-  const words = WORDS$4[at.lang];
+  const words = WORDS$5[at.lang];
   return h(Markdown, {
     key: `peek-${at.id}`,
     text: `${at.text} [${at.open === "" ? words.open : words.shut}](${HREF})`,
@@ -17249,7 +17249,7 @@ function ends(lines, keep, lang) {
 const TASK_ROWS = 2;
 const REPORT_ROWS = 3;
 const MINUTE = 60000;
-const WORDS$3 = {
+const WORDS$4 = {
   en: {
     task: "Task",
     report: "It said",
@@ -17279,7 +17279,7 @@ function modelWords(id) {
 const money = (usd, lang) => `$${usd.toFixed(2).replace(".", lang === "tr" ? "," : ".")}`;
 const fact = (label, text) => ({ label, text, tone: "plain" });
 function agentPeek(call, lang, at) {
-  const words = WORDS$3[lang];
+  const words = WORDS$4[lang];
   const input = fieldsOf(call.input);
   const output = fieldsOf(call.output);
   const model = modelWords(textOf$1(output.resolvedModel) || at.agent?.model || textOf$1(input.model));
@@ -17301,7 +17301,7 @@ function agentPeek(call, lang, at) {
 
 const DIFF_ROWS = { head: 8, tail: 2 };
 const NUM_CELLS = 5;
-const WORDS$2 = {
+const WORDS$3 = {
   en: { changed: "Changed lines", created: "New file", lines: (n) => `${n} ${n === 1 ? "line" : "lines"}` },
   tr: { changed: "Değişen satırlar", created: "Yeni dosya", lines: (n) => `${n} satır` }
 };
@@ -17354,7 +17354,7 @@ function changePeek(call, lang, head) {
   const lines = hunks.length > 0 ? patchLines(hunks) : unpatched(call.tool, fields);
   const added = lines.filter((one) => one.tone === "added").length;
   const removed = lines.filter((one) => one.tone === "removed").length;
-  const words = WORDS$2[lang];
+  const words = WORDS$3[lang];
   const part = { title: isNew ? words.created : words.changed, lines: ends(lines, DIFF_ROWS, lang) };
   return { ...head, fact: words.lines(Math.max(added, removed)), file: { name: path.split("/").at(-1) ?? path, path, added, removed }, parts: lines.length === 0 ? [] : [part] };
 }
@@ -17365,7 +17365,7 @@ const FOUND_ROWS = 5;
 const COMMAND_LINE_ROWS = 2;
 const PATTERN_CELLS = 40;
 const NUMBER_CELLS = 6;
-const WORDS$1 = {
+const WORDS$2 = {
   en: {
     command: "Command",
     result: "What came back",
@@ -17401,7 +17401,7 @@ function endOf$1(call) {
   return call.isRunning === true || call.output === undefined ? "live" : "done";
 }
 function headOf(call, lang) {
-  const kind = kindOf$3(call.tool, call.input);
+  const kind = kindOf$2(call.tool, call.input);
   const word = kindWord(kind, lang);
   return { kind, head: `${word.charAt(0).toLocaleUpperCase(lang)}${word.slice(1)}`, mark: GLYPH$2[KIND_ICON[kind]] };
 }
@@ -17409,39 +17409,39 @@ const FAILED_LINE = /\b(error|errors|failed|failure|fail|fatal|exception|not ok)
 const toned = (text, call) => ({ text: cut(text), tone: FAILED_LINE.test(text) || call.isErrored === true && text.startsWith("Error") ? "error" : "plain" });
 function commandPart(command, lang) {
   const rows = linesOf(command.trimEnd()).flatMap((line) => wrapped(line, COMMAND_LINE_ROWS)).map((text) => ({ text, tone: "plain" }));
-  return { title: WORDS$1[lang].command, isCode: true, lines: ends(rows, { head: COMMAND_ROWS - 2, tail: 1 }, lang) };
+  return { title: WORDS$2[lang].command, isCode: true, lines: ends(rows, { head: COMMAND_ROWS - 2, tail: 1 }, lang) };
 }
 function bashPeek(call, lang) {
   const command = textOf$1(fieldsOf(call.input).command);
   const printed = call.output === undefined ? [] : linesOf(outputText(call.output).trim()).filter((line) => line.trim() !== "");
-  const said = printed.length === 0 ? [{ text: WORDS$1[lang].nothing, tone: "quiet" }] : ends(printed.map((line) => toned(line, call)), OUTPUT, lang);
-  const result = call.output === undefined ? [] : [{ title: WORDS$1[lang].result, lines: said }];
-  return { ...headOf(call, lang), fact: printed.length === 0 ? "" : WORDS$1[lang].printed(printed.length), end: endOf$1(call), parts: [commandPart(command, lang), ...result], copy: command };
+  const said = printed.length === 0 ? [{ text: WORDS$2[lang].nothing, tone: "quiet" }] : ends(printed.map((line) => toned(line, call)), OUTPUT, lang);
+  const result = call.output === undefined ? [] : [{ title: WORDS$2[lang].result, lines: said }];
+  return { ...headOf(call, lang), fact: printed.length === 0 ? "" : WORDS$2[lang].printed(printed.length), end: endOf$1(call), parts: [commandPart(command, lang), ...result], copy: command };
 }
 const NUMBERED = /^\s*\d+(→| {2})/;
 const readLines = (output) => {
   const file = fieldsOf(fieldsOf(output).file);
   return typeof file.content === "string" ? linesOf(file.content) : linesOf(outputText(output)).map((line) => line.replace(NUMBERED, ""));
 };
-const countOf = (n, lang) => n > 0 ? WORDS$1[lang].read(n) : "";
+const countOf = (n, lang) => n > 0 ? WORDS$2[lang].read(n) : "";
 function readPeek(call, lang) {
   const fields = fieldsOf(call.input);
   const from = typeof fields.offset === "number" ? fields.offset : 1;
   const lines = call.output === undefined ? [] : readLines(call.output);
   const limit = typeof fields.limit === "number" ? fields.limit : undefined;
-  const fact = limit === undefined ? countOf(lines.length, lang) : WORDS$1[lang].range(from, from + limit - 1);
+  const fact = limit === undefined ? countOf(lines.length, lang) : WORDS$2[lang].range(from, from + limit - 1);
   const shown = lines.slice(0, FOUND_ROWS).map((text, i) => ({ text: cut(text, CELLS - NUMBER_CELLS), tone: "plain", num: from + i }));
   const rest = lines.length - shown.length;
-  const part = { title: WORDS$1[lang].lines, lines: rest > 0 ? [...shown, { text: moreLines(rest, lang), tone: "quiet" }] : shown };
+  const part = { title: WORDS$2[lang].lines, lines: rest > 0 ? [...shown, { text: moreLines(rest, lang), tone: "quiet" }] : shown };
   return { ...headOf(call, lang), fact, end: endOf$1(call), parts: shown.length === 0 ? [] : [part] };
 }
 function searchPeek(call, lang) {
   const found = call.output === undefined ? [] : linesOf(outputText(call.output).trim()).filter((line) => line !== "");
   const pattern = textOf$1(fieldsOf(call.input).pattern);
-  const fact = [pattern === "" ? "" : WORDS$1[lang].sought(cut(pattern, PATTERN_CELLS)), call.output === undefined ? "" : WORDS$1[lang].hits(found.length)].filter(Boolean).join(" · ");
+  const fact = [pattern === "" ? "" : WORDS$2[lang].sought(cut(pattern, PATTERN_CELLS)), call.output === undefined ? "" : WORDS$2[lang].hits(found.length)].filter(Boolean).join(" · ");
   const shown = found.slice(0, FOUND_ROWS).map((text) => ({ text: cut(text), tone: "plain" }));
   const rest = found.length - shown.length;
-  const part = { title: WORDS$1[lang].found, lines: rest > 0 ? [...shown, { text: moreLines(rest, lang), tone: "quiet" }] : shown };
+  const part = { title: WORDS$2[lang].found, lines: rest > 0 ? [...shown, { text: moreLines(rest, lang), tone: "quiet" }] : shown };
   return { ...headOf(call, lang), fact, end: endOf$1(call), parts: shown.length === 0 ? [] : [part] };
 }
 const shownOf = (fields) => ["file_path", "notebook_path", "path", "pattern", "glob", "url", "old_string", "new_string", "content", "command", "description", "prompt"].map((key) => textOf$1(fields[key])).concat((Array.isArray(fields.edits) ? fields.edits : []).flatMap((edit) => [textOf$1(fieldsOf(edit).old_string), textOf$1(fieldsOf(edit).new_string)]));
@@ -17466,7 +17466,7 @@ function peekOf(call, lang, agent) {
   const raw = call.output === undefined ? [] : linesOf(outputText(call.output));
   const content = [...raw, ...peek.parts.flatMap((part) => part.lines.map((line) => line.text))];
   const isHidden = isSecret(shownOf(fieldsOf(call.input))) || isSecretContent(content);
-  return isHidden ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS$1[lang].secret, end: peek.end, parts: [] } : peek;
+  return isHidden ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS$2[lang].secret, end: peek.end, parts: [] } : peek;
 }
 
 const isAgentCall = (tool) => tool === "Agent" || tool === "Task";
@@ -17547,7 +17547,7 @@ function fileOf(input) {
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
 const toldOf = (call, lang, isWhole) => ({
-  kind: kindOf$3(call.tool, call.input),
+  kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf$1(call.input, isWhole),
@@ -17586,14 +17586,14 @@ function trailOf(calls, lang, isWhole = false) {
   return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN) };
 }
 
-const WORDS = {
+const WORDS$1 = {
   en: { failed: "did not work", stopped: "stopped halfway", more: (n) => `+${n} more ${n === 1 ? "step" : "steps"}` },
   tr: { failed: "başarısız oldu", stopped: "yarıda kesildi", more: (n) => `+${n} adım daha` }
 };
 const MARK = { done: "✓", live: "●", failed: "✗", stopped: "—" };
 const MARK_KEY = { done: undefined, live: "claude", failed: "error", stopped: undefined };
 function endOf(state) {
-  const words = pick$4(WORDS);
+  const words = pick$4(WORDS$1);
   if (state === "failed")
     return `${MARK.failed} ${words.failed}`;
   return state === "stopped" ? `${MARK.stopped} ${words.stopped}` : MARK[state];
@@ -17601,7 +17601,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$3(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
 }
 async function detailOf($, draw, step) {
   const id = step.call?.tool_use_id;
@@ -17621,7 +17621,7 @@ function cardUnder(draw, detail) {
   return peekCard(draw.ui, detail.peek, { id: detail.id, lang: lang$2(), actions: { isKept: detail.open === "kept", onKeep: detail.onKeep, ...copy } });
 }
 const openerOf = (draw, detail, at) => opener(draw.ui, { id: detail.id, ...at, open: detail.open, lang: lang$2(), onPress: detail.onToggle });
-function named(draw, text, step) {
+function named$1(draw, text, step) {
   const { Link, Text } = draw.ui;
   const file = step.files.length === 1 ? step.files[0] : undefined;
   const at = file === undefined || !draw.isText || Link === undefined ? -1 : text.indexOf(file.name);
@@ -17639,9 +17639,9 @@ function wordsOf(draw, step, at) {
   if (draw.isText) {
     return h(Text, {
       wrap: "truncate-end"
-    }, h(Text, null, named(draw, step.text, step)), step.note === "" ? null : h(Text, {
+    }, h(Text, null, named$1(draw, step.text, step)), step.note === "" ? null : h(Text, {
       dimColor: true
-    }, " · ", named(draw, step.note, step)));
+    }, " · ", named$1(draw, step.note, step)));
   }
   const hasFiles = step.files.length > 0 && Markdown !== undefined;
   if (at.detail !== null) {
@@ -17690,7 +17690,7 @@ function stepRow(draw, said, opts) {
     flexDirection: "column"
   }, stepLine(draw, step, opts), card);
 }
-function under(draw, row, trail) {
+function under$1(draw, row, trail) {
   const { Box } = draw.ui;
   return h(Box, {
     flexDirection: "column"
@@ -17738,7 +17738,7 @@ async function groupTrail($, draw, calls) {
     trail.more > 0 ? h(Text, {
       key: "plain-more",
       dimColor: true
-    }, pick$4(WORDS).more(trail.more)) : null
+    }, pick$4(WORDS$1).more(trail.more)) : null
   ].filter((part) => part !== null);
 }
 async function drawOf($, e, calls) {
@@ -17756,7 +17756,7 @@ function wirePlainRows(on, options) {
       return row;
     const isCard = !draw.isText && isCarded(e.props, draw.agents);
     const trail = isCard ? [] : await callTrail($, draw, e.props);
-    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
+    return trail.length === 0 ? row : pinned(e, under$1(draw, row, trail));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const row = await next(e);
@@ -17764,7 +17764,7 @@ function wirePlainRows(on, options) {
       return row;
     const draw = await drawOf($, e, e.props.calls);
     const trail = await groupTrail($, draw, e.props.calls);
-    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
+    return trail.length === 0 ? row : pinned(e, under$1(draw, row, trail));
   }).catch(($, e, next) => next(e));
 }
 
@@ -17853,23 +17853,8 @@ function plainViewOf(parts, frame) {
 }
 
 const PAGE = { dark: "#14131a", light: "#f9f7f2" };
-const GLASS = 0.66;
+const GLASS = 0.5;
 const TIDEMARK_BASE = { page: PAGE, glass: GLASS };
-const DARK = {
-  dawn: { clear: { top: ["#4F69B8", 0.9], horizon: ["#FF9C80", 0.82], haze: ["#9A7FB0", 0.4] }, dull: { top: ["#6F7690", 0.8], horizon: ["#B79C92", 0.85], haze: ["#7D7C90", 0.45] }, storm: { top: ["#3B4060", 0.85], horizon: ["#83707A", 0.8], haze: ["#4A4C68", 0.5] } },
-  day: { clear: { top: ["#729CCE", 0.92], horizon: ["#A9CBE8", 0.68], haze: ["#7FA6D8", 0.5] }, dull: { top: ["#8C9DB8", 0.85], horizon: ["#AEBCD0", 0.7], haze: ["#8797AE", 0.5] }, storm: { top: ["#4A5470", 0.9], horizon: ["#8A93A6", 0.7], haze: ["#566079", 0.55] } },
-  dusk: { clear: { top: ["#5F4BB8", 1], horizon: ["#FF7A32", 1], haze: ["#A8508E", 0.5] }, dull: { top: ["#6D6888", 0.85], horizon: ["#BC8674", 0.9], haze: ["#756C86", 0.45] }, storm: { top: ["#3A3658", 0.9], horizon: ["#8A6268", 0.85], haze: ["#4A4360", 0.5] } },
-  night: { clear: { top: ["#2A3C9C", 0.95], horizon: ["#6668C4", 0.75], haze: ["#2B3580", 0.55] }, dull: { top: ["#363C62", 0.75], horizon: ["#50567E", 0.75], haze: ["#343A5C", 0.5] }, storm: { top: ["#262A4C", 0.85], horizon: ["#454C74", 0.75], haze: ["#262B48", 0.6] } }
-};
-const LIGHT = {
-  dawn: { clear: { top: ["#86A6EE", 0.85], horizon: ["#FFA57E", 0.8], haze: ["#F3C4C4", 0.45] }, dull: { top: ["#A5A9BC", 0.8], horizon: ["#CDB2A8", 0.8], haze: ["#BDBAC6", 0.4] }, storm: { top: ["#8288A4", 0.85], horizon: ["#B79FA0", 0.8], haze: ["#9DA0B4", 0.5] } },
-  day: { clear: { top: ["#5FA6F2", 0.95], horizon: ["#CBE6FB", 0.8], haze: ["#A5D0F8", 0.5] }, dull: { top: ["#839AB8", 0.85], horizon: ["#BFCDDE", 0.8], haze: ["#AFC0D4", 0.5] }, storm: { top: ["#747C92", 0.9], horizon: ["#A5ACBA", 0.75], haze: ["#939BAC", 0.5] } },
-  dusk: { clear: { top: ["#8C7BDC", 0.9], horizon: ["#FF8E52", 0.8], haze: ["#EFA5BE", 0.45] }, dull: { top: ["#A098B8", 0.8], horizon: ["#CDA090", 0.8], haze: ["#B8AEBE", 0.4] }, storm: { top: ["#7D7698", 0.85], horizon: ["#B08C8A", 0.8], haze: ["#9A92A8", 0.5] } },
-  night: { clear: { top: ["#1F2E78", 0.82], horizon: ["#4A5CA6", 0.75], haze: ["#5E70B8", 0.35] }, dull: { top: ["#3A3E58", 0.8], horizon: ["#585C78", 0.75], haze: ["#70748C", 0.3] }, storm: { top: ["#2C3048", 0.8], horizon: ["#4C5070", 0.75], haze: ["#5C6080", 0.35] } }
-};
-const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-const kindOf = (weather) => weather === "storm" ? "storm" : isDullOf(weather) ? "dull" : "clear";
-const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT)[sky.phase][kindOf(sky.weather)];
 const WEATHER_INK = {
   dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
@@ -17893,10 +17878,14 @@ const seenOf = (tints, scheme, base = TIDEMARK_BASE) => {
   const page = base.page[scheme];
   return over(layers.reduce(over, page), [page, base.glass]);
 };
-const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4 };
+const under = (seen, page, glass) => {
+  const below = rgbOf(page);
+  return hexOf(rgbOf(seen).map((v, i) => (v - (below[i] ?? 0) * glass) / (1 - glass)));
+};
+const LINEAR$1 = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4 };
 const channel = (v) => {
   const s = v / 255;
-  return s <= LINEAR.knee ? s / LINEAR.low : ((s + LINEAR.offset) / LINEAR.scale) ** LINEAR.power;
+  return s <= LINEAR$1.knee ? s / LINEAR$1.low : ((s + LINEAR$1.offset) / LINEAR$1.scale) ** LINEAR$1.power;
 };
 const LUMA = [0.2126, 0.7152, 0.0722];
 const luminance = (hex) => rgbOf(hex).reduce((sum, v, i) => sum + channel(v) * (LUMA[i] ?? 0), 0);
@@ -17914,14 +17903,266 @@ const I1 = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], 
 const I2 = [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]];
 const times = (m, v) => m.map((row) => row.reduce((sum, k, i) => sum + k * (v[i] ?? 0), 0));
 const SRGB = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4, lin: 0.0031308 };
-const toLinear = (v) => v <= SRGB.knee ? v / SRGB.low : ((v + SRGB.offset) / SRGB.scale) ** SRGB.power;
-const fromLinear = (v) => v <= SRGB.lin ? v * SRGB.low : SRGB.scale * v ** (1 / SRGB.power) - SRGB.offset;
+const toLinear$1 = (v) => v <= SRGB.knee ? v / SRGB.low : ((v + SRGB.offset) / SRGB.scale) ** SRGB.power;
+const fromLinear$1 = (v) => v <= SRGB.lin ? v * SRGB.low : SRGB.scale * v ** (1 / SRGB.power) - SRGB.offset;
 const MAX = 255;
 function lchOf(hex) {
-  const [l = 0, a = 0, b = 0] = times(M2, times(M1, rgbOf(hex).map((v) => toLinear(v / MAX))).map(Math.cbrt));
+  const [l = 0, a = 0, b = 0] = times(M2, times(M1, rgbOf(hex).map((v) => toLinear$1(v / MAX))).map(Math.cbrt));
   return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN) % TURN };
 }
-const hexOfLch = ({ l, c, h }) => hexOf(times(I2, times(I1, [l, c * Math.cos(h / DEGREES), c * Math.sin(h / DEGREES)]).map((v) => v ** 3)).map((v) => fromLinear(v) * MAX));
+const hexOfLch = ({ l, c, h }) => hexOf(times(I2, times(I1, [l, c * Math.cos(h / DEGREES), c * Math.sin(h / DEGREES)]).map((v) => v ** 3)).map((v) => fromLinear$1(v) * MAX));
+
+const HOURS = {
+  dawn: {
+    sky: ["#1f3a7c", "#45488a", "#744e78", "#85584e"],
+    sun: "#8d6c4c",
+    halo: "#8c6a50",
+    lit: "#8c7478",
+    cloud: "#6c5a86",
+    belly: "#48487c",
+    isle: ["#5a5484", "#414a78", "#2a4060"],
+    isleLit: "#6a6470",
+    sea: ["#6c5878", "#3e5680", "#2a5a7c"],
+    wave: "#7c8096",
+    road: "#8c7860",
+    foam: "#8a848c",
+    sand: ["#6c5a58", "#7a6862", "#55484c"],
+    leaf: ["#4c7468", "#335a5c", "#234450"],
+    house: "#7c7078",
+    roof: "#7a4048",
+    lamp: "#8d6a3c"
+  },
+  day: {
+    sky: ["#0d3a86", "#14529a", "#1b6296", "#2a6a84"],
+    sun: "#8d7230",
+    halo: "#7c8478",
+    lit: "#7488b0",
+    cloud: "#627da4",
+    belly: "#3f6296",
+    isle: ["#2f6690", "#215a72", "#1f5a46"],
+    isleLit: "#3b7a4c",
+    sea: ["#135a8c", "#0e6a90", "#178286"],
+    wave: "#3f9aa6",
+    road: "#8d8f78",
+    foam: "#86929a",
+    sand: ["#85603c", "#926a44", "#6c4c34"],
+    leaf: ["#4f9150", "#2f7048", "#1f5340"],
+    house: "#8b857c",
+    roof: "#8a4636",
+    lamp: "#8d6a3c"
+  },
+  dusk: {
+    sky: ["#2a1a66", "#5a2470", "#86304e", "#8c4a22"],
+    sun: "#8d5632",
+    halo: "#8d4a20",
+    lit: "#9a5650",
+    cloud: "#793a63",
+    belly: "#4f2a68",
+    isle: ["#64305f", "#48265c", "#2e1f4c"],
+    isleLit: "#7a3a48",
+    sea: ["#7a3448", "#4c2860", "#2c2358"],
+    wave: "#8a4a52",
+    road: "#8c6a3a",
+    foam: "#8a6a78",
+    sand: ["#5e3c48", "#6d4650", "#49303f"],
+    leaf: ["#5a4458", "#3a3050", "#261f40"],
+    house: "#6d5564",
+    roof: "#5a2b40",
+    lamp: "#8d6a3c"
+  },
+  night: {
+    sky: ["#0b1030", "#101a48", "#182a5e", "#24406c"],
+    sun: "#8a8a82",
+    halo: "#3c5088",
+    lit: "#4a5c8c",
+    cloud: "#2c3c6c",
+    belly: "#1c2850",
+    isle: ["#1c3260", "#142650", "#0e1b3a"],
+    isleLit: "#22406c",
+    sea: ["#1a3564", "#10264f", "#0c2046"],
+    wave: "#33568a",
+    road: "#7c8290",
+    foam: "#6c84a4",
+    sand: ["#2a2f4c", "#343a5a", "#1f2440"],
+    leaf: ["#25506a", "#1a3a54", "#12283f"],
+    house: "#3c4466",
+    roof: "#2c2a4a",
+    lamp: "#8d7a45"
+  }
+};
+const INK_NAMES = [
+  "sky0",
+  "sky1",
+  "sky2",
+  "sky3",
+  "sun",
+  "halo",
+  "lit",
+  "cloud",
+  "belly",
+  "farlit",
+  "farcloud",
+  "farbelly",
+  "isle0",
+  "isle1",
+  "isle2",
+  "lit0",
+  "lit1",
+  "lit2",
+  "sea0",
+  "sea1",
+  "sea2",
+  "wave",
+  "road",
+  "foam",
+  "shallow",
+  "sand0",
+  "sand1",
+  "sand2",
+  "leaf0",
+  "leaf1",
+  "leaf2",
+  "house",
+  "roof",
+  "sail",
+  "lamp",
+  "bloom",
+  "wood",
+  "bird",
+  "rain",
+  "flake",
+  "fog"
+];
+const mix = (a, b, share) => hexOf(rgbOf(a).map((v, i) => v + ((rgbOf(b)[i] ?? 0) - v) * share));
+const moved = (hex, { l = 1, c = 1 }) => {
+  const ink = lchOf(hex);
+  return hexOfLch({ l: ink.l * l, c: ink.c * c, h: ink.h });
+};
+const towards = (hex, to, share) => mix(hex, hexOfLch({ l: lchOf(hex).l, ...to }), share);
+const each = (inks, change) => typeof inks === "string" ? change(inks) : Array.isArray(inks) ? inks.map((ink) => each(ink, change)) : Object.fromEntries(Object.entries(inks).map(([name, ink]) => [name, each(ink, change)]));
+const SEEN_BY = { day: 1, dawn: 0.7, dusk: 0.45, night: 0.4 };
+const SEASONS = {
+  spring: { land: { c: 0.11, h: 128, share: 0.55 }, leaf: { c: 0.11, h: 132, share: 0.4 }, sand: {} },
+  summer: { land: { c: 0, h: 0, share: 0 }, leaf: { c: 0, h: 0, share: 0 }, sand: {} },
+  autumn: { land: { c: 0.095, h: 62, share: 0.85 }, leaf: { c: 0.085, h: 75, share: 0.6 }, sand: { c: 0.9 } },
+  winter: { land: { c: 0.022, h: 200, share: 0.7 }, leaf: { c: 0.035, h: 185, share: 0.6 }, sand: { c: 0.55 } }
+};
+function inSeason(hour, season, phase) {
+  const { land, leaf, sand } = SEASONS[season];
+  const by = SEEN_BY[phase];
+  const grown = (hex, turn) => turn.share === 0 ? hex : towards(hex, turn, turn.share * by);
+  return { ...hour, isle: [hour.isle[0], hour.isle[1], grown(hour.isle[2], land)], isleLit: grown(hour.isleLit, land), leaf: each(hour.leaf, (hex) => grown(hex, leaf)), sand: each(hour.sand, (hex) => moved(hex, sand)) };
+}
+const DULL = { overcast: { l: 0.94, c: 0.5 }, rain: { l: 0.86, c: 0.5 }, storm: { l: 0.82, c: 0.6 }, snow: { l: 0.95, c: 0.36 }, fog: { l: 1, c: 0.4 } };
+const CEILING = 0.45;
+const SNOW = { dawn: "#8a8698", day: "#8a96a8", dusk: "#7a6484", night: "#46557e" };
+function inWeather(hour, weather, phase) {
+  const move = weather === undefined ? undefined : DULL[weather];
+  if (move === undefined)
+    return hour;
+  const dull = each(hour, (hex) => moved(hex, move));
+  const low = dull.sky[2];
+  const sky = [mix(dull.sky[0], low, CEILING), mix(dull.sky[1], low, CEILING), low, mix(dull.sky[3], low, CEILING)];
+  const heaps = weather === "snow" || weather === "fog" ? {} : { lit: mix(dull.cloud, dull.belly, 0.35), cloud: mix(dull.belly, sky[1], 0.25), belly: mix(dull.belly, "#14131a", 0.35) };
+  const wet = { ...dull, ...heaps, sky, sun: hour.sun, lamp: hour.lamp };
+  if (weather === "snow") {
+    const lying = (hex, share) => mix(hex, SNOW[phase], share);
+    return { ...wet, sand: [lying(wet.sand[0], 0.72), lying(wet.sand[1], 0.85), lying(wet.sand[2], 0.5)], isleLit: lying(wet.isleLit, 0.75), leaf: [lying(wet.leaf[0], 0.6), lying(wet.leaf[1], 0.2), wet.leaf[2]], roof: lying(wet.roof, 0.7) };
+  }
+  if (weather === "fog") {
+    const air = mix(sky[3], sky[1], 0.55);
+    const lost = (hex, share) => mix(hex, air, share);
+    return { ...wet, sky: [sky[0], sky[1], mix(sky[2], air, 0.5), air], isle: [lost(wet.isle[0], 0.75), lost(wet.isle[1], 0.6), lost(wet.isle[2], 0.35)], isleLit: lost(wet.isleLit, 0.4), sea: [lost(wet.sea[0], 0.7), lost(wet.sea[1], 0.4), wet.sea[2]] };
+  }
+  return wet;
+}
+const KNEE = { at: 0.04, over: 0.3 };
+const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4, lin: 0.0031308 };
+const toLinear = (v) => v / 255 <= LINEAR.knee ? v / 255 / LINEAR.low : ((v / 255 + LINEAR.offset) / LINEAR.scale) ** LINEAR.power;
+const fromLinear = (v) => 255 * (v <= LINEAR.lin ? v * LINEAR.low : LINEAR.scale * v ** (1 / LINEAR.power) - LINEAR.offset);
+function calm(hex) {
+  const light = luminance(hex);
+  if (light <= KNEE.at)
+    return hex;
+  const share = (KNEE.at + (light - KNEE.at) * KNEE.over) / light;
+  return hexOf(rgbOf(hex).map((v) => fromLinear(toLinear(v) * share)));
+}
+const PASTEL = { least: 0.735, per: 0.52, from: 0.17, most: 0.955, c: 0.82 };
+const pastel = (hex) => {
+  const ink = lchOf(hex);
+  return hexOfLch({ l: Math.min(PASTEL.most, PASTEL.least + Math.max(0, ink.l - PASTEL.from) * PASTEL.per), c: ink.c * PASTEL.c, h: ink.h });
+};
+const LIGHTS = ["sun", "lamp"];
+const WIDE = ["sky0", "sky1", "sky2", "sky3", "cloud", "belly", "farlit", "farcloud", "farbelly", "isle0", "isle1", "isle2", "lit0", "lit1", "lit2", "sea0", "sea1", "sea2", "shallow", "sand0", "sand1", "sand2", "fog"];
+function named(hour, phase) {
+  const { sky, isle, sea, sand, leaf } = hour;
+  const far = (hex) => mix(hex, sky[2], 0.45);
+  return {
+    sky0: sky[0],
+    sky1: sky[1],
+    sky2: sky[2],
+    sky3: sky[3],
+    sun: hour.sun,
+    halo: hour.halo,
+    lit: hour.lit,
+    cloud: hour.cloud,
+    belly: hour.belly,
+    farlit: far(hour.lit),
+    farcloud: far(hour.cloud),
+    farbelly: far(hour.belly),
+    isle0: isle[0],
+    isle1: isle[1],
+    isle2: isle[2],
+    lit0: mix(isle[0], sky[3], 0.4),
+    lit1: mix(isle[1], isle[0], 0.6),
+    lit2: hour.isleLit,
+    sea0: sea[0],
+    sea1: sea[1],
+    sea2: sea[2],
+    wave: hour.wave,
+    road: hour.road,
+    foam: hour.foam,
+    shallow: mix(sea[2], hour.foam, 0.28),
+    sand0: sand[0],
+    sand1: sand[1],
+    sand2: sand[2],
+    leaf0: leaf[0],
+    leaf1: leaf[1],
+    leaf2: leaf[2],
+    house: hour.house,
+    roof: hour.roof,
+    sail: mix(hour.lit, "#8c8a84", 0.5),
+    lamp: hour.lamp,
+    bloom: mix(hour.roof, hour.foam, 0.45),
+    wood: mix(sand[2], "#14131a", 0.38),
+    bird: mix(hour.belly, "#14131a", 0.35),
+    rain: mix(hour.foam, sky[3], 0.25),
+    flake: phase === "night" ? "#7c86a0" : "#8c9098",
+    fog: mix(hour.lit, sky[3], 0.45)
+  };
+}
+function inksSeen(sky, scheme) {
+  const hour = inWeather(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
+  const inks = named(hour, sky.phase);
+  return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) ? inks[name] : calm(inks[name])]));
+}
+const AA = 4.5;
+const DIM = 3;
+const OWN = 0.85;
+const STEP = { down: 0.965, up: 1.012 };
+const TRIES = 60;
+function readable(name, seen, side) {
+  const isDark = luminance(side.page) < luminance(side.text);
+  const text = Math.min(LIGHTS.includes(name) ? DIM : AA, contrast(side.page, side.text) * OWN);
+  const dim = WIDE.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN) : 0;
+  let ink = seen;
+  for (let i = 0;i < TRIES && (contrast(ink, side.text) < text || contrast(ink, side.dim) < dim); i += 1) {
+    const { l, c, h } = lchOf(ink);
+    ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP.down : STEP.up)), c, h });
+  }
+  return ink;
+}
+
 const PAGE_CHROMA = 0.008;
 const GREY = 0.001;
 const character = (page, muted) => {
@@ -17933,11 +18174,12 @@ const character = (page, muted) => {
 };
 const HOME = lchOf(PAGE.dark);
 const MOST = 1.2;
-const WARM_KEEP = 1;
+const WARM_KEEP = 0.45;
+const LEAN = 22;
 function shiftOf(ground) {
   const own = character(ground.dark.page, ground.muted);
   const turn = (own.h - HOME.h + TURN * 1.5) % TURN - TURN / 2;
-  return { turn: own.c < GREY ? 0 : turn, keep: Math.min(MOST, own.c / HOME.c) };
+  return { turn: own.c < GREY ? 0 : Math.max(-LEAN, Math.min(LEAN, turn)), keep: Math.min(MOST, own.c / HOME.c) };
 }
 function tinted(hex, { turn, keep }) {
   const ink = lchOf(hex);
@@ -17945,41 +18187,44 @@ function tinted(hex, { turn, keep }) {
   const kept = cool * keep + (1 - cool) * Math.max(keep, WARM_KEEP);
   return hexOfLch({ l: ink.l, c: ink.c * kept, h: ink.h + cool * turn });
 }
-const AA = 4.5;
-const DIM_MIN = 3;
-const THINNER = 0.9;
-const TRIES = 20;
-const thinned = (wash, by) => ({ top: [wash.top[0], wash.top[1] * by], horizon: [wash.horizon[0], wash.horizon[1] * by], haze: [wash.haze[0], wash.haze[1] * by] });
-const isReadable = (wash, { base, side, scheme }) => [[wash.haze, wash.top], [wash.haze, wash.horizon], [wash.haze]].every((tints) => {
-  const seen = seenOf(tints, scheme, base);
-  return contrast(seen, side.text) >= AA && contrast(seen, side.dim) >= DIM_MIN;
-});
-function clampWash(wash, fit) {
-  let by = 1;
-  for (let i = 0;i < TRIES && !isReadable(thinned(wash, by), fit); i += 1)
-    by *= THINNER;
-  return by === 1 ? wash : thinned(wash, by);
-}
 const tintAll = (inks, shift) => Object.fromEntries(Object.entries(inks).map(([name, [color, alpha]]) => [name, [tinted(color, shift), alpha]]));
-const TIDEMARK_LOOK = { ...TIDEMARK_BASE, key: "", wash: washOf, ink: WEATHER_INK };
+const LANDS = /^(isle|lit\d|sea|wave|shallow|sand|leaf|house|roof|sail|lamp|sun|halo)/;
+const LAND_TURN = 0.25;
+function lookOf(key, base, sides, shift) {
+  const made = new Map;
+  const inks = (sky, scheme) => {
+    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? ""].join(" ");
+    const known = made.get(name);
+    if (known !== undefined)
+      return known;
+    const seen = inksSeen(sky, scheme);
+    const page = base.page[scheme];
+    const fresh = Object.fromEntries(INK_NAMES.map((ink) => {
+      const own = shift === null ? seen[ink] : tinted(seen[ink], LANDS.test(ink) ? { turn: shift.turn * LAND_TURN, keep: shift.keep } : shift);
+      return [ink, under(readable(ink, own, sides[scheme]), page, base.glass)];
+    }));
+    made.set(name, fresh);
+    return fresh;
+  };
+  return {
+    ...base,
+    key,
+    inks,
+    wash: (sky, scheme) => {
+      const { sky0, sky1, sky3 } = inks(sky, scheme);
+      return { top: [sky0, 1], haze: [sky1, 1], horizon: [sky3, 1] };
+    },
+    ink: shift === null ? WEATHER_INK : { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
+  };
+}
+const WORDS = { dark: { page: PAGE.dark, text: "#ece8e1", dim: "#958fa2" }, light: { page: PAGE.light, text: "#1c1b19", dim: "#6b665e" } };
+const TIDEMARK_LOOK = lookOf("", TIDEMARK_BASE, WORDS, null);
 const isHome = (ground, shift) => shift.turn === 0 && shift.keep === 1 && ground.dark.page === PAGE.dark && ground.light.page === PAGE.light && ground.glass === GLASS;
-function lookOf(ground) {
+function toldLook(ground) {
   const shift = shiftOf(ground);
   if (isHome(ground, shift))
     return TIDEMARK_LOOK;
-  const base = { page: { dark: ground.dark.page, light: ground.light.page }, glass: ground.glass };
-  const washes = new Map;
-  return {
-    ...base,
-    key: JSON.stringify(ground),
-    wash: (sky, scheme) => {
-      const name = `${scheme} ${sky.phase} ${sky.weather ?? ""}`;
-      const made = washes.get(name) ?? clampWash(tintAll(washOf(sky, scheme), shift), { base, side: ground[scheme], scheme });
-      washes.set(name, made);
-      return made;
-    },
-    ink: { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
-  };
+  return lookOf(JSON.stringify(ground), { page: { dark: ground.dark.page, light: ground.light.page }, glass: ground.glass }, ground, shift);
 }
 const HEX = /^#[0-9a-f]{6}$/i;
 const isHex = (value) => typeof value === "string" && HEX.test(value);
@@ -17998,7 +18243,7 @@ function skyLookOf(ground) {
   if (ground === null || ground === undefined)
     return TIDEMARK_LOOK;
   const key = JSON.stringify(ground);
-  const known = looks.get(key) ?? lookOf(ground);
+  const known = looks.get(key) ?? toldLook(ground);
   looks.set(key, known);
   return known;
 }

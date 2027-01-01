@@ -10813,6 +10813,20 @@ function grown(may, wide, tall, from) {
   across();
   return [left, top, right - left + 1, foot - top + 1];
 }
+function needed(boxes, todo, wide) {
+  const own = boxes.map(([x, y, w, h]) => todo.filter((at) => at % wide >= x && at % wide < x + w && at >= y * wide && at < (y + h) * wide));
+  const times = new Map;
+  for (const at of own.flat())
+    times.set(at, (times.get(at) ?? 0) + 1);
+  return boxes.filter((_, i) => {
+    const mine = own[i] ?? [];
+    if (mine.some((at) => times.get(at) === 1))
+      return true;
+    for (const at of mine)
+      times.set(at, (times.get(at) ?? 0) - 1);
+    return false;
+  });
+}
 function covering(grid) {
   const [tall, wide] = [grid.length, Math.max(0, ...grid.map((row) => row.length))];
   const sizes = new Map;
@@ -10835,6 +10849,7 @@ function covering(grid) {
         may[y * wide + x] = 1;
     }));
     const done = new Uint8Array(wide * tall);
+    const own = [];
     for (const at of todo) {
       if (done[at] === 1)
         continue;
@@ -10846,8 +10861,9 @@ function covering(grid) {
         if (!isSolid)
           may.fill(0, row * wide + x, row * wide + x + w);
       }
-      boxes.push([x, y, w, h, c]);
+      own.push([x, y, w, h, c]);
     }
+    boxes.push(...needed(own, todo, wide));
   }
   return boxes;
 }
@@ -11056,7 +11072,7 @@ function dotOf(size, scale = screenScale()) {
   return Math.max(1, Math.min(most, Math.round(size * scale))) / scale;
 }
 
-const cells = (n) => Math.round(n * 1e4) / 1e4;
+const cells = (n) => Math.round(n * 1000) / 1000;
 const ASIDE = 0.125;
 function ink$1(ui, rows, box) {
   const { Box } = ui;
@@ -11777,7 +11793,13 @@ function stillCrab(ui, props, seat, isMoved, isUp = true) {
   return covering(up.map((row, y) => row.map((c, x) => down === undefined || isSolid(down[y]?.[x]) ? c : undefined))).map(([x, y, w, h, c], i) => ink$1(ui, ROWS, { key: `b${i}`, x: at.x + (x - OFF - GRID$1.w / 2) * dot, lift: at.lift + (GRID$1.feet - y + OFF - h) * dot, w: w * dot, h: h * dot, c }));
 }
 const signOf = (ui, props, seat, isUp) => signOver(ui, props, { seat, rows: ROWS, isUp }).map((node) => part("sign", node));
-const TREE_MOST = 92000;
+const TREE_MOST = 95000;
+const tightest = { by: "", left: 1 / 0 };
+function roomFor(by, left) {
+  tightest.left = tightest.by === by ? Math.min(tightest.left, left) : left;
+  tightest.by = by;
+  return tightest.left;
+}
 const GROWTH = /^(far|mid|near|rf|rt)(\d+)/;
 const MARKS = [["fire", /^(fire|glow|flame|spark|smoke)/], ["shade", /^shade/], ["castle", /^(castle|gull)/]];
 const thingOf = (key) => {
@@ -11807,7 +11829,8 @@ function stillScene(ui, facts) {
     ...once("near", ground, () => partsOf(ui, Near, ground)),
     ...isMoved ? [] : partsOf(ui, Life, facts.life, { t: beat.t, ref: { props: facts.life, beat: 0 } })
   ];
-  let left = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter((one) => thingOf(one.key) === undefined));
+  const room = TREE_MOST - facts.spent - helpers.reduce((sum, parts) => sum + total(parts), 0) - total(plan) - total(lead) - total(back.filter((one) => thingOf(one.key) === undefined));
+  let left = roomFor(JSON.stringify([props.cols, isMoved, props.lead.id, props.helpers.map((crab) => crab.id)]), room);
   const things = new Map;
   for (const { key, size } of back) {
     const name = thingOf(key);
@@ -11818,9 +11841,11 @@ function stillScene(ui, facts) {
   const names = [...things.keys()].filter((name) => !marks.includes(name));
   const stays = new Set;
   for (const name of [...marks, ...names.filter((_, i) => i % 2 === 0), ...names.filter((_, i) => i % 2 === 1)]) {
-    left -= things.get(name) ?? 0;
-    if (left >= 0)
-      stays.add(name);
+    const size = things.get(name) ?? 0;
+    if (size > left)
+      continue;
+    left -= size;
+    stays.add(name);
   }
   return { back: nodesOf(back.filter((one) => thingOf(one.key) === undefined || stays.has(thingOf(one.key) ?? ""))), helpers: helpers.map(nodesOf), plan: nodesOf(plan), lead: nodesOf(lead) };
 }

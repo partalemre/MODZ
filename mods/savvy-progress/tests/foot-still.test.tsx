@@ -122,6 +122,15 @@ test('still: with no Client a beat steps the crabs at work and what lives on the
   expect(drawn(scene(2), 107, { beat: 3, isMoved: true })).toEqual(drawn(scene(2), 107, { beat: 2, isMoved: true }))
 })
 
+test('still: in a crowd what stands on the land stays as it is from beat to beat, and comes back whole when the crowd has gone', () => {
+  const growth = (beat: number, helpers: number): string => (JSON.stringify(drawn(scene(helpers), 107, { beat }).back).match(/"key":"(far|mid|near|rf|rt|shade|castle)[^"]*"/g) ?? []).join()
+  growth(0, 5)
+  const crowded = growth(1, 5)
+  for (const beat of [2, 3, 4, 5]) expect(growth(beat, 5)).toBe(crowded)
+  expect(growth(6, 0)).toContain('castle')
+  expect(growth(6, 0).length).toBeGreaterThan(crowded.length)
+})
+
 test('covering: the boxes laid in order paint the grid again, each see-through pixel once', () => {
   const inks: Record<string, string> = { a: '#aaaaaa', b: '#bbbbbb', c: '#cccccc', g: 'rgba(1,2,3,0.5)' }
   const grid = ['..aabb', '.aaabb', 'ccaaaa', 'cgga..'].map(row => [...row].map(ch => inks[ch]))

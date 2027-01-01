@@ -9,8 +9,9 @@ export const posix = (path: string) => path.replaceAll('\\', '/').replace(/^[A-Z
 // The engine the hub tests stand in: the catalog read from the market fixture, every mod in it switched
 // on, and the panes the hub asks for recorded. A test that mocks the clock itself says so. The hub
 // speaks Turkish unless a test hands it another env (an empty one draws English); `files` replaces the fixture;
-// `settings` joins the settings it reads; `enabled` names the mods that are on (every one in the fixture when not given).
-type WorldOptions = { hasOwnClock?: boolean; env?: Record<string, string>; files?: Record<string, string>; settings?: Record<string, unknown>; enabled?: string[] }
+// `settings` joins the settings it reads; `enabled` names the mods that are on (every one in the fixture when not given); `config` joins
+// the rows of Claude Code's settings screen.
+type WorldOptions = { hasOwnClock?: boolean; env?: Record<string, string>; files?: Record<string, string>; settings?: Record<string, unknown>; enabled?: string[]; config?: unknown[] }
 
 export function stubWorld(on: any, options: WorldOptions = {}) {
   const files = options.files ?? MARKET_FILES
@@ -58,7 +59,7 @@ export function stubWorld(on: any, options: WorldOptions = {}) {
 
     return { value: env[e.name] }
   })
-  on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }))
+  on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }, ...(options.config ?? [])] }))
   if (!options.hasOwnClock) on('clock.now', () => ({ value: 1_000 }))
   on('command.run', () => ({ text: '' }))
 

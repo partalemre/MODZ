@@ -14,7 +14,7 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 ## The scene on the message box
 - Floated from a zero-width `BesidePrompt` cell: `<Box position="absolute" anchor="above">`. Only `Box`, `Text` and `Client` are allowed there; `Svg`, `Button`, `blur` and hidden hover cards are refused, sometimes without a word.
 - Anything in `AbovePrompt` gets the app's own card around it. Nothing of the scene may go there.
-- Any drawn tree, a hook's or a Client's, may hold 100,000 characters. Join boxes (`merged`, `covering`).
+- Any drawn tree, a hook's or a Client's, may hold 100,000 characters. Join boxes (`merged`, `covering`). One box takes about 150, whatever it paints; five helpers with their signs take 60,000. What has no room is left out for as long as the same crabs are there (`roomFor` in foot-still.tsx): worked out anew at every beat it flickered.
 - The rest area is 4 rows of 17 pt. The chat's last line can reach 53 pt above the box, so nothing at rest stands higher.
 - The message box is 122 columns of 8.4 pt on macOS, 768 pt (107 columns of 7.15 pt) on Windows.
 - Every place and size lands on whole screen pixels (`foot-grain.ts`); otherwise Windows at 125 or 150 % shows seams.

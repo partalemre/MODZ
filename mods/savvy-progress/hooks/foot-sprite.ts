@@ -36,6 +36,21 @@ function grown(may: Uint8Array, wide: number, tall: number, from: { x: number; y
   return [left, top, right - left + 1, foot - top + 1]
 }
 
+// The boxes of one colour without those the others of it already paint: `todo`, the colour's own pixels.
+function needed(boxes: readonly SpriteBox[], todo: readonly number[], wide: number): SpriteBox[] {
+  const own = boxes.map(([x, y, w, h]) => todo.filter(at => at % wide >= x && at % wide < x + w && at >= y * wide && at < (y + h) * wide))
+  const times = new Map<number, number>()
+  for (const at of own.flat()) times.set(at, (times.get(at) ?? 0) + 1)
+
+  return boxes.filter((_, i) => {
+    const mine = own[i] ?? []
+    if (mine.some(at => times.get(at) === 1)) return true
+    for (const at of mine) times.set(at, (times.get(at) ?? 0) - 1)
+
+    return false
+  })
+}
+
 /** Few boxes that paint a grid of pixels when drawn in their order: the colour with the most pixels first, its boxes
  *  running on under the pixels of the colours still to come. A see-through colour never lies over or under another. */
 export function covering(grid: Grid): SpriteBox[] {
@@ -58,6 +73,7 @@ export function covering(grid: Grid): SpriteBox[] {
       }),
     )
     const done = new Uint8Array(wide * tall)
+    const own: SpriteBox[] = []
     for (const at of todo) {
       if (done[at] === 1) continue
       const from = { x: at % wide, y: Math.floor(at / wide) }
@@ -67,8 +83,9 @@ export function covering(grid: Grid): SpriteBox[] {
         done.fill(1, row * wide + x, row * wide + x + w)
         if (!isSolid) may.fill(0, row * wide + x, row * wide + x + w)
       }
-      boxes.push([x, y, w, h, c])
+      own.push([x, y, w, h, c])
     }
+    boxes.push(...needed(own, todo, wide))
   }
 
   return boxes

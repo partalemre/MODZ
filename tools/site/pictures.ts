@@ -18,8 +18,8 @@ const work = mkdtempSync(join(tmpdir(), 'modz-pictures-'))
 function fail(text: string): never { throw new Error(text) }
 
 const PANEL = 405
-// How far into its motion the scene is held, as tools/window holds it.
-const SETTLED_MS = 1500
+// How far into its motion the scene is held: past the dolphins' leap, which would stand behind the chat's words.
+const SETTLED_MS = 12_000
 const SCREEN = { ...COMPUTERS.mac }
 const QUALITY = 86
 
@@ -81,7 +81,7 @@ function windowPage(shot: Shot, panel?: string, card?: { html: string; tall: num
 function skies(names: string[]): { html: string; size: { wide: number; tall: number; scale: number } } {
   const wide = 700
   const tall = Math.round((wide * SCREEN.tall) / SCREEN.wide)
-  const cells = names.map(name => `<div style="width:${wide}px;height:${tall}px;overflow:hidden;border-radius:12px">${frame(windowPage(shotOf(name)), `width:${SCREEN.wide}px;height:${SCREEN.tall}px;transform:scale(${wide / SCREEN.wide});transform-origin:0 0`)}</div>`).join('')
+  const cells = names.map(name => `<div style="width:${wide}px;height:${tall}px;overflow:hidden;border-radius:12px">${frame(windowPage({ ...shotOf(name), kinds: ['edit', 'search', 'test'] }), `width:${SCREEN.wide}px;height:${SCREEN.tall}px;transform:scale(${wide / SCREEN.wide});transform-origin:0 0`)}</div>`).join('')
 
   return { html: `<!doctype html><body style="margin:0;background:#121110;display:grid;grid-template-columns:${wide}px ${wide}px;gap:16px">${cells}`, size: { wide: wide * 2 + 16, tall: tall * 2 + 16, scale: 1.5 } }
 }
@@ -93,14 +93,14 @@ function moments(pages: [string, string][], tall: number): { html: string; size:
   return { html: `<!doctype html><body style="margin:0;padding:28px;background:#121110;display:flex;gap:24px">${cells}`, size: { wide: pages.length * (PANEL + 2) + (pages.length - 1) * 24 + 56, tall: tall + 90, scale: 2 } }
 }
 
-const working: Shot = { ...shotOf('dusk'), helpers: 2, kinds: ['edit', 'message', 'read'], steps: 6 }
+const working: Shot = { ...shotOf('dusk'), helpers: 2, kinds: ['run', 'edit', 'read'], steps: 6 }
 // The held card fills the chat's own column (1024 px at this window, tools/window/scene.ts) less the page's 20 px edges.
 const CARD = { wide: 984, tall: 330 }
 // What is cut from the window around it: the chat and the scene, without the list and the empty sky.
 const CARD_CUT = { left: 330, top: 90, right: 1460, bottom: 930 }
 const PICTURES: Record<string, () => void> = {
   window: () => shoot('window', windowPage(working, panels(['busy']).busy), { ...SCREEN, scale: 1.5 }),
-  held: () => shoot('held', windowPage({ ...shotOf('day'), steps: 6 }, undefined, { html: panels(['held'], CARD.wide).held!, tall: CARD.tall }), { ...SCREEN, scale: 1.5 }, CARD_CUT),
+  held: () => shoot('held', windowPage({ ...shotOf('day'), kinds: ['run', 'edit', 'read'], steps: 6 }, undefined, { html: panels(['held'], CARD.wide).held!, tall: CARD.tall }), { ...SCREEN, scale: 1.5 }, CARD_CUT),
   skies: () => { const { html, size } = skies(['day', 'night', 'snow', 'day-light']); shoot('skies', html, size) },
   panel: () => {
     const { busy, waiting, agents } = panels(['busy', 'waiting', 'agents'])

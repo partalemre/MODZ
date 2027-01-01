@@ -39,7 +39,7 @@ That brings the nine core mods. To get all 24, write `everything` instead of `st
 
 <img src="docs/img/held.jpg" alt="A held command, rm -rf old-forms. The card says it would delete 4 files that were never saved as a version, lists them, and offers Run anyway and Keep my work">
 
-**The shore is the progress bar.** The line on the message box is the plan: a tick for each finished step, a flag at the end. Claude is the big crab and its helpers walk beside it, each with a sign that says what it is doing. The sky keeps your time of day, and your weather too if you allow it.
+**The shore is the progress bar.** The line on the message box is the plan: a tick for each finished step, a flag at the end. Claude is the big crab and its helpers walk beside it, each seen at its work: an edit is a tower of sand, a command a small screen, a search a hole in the sand. When a step is done they walk on to the next. The sky keeps your time of day, and your weather too if you allow it.
 
 <img src="docs/img/skies.jpg" alt="The same window four times: by day, at night, in snow, and by day in the light theme">
 

@@ -9,7 +9,7 @@ import { restingCrab } from '../hooks/mood'
 import { crewOf } from '../hooks/main-run'
 import { crewCountOf, headOf, paneDataOf } from '../hooks/pane-data'
 import { HELD_MAX_MS, lastEventOf } from '../hooks/crew-state'
-import { closeAll, isExplained, isOver, isTrulyWorking, movedRuns, replay, truthOf } from './replay'
+import { closeAll, endOf, isExplained, isOver, movedRuns, replaying, truthOf } from './replay'
 import type { EngineModel, ReplayRow, World } from './replay'
 import * as eea3 from './session-eea3'
 import * as s8c91 from './session-8c91'
@@ -22,10 +22,23 @@ import * as s7d9e from './session-7d9e'
 setLang('tr')
 
 const at = (iso: string): number => Date.parse(iso)
-const upTo = (iso: string): World => replay({ rows: eea3.EVENTS, start: eea3.START, model: 'A', until: at(iso) })
+
+// The moments of eea3 the tests below look at, in order. One replay passes them all: a replay up to each alone would
+// run the same fifteen hours again for every one of them.
+const MOMENTS = ['2026-12-06T09:50:00Z', '2026-12-06T10:17:00Z', '2026-12-06T10:25:00Z', '2026-12-06T10:25:23Z', '2026-12-06T10:27:00Z', '2026-12-06T10:51:00Z'] as const
+type Moment = (typeof MOMENTS)[number]
+let worlds: Map<Moment, World> | undefined
+
+function upTo(moment: Moment): World {
+  if (worlds === undefined) {
+    const { to } = replaying({ rows: eea3.EVENTS, start: eea3.START, model: 'A' })
+    worlds = new Map(MOMENTS.map(each => [each, { ...to(at(each)) }]))
+  }
+  return worlds.get(moment)!
+}
 
 // What each surface says at a moment: the Agents page's first line (the whole chat) and the band's (this request).
-function said(iso: string, world: World = upTo(iso)): { page: string; band: string } {
+function said(iso: Moment, world: World = upTo(iso)): { page: string; band: string } {
   const page = headOf(paneDataOf({ list: world.list, flow: null, now: at(iso), panel: {} as never, limit: null, types: [], crab: restingCrab(0), chats: [], gone: world.gone })).title
   const band = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })?.label ?? ''
   return { page, band }
@@ -69,35 +82,34 @@ test('eea3: a stopped helper a message woke works under its own name at once, on
   expect(new Set(names).size).toBe(names.length)
 })
 
-type Check = { overWhileWorking: string[]; unexplained: number; shrank: number; maxPerHelper: number }
+type Check = { overWhileWorking: string[]; unexplained: number; shrank: number }
 
 // The review's questions, asked of every poll: is a helper at work ever called over, does any state change with no
 // event of its own (or its sub-agent's, or a new word from the engine) behind it, does the chat's total ever drop?
-function checked(rows: readonly ReplayRow[], start: number, model: EngineModel): { check: Check; world: World } {
+function checking(rows: readonly ReplayRow[], start: number, model: EngineModel): { check: Check; world: World; to: (until: number) => void; close: () => void } {
   const truth = truthOf(rows, start)
-  const check: Check = { overWhileWorking: [], unexplained: 0, shrank: 0, maxPerHelper: 0 }
+  const check: Check = { overWhileWorking: [], unexplained: 0, shrank: 0 }
   const kinds = new Map<string, string>()
   const facts = new Map<string, string>()
-  const changes = new Map<string, number>()
   let total = 0
   let list: World['list'] | undefined
-  let over: World['list'] = []
+  // When a helper the list calls over is at work in truth, from now on: mostly none, so each beat has little to ask.
+  let over: { id: string; from: number; to: number }[] = []
   const onPoll = (world: World, poll: { at: number; isEvent: boolean; row?: ReplayRow }): void => {
     // Read at the beats: two events of one moment (a reply and the next request) land one poll apart.
     const compareClock = (): void => {
-      if (!poll.isEvent) for (const a of over) if (isTrulyWorking(truth, a.id, poll.at)) check.overWhileWorking.push(`${a.id}@${new Date(poll.at).toISOString()}`)
+      if (!poll.isEvent) for (const { id, from, to } of over) if (poll.at >= from && poll.at < to) check.overWhileWorking.push(`${id}@${new Date(poll.at).toISOString()}`)
     }
     // The same list as at the last poll holds the same states: only the clock is left to hold against them.
     if (world.list === list) return compareClock()
     list = world.list
-    over = list.filter(a => isOver(a.crew?.kind))
+    over = list.filter(a => isOver(a.crew?.kind)).flatMap(({ id }) => (truth.get(id) ?? []).filter(([, to]) => to > poll.at).map(([from, to]) => ({ id, from, to })))
     compareClock()
     const moved = movedRuns(world, facts)
     for (const a of world.list) {
       const kind = a.crew?.kind ?? ''
       const was = kinds.get(a.id)
       if (was !== undefined && was !== kind) {
-        changes.set(a.id, (changes.get(a.id) ?? 0) + 1)
         // The clock's own two moves: quiet past QUIET_MS, and a hold past HELD_MAX_MS with nothing of its own heard.
         const isClock = (was === 'working' && kind === 'silent') || (was === 'waiting' && kind === 'done' && poll.at - lastEventOf(a) >= HELD_MAX_MS)
         if (!isExplained(world, a, { poll, moved }) && !isClock) check.unexplained++
@@ -108,23 +120,33 @@ function checked(rows: readonly ReplayRow[], start: number, model: EngineModel):
     if (now < total) check.shrank++
     total = now
   }
-  const world = replay({ rows, start, model, onPoll })
-  closeAll(world, onPoll)
-  check.maxPerHelper = Math.max(0, ...changes.values())
-  return { check, world }
+  const { world, to } = replaying({ rows, start, model, onPoll })
+  return { check, world, to, close: () => closeAll(world, onPoll) }
 }
 
 const SESSIONS = { eea3, '8c91': s8c91, '7d9e': s7d9e }
+// A long session is checked in stretches, each a test that carries the one replay on: the time limit holds for one
+// stretch, not for a day and a half of beats.
+const STRETCH_MS = 6 * 3_600_000
 
 for (const [name, session] of Object.entries(SESSIONS)) {
+  const last = endOf({ rows: session.EVENTS, start: session.START })
+  const stretches = Math.ceil((last - session.START) / STRETCH_MS)
   for (const model of ['A', 'B'] as EngineModel[]) {
-    test(`${name} (engine ${model}): no helper over while at work, no unexplained change, no drop, nothing open at the end`, () => {
-      const { check, world } = checked(session.EVENTS, session.START, model)
-      expect(check.overWhileWorking.slice(0, 3)).toEqual([])
-      expect(check.unexplained).toBe(0)
-      expect(check.shrank).toBe(0)
-      const end = crewCountOf(crewOf(world.list), world.gone)
-      expect({ running: end.running, waiting: end.waiting, quiet: end.quiet }).toEqual({ running: 0, waiting: 0, quiet: 0 })
-    })
+    let run: ReturnType<typeof checking> | undefined
+    for (let n = 1; n <= stretches; n++) {
+      test(`${name} (engine ${model}), stretch ${n} of ${stretches}: no helper over while at work, no unexplained change, no drop${n === stretches ? ', nothing open at the end' : ''}`, () => {
+        run ??= checking(session.EVENTS, session.START, model)
+        const { check, world, to, close } = run
+        to(Math.min(last, session.START + n * STRETCH_MS))
+        if (n === stretches) close()
+        expect(check.overWhileWorking.slice(0, 3)).toEqual([])
+        expect(check.unexplained).toBe(0)
+        expect(check.shrank).toBe(0)
+        if (n < stretches) return
+        const end = crewCountOf(crewOf(world.list), world.gone)
+        expect({ running: end.running, waiting: end.waiting, quiet: end.quiet }).toEqual({ running: 0, waiting: 0, quiet: 0 })
+      })
+    }
   }
 }

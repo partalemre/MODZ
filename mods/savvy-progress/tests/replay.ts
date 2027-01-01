@@ -4,6 +4,8 @@ import { evicted, tallied } from '../hooks/crew-view'
 import { closeEvent, openEvent } from '../hooks/history'
 import { joinJob, sealJob } from '../hooks/job'
 import { reconcile } from '../hooks/roster'
+import type { AgentInfo } from 'claude-code'
+
 import type { AgentRun, CrewKind, CrewTally, Job } from '../types'
 
 // A session replayed through the same pure updates the hooks make (events.ts, wakes.ts, register.tsx's beat), each
@@ -22,7 +24,7 @@ export type ReplayRow = [number, ReplayKind, string, ReplayExtra?]
  */
 export type EngineModel = 'A' | 'B' | 'C' | 'D'
 
-export type World = { list: AgentRun[]; roster: Map<string, string>; job: Job | null; gone: CrewTally; at: number }
+export type World = { list: AgentRun[]; roster: Map<string, string>; listed?: AgentInfo[]; job: Job | null; gone: CrewTally; at: number }
 
 const USAGE = { model: 'claude-opus-5-5', effort: undefined, usage: { input_tokens: 10, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }
 const BUSY_BEAT = 1000
@@ -67,8 +69,16 @@ export function apply(world: World, row: ReplayRow): void {
 
 /** A beat: the engine's list folded in and every state brought to `at` (register.tsx `syncRoster`). */
 export function beat(world: World, at: number): void {
-  const roster = [...world.roster].map(([id, status]) => ({ id, status, type: 'general-purpose', description: '' }) as never)
-  write(world, reconcile(world.list, roster, at), at)
+  // Made again only after a word changed (`says`): hours of beats in a row read the same list.
+  world.listed ??= [...world.roster].map(([id, status]) => ({ id, status, type: 'general-purpose', description: '' }) as unknown as AgentInfo)
+  write(world, reconcile(world.list, world.listed, at), at)
+}
+
+// The simulated engine's list takes a new word for one helper.
+function says(world: World, id: string, status: string): void {
+  if (world.roster.get(id) === status) return
+  world.roster.set(id, status)
+  world.listed = undefined
 }
 
 // The simulated engine's word for one helper after an event of its own.
@@ -94,21 +104,20 @@ function lastRowOf(rows: readonly ReplayRow[]): Map<string, number> {
   return last
 }
 
-/** The session replayed up to `until` (its end, else), and at the end the engine closing every loop it held. */
-export function replay(run: Replay): World {
+/** A session's replay in steps: `to` carries it on from where it stands. One step or many, every poll is the same. */
+export function replaying(run: Omit<Replay, 'until'>): { world: World; to: (until: number) => World } {
   const world = blankWorld(run.start)
   const open = new Map<string, Map<string, string>>()
   const lastRow = lastRowOf(run.rows)
-  const until = run.until ?? run.start + (run.rows.at(-1)?.[0] ?? 0)
+  let next = 0
   const beatsTo = (to: number): void => {
     for (let at = world.at + (isBusy(world) ? BUSY_BEAT : IDLE_BEAT); at < to; at += isBusy(world) ? BUSY_BEAT : IDLE_BEAT) {
       beat(world, at)
       run.onPoll?.(world, { at, isEvent: false })
     }
   }
-  run.rows.forEach((row, i) => {
+  const event = (row: ReplayRow, i: number): void => {
     const at = run.start + row[0]
-    if (at > until) return
     beatsTo(at)
     world.at = at
     apply(world, row)
@@ -119,17 +128,26 @@ export function replay(run: Replay): World {
     open.set(row[2], calls)
     const onlyAgent = calls.size > 0 && [...calls.values()].every(tool => tool === 'Agent')
     const word = engineAfter(run.model, row, { onlyAgent, willWake: (lastRow.get(row[2]) ?? i) > i })
-    if (word !== undefined && row[2] !== '' && world.roster.get(row[2]) !== 'killed') world.roster.set(row[2], word)
-    if (row[1] === 'send' || row[1] === 'ask') world.roster.set(row[2], 'running')
+    if (word !== undefined && row[2] !== '' && world.roster.get(row[2]) !== 'killed') says(world, row[2], word)
+    if (row[1] === 'send' || row[1] === 'ask') says(world, row[2], 'running')
     run.onPoll?.(world, { at, isEvent: true, row })
-  })
-  beatsTo(until)
-  return world
+  }
+  const to = (until: number): World => {
+    for (let row = run.rows[next]; row !== undefined && run.start + row[0] <= until; row = run.rows[next]) event(row, next++)
+    beatsTo(until)
+    return world
+  }
+  return { world, to }
 }
+
+export const endOf = (run: Pick<Replay, 'rows' | 'start'>): number => run.start + (run.rows.at(-1)?.[0] ?? 0)
+
+/** The session replayed up to `until` (its end, else). */
+export const replay = (run: Replay): World => replaying(run).to(run.until ?? endOf(run))
 
 /** The engine at the session's end: every loop it held is over; a few beats let the list hear it. */
 export function closeAll(world: World, onPoll?: Replay['onPoll']): void {
-  for (const [id, status] of world.roster) if (status !== 'killed') world.roster.set(id, 'completed')
+  for (const [id, status] of world.roster) if (status !== 'killed') says(world, id, 'completed')
   for (let n = 1; n <= 5; n++) {
     beat(world, world.at + IDLE_BEAT)
     onPoll?.(world, { at: world.at, isEvent: false })
@@ -151,9 +169,6 @@ export function truthOf(rows: readonly ReplayRow[], start: number): Map<string, 
   for (const [id, at] of from) spans.set(id, [...(spans.get(id) ?? []), [at, Number.POSITIVE_INFINITY]])
   return spans
 }
-
-export const isTrulyWorking = (truth: Map<string, [number, number][]>, id: string, at: number): boolean =>
-  (truth.get(id) ?? []).some(([from, to]) => at >= from && at < to)
 
 export const isOver = (kind: CrewKind | undefined): boolean => kind !== undefined && FINAL.includes(kind)
 

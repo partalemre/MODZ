@@ -151,41 +151,48 @@ function sequence(seed: number): ReplayRow[] {
 
 type Timeline = string[]
 
-
-
 // Every poll's states, and the transitions no event explains: none but working → silent may happen between events.
+// A write hands over a new list only when a run moved, so the same list as at the last poll holds the same states.
 function timeline(rows: ReplayRow[], model: EngineModel): { line: Timeline; unexplained: number } {
   const seen = new Map<string, string>()
   const facts = new Map<string, string>()
   const line: Timeline = []
   let unexplained = 0
+  let list: World['list'] | undefined
+  let states = ''
   const onPoll = (world: World, poll: { at: number; isEvent: boolean; row?: ReplayRow }): void => {
-    const moved = movedRuns(world, facts)
-    for (const a of world.list) {
-      const kind = a.crew?.kind ?? ''
-      const was = seen.get(a.id)
-      if (was !== undefined && was !== kind && !isExplained(world, a, { poll, moved }) && !(was === 'working' && kind === 'silent')) unexplained++
-      seen.set(a.id, kind)
+    if (world.list !== list) {
+      list = world.list
+      states = list.map(a => a.crew?.kind).join(',')
+      const moved = movedRuns(world, facts)
+      for (const a of list) {
+        const kind = a.crew?.kind ?? ''
+        const was = seen.get(a.id)
+        if (was !== undefined && was !== kind && !isExplained(world, a, { poll, moved }) && !(was === 'working' && kind === 'silent')) unexplained++
+        seen.set(a.id, kind)
+      }
     }
-    line.push(`${poll.at}:${world.list.map(a => a.crew?.kind).join(',')}`)
+    line.push(`${poll.at}:${states}`)
   }
   const world = replay({ rows, start: 0, model, onPoll })
   closeAll(world, onPoll)
   return { line, unexplained }
 }
 
-test('property: any event sequence, replayed twice at one-second polls, gives the same timeline and no unexplained change', () => {
-  // Eight seeds keep it well inside the runner's 20 s limit on a busy machine; each adds about a second.
-  for (let seed = 1; seed <= 8; seed++) {
-    const rows = sequence(seed)
-    for (const model of ['A', 'B'] as EngineModel[]) {
+// A test of its own for each sequence: the time limit holds for one of them, not for all together, and a failure
+// names its seed.
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8]
+for (const seed of SEEDS) {
+  for (const model of ['A', 'B'] as EngineModel[]) {
+    test(`property: event sequence ${seed} (engine ${model}), replayed twice at one-second polls, gives the same timeline and no unexplained change`, () => {
+      const rows = sequence(seed)
       const first = timeline(rows, model)
       const second = timeline(rows, model)
-      expect(`${seed}${model}:${second.line.join('|') === first.line.join('|')}`).toBe(`${seed}${model}:true`)
-      expect(`${seed}${model}:${first.unexplained}`).toBe(`${seed}${model}:0`)
-    }
+      expect(second.line.join('|') === first.line.join('|')).toBe(true)
+      expect(first.unexplained).toBe(0)
+    })
   }
-})
+}
 
 test('property: the total never shrinks, past the list`s cap too, and the buckets always add up to it', () => {
   let list: AgentRun[] = []

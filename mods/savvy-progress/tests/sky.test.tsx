@@ -18,9 +18,10 @@ const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: (Weather | undefined)[] = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
 const TEXT = { dark: '#ece8e1', light: '#1c1b19' } as const
-// Dim words (the theme's muted text) keep 3:1 over every wide colour.
-const DIM = { dark: '#958fa2', light: '#6b665e' } as const
-const DIM_MIN = 3
+// Dim words (the theme's muted text, as skins lifts it over a picture) keep 4:1 over every wide colour.
+const DIM = { dark: '#aba5b2', light: '#57534d' } as const
+const DIM_MIN = 4
+const LARGE_MIN = 3
 // WCAG AA for body text.
 const AA = 4.5
 // A channel this far off the page is a colour one sees at a glance.
@@ -32,7 +33,7 @@ const seen = (sky: Sky, scheme: Scheme, name: InkName): string => seenOf([TIDEMA
 // A colour is a whole step of a channel once drawn, so a hair under the line is on it.
 const HAIR = 0.03
 
-test('through the glass body text keeps AA over every ink of the shore and dim text 3:1 over the wide ones, at every hour, weather and season', () => {
+test('through the glass body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones, at every hour, weather and season', () => {
   for (const scheme of ['dark', 'light'] as const) {
     for (const phase of PHASES) {
       for (const weather of WEATHERS) {
@@ -40,7 +41,7 @@ test('through the glass body text keeps AA over every ink of the shore and dim t
           const sky: Sky = { phase, at: 0.5, weather, season }
           for (const name of INK_NAMES) {
             const where = `${scheme} ${phase} ${weather} ${season} ${name} ${seen(sky, scheme, name)}`
-            expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? DIM_MIN : AA) - HAIR)
+            expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? LARGE_MIN : AA) - HAIR)
             if (WIDE.includes(name)) expect(contrast(seen(sky, scheme, name), DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
           }
           expect(Math.max(gapOf(seen(sky, scheme, 'sky0'), PAGE[scheme]), gapOf(seen(sky, scheme, 'sky3'), PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)

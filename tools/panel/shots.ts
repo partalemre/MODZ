@@ -1,4 +1,6 @@
 // The panel's moments, as the mods' own cards would put them there. Every name and number here is made up.
+import { USAGE_FIXTURE } from '../../mods/modz/tests/usage-fixture'
+
 type Any = any
 export type Shot = {
   name: string
@@ -51,6 +53,28 @@ const crowd = (tr: boolean): Any[] => [
   { id: 'c', project: '/work', title: tr ? 'Belgeler' : 'Docs', state: 'idle', minutes: 20 },
 ]
 
+// The Usage page of a long day: two allowances, a big memory, and what the other meter mods say of it.
+const HOUR = 60 * MINUTE
+function spent(now: number, tr: boolean): Record<string, Record<string, unknown>> {
+  const made = USAGE_FIXTURE[tr ? 'tr' : 'en']
+  const at = (hours: number) => new Date(now + hours * HOUR).toISOString()
+  const cells = Array.from({ length: 7 }, (_, i) => ({ day: `d${i}`, weekday: i, tokens: i * 900_000, level: i % 5 }))
+  const week = { range: 7, activeDays: 6, sessions: 41, tokens: 25_600_000, cache: 8_800_000, model: 'Opus 5.5', cells }
+  return {
+    ...quiet(tr),
+    'hud-pro': {
+      usage: { gauges: [{ id: 'five_hour', label: '5h', percent: 44, resetsAt: at(2) }, { id: 'seven_day', label: 'week', percent: 31, resetsAt: at(85) }, { id: 'context', label: 'memory', percent: 52, resetsAt: null }], costUsd: 5.1, context: { tokens: 363_100, window: 700_000 } },
+      history: [30, 34, 37, 40, 44].map((percent, i) => ({ t: now - (5 - i) * 20 * MINUTE, percents: { five_hour: percent, seven_day: 30, context: 40 + i * 3 } })),
+      breakdown: { at: now, view: made.view, compactAt: 650_000 },
+      contextTurns: [250_000, 271_000, 290_000, 312_000, 333_000, 353_000, 363_000],
+      past: { week, month: { ...week, range: 30 } },
+      lastTurn: { requests: 1, input: 363_700, output: 800, cacheRead: 363_700 },
+    },
+    'session-budget': { section: made.budget },
+    'cache-tax': { section: made.cache },
+  }
+}
+
 export const SHOTS: Shot[] = [
   { name: 'first-run', isFirstRun: true, isNew: true },
   { name: 'opened', isReal: true, isNew: true },
@@ -71,5 +95,7 @@ export const SHOTS: Shot[] = [
   { name: 'upkeep', says: (_now, tr) => quiet(tr), presses: ['fold-upkeep'] },
   // Each page as it stands before anything has happened in the chat.
   ...['plan', 'agents', 'files', 'tests', 'checkpoints', 'usage'].map(pane => ({ name: `page-${pane}`, isReal: true, presses: [`open-${pane}`] })),
+  { name: 'usage', says: spent, presses: ['open-usage'] },
+  { name: 'usage-open', says: (now, tr) => { const said = spent(now, tr); return { ...said, 'hud-pro': { ...said['hud-pro'], open: ['hud-pace', 'hud-cost', 'cache'] } } }, presses: ['open-usage'] },
   { name: 'customize', says: (_now, tr) => quiet(tr), presses: ['customize'] },
 ]

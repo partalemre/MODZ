@@ -54,7 +54,7 @@ test('its rows: the budget and the brake, each a state, a use, and the commands 
   const [budget, brake] = budgetSection({ budget: null, brakeAt: 85, isEnabled: true, nowMs: 0 }).rows ?? []
   expect(budget).toMatchObject({ id: 'budget', name: 'Bütçe', value: 'yok' })
   expect(budget?.commands?.map(command => command.text)).toEqual(['/budget 20%', '/budget $5'])
-  expect(brake).toMatchObject({ id: 'brake', name: 'Yardımcı ajan freni', value: 'açık · %85 dolunca sorar' })
+  expect(brake).toMatchObject({ id: 'brake', name: 'Yardımcı ajan freni', value: '%85 dolunca sorar' })
   expect(brake?.commands?.map(command => command.text)).toEqual(['/budget brake 90', '/budget brake off'])
   // No sentence of a row tells a command: the commands are the fold's own lines.
   for (const row of [budget, brake]) expect(`${row?.value} ${row?.hint}`).not.toMatch(/\//)

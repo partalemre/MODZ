@@ -17,6 +17,13 @@ const toHex = (rgb: readonly number[]): string =>
 export const deepen = (hex: string, amount: number): string =>
   toHex(channels(hex).map(value => value * (1 - amount)))
 
+/** `amount` of the way from `hex` to `other`. */
+export const between = (hex: string, other: string, amount: number): string => {
+  const to = channels(other)
+
+  return toHex(channels(hex).map((value, i) => value + ((to[i] ?? value) - value) * amount))
+}
+
 export function toLight(palette: Palette): Palette {
   const deep = (hex: string) => deepen(hex, 0.45)
 

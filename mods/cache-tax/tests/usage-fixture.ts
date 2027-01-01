@@ -10,7 +10,7 @@ export const INPUT = {
 export const MADE = {
  "tr": {
   "id": "cache",
-  "title": "Hazır sohbet",
+  "title": "Ucuz devam süresi",
   "at": 0,
   "lines": [
    "Fable 5.2",
@@ -27,9 +27,9 @@ export const MADE = {
   "rows": [
    {
     "id": "cache",
-    "name": "Hazır sohbet",
-    "hint": "Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.",
-    "value": "hazır · 58 dk daha",
+    "name": "Ucuz devam süresi",
+    "hint": "Claude her yanıttan sonra sohbeti bir saat hazır tutar; bu süre içinde yazdığın mesaj ucuza gelir. Ara uzarsa sohbeti baştan okur ve o mesaj daha pahalı olur.",
+    "value": "58 dk daha",
     "note": "Ara verirsen baştan okumak $5,81",
     "tone": "neutral",
     "details": [
@@ -58,7 +58,7 @@ export const MADE = {
  },
  "en": {
   "id": "cache",
-  "title": "Chat kept ready",
+  "title": "Cheap to continue",
   "at": 0,
   "lines": [
    "Fable 5.2",
@@ -75,9 +75,9 @@ export const MADE = {
   "rows": [
    {
     "id": "cache",
-    "name": "Chat kept ready",
-    "hint": "After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.",
-    "value": "ready · 58m left",
+    "name": "Cheap to continue",
+    "hint": "Claude keeps the chat ready for an hour after each answer, so a message sent within it costs little. After a longer break it reads the whole chat again, and that message costs more.",
+    "value": "for 58m more",
     "note": "After a break, reading it all again costs $5.81",
     "tone": "neutral",
     "details": [

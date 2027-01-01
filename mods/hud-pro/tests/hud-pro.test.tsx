@@ -167,16 +167,16 @@ test('/hud full on the terminal: each limit with its pace tick, reset, range, sp
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k · yazılan 640/ })).toBeDefined()
 })
 
-test('/hud full on the desktop: stat tiles with meters and sparklines', async ($, on) => {
+test('/hud full on the desktop: one short figure a limit, its meter and its refill', async ($, on) => {
   const ui = await fullPane($, on, 'desktop')
   const svg = (await ui.find({ type: 'Svg' })) as Drawn
 
   expect(svg?.props.alt).toContain('Kullanım hakkı')
   expect(svg?.props.alt).toContain('5 saatlik hak %64')
   expect(svg?.props.alt).toContain('aralık %32–%64')
-  expect(await ui.find({ type: 'Text', text: 'Maliyet' })).toBeDefined()
+  expect(((await ui.find({ type: 'Button', key: 'fold-hud-cost' })) as any)?.props.label).toBe('Maliyet')
   expect(await ui.find({ type: 'Text', text: '≈$1,23' })).toBeDefined()
-  expect(svg?.props.source).toContain('fill-opacity="0.12"')
+  expect(svg?.props.source).toMatch(/>yenilenme: bugün \d\d:\d\d · 2 saat sonra</)
   expect(svg?.props.width).toBeLessThanOrEqual(80 * 9)
   await ui.press({ key: 'fold-hud-memory' })
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k/ })).toBeDefined()

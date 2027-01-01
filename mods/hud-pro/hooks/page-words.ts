@@ -6,6 +6,8 @@ import { pick } from './lang'
 type PageWords = {
   allowanceTitle: string
   details: string
+  // What the small upright mark on a window's meter stands for.
+  mark: (window: string, percent: string) => string
   costName: string
   // Under the cost: on a subscription the dollars are only list-price arithmetic; without one they are the bill.
   costHintPlan: string
@@ -21,6 +23,7 @@ type PageWords = {
 const EN: PageWords = {
   allowanceTitle: 'Usage allowance',
   details: 'Details',
+  mark: (window, percent) => `The mark on the ${window}: where even use would stand now, ${percent}.`,
   costName: 'Cost',
   costHintPlan: 'This chat at list prices, an estimate; on a subscription the allowance above is what counts.',
   costHintPaid: 'This chat so far, at list prices.',
@@ -35,6 +38,7 @@ const EN: PageWords = {
 const TR: PageWords = {
   allowanceTitle: 'Kullanım hakkı',
   details: 'Ayrıntılar',
+  mark: (window, percent) => `${window} çubuğundaki işaret: eşit harcansaydı şimdi ${percent} olurdu.`,
   costName: 'Maliyet',
   costHintPlan: 'Bu sohbetin liste fiyatıyla tahmini; abonelikte asıl ölçü yukarıdaki kullanım hakkıdır.',
   costHintPaid: 'Bu sohbetin şimdiye kadarki tutarı, liste fiyatıyla.',

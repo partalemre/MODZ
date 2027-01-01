@@ -8,7 +8,7 @@ Her iş `gelistirme` dalına ayrı PR olarak girer. Biten işin yanına tarih ve
 Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir kıyı oldu; her saat, hava, mevsim ve açık tema kendi renklerinde. İkisi de ancak çizilerek görüldü; gerçek pencerede denenecekler PR'da.
 
 Sırada:
-1. **Anlam** (1 Ocak 2027). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
+1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
 2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol ve sahnenin yedek çizimleri hâlâ eski araziyi kullanıyor (`strip-land.ts`).
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 
@@ -20,7 +20,7 @@ Sırada:
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.)
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.)
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027).
 3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun.
 

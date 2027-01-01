@@ -1,4 +1,4 @@
-import { rowTree } from './fold'
+import { isRowOpen, rowTree } from './fold'
 import type { Folds } from './fold'
 import type { Ui } from './line'
 import { terminalColor } from './theme'
@@ -6,7 +6,7 @@ import type { UsageRow, UsageSection } from '../types'
 
 // The Usage pane's sections below the allowance, the memory and the cost: whatever session-budget, cache-tax and
 // effort-router publish. The same Box/Text tree on both surfaces: a section's rows (fold.tsx) when it gives any that
-// are well formed, else its title in its tone and its lines; its buttons after either.
+// are well formed, else its title in its tone and its lines; its buttons after the lines, or with the rows once one is open.
 
 export type SectionsView = { sections: readonly UsageSection[]; press: (section: string, action: string) => void; folds: Folds }
 
@@ -89,14 +89,15 @@ function linesTree(ui: Ui, section: UsageSection) {
   )
 }
 
-export function sectionTree(ui: Ui, section: UsageSection, view: Pick<SectionsView, 'press' | 'folds'>) {
+export function sectionTree(ui: Ui, section: UsageSection, view: Pick<SectionsView, 'press' | 'folds'>, isLed = false) {
   const { Box } = ui
-  const rows = rowsOf(section)
+  const rows = rowsOf(section).map(row => ({ id: foldIdOf(section, row), row, folds: view.folds, isLed }))
+  const hasActions = rows.length === 0 || rows.some(isRowOpen)
 
   return (
-    <Box key={`usage-${section.id}`} flexDirection="column" rowGap={1}>
-      {rows.length === 0 ? linesTree(ui, section) : rows.map(row => rowTree(ui, { id: foldIdOf(section, row), row, folds: view.folds }))}
-      {actionsRow(ui, section, view.press)}
+    <Box key={`usage-${section.id}`} flexDirection="column">
+      {rows.length === 0 ? linesTree(ui, section) : rows.map(row => rowTree(ui, row))}
+      {hasActions && actionsRow(ui, section, view.press)}
     </Box>
   )
 }
@@ -104,5 +105,5 @@ export function sectionTree(ui: Ui, section: UsageSection, view: Pick<SectionsVi
 export function sectionsTree(ui: Ui, view: SectionsView) {
   const { Box } = ui
 
-  return <Box flexDirection="column" rowGap={1}>{ordered(view.sections).map(section => sectionTree(ui, section, view))}</Box>
+  return <Box flexDirection="column">{ordered(view.sections).map(section => sectionTree(ui, section, view))}</Box>
 }

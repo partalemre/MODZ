@@ -41,7 +41,7 @@ const EN = {
   gone: (g: { read: string; wrote: string; usd: string }): string =>
     `the refresh read ${g.read} tokens and had to read ${g.wrote} tokens again in full (${g.usd}); the chat had already expired`,
   // The Usage pane's section (section.ts).
-  section: 'Chat kept ready',
+  section: 'Cheap to continue',
   sectionEmpty: 'No answer yet. After each answer Claude keeps the chat ready (cache) for an hour, so the next message costs less; once the first answer arrives this shows whether it is still ready, the time left, what a message costs once it is not, and keepwarm.',
   listPrice: '$ are estimates at list prices; on a subscription the share of your usage allowance is what counts.',
 }
@@ -81,7 +81,7 @@ const TR: typeof EN = {
   tooLong: (tokens: number): string => `bir tazeleme ${tokens} token yazdı, izin verilenden fazla`,
   gone: (g: { read: string; wrote: string; usd: string }): string =>
     `tazeleme ${g.read} token okudu, ${g.wrote} tokenı baştan okumak zorunda kaldı (${g.usd}); sohbetin süresi zaten dolmuştu`,
-  section: 'Hazır sohbet',
+  section: 'Ucuz devam süresi',
   sectionEmpty: 'Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.',
   listPrice: '$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır.',
 }

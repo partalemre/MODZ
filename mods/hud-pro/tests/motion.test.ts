@@ -36,7 +36,7 @@ test('desktop: the tiles and the context card cascade in as frames and keep thei
   expect((await sources(pane)).every(source => source.includes('class="m-in"'))).toBe(true)
 })
 
-test('the clock: seconds leave both sources as they were, a minute sweeps nothing (the refill time is text, not drawn)', async ($, on) => {
+test('the clock: seconds leave both sources as they were, a minute sweeps nothing', async ($, on) => {
   const { clock, pane } = await openPane($, on)
   const [tiles, card] = await sources(pane)
 
@@ -51,7 +51,7 @@ test('the clock: seconds leave both sources as they were, a minute sweeps nothin
   expect(kept).toBe(card)
 })
 
-test('a running turn breathes a dot by the title, its end puts it out; nothing shines', async ($, on) => {
+test('a running turn breathes a dot before the first meter, its end puts it out; nothing shines', async ($, on) => {
   const { pane } = await openPane($, on)
 
   await $.turn.start({ text: 'go', turnId: 't1' } as any)

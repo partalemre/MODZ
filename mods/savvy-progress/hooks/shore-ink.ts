@@ -165,23 +165,25 @@ export function inksSeen(sky: Sky, scheme: Scheme): Inks {
 
 // --- Words over it. ---
 
-// Words over the shore keep these (WCAG AA for body text, 3:1 for dim words); over the sun and a lamp, which are small,
+// Words over the shore keep these (WCAG AA for body text, 4:1 for dim words, which skins lifts for a picture); over the sun and a lamp, which are small,
 // body text keeps the 3:1 of large things.
 const AA = 4.5
-const DIM = 3
+const DIM = 4
+const LARGE = 3
 // A look whose own dim words are fainter on its page than that gets what its page gives, less a little.
 const OWN = 0.85
 const STEP = { down: 0.965, up: 1.012 }
 const TRIES = 60
 type Side = { page: string; text: string; dim: string }
 
-/** `seen`, the ink of `name`, darkened (on a light page, lightened) until `side`'s words read over it. */
-export function readable(name: InkName, seen: string, side: Side): string {
+/** `seen`, the ink of `name`, darkened (on a light page, lightened) until `side`'s words read over it. `shown`: that
+ *  ink as the glass lets it through, which cannot be darker than the page's own share of it. */
+export function readable(name: InkName, seen: string, side: Side, shown: (ink: string) => string): string {
   const isDark = luminance(side.page) < luminance(side.text)
-  const text = Math.min(LIGHTS.includes(name) ? DIM : AA, contrast(side.page, side.text) * OWN)
+  const text = Math.min(LIGHTS.includes(name) ? LARGE : AA, contrast(side.page, side.text) * OWN)
   const dim = WIDE.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN) : 0
   let ink = seen
-  for (let i = 0; i < TRIES && (contrast(ink, side.text) < text || contrast(ink, side.dim) < dim); i += 1) {
+  for (let i = 0; i < TRIES && (contrast(shown(ink), side.text) < text || contrast(shown(ink), side.dim) < dim); i += 1) {
     const { l, c, h } = lchOf(ink)
     ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP.down : STEP.up)), c, h })
   }

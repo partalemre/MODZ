@@ -19,13 +19,15 @@ import type { SectionsView } from './sections'
 import type { PastView } from './past'
 import { tilesSvg } from './svg-tiles'
 import type { Tile } from './svg-tiles'
+import { usageWords } from './usage-words'
+import { waitText, whenText } from './when'
 import { words } from './words'
 import type { HudSample, HudTurn, HudUsage, UsageRow } from '../types'
 
 // The Usage view, the same on hud-pro's own pane and the hub's Usage page. It answers three questions first, each a
 // block read at a glance: will the allowance last (one verdict, its meters, the pace folded under them), how full is
-// this chat's memory (one heading, one true size), and what has this chat cost. Then one row each for what the other
-// meter mods publish, their details and commands folded; the history last. Svg figures on the desktop, text rows on
+// this chat's memory (one heading, one true size), and what has this chat cost. The cost and what the other meter mods
+// publish are one line each, the rest of what they say folded; the history last. Svg figures on the desktop, text rows on
 // the terminal.
 
 // What the context card reads beyond the pane's own figures.
@@ -73,30 +75,35 @@ function noteOf(gauge: GaugeView): { note: string; noteTone: Tile['noteTone'] } 
   return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
 }
 
-// The tile says no reset: when each window refills is said once, in full words, under the verdict.
+// When the window refills, in full words: "today 13:00 · in 3 hours".
+function refillOf(gauge: GaugeView, view: PaneView): string {
+  const resetsAt = view.usage?.gauges.find(each => each.id === gauge.id)?.resetsAt
+  const at = resetsAt === undefined || resetsAt === null ? Number.NaN : Date.parse(resetsAt)
+
+  return Number.isNaN(at) || at <= view.nowMs ? '' : usageWords().refill(whenText(at, view.nowMs), waitText(at - view.nowMs))
+}
+
 function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   const series = seriesOf(view.history, gauge.id)
 
   return {
     label: gauge.long,
-    meta: '',
+    refill: refillOf(gauge, view),
     value: gaugeValue(gauge),
     ...noteOf(gauge),
     tone: gauge.tone,
     // The pace tick at whole points, as its note reads it: the clock moves it every few seconds otherwise.
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
-    series,
-    seriesMax: 100,
     caption: rangeText(series),
   }
 }
 
-// What a tile shows without the clock: the pace tick and a pace note move with time alone, and redraw the tiles
-// without the sweep a real change gets.
+// What a tile shows without the clock: the pace tick, a pace note and the wait to the refill move with time alone, and
+// redraw the tiles without the sweep a real change gets.
 function stillTile(tile: Tile, gauge: GaugeView | undefined) {
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast
 
-  return { ...tile, note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
+  return { ...tile, refill: '', note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
 }
 
 // A 5-hour or weekly allowance means a subscription: its dollars are list-price arithmetic, not a bill. A spend
@@ -168,7 +175,7 @@ function metersTree(ui: Ui, view: PaneView, limits: readonly GaugeView[]) {
   }
   const tiles = limits.map(gauge => gaugeTile(gauge, view))
   // How many readings stand behind the figures is the terminal's detail; a picture that says "0 readings" only puzzles.
-  const spec = { title: pageWords().allowanceTitle, meta: '', tiles, maxWidth: view.columns * PX_PER_COLUMN }
+  const spec = { title: pageWords().allowanceTitle, tiles, maxWidth: view.columns * PX_PER_COLUMN }
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) }
 
   return <Svg key="hud-tiles" {...motion.pic('hud-tiles', tilesSvg({ ...spec, isLive: view.isLive }), { shows })} />
@@ -180,21 +187,27 @@ function body(ui: Ui, view: PaneView, usage: HudUsage) {
   const width = view.svg === undefined ? undefined : view.columns * PX_PER_COLUMN
   const folds = view.sections.folds
   const allowance = view.allowance
+  const limits = gauges.filter(gauge => gauge.id !== CONTEXT)
+  // On the desktop each meter says its own refill, and what its mark means is a detail.
+  const isDrawn = view.svg !== undefined
+  const marks = isDrawn ? limits.flatMap(gauge => (gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(gauge.pace))])) : []
 
   // One rhythm: the same gap between every block, none inside one.
   return (
     <Box flexDirection="column" rowGap={1}>
       {allowance !== null && verdictLine(ui, { text: allowance.verdict, tone: allowance.tone })}
       <Box flexDirection="column">
-        {metersTree(ui, view, gauges.filter(gauge => gauge.id !== CONTEXT))}
-        {allowance !== null && refillsTree(ui, { id: 'hud-pace', resets: allowance.resets, details: allowance.details, folds })}
+        {metersTree(ui, view, limits)}
+        {allowance !== null && refillsTree(ui, { id: 'hud-pace', resets: isDrawn ? [] : allowance.resets, details: [...allowance.details, ...marks], folds })}
       </Box>
       <Box flexDirection="column" rowGap={1}>
         {contextCard(ui, cardOf(view, gauges, width))}
         {detailsFold(ui, { id: 'hud-memory', details: memoryDetails(view), folds })}
       </Box>
-      {usage.costUsd !== null && rowTree(ui, { id: 'hud-cost', row: costRow(view, usage.costUsd), folds })}
-      {sectionsTree(ui, restOf(view))}
+      <Box flexDirection="column">
+        {usage.costUsd !== null && rowTree(ui, { id: 'hud-cost', row: costRow(view, usage.costUsd), folds })}
+        {sectionsTree(ui, restOf(view))}
+      </Box>
       {view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg })}
     </Box>
   )
@@ -216,7 +229,7 @@ export function paneTree(ui: Ui, view: PaneView) {
 
   return (
     <Box flexDirection="column" rowGap={1}>
-      {led !== undefined && sectionTree(ui, led, view.sections)}
+      {led !== undefined && sectionTree(ui, led, view.sections, true)}
       {isUnread || usage === null ? <Text dimColor>{words().noReadings}</Text> : body(ui, view, usage)}
       {isUnread && sectionsTree(ui, restOf(view))}
     </Box>

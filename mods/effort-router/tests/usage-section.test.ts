@@ -51,6 +51,9 @@ test('the section names the mode with its buttons, then the newest turns; before
   expect(empty).toMatchObject({ id: 'effort', title: 'Thinking level', isEmpty: true, lines: ['No turns yet. The next turn shows here.', 'Mode: Show only. Shows the thinking level each turn was sent with. Uses no tokens.'] })
   expect(empty.actions).toEqual([{ id: 'show', label: 'Show only', isOn: true }, { id: 'auto', label: 'Auto', isOn: false }, { id: 'off', label: 'Off', isOn: false }])
   expect(effortSection([row('a', 'low', 'high'), row('b', 'high')], 'auto').lines.slice(1)).toEqual(['light thinking (yours: deep thinking) · Opus 5.5 · Rename it', 'deep thinking · Opus 5.5 · Rename it'])
+  // One line on the page: its state is the mode, the rest waits in its fold.
+  expect(empty.rows).toEqual([{ id: 'effort', name: 'Thinking level', value: 'Show only', hint: 'Shows the thinking level each turn was sent with. Uses no tokens.', details: ['No turns yet. The next turn shows here.'] }])
+  expect(effortSection([row('a', 'low', 'high')], 'auto').rows?.[0]?.details).toEqual(['light thinking (yours: deep thinking) · Opus 5.5 · Rename it'])
   expect(effortSection([row('a', 'high')], 'off').lines).toEqual(['Mode: Off. The thinking level is neither shown nor changed.'])
 })
 

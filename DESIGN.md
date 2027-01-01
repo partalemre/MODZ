@@ -259,7 +259,7 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   **Renk:** bütün mürekkepler tek dosyadadır (`shore-ink.ts`) ve göze ulaşacakları hâlleriyle yazılır; her saat bir
   listedir, hava, mevsim ve açık pencere o listeyi renk hesabıyla (`lch.ts`) kaydırır. Uzak ufka karışır, yakın doyar.
   Seçili görünüm (Nord, Gruvbox…) göğü en çok 22° çevirir. `readable()` her mürekkebi altında söz varken 4,5:1, sönük
-  sözde 3:1 kalacak kadar geri çeker; cam bu yüzden her görünümde aynıdır (0,5) ve ayrıca kalınlaştırılmaz.
+  sözde 4:1 kalacak kadar geri çeker (skins resmin üstünde sönük sözü gövde yazısına dörtte bir yaklaştırır, `app-look.ts`); cam bu yüzden her görünümde aynıdır (0,5) ve ayrıca kalınlaştırılmaz.
   **Çizim:** biçimler mürekkebini sınıfla söyler (`shore-draw.ts`), yani saat değişince biçim değil renk değişir. Az
   sayıda uzun yol, çok sayıda küçük parça değil. Bütün döngüler tek vuruşta gider (saniyede 6, dinlenirken 4): kıpırdayan
   her şey pencereyi yeniden boyattığı için hareketler aynı anda olur.
@@ -413,6 +413,9 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   sırasında alan çizilmez. Süre metni
   bir dakikanın altında 10 sn'lik adımlarla söylenir ve hub yalnızca `since` taşıyan bir kart varken kendi 10 sn'lik
   vuruşuyla yeniden çizilir (`cards.ts`; yazım yok). Hiçbir şey çalışmıyorken vuruş da yoktur.
+- **Kullanım sayfası tek bakışta okunur:** önce hüküm cümlesi, sonra her hak üç kısa satır (ad ve yüzde, çubuk, yenilenme).
+  Maliyet ve ağırlanan modlar birer satırdır: adı kendi katının düğmesi (etiketi değişmez), sağda durumu. Ne işe
+  yaradığı, ayrıntıları ve komutları katın içindedir; uyaran satır nedenini kapalıyken de söyler.
 - **Başka panelde ağırlanan mod:** hud-pro çalışırken `{ plugin: 'hud-pro', key: 'host' }` değerine `true` yazar;
   session-budget, cache-tax ve effort-router o zaman bölümlerini Kullanım paneline verir ve hub kartı yazmaz. Hub
   bu değeri çizerken okur ve bu üç modun satırını (bilinen Efor satırı dahil, eski bir kartı kalmış olsa bile)

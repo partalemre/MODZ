@@ -35,6 +35,10 @@ const channels = (hex) => [
 ];
 const toHex = (rgb) => `#${rgb.map((value) => Math.round(Math.max(0, Math.min(255, value))).toString(16).padStart(2, "0")).join("")}`;
 const deepen = (hex, amount) => toHex(channels(hex).map((value) => value * (1 - amount)));
+const between = (hex, other, amount) => {
+  const to = channels(other);
+  return toHex(channels(hex).map((value, i) => value + ((to[i] ?? value) - value) * amount));
+};
 function toLight(palette) {
   const deep = (hex) => deepen(hex, 0.45);
   return {
@@ -1117,10 +1121,19 @@ const light = (palette) => ({
   gray: { anchors: { "surface-0": deepen(palette.surface, LIGHT.page), "text-primary": palette.fg, "text-muted": deepen(palette.muted, LIGHT.muted) } }
 });
 const anchorsOf = (skin) => skin.app ?? { dark: dark(skin.palette).gray.anchors, light: light(skin.light ?? toLight(skin.palette)).gray.anchors };
-function appColors(skin) {
+const OVER_SCENE = 0.25;
+const lifted = (ground) => {
+  const [dim, text] = [ground["text-muted"], ground["text-primary"]];
+  return dim === undefined || text === undefined ? ground : { ...ground, "text-muted": between(dim, text, OVER_SCENE) };
+};
+const sceneAnchorsOf = (skin) => {
+  const own = anchorsOf(skin);
+  return { dark: lifted(own.dark), light: lifted(own.light) };
+};
+function appColors(skin, isOverScene = false) {
   try {
     const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) };
-    const anchors = anchorsOf(skin);
+    const anchors = isOverScene ? sceneAnchorsOf(skin) : anchorsOf(skin);
     const own = { dark: { ...made.dark, gray: { anchors: anchors.dark } }, light: { ...made.light, gray: { anchors: anchors.light } } };
     const { theme, problems } = makeColors({ label: skin.label, ...own });
     return problems.some((line) => line.startsWith(UNPAINTED)) ? undefined : theme;
@@ -1141,7 +1154,7 @@ const pagesOf = (colors) => {
   };
   return { dark: page("dark"), light: page("light") };
 };
-const groundOfSkin = (skin, colors = appColors(skin)) => skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity);
+const groundOfSkin = (skin, colors = appColors(skin)) => skyGroundOf(sceneAnchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity);
 function backdropOf({ isSky, isWorld }) {
   if (isWorld)
     return { scene: WORLD_SCENE, glass: WORLD_GLASS };
@@ -1152,8 +1165,8 @@ function appPainter() {
   return {
     paint: async (theme, ask) => {
       const { skin } = ask;
-      const colors = skin === undefined ? undefined : appColors(skin);
       const backdrop = backdropOf(ask);
+      const colors = skin === undefined ? undefined : appColors(skin, backdrop !== undefined);
       const look = {
         ...colors === undefined ? {} : { colors },
         ...backdrop === undefined ? {} : { backdrop }

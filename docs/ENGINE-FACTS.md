@@ -36,7 +36,9 @@ Measured while building MODZ (October to December 2026), mostly on engine 2.1.33
 - A mod's tests import nothing from outside the mod's folder; the engine refuses the file.
 - On Windows a test's file stand-in gets native paths: `/w/a.ts` arrives as `D:\w\a.ts`. Register it with `onFs` (`tests/on-fs.ts`), or with plain `on` when the test's world is a Windows one.
 - The engine reads the system's time zone, not `TZ`.
-
+- `$.fs.read` hands over at most 4 MiB at once, and takes a range (`{ offset, length }`). A long chat's transcript is larger: read it slice by slice (`readLines`, `readTail` in kit/slices.ts). A range that cuts a character puts U+FFFD there. A stock Windows has no `awk`, `grep`, `tail` or `dd`, so this is the one way that works on both systems.
+- Claude's reply names the tool it will call (`Edit`, `Write`) before it has written the call out. What must be ready before the call can start then, without holding it back (checkpoint's restore point, PR 219).
+- `tools/load/measure.ts --work=N` measures a chat at work, step by step: how long the mods hold each one back. `--crowd=N` measures N helpers at work. On the stand-in engine both: compare the numbers, do not quote them.
 - `/plugin` is a command of the terminal's own session. Driven as the desktop app drives it (stream-json), the engine answers "/plugin isn't available in this environment" (2.1.358, 2027-01-01; not typed in the app itself). So nothing on the desktop may tell a person to type `/plugin`: hand over `claude plugin install <mod>@modz` in a sentence for Claude, which runs in any shell on both systems.
 - A plugin may hold no code, only `dependencies`: installing it installs them all (`sets/`). Dependencies named in a marketplace entry are not followed from there: `starter` brings `modz` without the `transceiver` that `modz` alone brings, and `modz` loads without it.
 - A cloud session's own container loads no hooks module: `claude plugin test` and a `claude` started there refuse. There the tests run on GitHub, and `tools/load` measures what the mods ask for.

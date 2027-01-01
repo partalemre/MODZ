@@ -73,7 +73,7 @@ Each one installs, updates and switches off by itself. The nine in **bold** come
 | | Notifications `done-ping` | A ping when a long turn ends or Claude waits for you |
 | | Remembered corrections `reflect-mod` | Turns your corrections into lasting rules, when you say so |
 | | False flag report `refusal-card` | If a turn is stopped wrongly, writes the report for you to send |
-| | Your year `wrapped` | Your year with Claude Code, as a story and a video |
+| | Your year `wrapped` | Your year with Claude Code as a story to share; on a Mac also as a video |
 | | Terminal browser `terminal-browser` | A browser inside the terminal. Needs its own command-line tool |
 
 Most of them use no model tokens. [The reference](docs/REFERENCE.md) has the rest: each mod in full, every command, and [what each mod reads, writes, runs and sends](docs/REFERENCE.md#what-each-mod-can-touch).

@@ -128,7 +128,7 @@
     {
       "name": "wrapped",
       "source": "./mods/wrapped",
-      "description": "Your year with Claude Code as a story and a video, made on your computer from your own chats. Real names stay hidden unless you show them. Uses no model tokens."
+      "description": "Your year with Claude Code as a story to look at and share, made on your computer from your own chats; on a Mac also as a video. Real names stay hidden unless you show them. Uses no model tokens."
     },
     {
       "name": "handoff",

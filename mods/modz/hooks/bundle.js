@@ -18192,6 +18192,7 @@ function readable(name, seen, side) {
 
 const BEAT = 6;
 const n1 = (v) => String(Math.round(v * 10) / 10);
+const percent = (share) => String(Math.round(share * 1000) / 10);
 const rnd = (i, salt) => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -18204,7 +18205,10 @@ const stepsIn = (seconds) => Math.max(1, Math.round(seconds * BEAT));
 const PROPERTY = { f: "fill", s: "stroke", c: "stop-color" };
 const USED = /\b([fsc])-([a-z]+\d?)\b/g;
 const isInk = (name) => INK_NAMES.includes(name);
-const told = (inks, names) => names.map((name) => `--${name}:${inks[name]}`).join(";");
+const turnCss = (seconds) => {
+  const steps = stepsIn(seconds);
+  return `@keyframes b-turn{${times(steps, (i) => `${percent(i / steps)}%{--b-t:${percent(i / steps)}%}`).join("")}}`;
+};
 function inkCss(drawn, { sky, look, was }) {
   const classes = new Map;
   const names = new Set;
@@ -18215,8 +18219,13 @@ function inkCss(drawn, { sky, look, was }) {
     classes.set(cls, `.${cls}{${PROPERTY[kind]}:var(--${name})}`);
   }
   const used = INK_NAMES.filter((name) => names.has(name));
-  const root = (scheme) => `.b-root{${told(look.inks(sky, scheme), used)}${was === undefined ? "" : `;animation:b-hue-${scheme} ${was.seconds}s steps(${stepsIn(was.seconds)},end) ${n1(-was.elapsed)}s backwards`}}`;
-  const turning = was === undefined ? "" : used.map((name) => `@property --${name}{syntax:"\\3c color>";inherits:true;initial-value:#000}`).join("") + ["dark", "light"].map((scheme) => `@keyframes b-hue-${scheme}{from{${told(look.inks(was.sky, scheme), used)}}}`).join("");
+  const told = (scheme) => {
+    const now = look.inks(sky, scheme);
+    const before = was === undefined ? now : look.inks(was.sky, scheme);
+    return used.map((name) => `--${name}:${before[name] === now[name] ? now[name] : `color-mix(in srgb,${now[name]} var(--b-t),${before[name]})`}`).join(";");
+  };
+  const root = (scheme) => `.b-root{${told(scheme)}}`;
+  const turning = was === undefined ? "" : `${turnCss(was.seconds)}.b-root{--b-t:100%;animation:b-turn ${was.seconds}s steps(1,end) ${n1(-was.elapsed)}s backwards}`;
   return `${turning}${root("light")}
 @media (prefers-color-scheme: dark){${root("dark")}}
 ${[...classes.values()].join("")}`;

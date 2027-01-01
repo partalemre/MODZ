@@ -24,7 +24,7 @@ function fakeDisk(dirs: Record<string, DiskEntry[]>, texts: Record<string, strin
       if (!(path in texts)) throw new Error('ENOENT')
       return texts[path] ?? ''
     },
-    tail: async (path, bytes) => {
+    tail: async ({ path }, bytes) => {
       tails.push({ path, bytes })
       return texts[path]
     },

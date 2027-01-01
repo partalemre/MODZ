@@ -1,8 +1,9 @@
 import { readRows, rowsOfLines } from './asks-awk'
-import { bytesOf, markAt, markOf, readLines } from './asks-slices'
+import { markAt, markOf } from './asks-slices'
 import { digestOf, newWalk, walkOn } from './asks-turns'
 import type { ChatDigest, Walk } from './asks-turns'
 import type { Lang } from './kit/lang'
+import { bytesOf, readLines } from './kit/slices'
 import type { ScanIo } from './scan'
 
 // A chat's own transcript only grows, and a long one takes a second or two to read whole: once this process has read
@@ -27,7 +28,7 @@ function keep(path: string, tail: Tail): void {
 // The lines written since the tail, walked; false when the file is not the one read before.
 async function goOn(io: TailIo, path: string, tail: Tail): Promise<boolean> {
   let isKnown = false
-  await readLines(io, path, tail.offset - bytesOf(tail.mark), text => {
+  await readLines(io.read, path, tail.offset - bytesOf(tail.mark), text => {
     const isFirst = !isKnown
     if (isFirst && !text.startsWith(tail.mark)) return false
     isKnown = true

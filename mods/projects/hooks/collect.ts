@@ -4,6 +4,7 @@ import { readChats } from './chats'
 import { fitIds, withIds, withoutCopies, withoutIds } from './copies'
 import type { ChatCache } from './chats'
 import { lang } from './kit/lang'
+import { readTail } from './kit/slices'
 import { leftOffOf } from './leftoff'
 import { pageDataPath, pageKey } from './page-key'
 import { ESTIMATE_SYSTEM, estimatePrompt, parseEstimate, percentOf } from './percent'
@@ -165,8 +166,7 @@ async function readLeftOff(io: Io, grown: Grown, cache: Cache): Promise<LeftOff 
   const stamp = leftOffStamp(file)
   const known = cache.leftOff[grown.root]
   if (known?.stamp === stamp) return known.left
-  // A stock Windows has no tail; the read costs more but says the same.
-  const tail = (await run(io, ['tail', '-c', String(TAIL_BYTES), file.path])) || (await tailOf(io, file.path, TAIL_BYTES))
+  const tail = await readTail(io.read, file, TAIL_BYTES).catch(() => '')
   const left = leftOffOf(tail, file.title)
   if (isLeftOffEmpty(left)) return known?.left ?? null
   cache.leftOff[grown.root] = { stamp, left }

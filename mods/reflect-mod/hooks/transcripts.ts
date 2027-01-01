@@ -25,8 +25,8 @@ export type Disk = {
   exists: (path: string) => Promise<boolean>
   list: (path: string) => Promise<DiskEntry[]>
   read: (path: string) => Promise<string>
-  /** The file's last `bytes` bytes as text, or undefined when they could not be read. */
-  tail: (path: string, bytes: number) => Promise<string | undefined>
+  /** The file's last `bytes` bytes as text; rejects when they cannot be read. */
+  tail: (file: { path: string; size: number }, bytes: number) => Promise<string>
 }
 
 export type Chat = { id: string; text: string }
@@ -70,8 +70,8 @@ export const wholeLines = (tail: string): string => {
 /** One chat's text: whole when small, its last TAIL_BYTES when large; undefined when neither reads. */
 async function readChat(disk: Disk, o: { path: string; size: number }): Promise<{ text: string; isPartial: boolean } | undefined> {
   if (o.size > MAX_FILE_BYTES) {
-    // A tail that fails (no `tail`, a timeout) leaves this chat out; the pane counts it as skipped.
-    const tail = await disk.tail(o.path, TAIL_BYTES).catch(() => undefined)
+    // A tail that fails leaves this chat out; the pane counts it as skipped.
+    const tail = await disk.tail(o, TAIL_BYTES).catch(() => undefined)
     return tail === undefined ? undefined : { text: wholeLines(tail), isPartial: true }
   }
   // A file that went away or would not read since it was listed counts as skipped, not as a failure.

@@ -10,7 +10,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { bringReplay, handlersOf, openList, openReplay } from './actions'
-import { stdoutOf, whereOf } from './archive'
+import { whereOf } from './archive'
 import type { ArchiveIo } from './archive'
 import { shortLine } from './explain'
 import { explainReplay, why } from './explainer'
@@ -69,7 +69,7 @@ function explainIo($: EngineInterface): ExplainIo {
 }
 
 function archiveIo($: EngineInterface): ArchiveIo {
-  return { list: dir => $.fs.list(dir), read: path => $.fs.read(path), pieces: argv => stdoutOf($.process.spawn({ argv })), log: line => $.ui.log(line, { to: 'debug' }), kept }
+  return { list: dir => $.fs.list(dir), read: path => $.fs.read(path), readRange: (path, range) => $.fs.read(path, range), log: line => $.ui.log(line, { to: 'debug' }), kept }
 }
 
 // Every open of the pane is a person's (a press, /replay, the hub's row): placed, it tells a running hub it holds

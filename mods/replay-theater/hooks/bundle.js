@@ -855,6 +855,41 @@ async function stepsOfTurn(turn, cwd) {
   return steps;
 }
 
+const SLICE_BYTES = 2 * 1024 * 1024;
+const CUT_END = /\uFFFD+$/;
+const CUT_MAX_BYTES = 3;
+function bytesOf(text) {
+  let bytes = text.length;
+  for (let index = 0;index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code < 128)
+      continue;
+    bytes += code < 2048 || code >= 55296 && code <= 57343 ? 1 : 2;
+  }
+  return bytes;
+}
+async function readLines(read, path, offset, onLines) {
+  let at = offset;
+  let rest = "";
+  for (;; ) {
+    const raw = await read(path, { offset: at, length: SLICE_BYTES });
+    const size = bytesOf(raw);
+    const isLast = size < SLICE_BYTES - CUT_MAX_BYTES || size > SLICE_BYTES + CUT_MAX_BYTES;
+    const text = isLast ? raw : raw.replace(CUT_END, "");
+    at += bytesOf(text);
+    rest += text;
+    const cut = rest.lastIndexOf(`
+`) + 1;
+    if (cut > 0) {
+      if (!onLines(rest.slice(0, cut)))
+        return "";
+      rest = rest.slice(cut);
+    }
+    if (isLast || text === "")
+      return rest;
+  }
+}
+
 const MIB$1 = 1024 * 1024;
 const FS_READ_MAX = 4 * MIB$1;
 const READ_CAP_BLOCKS = 48;
@@ -862,19 +897,6 @@ const KEPT_MAX = 3;
 const SUBAGENTS_MAX = 64;
 const SESSION_FILE = /^(.+)\.jsonl$/;
 const AGENT_FILE = /^agent-(.+)\.jsonl$/;
-async function* stdoutOf(stream) {
-  let errors = "";
-  let hasOutput = false;
-  for await (const chunk of stream) {
-    if (chunk.stream === "stdout") {
-      hasOutput = true;
-      yield chunk.text;
-    } else
-      errors += chunk.text;
-  }
-  if (!hasOutput && errors.trim() !== "")
-    throw new Error(errors.trim());
-}
 const folderOf$1 = (path) => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
 function whereOf(transcript, cwd) {
   const dir = transcript === "" ? "" : folderOf$1(transcript);
@@ -887,30 +909,30 @@ async function sessionFiles(io, dir) {
     return found === null ? [] : [{ id: found[1], path: `${dir}/${entry.name}`, size: entry.size, mtimeMs: entry.mtimeMs }];
   }).sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
-async function streamLines(io, file, onLine) {
+async function sliceLines(io, file, onLine) {
   const skip = Math.max(0, Math.ceil(file.size / MIB$1) - READ_CAP_BLOCKS);
   const isCut = skip > 0;
   let isHead = isCut;
-  let rest = "";
-  for await (const piece of io.pieces(["dd", `if=${file.path}`, `bs=${MIB$1}`, `skip=${skip}`])) {
-    const parts = (rest + piece).split(`
-`);
-    rest = parts.pop() ?? "";
-    for (const line of parts) {
-      if (isHead)
-        isHead = false;
-      else
-        onLine(line);
-    }
-  }
-  if (rest !== "" && !isHead)
-    onLine(rest);
+  const take = (line) => {
+    if (isHead)
+      isHead = false;
+    else
+      onLine(line);
+  };
+  const rest = await readLines(io.readRange, file.path, skip * MIB$1, (text) => {
+    for (const line of text.slice(0, -1).split(`
+`))
+      take(line);
+    return true;
+  });
+  if (rest !== "")
+    take(rest);
   return isCut;
 }
 async function eachLine(io, file, onLine) {
   if (file.size <= FS_READ_MAX) {
     const text = await io.read(file.path).catch((error) => {
-      io.log(`replay-theater: ${file.path} read whole failed, streaming it (${why(error)})`);
+      io.log(`replay-theater: ${file.path} read whole failed, reading it in slices (${why(error)})`);
       return null;
     });
     if (text !== null) {
@@ -920,7 +942,7 @@ async function eachLine(io, file, onLine) {
       return false;
     }
   }
-  return streamLines(io, file, onLine);
+  return sliceLines(io, file, onLine);
 }
 async function ownerOf(io, path) {
   try {
@@ -4623,7 +4645,7 @@ function explainIo($) {
   };
 }
 function archiveIo($) {
-  return { list: (dir) => $.fs.list(dir), read: (path) => $.fs.read(path), pieces: (argv) => stdoutOf($.process.spawn({ argv })), log: (line) => $.ui.log(line, { to: "debug" }), kept };
+  return { list: (dir) => $.fs.list(dir), read: (path) => $.fs.read(path), readRange: (path, range) => $.fs.read(path, range), log: (line) => $.ui.log(line, { to: "debug" }), kept };
 }
 async function reportShown($) {
   try {

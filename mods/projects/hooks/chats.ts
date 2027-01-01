@@ -1,6 +1,8 @@
 import { LIVE_MS, leftOffStamp, spent, sumOf } from './build'
 import { chatPlanOf, LIST_TOOL_NAMES } from './leftoff'
 import type { ChatPlan } from './leftoff'
+import { readLines } from './kit/slices'
+import type { ReadRange } from './kit/slices'
 import { sessionOf } from './scan'
 import type { Chat, FileSum } from '../types'
 
@@ -9,7 +11,7 @@ import type { Chat, FileSum } from '../types'
 
 export type ChatIo = {
   run: (argv: readonly string[], timeoutMs: number) => Promise<{ exitCode: number; stdout: string }>
-  read: (path: string) => Promise<string>
+  read: ReadRange
 }
 export type ChatCache = Record<string, { stamp: string; plan: ChatPlan }>
 
@@ -36,14 +38,24 @@ function splitGrep(stdout: string, paths: readonly string[]): Map<string, string
   return byPath
 }
 
-// Without grep (a stock Windows) or past its time, each file is read and filtered here; one that cannot be read gives no lines.
+// Without grep (a stock Windows) or past its time, each file is read and filtered here, a slice at a time: a long chat
+// is larger than the engine reads at once. One that cannot be read gives no lines.
+async function mentionsIn(io: ChatIo, path: string): Promise<string[]> {
+  const found: string[] = []
+  const take = (text: string) => (found.push(...text.split('\n').filter(mentions)), true)
+  const rest = await readLines(io.read, path, 0, take).catch(() => '')
+  take(rest)
+
+  return found
+}
+
 async function linesOf(io: ChatIo, paths: readonly string[]): Promise<Map<string, string[]>> {
   // The C locale lets grep compare bytes, several times faster on large files.
   const argv = ['env', 'LC_ALL=C', 'grep', '-F', '-H', ...CALLS.flatMap(call => ['-e', call]), '--', ...paths]
   const done = await io.run(argv, GREP_MS).catch(() => ({ exitCode: -1, stdout: '' }))
   if (GREP_ANSWERED.has(done.exitCode)) return splitGrep(done.stdout, paths)
   const byPath = new Map<string, string[]>()
-  for (const path of paths) byPath.set(path, (await io.read(path).catch(() => '')).split('\n').filter(mentions))
+  for (const path of paths) byPath.set(path, await mentionsIn(io, path))
 
   return byPath
 }

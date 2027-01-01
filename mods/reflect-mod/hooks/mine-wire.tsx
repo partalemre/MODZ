@@ -11,6 +11,7 @@ import { SYSTEM, ideasPrompt, parseIdeas } from './ideas'
 import { ideasPane, motion } from './ideas-pane'
 import type { PaneActions, RowState } from './ideas-pane'
 import { homeFrom } from './kit/os-path'
+import { readTail } from './kit/slices'
 import { claudePaths, isHere, items, record, waitingHere } from './learn'
 import type { Io } from './learn'
 import { TOP_CANDIDATES, candidatesOf } from './mine'
@@ -36,7 +37,6 @@ export const MINE_COMMAND = 'mine'
 const HOME = { plugin: 'reflect-mod', key: 'home' } as const
 const MINE_TIMEOUT_MS = 30000
 const MINE_MAX_TOKENS = 900
-const TAIL_TIMEOUT_MS = 10000
 /** How long a copied idea's button says "Copied". */
 const COPIED_MS = 3000
 const NO_SCAN = { read: 0, partial: 0, skipped: 0, hasFolder: true }
@@ -45,14 +45,9 @@ const READING: IdeasView = { status: 'reading', ideas: [], candidates: [], failu
 // The module's own: a reload starts it over, and a run cut short by one only leaves the pane as it was.
 let isMining = false
 
-/** `tail` reads a large chat's end without a shell; the engine's own read stops at 4 MiB. */
-async function tailOf($: EngineInterface, path: string, bytes: number): Promise<string | undefined> {
-  const r = await $.process.run(['tail', '-c', String(bytes), '--', path], { timeoutMs: TAIL_TIMEOUT_MS })
-  return r.exitCode === 0 ? r.stdout : undefined
-}
-
 const disk = ($: EngineInterface): Disk => ({
-  exists: path => $.fs.exists(path), list: path => $.fs.list(path), read: path => $.fs.read(path), tail: (path, bytes) => tailOf($, path, bytes),
+  exists: path => $.fs.exists(path), list: path => $.fs.list(path), read: path => $.fs.read(path),
+  tail: (file, bytes) => readTail((path, range) => $.fs.read(path, range), file, bytes),
 })
 
 const setView = ($: EngineInterface, view: IdeasView) => update($, ideas, () => view)

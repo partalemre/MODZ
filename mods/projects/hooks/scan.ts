@@ -1,5 +1,6 @@
 import { keepCopies, shortId } from './copies'
-import { plainRows } from './scan-plain'
+import { readLines } from './kit/slices'
+import { plainReader } from './scan-plain'
 import type { FileSum, ModelSum, SharedReply } from '../types'
 
 // Reading every session transcript under `<config>/projects`, the cheap way: awk adds up each file in place and hands
@@ -163,12 +164,15 @@ async function runAwk(io: ScanIo, paths: readonly string[]): Promise<AwkRun> {
   }
 }
 
-// The same rows without awk, slower: a file that cannot be read is left out, as awk's batch below leaves it.
+// The same rows without awk, slower and a slice at a time (a long chat is larger than the engine reads at once): a file that cannot be read is left out, as awk's batch below leaves it.
 async function readPlain(io: ScanIo, paths: readonly string[], said: string): Promise<string> {
   const rows: string[] = []
   for (const path of paths) {
-    const text = await io.read(path).catch(() => null)
-    if (text !== null) rows.push(plainRows(path, text))
+    const reader = plainReader(path)
+    const rest = await readLines(io.read, path, 0, text => (reader.take(text), true)).catch(() => null)
+    if (rest === null) continue
+    reader.take(rest)
+    rows.push(reader.rows())
   }
   if (rows.length === 0) throw new Error(`awk failed and no transcript could be read: ${said}`)
 

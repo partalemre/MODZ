@@ -74,13 +74,8 @@ export function world(on: On, opts: Opts = {}) {
     name: d.name, kind: d.kind ?? 'file', size: d.size ?? (files[`${e.path}/${d.name}`] ?? '').length, mtimeMs: d.mtimeMs ?? 0, isLink: false,
   }))))
   on('session.id', async () => ok('now'))
-  const ran: string[][] = []
-  on('process.run', async ($, e) => {
-    ran.push([...e.argv])
-    const out = opts.tails?.[e.argv.at(-1) ?? '']
-    const isTail = e.argv[0] === 'tail' && e.argv[1] === '-c' && e.argv[3] === '--'
-    return ok({ exitCode: isTail && out !== undefined ? 0 : 1, stdout: out ?? '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
-  })
+  // The reads from a byte on: a chat over 4 MiB is read from its end.
+  const ranged: Array<{ path: string; offset: number }> = []
   on('ui.open', async ($, e) => {
     opened.push(e.id)
     return ok({ isPlaced: true })
@@ -90,7 +85,14 @@ export function world(on: On, opts: Opts = {}) {
     clipboard.push(e.text)
     return ok({ isCopied: true })
   })
-  onFs(on, 'fs.read', async ($, e) => ok(files[e.path] ?? ''))
+  onFs(on, 'fs.read', async ($, e) => {
+    const { offset } = e as { offset?: number }
+    if (offset === undefined) return ok(files[e.path] ?? '')
+    ranged.push({ path: e.path, offset })
+    const end = opts.tails?.[e.path]
+    if (end === undefined) throw new Error(`ENOENT ${e.path}`)
+    return ok(end)
+  })
   onFs(on, 'fs.write', async ($, e) => {
     files[e.path] = e.text
     return VOID
@@ -107,7 +109,7 @@ export function world(on: On, opts: Opts = {}) {
   on('session.start', async () => ({ cwd: '/repo' }) as never)
   on('prompt.submit', async ($, e) => ({ text: e.text }))
   on('prompt.compose', async () => ({ sections: [] }))
-  return { clock, files, asked, systems, filled, mined, opened, clipboard, ran, store }
+  return { clock, files, asked, systems, filled, mined, opened, clipboard, ranged, store }
 }
 
 export const start = ($: Engine) => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)

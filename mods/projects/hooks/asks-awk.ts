@@ -1,5 +1,5 @@
 import { plainRows } from './asks-plain'
-import { readLines } from './asks-slices'
+import { readLines } from './kit/slices'
 import { LIST_TOOL_NAMES } from './leftoff'
 import type { ScanIo } from './scan'
 import type { Usage } from './prices'
@@ -165,7 +165,7 @@ async function readPlain(io: Pick<ScanIo, 'read'>, paths: readonly string[]): Pr
   const files: FileRows[] = []
   for (const path of paths) {
     const rows: FileRows = { path, first: '', last: '', events: [], isWhole: true, bytes: 0 }
-    const rest = await readLines(io, path, 0, text => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null)
+    const rest = await readLines(io.read, path, 0, text => (joinRows(rows, rowsOfLines(path, text)), true)).catch(() => null)
     if (rest === null) continue
     if (rest !== '') joinRows(rows, rowsOfLines(path, rest))
     files.push(rows)

@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { withClearNames } from '../hooks/build'
+import { readChats } from '../hooks/chats'
 import { pathsOf } from '../hooks/collect'
 import { cutWorktree, isMachinery, resolveRoots } from '../hooks/roots'
 import { parseOutput, scanFiles } from '../hooks/scan'
@@ -78,4 +79,26 @@ test('with no awk the transcripts are read here, once a batch, and one gone cost
 test('with no awk and nothing readable the scan rejects, so the last good list stays', async () => {
   const fails = scanFiles(scanIo(noAwk, async () => { throw new Error('gone') }), '/r', {})
   expect(await fails.then(() => 'read', (error: Error) => error.message)).toContain('spawn awk ENOENT')
+})
+
+// A chat longer than the engine reads at once, as a stock Windows reads it: in slices, each at most 4 MiB.
+const ENGINE_MAX = 4 * 1024 * 1024
+const FILLER = `{"type":"user","text":"${'ş'.repeat(1000)}"}\n`
+const LONG = `${TRANSCRIPT}${FILLER.repeat(2600)}{"type":"assistant","timestamp":"2026-11-05T10:00:01.000Z","message":{"model":"opus","id":"msg_z","content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"Ship it","status":"completed"}]}}],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5}}}\n`
+const LONG_BYTES = new TextEncoder().encode(LONG)
+const sliced = async (_path: string, range?: { offset: number; length: number }) => {
+  const part = range === undefined ? LONG_BYTES : LONG_BYTES.slice(range.offset, range.offset + range.length)
+  if (part.length > ENGINE_MAX) throw new Error('file too large')
+
+  return new TextDecoder().decode(part)
+}
+
+test('with no awk and no grep a chat past 4 MiB keeps its place: its tokens, its last day and its steps', async () => {
+  expect(LONG_BYTES.length).toBeGreaterThan(ENGINE_MAX)
+  const sums = await scanFiles(scanIo(noAwk, sliced), '/r', {})
+  const file = sums['/r/p/a.jsonl']
+  expect(file).toMatchObject({ cwd: '/w/app', title: 'Chosen', last: '2026-11-05T10:00:01.000Z', tools: 2, models: { opus: { output: 14, replies: 2 } } })
+  const io = { run: () => Promise.reject(new Error('spawn env ENOENT')), read: sliced }
+  const [chat] = await readChats(io, [file!], { kept: {}, next: {}, nowMs: 0 })
+  expect(chat?.tasks.map(task => task.status)).toEqual(['completed'])
 })

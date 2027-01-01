@@ -98,6 +98,8 @@ function flag(ui: Ui, props: PlanProps, count: string) {
   const cloth = { x: snap(x + FLAG.pole, scale), lift: snap(GROUND + FLAG.tall - FOOT_CELL.h, scale), w: flagWide(count) - FLAG.pole, h: FOOT_CELL.h }
 
   return [
+    // The pole's own dark rim: pale on a light theme's sand, it was gone and the cloth hung in the air.
+    ink(ui, ROWS, { key: 'pole-rim', x: x - 1, lift: 0, w: FLAG.pole + 2, h: GROUND + FLAG.tall + 3, c: PLAN_INK.rim }),
     ink(ui, ROWS, { key: 'pole', x, lift: 0, w: FLAG.pole, h: GROUND + FLAG.tall + 2, c: PLAN_INK.pale }),
     ink(ui, ROWS, { key: 'cloth-rim', x: cloth.x, lift: cloth.lift - 1, w: cloth.w + 1, h: cloth.h + 2, c: PLAN_INK.rim }),
     ink(ui, ROWS, { key: 'cloth', ...cloth, c: props.isAllDone ? PLAN_INK.gold : PLAN_INK.violet }),

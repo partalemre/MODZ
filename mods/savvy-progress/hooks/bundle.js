@@ -11521,6 +11521,7 @@ function flag(ui, props, count) {
   const scale = screenScale();
   const cloth = { x: snap(x + FLAG.pole, scale), lift: snap(GROUND + FLAG.tall - FOOT_CELL.h, scale), w: flagWide(count) - FLAG.pole, h: FOOT_CELL.h };
   return [
+    ink$1(ui, ROWS$2, { key: "pole-rim", x: x - 1, lift: 0, w: FLAG.pole + 2, h: GROUND + FLAG.tall + 3, c: PLAN_INK.rim }),
     ink$1(ui, ROWS$2, { key: "pole", x, lift: 0, w: FLAG.pole, h: GROUND + FLAG.tall + 2, c: PLAN_INK.pale }),
     ink$1(ui, ROWS$2, { key: "cloth-rim", x: cloth.x, lift: cloth.lift - 1, w: cloth.w + 1, h: cloth.h + 2, c: PLAN_INK.rim }),
     ink$1(ui, ROWS$2, { key: "cloth", ...cloth, c: props.isAllDone ? PLAN_INK.gold : PLAN_INK.violet }),

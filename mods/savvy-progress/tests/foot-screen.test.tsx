@@ -131,6 +131,9 @@ test('plan: all done the whole road and the flag are gold; a long plan has studs
   const done = planOf(5, 5)
   expect(done).not.toContain('"key":"stand"')
   expect(done).toContain('"5/5"')
+  // Pale on a light theme's sand, the pole needs its dark rim, drawn first so it lies behind.
+  expect(done.indexOf('"key":"pole-rim"')).toBeGreaterThan(0)
+  expect(done.indexOf('"key":"pole-rim"')).toBeLessThan(done.indexOf('"key":"pole"'))
   const long = planOf(BADGES_MAX + 5, 4)
   expect(long).toContain('"key":"m0"')
   expect(long).not.toContain('"key":"m0-0"')

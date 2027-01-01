@@ -185,7 +185,7 @@ function busyCards(lang: string, isLong: boolean): Record<string, unknown> {
     'say-tests': { pane: 'tests', detail: tr ? (isLong ? '41/42 geçti · yazım kuralları: 2 hata · GitHub 3/4 · 1 sürüyor' : '41/42 geçti · yazım kuralları: 2 hata') : '41/42 passed · lint: 2 errors', tone: 'bad', at: 1 },
     'say-files': { pane: 'files', detail: tr ? 'bu turda 4 dosya değişti' : '4 files changed this turn', tone: 'live', at: 2 },
     'say-checkpoints': { pane: 'checkpoints', detail: tr ? '12 geri dönüş noktası' : '12 restore points', tone: 'ok', at: 1 },
-    'say-usage': { pane: 'usage', detail: tr ? '5 saatlik hak %44 kullanıldı · haftalık hak %17 kullanıldı' : '5-hour allowance 44% used · weekly allowance 17% used', tone: 'idle', at: 1 },
+    'say-usage': { pane: 'usage', detail: tr ? '5 saatlik haktan %56 kaldı · haftalık haktan %83 kaldı' : '56% of the 5-hour allowance is left · 83% of the weekly allowance is left', tone: 'idle', at: 1 },
     'say-handoff': { pane: 'handoff', detail: tr ? 'sohbet hafızası %62 dolu · sonraki sohbete not hazır' : 'chat memory 62% full · note for the next chat ready', tone: 'ok', at: 1 },
     'say-skins': { pane: 'skins', detail: tr ? 'tidemark · koyu' : 'tidemark · dark', tone: 'idle', at: 1 },
   }

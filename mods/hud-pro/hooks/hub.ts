@@ -2,7 +2,8 @@ import { clockText } from './forecast'
 import { CONTEXT, CONTEXT_WARN, FIVE_HOUR, isFull, percentText } from './format'
 import type { Pace } from './pace'
 import { pageWords } from './page-words'
-import { longLabels, paceWords, usedWord, words } from './words'
+import { usageWords } from './usage-words'
+import { longLabels, paceWords, words } from './words'
 import type { HubCard, HubTone, HudGauge, HudUsage } from '../types'
 
 // The MODZ main panel's view of this mod (DESIGN.md §9): a one-line card under `hub`, and the
@@ -35,14 +36,14 @@ function paceText(gauge: HudGauge, told: { pace: Pace | null; nowMs: number }): 
   return pace.perHour !== null && gauge.resetsAt !== null ? paceWords().lasts : ''
 }
 
-// "5 saatlik hak %44 kullanıldı, bu hızla 14:30 civarı biter · haftalık hak %17 kullanıldı": each number with its name
-// and what it counts, as a person reads it (the hub wraps it); the 5-hour window alone sets the tone, as it is the one
+// "5 saatlik haktan %56 kaldı, bu hızla 14:30 civarı biter · haftalık haktan %83 kaldı": what is left, in the words of
+// the Usage page's own head (usage-words.ts), so the row and the page never say two numbers of one thing; the 5-hour window alone sets the tone, as it is the one
 // that stops work.
 export function hubOf(usage: HudUsage | null, told: { pace: Pace | null; nowMs: number } = { pace: null, nowMs: 0 }): Pick<HubCard, 'detail' | 'tone'> {
   const gauges = HUB_GAUGES.flatMap(id => usage?.gauges.filter(gauge => gauge.id === id) ?? [])
   const detail = gauges.map(gauge => {
     const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, ' ')
-    const said = isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`
+    const said = isFull(gauge.percent) ? words().limitFull(label) : usageWords().left(label, percentText(100 - Math.round(gauge.percent)))
     const pace = paceText(gauge, told)
 
     return pace === '' ? said : `${said}, ${pace}`

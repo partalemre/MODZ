@@ -84,23 +84,20 @@ function statusLines(ui: Ui, s: Scene) {
   )
 }
 
-// The tree's heading and its controls: close every folder, show or hide the hidden ones (what is shown said under
-// them), and the other options (sizes, the parent folder, back to the project) with the tree's keys.
+// The tree's heading with one control beside it, which opens the rest under it: few come for them, and side by side
+// they stood between the eye and the files. That hidden files show is said, since it is not the usual.
 function treeHead(ui: Ui, s: Scene, act: FilesActs) {
   const { Box, Button, Text } = ui
   const w = deskWords()
   const labels = words().tools
   return (
     <Box key="ft-tree-head" flexDirection="column">
-      <Text bold wrap="wrap">{w.treeTitle}</Text>
-      <Box flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
-        <Button key="collapse" plain dimColor label={labels.collapse} onPress={act.tool.collapse} />
-        <Button key="refresh" plain dimColor label={labels.refresh} onPress={act.tool.refresh} />
-        <Button key="hidden" plain dimColor={!s.t.showHidden} label={labels.hidden} onPress={act.tool.hidden} />
+      <Box flexDirection="row" justifyContent="space-between" alignItems="center">
+        <Text bold>{w.treeTitle}</Text>
         <Button key="more" plain dimColor={!s.t.showTools} label={labels.more} onPress={act.tool.more} />
       </Box>
-      <Text dimColor wrap="wrap">{s.t.showHidden ? w.hiddenShown : w.hiddenHidden}</Text>
       {drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } })}
+      {s.t.showHidden ? <Text dimColor wrap="wrap">{w.hiddenShown}</Text> : null}
     </Box>
   )
 }
@@ -161,7 +158,7 @@ export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   return cardColumn(ui, { gap: 1, paddingBottom: CARD_ROOM }, [
     home,
     statusLines(ui, s),
-    fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }),
+    fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), ctx }),
     fileList(ui, { key: 'changed', title: w.changedTitle, items: changedItems(t), ctx }),
     drawFind(ui, { t, act: act.tool, search: find }),
     t.query.trim() ? foundList(ui, { s, act, ctx }) : null,

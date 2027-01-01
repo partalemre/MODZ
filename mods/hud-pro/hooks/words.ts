@@ -18,8 +18,6 @@ const LONG: Readonly<Record<Lang, Labels>> = {
 
 export const shortLabels = (): Labels => pick(SHORT)
 export const longLabels = (): Labels => pick(LONG)
-// What a percent of an allowance counts, said after it on the hub's row.
-export const usedWord = (): string => pick({ en: 'used', tr: 'kullanıldı' })
 // The hub's forecast beside a window's percent: when it runs out at the pace so far, or that the pace lasts.
 type PaceWords = { ends: (time: string) => string; lasts: string }
 export const paceWords = (): PaceWords =>

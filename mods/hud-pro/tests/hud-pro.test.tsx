@@ -209,14 +209,14 @@ test('the MODZ card reads both plan windows, the 5-hour one sets its tone, a sam
   const cards = watchHub(on)
   await start($, 'desktop')
 
-  expect(cards).toEqual([expect.objectContaining({ pane: 'usage', detail: '5 saatlik hak %32 kullanıldı · haftalık hak %91 kullanıldı', tone: 'idle' })])
+  expect(cards).toEqual([expect.objectContaining({ pane: 'usage', detail: '5 saatlik haktan %68 kaldı · haftalık haktan %9 kaldı', tone: 'idle' })])
   await $.session.measure(MEASURE)
   expect(cards).toHaveLength(1)
   await $.session.measure(fiveAt(85))
   await $.session.measure(fiveAt(96))
   expect(cards.slice(1)).toEqual([
-    expect.objectContaining({ detail: '5 saatlik hak %85 kullanıldı · haftalık hak %91 kullanıldı', tone: 'warn' }),
-    expect.objectContaining({ detail: '5 saatlik hak %96 kullanıldı · haftalık hak %91 kullanıldı', tone: 'bad' }),
+    expect.objectContaining({ detail: '5 saatlik haktan %15 kaldı · haftalık haktan %9 kaldı', tone: 'warn' }),
+    expect.objectContaining({ detail: '5 saatlik haktan %4 kaldı · haftalık haktan %9 kaldı', tone: 'bad' }),
   ])
   expect(hubOf(null)).toEqual({ detail: '', tone: 'idle' })
   expect(hubOf({ gauges: [{ id: 'five_hour', percent: 100 }] } as any).detail).toBe('5 saatlik hak doldu')
@@ -232,16 +232,16 @@ test('the MODZ card adds the forecast to the window it reads: when it runs out b
   const at = new Date(nowMs + 2 * MS_PER_HOUR)
   const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 
-  expect(hubOf(usage, { pace: ends, nowMs }).detail).toBe(`5 saatlik hak %60 kullanıldı, bu hızla ${clock} civarı biter`)
-  expect(hubOf(usage, { pace: { ...ends, perHour: 5, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı, bu hızla yenilenene kadar yetiyor')
+  expect(hubOf(usage, { pace: ends, nowMs }).detail).toBe(`5 saatlik haktan %40 kaldı, bu hızla ${clock} civarı biter`)
+  expect(hubOf(usage, { pace: { ...ends, perHour: 5, fullAt: null }, nowMs }).detail).toBe('5 saatlik haktan %40 kaldı, bu hızla yenilenene kadar yetiyor')
   // Too few readings: no forecast, no words.
-  expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik hak %60 kullanıldı')
-  expect(hubOf(usage).detail).toBe('5 saatlik hak %60 kullanıldı')
+  expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik haktan %40 kaldı')
+  expect(hubOf(usage).detail).toBe('5 saatlik haktan %40 kaldı')
   // The chat's memory past the point where summarizing pays is said on the card, in the warning tone.
   const tight = { gauges: [...usage.gauges, { id: 'context', percent: 72 }] } as any
-  expect(hubOf(tight).detail).toBe('5 saatlik hak %60 kullanıldı · sohbet hafızası %72, özetlemek iyi olur')
+  expect(hubOf(tight).detail).toBe('5 saatlik haktan %40 kaldı · sohbet hafızası %72, özetlemek iyi olur')
   expect(hubOf(tight).tone).toBe('warn')
-  expect(hubOf({ gauges: [...usage.gauges, { id: 'context', percent: 40 }] } as any).detail).toBe('5 saatlik hak %60 kullanıldı')
+  expect(hubOf({ gauges: [...usage.gauges, { id: 'context', percent: 40 }] } as any).detail).toBe('5 saatlik haktan %40 kaldı')
 })
 
 test('a count takes its unit after rounding: never "1000k"', () => {

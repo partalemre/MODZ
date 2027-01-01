@@ -2,7 +2,7 @@ import { PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS } from './forecast'
 import { longLabelOf, PERCENT, percentText } from './format'
 import { SEVEN_DAY, WEEK_MIN_EVEN_PERCENT } from './pace'
 import type { Pace } from './pace'
-import { usageWords } from './usage-words'
+import { capital, usageWords } from './usage-words'
 import { waitText, whenText } from './when'
 import { units } from './words'
 import type { TurnShare, UsageTone } from '../types'
@@ -59,7 +59,7 @@ function verdictOf(paces: readonly Pace[], nowMs: number): Verdict | null {
   if (pace === undefined) return null
   if (isRefilled(pace, nowMs)) return { verdict: whyNoPace(pace, nowMs), tone: 'neutral' }
   // No pace yet: what is left is known all the same, and is what the person came to read.
-  if (pace.perHour === null) return { verdict: says.left(longLabelOf(pace.gauge.id), percentText(PERCENT - Math.round(pace.gauge.percent))), tone: 'neutral', why: whyNoPace(pace, nowMs) }
+  if (pace.perHour === null) return { verdict: capital(says.left(longLabelOf(pace.gauge.id), percentText(PERCENT - Math.round(pace.gauge.percent)))), tone: 'neutral', why: whyNoPace(pace, nowMs) }
   const isAll = live.length > 1 && live.every(each => each.perHour !== null)
 
   return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: 'neutral' }

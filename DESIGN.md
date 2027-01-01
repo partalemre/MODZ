@@ -392,7 +392,7 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   satır: ikon, adı taşıyan `plain` bir Button (`open-<pane>`, etiketi satırın başlığı, hiçbir çizimde değişmez;
   satır kutusu `row-<pane>` anahtarlı, üstüne gelince ad kil rengine döner), altında modun değeri bütün olarak (`bad`
   kırmızı, `warn` amber); değeri yokken yerinde soluk açıklama (`hint`). Adın altında tek satır: değer ne ölçtüğünü
-  zaten söyler ("5 saatlik hak %44 kullanıldı"), açıklama yalnız başlığı tekrarlardı (2026-12-07). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
+  zaten söyler ("5 saatlik haktan %56 kaldı"), açıklama yalnız başlığı tekrarlardı (2026-12-07). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
   da yeni sürüm varsa bir söz. Bölümler: Çalışma (Plan, Ajanlar, Dosyalar, Son turu izle, Ekip odaları), Güvence,
   Ölçüm ve ayarlar (Kullanım, Sonraki sohbete not, Görünüm, Ayarlar: modların seçeneklerinden insanın değiştirmek
   isteyeceği birkaçı, tek sayfada, tek basışla), en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
@@ -576,5 +576,5 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    bloklarda katlı), Adımlar (saat · cümle · ✓/✗, en yenisi üstte, beşten sonrası katlı), Dosyalar (bağlantı listesi),
    sonra mesaj kutusu ve durdur, en altta soluk ek bilgiler. Hiçbir bölüm bir başkasını ya da satırı tekrarlamaz.
    Bir satıra sığmayan bilgi (ör. prompt üstü şeridin olgu satırı) harf değil, önem sırasına göre bütün olarak düşer.
-   Her sayı bir kez ve etiketiyle söylenir ("1 ajan çalışıyor · 2 bitti", "5 saatlik hak %44 kullanıldı").
+   Her sayı bir kez ve etiketiyle söylenir ("1 ajan çalışıyor · 2 bitti", "5 saatlik haktan %56 kaldı").
 7. **Komut ve ayar adları değişmez.** `/hud`, `MODZ_LANG`, seçenek anahtarları oldukları gibi kalır; açıklamaları sadeleşir.

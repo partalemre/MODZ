@@ -249,7 +249,7 @@ test('macOS app: every header button and the search box work on the desktop surf
   await clock.settle()
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await clock.settle()
-  // Hidden files wait behind their switch, which sits on the tree's header with what it shows said under it.
+  // Hidden files wait behind their switch, which the tree header's one control opens with the other actions.
   expect(await texts(ui)).not.toContain('.env')
   expect(await texts(ui)).not.toContain('Üst klasör')
   await ui.press({ key: 'more' })

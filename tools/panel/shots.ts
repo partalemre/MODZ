@@ -30,7 +30,7 @@ const quiet = (tr: boolean): Record<string, Record<string, unknown>> => ({
   filetree: card('files', tr ? '3 dosya değişti' : '3 files changed', 'idle'),
   'test-badge': card('tests', tr ? '42 testin hepsi geçti · 8 dk önce' : 'all 42 tests passed · 8m ago', 'ok'),
   checkpoint: card('checkpoints', tr ? '6 nokta · en yenisi 4 dk önce' : '6 points · the newest 4m ago', 'ok'),
-  'hud-pro': { ...card('usage', tr ? '5 saatlik hak %44 kullanıldı' : '5-hour allowance 44% used', 'idle'), host: true },
+  'hud-pro': { ...card('usage', tr ? '5 saatlik haktan %56 kaldı' : '56% of the 5-hour allowance is left', 'idle'), host: true },
   skins: card('skins', 'Tidemark', 'idle'),
 })
 

@@ -10634,14 +10634,12 @@ const EN$5 = {
   allSaved: "everything is saved",
   noRepo: "This folder has no version history (git), so changes are not tracked.",
   touchedTitle: "Touched by Claude this turn",
-  touchedNone: "Claude has not touched a file this turn yet.",
   changedTitle: "Changed since the last saved version",
   foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
   hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
   foundNone: "No file matches.",
   treeTitle: "All files",
   hiddenShown: "hidden files and folders shown",
-  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
   moreRows: (n) => `${n} more rows: use Find a file`,
   moreRowsFound: (n) => `${n} more rows`,
   did: { read: "read", edit: "changed", commit: "saved" },
@@ -10660,14 +10658,12 @@ const TR$5 = {
   allSaved: "hepsi kayıtlı",
   noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
   touchedTitle: "Claude'un bu turda dokundukları",
-  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
   changedTitle: "Son kayıttan beri değişenler",
   foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
   hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
   foundNone: "Eşleşen dosya yok.",
   treeTitle: "Tüm dosyalar",
   hiddenShown: "gizli dosya ve klasörler gösteriliyor",
-  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
   moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
   moreRowsFound: (n) => `${n} satır daha`,
   did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
@@ -11414,7 +11410,7 @@ function treeWindow(s, room, draw) {
   return { rows: [...pinned, ...shown], specs, ...rows.length > shown.length + pinned.length ? { bar } : {} };
 }
 
-const MORE_KEYS = ["size", "up", "cwd", "unselect"];
+const MORE_KEYS = ["hidden", "collapse", "size", "up", "cwd", "refresh", "unselect"];
 function toolLabels() {
   const { tools } = words$3();
   return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
@@ -11455,19 +11451,16 @@ function drawMore(ui, bar) {
   const isOn = isOnOf(t);
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
-    flexDirection: "column",
-    gap: 1
-  }, h(Box, {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 1
+    columnGap: 2
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
     dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
-  }))));
+  })));
 }
 
 function segView(ui, seg, key) {
@@ -11621,42 +11614,22 @@ function treeHead(ui, s, act) {
   return h(Box, {
     key: "ft-tree-head",
     flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    wrap: "wrap"
-  }, w.treeTitle), h(Box, {
+  }, h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
+    justifyContent: "space-between",
     alignItems: "center"
-  }, h(Button, {
-    key: "collapse",
-    plain: true,
-    dimColor: true,
-    label: labels.collapse,
-    onPress: act.tool.collapse
-  }), h(Button, {
-    key: "refresh",
-    plain: true,
-    dimColor: true,
-    label: labels.refresh,
-    onPress: act.tool.refresh
-  }), h(Button, {
-    key: "hidden",
-    plain: true,
-    dimColor: !s.t.showHidden,
-    label: labels.hidden,
-    onPress: act.tool.hidden
-  }), h(Button, {
+  }, h(Text, {
+    bold: true
+  }, w.treeTitle), h(Button, {
     key: "more",
     plain: true,
     dimColor: !s.t.showTools,
     label: labels.more,
     onPress: act.tool.more
-  })), h(Text, {
+  })), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }), s.t.showHidden ? h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
+  }, w.hiddenShown) : null);
 }
 function treeRows(ui, s, at) {
   const { act } = at;
@@ -11717,7 +11690,7 @@ function drawDesktop(ui, frame, act) {
   return cardColumn(ui, { gap: 1, paddingBottom: CARD_ROOM }, [
     home,
     statusLines(ui, s),
-    fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }),
+    fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), ctx }),
     fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }),
     drawFind(ui, { t, act: act.tool, search: find }),
     t.query.trim() ? foundList(ui, { s, act, ctx }) : null,
@@ -16063,7 +16036,7 @@ const TR$1 = {
   fills: (window, time) => `Bu hızla ${window} yetmeyecek: yaklaşık ${time} civarı biter`,
   usedUp: (window) => `${capital(window)} doldu`,
   rateOnly: (window, rate) => `${capital(window)} saatte ${rate} artıyor; ne zaman yenileneceği bilinmiyor`,
-  left: (window, percent) => `${capital(window)}tan ${percent} kaldı`,
+  left: (window, percent) => `${window}tan ${percent} kaldı`,
   refilled: (window) => `${capital(window)} yenilendi; hız birkaç turdan sonra görünür`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
   tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
@@ -16138,7 +16111,7 @@ function verdictOf(paces, nowMs) {
   if (isRefilled(pace, nowMs))
     return { verdict: whyNoPace(pace, nowMs), tone: "neutral" };
   if (pace.perHour === null)
-    return { verdict: says.left(longLabelOf(pace.gauge.id), percentText(PERCENT$1 - Math.round(pace.gauge.percent))), tone: "neutral", why: whyNoPace(pace, nowMs) };
+    return { verdict: capital(says.left(longLabelOf(pace.gauge.id), percentText(PERCENT$1 - Math.round(pace.gauge.percent)))), tone: "neutral", why: whyNoPace(pace, nowMs) };
   const isAll = live.length > 1 && live.every((each) => each.perHour !== null);
   return { verdict: isAll ? says.allLast : says.lasts(longLabelOf(pace.gauge.id)), tone: "neutral" };
 }

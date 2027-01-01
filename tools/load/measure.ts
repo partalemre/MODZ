@@ -98,6 +98,8 @@ try {
     console.log(`${line}\ncalls, start/idle: ${calls}\ndrawn, start/idle: ${draws.join(', ')}\nprograms the start waits for: ${held}, all: ${engine.runs.length}\ncrossings start/idle: ${[...engine.crossings].sort((a, b) => b[1] - a[1]).map(([mod, n]) => `${mod} ${startCross.get(mod) ?? 0}/${n - (startCross.get(mod) ?? 0)}`).join(', ')}`)
     console.log(`imports: ${loads.sort((a, b) => b[1] - a[1]).slice(0, 8).map(([mod, ms]) => `${mod} ${r(ms)}`).join(', ')}`)
   }
+  const failed = [...engine.errors.values()].reduce((all, n) => all + n, 0)
+  if (failed > 0) console.log(`${failed} hooks failed: the numbers leave out what they would have done (--detail names them)`)
   if (flags.has('--detail')) {
     console.log(`programs:\n${engine.runs.map((run, i) => `  ${i < held ? 'held ' : 'later'} ${r(run.at - t0)} ms  ${run.mod}: ${run.argv}`).join('\n')}`)
     console.log(`chars drawn: ${[...engine.counts].filter(([key]) => key.endsWith(' chars')).map(([key, n]) => `${key} ${n}`).join(', ')}`)

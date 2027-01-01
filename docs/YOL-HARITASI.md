@@ -13,7 +13,7 @@ Sırada:
 3. **Sınırlar.** Yazı her gökyüzünde rahat okunur. Boşta ekran kartı yükü bugünkünü geçmez. `Client` olmadan da güzel durur.
 
 ## 2. Hız ve sağlamlık
-1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma.
+1. Oturum açılışı, boşta yük ve ajan kalabalığı için ölçüm; her sürümde karşılaştırma. Açılış ve boşta yük ölçülüyor (`tools/load`, 1 Ocak 2027, PR #196), ilk üç ağır yer hafifledi (PR #197). Kalan: ajan kalabalığı; Windows'ta sahnenin boşta çizimi; panel açıkken her dakika yeniden okunan mod listesi.
 2. Sahnedeki `Client` güvencesi (gelmezse de düz çizim kalır) öteki modların panellerine de taşınır.
 3. MODZ'un bazen kaybolması: nedeni bulunana kadar kayıt ve kendini toparlama.
 4. Test paketi kısalsın ve GitHub'da her PR'da, Linux yanında Windows makinesinde de çalışsın.

@@ -35,6 +35,7 @@ let isHeadAsked = false
 let isAutoFailed = false
 
 const FILL_GAP_MS = 60_000
+const LISTING_GAP_MS = 5_000
 let filledAt = 0
 // A query no tool matches: the reply still names the servers that failed, and nothing is loaded for the model.
 const NO_MATCH = 'zzqqxxjj'
@@ -150,6 +151,8 @@ function askLinks($: EngineInterface): Promise<void> {
 
 // False when there was nothing to weigh by yet.
 async function refreshWeights($: EngineInterface, breakdown: Breakdown): Promise<boolean> {
+  // No skill listed yet: nothing would come of reading `.claude.json`, often a megabyte and more.
+  if ((breakdown?.skills?.skillFrontmatter ?? []).length === 0) return false
   const config = (await jsonAt($, (await placesOf($))?.json)) as { skillUsage?: unknown } | undefined
   const enabled = (await $.settings.read().catch(() => ({} as Record<string, unknown>))).enabledPlugins
   const now = await $.clock.now().catch(() => Date.now())
@@ -205,8 +208,9 @@ async function fill($: EngineInterface): Promise<void> {
   const breakdown = await breakdownOf($)
   await refreshLinks($, breakdown)
   await refreshUpdates($, false).catch(log($, 'reading the updates'))
-  // A session still listing its skills is weighed at the next call, not a minute on.
-  if (!(await refreshWeights($, breakdown))) filledAt = 0
+  // A session still listing its skills is weighed a few seconds on, not a minute: at a start every mod reports in the
+  // same moment, and each report had both files read again.
+  if (!(await refreshWeights($, breakdown))) filledAt = Date.now() - FILL_GAP_MS + LISTING_GAP_MS
 }
 
 export function fillSideRows($: EngineInterface): void {

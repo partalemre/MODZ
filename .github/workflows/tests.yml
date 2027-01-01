@@ -17,6 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        # savvy-progress takes as long as all the others together, so it runs beside them.
+        part: [savvy-progress, others]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -39,6 +41,8 @@ jobs:
           failed=0
           for mod in mods/*/; do
             name=$(basename "$mod")
+            [ "$name" = savvy-progress ] && part=savvy-progress || part=others
+            [ "$part" = "${{ matrix.part }}" ] || continue
             start=$SECONDS
             echo "::group::$name"
             claude plugin validate "$mod" > out.txt 2>&1 || { failed=1; cat out.txt; echo "- $name: validate" >> failed.txt; }

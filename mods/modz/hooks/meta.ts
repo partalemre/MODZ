@@ -17,7 +17,7 @@ export const META: Record<string, Meta> = {
   skins: { group: 'look', title: { en: 'Look', tr: 'Görünüm' }, summary: { en: "Changes the chat's look; /skin switches it", tr: 'Sohbetin görünümünü değiştirir; /skin ile seçilir' } },
   filetree: { group: 'flow', title: { en: 'Files', tr: 'Dosyalar' }, summary: { en: 'Files Claude touches and what changed in them', tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
   'replay-theater': { group: 'flow', title: { en: 'Watch last turn', tr: 'Son turu izle' }, upstream: 'anthropics/claude-code-playground', summary: { en: "Replays the last turn's edits step by step", tr: 'Son turun değişikliklerini adım adım oynatır' } },
-  wrapped: { group: 'look', title: { en: 'Your year', tr: 'Yıl özeti' }, summary: { en: 'Your year with Claude Code: a card and a video', tr: "Claude Code ile yılın: kart ve video" } },
+  wrapped: { group: 'look', title: { en: 'Your year', tr: 'Yıl özeti' }, summary: { en: 'Your year with Claude Code, to look at and share', tr: 'Claude Code ile yılın: bak, istersen paylaş' } },
   'terminal-browser': { group: 'look', title: { en: 'Terminal browser', tr: 'Terminal tarayıcısı' }, surfaces: ['terminal'], summary: { en: 'Shows sites and HTML pages', tr: 'Siteleri ve HTML sayfalarını gösterir' } },
   modz: { group: 'look', title: { en: 'This panel', tr: 'Bu panel' }, summary: { en: 'What Claude is doing and what it needs from you', tr: 'Claude ne yapıyor, senden ne bekliyor' } },
   'blast-radius': { group: 'safety', title: { en: 'Risky command brake', tr: 'Riskli komut freni' }, upstream: 'anthropics/claude-code-playground', summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },

@@ -16,6 +16,7 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bin/modz build
+      - run: bin/modz sets
       # The crabs the projects pages draw are made from the ones the agents pane draws.
       - run: bun tools/board/figures.ts
       - run: |

@@ -28,6 +28,7 @@ modz <command>
                        raise the pop-out window titled t, rest the pointer on x,y (window points) to open a
                        hover card, shoot it, put the pointer back; never clicks
   sync                 bring marketplace.json in line with mods/
+  sets                 check that the one-line installs (sets/) bring the mods they say
   import <folder>      copy a mod from a dev-mods folder into MODZ
   dev                  show every session mod under ~/.claude/dev-mods
   status               show whether each mod is linked
@@ -54,7 +55,8 @@ market = json.load(open(path))
 local = {n for n in os.listdir(os.path.join(root, "mods")) if os.path.isfile(os.path.join(root, "mods", n, ".claude-plugin", "plugin.json"))}
 # Curated entries stay as written (order, wording, remote sources such as transceiver); a removed mod leaves,
 # a new one joins at the end with its plugin.json description.
-kept = [p for p in market["plugins"] if not isinstance(p["source"], str) or p["name"] in local]
+# sets/ holds the plugins that only name mods to install together (cmd_sets).
+kept = [p for p in market["plugins"] if not isinstance(p["source"], str) or p["name"] in local or p["source"].startswith("./sets/")]
 known = {p["name"] for p in kept}
 for name in sorted(local - known):
     d = json.load(open(os.path.join(root, "mods", name, ".claude-plugin", "plugin.json")))
@@ -63,6 +65,29 @@ market["plugins"] = kept
 json.dump(market, open(path, "w"), indent=2, ensure_ascii=False)
 open(path, "a").write("\n")
 print(f"marketplace.json: {len(kept)} mod")
+PY
+}
+
+# The sets bring what they say: sets/starter the hub's own core list (guide.ts), sets/everything every mod, each name a
+# plugin of the marketplace. A mod added without its set would be missed by everyone who installs in one line.
+cmd_sets() {
+  python3 - "$ROOT" <<'PY'
+import json, os, re, sys
+root = sys.argv[1]
+load = lambda *path: json.load(open(os.path.join(root, *path), encoding="utf-8"))
+market = load(".claude-plugin", "marketplace.json")["plugins"]
+sets = {p["name"] for p in market if isinstance(p["source"], str) and p["source"].startswith("./sets/")}
+mods = {p["name"] for p in market} - sets
+starter, everything = (load("sets", name, ".claude-plugin", "plugin.json")["dependencies"] for name in ("starter", "everything"))
+guide = open(os.path.join(root, "mods/modz/hooks/guide.ts"), encoding="utf-8").read()
+core = re.findall(r"'([a-z-]+)'", re.search(r"CORE = \[(.*?)\]", guide).group(1))
+wrong = []
+if starter != core: wrong.append(f"sets/starter brings {starter}, the hub's CORE (guide.ts) is {core}")
+if (missing := mods - set(starter) - set(everything)): wrong.append(f"sets/everything misses {sorted(missing)}")
+if (unknown := (set(starter) | set(everything)) - mods - sets): wrong.append(f"no such plugin in marketplace.json: {sorted(unknown)}")
+for line in wrong: print("✘ " + line)
+if not wrong: print(f"sets ✔ starter {len(starter)}, everything {len(mods)}")
+sys.exit(bool(wrong))
 PY
 }
 
@@ -168,6 +193,7 @@ cmd_check() {
   fi
   # A copy of savvy-progress' crab drawing left behind would draw another crab on another page.
   "$ROOT/bin/creature-sync" --check || failed=1
+  cmd_sets || failed=1
   # No press may rely on a blank label: the app draws the Hangul filler with no width since 18.35363.2, so a
   # blank-label button is a 28 px box at the row's edge (kit/press.tsx). A test cannot read the sources; this can.
   if grep -rn $'\u3164' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v '/bundle.js:'; then
@@ -340,6 +366,7 @@ case "${1:-}" in
   shot) shift; cmd_shot "$@" ;;
   look) shift; cmd_look "$@" ;;
   sync) cmd_sync ;;
+  sets) cmd_sets ;;
   import) shift; cmd_import "$@" ;;
   dev) cmd_dev ;;
   status) cmd_status ;;

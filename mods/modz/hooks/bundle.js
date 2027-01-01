@@ -181,6 +181,8 @@ const HUB = {
       title: "What this panel is for",
       lines: ["The top line says what Claude is doing and whether it needs you.", "Press a name to open its page; “‹ modz” brings you back here."],
       undo: "If something goes wrong, Restore points takes it back.",
+      view: "Look can put a living shore behind the chat.",
+      pickView: "Choose a view",
       done: "Got it"
     },
     now: "Now",
@@ -214,11 +216,19 @@ const HUB = {
     },
     firstRun: "Only this panel is installed so far. Every mod you install adds a row here: what Claude is doing, what it needs from you, how much allowance is left.",
     addMods: "See the mods to install",
+    starter: {
+      title: "One line brings the rest",
+      line: "Only this panel is installed so far. The starter set adds your helpers at work, the plan, the files, your usage, a living shore and three safety nets.",
+      desktop: "Copy it, paste it into the message box and send: Claude installs the set. Then open a new chat.",
+      terminal: "Paste this line into the message box and press Enter. Then start a new session.",
+      copy: "Copy the line",
+      oneByOne: "Pick one by one"
+    },
     panel: "modz panel",
     helpTitle: "modz: commands and settings",
     helpHub: "/modz opens the hub · /modz help prints this list · /modz check shows what Claude Code answers the mods",
     helpNone: "No installed mod has a command or an option.",
-    helpInstall: "Not installed:",
+    helpInstall: "Not installed (type a line in a terminal, or ask Claude to run it):",
     village: {
       alt: "This project's chats",
       thisChat: "This chat",
@@ -257,6 +267,8 @@ const HUB = {
       title: "Bu panel ne işe yarar?",
       lines: ["En üstteki cümle, Claude ne yapıyor ve senden bir şey bekliyor mu, onu söyler.", "Bir adın üstüne bas, sayfası açılır; “‹ modz” seni buraya getirir."],
       undo: "Bir şey ters giderse Geri dönüş noktaları ile geri alırsın.",
+      view: "Görünüm, sohbetin arkasına yaşayan bir kıyı koyabilir.",
+      pickView: "Manzara seç",
       done: "Anladım"
     },
     now: "Şu an",
@@ -290,11 +302,19 @@ const HUB = {
     },
     firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler: Claude ne yapıyor, senden ne bekliyor, ne kadar hakkın kaldı.",
     addMods: "Kurulacak modları gör",
+    starter: {
+      title: "Gerisi tek satırla gelir",
+      line: "Şimdilik yalnız bu panel kurulu. Başlangıç seti şunları ekler: çalışan yardımcılar, plan, dosyalar, kalan hakkın, yaşayan bir kıyı ve üç güvenlik ağı.",
+      desktop: "Kopyala, mesaj kutusuna yapıştırıp gönder: seti Claude kurar. Sonra yeni bir sohbet aç.",
+      terminal: "Bu satırı mesaj kutusuna yapıştırıp Enter’a bas. Sonra yeni bir oturum aç.",
+      copy: "Satırı kopyala",
+      oneByOne: "Tek tek seç"
+    },
     panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
     helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar · /modz check modların Claude Code'dan aldığı cevapları gösterir",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
-    helpInstall: "Kurulu değil:",
+    helpInstall: "Kurulu değil (satırı terminale yaz ya da Claude’dan çalıştırmasını iste):",
     village: {
       alt: "Bu projenin sohbetleri",
       thisChat: "Bu sohbet",
@@ -338,6 +358,9 @@ const CATALOG = {
     install: "Not installed",
     lead: "Each mod adds one thing to Claude Code. A red line means that mod is not working.",
     installLine: "Paste a line into the message box to install that mod.",
+    installAsk: "Copy a line, paste it into the message box and send: Claude installs it. It works from the next chat on.",
+    ask: (command) => `Run this for me: ${command}`,
+    starter: { title: "Starter set", summary: "The nine core mods at once, this panel among them" },
     onlyTerminal: "terminal only",
     copy: "Copy",
     copied: "Copied. Paste it into the message box.",
@@ -367,6 +390,9 @@ const CATALOG = {
     install: "Kurulu değil",
     lead: "Her mod Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
     installLine: "Bir satırı mesaj kutusuna yapıştır; o mod kurulur.",
+    installAsk: "Bir satırı kopyala, mesaj kutusuna yapıştırıp gönder: Claude kurar. Yeni sohbette çalışır.",
+    ask: (command) => `Bunu benim için çalıştır: ${command}`,
+    starter: { title: "Başlangıç seti", summary: "Dokuz temel mod bir arada, bu panel de içinde" },
     onlyTerminal: "yalnız terminalde",
     copy: "Kopyala",
     copied: "Kopyalandı. Mesaj kutusuna yapıştır.",
@@ -569,7 +595,7 @@ function rankOf$1(card) {
   return at === -1 ? RANK_OTHER_LIVE : at;
 }
 const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && (needsYou(card) || isRunning(card));
-function linesOf$2(card, now) {
+function linesOf$3(card, now) {
   return (card.live?.lines ?? []).map((line) => {
     const ran = line.since === undefined ? undefined : elapsedText(now - line.since);
     return { label: line.label, value: [ran, line.value].filter(Boolean).join(" · ") };
@@ -578,7 +604,7 @@ function linesOf$2(card, now) {
 function nowOf$2(rows, now) {
   const items = rows.flatMap((row) => isNow(row.card) ? [{ row, card: row.card }] : []);
   const of = (wantsYou) => items.filter((item) => needsYou(item.card) === wantsYou).sort((a, b) => rankOf$1(a.card) - rankOf$1(b.card));
-  return [...of(true), ...of(false)].map(({ row, card }) => ({ row, lines: linesOf$2(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
+  return [...of(true), ...of(false)].map(({ row, card }) => ({ row, lines: linesOf$3(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
 
@@ -1345,6 +1371,8 @@ function githubName(url) {
   return match[2] === undefined ? match[1] ?? null : `${match[1]}/${match[2].replace(/\.git$/, "")}`;
 }
 
+const SETS_DIR = "./sets/";
+const isSet = (entry) => isRecord(entry) && typeof entry.name === "string" && typeof entry.source === "string" && entry.source.startsWith(SETS_DIR);
 const SKILLS_DIR = ".claude/skills";
 function linkedDir(spec) {
   const dirs = spec.roots.filter((root) => Boolean(root)).map((root) => `${root}/${SKILLS_DIR}`);
@@ -1445,10 +1473,11 @@ async function loadCatalog(options) {
   const market = await readJson(options.read, `${options.root}/.claude-plugin/marketplace.json`);
   const name = text$2(market?.name) ?? "modz";
   const plugins = market?.plugins;
-  const entries = Array.isArray(plugins) ? plugins : [];
+  const listed = Array.isArray(plugins) ? plugins : [];
+  const entries = listed.filter((entry) => !isSet(entry));
   const enabled = Object.fromEntries(Object.entries(options.enabledPlugins ?? {}).filter(([key]) => key.endsWith(`@${name}`)).map(([key, value]) => [key.slice(0, -name.length - 1), value]));
   const mods = await Promise.all(entries.map((entry, index) => entryInfo({ entry, index, options, enabled })));
-  return { name, mods };
+  return { name, mods, sets: listed.filter(isSet).map((entry) => entry.name) };
 }
 function headline$1(mods) {
   const words = catalogWords();
@@ -2453,7 +2482,8 @@ async function checkFacts($, mods) {
   return { version, surfaces, cost, model, draws, system: os === "Windows_NT" ? "Windows" : "macOS / Linux", mods };
 }
 
-const CORE = ["modz", "savvy-progress", "plan-steps", "filetree", "blast-radius", "secret-guard", "checkpoint", "hud-pro"];
+const CORE = ["modz", "savvy-progress", "plan-steps", "filetree", "blast-radius", "secret-guard", "checkpoint", "hud-pro", "skins"];
+const STARTER = "starter";
 const ownerOf = (command) => command.plugin?.split("@")[0];
 function guideOf(market, commands) {
   return market.mods.filter((mod) => mod.isEnabled === true).map((mod) => ({
@@ -2463,8 +2493,16 @@ function guideOf(market, commands) {
   })).filter((guide) => guide.commands.length > 0 || guide.options.length > 0);
 }
 const coreRank = (mod) => CORE.includes(mod.name) ? CORE.indexOf(mod.name) : CORE.length;
+const linesOf$2 = (plugin, market) => ({ command: `/plugin install ${plugin}@${market}`, shell: `claude plugin install ${plugin}@${market}` });
+function starterOf(market) {
+  const isMissing = (name) => market.mods.some((mod) => mod.name === name && mod.isEnabled === null && mod.isHealthy);
+  if (market.sets?.includes(STARTER) !== true || CORE.filter(isMissing).length < 2)
+    return null;
+  return { mod: STARTER, title: catalogWords().starter.title, summary: catalogWords().starter.summary, ...linesOf$2(STARTER, market.name) };
+}
+const copyLine = (install, surface) => surface === "terminal" ? install.command : catalogWords().ask(install.shell);
 function installsOf(market) {
-  return market.mods.filter((mod) => mod.isEnabled === null && mod.isHealthy).sort((a, b) => coreRank(a) - coreRank(b)).map((mod) => ({ mod: mod.name, title: mod.title, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }));
+  return market.mods.filter((mod) => mod.isEnabled === null && mod.isHealthy).sort((a, b) => coreRank(a) - coreRank(b)).map((mod) => ({ mod: mod.name, title: mod.title, summary: mod.description, ...linesOf$2(mod.name, market.name) }));
 }
 const commandsLine = (guide) => guide.commands.map((command) => `/${command.name}`).join(" · ");
 function guideLine(guide) {
@@ -2481,7 +2519,8 @@ function helpText(market, commands) {
   const guides = guideOf(market, commands);
   const installs = installsOf(market);
   const body = guides.length === 0 ? [words.helpNone] : guides.flatMap(guideLines);
-  const rest = installs.length === 0 ? [] : ["", words.helpInstall, ...installs.map((install) => `  ${install.command}`)];
+  const starter = starterOf(market);
+  const rest = installs.length === 0 ? [] : ["", words.helpInstall, ...[...starter === null ? [] : [starter], ...installs].map((install) => `  ${install.shell}`)];
   return [words.helpTitle, words.helpHub, "", ...body, ...rest].join(`
 `);
 }
@@ -2772,10 +2811,48 @@ function paneMotion() {
 }
 
 const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE || SIDE_PANES.includes(row.entry.pane));
+function starterWelcome(ui, view, starter) {
+  const { Box, Button, Text } = ui;
+  const words = hubWords().starter;
+  const isTerminal = view.surface === "terminal";
+  return h(Box, {
+    key: "first-run",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    key: "first-run-title",
+    bold: true
+  }, words.title), h(Text, {
+    key: "first-run-line"
+  }, words.line), h(Text, {
+    key: "first-run-how"
+  }, isTerminal ? words.terminal : words.desktop), h(Text, {
+    key: "first-run-command",
+    dimColor: true
+  }, isTerminal ? starter.command : starter.shell), h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: "copy-starter",
+    label: words.copy,
+    variant: "primary",
+    onPress: (press) => view.actions.onCopy(copyLine(starter, view.surface), press)
+  }), h(Button, {
+    key: "add-mods",
+    label: words.oneByOne,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onOpen(MODS_PANE)
+  })));
+}
 function firstRun(ui, view) {
   const { Box, Button, Text } = ui;
   if (!isFirstRun(view))
     return null;
+  if (view.starter !== null)
+    return starterWelcome(ui, view, view.starter);
   const words = hubWords();
   return h(Box, {
     key: "first-run",
@@ -2824,12 +2901,15 @@ function leadArea(ui, view) {
   }, hubWords().lead.steps(progress.done, progress.total))));
 }
 const UNDO_PANE = "checkpoints";
+const LOOK_PANE = "skins";
 function introCard(ui, view) {
   const { Box, Button, Text } = ui;
   if (!view.isIntroDue || view.isEditing || isFirstRun(view))
     return null;
   const words = hubWords().intro;
-  const lines = view.rows.some((row) => row.entry.pane === UNDO_PANE) ? [...words.lines, words.undo] : words.lines;
+  const has = (pane) => view.rows.some((row) => row.entry.pane === pane);
+  const canPickView = has(LOOK_PANE) && !view.village;
+  const lines = [...words.lines, ...has(UNDO_PANE) ? [words.undo] : [], ...canPickView ? [words.view] : []];
   return h(Box, {
     key: "intro",
     flexDirection: "column",
@@ -2844,8 +2924,15 @@ function introCard(ui, view) {
   }, words.title), lines.map((line, i) => h(Text, {
     key: `intro-${i}`
   }, line)), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1
+  }, canPickView ? h(Button, {
+    key: "intro-view",
+    label: words.pickView,
+    variant: "primary",
+    onPress: () => view.actions.onOpen(LOOK_PANE)
+  }) : null, h(Button, {
     key: "intro-done",
     label: words.done,
     variant: "secondary",
@@ -17406,15 +17493,17 @@ function installRow(ui, view, install) {
     key: `copy-${install.mod}`,
     label: catalogWords().copy,
     variant: "secondary",
-    onPress: (press) => view.onCopy(install.command, press)
-  }), h(Text, null, install.command)));
+    onPress: (press) => view.onCopy(copyLine(install, view.surface), press)
+  }), h(Text, null, view.surface === "desktop" ? install.shell : install.command)));
 }
 const DESKTOP_INSET = { paddingX: 2 };
 function installSection(ui, view, head) {
   const { Box, Text } = ui;
-  const installs = installsOf(view.market);
+  const starter = starterOf(view.market);
+  const installs = [...starter === null ? [] : [starter], ...installsOf(view.market)];
   if (installs.length === 0)
     return null;
+  const words = catalogWords();
   return h(Box, {
     key: "install",
     flexDirection: "column"
@@ -17423,7 +17512,7 @@ function installSection(ui, view, head) {
     rowGap: 1
   }, h(Text, {
     dimColor: true
-  }, catalogWords().installLine), installs.map((install) => installRow(ui, view, install))));
+  }, view.surface === "desktop" ? words.installAsk : words.installLine), installs.map((install) => installRow(ui, view, install))));
 }
 function terminalTree(ui, view) {
   const { Box, Text } = ui;
@@ -18626,7 +18715,7 @@ function viewOf(parts, frame) {
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
   const now = nowOf$2(rows, parts.now);
   const plan = rows.find((row) => row.entry.pane === PLAN_PANE)?.card ?? null;
-  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
 }
 function withDigits(view) {
@@ -18637,7 +18726,7 @@ function withDigits(view) {
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf$2(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
-  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
+  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, starter: null, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
 const PANE = HUB_PANE;
@@ -18708,7 +18797,8 @@ function actionsOf($) {
     onHide: (opts) => run("hiding a row", () => saveLayout($, (layout) => setHidden(layout, opts))),
     onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT)),
     onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen)),
-    onIntroSeen: () => run("putting the first-time card away", () => introSeen($))
+    onIntroSeen: () => run("putting the first-time card away", () => introSeen($)),
+    onCopy: (text, press) => run("copying a line", () => copy($, text, press))
   };
 }
 const MINUTE_MS = 60000;

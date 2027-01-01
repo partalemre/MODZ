@@ -1,0 +1,20 @@
+{
+  "name": "starter",
+  "description": "Start here. One install brings the nine core mods: the panel, agents, plan, files, usage, scenery, and three safety nets.",
+  "author": {
+    "name": "Faik Emre Partal",
+    "url": "https://github.com/partalemre"
+  },
+  "license": "MIT",
+  "dependencies": [
+    "modz",
+    "savvy-progress",
+    "plan-steps",
+    "filetree",
+    "blast-radius",
+    "secret-guard",
+    "checkpoint",
+    "hud-pro",
+    "skins"
+  ]
+}

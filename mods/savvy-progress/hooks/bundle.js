@@ -4205,6 +4205,24 @@ function picture(ui, placed) {
 
 const paneHeld = paneKept();
 
+const CALM_LOOKS = 60;
+const REST_EVERY$1 = 6;
+let stirs = 0;
+const stir = () => {
+  stirs += 1;
+};
+function pacer(isLively = () => false) {
+  let seen = stirs;
+  let calm = 0;
+  return () => {
+    if (seen !== stirs || isAnyBusy() || isLively())
+      calm = 0;
+    seen = stirs;
+    calm += 1;
+    return calm <= CALM_LOOKS || calm % REST_EVERY$1 === 0;
+  };
+}
+
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const paneBeat$1 = atom({ plugin: "savvy-progress", key: "paneBeat" }, 0);
 const HOME$2 = { plugin: "savvy-progress", key: "home" };
@@ -4218,6 +4236,7 @@ async function reportShown($, at) {
   }
 }
 async function openPane($) {
+  stir();
   paneHeld.isHeld = true;
   const at = await $.clock.now();
   await update($, now$1, () => at);
@@ -4231,6 +4250,7 @@ const watch$1 = { isOn: false, timer: null };
 const WATCH_MS = 5000;
 const BEAT_LOOKS = 6;
 async function reopenPane($) {
+  stir();
   const opened = await $.ui.open({ id: PANE, title: t().pane });
   if (opened.isPlaced)
     await reportShown($, await $.clock.now());
@@ -4339,6 +4359,7 @@ function onOpen(on) {
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
     const done = await next(e);
+    stir();
     if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
       paneHeld.isHeld = true;
       await $.ui.close({ id: PANE });
@@ -7910,6 +7931,7 @@ async function startOutside($) {
 const expectOutside = (at) => {
   memory.expectUntil = at + EXPECT_MS;
 };
+const hasOutside = () => memory.hasRuns;
 async function isLookDue($, now) {
   const isLively = memory.hasRuns || now < memory.expectUntil;
   if (!isLively && now - memory.lookedAt < IDLE_LOOK_MS)
@@ -12185,6 +12207,7 @@ async function syncHub$1($) {
   const at = await $.clock.now();
   await update($, hub$1, () => ({ pane: HUB_PANE, ...shown, at }));
 }
+const areOthersShown = () => last.isShown;
 const isChatBusy = async ($) => {
   const mine = await read($, self$1);
   return isCrewBusy() || mine !== null && stateOf$2(mine) !== "idle";
@@ -12353,8 +12376,13 @@ async function start($, cwd) {
   await startOutside($);
   await firstBeat($);
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)));
-  $.clock.every(SCAN_MS, () => void glance($));
-  $.clock.every(SCAN_MS, () => void watchOutside($));
+  const isDue = pacer(() => areOthersShown() || hasOutside());
+  $.clock.every(SCAN_MS, () => {
+    if (!isDue())
+      return;
+    glance($);
+    watchOutside($);
+  });
   $.clock.after(0, () => void nameFirst($));
 }
 async function countTurn($) {
@@ -12395,12 +12423,14 @@ function onSession(on) {
 }
 function onTurns(on) {
   on("turn.start", async ($, e, next) => {
+    stir();
     const result = await next(e);
     await changeAndPublish($, (prev) => ({ ...prev, isWorking: true, title: prev.title || titleOf(e.text) }));
     await moveCrab($, started$1).catch((error) => log($, "the crab missed a turn", error));
     return result;
   }).catch(($, e, next) => next(e));
   on("turn.complete", { reason: ANY_END }, async ($, e, next) => {
+    stir();
     const result = await next(e);
     if (e.agentId !== undefined)
       return result;
@@ -12419,6 +12449,7 @@ function onAsks(on) {
     return verdict;
   }).catch(($, e, next) => next(e));
   on("tool.call", { tool: ANY_TOOL }, async ($, e, next) => {
+    stir();
     const id = e.tool_use_id;
     if (typeof id === "string" && e.tool === QUESTION_TOOL)
       await changeAndPublish($, (prev) => withAsk(prev, id));
@@ -12898,8 +12929,9 @@ function startBeat($) {
     busy ??= $.clock.every(BUSY_TICK_MS, tick);
   };
   whenBusy(hurry);
+  const isDue = pacer();
   $.clock.every(IDLE_TICK_MS, () => {
-    if (busy === null)
+    if (busy === null && isDue())
       tick();
   });
   if (isCrewBusy())

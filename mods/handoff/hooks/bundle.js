@@ -2173,21 +2173,21 @@ async function isLightNow($) {
   const rows = await $.config.list().catch(() => []);
   return resolveLight({ override, theme: rows.find((row) => row.key === "theme")?.value });
 }
+async function loadAll(io, settings) {
+  const repo = await repoOf(io);
+  await loadNote(io, repo);
+  await loadNotes(io, repo);
+  await writeHub(io, settings);
+}
 function hookSession(on, settings) {
   on("session.start", async ($, e, next) => {
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
     const io = ioOf($);
-    try {
-      await $.command.register({ name: COMMAND, description: words().commandHelp, argumentHint: "[show]" });
-      const repo = await repoOf(io);
-      await loadNote(io, repo);
-      await loadNotes(io, repo);
-      await writeHub(io, settings);
-    } catch (error) {
-      io.log(`could not start (${reasonOf(error)})`);
-    }
+    const failed = (error) => io.log(`could not start (${reasonOf(error)})`);
+    await $.command.register({ name: COMMAND, description: words().commandHelp, argumentHint: "[show]" }).catch(failed);
+    loadAll(io, settings).catch(failed);
     return next(e);
   });
   on("session.end", async ($, e, next) => {

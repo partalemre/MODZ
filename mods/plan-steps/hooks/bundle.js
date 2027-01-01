@@ -1893,19 +1893,20 @@ function hubOf(progress, state, current = null) {
   if (progress === null || progress.total === 0)
     return { detail: "", tone: "idle" };
   const say = words();
+  const count = { progress: { done: progress.done, total: progress.total } };
   if (progress.done >= progress.total)
-    return { detail: say.hubDone(progress.total), tone: "ok" };
+    return { detail: say.hubDone(progress.total), tone: "ok", ...count };
   if (state === "unstarted")
-    return { detail: say.hubUnstarted(progress.total), tone: "idle" };
+    return { detail: say.hubUnstarted(progress.total), tone: "idle", ...count };
   if (state === "stale")
-    return { detail: say.hubWaiting(progress.done, progress.total), tone: "idle" };
-  const shown = { detail: say.hubLive(progress.done, progress.total), tone: "live" };
+    return { detail: say.hubWaiting(progress.done, progress.total), tone: "idle", ...count };
+  const shown = { detail: say.hubLive(progress.done, progress.total), tone: "live", ...count };
   if (current === null)
     return shown;
   const line = { label: clip(current.title, STEP_MAX), ...current.startedAt === null ? {} : { since: current.startedAt } };
   return { ...shown, live: { lines: [line] } };
 }
-const isShowing = (card, shown) => card !== undefined && card.detail === shown.detail && card.tone === shown.tone && JSON.stringify(card.live) === JSON.stringify(shown.live);
+const isShowing = (card, shown) => card !== undefined && card.detail === shown.detail && card.tone === shown.tone && JSON.stringify([card.live, card.progress]) === JSON.stringify([shown.live, shown.progress]);
 function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
 }

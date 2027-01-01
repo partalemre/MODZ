@@ -6,15 +6,19 @@ import { groupsOf, nowRows } from './hub-pane'
 import type { HubView } from './hub-pane'
 import type { HubRow } from './hub'
 import type { HubLayout } from './layout'
+import { leadOf, turnOf } from './lead'
 import { nowOf } from './now'
 import { hubWords } from './words'
 
 // `unanswered`: the pane of a row whose mod did not put it up; `now`: the time the running lines are told against;
-// `isUsageHosting`: hud-pro's Usage pane hosts the other meter mods, which then have no row (hub.ts withHosted).
-export type Parts = { market: Market; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; unanswered: string | null; now: number; isUsageHosting: boolean; hasUpdate?: boolean; isUpkeepOpen?: boolean }
+// `isUsageHosting`: hud-pro's Usage pane hosts the other meter mods, which then have no row (hub.ts withHosted);
+// `self`: what savvy-progress says of this chat (lead.ts turnOf); `isIntroDue`: the first-time card was never read.
+export type Parts = { market: Market; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; unanswered: string | null; now: number; isUsageHosting: boolean; hasUpdate?: boolean; isUpkeepOpen?: boolean; self?: unknown; isIntroDue?: boolean }
 
 // Where and how it is drawn, and what its presses do.
 export type Frame = Pick<HubView, 'surface' | 'columns' | 'theme' | 'actions' | 'village'>
+
+const PLAN_PANE = 'plan'
 
 // The head says something only when it matters: a catalog that could not be read, or a new version out.
 function metaOf(market: Market, hasUpdate: boolean): string {
@@ -29,7 +33,10 @@ export function viewOf(parts: Parts, frame: Frame): HubView {
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer)
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout)
 
-  const view = { rows, hidden, focus: focusOf(rows), now: nowOf(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
+  const now = nowOf(rows, parts.now)
+  const plan = rows.find(row => row.entry.pane === PLAN_PANE)?.card ?? null
+
+  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
 
   return withDigits(view)
 }
@@ -49,5 +56,5 @@ function withDigits(view: HubView): HubView {
 export function plainViewOf(parts: Pick<Parts, 'market' | 'cards' | 'isUsageHosting'>, frame: Frame): HubView {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting))
 
-  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: 'plain', theme: 'auto' }
+  return { rows, hidden: [], focus: null, now: [], lead: leadOf({ now: [], plan: null, turn: null }), isIntroDue: false, meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: 'plain', theme: 'auto' }
 }

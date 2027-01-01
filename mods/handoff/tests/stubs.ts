@@ -119,6 +119,11 @@ export async function start($: any, surface: string) {
   await $.session.start({ surface, isInteractive: true, cwd: ROOT })
 }
 
+// The start does not wait for the notes to load: time is moved on until what they change is there.
+export async function until(clock: any, isThere: () => boolean) {
+  for (let tries = 0; tries < 200 && !isThere(); tries++) await clock.advance(1)
+}
+
 export const measure = ($: any, percent: number | undefined) =>
   $.session.measure({ context: { window: 200_000, tokens: percent === undefined ? undefined : percent * 2000, percent }, rateLimits: [], changed: ['context'] })
 

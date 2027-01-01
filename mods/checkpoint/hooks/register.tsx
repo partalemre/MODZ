@@ -134,7 +134,8 @@ function hookCommands(on: On, settings: Settings): void {
     }
     const done = await next(e)
     await noteFolder($)
-    await greetHub($)
+    // Not waited for: it starts git three times, and the session's start would stand still for each.
+    void greetHub($)
     const home = await homeOf($)
     void retireOld($, settings.keepDays).catch(cause => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: 'debug' }))
     void dropStale(runnerOf($), home, diskFor($, home)).catch(cause => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: 'debug' }))

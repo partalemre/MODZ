@@ -7143,6 +7143,18 @@ function paneTree(ui, view) {
   return project === undefined ? listPane(ui, view) : detailPane(ui, view, project);
 }
 
+const NAMES = { windows: "win32", win32: "win32", macos: "darwin", darwin: "darwin", linux: "linux" };
+async function platformFrom(ask) {
+  if (await ask.os().catch(() => {
+    return;
+  }) === "Windows_NT")
+    return "win32";
+  const told = NAMES[String(await ask.told().catch(() => ""))];
+  if (told !== undefined)
+    return told;
+  return (await ask.uname().catch(() => "")).trim() === "Darwin" ? "darwin" : "linux";
+}
+
 const REQUESTS_TOOL = "mcp__projects__requests";
 const TODO = "TodoWrite";
 const TASK_CREATE = "TaskCreate";
@@ -7470,14 +7482,11 @@ function loadOnce($, root) {
   requestsHeld.acts = actsOf($);
   ensureChat($).then(() => loadHeld($, root)).catch((error) => $.ui.log(`projects: the open project's list was not read (${why$1(error)})`, { to: "debug" })).finally(() => loading.now.delete(root));
 }
-async function platformOf($) {
-  if (await $.env.get("OS").catch(() => {
-    return;
-  }) === "Windows_NT")
-    return "win32";
-  const uname = await $.process.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => ({ stdout: "" }));
-  return uname.stdout.trim() === "Darwin" ? "darwin" : "linux";
-}
+const platformOf = ($) => platformFrom({
+  os: () => $.env.get("OS"),
+  told: async () => (await $.session.info()).platform,
+  uname: async () => (await $.process.run(["uname", "-s"], { timeoutMs: RUN_MS })).stdout
+});
 async function settle$1($, e) {
   const home = await $.env.get("HOME").catch(() => {
     return;
@@ -7725,9 +7734,11 @@ async function settle($, transcript) {
   }) || await $.env.get("USERPROFILE").catch(() => {
     return;
   });
-  kept.platform = await $.env.get("OS").catch(() => {
-    return;
-  }) === "Windows_NT" ? "win32" : (await $.process.run(["uname", "-s"], { timeoutMs: 3000 }).catch(() => ({ stdout: "" }))).stdout.trim() === "Darwin" ? "darwin" : "linux";
+  kept.platform = await platformFrom({
+    os: () => $.env.get("OS"),
+    told: async () => (await $.session.info()).platform,
+    uname: async () => (await $.process.run(["uname", "-s"], { timeoutMs: 3000 })).stdout
+  });
   kept.paths = pathsOf(transcript, home ?? "");
   if (kept.paths !== null && await read($, snapshotAtom) === null) {
     const saved = await $.fs.read(`${kept.paths.own}/snapshot.json`).catch(() => "");

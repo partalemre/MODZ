@@ -128,10 +128,14 @@ export async function writeHub($: EngineInterface, entries: CheckpointEntry[]): 
 }
 
 // The main panel's card at session start: the checkpoints already there, read without making a shadow repo.
+// The start does not wait for this, so a first turn's own count may be on the card by then: that one is newer and stays.
 export async function greetHub($: EngineInterface): Promise<void> {
+  const writtenAt = async () => (await $.state.get(HUB)).value?.at
   try {
+    const before = await writtenAt()
     const repo = await repoOf($, true)
-    await writeHub($, repo === null ? [] : await list(runnerOf($), repo))
+    const entries = repo === null ? [] : await list(runnerOf($), repo)
+    if ((await writtenAt()) === before) await writeHub($, entries)
   } catch (error) {
     $.ui.log(`checkpoint: could not count checkpoints (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
   }

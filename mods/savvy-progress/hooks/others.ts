@@ -37,6 +37,9 @@ async function syncHub($: EngineInterface): Promise<void> {
   await update($, hub, () => ({ pane: HUB_PANE, ...shown, at }))
 }
 
+/** Whether the others were on screen at the last look. */
+export const areOthersShown = (): boolean => last.isShown
+
 /** Whether this chat is at something, or waits on the person: its plan and its helpers' cost then ride on every beat. */
 export const isChatBusy = async ($: EngineInterface): Promise<boolean> => {
   const mine = await read($, self)

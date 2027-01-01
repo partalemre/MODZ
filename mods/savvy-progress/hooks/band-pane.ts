@@ -7,6 +7,7 @@ import { isOffStage, paneOf, shownOf } from './stage'
 import { t } from './i18n'
 import { motion } from './pane-motion'
 import { paneHeld } from './pane-held'
+import { stir } from './rest'
 import { DIMI_PANE, HUB_PANE, PANE } from './state'
 
 // The Agents pane's ways in and its keeping: the command, the hub's open request, the band's and the strip's press.
@@ -29,6 +30,7 @@ async function reportShown($: EngineInterface, at: number): Promise<void> {
 
 // Opens the İlerleme pane, or brings it forward when it is up already; never closes it.
 async function openPane($: EngineInterface): Promise<void> {
+  stir()
   paneHeld.isHeld = true
   const at = await $.clock.now()
   await update($, now, () => at)
@@ -49,6 +51,7 @@ const BEAT_LOOKS = 6
 
 /** Opens the pane without the keyboard, for a tab or a note that says it was open, and tells the hub. */
 export async function reopenPane($: EngineInterface): Promise<void> {
+  stir()
   const opened = await $.ui.open({ id: PANE, title: t().pane })
   if (opened.isPlaced) await reportShown($, await $.clock.now())
   watchWhileOpen($)
@@ -175,6 +178,8 @@ export function onOpen(on: On): void {
   // Another pane took the MODZ panel: this one steps aside rather than wait as a tab.
   on('state.set', { plugin: 'modz', key: 'stage' }, async ($, e, next) => {
     const done = await next(e)
+    // The Agents page may be the one that came on: what it shows is looked at again at the next tick.
+    stir()
     // The hub drawing this mod's page in its own pane holds the panel too: this pane would be a second tab.
     if (isOffStage(e.value, HUB_PANE) || (paneOf(e.value) === HUB_PANE && (await isHubDrawn($)))) {
       paneHeld.isHeld = true

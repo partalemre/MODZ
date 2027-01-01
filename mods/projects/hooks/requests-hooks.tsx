@@ -15,6 +15,7 @@ import { resolveLinks } from './ledger-links'
 import { LedgerBusy } from './ledger-lock'
 import type { LedgerIo } from './ledger-io'
 import { ledgerPath, pageDataPath } from './page-key'
+import { platformFrom } from './platform'
 import { refreshProjectPage, showProjectPage } from './project-page'
 import { requestsHeld } from './requests-block'
 import type { RequestActs } from './requests-block'
@@ -238,12 +239,12 @@ export function loadOnce($: EngineInterface, root: string): void {
     .finally(() => loading.now.delete(root))
 }
 
-async function platformOf($: EngineInterface): Promise<string> {
-  if ((await $.env.get('OS').catch(() => undefined)) === 'Windows_NT') return 'win32'
-  const uname = await $.process.run(['uname', '-s'], { timeoutMs: RUN_MS }).catch(() => ({ stdout: '' }))
-
-  return uname.stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
-}
+const platformOf = ($: EngineInterface): Promise<string> =>
+  platformFrom({
+    os: () => $.env.get('OS'),
+    told: async () => (await $.session.info()).platform,
+    uname: async () => (await $.process.run(['uname', '-s'], { timeoutMs: RUN_MS })).stdout,
+  })
 
 // Where this chat's project and its ledger are; '' root when the chat runs in no project's folder.
 async function settle($: EngineInterface, e: { transcript_path?: unknown; cwd?: unknown }): Promise<void> {

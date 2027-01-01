@@ -80,7 +80,7 @@ export type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'
 export type HubLine = { label: string; since?: number; value?: string }
 // What runs now, a few lines, and how many more there are than the lines say.
 export type HubLive = { lines: HubLine[]; more?: number }
-export type HubCard = { pane: string; detail: string; tone: HubTone; at: number; live?: HubLive }
+export type HubCard = { pane: string; detail: string; tone: HubTone; at: number; live?: HubLive; progress?: { done: number; total: number } }
 
 declare module 'claude-code' {
   interface PluginState {

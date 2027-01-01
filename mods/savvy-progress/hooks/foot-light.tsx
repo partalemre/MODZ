@@ -28,15 +28,15 @@ export function inLight(props: FootProps, phase: Phase, inks: Inks): FootProps {
 const STRIPS = [{ alpha: 0.38, by: 0 }, { alpha: 0.28, by: 0.2 }, { alpha: 0.16, by: 0.44 }] as const
 const SHADOW = { tall: 2.5, wide: 0.86, thins: 0.2 }
 
-/** The shadows of the crabs, one after another. */
-export function shadows(ui: Ui, scene: { laid: Laid; cols: number; air: Air }) {
-  const { lean } = scene.air
+/** One crab's shadow, with its middle at `x`. */
+export const shadowOf = (ui: Ui, { lean }: Pick<Air, 'lean'>, at: { key: string; x: number; half: number; rows: number }) =>
+  STRIPS.slice(0, lean === 0 ? 1 : STRIPS.length).map(({ alpha, by }, k) => {
+    const reach = at.half * (SHADOW.wide - k * SHADOW.thins)
 
-  return crabGround(scene.laid, scene.cols).flatMap(({ x, half }, i) =>
-    STRIPS.slice(0, lean === 0 ? 1 : STRIPS.length).map(({ alpha, by }, k) => {
-      const reach = half * (SHADOW.wide - k * SHADOW.thins)
+    return ink(ui, at.rows, { key: `${at.key}${k}`, x: at.x - reach + at.half * 2 * by * lean, lift: GROUND + 1 + k * SHADOW.tall, w: reach * 2, h: SHADOW.tall, c: `rgba(0,0,0,${alpha})` })
+  })
 
-      return ink(ui, FOOT_ROWS.rest, { key: `cast${i}${k}`, x: x - reach + half * 2 * by * lean, lift: GROUND + 1 + k * SHADOW.tall, w: reach * 2, h: SHADOW.tall, c: `rgba(0,0,0,${alpha})` })
-    }),
-  )
-}
+/** The shadows of the crabs, one after another. `off`: how far from its place each is, null for one that is drawn on
+ *  its way by its own Client, shadow and all. */
+export const shadows = (ui: Ui, scene: { laid: Laid; cols: number; air: Air }, off: readonly (number | null)[] = []) =>
+  crabGround(scene.laid, scene.cols).flatMap(({ x, half }, i) => (off[i] === null ? [] : shadowOf(ui, scene.air, { key: `cast${i}`, x: x + (off[i] ?? 0), half, rows: FOOT_ROWS.rest })))

@@ -5,6 +5,7 @@ import { expect, test } from 'claude-code/testing'
 
 import type { AgentRun } from '../types'
 import { fitSpot, pressOnCard } from '../hooks/foot-card'
+import { bodyOf } from '../hooks/foot-gait'
 import { footOf } from '../hooks/foot'
 import { FOOT_ROWS } from '../hooks/foot-client'
 import type { FootLine } from '../hooks/foot-client'
@@ -85,7 +86,7 @@ test('courier: one that stands for an outside worker`s run is drawn as that work
   expect(plain?.size).toBeLessThan(OUTSIDE_SIZE)
   expect(courier?.size).toBe(OUTSIDE_SIZE)
   const inks = (rects: readonly (readonly unknown[])[] | undefined) => new Set(rects?.map(rect => rect[4]))
-  expect([...inks(courier?.rects)].every(c => inks(runRects(live())).has(c))).toBe(true)
+  expect([...inks(bodyOf(courier?.rects ?? []))].every(c => inks(runRects(live())).has(c))).toBe(true)
   expect(inks(courier?.rects)).not.toEqual(inks(plain?.rects))
   expect(courier).toMatchObject({ id: 'h1', isMoving: true })
 })

@@ -27,6 +27,7 @@ const { footOf } = await import(`${HOOKS}/foot`)
 const { inLight } = await import(`${HOOKS}/foot-light`)
 const { laidOf } = await import(`${HOOKS}/foot-hook`)
 const { stillScene } = await import(`${HOOKS}/foot-still`)
+const { noPlaces, onTheWay } = await import(`${HOOKS}/foot-walk`)
 const { tellScreen } = await import(`${HOOKS}/foot-grain`)
 const { footRoom } = await import(`${HOOKS}/foot-room`)
 
@@ -54,13 +55,13 @@ const doing = ({ kinds, moment }: Shot, i: number) => {
   return { lastKind: kinds?.[i] ?? 'edit', ...(isOver ? { history: [{ tool: 'Bash', target: '', at: NOW - 9000, endAt: NOW - 1000, isError: moment === 'fail' }] } : {}) }
 }
 const cueOf = ({ moment }: Shot, age: number) => (moment === 'step' || moment === 'done' ? { cue: { id: moment, kind: moment, steps: moment === 'step' ? [2] : [6], age } } : {})
-const specOf = (shot: Shot) => ({
+const specOf = (shot: Shot, done = 3) => ({
   width: 900,
   crew: shot.mood === 'working' ? [run({ id: 'main', isMain: true, model: 'claude-fable-5-2', trade: 'design', ...doing(shot, 0) })] : [],
   home: 'fable',
   mood: shot.mood,
   isAsking: shot.moment === 'ask',
-  steps: Array.from({ length: shot.steps ?? 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < 3 || shot.moment === 'done' ? 'completed' : i === 3 ? 'in_progress' : 'pending' })),
+  steps: Array.from({ length: shot.steps ?? 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < done || shot.moment === 'done' ? 'completed' : i === done ? 'in_progress' : 'pending' })),
   sky: asSky(shot),
   helpers: Array.from({ length: shot.helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model: MODELS[i], trade: TRADES[i], ...doing(shot, i + 1) }), motion: '' })),
   now: NOW,
@@ -84,6 +85,7 @@ const LINES = ['The sky, the sea and the scene below are drawn by the same hour.
 
 // The foot scene's hook steps it on by these where no Client moves it (foot-hook.tsx, PACE.work).
 const BEAT = { ms: 600, ticks: 4 }
+const WALK_MS = 200
 // Holds every loop of the page at one moment, so the same frame is the same picture on any machine.
 const holdAt = (ms: number): string => `<script>document.getAnimations().forEach(a=>{a.pause();a.currentTime=Number(a.currentTime??0)+${ms}});document.querySelectorAll('svg').forEach(s=>{s.pauseAnimations();s.setCurrentTime(${ms / 1000})})</script>`
 
@@ -94,7 +96,7 @@ const inScheme = (svg: string, isLight: boolean): string => svg.replaceAll('(pre
  *  by itself: with Clients running (a Mac) the same scene moves more smoothly than this. */
 /** `isTold`: the scout Client has told the scene its screen's scale; otherwise it goes by the system alone. */
 export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): string {
-  const beat = Math.floor(ms / BEAT.ms)
+  const beat = Math.floor(ms / (shot.moment === 'walk' && ms < 2600 ? WALK_MS : BEAT.ms))
   const on = COMPUTERS[computer]
   const scheme = shot.isLight ? 'light' : 'dark'
   const ink = INK[scheme]
@@ -105,8 +107,14 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): s
   const wide = room.cols * on.cell
   tellScreen(on.platform, isTold ? { cell: on.cell, scale: on.scale } : null)
   const inks = groundSeen(sky, scheme, null)
-  const props = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
-  const laid = laidOf(props)
+  const stood = inLight(footOf(specOf(shot), room.cols), sky.phase, inks)
+  const laid = laidOf(stood)
+  // The plan has just gone on a step: the crabs are on their way from the one before.
+  const places = noPlaces()
+  const before = footOf(specOf(shot, 2), room.cols)
+  if (shot.moment === 'walk') onTheWay(before, laidOf(before), places, -1)
+  if (shot.moment === 'walk') onTheWay(stood, laid, places, 0)
+  const props = onTheWay(stood, laid, places, ms)
   const ground = { cols: room.cols, laid, air: props.air, inks }
   const scene = stillScene({ Box: 'Box', Text: 'Text' }, { props, ground, life: { ...ground, isLively: true, ...cueOf(shot, ms) }, plan: { cols: room.cols, laid, isAllDone: shot.moment === 'done' }, inks, isMoved: false, spent: 0, beat: { beat, t: beat * BEAT.ticks } })
   const layers = [scene.back, ...scene.helpers, scene.plan, scene.lead].map(layer => html(layer, on.cell)).join('')

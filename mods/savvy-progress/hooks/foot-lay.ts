@@ -30,6 +30,10 @@ export const dotFor = (crab: { size: number }): number => dotOf(crab.size)
 // Two crabs stand this much of their two half-widths apart; where the scene is too narrow for every helper on either
 // side, they close up a tenth at a time, down to the least, and past it stand where they fit, over each other.
 const GAP = { most: 1.1, least: 0.3, by: 0.1 }
+// A few helpers stand farther apart, so the work of each (foot-work.ts) is seen between them.
+const GAP_FEW = 1.4
+/** A crab's work reaches so many pixels of its grid past its own edge. */
+export const WORK_REACH = 4
 // What every crab and the flag keep clear of the scene's ends, in points.
 const EDGE_ROOM = 2
 // The plan's road starts this far from the scene's left end.
@@ -81,9 +85,10 @@ function seated(lead: Seat, dots: readonly number[], room: Room): number[] | und
 
 // The helpers' places: side by side if they fit, closed up if not, and at the least gap held inside the scene.
 function helpersBeside(lead: Seat, dots: readonly number[], room: Omit<Room, 'gap'>): number[] {
-  const steps = Math.round((GAP.most - GAP.least) / GAP.by)
+  const most = dots.length < CROWD ? GAP_FEW : GAP.most
+  const steps = Math.round((most - GAP.least) / GAP.by)
   for (let k = 0; k <= steps; k++) {
-    const placed = seated(lead, dots, { ...room, gap: GAP.most - k * GAP.by })
+    const placed = seated(lead, dots, { ...room, gap: most - k * GAP.by })
     if (placed !== undefined) return placed
   }
   const loose = seated(lead, dots, { ...room, lo: -Infinity, hi: Infinity, gap: GAP.least }) ?? []

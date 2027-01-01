@@ -308,6 +308,12 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   nokta; bekleyen: sönük nokta). **Ekip** istemcisi (`foot-client.tsx`): yerine varmış yengeçler ve kart; her yengecin kendi istemci örneği vardır (`only`), böylece hiçbir ağaç büyümez ve
   her biri kendi adımıyla yürür. Yengecin altında gözün görmediği bir kutu durur ve kart işaretçi ayrıldıktan kısa bir
   an sonra kapanır: yengeç işaretçinin altında yükselince bacak arasındaki boşluk kartı kapatıp açmasın diye.
+  **İş** (`foot-work.ts`, hareketi `foot-gait.ts`): çalışan yengecin yanında kumda o an yaptığı görünür: arayan kazar ve
+  bir şey bulur, yazan kat kat kule örer, komut çalıştıranın küçük ekranında satırlar çıkar, okuyanın kitabının sayfası
+  döner, deneyenin şişesi kaynayıp renk değiştirir. Bir tur sekiz vuruştur ve her vuruş tek başına iyi bir resimdir;
+  Windows'ta vuruş 0,6 saniyede bir gelir. Hiçbir şey yengecin kendi tepesini geçmez; iş, bayrağa ve adım numaralarına değmeyen
+  yanda durur; dört ve daha çok yardımcıda yalnız oturumun yengecinde vardır. **Yürüyüş** (`foot-walk.ts`): adım bitince yengeçler
+  yeni yerlerine yürür, gölgeleri ve işaretleri onlarla gider.
   **İşaret** (`foot-sign.tsx`, hangisinin taşınacağını `sign-of.ts` söyler): her yengecin başında o an yaptığını anlatan
   bir piksel resim durur: kitap okuma, büyüteç arama, kalem yazma, terminal oku komut, deney şişesi test, sandık
   kaydetme, küre web, mektup mesaj, yengeç ajan, kum saati bekleme; geçen test yeşil tik, düşen iş kırmızı çarpı,

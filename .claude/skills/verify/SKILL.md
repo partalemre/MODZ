@@ -17,6 +17,9 @@ description: Verifies a MODZ mod change by building its bundle, running its test
 - Look for: text easy to read over every sky, one drawing style from the hills to the crabs, nothing cut at the Windows size, light theme too.
 - It draws the scene as the hook does alone, with no `Client`. On a Mac the Clients move it more smoothly; the Windows laptop shows what the bench shows.
 
+## Speed
+`bun tools/load/measure.ts 30 all --world [--windows] [--hub] [--spawn=100]`: every mod on a stand-in engine, a session's start and 30 idle minutes in a few seconds. Compare the same line before and after: what the start waits for, calls out of the worker, drawings and the text they send. `--detail` names each call.
+
 ## Before merging, once
 - `bin/modz check` (every mod, on the CLI and on the desktop engine where there is one; about ten minutes), then `bun tools/board/figures.ts`, then `git status --porcelain`: CI (`bundle-match`) fails when a committed `bundle.js` or `figures.js` differs from its source.
 

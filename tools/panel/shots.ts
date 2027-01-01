@@ -17,6 +17,9 @@ export type Shot = {
   isNew?: boolean
   /** A value, as `<mod>/<key>`, that throws when read: how the panel looks when a page cannot be drawn. */
   breaks?: string
+  /** A command Claude asks to run in the shot's folder (`files` stand in it): the mods' own card above the prompt is drawn, not a pane. */
+  holds?: string
+  files?: Record<string, string>
   /** Buttons pressed before the picture, by key. */
   presses?: string[]
 }
@@ -37,8 +40,8 @@ const quiet = (tr: boolean): Record<string, Record<string, unknown>> => ({
 // This chat as savvy-progress tells it: whether its turn runs, and the questions open to the person.
 const self = (now: number, isWorking: boolean, asks: string[] = []) => ({ self: { id: 'a', project: '/work', title: 'Giriş', isWorking, asks, since: now - 4 * MINUTE } })
 
-const plan = (now: number, tr: boolean) => card('plan', tr ? '2/6 adım' : '2 of 6 steps', 'live', {
-  progress: { done: 2, total: 6 },
+const plan = (now: number, tr: boolean) => card('plan', tr ? '3/6 adım' : '3 of 6 steps', 'live', {
+  progress: { done: 3, total: 6 },
   live: { lines: [{ label: tr ? 'Giriş formunu bağla' : 'Wire up the sign-in form', since: now - 3 * MINUTE }] },
 })
 
@@ -58,11 +61,29 @@ const crowd = (tr: boolean): Any[] => [
 ]
 
 // A plan half walked, two helpers on its step.
-const STEPS = { tr: ['Kök nedeni bul', 'Etiketleri düzelt', 'Giriş formunu bağla', 'Hata sözlerini yaz', 'Testleri koş', 'Gerçek pencerede bak'], en: ['Find the cause', 'Fix the labels', 'Wire up the sign-in form', 'Write the error words', 'Run the tests', 'Look at the real window'] }
+const STEPS = { tr: ['Kök nedeni bul', 'Etiketleri düzelt', 'Yeni formu çiz', 'Giriş formunu bağla', 'Testleri koş', 'Gerçek pencerede bak'], en: ['Find the cause', 'Fix the labels', 'Draw the new form', 'Wire up the sign-in form', 'Run the tests', 'Look at the real window'] }
 function walking(now: number, tr: boolean): Record<string, Record<string, unknown>> {
   const said = busy(now, tr)
-  const tasks = STEPS[tr ? 'tr' : 'en'].map((subject, i) => ({ id: String(i + 1), subject, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'pending' }))
+  const tasks = STEPS[tr ? 'tr' : 'en'].map((subject, i) => ({ id: String(i + 1), subject, status: i < 3 ? 'completed' : i === 3 ? 'in_progress' : 'pending' }))
   return { ...said, 'plan-steps': { ...said['plan-steps'], tasks } }
+}
+
+// A folder no version was ever kept of, for a command that deletes it.
+const LINE = `${'form '.repeat(7)}\n`
+const OLD_FORMS = { 'old-forms/SignIn.tsx': LINE.repeat(212), 'old-forms/Reset.tsx': LINE.repeat(96), 'old-forms/styles.css': LINE.repeat(140), 'old-forms/notes.md': LINE.repeat(18) }
+
+// The Agents page with a crew out: two at work, one back with its answer.
+const TASKS = { tr: ['Hata sözlerini yaz', 'Eski formu incele', 'Girişin sınamalarını yaz'], en: ['Write the error words', 'Read the old form', 'Write tests for the sign-in'] }
+function crew(now: number, tr: boolean): Record<string, Record<string, unknown>> {
+  const [write, read, check] = TASKS[tr ? 'tr' : 'en']
+  const run = (look: number, description: string | undefined, more: Any) => ({ id: `a${look}`, agentId: `a${look}`, type: 'general-purpose', description, model: 'claude-sonnet-5', look, status: 'running', startedAt: now - 2 * MINUTE, heardAt: now, contextTokens: 48_000, contextMax: 200_000, tokens: 61_000, costUsd: 0.84, steps: 6, round: 1, toolCount: 9, planStep: { subject: STEPS[tr ? 'tr' : 'en'][3], at: 4, of: 6 }, ...more })
+  const agents = [
+    run(1, write, { lastTool: 'Edit', lastKind: 'edit', lastTarget: 'errors.ts', lastDetail: '/work/src/errors.ts', trade: 'write', lastPlain: tr ? 'errors.ts dosyasını düzenliyor' : 'Editing errors.ts' }),
+    run(2, read, { startedAt: now - MINUTE, costUsd: 0.31, toolCount: 4, contextTokens: 22_000, lastTool: 'Read', lastKind: 'read', lastTarget: 'OldForm.tsx', lastDetail: '/work/src/OldForm.tsx', trade: 'read', lastPlain: tr ? 'OldForm.tsx dosyasını okuyor' : 'Reading OldForm.tsx' }),
+    run(3, check, { status: 'done', startedAt: now - 6 * MINUTE, endedAt: now - 3 * MINUTE, costUsd: 0.52, trade: 'test', answer: tr ? 'Dört sınama yazdım, dördü de geçiyor.' : 'I wrote four tests, and all four pass.' }),
+  ]
+  const said = walking(now, tr)
+  return { ...said, 'savvy-progress': { ...said['savvy-progress'], agents } }
 }
 
 // The Usage page of a long day: two allowances, a big memory, and what the other meter mods say of it.
@@ -112,6 +133,8 @@ export const SHOTS: Shot[] = [
   { name: 'plan-fell', says: walking, breaks: 'plan-steps/tasks', presses: ['open-plan'] },
   { name: 'plan-shore', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'day', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
   { name: 'plan-night', isWorld: true, says: (now, tr) => under(walking(now, tr), { phase: 'night', at: 0.35, season: 'summer' }), presses: ['open-plan'] },
+  { name: 'agents', says: crew, presses: ['open-agents'] },
+  { name: 'held', isReal: true, holds: 'rm -rf old-forms', files: OLD_FORMS },
   { name: 'usage', says: spent, presses: ['open-usage'] },
   { name: 'usage-open', says: (now, tr) => { const said = spent(now, tr); return { ...said, 'hud-pro': { ...said['hud-pro'], open: ['hud-pace', 'hud-cost', 'cache'] } } }, presses: ['open-usage'] },
   { name: 'settings', says: (_now, tr) => quiet(tr), presses: ['open-modz-settings', 'set-on-modz.openOnStart'] },

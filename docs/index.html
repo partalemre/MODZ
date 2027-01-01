@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>modz: 24 mods for Claude Code</title>
-<meta name="description" content="24 mods for Claude Code. One panel. See every move Claude makes: agents, files, plans, tests and risky commands, live, beside the chat.">
-<meta property="og:title" content="modz: 24 mods for Claude Code">
-<meta property="og:description" content="24 mods for Claude Code. One panel.">
-<meta property="og:image" content="https://partalemre.github.io/MODZ/img/poster.jpg?v=5">
+<title>modz: see what Claude is doing</title>
+<meta name="description" content="Mods for Claude Code: one panel that says what Claude is doing and what it needs from you, and a living shore behind the chat. Mac and Windows.">
+<meta property="og:title" content="modz: see what Claude is doing">
+<meta property="og:description" content="Mods for Claude Code: one panel beside the chat, a living shore behind it. Mac and Windows.">
+<meta property="og:image" content="https://partalemre.github.io/MODZ/img/window.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Install guide for AI agents">
@@ -64,7 +64,9 @@
   .then { font-size: 15px; color: var(--lo); margin: 0; }
   .then code { font-family: var(--mono); color: var(--mid); }
 
-  .film { margin: 24px auto 0; max-width: 960px; }
+  .window figure { margin: 0 auto; max-width: 1120px; }
+  .window img { width: 100%; height: auto; display: block; border-radius: 14px; }
+  .film { margin: 120px auto 0; max-width: 960px; }
   .film video { width: 100%; display: block; border-radius: 14px; border: 1px solid var(--line); background: #000; aspect-ratio: 16 / 9; }
 
   .scene { padding: 120px 0 0; text-align: center; }
@@ -78,10 +80,11 @@
   .mods { padding: 128px 0 0; }
   .mods h2, .agents h2, .end h2 { font: 800 clamp(28px, 4vw, 40px)/1.1 var(--sans); letter-spacing: -.03em; color: var(--ink); margin: 0 0 8px; }
   .mods > p { margin: 0 0 36px; color: var(--lo); }
-  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px 48px; }
+  .groups { columns: 3 300px; column-gap: 48px; }
+  .groups > div { break-inside: avoid; padding-bottom: 36px; }
   .groups h3 { font: 500 12px/1 var(--mono); letter-spacing: .24em; color: var(--lo); text-transform: uppercase; margin: 0 0 12px; }
   .groups dl { margin: 0; }
-  .groups dt { font: 500 15px/1.4 var(--mono); color: var(--ink); margin-top: 14px; }
+  .groups dt { font: 600 16px/1.4 var(--sans); color: var(--ink); margin-top: 14px; }
   .groups dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
 
   .agents { padding: 120px 0 0; max-width: 760px; }
@@ -186,95 +189,81 @@
 .c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style><style>.px{animation:px .32s cubic-bezier(.2,.8,.2,1) both}@keyframes px{from{opacity:0;transform:translateY(-14px)}}.crew{animation:crew .6s 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes crew{from{opacity:0;transform:translateX(-24px)}}@media (prefers-reduced-motion: reduce){.px,.crew{animation:none}}</style><rect x="62" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:56ms"/><rect x="88" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:65ms"/><rect x="140" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:83ms"/><rect x="62" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:84ms"/><rect x="114" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:102ms"/><rect x="166" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:120ms"/><rect x="62" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:112ms"/><rect x="114" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:130ms"/><rect x="166" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:148ms"/><rect x="62" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:140ms"/><rect x="114" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:158ms"/><rect x="166" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:176ms"/><rect x="62" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:168ms"/><rect x="114" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:186ms"/><rect x="166" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:204ms"/><rect x="258" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:261ms"/><rect x="284" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:270ms"/><rect x="310" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:279ms"/><rect x="232" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:280ms"/><rect x="336" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:316ms"/><rect x="232" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:308ms"/><rect x="336" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:344ms"/><rect x="232" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:336ms"/><rect x="336" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:372ms"/><rect x="258" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:373ms"/><rect x="284" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:382ms"/><rect x="310" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:391ms"/><rect x="506" y="10" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:428ms"/><rect x="506" y="36" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:456ms"/><rect x="428" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:457ms"/><rect x="454" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:466ms"/><rect x="480" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:475ms"/><rect x="506" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:484ms"/><rect x="402" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:476ms"/><rect x="506" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:512ms"/><rect x="402" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:504ms"/><rect x="506" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:540ms"/><rect x="402" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:532ms"/><rect x="506" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:568ms"/><rect x="428" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:569ms"/><rect x="454" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:578ms"/><rect x="480" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:587ms"/><rect x="506" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:596ms"/><rect x="572" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:644ms"/><rect x="598" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:653ms"/><rect x="624" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:662ms"/><rect x="650" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:671ms"/><rect x="676" y="62" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:680ms"/><rect x="650" y="88" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:699ms"/><rect x="624" y="114" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:718ms"/><rect x="598" y="140" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:737ms"/><rect x="572" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:756ms"/><rect x="598" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:765ms"/><rect x="624" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:774ms"/><rect x="650" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:783ms"/><rect x="676" y="166" width="22" height="22" rx="3" fill="currentColor" class="px" style="animation-delay:792ms"/><g class="crew"><g transform="translate(163,226) scale(2.2)" opacity="1" shape-rendering="crispEdges"><g class="c-medium run"><g class="bd"><g class="bk"><path fill="#e2987f" d="M1 10h1v1h-1zM3 10h2v1h-2z"/><path fill="#D97757" d="M1 11h1v1h-1zM4 11h2v1h-2zM1 12h1v1h-1zM4 12h2v1h-2zM1 13h5v1h-5zM2 14h4v1h-4zM3 15h4v1h-4zM3 16h4v1h-4z"/></g><path fill="#e2987f" d="M8 10h14v1h-14z"/><path fill="#D97757" d="M7 11h16v10h-16z"/><path fill="#a15840" d="M8 21h14v1h-14z"/><path fill="#1F1E1D" d="M9 12h2v2h-2zM19 12h2v2h-2z"/><path fill="#F4F3EE" d="M9 12h1v1h-1zM19 12h1v1h-1zM7 2h4v1h-4zM12 2h6v1h-6zM19 2h5v1h-5zM6 3h18v1h-18zM6 4h18v1h-18zM6 5h5v1h-5zM12 5h5v1h-5zM19 5h5v1h-5zM7 6h4v1h-4zM12 6h5v1h-5zM19 6h5v1h-5zM8 16h5v1h-5zM17 16h5v1h-5zM8 17h6v1h-6zM16 17h6v1h-6zM8 18h2v1h-2zM11 18h8v1h-8zM20 18h2v1h-2zM8 19h14v1h-14zM8 20h2v1h-2zM11 20h8v1h-8zM20 20h2v1h-2z"/><path fill="#FBFAF6" d="M14 0h3v1h-3zM13 1h5v1h-5z"/><path fill="#D2D1C8" d="M11 2h1v1h-1zM18 2h1v1h-1zM11 5h1v1h-1zM17 5h2v1h-2zM11 6h1v1h-1zM17 6h2v1h-2z"/><path fill="#E4E2DA" d="M7 7h16v1h-16z"/><path fill="#B4B2A6" d="M7 8h16v1h-16zM7 16h1v1h-1zM22 16h1v1h-1zM7 17h1v1h-1zM22 17h1v1h-1zM7 18h1v1h-1zM22 18h1v1h-1zM7 19h1v1h-1zM22 19h1v1h-1zM7 20h1v1h-1zM22 20h1v1h-1zM7 21h16v1h-16z"/><path fill="#D8433B" d="M7 15h16v1h-16zM13 16h4v1h-4zM14 17h2v1h-2z"/><path fill="#6E757F" d="M10 18h1v1h-1zM19 18h1v1h-1zM10 20h1v1h-1zM19 20h1v1h-1z"/><g class="pan"><path fill="#e2987f" d="M25 8h1v1h-1zM27 8h1v1h-1z"/><path fill="#D97757" d="M25 9h1v1h-1zM27 9h1v1h-1zM24 10h4v1h-4zM23 11h4v1h-4zM23 12h4v1h-4z"/><path fill="#4A4A48" d="M22 8h7v2h-7zM26 10h1v1h-1z"/><path fill="#77777A" d="M22 8h7v1h-7z"/></g><g class="egg"><path fill="#F5B731" d="M24 7h3v1h-3z"/></g></g><g class="la"><path fill="#D97757" d="M7 22h2v4h-2zM17 22h2v4h-2z"/></g><g class="lb"><path fill="#D97757" d="M11 22h2v4h-2zM21 22h2v4h-2z"/></g></g></g><g transform="translate(255,226) scale(2.2)" opacity="1" shape-rendering="crispEdges"><g class="c-explore run"><g class="bd"><g class="bk"><path fill="#E9B949" d="M5 5h2v1h-2zM4 6h2v1h-2zM3 8h2v1h-2zM2 9h3v1h-3zM2 11h3v1h-3zM1 12h4v1h-4zM0 14h1v1h-1zM0 15h2v1h-2z"/><path fill="#7C93B8" d="M6 6h1v1h-1zM6 7h1v1h-1zM5 8h2v1h-2zM5 9h2v1h-2zM5 10h2v1h-2zM5 11h2v1h-2zM5 12h2v1h-2zM5 13h2v1h-2zM0 16h2v1h-2zM0 17h2v1h-2zM0 18h3v1h-3zM1 19h6v1h-6z"/><path fill="#5c6d88" d="M2 20h5v1h-5z"/></g><path fill="#9badc9" d="M26 13h1v1h-1zM8 10h14v1h-14z"/><path fill="#7C93B8" d="M24 14h4v1h-4zM23 15h4v1h-4zM24 16h2v1h-2zM7 11h16v10h-16z"/><path fill="#5c6d88" d="M8 21h14v1h-14z"/><path fill="#1F1E1D" d="M9 12h2v2h-2zM19 12h2v2h-2zM8 10h14v1h-14z"/><path fill="#E9B949" d="M9 12h2v1h-2zM19 12h2v1h-2zM6 7h18v1h-18z"/><path fill="#10696E" d="M6 3h2v1h-2zM22 3h2v1h-2zM6 4h3v1h-3zM13 4h4v1h-4zM21 4h3v1h-3zM7 5h7v1h-7zM16 5h7v1h-7zM7 6h16v1h-16z"/><path fill="#F4F3EE" d="M14 5h2v1h-2zM7 15h16v1h-16zM7 17h16v1h-16zM9 20h14v1h-14z"/><path fill="#1F1E1D" d="M18 11h4v3h-4z"/><path fill="#5CC8C2" d="M7 16h16v1h-16z"/><path fill="#D8433B" d="M7 18h16v1h-16zM7 19h16v1h-16zM7 20h2v1h-2zM7 21h2v1h-2z"/><g class="it"><path fill="#D5DAE0" d="M27 5h1v9h-1z"/><path fill="#6E757F" d="M28 6h1v8h-1z"/><path fill="#E9B949" d="M26 14h4v1h-4z"/></g></g><g class="la"><path fill="#7C93B8" d="M7 22h2v4h-2zM17 22h2v4h-2z"/></g><g class="lb"><path fill="#7C93B8" d="M11 22h2v4h-2zM21 22h2v4h-2z"/></g></g></g><g transform="translate(347,226) scale(2.2)" opacity="1" shape-rendering="crispEdges"><g class="c-heavy run"><g class="bd"><g class="bk"><path fill="#E07A9A" d="M0 15h1v1h-1zM0 16h2v1h-2zM0 17h2v1h-2zM0 18h3v1h-3zM4 18h1v1h-1zM6 18h1v1h-1zM0 19h3v1h-3zM4 19h1v1h-1zM6 19h1v1h-1zM0 20h3v1h-3zM4 20h1v1h-1zM6 20h1v1h-1zM0 21h2v1h-2zM0 22h1v1h-1zM0 3h1v1h-1zM1 4h1v1h-1zM2 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM1 7h1v1h-1zM4 7h1v1h-1zM2 8h1v1h-1zM5 8h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM0 9h3v1h-3zM4 9h2v1h-2zM0 10h3v1h-3zM4 10h2v1h-2zM0 11h6v1h-6zM1 12h5v1h-5zM3 13h3v1h-3z"/><path fill="#e79ab2" d="M2 17h1v1h-1zM4 17h1v1h-1zM6 17h1v1h-1zM1 8h2v1h-2zM4 8h1v1h-1z"/><path fill="#5a313e" d="M3 17h1v1h-1zM5 17h1v1h-1zM3 18h1v1h-1zM5 18h1v1h-1zM3 19h1v1h-1zM5 19h1v1h-1zM3 20h1v1h-1zM5 20h1v1h-1z"/></g><path fill="#e79ab2" d="M8 10h14v1h-14z"/><path fill="#E07A9A" d="M7 11h16v10h-16z"/><path fill="#a65a72" d="M8 21h14v1h-14z"/><path fill="#1F1E1D" d="M9 12h2v2h-2zM19 12h2v2h-2z"/><path fill="#F4F3EE" d="M9 12h1v1h-1zM19 12h1v1h-1z"/><path fill="#5CC8C2" d="M12 3h6v1h-6zM10 4h2v1h-2zM13 4h2v1h-2zM16 4h4v1h-4zM9 5h12v1h-12zM8 6h1v1h-1zM10 6h2v1h-2zM13 6h2v1h-2zM16 6h2v1h-2zM19 6h3v1h-3zM7 7h16v1h-16z"/><path fill="#10696E" d="M12 4h1v1h-1zM15 4h1v1h-1zM9 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM6 8h18v1h-18zM8 16h14v1h-14zM8 17h14v1h-14z"/><path fill="#E9B949" d="M6 9h18v1h-18z"/><path fill="#0B4A4D" d="M7 15h16v1h-16zM7 16h1v1h-1zM22 16h1v1h-1zM7 17h1v1h-1zM22 17h1v1h-1zM8 18h14v1h-14z"/><g class="it"><path fill="#e79ab2" d="M25 8h1v1h-1zM27 8h1v1h-1z"/><path fill="#E07A9A" d="M25 9h1v1h-1zM27 9h1v1h-1zM24 10h4v1h-4zM23 11h4v1h-4zM23 12h4v1h-4z"/><path fill="#E9B949" d="M23 0h4v1h-4zM22 1h1v1h-1zM27 1h1v1h-1zM22 2h1v1h-1zM27 2h1v1h-1zM22 3h1v1h-1zM27 3h1v1h-1zM22 4h1v1h-1zM27 4h1v1h-1zM23 5h4v1h-4z"/><path fill="rgba(169,214,245,.75)" d="M23 1h4v1h-4zM23 2h4v1h-4zM23 3h4v1h-4zM23 4h4v1h-4z"/><path fill="#6E4421" d="M24 6h2v4h-2z"/></g><g class="gl"><path fill="#fff" d="M23 1h1v2h-1z"/></g></g><g class="la"><path fill="#E07A9A" d="M7 22h2v4h-2zM17 22h2v4h-2z"/></g><g class="lb"><path fill="#E07A9A" d="M11 22h2v4h-2zM21 22h2v4h-2z"/></g></g></g><g transform="translate(439,226) scale(2.2)" opacity="1" shape-rendering="crispEdges"><g class="c-careful run"><g class="bd"><g class="bk"><path fill="#F6EAD0" d="M2 7h4v1h-4z"/><path fill="#EBD9B4" d="M1 8h6v1h-6zM0 9h2v1h-2zM6 9h2v1h-2zM0 10h1v1h-1zM2 10h4v1h-4zM7 10h1v1h-1zM0 11h1v1h-1zM2 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM4 12h2v1h-2zM7 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM7 13h1v1h-1zM0 14h1v1h-1zM2 14h6v1h-6zM0 15h2v1h-2zM7 15h1v1h-1zM1 16h6v1h-6z"/><path fill="#B07A45" d="M2 9h4v1h-4zM1 10h1v1h-1zM6 10h1v1h-1zM1 11h1v1h-1zM3 11h2v1h-2zM6 11h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM1 13h1v1h-1zM3 13h4v1h-4zM1 14h1v1h-1zM2 15h5v1h-5z"/><path fill="#CDB78C" d="M2 17h4v1h-4z"/><path fill="#4FA3C7" d="M3 18h3v1h-3zM3 19h3v1h-3zM4 20h2v1h-2z"/></g><path fill="#79b9d4" d="M25 13h2v1h-2zM8 10h14v1h-14z"/><path fill="#4FA3C7" d="M23 14h4v1h-4zM23 15h4v1h-4zM24 16h2v1h-2zM7 11h16v10h-16z"/><path fill="#3a7993" d="M8 21h14v1h-14z"/><path fill="#1F1E1D" d="M9 12h2v2h-2zM19 12h2v2h-2z"/><path fill="#F4F3EE" d="M9 12h1v1h-1zM19 12h1v1h-1zM7 17h4v1h-4zM19 17h4v1h-4zM7 20h5v1h-5zM18 20h5v1h-5z"/><path fill="#E58A5F" d="M12 2h6v1h-6zM10 3h4v1h-4zM16 3h4v1h-4zM9 4h5v1h-5zM16 4h5v1h-5zM8 5h6v1h-6zM16 5h7v1h-7zM8 6h15v1h-15zM7 7h17v1h-17z"/><path fill="#F6C2A6" d="M14 3h2v1h-2zM14 4h2v1h-2zM14 5h2v1h-2z"/><path fill="#9C4423" d="M6 8h18v1h-18zM6 9h18v1h-18zM7 15h4v1h-4zM19 15h4v1h-4zM7 16h4v1h-4zM19 16h4v1h-4zM7 18h4v1h-4zM19 18h4v1h-4zM7 19h5v1h-5zM18 19h5v1h-5z"/><path fill="#E9B949" d="M10 6h3v2h-3z"/><path fill="#6E2C12" d="M7 21h5v1h-5zM18 21h5v1h-5z"/><g class="it"><path fill="#D5DAE0" d="M3 7h1v1h-1zM6 7h1v1h-1zM3 8h4v1h-4z"/><path fill="#9AA1AB" d="M4 9h2v1h-2zM4 10h2v1h-2zM4 11h2v1h-2zM4 12h2v1h-2z"/><path fill="#6E757F" d="M4 13h2v1h-2z"/></g></g><g class="la"><path fill="#4FA3C7" d="M7 22h2v4h-2zM17 22h2v4h-2z"/></g><g class="lb"><path fill="#4FA3C7" d="M11 22h2v4h-2zM21 22h2v4h-2z"/></g></g></g><g transform="translate(531,226) scale(2.2)" opacity="1" shape-rendering="crispEdges"><g class="c-light run"><g class="bd"><g class="bk"><path fill="#F4F3EE" d="M0 5h3v1h-3zM0 6h3v1h-3zM1 7h2v1h-2z"/><path fill="#6BB26F" d="M1 8h2v1h-2zM2 9h3v1h-3zM3 10h1v1h-1zM5 10h1v1h-1zM4 11h3v1h-3zM4 12h3v1h-3zM5 13h2v1h-2zM6 14h1v1h-1z"/><path fill="#4f8452" d="M3 8h1v1h-1zM4 10h1v1h-1z"/></g><path fill="#6BB26F" d="M23 10h3v1h-3zM23 11h3v1h-3zM7 11h16v10h-16z"/><path fill="#8fc492" d="M8 10h14v1h-14z"/><path fill="#4f8452" d="M8 21h14v1h-14z"/><path fill="#1F1E1D" d="M9 12h2v2h-2zM19 12h2v2h-2zM7 10h16v1h-16z"/><path fill="#F4F3EE" d="M9 12h1v1h-1zM19 12h1v1h-1zM14 5h2v1h-2zM14 6h2v1h-2zM14 7h2v1h-2zM14 8h2v1h-2zM12 16h3v1h-3zM16 16h2v1h-2zM12 17h2v1h-2zM16 17h2v1h-2zM12 18h3v1h-3zM16 18h2v1h-2zM12 19h3v1h-3zM16 19h2v1h-2z"/><path fill="#B19CF3" d="M10 4h10v1h-10zM8 5h6v1h-6zM16 5h6v1h-6zM7 6h7v1h-7zM16 6h7v1h-7zM7 7h7v1h-7zM16 7h7v1h-7zM7 8h7v1h-7zM16 8h7v1h-7zM23 10h1v1h-1zM7 15h2v7h-2zM21 15h2v7h-2z"/><path fill="#6243C4" d="M7 9h16v1h-16zM15 16h1v1h-1zM14 17h2v1h-2zM15 18h1v1h-1zM15 19h1v1h-1z"/><path fill="#B4B2A6" d="M11 15h8v1h-8zM11 16h1v1h-1zM18 16h1v1h-1zM11 17h1v1h-1zM18 17h1v1h-1zM11 18h1v1h-1zM18 18h1v1h-1zM11 19h1v1h-1zM18 19h1v1h-1zM11 20h8v1h-8z"/><path fill="#9AA1AB" d="M25 0h1v10h-1z"/><g class="flag"><path fill="#F8F6F1" d="M26 0h1v1h-1zM28 0h1v1h-1zM27 1h1v1h-1zM29 1h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM27 3h1v1h-1zM29 3h1v1h-1z"/><path fill="#1F1E1D" d="M27 0h1v1h-1zM29 0h1v1h-1zM26 1h1v1h-1zM28 1h1v1h-1zM27 2h1v1h-1zM29 2h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1z"/></g></g><g class="la"><path fill="#4f8452" d="M8 22h1v3h-1zM14 22h1v3h-1zM20 22h1v3h-1z"/></g><g class="lb"><path fill="#4f8452" d="M11 22h1v3h-1zM17 22h1v3h-1z"/></g></g></g></g></svg>
-    <h1 class="lede">See every <span class="warm">move</span> Claude makes.</h1>
+    <h1 class="lede">See what Claude is doing,<br>and what it <span class="warm">needs from you</span>.</h1>
     <div id="install" class="install">
       <div class="tabs" role="tablist" aria-label="How to install">
-        <button type="button" role="tab" id="t-code" aria-controls="p-code" aria-selected="true">In Claude Code</button>
-        <button type="button" role="tab" id="t-term" aria-controls="p-term" aria-selected="false" tabindex="-1">Terminal</button>
+        <button type="button" role="tab" id="t-term" aria-controls="p-term" aria-selected="true">Terminal</button>
+        <button type="button" role="tab" id="t-app" aria-controls="p-app" aria-selected="false" tabindex="-1">Desktop app</button>
         <button type="button" role="tab" id="t-agent" aria-controls="p-agent" aria-selected="false" tabindex="-1">Ask your agent</button>
       </div>
-      <div class="panel" role="tabpanel" id="p-code" aria-labelledby="t-code">
+      <div class="panel" role="tabpanel" id="p-term" aria-labelledby="t-term">
         <div class="row">
-<pre><span class="chev" aria-hidden="true">› </span>/plugin marketplace add partalemre/MODZ
-<span class="chev" aria-hidden="true">› </span>/plugin install modz@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install savvy-progress@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install plan-steps@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install filetree@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install blast-radius@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install secret-guard@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install checkpoint@modz
-<span class="chev" aria-hidden="true">› </span>/plugin install hud-pro@modz</pre>
-          <button type="button" class="copy" data-copy="/plugin marketplace add partalemre/MODZ&#10;/plugin install modz@modz&#10;/plugin install savvy-progress@modz&#10;/plugin install plan-steps@modz&#10;/plugin install filetree@modz&#10;/plugin install blast-radius@modz&#10;/plugin install secret-guard@modz&#10;/plugin install checkpoint@modz&#10;/plugin install hud-pro@modz">Copy</button>
+<pre style="white-space:pre-wrap"><span class="chev" aria-hidden="true">› </span>claude plugin install starter --marketplace partalemre/MODZ</pre>
+          <button type="button" class="copy" data-copy="claude plugin install starter --marketplace partalemre/MODZ">Copy</button>
         </div>
-        <p class="note">That is the core set. The other 16 mods are optional extras: add any by name, such as <code>/plugin install test-badge@modz</code>. <a href="#mods">See the mods</a>.</p>
+        <p class="note">The same line on Mac and Windows. Then open a new chat and press <b>modz</b> under the message box.</p>
       </div>
-      <div class="panel" role="tabpanel" id="p-term" aria-labelledby="t-term" hidden>
+      <div class="panel" role="tabpanel" id="p-app" aria-labelledby="t-app" hidden>
         <div class="row">
-<pre><span class="c"># the core set</span>
-claude plugin marketplace add partalemre/MODZ
-for m in modz savvy-progress plan-steps filetree \
-  blast-radius secret-guard checkpoint hud-pro; do
-  claude plugin install "$m@modz"
-done
-
-<span class="c"># optional extras</span>
-for m in savvy-flow projects handoff transceiver \
-  test-badge pr-card replay-theater session-budget \
-  cache-tax effort-router done-ping refusal-card \
-  reflect-mod skins wrapped terminal-browser; do
-  claude plugin install "$m@modz"
-done</pre>
-          <button type="button" class="copy" data-copy="claude plugin marketplace add partalemre/MODZ&#10;for m in modz savvy-progress plan-steps filetree blast-radius secret-guard checkpoint hud-pro; do&#10;  claude plugin install &quot;$m@modz&quot;&#10;done&#10;for m in savvy-flow projects handoff transceiver test-badge pr-card replay-theater session-budget cache-tax effort-router done-ping refusal-card reflect-mod skins wrapped terminal-browser; do&#10;  claude plugin install &quot;$m@modz&quot;&#10;done">Copy</button>
+<pre style="white-space:pre-wrap">Run this for me: claude plugin install starter --marketplace partalemre/MODZ</pre>
+          <button type="button" class="copy" data-copy="Run this for me: claude plugin install starter --marketplace partalemre/MODZ">Copy</button>
         </div>
-        <p class="note">Start a new session afterwards and press <b>modz</b> under the prompt. The panel opens on the right. Skip the second loop to keep only the core set.</p>
+        <p class="note">Send it to Claude in a Code chat. Then open a new chat and press <b>modz</b> under the message box.</p>
       </div>
       <div class="panel" role="tabpanel" id="p-agent" aria-labelledby="t-agent" hidden>
         <div class="row">
 <pre style="white-space:pre-wrap">Install modz for me. Follow https://partalemre.github.io/MODZ/llms.txt and ask me which mods I want.</pre>
           <button type="button" class="copy" data-copy="Install modz for me. Follow https://partalemre.github.io/MODZ/llms.txt and ask me which mods I want.">Copy</button>
         </div>
-        <p class="note">Paste it into Claude Code or any coding agent. Every step it runs is safe to repeat.</p>
+        <p class="note">For any coding agent. Every step it runs is safe to repeat.</p>
       </div>
     </div>
-    <p class="facts"><span>Claude Code 2.1.295 or later</span><span>Desktop app and terminal</span><span>MIT, free</span></p>
+    <p class="facts"><span>Claude Code 2.1.295 or later</span><span>Mac and Windows</span><span>MIT, free</span></p>
   </header>
 
-  <section class="film" aria-label="The film">
-    <video controls preload="metadata" poster="img/poster.jpg?v=5" playsinline>
-      <source src="modz-film.mp4?v=5" type="video/mp4">
-      <a href="modz-film.mp4?v=5">Download the film</a>
-    </video>
-    <p>The film · 52 seconds</p>
+  <section class="window" aria-label="The window">
+    <figure>
+      <img src="img/window.jpg" width="2268" height="1424" alt="The Claude window at dusk. On the right the modz panel says Claude is working, nothing is needed from you now, 3 of 6 steps done. Behind the chat lies a shore, and on the message box three crabs walk the plan: Claude and its two helpers">
+    </figure>
   </section>
 
   <section class="scene" aria-labelledby="s-panel">
-    <h2 id="s-panel">One panel. Every mod, live.</h2>
-    <p class="sub">One press opens it beside the chat. One honest line per mod, one click to its pane.</p>
+    <h2 id="s-panel">One panel. Two questions.</h2>
+    <p class="sub">What is Claude doing, and does it need you? Below that, one line for each thing you may want to open.</p>
     <figure>
-      <img src="img/panel.jpg" width="1400" height="764" loading="lazy" alt="The modz panel beside a Claude Code session, listing Agents, Files, Plan, Tests, Checkpoints and Usage, each with an Open button">
+      <img src="img/panel.jpg" width="2650" height="1700" loading="lazy" alt="The panel in three moments. Claude at work: 3 of 6 steps done, two helpers out. It needs you: a failed test and a command that waits for a yes. The helpers it sent out: each one a crab with a name, its task, time and cost">
+    </figure>
+  </section>
+
+  <section class="scene" aria-labelledby="s-hold">
+    <h2 id="s-hold">Nothing is lost behind your back.</h2>
+    <p class="sub">A command that would delete work stops and shows what would go. You choose.</p>
+    <figure>
+      <img src="img/held.jpg" width="1695" height="1260" loading="lazy" alt="A held command, rm -rf old-forms. The card says it would delete 4 files that were never saved as a version, lists them, and offers Run anyway and Keep my work">
+      <figcaption>A command that would lose nothing just runs.</figcaption>
+    </figure>
+  </section>
+
+  <section class="scene" aria-labelledby="s-shore">
+    <h2 id="s-shore">The shore is the progress bar.</h2>
+    <p class="sub">A tick for each finished step, a flag at the end. Claude is the big crab; its helpers walk beside it and say what they do.</p>
+    <figure>
+      <img src="img/skies.jpg" width="2124" height="1341" loading="lazy" alt="The same window four times: by day, at night, in snow, and by day in the light theme">
+      <figcaption>The sky keeps your time of day, and your weather too if you allow it. Off until you choose it: open Look in the panel and press With crabs.</figcaption>
     </figure>
   </section>
 
   <section class="scene" aria-labelledby="s-details">
     <h2 id="s-details">Every step, in plain words.</h2>
-    <p class="sub">Under each tool call, one sentence says what was done. Press <em>details</em> at its end for a card: the command and what came back, the changed lines of a file, what a search found, who a helper agent was and what it cost. With the modz panel open, resting the pointer on a step shows the same card there, and nothing in the chat moves. Nothing that looks like a secret is ever shown.</p>
+    <p class="sub">Under each step, one sentence says what was done. Press <em>details</em> for the rest: the command and what came back, or the changed lines of a file. Nothing that looks like a secret is ever shown.</p>
   </section>
 
-  <section class="scene" aria-labelledby="s-agents">
-    <h2 id="s-agents">Every agent gets a face.</h2>
-    <p class="sub">Progress, cost and time for each one, as it happens.</p>
-    <figure>
-      <img src="img/agents.jpg" width="1400" height="948" loading="lazy" alt="The Agents pane: three subagents shown as pixel crabs named Nori, Mako and Pip, each with its task, current step, progress bar, cost and time">
-    </figure>
-  </section>
-
-  <section class="scene" aria-labelledby="s-hold">
-    <h2 id="s-hold">Risky commands wait for your OK.</h2>
-    <p class="sub">You see what would be lost before anything is.</p>
-    <figure>
-      <img src="img/hold.jpg" width="1400" height="1008" loading="lazy" alt="A held git reset --hard origin/main. The card says it would throw away 14 files and 312 uncommitted lines, lists them, and offers Run anyway and Keep my work">
-      <figcaption>rm -rf, git reset --hard, git clean, force pushes and migrations are held. The safe choice has the focus. A command that would lose nothing just runs.</figcaption>
-    </figure>
+  <section id="film" class="film" aria-label="The film">
+    <video controls preload="metadata" poster="img/poster.jpg?v=5" playsinline>
+      <source src="modz-film.mp4?v=5" type="video/mp4">
+      <a href="modz-film.mp4?v=5">Download the film</a>
+    </video>
+    <p>The film · 52 seconds, recorded with an earlier look</p>
   </section>
 
   <section class="scene" aria-labelledby="s-team">
@@ -289,50 +278,50 @@ done</pre>
 
   <section id="mods" class="mods" aria-labelledby="s-mods">
     <h2 id="s-mods">The mods</h2>
-    <p>Eight are the core set, marked Core; the rest are optional extras. Click a name to copy its install command. Most use no model tokens at all.</p>
+    <p>The nine marked Core come with the line above. The rest are extras: click a name to copy its install line, or write <code class="inline">everything</code> instead of <code class="inline">starter</code> to get them all. Most use no model tokens.</p>
     <div class="groups">
       <div>
         <h3>Work</h3>
         <dl>
-          <dt><button type="button" data-copy="/plugin install modz@modz" aria-label="Copy the install command for modz">modz<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The panel: one live line per mod, one click to each pane.</dd>
-          <dt><button type="button" data-copy="/plugin install savvy-progress@modz" aria-label="Copy the install command for savvy-progress">savvy-progress<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The Agents pane and progress band: each subagent's progress, cost and time.</dd>
-          <dt><button type="button" data-copy="/plugin install savvy-flow@modz" aria-label="Copy the install command for savvy-flow">savvy-flow<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Orchestrated delivery: the session model plans, tiered worker agents build.</dd>
-          <dt><button type="button" data-copy="/plugin install filetree@modz" aria-label="Copy the install command for filetree">filetree<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Files Claude touched this turn, what it is doing now, git status. Idle until opened.</dd>
-          <dt><button type="button" data-copy="/plugin install plan-steps@modz" aria-label="Copy the install command for plan-steps">plan-steps<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The plan's steps as Claude works through them.</dd>
-          <dt><button type="button" data-copy="/plugin install projects@modz" aria-label="Copy the install command for projects">projects<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Every project in one place: percent, plans, tokens and agents.</dd>
-          <dt><button type="button" data-copy="/plugin install handoff@modz" aria-label="Copy the install command for handoff">handoff<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A handoff note before the context fills; your next chat in the repo is offered it.</dd>
-          <dt><button type="button" data-copy="/plugin install transceiver@modz" aria-label="Copy the install command for transceiver">transceiver<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Team chat and zero-token agent questions on a private GitHub repo you share, with nothing to set up, and between your own computers. Beta.</dd>
+          <dt><button type="button" data-copy="claude plugin install modz --marketplace partalemre/MODZ" aria-label="Copy the install command for Panel">Panel<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> What Claude is doing and what it needs from you.</dd>
+          <dt><button type="button" data-copy="claude plugin install savvy-progress --marketplace partalemre/MODZ" aria-label="Copy the install command for Agents">Agents<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Each helper's task, time and cost; the crabs.</dd>
+          <dt><button type="button" data-copy="claude plugin install plan-steps --marketplace partalemre/MODZ" aria-label="Copy the install command for Plan">Plan<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The plan's steps, and where the work is. It survives <code class="inline">/clear</code>.</dd>
+          <dt><button type="button" data-copy="claude plugin install filetree --marketplace partalemre/MODZ" aria-label="Copy the install command for Files">Files<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The files Claude touched, and what changed in them.</dd>
+          <dt><button type="button" data-copy="claude plugin install projects --marketplace partalemre/MODZ" aria-label="Copy the install command for Projects">Projects<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Every project in one place: how far, where it stopped.</dd>
+          <dt><button type="button" data-copy="claude plugin install handoff --marketplace partalemre/MODZ" aria-label="Copy the install command for Note for the next chat">Note for the next chat<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Writes a note before the chat's memory fills, and offers it to your next chat.</dd>
+          <dt><button type="button" data-copy="claude plugin install replay-theater --marketplace partalemre/MODZ" aria-label="Copy the install command for Watch last turn">Watch last turn<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Plays back the last edits, step by step.</dd>
+          <dt><button type="button" data-copy="claude plugin install pr-card --marketplace partalemre/MODZ" aria-label="Copy the install command for Change request card">Change request card<span class="at" aria-hidden="true">copy install</span></button></dt><dd>The pull request Claude opened, as a card in the chat.</dd>
+          <dt><button type="button" data-copy="claude plugin install savvy-flow --marketplace partalemre/MODZ" aria-label="Copy the install command for Worker agents">Worker agents<span class="at" aria-hidden="true">copy install</span></button></dt><dd>One model plans, cheaper ones build.</dd>
+          <dt><button type="button" data-copy="claude plugin install transceiver --marketplace partalemre/MODZ" aria-label="Copy the install command for Team messages">Team messages<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Chats between your computers, and with your team. Beta, from <a href="https://github.com/partalemre/transceiver">its own repo</a></dd>
         </dl>
       </div>
       <div>
         <h3>Safety</h3>
         <dl>
-          <dt><button type="button" data-copy="/plugin install blast-radius@modz" aria-label="Copy the install command for blast-radius">blast-radius<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Holds shell commands that would lose work and shows what they would lose; the rest run.</dd>
-          <dt><button type="button" data-copy="/plugin install secret-guard@modz" aria-label="Copy the install command for secret-guard">secret-guard<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Stops keys and tokens in writes, edits, Bash-written text, git add and commits.</dd>
-          <dt><button type="button" data-copy="/plugin install checkpoint@modz" aria-label="Copy the install command for checkpoint">checkpoint<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> A silent git snapshot before each turn's first write, per session and worktree. Undo a turn.</dd>
-          <dt><button type="button" data-copy="/plugin install test-badge@modz" aria-label="Copy the install command for test-badge">test-badge<span class="at" aria-hidden="true">copy install</span></button></dt><dd>After you allow it once per folder, runs tests and lint in the edited package and shows the result.</dd>
-          <dt><button type="button" data-copy="/plugin install pr-card@modz" aria-label="Copy the install command for pr-card">pr-card<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A card in the conversation for the PR Claude opens: checks, review and merge in the terminal, the biggest changed files on the desktop.</dd>
-          <dt><button type="button" data-copy="/plugin install replay-theater@modz" aria-label="Copy the install command for replay-theater">replay-theater<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Replays the last turn's edits step by step, and earlier turns and past sessions. Opens from /replay.</dd>
+          <dt><button type="button" data-copy="claude plugin install blast-radius --marketplace partalemre/MODZ" aria-label="Copy the install command for Risky command brake">Risky command brake<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Holds a command that would lose work, and shows what would go.</dd>
+          <dt><button type="button" data-copy="claude plugin install secret-guard --marketplace partalemre/MODZ" aria-label="Copy the install command for Secret key guard">Secret key guard<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> Stops keys and tokens before they reach a file or a commit.</dd>
+          <dt><button type="button" data-copy="claude plugin install checkpoint --marketplace partalemre/MODZ" aria-label="Copy the install command for Restore points">Restore points<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> A quiet restore point before every turn, so a turn can be undone.</dd>
+          <dt><button type="button" data-copy="claude plugin install test-badge --marketplace partalemre/MODZ" aria-label="Copy the install command for Tests">Tests<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Runs your tests when code changes, once you allow it.</dd>
         </dl>
       </div>
       <div>
-        <h3>Meter</h3>
+        <h3>Meters</h3>
         <dl>
-          <dt><button type="button" data-copy="/plugin install session-budget@modz" aria-label="Copy the install command for session-budget">session-budget<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A spend budget per session, with a stop at 100%.</dd>
-          <dt><button type="button" data-copy="/plugin install cache-tax@modz" aria-label="Copy the install command for cache-tax">cache-tax<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Prices a cold send and can keep the prompt cache warm when you ask.</dd>
-          <dt><button type="button" data-copy="/plugin install hud-pro@modz" aria-label="Copy the install command for hud-pro">hud-pro<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> One line: the 5-hour and 7-day limits, context and cost.</dd>
-          <dt><button type="button" data-copy="/plugin install effort-router@modz" aria-label="Copy the install command for effort-router">effort-router<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Each turn's effort and model; light prompts can go at low effort.</dd>
+          <dt><button type="button" data-copy="claude plugin install hud-pro --marketplace partalemre/MODZ" aria-label="Copy the install command for Usage">Usage<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> How much of your allowance is left, and what fills the chat's memory.</dd>
+          <dt><button type="button" data-copy="claude plugin install session-budget --marketplace partalemre/MODZ" aria-label="Copy the install command for Spending cap">Spending cap<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Warns at 80% of the budget you set for a chat, asks at 100%.</dd>
+          <dt><button type="button" data-copy="claude plugin install cache-tax --marketplace partalemre/MODZ" aria-label="Copy the install command for Ready after a break">Ready after a break<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Says what coming back to a cold chat costs, and can keep it warm.</dd>
+          <dt><button type="button" data-copy="claude plugin install effort-router --marketplace partalemre/MODZ" aria-label="Copy the install command for Thinking level">Thinking level<span class="at" aria-hidden="true">copy install</span></button></dt><dd>How hard Claude thought; less for light requests, if you want.</dd>
         </dl>
       </div>
       <div>
         <h3>Comfort</h3>
         <dl>
-          <dt><button type="button" data-copy="/plugin install done-ping@modz" aria-label="Copy the install command for done-ping">done-ping<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A notification when a long turn ends or Claude waits on you; quiet on the desktop unless something failed.</dd>
-          <dt><button type="button" data-copy="/plugin install refusal-card@modz" aria-label="Copy the install command for refusal-card">refusal-card<span class="at" aria-hidden="true">copy install</span></button></dt><dd>When the safeguards flag your request and the turn stops, a card shows what you asked and puts a /feedback false-positive report in the prompt box. Nothing is sent until you press Enter.</dd>
-          <dt><button type="button" data-copy="/plugin install reflect-mod@modz" aria-label="Copy the install command for reflect-mod">reflect-mod<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Saves corrections worth keeping to your CLAUDE.md.</dd>
-          <dt><button type="button" data-copy="/plugin install skins@modz" aria-label="Copy the install command for skins">skins<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Themes for the transcript, switched live with /skin, and living ASCII scenes above the prompt. Never cuts output.</dd>
-          <dt><button type="button" data-copy="/plugin install wrapped@modz" aria-label="Copy the install command for wrapped">wrapped<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Your year with Claude Code as a story and a video.</dd>
-          <dt><button type="button" data-copy="/plugin install terminal-browser@modz" aria-label="Copy the install command for terminal-browser">terminal-browser<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A browser inside the terminal that the agent can drive. Terminal only; needs the terminal-browser CLI.</dd>
+          <dt><button type="button" data-copy="claude plugin install skins --marketplace partalemre/MODZ" aria-label="Copy the install command for Look">Look<span class="at" aria-hidden="true">copy install</span></button></dt><dd><strong>Core.</strong> The shore, and eight colour themes for the chat.</dd>
+          <dt><button type="button" data-copy="claude plugin install done-ping --marketplace partalemre/MODZ" aria-label="Copy the install command for Notifications">Notifications<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A ping when a long turn ends or Claude waits for you.</dd>
+          <dt><button type="button" data-copy="claude plugin install reflect-mod --marketplace partalemre/MODZ" aria-label="Copy the install command for Remembered corrections">Remembered corrections<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Turns your corrections into lasting rules, when you say so.</dd>
+          <dt><button type="button" data-copy="claude plugin install refusal-card --marketplace partalemre/MODZ" aria-label="Copy the install command for False flag report">False flag report<span class="at" aria-hidden="true">copy install</span></button></dt><dd>If a turn is stopped wrongly, writes the report for you to send.</dd>
+          <dt><button type="button" data-copy="claude plugin install wrapped --marketplace partalemre/MODZ" aria-label="Copy the install command for Your year">Your year<span class="at" aria-hidden="true">copy install</span></button></dt><dd>Your year with Claude Code, as a story and a video.</dd>
+          <dt><button type="button" data-copy="claude plugin install terminal-browser --marketplace partalemre/MODZ" aria-label="Copy the install command for Terminal browser">Terminal browser<span class="at" aria-hidden="true">copy install</span></button></dt><dd>A browser inside the terminal. Needs its own command-line tool.</dd>
         </dl>
       </div>
     </div>
@@ -342,8 +331,8 @@ done</pre>
     <h2 id="s-yours">Make it yours</h2>
     <ol>
       <li><strong>Arrange the panel.</strong> Customize moves rows up and hides the ones you do not use. Your layout is kept.</li>
-      <li><strong>Get back from anywhere.</strong> Every pane has a <code class="inline">← modz</code> button that brings the panel forward.</li>
-      <li><strong>Add your own mod.</strong> Any mod that reports a line gets a row, with no change to modz. <a href="https://github.com/partalemre/MODZ#add-your-own-mod-to-the-panel">How</a>.</li>
+      <li><strong>Get back from anywhere.</strong> Every pane has a <code class="inline">‹ modz</code> button that brings the panel forward.</li>
+      <li><strong>Add your own mod.</strong> Any mod that reports a line gets a row, with no change to modz. <a href="https://github.com/partalemre/MODZ/blob/main/docs/REFERENCE.md#add-your-own-mod-to-the-panel">How</a>.</li>
     </ol>
   </section>
   <section class="agents" aria-labelledby="s-ai">
@@ -351,10 +340,9 @@ done</pre>
     <p>Ask your agent to "install modz". It can follow <a href="llms.txt">llms.txt</a>, which holds these steps:</p>
     <ol>
       <li>Check that <code class="inline">claude --version</code> is 2.1.295 or later. If not, ask the person to update.</li>
-      <li>Run <code class="inline">claude plugin marketplace add partalemre/MODZ</code>.</li>
-      <li>Install the core set (modz, savvy-progress, plan-steps, filetree, blast-radius, secret-guard, checkpoint, hud-pro), each as <code class="inline">claude plugin install &lt;name&gt;@modz</code>. Add any of the 15 extras the person wants.</li>
+      <li>Run <code class="inline">claude plugin install starter --marketplace partalemre/MODZ</code>. It brings the nine core mods. For all 24, install <code class="inline">everything</code> instead; for one extra, <code class="inline">claude plugin install &lt;name&gt;@modz</code>.</li>
       <li>Merge optional settings into the <code class="inline">env</code> block of <code class="inline">~/.claude/settings.json</code>, keeping what is there.</li>
-      <li>Check that <code class="inline">claude plugin list</code> shows each mod enabled, then ask the person to start a new session.</li>
+      <li>Check that <code class="inline">claude plugin list</code> shows each mod enabled, then ask the person to open a new chat.</li>
     </ol>
     <pre class="settings">{ "env": {
   "MODZ_LANG": "tr",            <span style="color:var(--lo)">// optional: Turkish interface</span>
@@ -364,10 +352,10 @@ done</pre>
 
   <section class="end" aria-labelledby="s-end">
     <picture><source media="(prefers-color-scheme: light)" srcset="img/hero-light.svg"><img src="img/hero-dark.svg" alt="" width="380" style="width:min(380px,70vw);height:auto;margin:0 auto;display:block"></picture>
-    <h2 id="s-end">24 mods for Claude Code. <span style="color: var(--lo)">One panel.</span></h2>
+    <h2 id="s-end">One line. <span style="color: var(--lo)">Mac and Windows.</span></h2>
     <div class="cmd" role="group" aria-label="Install command">
-      <code><span class="chev" aria-hidden="true">›</span> /plugin marketplace add partalemre/MODZ</code>
-      <button type="button" class="copy" data-copy="/plugin marketplace add partalemre/MODZ">Copy</button>
+      <code><span class="chev" aria-hidden="true">›</span> claude plugin install starter --marketplace partalemre/MODZ</code>
+      <button type="button" class="copy" data-copy="claude plugin install starter --marketplace partalemre/MODZ">Copy</button>
     </div>
   </section>
 

@@ -1,10 +1,10 @@
 // Draws the modz panel in its moments (shots.ts) at each computer's screen: the built bundle runs on the stand-in
 // engine (tools/load/engine.ts) and its tree is drawn by tools/preview/render.py. Works where `claude plugin test` cannot.
-// Usage: bun tools/panel/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [--en] [--light] [--wide=<px>] [--scale=1.5] [--root=<checkout>]
-//   --root  another checkout to draw, for a before beside an after      --wide  the panel's width (365, as the app opens it)
+// Usage: bun tools/panel/shoot.ts <out-dir> [mac|windows|both] [shot,shot...|all] [--en] [--light] [--wide=<px>] [--scale=1.5] [--html] [--root=<checkout>]
+//   --html  the page instead of its picture (render.py)      --root  another checkout to draw, for a before beside an after      --wide  the panel's width (365, as the app opens it)
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { Engine } from '../load/engine'
 import { SHOTS } from './shots'
@@ -31,6 +31,8 @@ if (scaled !== undefined) COMPUTERS.windows.scale = Number(scaled)
 const wide = Number(valueOf('wide') ?? 365)
 // A 365 px body reads 40 columns (measured in the app).
 const columns = Math.floor(wide / 9.1)
+// A held command's card stands in the conversation, whose columns are the terminal font's (8.4 px on the Mac).
+const chatColumns = Math.floor(wide / 8.4)
 const START = Date.parse('2026-12-14T10:00:00Z')
 const SETTLE_MS = 3000
 const computers = (which === 'both' ? Object.keys(COMPUTERS) : [which]) as Computer[]
@@ -53,10 +55,24 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
     mkdirSync(cwd)
     writeFileSync(join(cwd, 'package.json'), '{"name":"demo"}')
     Bun.spawnSync(['git', 'init', '-q'], { cwd })
+    for (const [path, text] of Object.entries(shot.files ?? {})) {
+      mkdirSync(dirname(join(cwd, path)), { recursive: true })
+      writeFileSync(join(cwd, path), text)
+    }
     writeFileSync(join(home, '.claude/settings.json'), JSON.stringify({ enabledPlugins: Object.fromEntries((shot.isFirstRun ? ['modz'] : ALL).map(mod => [`${mod}@modz`, true])) }))
     writeFileSync(join(home, '.claude.json'), JSON.stringify({ skillUsage: {} }))
     const env: Record<string, string> = { HOME: home, PATH: process.env.PATH ?? '', PLATFORM: COMPUTERS[computer].platform, MODZ_ROOT: ROOT, SESSION: '11111111-1111-4111-8111-111111111111', GIT_CONFIG_GLOBAL: '/dev/null', MODZ_LANG: isTurkish ? 'tr' : 'en' }
     const engine = new Engine({ cwd, home, env }, START)
+    if (shot.holds !== undefined) {
+      // The card's wait for an answer never ends here: nobody presses it, and no clock runs out.
+      const opsOf = engine.opsOf.bind(engine)
+      engine.opsOf = (mod, site) => {
+        const ops = opsOf(mod, site)
+        // The card counts its files with a bash script; the stand-in runs programs it knows, sh among them.
+        const run = (argv: string[], init: Any) => ops['process.run']!(argv[0] === 'bash' ? ['sh', '-c', 'exec bash "$@"', ...argv] : argv, init)
+        return { ...ops, 'process.run': (argv: string[], init: Any) => (argv[0] === 'sleep' ? new Promise(() => undefined) : run(argv, init)) }
+      }
+    }
     for (const mod of shot.isFirstRun ? ['modz'] : ALL) {
       const manifest = JSON.parse(readFileSync(join(ROOT, 'mods', mod, '.claude-plugin/plugin.json'), 'utf8'))
       const options = Object.fromEntries(Object.entries((manifest.userConfig ?? {}) as Record<string, Any>).map(([key, one]) => [key, one.default]))
@@ -75,6 +91,12 @@ async function treeOf(shot: Shot, computer: Computer): Promise<unknown> {
     if (shot.breaks !== undefined) {
       const get = engine.state.get.bind(engine.state)
       engine.state.get = (key: string) => (key === shot.breaks ? raise(`${key} cannot be read`) : get(key))
+    }
+    if (shot.holds !== undefined) {
+      // Never let go: the command is asked for, not run. The card comes once its files are counted.
+      engine.raise('tool.call', { tool: 'Bash', command: shot.holds, id: 'held' }, () => ({})).catch(() => undefined)
+      await engine.advance(SETTLE_MS)
+      return await engine.raise('ui.render', { surface: 'desktop', component: 'AbovePrompt', requestId: 'above', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { bodyColumns: chatColumns, hasSurvey: false } }, () => null)
     }
     const e = { surface: 'desktop', component: 'Pane', requestId: shot.pane ?? 'modz', viewport: { columns: 120, rows: 50, isFullscreen: true }, props: { isFocused: false, bodyColumns: columns, title: shot.pane ?? 'modz' } }
     const draw = () => engine.raise('ui.render', e, () => null)
@@ -99,7 +121,7 @@ for (const computer of computers) {
   for (const shot of shots) lines.push(`@@TREE@@${computer}-${shot.name}${theme === 'light' ? '-light' : ''}@@${JSON.stringify({ type: 'Box', props: { flexDirection: 'column' }, children: [await treeOf(shot, computer)] })}`)
   writeFileSync(dump, lines.join('\n'))
   const on = COMPUTERS[computer]
-  const done = Bun.spawnSync(['python3', '-I', join(HERE, 'tools/preview/render.py'), dump, resolve(out), '--theme', theme, '--width', String(wide), '--font', on.font], { env: { ...process.env, MODZ_PREVIEW_SCALE: String(on.scale), MODZ_PREVIEW_HEIGHT: '2400' } as Record<string, string> })
+  const done = Bun.spawnSync(['python3', '-I', join(HERE, 'tools/preview/render.py'), dump, resolve(out), '--theme', theme, '--width', String(wide), '--font', on.font, ...(flags.includes('--html') ? ['--html'] : [])], { env: { ...process.env, MODZ_PREVIEW_SCALE: String(on.scale), MODZ_PREVIEW_HEIGHT: '2400' } as Record<string, string> })
   process.stdout.write(done.stdout.toString())
   process.stderr.write(done.stderr.toString())
 }

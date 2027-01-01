@@ -1,7 +1,8 @@
 """Render mod UI trees (as `ui.drawn()` returns them) to PNG, approximating the desktop Code tab.
 
-Usage: python3 -I render.py <dump.txt> <out-dir> [--theme dark|light] [--width 760] [--font <css font list>]
-<dump.txt> holds lines `@@TREE@@<label>@@<json>`; each label becomes <out-dir>/<label>.png.
+Usage: python3 -I render.py <dump.txt> <out-dir> [--theme dark|light] [--width 760] [--font <css font list>] [--html]
+<dump.txt> holds lines `@@TREE@@<label>@@<json>`; each label becomes <out-dir>/<label>.png, or with
+--html the page itself (<label>.html) with nothing behind it, to stand inside another picture (tools/site/pictures.ts).
 Svg elements are drawn exactly; Box/Text/Button are an approximation (1 layout unit = 8px).
 """
 import html
@@ -267,7 +268,12 @@ def main():
         out = out_dir / f"{label}.png"
         # A tree drawn for the light theme says so in its label; its Svg must see a light scheme too.
         scheme = "light" if re.search(r"(^|-)light(-|$)", label) else theme
-        shoot(page(json.loads(match.group(2)), scheme, width, font), out, width, scheme)
+        markup = page(json.loads(match.group(2)), scheme, width, font)
+        if "--html" in args:
+            out = out.with_suffix(".html")
+            out.write_text(markup.replace(f"background:{THEMES[scheme]['bg']}", "background:transparent", 1), encoding="utf-8")
+        else:
+            shoot(markup, out, width, scheme)
         print(out)
 
 

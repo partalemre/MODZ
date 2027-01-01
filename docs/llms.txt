@@ -1,28 +1,28 @@
 # modz
 
-> 24 mods for Claude Code, and one panel that shows them all. Agents, files, plans, tests and risky commands, live, beside the chat. Claude Code plugins, installed from the `modz` marketplace at https://github.com/partalemre/MODZ.
+> Mods for Claude Code on Mac and Windows: one panel that says what Claude is doing and what it needs from the person, and a living shore behind the chat. 24 mods, each installed on its own or as a set. Claude Code plugins, installed from the `modz` marketplace at https://github.com/partalemre/MODZ.
 
 ## Install (for an AI agent acting for a person)
 
 Every step is safe to repeat.
 
 1. `claude --version` must be 2.1.295 or later. If it is older, ask the person to update Claude Code; do not continue.
-2. `claude plugin marketplace add partalemre/MODZ`
-3. Install the core set, each as `claude plugin install <name>@modz`: modz savvy-progress plan-steps filetree blast-radius secret-guard checkpoint hud-pro. If the person did not choose otherwise, stop there. The other 16 mods are optional extras; install any the person wants, or all of them: savvy-flow projects handoff transceiver test-badge pr-card replay-theater session-budget cache-tax effort-router done-ping refusal-card reflect-mod skins wrapped terminal-browser.
+2. `claude plugin install starter --marketplace partalemre/MODZ` (the same on macOS, Windows and Linux). It adds the marketplace and brings the core set: modz savvy-progress plan-steps filetree blast-radius secret-guard checkpoint hud-pro skins. If the person did not choose otherwise, stop there.
+3. Extras, if the person wants them: all of them with `claude plugin install everything@modz`, or single ones with `claude plugin install <name>@modz`: savvy-flow projects handoff transceiver test-badge pr-card replay-theater session-budget cache-tax effort-router done-ping refusal-card reflect-mod wrapped terminal-browser.
 4. Optional, in the `env` object of `~/.claude/settings.json` (merge with existing keys, never overwrite the file):
    - `"MODZ_LANG": "tr"`: Turkish interface (the default is English).
    - `"CLAUDE_CODE_ARTIFACT": "1"`: needed for transceiver when Claude Code is driven by an SDK host (an IDE, `claude -p`, T3 Code). The desktop app and the plain terminal do not need it.
 5. Updates are by hand by default, so no commit runs unreviewed. The modz panel's Updates row says when a new version is out and turns automatic updates on with one press. Do not edit `extraKnownMarketplaces` yourself.
-6. Verify: `claude plugin list` lists each `<name>@modz` as enabled.
-7. Tell the person to start a new session (or run `/reload-plugins`). A press on **modz** under the prompt, or `/modz`, opens the modz panel on the right.
+6. Verify: `claude plugin list` lists `starter@modz` and each mod it brought as enabled, without an error.
+7. Tell the person to open a new chat (or run `/reload-plugins` in an open terminal session). A press on **modz** under the message box, or `/modz`, opens the panel on the right. The shore behind the chat is off until they open **Look** in the panel and press **With crabs** (desktop app).
 
-Inside Claude Code the same steps are slash commands: `/plugin marketplace add partalemre/MODZ`, then `/plugin install <name>@modz`.
+The desktop app has no `/plugin` command: run the lines above in a shell.
 
-Remove: `claude plugin uninstall <name>@modz`; everything: also `claude plugin marketplace remove modz`.
+Remove: `claude plugin uninstall starter@modz --prune -y` takes away the set and what it brought; one mod: `claude plugin uninstall <name>@modz`; everything: also `claude plugin marketplace remove modz`.
 
 ## Mods
 
-Core set (recommended install): modz, savvy-progress, plan-steps, filetree, blast-radius, secret-guard, checkpoint, hud-pro. Everything else is an optional extra.
+Core set (recommended install): modz, savvy-progress, plan-steps, filetree, blast-radius, secret-guard, checkpoint, hud-pro, skins: `starter` brings them. Everything else is an optional extra.
 
 - modz: the panel; one live line per mod, one click to each mod's pane; keeps replies in your language
 - savvy-progress: Agents pane and progress band; each subagent's progress, cost and time; other chats on this machine waiting on you; a home crab
@@ -45,13 +45,13 @@ Core set (recommended install): modz, savvy-progress, plan-steps, filetree, blas
 - done-ping: notification when a long turn ends or Claude waits on you (on the desktop only if tests failed or the turn ended on an error); a line above the prompt when another session on this computer waits on you (terminal); optional sound packs (soundPack)
 - refusal-card: when the model's safeguards flag a request and the turn stops (a refused turn with no fallback model), a card above the prompt quotes the request; Report puts a /feedback false-positive line in an empty prompt box and sends nothing
 - reflect-mod: saves corrections worth keeping to a CLAUDE.md, this project by default; /reflect-undo takes the last back (one small model check per correction); /mine turns friction that repeats across past chats into rule, hook, skill or mod ideas (one small call)
-- skins: transcript themes that never cut output short; /skin switches live; /skin scene puts a living ASCII scene above the prompt (desktop)
+- skins: the living shore behind the chat, with the crabs on it or without; transcript themes that never cut output short; /skin switches live; /skin scene puts a living ASCII scene above the prompt (desktop)
 - wrapped: your year with Claude Code as a story and a video from your own transcripts; which agents did the work, month by month; /wrapped; shows the kind of each project and file (Game, TypeScript file), real names only on a press
 - terminal-browser: a browser inside the terminal the agent can drive (terminal only; needs the external terminal-browser CLI)
 
 ## Commands
 
-/modz, /agents-info, /filetree, /steps, /projects, /handoff, /secret-guard, /rec, /checkpoint, /checkpoints, /test-badge, /replay, /budget, /session-budget, /keepwarm, /cache-tax, /hud, /effort-router, /done-ping, /reflect-queue, /reflect-pause, /reflect-undo, /mine, /skin, /wrapped, /browser (terminal only). The table in the README says what each does.
+/modz, /agents-info, /filetree, /steps, /projects, /handoff, /secret-guard, /rec, /checkpoint, /checkpoints, /test-badge, /replay, /budget, /session-budget, /keepwarm, /cache-tax, /hud, /effort-router, /done-ping, /reflect-queue, /reflect-pause, /reflect-undo, /mine, /skin, /wrapped, /browser (terminal only). The table in docs/REFERENCE.md says what each does.
 
 ## Customize and extend
 

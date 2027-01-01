@@ -2,7 +2,7 @@ import type { ClientModule, ClientSurface } from 'claude-code'
 
 import { FOOT_CELL, cellWidth, dotOf, screenScale, snap } from './foot-grain'
 import { cells, ink } from './foot-ink'
-import { CROWD, FLAG, FOOT_ROWS, GROUND, crabGround, flagWide, layout } from './foot-lay'
+import { FLAG, FOOT_ROWS, GROUND, STUD, crabGround, flagWide, isStudded, layout } from './foot-lay'
 import type { LaidFacts } from './foot-lay'
 import { spriteBoxes } from './foot-sprite'
 
@@ -25,12 +25,6 @@ export const PLAN_INK = { gold: '#F2C14E', goldDeep: '#8A6118', violet: '#B19CF3
 const BADGE = { rows: ['..ooooo..', '.offfffo.', 'offfffffo', 'offfffffo', 'offfffffo', 'offfffffo', 'offfffffo', '.offfffo.', '..ooooo..'], size: 1.5 }
 const TICK = ['....x', '...xx', 'x.xx.', 'xxx..', '.x...']
 const DIGITS = ['xxx x.x x.x x.x xxx', '.x. xx. .x. .x. xxx', 'xxx ..x xxx x.. xxx', 'xxx ..x .xx ..x xxx', 'x.x x.x xxx ..x ..x', 'xxx x.. xxx ..x xxx', 'xxx x.. xxx x.x xxx', 'xxx ..x ..x .x. .x.', 'xxx x.x xxx x.x xxx', 'xxx x.x xxx ..x xxx'].map(rows => rows.split(' '))
-// A plan of more steps than this sets its steps as plain studs on the road, so the badges do not crowd it; fewer with
-// a crowd of helpers on it.
-export const BADGES_MAX = 12
-const BADGES_CROWD = 7
-const isStudded = ({ steps, helpers }: LaidFacts): boolean => steps.length > (helpers.length >= CROWD ? BADGES_CROWD : BADGES_MAX)
-const STUD = { w: 5, h: 6 }
 const ROAD = { h: 3 }
 
 const numberRows = (n: number): string[] => {

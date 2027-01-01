@@ -4,7 +4,7 @@
 import { isSnowy } from './foot-air'
 import type { Air } from './foot-air'
 import { cellWidth, dotOf } from './foot-grain'
-import { FLAG, crabGround, flagWide, layout } from './foot-lay'
+import { FLAG, STUD, crabGround, flagWide, isStudded, layout } from './foot-lay'
 import type { Laid } from './foot-lay'
 import { meets, seeded } from './foot-sprite'
 import { BIG } from './shore-things'
@@ -14,18 +14,22 @@ type Span = [from: number, to: number]
 
 /** Clear of the scene's ends by this, in points. */
 export const EDGE = 12
-// Each plan's mark is kept clear this far to each side, so no leaf ever touches one.
+// Each plan's mark is kept clear this far to each side, so no leaf ever touches one: a badge, and a stud with its rim.
 const MARK_CLEAR = 15
+const STUD_CLEAR = STUD.w / 2 + 3
 
 /** Where nothing grows, in points along the scene: under each crab from side to side, at each of the plan's marks,
- *  and at the flag. */
-export function clearOf(laid: Laid, cols: number): Span[] {
+ *  and at the flag. `isBehind`: for what stands up the sand, behind the road. A stud is so low that such a thing is
+ *  seen over it, and a long plan's studs stand so close that, kept clear of, they left the whole beach bare. */
+export function clearOf(laid: Laid, cols: number, isBehind = false): Span[] {
   const lay = layout(laid, cols)
+  const isLow = isStudded(laid)
+  const clear = isLow ? STUD_CLEAR : MARK_CLEAR
 
   return [
     ...crabGround(laid, cols).map((at): Span => [at.x - at.half, at.x + at.half]),
     ...(laid.count === undefined ? [] : [[lay.flag - FLAG.clear, lay.flag + flagWide(laid.count)] as Span]),
-    ...lay.steps.map((x): Span => [x - MARK_CLEAR, x + MARK_CLEAR]),
+    ...(isLow && isBehind ? [] : lay.steps.map((x): Span => [x - clear, x + clear])),
   ]
 }
 
@@ -53,7 +57,7 @@ const PLACED = [['shade', 41], ['castle', 42], ['fire', 43]] as const
 /** Where each landmark stands: the first of its seeded tries that is clear of the crabs, the plan and the others. */
 export function landmarks(laid: Laid, cols: number): Landmarks {
   const wide = cols * cellWidth()
-  const taken = clearOf(laid, cols)
+  const taken = clearOf(laid, cols, true)
   const found: Landmarks = {}
   for (const [name, salt] of PLACED) {
     const { half } = MARKS[name]

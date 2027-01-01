@@ -6,6 +6,16 @@ import { plugin } from 'bun'
 import { asSky } from './sky'
 import type { Shot } from './sky'
 
+// The engine's own JSX: a box is plain data of its type and props. Bun would make a React element of it, a fifth bigger,
+// and the scene, which leaves out what a drawing has no room for, would stand emptier here than in the app.
+const jsx = new Bun.Transpiler({ loader: 'tsx', tsconfig: JSON.stringify({ compilerOptions: { jsx: 'react', jsxFactory: 'h', jsxFragmentFactory: 'Fragment' } }) })
+plugin({ name: 'jsx', setup: build => void build.onLoad({ filter: /[\\/]savvy-progress[\\/]hooks[\\/].*\.tsx$/ }, async ({ path }) => ({ contents: jsx.transformSync(await Bun.file(path).text()), loader: 'js' })) })
+type Draw = (props: Record<string, unknown>) => unknown
+Object.assign(globalThis, {
+  h: (type: string | Draw, props: Record<string, unknown> | null, ...children: unknown[]) => (typeof type === 'function' ? type({ ...props, children }) : { type, props: props ?? {}, ...(children.length > 0 ? { children } : {}) }),
+  Fragment: ({ children }: { children?: unknown }) => ({ type: 'Box', props: {}, children }),
+})
+
 // The mods' files import the engine's state helpers, which only a session has; nothing drawn here calls them.
 plugin({ name: 'engine', setup: build => void build.module('claude-code', () => ({ exports: { atom: () => ({}), read: () => undefined, update: () => undefined }, loader: 'object' })) })
 
@@ -50,7 +60,7 @@ const specOf = (shot: Shot) => ({
   home: 'fable',
   mood: shot.mood,
   isAsking: shot.moment === 'ask',
-  steps: Array.from({ length: 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < 3 || shot.moment === 'done' ? 'completed' : i === 3 ? 'in_progress' : 'pending' })),
+  steps: Array.from({ length: shot.steps ?? 7 }, (_, i) => ({ subject: `Step ${i + 1}`, status: i < 3 || shot.moment === 'done' ? 'completed' : i === 3 ? 'in_progress' : 'pending' })),
   sky: asSky(shot),
   helpers: Array.from({ length: shot.helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model: MODELS[i], trade: TRADES[i], ...doing(shot, i + 1) }), motion: '' })),
   now: NOW,

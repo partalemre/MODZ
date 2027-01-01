@@ -8,7 +8,7 @@ import Far from '../hooks/foot-far'
 import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS } from '../hooks/foot-client'
 import { groundSeen } from '../hooks/foot-ground'
 import { laidOf } from '../hooks/foot-hook'
-import { layout } from '../hooks/foot-lay'
+import { STUD, layout } from '../hooks/foot-lay'
 import Life from '../hooks/foot-life'
 import Near from '../hooks/foot-near'
 import { clearOf, landmarks } from '../hooks/foot-place'
@@ -20,17 +20,17 @@ const NOW = 10 * 3_600_000
 const UI = { Box: 'Box', Text: 'Text' }
 const run = (o: Partial<AgentRun> & { id: string }): AgentRun =>
   ({ type: 'general-purpose', description: 'Çiz', model: 'claude-opus-5-5', status: 'running', startedAt: NOW - 60 * SECOND, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 1, steps: 1, round: 1, toolCount: 1, ...o }) as AgentRun
-const scene = (helpers: number, sky: Partial<Sky> = {}): SceneSpec => ({
+const scene = (helpers: number, sky: Partial<Sky> = {}, steps = 6): SceneSpec => ({
   width: 900,
   crew: [run({ id: 'main', isMain: true })],
   mood: 'working',
-  steps: Array.from({ length: 6 }, (_, i) => ({ subject: `Adım ${i}`, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'pending' })),
+  steps: Array.from({ length: steps }, (_, i) => ({ subject: `Adım ${i}`, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'pending' })),
   sky: { phase: 'day', at: 0.4, season: 'summer', ...sky },
   helpers: Array.from({ length: helpers }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1 }), motion: '' as const })),
   now: NOW,
 })
-const groundOf = (helpers: number, cols: number, sky?: Partial<Sky>) => {
-  const spec = scene(helpers, sky)
+const groundOf = (helpers: number, cols: number, sky?: Partial<Sky>, steps?: number) => {
+  const spec = scene(helpers, sky, steps)
   const foot = footOf(spec, cols)
 
   return { cols, laid: laidOf(foot), air: foot.air, inks: groundSeen(spec.sky, 'dark', null) }
@@ -84,6 +84,21 @@ test('ground: the parasol, the castle and the fire stand apart and clear of the 
   expect(all).toHaveLength(3)
   for (const step of layout(laid, 120).steps) for (const x of all) expect(Math.abs(step - x)).toBeGreaterThan(20)
   expect(Object.keys(landmarks(groundOf(5, 30).laid, 30))).toHaveLength(0)
+})
+
+// A plan of many steps is set as low studs, close together: a beach kept clear of each of them stood all but bare.
+test('ground: under a long plan the beach is as full as ever, and only what lies by the road keeps clear of its studs', () => {
+  for (const cols of [107, 120]) {
+    const ground = groundOf(2, cols, {}, 24)
+    expect(Object.keys(landmarks(ground.laid, cols))).toHaveLength(3)
+    const [far, mid] = [/^far/, /^mid/].map(row => boxes(drawnBy(Far, ground), row))
+    expect(far?.length).toBeGreaterThan(20)
+    expect(mid?.length).toBeGreaterThan(20)
+    // Behind the road nothing small comes down to the studs' tops.
+    for (const box of [...(far ?? []), ...(mid ?? [])]) expect(box.foot).toBeGreaterThan(STUD.h + 1)
+    const clear = clearOf(ground.laid, cols)
+    for (const box of boxes(drawnBy(Near, ground), /^near/)) expect(clear.some(([from, to]) => box.right > from + HAIR && box.left < to - HAIR)).toBe(false)
+  }
 })
 
 test('ground: the season and the weather change what stands there; the fire is lit from dusk on, unless it is wet', () => {

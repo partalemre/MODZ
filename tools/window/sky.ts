@@ -1,5 +1,5 @@
 // The skies the window is shot under (tools/window): each by a short name, so a picture can be asked for and compared.
-export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'done' }
+export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'done'; steps?: number }
 
 const BASE = { at: 0.5, season: 'summer', isLight: false, helpers: 2, mood: 'working' } as const
 export const SHOTS: readonly Shot[] = [
@@ -21,6 +21,9 @@ export const SHOTS: readonly Shot[] = [
   { ...BASE, name: 'done', phase: 'night', at: 0.4, moment: 'done' },
   { ...BASE, name: 'finished', phase: 'day', at: 0.45, helpers: 0, mood: 'happy' },
   { ...BASE, name: 'resting', phase: 'night', at: 0.4, helpers: 0, mood: 'sleeping' },
+  // A plan of many steps, drawn as studs, with few helpers and with many.
+  { ...BASE, name: 'long', phase: 'dusk', at: 0.96, steps: 24 },
+  { ...BASE, name: 'long-crowd', phase: 'day', at: 0.45, helpers: 5, steps: 24 },
   { ...BASE, name: 'kinds-light', phase: 'day', at: 0.45, isLight: true, helpers: 5, kinds: ['edit', 'read', 'search', 'test', 'web', 'message'] },
   { ...BASE, name: 'day-light', phase: 'day', at: 0.45, isLight: true },
   { ...BASE, name: 'dusk-light', phase: 'dusk', at: 0.96, isLight: true },

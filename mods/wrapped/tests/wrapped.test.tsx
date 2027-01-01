@@ -8,6 +8,7 @@ import { compact, dayText, words } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
+import { windowsImage } from '../hooks/share-windows'
 import { bus, kick, play, RATE, together } from '../hooks/synth'
 import type { Note } from '../hooks/synth'
 import { pagePic, pageWidth, slidesFor, summaryPic } from '../hooks/story'
@@ -360,7 +361,7 @@ test('sharing on X copies the image and opens a post with the words filled in, s
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   await ui.press({ key: 'share-x' })
   expect(runs.map(run => run[0]).slice(-3)).toEqual(['sips', 'osascript', 'open'])
-  expect(String(runs.at(-1)?.[1])).toContain('https://x.com/intent/post?text=')
+  expect(String(runs.at(-1)?.at(-1))).toContain('https://x.com/intent/post?text=')
   expect(await ui.find({ type: 'Text', text: /Cmd\+V/ })).toBeDefined()
 })
 
@@ -502,4 +503,42 @@ test('the page says the day it was read as a person writes it, never an ISO date
   expect(words().readAt(dayText('2026-03-04'))).toBe('4 Mart 2026 günü okundu.')
   setLang('en')
   expect(words().readAt(dayText('2026-11-14'))).toBe('Read on 14 Nov 2026.')
+})
+
+const ON_WINDOWS = { OS: 'Windows_NT', USERPROFILE: 'C:\\Users\\me' }
+
+test('on Windows copying draws the page with Edge, and no button offers what only a Mac can make', async ($: any, on: any) => {
+  const { ui, clock, runs, envs, written } = await opened($, on, { awk: READS, home: ON_WINDOWS })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'copy-image' })
+  // Each system's engine spells this path its own way on the way to the disk; what Edge is handed is held below.
+  expect([...written.keys()].filter(path => /me[\\/]Downloads[\\/]wrapped-2026\.svg$/.test(path))).toHaveLength(1)
+  expect(runs.map(run => run[0])).toEqual(['awk', 'powershell'])
+  expect(envs.at(-1)).toEqual({ WRAPPED_SVG: 'C:\\Users\\me\\Downloads\\wrapped-2026.svg', WRAPPED_PNG: 'C:\\Users\\me\\Downloads\\wrapped-2026.png' })
+  // A double quote or the folder's name inside the command would be read by the command line, not by the script.
+  expect(runs.at(-1)!.join(' ')).not.toMatch(/"|Users/)
+  expect(await ui.find({ type: 'Text', text: /^Copied.*Downloads.wrapped-2026\.png/ })).toBeDefined()
+  expect(await ui.find({ key: 'film' })).toBeUndefined()
+})
+
+test('on Windows sharing opens the post through the system and names its own paste key', async ($: any, on: any) => {
+  const { ui, clock, runs, envs } = await opened($, on, { awk: READS, home: ON_WINDOWS })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'share-x' })
+  expect(runs.map(run => run[0])).toEqual(['awk', 'powershell', 'powershell'])
+  expect(envs.at(-1)!.PANE_OPEN_TARGET).toMatch(/^https:\/\/x\.com\/intent\/post\?text=/)
+  expect(await ui.find({ type: 'Text', text: /press Ctrl\+V/ })).toBeDefined()
+})
+
+test('on Windows an image the clipboard refused is named where it is', async ($: any, on: any) => {
+  const { ui, clock } = await opened($, on, { awk: READS, home: ON_WINDOWS, powershell: 4 })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'copy-image' })
+  expect(await ui.find({ type: 'Text', text: /Could not copy.*wrapped-2026\.png/ })).toBeDefined()
+})
+
+test('the image Windows cannot draw stays an SVG', async () => {
+  const io = { svg: 'a.svg', png: 'a.png', width: 540, height: 960, scale: 2 }
+  expect(await windowsImage(async () => ({ exitCode: 3 }), io)).toBe('none')
+  expect(await windowsImage(async () => Promise.reject(new Error('ENOENT')), io)).toBe('none')
 })

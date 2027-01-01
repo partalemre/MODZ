@@ -64,7 +64,7 @@ export type WrappedView =
 
 export type Film = { status: 'making'; made: number; total: number } | { status: 'ready'; path: string } | { status: 'failed'; reason: string }
 
-export type Shared = { kind: 'copied' | 'copyFailed' | 'posted'; path: string } | { kind: 'failed'; reason: string }
+export type Shared = { kind: 'copied' | 'copyFailed'; path: string } | { kind: 'posted'; path: string; pasteKey: 'Cmd+V' | 'Ctrl+V' } | { kind: 'making' } | { kind: 'failed'; reason: string }
 
 export type Saved = { path: string; isImage: boolean } | { error: string }
 

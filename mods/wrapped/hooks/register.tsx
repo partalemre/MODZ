@@ -167,7 +167,7 @@ async function startFilm($: EngineInterface, spec: CardSpec): Promise<void> {
 }
 
 type Table = Record<string, any>
-type ReadyView = { spec: CardSpec; page: number; shared: Shared | null; film: Film | null; surface: string; columns: number; rows: number }
+type ReadyView = { spec: CardSpec; page: number; shared: Shared | null; film: Film | null; canFilm: boolean; surface: string; columns: number; rows: number }
 
 // A page comes in as one, in its own frame so the move survives the pane's redraws. A frame's own margin would push
 // the page out past its edge.
@@ -187,18 +187,25 @@ function navTree($: EngineInterface, ui: Table, view: ReadyView, count: number) 
   )
 }
 
+const isOnWindows = async ($: EngineInterface): Promise<boolean> => (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
+
 const shareIo = ($: EngineInterface): ShareIo => ({
   home: () => homeOf($),
+  isWindows: () => isOnWindows($),
   write: (path, text) => $.fs.write(path, text),
-  run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
+  run: (argv, timeoutMs, env) => $.process.run(argv, { timeoutMs, ...(env === undefined ? {} : { env }) }),
 })
 
+// The video's frames are drawn by macOS's own converter, so Windows, which has none, is not offered it.
 function shareTree($: EngineInterface, ui: Table, view: ReadyView) {
   const { Box, Text, Button } = ui
-  const { spec, shared, film } = view
+  const { spec, shared, film, canFilm } = view
   const t = words()
   const p = panelWords()
+  // Edge takes a few seconds on Windows, so the press answers at once; a second one waits for the first.
   const note = (press: (spec: CardSpec) => Promise<Shared>) => async () => {
+    if ((await read($, sharedAtom))?.kind === 'making') return
+    await update($, sharedAtom, (): Shared => ({ kind: 'making' }))
     const done = await press(spec)
     await update($, sharedAtom, () => done)
   }
@@ -208,7 +215,7 @@ function shareTree($: EngineInterface, ui: Table, view: ReadyView) {
       <Box flexDirection="row" columnGap={1} flexWrap="wrap">
         <Button key="copy-image" label={p.copyImage} variant="secondary" onPress={note(s => copyImage(shareIo($), s))} />
         <Button key="share-x" label={p.shareX} variant="secondary" onPress={note(s => shareOnX(shareIo($), s))} />
-        <Button key="film" label={t.filmMake} variant="secondary" onPress={() => startFilm($, spec)} />
+        {canFilm && <Button key="film" label={t.filmMake} variant="secondary" onPress={() => startFilm($, spec)} />}
       </Box>
       <Box flexDirection="row" columnGap={1} flexWrap="wrap" alignItems="center">
         <Button key="again" label={t.readAgain} plain dimColor onPress={() => rereadYear($, spec.wrapped.year)} />
@@ -299,7 +306,7 @@ export const register: Register = on => {
     const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' } as any).catch(() => ({ value: false }))).value === true
     const tree =
       view.status === 'ready'
-        ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 })
+        ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), canFilm: !(await isOnWindows($)), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 })
         : stateTree(ui, linesOf(view))
 
     return pinned(e, withHome(ui, tree, { onHome: isHubOn ? () => goHome($) : null, title: words().pageTitle }))

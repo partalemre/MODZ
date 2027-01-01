@@ -1100,9 +1100,10 @@ const panelWords = () => pick({
     page: (at, of) => `${at} / ${of}`,
     namesShown: "Real project, file and agent names show on the pages and in what you share.",
     namesHidden: "Only kinds show, like Game or TypeScript file, and agents you named yourself read Your own agent, in the video and the image too. Real names stay on this computer.",
+    makingImage: "Making the image…",
     copiedImage: (path) => `Copied: paste it anywhere. Also at ${path}`,
     copyFailed: (path) => `Could not copy; the image is at ${path}`,
-    sharedX: "The post is ready in your browser: press Cmd+V there to add the image.",
+    sharedX: (key) => `The post is ready in your browser: press ${key} there to add the image.`,
     reveal: "Show in Finder",
     post: (year, persona, prompts, days, agents) => `My ${year} with Claude Code: ${persona}. ${some(prompts, "prompt", "prompts")}, ${some(days, "active day", "active days")}, ${some(agents, "helper agent", "helper agents")}. Made with /wrapped from MODZ`
   },
@@ -1114,9 +1115,10 @@ const panelWords = () => pick({
     page: (at, of) => `${at} / ${of}`,
     namesShown: "Gerçek proje, dosya ve ajan adları sayfalarda ve paylaştığında görünür.",
     namesHidden: 'Yalnızca tür görünür, Oyun ya da TypeScript dosyası gibi; kendi adlandırdığın ajanlar "Kendi ajanın" olur. Video ve görselde de böyle. Gerçek adlar bu bilgisayarda kalır.',
+    makingImage: "Görsel hazırlanıyor…",
     copiedImage: (path) => `Kopyalandı, istediğin yere yapıştır. Ayrıca: ${path}`,
     copyFailed: (path) => `Kopyalanamadı; görsel burada: ${path}`,
-    sharedX: "Gönderi tarayıcıda hazır: görseli eklemek için orada Cmd+V yap.",
+    sharedX: (key) => `Gönderi tarayıcıda hazır: görseli eklemek için orada ${key} yap.`,
     reveal: "Finder'da göster",
     post: (year, persona, prompts, days, agents) => `Claude Code ile ${year} yılım: ${persona}. ${compact(prompts)} mesaj, ${days} aktif gün, ${compact(agents)} yardımcı ajan. MODZ /wrapped ile yapıldı`
   }
@@ -2430,26 +2432,61 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
+const NOT_COPIED = 4;
+const TIMEOUT_MS$1 = 60000;
+const script = (width, height, scale) => `$ErrorActionPreference = 'Stop'
+$svg = [IO.Path]::GetFullPath($env:WRAPPED_SVG)
+$png = [IO.Path]::GetFullPath($env:WRAPPED_PNG)
+$edge = @(\${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA) | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Microsoft\\Edge\\Application\\msedge.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $edge) { exit 3 }
+if (Test-Path -LiteralPath $png) { Remove-Item -LiteralPath $png }
+$own = Join-Path ([IO.Path]::GetTempPath()) ('wrapped-edge-' + $PID)
+$q = [char]34
+$flags = '--headless', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--force-device-scale-factor=${scale}', '--window-size=${width},${height}', ('--user-data-dir=' + $q + $own + $q), ('--screenshot=' + $q + $png + $q), ([Uri]$svg).AbsoluteUri
+$run = Start-Process -FilePath $edge -ArgumentList $flags -WindowStyle Hidden -PassThru
+[void]$run.WaitForExit(30000)
+if (-not $run.HasExited) { $run.Kill() }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$image = $null
+for ($try = 0; $try -lt 20 -and -not $image; $try += 1) { try { $image = [Drawing.Image]::FromFile($png) } catch { Start-Sleep -Milliseconds 250 } }
+Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction SilentlyContinue
+if (-not $image) { exit 3 }
+try { [Windows.Forms.Clipboard]::SetImage($image) } catch { exit ${NOT_COPIED} } finally { $image.Dispose() }
+exit 0`;
+async function windowsImage(run, o) {
+  const argv = ["powershell", "-NoProfile", "-NonInteractive", "-STA", "-Command", script(o.width, o.height, o.scale)];
+  const ran = await run(argv, TIMEOUT_MS$1, { WRAPPED_SVG: o.svg, WRAPPED_PNG: o.png }).catch(() => null);
+  if (ran?.exitCode === 0)
+    return "copied";
+  return ran?.exitCode === NOT_COPIED ? "saved" : "none";
+}
+
 const SCALE = 2;
 const TIMEOUT_MS = 30000;
 const REPO = "https://github.com/partalemre/MODZ";
 const POST_URL = "https://x.com/intent/post";
 const why$1 = (error) => error instanceof Error ? error.message : String(error);
+async function macImage(io, stem) {
+  const made = await io.run(["sips", "-s", "format", "png", "-z", String(H * SCALE), String(W * SCALE), `${stem}.svg`, "--out", `${stem}.png`], TIMEOUT_MS).catch(() => null);
+  if (made?.exitCode !== 0)
+    return { path: `${stem}.svg`, isCopied: false };
+  const script = `set the clipboard to (read (POSIX file ${JSON.stringify(`${stem}.png`)}) as «class PNGf»)`;
+  const ran = await io.run(["osascript", "-e", script], TIMEOUT_MS).catch(() => null);
+  return { path: `${stem}.png`, isCopied: ran?.exitCode === 0 };
+}
+async function winImage(io, stem) {
+  const done = await windowsImage(io.run, { svg: `${stem}.svg`, png: `${stem}.png`, width: W, height: H, scale: SCALE });
+  return { path: `${stem}.${done === "none" ? "svg" : "png"}`, isCopied: done === "copied" };
+}
 async function savedImage(io, spec) {
   const home = await io.home();
   if (typeof home !== "string" || home === "")
     throw new Error("HOME is not set");
-  const stem = `${home}/Downloads/wrapped-${spec.wrapped.year}`;
+  const isWindows = await io.isWindows();
+  const name = `wrapped-${spec.wrapped.year}`;
+  const stem = isWindows ? `${home.replace(/\//g, "\\")}\\Downloads\\${name}` : `${home}/Downloads/${name}`;
   await io.write(`${stem}.svg`, standalone(summaryPic(spec)));
-  const ran = await io.run(["sips", "-s", "format", "png", "-z", String(H * SCALE), String(W * SCALE), `${stem}.svg`, "--out", `${stem}.png`], TIMEOUT_MS).catch(() => null);
-  return ran?.exitCode === 0 ? `${stem}.png` : `${stem}.svg`;
-}
-async function toClipboard(io, path) {
-  if (!path.endsWith(".png"))
-    return false;
-  const script = `set the clipboard to (read (POSIX file ${JSON.stringify(path)}) as «class PNGf»)`;
-  const ran = await io.run(["osascript", "-e", script], TIMEOUT_MS).catch(() => null);
-  return ran?.exitCode === 0;
+  return isWindows ? winImage(io, stem) : macImage(io, stem);
 }
 function postUrl(spec) {
   const w = spec.wrapped;
@@ -2458,8 +2495,8 @@ function postUrl(spec) {
 }
 async function copyImage(io, spec) {
   try {
-    const path = await savedImage(io, spec);
-    return { kind: await toClipboard(io, path) ? "copied" : "copyFailed", path };
+    const { path, isCopied } = await savedImage(io, spec);
+    return { kind: isCopied ? "copied" : "copyFailed", path };
   } catch (error) {
     return { kind: "failed", reason: why$1(error) };
   }
@@ -2468,16 +2505,20 @@ async function shareOnX(io, spec) {
   const copied = await copyImage(io, spec);
   if (copied.kind === "failed")
     return copied;
-  const ran = await io.run(["open", postUrl(spec)], TIMEOUT_MS).catch(() => null);
-  return ran?.exitCode === 0 && copied.kind === "copied" ? { kind: "posted", path: copied.path } : copied;
+  const isWindows = await io.isWindows();
+  const open = openCommand(isWindows ? "win32" : "darwin", postUrl(spec));
+  const ran = await io.run(open.argv, open.init.timeoutMs, open.init.env).catch(() => null);
+  return ran?.exitCode === 0 && copied.kind === "copied" ? { kind: "posted", path: copied.path, pasteKey: isWindows ? "Ctrl+V" : "Cmd+V" } : copied;
 }
 function sharedLine(shared) {
   const t = panelWords();
   if (shared.kind === "failed")
     return shared.reason;
+  if (shared.kind === "making")
+    return t.makingImage;
   if (shared.kind === "copied")
     return t.copiedImage(shared.path);
-  return shared.kind === "posted" ? t.sharedX : t.copyFailed(shared.path);
+  return shared.kind === "posted" ? t.sharedX(shared.pasteKey) : t.copyFailed(shared.path);
 }
 
 const JSONL = ".jsonl";
@@ -3001,17 +3042,24 @@ function navTree($, ui, view, count) {
     dimColor: true
   }, t.page(view.page + 1, count)));
 }
+const isOnWindows = async ($) => await $.env.get("OS").catch(() => {
+  return;
+}) === "Windows_NT";
 const shareIo = ($) => ({
   home: () => homeOf($),
+  isWindows: () => isOnWindows($),
   write: (path, text) => $.fs.write(path, text),
-  run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs })
+  run: (argv, timeoutMs, env) => $.process.run(argv, { timeoutMs, ...env === undefined ? {} : { env } })
 });
 function shareTree($, ui, view) {
   const { Box, Text, Button } = ui;
-  const { spec, shared, film } = view;
+  const { spec, shared, film, canFilm } = view;
   const t = words();
   const p = panelWords();
   const note = (press) => async () => {
+    if ((await read($, sharedAtom))?.kind === "making")
+      return;
+    await update($, sharedAtom, () => ({ kind: "making" }));
     const done = await press(spec);
     await update($, sharedAtom, () => done);
   };
@@ -3032,7 +3080,7 @@ function shareTree($, ui, view) {
     label: p.shareX,
     variant: "secondary",
     onPress: note((s) => shareOnX(shareIo($), s))
-  }), h(Button, {
+  }), canFilm && h(Button, {
     key: "film",
     label: t.filmMake,
     variant: "secondary",
@@ -3134,7 +3182,7 @@ const register = (on) => {
     const ui = $.ui.resolve(e);
     const view = await read($, viewAtom);
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" }).catch(() => ({ value: false }))).value === true;
-    const tree = view.status === "ready" ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 }) : stateTree(ui, linesOf(view));
+    const tree = view.status === "ready" ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), canFilm: !await isOnWindows($), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 }) : stateTree(ui, linesOf(view));
     return pinned(e, withHome(ui, tree, { onHome: isHubOn ? () => goHome($) : null, title: words().pageTitle }));
   });
 };

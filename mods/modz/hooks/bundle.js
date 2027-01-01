@@ -10163,7 +10163,7 @@ const TR$6 = {
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
   hubNoRepo: "henüz dosya değişmedi",
-  hubUncommitted: (n) => `Son kayıttan beri ${n} dosya değişti`,
+  hubUncommitted: (n) => `son kayıttan beri ${n} dosya değişti`,
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };

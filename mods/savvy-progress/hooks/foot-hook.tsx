@@ -14,6 +14,7 @@ import { groundSeen } from './foot-ground'
 import type { FootProps } from './foot-client'
 import type { GroundProps } from './foot-far'
 import { cells } from './foot-ink'
+import { inLight } from './foot-light'
 import type { LaidFacts } from './foot-lay'
 import type { LifeProps } from './foot-life'
 import type { PlanProps } from './foot-plan'
@@ -23,6 +24,7 @@ import type { Beat } from './foot-still'
 import { sceneBand, turf } from './foot-turf'
 import { footRoom } from './foot-room'
 import type { FootRoom } from './foot-room'
+import type { Inks } from './shore-ink'
 import { groundIn } from './sky-look'
 import { sceneFacts } from './strip'
 import type { SceneSpec } from './strip-scene'
@@ -84,19 +86,19 @@ function comers(props: FootProps, cols: number, { now, isMoved }: { now: number;
 // The scene's facts last drawn whole in this session, for a draw that fails. Only data is kept, never the tree: the
 // tree is built anew from them with the `$` of the draw at hand, so nothing of an older draw's is ever handed back.
 let lastSpec: SceneSpec | null = null
-// The ground's colour of that draw; none before the first.
-let lastGround: string | null = null
+// The shore's colours of that draw; none before the first.
+let lastInks: Inks | null = null
 
 /** A new session's scene is its own: nothing of the last one stands in for a draw that fails (presence.ts). */
 export const forgetFoot = (): void => {
   lastSpec = null
-  lastGround = null
+  lastInks = null
 }
 
-// The colour the backdrop shows behind the scene (foot-ground.ts), from what the skins mod tells of its look: what
+// The colours the backdrop shows behind the scene (foot-ground.ts), from what the skins mod tells of its look: what
 // the sky is mixed over, and whether the window is light. Both stand still for hours; reading them has the scene
-// drawn again when either changes. Skins not loaded or not read: Tidemark's ground in a dark window.
-async function groundOf($: EngineInterface, spec: SceneSpec): Promise<string> {
+// drawn again when either changes. Skins not loaded or not read: Tidemark's in a dark window.
+async function inksOf($: EngineInterface, spec: SceneSpec): Promise<Inks> {
   try {
     const ground = groundIn((await $.state.get({ plugin: 'skins', key: 'ground' })).value)
     const isLight = (await $.state.get({ plugin: 'skins', key: 'isLight' })).value === true
@@ -202,7 +204,7 @@ function beatOn($: EngineInterface, isAtWork: boolean, now: number): void {
   })
 }
 
-type Room = FootRoom & { now: number; ground: string | null; onBeat: (isAtWork: boolean) => void }
+type Room = FootRoom & { now: number; inks: Inks; onBeat: (isAtWork: boolean) => void }
 
 // What the cards say as last told their Client. Told again at most this often: each telling is a drawing the Client has
 // to answer in time, and the words change with every step of every agent.
@@ -221,11 +223,12 @@ function cardsOf(props: FootProps, now: number): FootProps {
 function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   const { Box, Client } = ui
   const { cols, from } = sceneBand(room.cols)
-  const props = footOf(spec, cols)
+  const { inks } = room
+  const props = inLight(footOf(spec, cols), spec.sky.phase, inks)
   const isMoved = isMovedByClients()
   const coming = comers(props, cols, { now: room.now, isMoved })
   const laid = laidOf(props)
-  const ground: GroundProps = { cols, laid, air: props.air }
+  const ground: GroundProps = { cols, laid, air: props.air, inks }
   const life: LifeProps = { ...ground, isLively: props.isLively }
   const plan: PlanProps = { cols, laid, isAllDone: laid.steps.length > 0 && laid.steps.every(state => state === 'done') }
   const layer = { position: 'absolute', left: from, bottom: 0, width: cols }
@@ -260,7 +263,7 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   const beat: Beat = { beat: motion.beat, t: motion.t }
   // What the Clients take is told in thousands: their words change all the time, the growth on the land should not.
   const spent = cards === null ? 0 : Math.ceil(JSON.stringify([live, cards]).length / 4000) * 4000
-  const rest = stillScene(ui, { props, ground, plan, life, ink: room.ground, isMoved, spent, beat })
+  const rest = stillScene(ui, { props, ground, plan, life, inks, isMoved, spent, beat })
   const lies = (key: string, boxes: unknown[]) => <Box key={key} {...layer} height={FOOT_ROWS.rest}>{boxes}</Box>
 
   // Painted in this order: the turf; the land and what stands on it; what moves there; each helper; the plan's road and
@@ -269,7 +272,7 @@ function footTree(ui: Ui, spec: SceneSpec, room: Room) {
   return (
     <Box width={0} height={1}>
       <Box key="scene" position="absolute" anchor="above" right={cells(room.right)} width={room.cols} height={FOOT_ROWS.rest}>
-        {turf(ui, room.cols)}
+        {turf(ui, room.cols, inks.sand2)}
         {lies('land', rest.back)}
         {live?.life ?? null}
         {props.helpers.flatMap((crab, i) => [lies(crab.id, rest.helpers[i] ?? []), live?.helpers[i] ?? null])}
@@ -345,12 +348,12 @@ export function onFoot(on: On): void {
     motion.beaten = null
     if (isMoveOnly && motion.isAtRest) await listenForWork($)
     const spec = isMoveOnly && lastSpec !== null ? lastSpec : await sceneFacts(stripIo($), SPEC_PX)
-    const ground = isMoveOnly && lastGround !== null ? lastGround : await groundOf($, spec)
+    const inks = isMoveOnly && lastInks !== null ? lastInks : await inksOf($, spec)
     platform ??= await platformOf($)
     tellScreen(platform, screen)
-    const tree = footTree(ui, spec, { ...roomOf(e.props), now, ground, onBeat: isAtWork => beatOn($, isAtWork, now) })
+    const tree = footTree(ui, spec, { ...roomOf(e.props), now, inks, onBeat: isAtWork => beatOn($, isAtWork, now) })
     lastSpec = spec
-    lastGround = ground
+    lastInks = inks
 
     return tree
   }).catch(async ($, e, next) => {
@@ -364,7 +367,7 @@ export function onFoot(on: On): void {
 
       const now = await $.clock.now()
 
-      return footTree(ui, lastSpec, { ...roomOf(e.props), now, ground: lastGround, onBeat: isAtWork => beatOn($, isAtWork, now) })
+      return footTree(ui, lastSpec, { ...roomOf(e.props), now, inks: lastInks ?? groundSeen(lastSpec.sky, 'dark', null), onBeat: isAtWork => beatOn($, isAtWork, now) })
     } catch (cause) {
       $.ui.log(`savvy-progress: the scene's last facts could not be drawn either: ${String(cause)}`, { to: 'debug' })
       return next(e)

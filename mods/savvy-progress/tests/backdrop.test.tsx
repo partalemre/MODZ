@@ -4,13 +4,15 @@
 import { expect } from 'claude-code/testing'
 
 import { litPart } from '../hooks/backdrop-light'
-import { backdropKey, backdropSvg, SKY_SCENE, worldSvg } from '../hooks/backdrop-scene'
+import { backdropKey, backdropSvg, SKY_SCENE } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { skyOf } from '../hooks/sun'
 import { test, SECOND, mainStart, setup } from './fixtures'
 
-// What the desktop draws of a scene of many short tags (look.md, Length): above this it can leave the scene out.
-const DESKTOP_ROOM = 55_000
+// What the desktop takes (docs/ENGINE-FACTS.md): so many characters at most. Many short tags fill it up sooner than a few
+// long ones, so the shore is few paths.
+const DESKTOP_ROOM = 80_000
+const TAGS_MOST = 320
 const NIGHT: BackdropSpec = { sky: { phase: 'night', at: 0.3 }, mood: 'sleeping' }
 const HEAVIEST: BackdropSpec = { sky: { phase: 'night', at: 0.3, weather: 'storm' }, mood: 'working' }
 const SPECS: BackdropSpec[] = [
@@ -32,9 +34,10 @@ test('every drawing is one the desktop takes: short enough, pure vector, ids wit
   for (const spec of SPECS) {
     const svg = backdropSvg(spec)
     expect(svg.length).toBeLessThan(DESKTOP_ROOM)
+    expect(svg.match(/<[a-z]/gi)?.length).toBeLessThan(TAGS_MOST)
+    expect(/undefined|NaN/.test(svg)).toBe(false)
     expect(/<image|<text|href|&|<!\[CDATA/.test(svg)).toBe(false)
     expect([...svg.matchAll(/ id="([^"]+)"/g)].every(found => found[1]?.includes('-'))).toBe(true)
-    expect(svg).toContain('preserveAspectRatio="xMidYMax slice"')
     expect(svg).toContain('@media (prefers-reduced-motion: reduce){*{animation:none!important}}')
     expect(svg).toContain(':root{color-scheme:light dark}')
   }
@@ -55,43 +58,46 @@ test('the sky says what the session does: embers and a glowing horizon while a t
   // Only the live horizon breathes.
   expect(working).toContain('class="b-hz b-breath"')
   expect(backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'happy' })).not.toContain('b-breath"')
+  // The lighthouse turns its lamp at work at any hour; at rest only when it is dark.
+  expect([working, resting, backdropSvg(NIGHT)].map(svg => svg.includes('class="b-beam"'))).toEqual([true, false, true])
 })
 
-test('a drawing made again later shows the clouds where they had got to, and steps them back out of sight', () => {
+test('a drawing made again later shows the clouds where they had got to, and their round has no end to see', () => {
   const day: BackdropSpec = { sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' }
   const later = backdropSvg({ ...day, at: 100_000 })
 
-  // Each cloud goes round at its own pace, the lower (nearer) ones faster, each placed on its round by the clock.
-  const rounds = [...later.matchAll(/\.b-c\d\{animation:b-c\d (\d+)s linear -100s infinite\}/g)].map(found => Number(found[1]))
+  // Each row of clouds goes round at its own pace, the nearer ones faster, each placed on its round by the clock.
+  const rounds = [...later.matchAll(/\.b-c\d\{animation:b-c\d ([\d.]+)s steps\(\d+,end\) -100s infinite\}/g)].map(found => Number(found[1]))
   expect(rounds).toHaveLength(3)
+  expect([...rounds].sort((a, b) => b - a)).toEqual(rounds)
   expect(new Set(rounds).size).toBe(3)
-  expect(backdropSvg({ ...day, at: 600_000 })).toContain(`linear -${600 % (rounds[0] ?? 1)}s infinite`)
-  expect(backdropSvg(day)).toContain('s linear -0s infinite')
   expect(backdropKey(day)).toBe(backdropKey({ ...day, at: 100_000 }))
-  // Each cloud leaves at the window's right edge and comes back from beyond its left one, in one stroke, and goes
-  // there a pixel at a time: a smooth run would paint it anew at every frame.
-  const steps = [...later.matchAll(/@keyframes b-c\d\{0%\{animation-timing-function:steps\((\d+),end\)\}[\d.]+%\{transform:translateX\((\d+)px\);animation-timing-function:steps\(1,end\)\}[\d.]+%\{transform:translateX\(-(\d+)px\);animation-timing-function:steps\((\d+),end\)\}\}/g)].map(found => found.slice(1).map(Number))
-  expect(steps).toHaveLength(3)
-  for (const [there = 0, right = 0, left = 0, home = 0] of steps) {
-    expect(there).toBe(right)
-    expect(home).toBe(left)
-    // The way round is the window's width and the cloud's own, so it is out of sight on both sides as it steps.
-    expect(right + left).toBeGreaterThan(1600 + 160)
-  }
+  // A round is as long as the tile the row is laid in, so its step back lands on the same picture.
+  const ways = [...later.matchAll(/@keyframes b-c(\d)\{to\{transform:translateX\((\d+)px\)\}\}/g)].map(found => found.slice(1).map(Number))
+  expect(ways).toHaveLength(3)
+  for (const [row, way] of ways) expect(later).toContain(`<pattern id="b-c-${row}" width="${way}"`)
 })
 
-test('the wind is seen: harder, the clouds hurry, it breathes over the window, leaves fly and the mill turns faster', () => {
-  const blown = (wind: 0 | 1 | 2) => worldSvg({ sky: { phase: 'day', at: 0.5, weather: 'cloudy', wind }, mood: 'sleeping' })
+test('whatever moves without end steps on one beat, and on a slower one while the session rests', () => {
+  const paces = (mood: BackdropSpec['mood']): Set<number> =>
+    new Set([...backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood }).matchAll(/animation:b-(?:c\d|w\d|boat|birds)\S* ([\d.]+)s steps\((\d+),end\)/g)].map(found => Math.round(Number(found[2]) / Number(found[1]))))
+
+  expect([...paces('working')]).toEqual([6])
+  expect([...paces('sleeping')]).toEqual([4])
+})
+
+test('the wind is seen: harder, the clouds hurry, it breathes over the window, leaves fly and the palms bend further', () => {
+  const blown = (wind: 0 | 1 | 2) => backdropSvg({ sky: { phase: 'day', at: 0.5, weather: 'cloudy', wind }, mood: 'sleeping' })
   const [still, breezy, windy] = [blown(0), blown(1), blown(2)]
-  const roundOf = (svg: string) => Number(/animation:b-c0 (\d+)s/.exec(svg)?.[1])
-  const count = (svg: string, piece: string) => svg.split(`class="${piece}"`).length - 1
+  const roundOf = (svg: string) => Number(/animation:b-c0 ([\d.]+)s/.exec(svg)?.[1])
+  const count = (svg: string, piece: string) => svg.split(`class="${piece}`).length - 1
 
   expect(roundOf(still)).toBeGreaterThan(roundOf(breezy))
   expect(roundOf(breezy)).toBeGreaterThan(roundOf(windy))
   expect([still, breezy, windy].map(svg => count(svg, 'b-breeze'))).toEqual([0, 2, 4])
   expect([still, breezy, windy].map(svg => count(svg, 'b-leaf') > 0)).toEqual([false, false, true])
-  const millOf = (svg: string) => Number(/b-sails" style="animation-duration:(\d+)s/.exec(svg)?.[1])
-  expect(millOf(still)).toBeGreaterThan(millOf(windy))
+  const bendOf = (svg: string) => Number(/@keyframes b-palm\{50%\{transform:rotate\((\d+)deg/.exec(svg)?.[1])
+  expect(bendOf(windy)).toBeGreaterThan(bendOf(still))
   // A new wind is a new drawing, or it would only show at the next change of hour.
   expect(new Set([0, 1, 2].map(wind => backdropKey({ sky: { phase: 'day', at: 0.5, wind: wind as 0 | 1 | 2 }, mood: 'sleeping' }))).size).toBe(3)
 })
@@ -104,14 +110,14 @@ test('the moon stands in its own phase: new, growing on the right, full, waning 
   for (const phase of [1, 2, 3]) expect(pathOf(phase)).toMatch(/^M0 -20A20 20 0 0 1 0 20/)
   for (const phase of [5, 6, 7]) expect(pathOf(phase)).toMatch(/^M0 -20A20 20 0 0 0 0 20/)
   const night = (moon: number) => backdropSvg({ sky: { phase: 'night', at: 0.3, moon }, mood: 'sleeping' })
-  expect(night(0)).not.toContain('class="b-sun b-moon"')
-  expect(night(4)).toContain('class="b-sun b-moon"')
+  expect(night(0)).not.toContain('class="b-moon f-sun"')
+  expect(night(4)).toContain('class="b-moon f-sun"')
   expect(backdropKey({ sky: { phase: 'night', at: 0.3, moon: 2 }, mood: 'sleeping' })).not.toBe(backdropKey({ sky: { phase: 'night', at: 0.3, moon: 3 }, mood: 'sleeping' }))
 })
 
 test('snow and rain fall as a few whole sheets, each moving by one tile, never a clock for every drop', () => {
-  const falls = (weather: 'snow' | 'rain' | 'storm', wind: 0 | 2 = 0) => worldSvg({ sky: { phase: 'day', at: 0.5, weather, wind }, mood: 'sleeping' })
-  const sheets = (svg: string) => [...svg.matchAll(/<pattern id="b-f-\d" width="\d+" height="(\d+)" [^>]*matrix\(1 0 (-?[\d.]+) 1 0 0\)"><path class="(b-\w+) [^>]*>.*?--b-x:(-?\d+)px;--b-y:(\d+)px/g)].map(([, tall, lean, ink, x, y]) => ({ tall: Number(tall), lean: Number(lean), ink, x: Number(x), y: Number(y) }))
+  const falls = (weather: 'snow' | 'rain' | 'storm', wind: 0 | 2 = 0) => backdropSvg({ sky: { phase: 'day', at: 0.5, weather, wind }, mood: 'sleeping' })
+  const sheets = (svg: string) => [...svg.matchAll(/<pattern id="b-f-\d" width="\d+" height="(\d+)" [^>]*matrix\(1 0 (-?[\d.]+) 1 0 0\)"><path class="(b-\w+) [^>]*>[^]*?--b-x:(-?\d+)px;--b-y:(\d+)px/g)].map(([, tall, lean, ink, x, y]) => ({ tall: Number(tall), lean: Number(lean), ink, x: Number(x), y: Number(y) }))
 
   expect(sheets(falls('rain')).map(sheet => sheet.ink)).toEqual(['b-drop', 'b-drop'])
   expect(sheets(falls('snow')).map(sheet => sheet.ink)).toEqual(['b-flake', 'b-flake', 'b-flake'])
@@ -127,33 +133,37 @@ test('snow and rain fall as a few whole sheets, each moving by one tile, never a
   expect(Math.abs(sheets(falls('rain', 2))[0]?.x ?? 0)).toBeGreaterThan(Math.abs(sheets(falls('rain'))[0]?.x ?? 0) * 3)
 })
 
-test('the sky moves gently: the light breathes, a rare shooting star by night, a dull sky`s deck sways; at rest each is in its place', () => {
+test('the shore moves gently: the light breathes, the tide comes and goes, a rare shooting star by night; at rest each is in its place', () => {
   const night = backdropSvg({ ...NIGHT, at: 250_000 })
   const day = backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' })
-  const rain = backdropSvg({ sky: { phase: 'day', at: 0.5, weather: 'rain' }, mood: 'sleeping', at: 250_000 })
 
-  expect(day).toContain('<circle class="b-glow"')
-  expect(day).toMatch(/\.b-glow\{animation:b-glow \d+s steps\(\d+,end\) -0s infinite\}@keyframes b-glow\{50%\{opacity:\.\d+\}\}/)
-  // Placed on its beat by the clock, like every loop here: a drawing made again during a turn carries it on.
-  expect(night).toContain('.b-glow{animation:b-glow 11s steps(44,end) -8s infinite}')
+  for (const svg of [night, day]) for (const loop of ['b-glow', 'b-tide', 'b-road', 'b-w0']) expect([loop, new RegExp(`\\.${loop}\\{animation:${loop} [\\d.]+s steps\\(\\d+,end\\) -?[\\d.]+s infinite`).test(svg)]).toEqual([loop, true])
   // The shooting star crosses once a round, placed by the clock, and with no motion it is not there at all.
-  expect(night).toMatch(/<path class="b-meteor" style="animation-delay:-56s"/)
-  expect(night).toMatch(/\.b-meteor\{[^}]*opacity:0;animation:b-meteor 97s linear infinite\}/)
+  expect(night).toMatch(/<path class="b-meteor" style="animation-delay:-54s"/)
+  expect(night).toMatch(/\.b-meteor\{opacity:0;animation:b-meteor 98s/)
   expect(day).not.toContain('class="b-meteor"')
   expect(backdropSvg(HEAVIEST)).not.toContain('class="b-meteor"')
-  // The deck sways on its own round, placed by the clock; at rest it hangs where it is drawn.
-  expect(rain).toMatch(/<g class="b-sway" style="animation-duration:190s;animation-delay:-60s">/)
-  expect(rain).toMatch(/@keyframes b-sway\{to\{transform:translateX\(-\d+px\)\}\}/)
-  // Every one of these loops stops under reduced motion.
-  for (const svg of [night, day, rain]) expect(svg).toContain('@media (prefers-reduced-motion: reduce){*{animation:none!important}}')
 })
 
 test('stars come out at night only, and a dull sky hides them', () => {
   expect(backdropSvg(NIGHT)).toContain('class="b-star"')
-  // The moon has an ink for a light window too: its night is a pale blue, and only near white stands off that.
-  expect(backdropSvg(NIGHT)).toMatch(/\.b-moon\{fill:#FDFBF2\}[^]*prefers-color-scheme: dark[^]*\.b-moon\{fill:#E8E6DA\}/)
   expect(backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' })).not.toContain('class="b-star"')
   expect(backdropSvg(HEAVIEST)).not.toContain('class="b-star"')
+})
+
+test('the shore is whole at every hour: islands, a cape with its village and lighthouse, the sea and the beach', () => {
+  for (const { sky, mood } of SPECS) {
+    const svg = backdropSvg({ sky, mood })
+    for (const piece of ['class="f-isle0"', 'class="f-isle2"', 'class="f-house"', 'url(#b-sea)', 'url(#b-sand)', 'class="b-tide"', 'class="b-palm"']) expect([sky.phase, piece, svg.includes(piece)]).toEqual([sky.phase, piece, true])
+    // Every ink it names is in its style sheet, for a light window and a dark one.
+    const [light = '', dark = ''] = svg.split('@media (prefers-color-scheme: dark)')
+    for (const [, name] of svg.matchAll(/var\(--(\w+)\)/g)) for (const sheet of [light, dark]) expect(sheet).toContain(`--${name}:#`)
+  }
+})
+
+test('a season has its own drawing', () => {
+  const keys = (['spring', 'summer', 'autumn', 'winter'] as const).map(season => backdropKey({ sky: { phase: 'day', at: 0.5, season }, mood: 'sleeping' }))
+  expect(new Set(keys).size).toBe(4)
 })
 
 const MINUTE = 60 * SECOND

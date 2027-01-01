@@ -263,7 +263,7 @@ const thoughtSide = (crabs: Spot[], cols: number): number => {
 }
 
 // The unseen pads over every crab that stands and every step's mark, for the instance that hears the pointer: a
-// Client hears it only where it draws, and the marks are the land's, under the crabs (hooks/foot-land.tsx).
+// Client hears it only where it draws, and the marks are the land's, under the crabs (hooks/foot-turf.tsx).
 // A crab's pad is `hit-<its id>`, a step's `hit-s<its place>`.
 const padKey = (key: string): string => (key.startsWith('c:') ? `hit-${key.slice(2)}` : `hit-${key.replace(':', '')}`)
 const pads = (ui: Ui, at: { rows: number; spots: Spot[]; isOpen: boolean }) =>

@@ -1,10 +1,14 @@
-// Where the foot scene's landmarks stand (a windmill, a cabin, a pond with a duck) and what they look like. Every still
-// or living Client of the scene works the same places out from the same facts, so the mill's sails turn on its tower
-// and nothing grows in the pond. A place too full for one of them simply goes without it.
-import { cellWidth } from './foot-grain'
+// Where the foot scene's landmarks stand (a parasol or a beached boat, a campfire, a sandcastle with a gull about it) and
+// what they look like. Every drawer of the scene works the same places out from the same facts, so the flames burn on
+// their wood and nothing grows in the castle. A place too full for one of them simply goes without it.
+import { isSnowy } from './foot-air'
+import type { Air } from './foot-air'
+import { cellWidth, dotOf } from './foot-grain'
 import { FLAG, crabGround, flagWide, layout } from './foot-lay'
 import type { Laid } from './foot-lay'
-import { meets, seeded, spriteBoxes } from './foot-sprite'
+import { meets, seeded } from './foot-sprite'
+import { BIG } from './shore-things'
+import type { Big } from './shore-things'
 
 type Span = [from: number, to: number]
 
@@ -25,30 +29,35 @@ export function clearOf(laid: Laid, cols: number): Span[] {
   ]
 }
 
-const sprite = (rows: readonly string[]) => (inks: Record<string, string>) => ({ boxes: spriteBoxes(rows, inks), tall: rows.length, wide: rows[0]?.length ?? 0 })
+/** How far to each side a landmark reaches, how far up the sand it stands and the points a pixel of it takes. */
+export const MARKS = {
+  shade: { half: 26, lift: 6, dot: 2 },
+  castle: { half: 24, lift: 4, dot: 2 },
+  fire: { half: 18, lift: 4, dot: 2 },
+} as const
+export type Mark = keyof typeof MARKS
+export type Landmarks = Partial<Record<Mark, number>>
 
-/** The windmill: its tower's sprite; its sails turn about `hub` pixels over its foot, `arm` squares long (hooks/foot-life.tsx). */
-export const MILL = {
-  half: 19, lift: 4, dot: 1.5, hub: 10.5, arm: 4,
-  sprite: sprite(['....rr....', '...rrrq...', '..rrrrqq..', '..wwwwvv..', '..wwwwvv..', '..wyywvv..', '..wyywvv..', '..wwwwvv..', '..wwwwvv..', '.wwwwwvvv.', '.wwwddvvv.', '.wwwddvvv.', '.wwwddvvv.']),
-}
-/** The cabin: a pitched roof, a lit window by night and a chimney whose smoke rises from `flue`. */
-export const CABIN = {
-  half: 14, lift: 3, dot: 1.5, flue: { x: 6, lift: 18 },
-  sprite: sprite(['............qq..', '......rr....qq..', '....rrrrrr..qq..', '..rrrrrrrrrrqq..', 'rrrrrrrrrrrrrrrr', '.wwwwwwwwwwwwvv.', '.wyywwddwwyywvv.', '.wyywwddwwyywvv.', '.wwwwwddwwwwwvv.', '.wwwwwddwwwwwvv.']),
-}
-export const POND = { half: 24 }
+const WARM: readonly Air['season'][] = ['spring', 'summer']
+/** What stands at a landmark's place: under a warm dry sky a parasol, else a boat drawn up; in snow a crab of snow. */
+export const standing = (mark: Mark, air: Air): Big =>
+  mark === 'shade' ? (WARM.includes(air.season) && !isSnowy(air) ? 'umbrella' : 'boat') : mark === 'castle' && isSnowy(air) ? 'snowcrab' : mark
 
-export type Landmarks = { mill?: number; cabin?: number; pond?: number }
+/** Over the box's edge, how high a campfire's wood lies: the flames burn from there (hooks/foot-life.tsx). */
+export const hearth = (): number => MARKS.fire.lift + (BIG.fire.length - 1) * dotOf(MARKS.fire.dot)
+
 const TRIES = 24
+// In the order they are placed, each with its own tries.
+const PLACED = [['shade', 41], ['castle', 42], ['fire', 43]] as const
 
 /** Where each landmark stands: the first of its seeded tries that is clear of the crabs, the plan and the others. */
 export function landmarks(laid: Laid, cols: number): Landmarks {
   const wide = cols * cellWidth()
   const taken = clearOf(laid, cols)
   const found: Landmarks = {}
-  for (const [i, [name, half]] of ([['mill', MILL.half], ['pond', POND.half], ['cabin', CABIN.half]] as const).entries()) {
-    const x = Array.from({ length: TRIES }, (_, k) => EDGE + half + seeded(k, 41 + i) * (wide - 2 * (EDGE + half))).find(at => at - half >= EDGE && !meets(at, half, taken))
+  for (const [name, salt] of PLACED) {
+    const { half } = MARKS[name]
+    const x = Array.from({ length: TRIES }, (_, k) => EDGE + half + seeded(k, salt) * (wide - 2 * (EDGE + half))).find(at => at - half >= EDGE && !meets(at, half, taken))
     if (x === undefined) continue
     found[name] = x
     taken.push([x - half, x + half])
@@ -59,4 +68,4 @@ export function landmarks(laid: Laid, cols: number): Landmarks {
 
 /** The landmarks' own ground, where nothing else grows. */
 export const landmarkSpans = (at: Landmarks): Span[] =>
-  ([[at.mill, MILL.half], [at.pond, POND.half], [at.cabin, CABIN.half]] as const).flatMap(([x, half]): Span[] => (x === undefined ? [] : [[x - half, x + half]]))
+  (Object.entries(at) as [Mark, number][]).map(([name, x]): Span => [x - MARKS[name].half, x + MARKS[name].half])

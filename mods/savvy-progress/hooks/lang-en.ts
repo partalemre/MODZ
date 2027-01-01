@@ -24,7 +24,7 @@ const crewSay = (c: CrewCount): string => {
 
 export const en: Strings = {
   pane: 'Agents',
-  backdropAlt: 'The sky and far hills of the session strip, by the hour: embers rise while Claude works',
+  backdropAlt: 'A shore at the hour and in the weather outside: embers rise while Claude works',
   command: 'Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task',
   cost: 'Cost',
   tokens: 'Tokens',

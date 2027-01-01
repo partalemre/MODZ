@@ -101,7 +101,7 @@ function palm(x: number, y: number, size: number, lean: number, late: number): s
 export const palms = (sand: (x: number) => number): string => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, rnd(i, 61) * 4)).join('')
 
 // How long a palm's sway takes and how far it goes, by the wind.
-const SWAY = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 1.6, deg: 10 }] as const
+const SWAY = [{ seconds: 5, deg: 3 }, { seconds: 3, deg: 6 }, { seconds: 2, deg: 10 }] as const
 /** The land's loops. */
 export function landCss(sky: Sky, seconds: number): string {
   const sway = SWAY[sky.wind ?? 0] ?? SWAY[0]

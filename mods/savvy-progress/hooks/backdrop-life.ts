@@ -1,4 +1,4 @@
-import { loop } from './shore-draw'
+import { loop, loopIn } from './shore-draw'
 import type { InkName } from './shore-ink'
 import type { Sky } from './sun'
 
@@ -14,9 +14,10 @@ const ROUND = 118
 const birds = (seconds: number): string =>
   `<g class="b-birds s-bird" style="animation-delay:-${(seconds + 30) % ROUND}s"><path class="b-flapa" d="${wings(6)}"/><path class="b-flapb" d="${wings(-2)}"/></g>`
 
-const LEAVES = [[0.06, 380, 7], [0.2, 620, 9], [0.34, 480, 6.4], [0.52, 700, 8], [0.7, 300, 7.4], [0.86, 560, 8.6]] as const
+const LEAVES = [[0.06, 380, 7], [0.2, 620, 9], [0.34, 480, 6], [0.52, 700, 8], [0.7, 300, 7], [0.86, 560, 9]] as const
 const LEAF_INKS: readonly InkName[] = ['roof', 'lamp', 'leaf1']
-const leaves = (): string => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="animation-duration:${seconds}s;animation-delay:-${(late * seconds).toFixed(1)}s"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? 'roof'}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join('')
+// A leaf crosses the window in seconds, so it moves four times in a beat (its way is in four stretches, each a round's steps).
+const leaves = (): string => LEAVES.map(([late, y, seconds], i) => `<g class="b-leaf" style="${loopIn('b-leaf', seconds, 1, Math.round(late * seconds))}"><path class="f-${LEAF_INKS[i % LEAF_INKS.length] ?? 'roof'}" d="M0 ${y}q7-7 15 0q-8 6-15 0z"/></g>`).join('')
 
 /** What flies in the picture's air under `sky`; the clock `seconds` places it on its way. */
 export function flyers(sky: Sky, seconds: number): string {
@@ -30,5 +31,5 @@ export function flyers(sky: Sky, seconds: number): string {
 export const lifeCss = `.b-birds path{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.b-birds{${loop('b-birds', ROUND)};transform:translate(-120px,270px)}
 @keyframes b-birds{from{transform:translate(-120px,290px)}to{transform:translate(1980px,150px)}}
 .b-flapa{animation:b-flap .667s steps(1,end) infinite}.b-flapb{opacity:0;animation:b-flap .667s steps(1,end) -.333s infinite}@keyframes b-flap{0%{opacity:1}50%{opacity:0}}
-.b-leaf{opacity:0;animation:b-leaf 8s linear infinite}@keyframes b-leaf{0%{transform:translate(-40px,0);opacity:0}8%,90%{opacity:.9}30%{transform:translate(480px,-46px)}60%{transform:translate(980px,30px)}100%{transform:translate(1660px,-20px);opacity:0}}
+.b-leaf{opacity:0}@keyframes b-leaf{0%{transform:translate(-40px,0);opacity:0}25%{transform:translate(390px,-46px);opacity:.9}50%{transform:translate(820px,10px);opacity:.9}75%{transform:translate(1240px,28px);opacity:.8}100%{transform:translate(1660px,-20px);opacity:0}}
 `

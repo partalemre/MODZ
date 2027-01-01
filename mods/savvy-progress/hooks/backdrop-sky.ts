@@ -1,4 +1,4 @@
-import { downward, fromFoot, loop, loopIn, n1, rnd, times } from './shore-draw'
+import { downward, fromFoot, loop, loopSlow, n1, rnd, times } from './shore-draw'
 import { SEA } from './backdrop-land'
 
 // The sky of the backdrop (backdrop-scene.ts) behind everything in it: its colours from the zenith to the horizon, and by
@@ -31,6 +31,6 @@ export function stars(seconds: number): string {
 }
 
 export const skyCss = `.b-star{fill:none;stroke:#fff;stroke-linecap:round}
-.b-tw{${loopIn('b-tw', 6, 2)}}@keyframes b-tw{50%{opacity:.2}}
+.b-tw{${loopSlow('b-tw', 6, 2)}}@keyframes b-tw{50%{opacity:.2}}
 .b-meteor{opacity:0;${loop('b-meteor', METEOR_S)}}@keyframes b-meteor{0%,98.9%{opacity:0;transform:none;animation-timing-function:steps(1,end)}99%{opacity:.8;transform:none;animation-timing-function:linear}100%{opacity:0;transform:translate(-170px,66px)}}
 `

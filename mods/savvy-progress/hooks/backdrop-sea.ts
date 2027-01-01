@@ -38,7 +38,7 @@ export function water(sky: Sky): { css: string; svg: string } {
   const hurry = [1, 0.7, 0.45][wind] ?? 1
 
   return {
-    css: times(ROWS, i => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), (60 - i * 4) * hurry)).join(''),
+    css: times(ROWS, i => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(''),
     svg: `${downward('b-sea', [[0, 'sea0'], [0.4, 'sea1'], [1, 'sea2']])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>${rows.join('')}`,
   }
 }
@@ -117,7 +117,7 @@ const TIDE = { seconds: 8, by: [8, 10, 15] }
 export function seaCss(sky: Sky, seconds: number): string {
   const by = TIDE.by[sky.weather === 'storm' ? 2 : (sky.wind ?? 0)] ?? 8
 
-  return `.b-road{${loop('b-road', 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn('b-bob', 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
+  return `.b-road{${loopIn('b-road', 2, 2, seconds)}}@keyframes b-road{50%{opacity:.25}}.b-bob{${loopIn('b-bob', 4, 2, seconds)}}@keyframes b-bob{50%{transform:translateY(-1.6px) rotate(2.4deg)}}
 .b-boat0{${loop('b-boat', BOATS[0].seconds)}}.b-boat1{${loop('b-boat', BOATS[1].seconds)}}@keyframes b-boat{from{transform:translateX(-60px)}to{transform:translateX(1700px)}}
 .b-tide{${loopIn('b-tide', TIDE.seconds, 2, seconds)}}@keyframes b-tide{0%,100%{transform:translateY(7px)}50%{transform:translateY(${7 - 2 * by}px)}}
 `

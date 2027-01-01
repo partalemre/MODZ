@@ -48,10 +48,13 @@ test('the hour moving on: every colour turns from the old hour`s, the moon sets 
   const dawn: BackdropSpec = { sky: { phase: 'dawn', at: 0.02, weather: 'clear' }, mood: 'sleeping' }
   const svg = backdropSvg(moving(night, dawn))
 
-  // From night's own inks to dawn's: the picture rests at dawn's. No bare `<` in the sheet, which would open a tag.
+  // From night's own inks to dawn's: the picture rests at dawn's. The engine refuses a backslash anywhere in the sheet,
+  // and a bare `<` would open a tag.
   const inkOf = (sky: BackdropSpec['sky']) => TIDEMARK_LOOK.inks(sky, 'dark').sand0
-  expect(svg).toMatch(new RegExp(`@keyframes b-hue-dark\\{from\\{[^}]*--sand0:${inkOf(night.sky)}`))
-  expect(svg).toMatch(new RegExp(`\\.b-root\\{[^}]*--sand0:${inkOf(dawn.sky)}[^}]*animation:b-hue-dark 9s`))
+  expect(svg).toContain(`--sand0:color-mix(in srgb,${inkOf(dawn.sky)} var(--b-t),${inkOf(night.sky)})`)
+  expect(svg).toContain('.b-root{--b-t:100%;animation:b-turn 9s steps(1,end) 0s backwards}')
+  expect(svg).toMatch(/@keyframes b-turn\{0%\{--b-t:0%\}1\.9%\{--b-t:1\.9%\}[^]*98\.1%\{--b-t:98\.1%\}\}/)
+  expect(svg).not.toContain('\\')
   expect(/<style>[^<]*<\/style>/.test(svg)).toBe(true)
   expect(svg).toContain('class="b-set"')
   expect(svg).toContain('animation:b-rise')
@@ -114,7 +117,7 @@ test('a piece both skies share stays put: through a change of hour under rain, o
   const rainyNight: BackdropSpec = { sky: { phase: 'night', at: 0.05, weather: 'rain' }, mood: 'sleeping' }
   const svg = backdropSvg(moving(rainyDusk, rainyNight))
 
-  expect(svg).toContain('@keyframes b-hue-dark')
+  expect(svg).toContain('@keyframes b-turn')
   expect(svg).not.toContain('class="b-cin"')
   expect(svg).not.toContain('class="b-fin"')
   expect(svg).not.toContain('class="b-wold"')

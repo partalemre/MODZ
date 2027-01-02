@@ -56,7 +56,7 @@ const doing = ({ kinds, moment }: Shot, i: number) => {
   return { lastKind: kinds?.[i] ?? 'edit', ...(isOver ? { history: [{ tool: 'Bash', target: '', at: NOW - 9000, endAt: NOW - 1000, isError: moment === 'fail' }] } : {}) }
 }
 const cueOf = ({ moment }: Shot, age: number) => (moment === 'step' || moment === 'done' ? { cue: { id: moment, kind: moment, steps: moment === 'step' ? [2] : [6], age } } : {})
-const specOf = (shot: Shot, done = 3) => ({
+const specOf = (shot: Shot, done = shot.done ?? 3) => ({
   width: 900,
   crew: shot.mood === 'working' ? [run({ id: 'main', isMain: true, model: 'claude-fable-5-2', trade: 'design', ...doing(shot, 0) })] : [],
   home: 'fable',
@@ -113,7 +113,7 @@ export function pageOf(shot: Shot, computer: Computer, ms = 0, isTold = true): s
   const laid = laidOf(stood)
   // The plan has just gone on a step: the crabs are on their way from the one before.
   const places = noPlaces()
-  const before = footOf(specOf(shot, 2), room.cols)
+  const before = footOf(specOf(shot, (shot.done ?? 3) - 1), room.cols)
   if (shot.moment === 'walk') onTheWay(before, laidOf(before), places, -1)
   if (shot.moment === 'walk') onTheWay(stood, laid, places, 0)
   const props = onTheWay(stood, laid, places, ms)

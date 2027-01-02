@@ -36,7 +36,7 @@ The nine in **bold** come with `starter`.
 | **Comfort** | `done-ping` | A notification when a long turn ends or Claude waits on you, a line when another session waits on you, optional sound packs. On the desktop it stays quiet unless tests failed or the turn ended on an error |
 | | `refusal-card` | When the model's safeguards flag your request and the turn stops, a card above the prompt shows what you asked, with one press that puts a `/feedback` false-positive report in the prompt box. Nothing is sent until you press Enter there and confirm Claude Code's own form |
 | | `reflect-mod` | Saves corrections worth keeping to your CLAUDE.md (this project by default); `/reflect-undo` takes the last one back out; `/mine` turns friction that repeats across past chats into ideas |
-| | **`skins`** | The living shore behind the chat, with the crabs on it or without; themes for the transcript, switched live with `/skin`; small ASCII scenes above the prompt. It never cuts output short and leaves MCP tool rows as they are |
+| | **`skins`** | The living view behind the chat, with the crabs on it or without: your place, season and hour, and its real weather if you allow it (`/skin place`, `/skin weather`); themes for the transcript, switched live with `/skin`; small ASCII scenes above the prompt. It never cuts output short and leaves MCP tool rows as they are |
 | | `wrapped` | Your year with Claude Code as a story (on macOS also as a video), read from your own transcripts: which agents did the work, month by month; it says what kind of work it was (Game, TypeScript file), and real names show only if you press for them |
 | | `terminal-browser` | A browser inside the terminal that the agent can drive. Terminal only; needs the external `terminal-browser` CLI |
 
@@ -67,7 +67,7 @@ The nine in **bold** come with `starter`.
 | `/reflect-pause` | `reflect-mod` | Pauses or resumes the check of your prompts |
 | `/reflect-undo` | `reflect-mod` | Takes the last saved rule back out of CLAUDE.md |
 | `/mine` | `reflect-mod` | Finds what keeps repeating in your recent chats |
-| `/skin [gallery\|name\|list\|off\|scene ...]` | `skins` | Opens the skin settings or switches a skin |
+| `/skin [gallery\|name\|list\|off\|scene ...]` | `skins` | Opens the skin settings or switches a skin; `/skin place <city>\|auto` moves the view, `/skin weather on\|off` has it follow the real weather |
 | `/wrapped [year]` | `wrapped` | Your year with Claude Code as a card; on macOS also as a video |
 | `/browser [url]` | `terminal-browser` | Opens the terminal browser (terminal only) |
 

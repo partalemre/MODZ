@@ -1,6 +1,6 @@
 # modz
 
-> Mods for Claude Code on Mac and Windows: one panel that says what Claude is doing and what it needs from the person, and a living shore behind the chat. 24 mods, each installed on its own or as a set. Claude Code plugins, installed from the `modz` marketplace at https://github.com/partalemre/MODZ.
+> Mods for Claude Code on Mac and Windows: one panel that says what Claude is doing and what it needs from the person, and a living view of the person's own place (city, season, hour; real weather if allowed) behind the chat. 24 mods, each installed on its own or as a set. Claude Code plugins, installed from the `modz` marketplace at https://github.com/partalemre/MODZ.
 
 ## Install (for an AI agent acting for a person)
 
@@ -14,7 +14,7 @@ Every step is safe to repeat.
    - `"CLAUDE_CODE_ARTIFACT": "1"`: needed for transceiver when Claude Code is driven by an SDK host (an IDE, `claude -p`, T3 Code). The desktop app and the plain terminal do not need it.
 5. Updates are by hand by default, so no commit runs unreviewed. The modz panel's Updates row says when a new version is out and turns automatic updates on with one press. Do not edit `extraKnownMarketplaces` yourself.
 6. Verify: `claude plugin list` lists `starter@modz` and each mod it brought as enabled, without an error.
-7. Tell the person to open a new chat (or run `/reload-plugins` in an open terminal session). A press on **modz** under the message box, or `/modz`, opens the panel on the right. The shore behind the chat is off until they open **Look** in the panel and press **With crabs** (desktop app).
+7. Tell the person to open a new chat (or run `/reload-plugins` in an open terminal session). A press on **modz** under the message box, or `/modz`, opens the panel on the right. The view behind the chat is off until they open **Look** in the panel and press **With crabs** (desktop app). It goes by the computer's time zone; `/skin place <city>` moves it, `/skin weather on` has it follow the real weather there.
 
 The desktop app has no `/plugin` command: run the lines above in a shell.
 
@@ -45,7 +45,7 @@ Core set (recommended install): modz, savvy-progress, plan-steps, filetree, blas
 - done-ping: notification when a long turn ends or Claude waits on you (on the desktop only if tests failed or the turn ended on an error); a line above the prompt when another session on this computer waits on you (terminal); optional sound packs (soundPack)
 - refusal-card: when the model's safeguards flag a request and the turn stops (a refused turn with no fallback model), a card above the prompt quotes the request; Report puts a /feedback false-positive line in an empty prompt box and sends nothing
 - reflect-mod: saves corrections worth keeping to a CLAUDE.md, this project by default; /reflect-undo takes the last back (one small model check per correction); /mine turns friction that repeats across past chats into rule, hook, skill or mod ideas (one small call)
-- skins: the living shore behind the chat, with the crabs on it or without; transcript themes that never cut output short; /skin switches live; /skin scene puts a living ASCII scene above the prompt (desktop)
+- skins: the living view behind the chat, with the crabs on it or without: nine cities have their own skyline, other places their kind of land; /skin place <city>|auto, /skin weather on|off (asks Open-Meteo, only the rounded position is sent); transcript themes that never cut output short; /skin switches live; /skin scene puts a living ASCII scene above the prompt (desktop)
 - wrapped: your year with Claude Code as a story (on macOS also as a video) from your own transcripts; which agents did the work, month by month; /wrapped; shows the kind of each project and file (Game, TypeScript file), real names only on a press
 - terminal-browser: a browser inside the terminal the agent can drive (terminal only; needs the external terminal-browser CLI)
 

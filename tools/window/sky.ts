@@ -1,5 +1,5 @@
 // The skies the window is shot under (tools/window): each by a short name, so a picture can be asked for and compared.
-export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; where?: string; force?: number; isWhite?: boolean; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'walk' | 'done'; steps?: number }
+export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; where?: string; force?: number; isWhite?: boolean; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'walk' | 'done'; steps?: number; done?: number }
 
 const BASE = { where: 'istanbul', at: 0.5, season: 'summer', isLight: false, helpers: 2, mood: 'working' } as const
 export const SHOTS: readonly Shot[] = [

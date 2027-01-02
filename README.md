@@ -7,9 +7,9 @@
 
 <h3 align="center">See what Claude is doing, and what it needs from you.</h3>
 
-<p align="center">Mods for Claude Code: one panel beside the chat, and a living shore behind it.<br>On Mac and Windows. Free, MIT.</p>
+<p align="center">Mods for Claude Code: one panel beside the chat, and behind it a living view of the place you are in.<br>On Mac and Windows. Free, MIT.</p>
 
-<p align="center"><img src="docs/img/window.jpg" alt="The Claude window at dusk. On the right the modz panel says Claude is working, nothing is needed from you now, 3 of 6 steps done. Behind the chat lies a shore, and on the message box three crabs walk the plan: Claude and its two helpers"></p>
+<p align="center"><img src="docs/img/window.jpg" alt="The Claude window at dusk in Istanbul. On the right the modz panel says Claude is working, nothing is needed from you now, 3 of 6 steps done, and how much of the allowance is left. Behind the chat lies the old city across the water, and on the message box three crabs walk the plan: Claude and its two helpers"></p>
 
 ## Install
 
@@ -31,19 +31,25 @@ That brings the nine core mods. To get all 24, write `everything` instead of `st
 
 ## What you get
 
-**The panel answers two questions first:** what is Claude doing, and does it need you. Below that, one line for each thing you may want to open.
+**The panel answers two questions first:** what is Claude doing, and does it need you. When a request is done it names the files that changed, and **Take it back** undoes them. What is left of your allowance is always in sight.
 
-<img src="docs/img/panel.jpg" alt="The panel in three moments. Claude at work: 3 of 6 steps done, two helpers out. It needs you: a failed test and a command that waits for a yes. The helpers it sent out: each one a crab with a name, its task, time and cost">
+<img src="docs/img/panel.jpg" alt="The panel in three moments. Claude at work: 3 of 6 steps done, two helpers out. It needs you: a failed test and a command that waits for a yes. Your turn: your last request, the three files it changed, and buttons to see what changed or take it back">
 
 **Nothing is lost behind your back.** A command that would delete work stops and shows what would go. You choose. A command that would lose nothing just runs.
 
 <img src="docs/img/held.jpg" alt="A held command, rm -rf old-forms. The card says it would delete 4 files that were never saved as a version, lists them, and offers Run anyway and Keep my work">
 
-**The shore is the progress bar.** The line on the message box is the plan: a tick for each finished step, a flag at the end. Claude is the big crab and its helpers walk beside it, each seen at its work: an edit is a tower of sand, a command a small screen, a search a hole in the sand. When a step is done they walk on to the next. The shore keeps your time of day and your season, and your weather too if you allow it; in Istanbul it is the Bosphorus.
+**The scene is the progress bar.** The line on the message box is the plan: a tick for each finished step, a flag at the end. Claude is the big crab and its helpers walk beside it, each seen at its work: an edit is a small tower, a command a screen, a search a hole in the ground. When a step is done they walk on to the next.
 
-<img src="docs/img/skies.jpg" alt="The same window four times: by day, at night, in snow, and by day in the light theme">
+<img src="docs/img/skies.jpg" alt="The same window in four seasons: cherry blossom in the light theme, autumn rain, snow, and a summer night">
 
-It is off until you choose it: open **Look** in the panel and press **With crabs**. The shore is drawn in the desktop app; in the terminal the panels are text.
+**The view is where you are.** The sky keeps your hour and your season, and the land is your own: nine cities have their skyline (Istanbul, Ankara, Izmir, London, Paris, Berlin, New York, San Francisco, Tokyo), and everywhere else gets its kind of land, from a mountain lake to a desert. The place comes from your computer's time zone. To be somewhere else, type a city under **Look › Customise › Place and weather**.
+
+<img src="docs/img/places.jpg" alt="Nine windows, nine places: Istanbul on a spring morning, London in the rain, Paris on an autumn evening, New York in snow, San Francisco in summer, Tokyo in cherry blossom, a lake by the mountains, a desert at sunset and a northern night">
+
+**Real weather, if you allow it.** With **Real weather** on, it rains behind the chat when it rains outside, and the grass turns white when snow lies. Only the place's position, rounded to a town's width, goes to [Open-Meteo](https://open-meteo.com): no account, nothing else.
+
+All of this is off until you choose it: open **Look** in the panel and press **With crabs**. It is drawn in the desktop app; in the terminal the panels are text.
 
 ## The mods
 
@@ -69,7 +75,7 @@ Each one installs, updates and switches off by itself. The nine in **bold** come
 | | Spending cap `session-budget` | Warns at 80% of the budget you set for a chat, asks at 100% |
 | | Ready after a break `cache-tax` | Says what coming back to a cold chat costs, and can keep it warm |
 | | Thinking level `effort-router` | How hard Claude thought; less for light requests, if you want |
-| **Comfort** | **Look** `skins` | The shore, and eight colour themes for the chat |
+| **Comfort** | **Look** `skins` | The view behind the chat, and eight colour themes |
 | | Notifications `done-ping` | A ping when a long turn ends or Claude waits for you |
 | | Remembered corrections `reflect-mod` | Turns your corrections into lasting rules, when you say so |
 | | False flag report `refusal-card` | If a turn is stopped wrongly, writes the report for you to send |
@@ -85,7 +91,7 @@ Most of them use no model tokens. [The reference](docs/REFERENCE.md) has the res
 - **Updates are yours to choose.** The panel says when a new version is out. Automatic updates are off until you turn them on under **Updates**. See [SECURITY.md](SECURITY.md).
 - **Where it was tried.** Claude Code 2.1.332 in the terminal and 2.1.330 in the desktop app. The automatic tests run on Linux and Windows.
 - **Remove it.** `claude plugin uninstall starter@modz --prune` takes the set away with everything it brought. One mod alone: `claude plugin uninstall <name>@modz`.
-- **The pictures** are drawn by the mods' own code from made-up work. [A 52-second film](https://partalemre.github.io/MODZ/#film) shows real recordings of an earlier look.
+- **The pictures** are drawn by the mods' own code from made-up work. So is [the 52-second film](https://partalemre.github.io/MODZ/#film).
 
 ## For AI agents
 
@@ -108,7 +114,7 @@ Merge settings into `~/.claude/settings.json`; never overwrite the file. The sam
 - **Seeing it.** An agent cannot see the desktop app, so `bin/modz shot [--pane] [--title t]` saves the Claude window as a PNG, even when another window covers it. Mods load when a session starts: to look at fresh code, open a new session in its own window and shoot it with `--title`.
 - **Releases.** No mod sets `version`: Claude Code then versions each one by its commit, so every push to `main` reaches every user who updates (or opted into auto-update). Keep it that way; a pinned `version` stops updates until someone bumps it.
 - **Types.** Claude Code writes its API types into `.claude-plugin/types/` beside a mod it hot-reloads. Each mod's `tsconfig.json` extends them, so `tsc -p mods/<name>` type-checks that mod.
-- **The pictures here.** `bun tools/site/pictures.ts` draws the images in `docs/img` again from the mods as they are. Run it when the scene or the panel changes.
+- **The pictures here.** `bun tools/site/pictures.ts` draws the images in `docs/img` again from the mods as they are, and `bun tools/site/film.ts <out-dir>` the film. Run them when the scene or the panel changes.
 - **Kit gallery.** `tools/kit-gallery` draws every kit component; its tests check contrast in both themes.
 - **Design rules.** [DESIGN.md](DESIGN.md) (in Turkish) covers colour, type, components and the rules every mod follows.
 

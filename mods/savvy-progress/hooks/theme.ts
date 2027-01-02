@@ -68,7 +68,7 @@ const rulesOf = (side: 0 | 1): string => {
 export const TIDEMARK_CSS = `<style>
 ${rulesOf(0)}
 @media (prefers-color-scheme: dark){${rulesOf(1)}}
-.live{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+.live{animation:p 1.8s steps(9,end) infinite}@keyframes p{50%{opacity:.35}}
 .chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>`

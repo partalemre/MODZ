@@ -43,12 +43,12 @@ const ONCE = `
 `
 
 export const SCENE_CSS = `<style>${ONCE}
-.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
+.br{animation:br 2.8s steps(14,end) infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}
 .lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
-.now{transform-box:fill-box;transform-origin:center;animation:now 1.8s ease-in-out infinite}
+.now{transform-box:fill-box;transform-origin:center;animation:now 1.8s steps(9,end) infinite}
 @keyframes now{50%{transform:scale(1.35);opacity:.5}}
-.d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}
+.d1,.d2,.d3{animation:dot 1.6s steps(5,end) infinite}.d2{animation-delay:.192s}.d3{animation-delay:.384s}
 @keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.6}30%{transform:translateY(-2.5px);opacity:1}}
 .car{animation:car 1.1s steps(1) infinite}@keyframes car{50%{opacity:0}}
 .ty1{animation:ty1 2s steps(1) infinite}.ty2{animation:ty2 2s steps(1) infinite}.ty3{animation:ty3 2s steps(1) infinite}

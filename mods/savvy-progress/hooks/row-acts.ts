@@ -21,16 +21,16 @@ const MORE: Record<Exclude<WorkKind, 'read' | 'edit' | 'run' | 'agent' | 'other'
 export const thoughtOf = (kind: WorkKind): string => (kind === 'read' || kind === 'edit' || kind === 'run' || kind === 'agent' || kind === 'other' ? THOUGHT[kind] : MORE[kind])
 
 export const ROW_CSS = `<style>
-.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
-.dropin{animation:dropin 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
-.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
-.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
+.swp{animation:swp 1.8s steps(9,end) infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
+.dropin{animation:dropin 1.8s steps(6,end) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s steps(11,end) infinite}@keyframes spin{50%{transform:scaleX(.15)}}
+.fly{animation:fly 1.8s steps(4,end) infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
+.trail{animation:trail 1.8s steps(4,end) infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
 .hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
-.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
-.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
+.mv-read,.mv-web{animation:hops 3.4s steps(4,end) infinite}.mv-search{animation:hops 1.7s steps(2,end) infinite}
+.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s steps(2,end) infinite}.mv-agent,.mv-other{animation:hops 4.2s steps(5,end) infinite}
 @keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
-.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
+.mv-message{animation:nod 2s steps(3,end) infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
 .wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
 @keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 .born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}

@@ -2854,7 +2854,7 @@ const PATHS = {
   other: '<circle cx="12" cy="12" r="3"/>'
 };
 const SPIN = [
-  ".spin{transform-box:view-box;transform-origin:12px 12px;animation:spin .9s linear infinite}",
+  ".spin{transform-box:view-box;transform-origin:12px 12px;animation:spin .9s steps(9,end) infinite}",
   "@keyframes spin{to{transform:rotate(360deg)}}"
 ].join("");
 const svg$1 = (size, style, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"><style>${style}</style>${body}</svg>`;
@@ -2870,20 +2870,20 @@ function toolIcon(kind, color, isRunning) {
 const fillOf = (color) => `fill="${color}"`;
 const thinkingIcon = (color) => svg$1(20, [
   ".core,.wave{transform-box:view-box;transform-origin:12px 12px}",
-  ".core{animation:breathe 1.6s ease-in-out infinite}",
-  ".wave{animation:wave 1.6s ease-out infinite}",
+  ".core{animation:breathe 1.6s steps(8,end) infinite}",
+  ".wave{animation:wave 1.6s steps(16,end) infinite}",
   "@keyframes breathe{0%,100%{transform:scale(.75);opacity:.7}50%{transform:scale(1.05);opacity:1}}",
   "@keyframes wave{from{transform:scale(1);opacity:.55}to{transform:scale(2.7);opacity:0}}"
 ].join(""), `<circle class="wave" cx="12" cy="12" r="4" fill="none" stroke="${color}" stroke-width="1"/><circle class="core" cx="12" cy="12" r="4" ${fillOf(color)}/>`);
 const toolUseIcon = (color) => svg$1(20, SPIN, `<circle cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-opacity=".18" stroke-width="2"/><circle class="spin" cx="12" cy="12" r="8" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 40"/>`);
 const respondingIcon = (color) => svg$1(20, [
-  ".bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .9s ease-in-out infinite}",
-  ".b2{animation-delay:.15s}.b3{animation-delay:.3s}",
+  ".bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .8s steps(4,end) infinite}",
+  ".b2{animation-delay:.2s}.b3{animation-delay:.3s}",
   "@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}"
 ].join(""), [5, 10.5, 16].map((x, i) => `<rect class="bar b${i + 1}" x="${x}" y="5" width="3" height="14" rx="1.5" ${fillOf(color)}/>`).join(""));
 const waitingIcon = (color) => svg$1(20, [
-  ".dot{transform-box:fill-box;transform-origin:center;animation:hop 1.1s ease-in-out infinite}",
-  ".d2{animation-delay:.15s}.d3{animation-delay:.3s}",
+  ".dot{transform-box:fill-box;transform-origin:center;animation:hop 1.1s steps(3,end) infinite}",
+  ".d2{animation-delay:.11s}.d3{animation-delay:.33s}",
   "@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}"
 ].join(""), [6, 12, 18].map((x, i) => `<circle class="dot d${i + 1}" cx="${x}" cy="13" r="2.2" ${fillOf(color)}/>`).join(""));
 const SPINNERS = {
@@ -5978,13 +5978,13 @@ const RULES = {
   "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
-  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s steps(9,end) infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s steps(18,end) infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s steps(4,end) infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s steps(8,end) infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
   "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
-  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
-  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s steps(5,end) infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s steps(3,end) infinite}.m-ticks>:nth-child(2){animation-delay:.288s}.m-ticks>:nth-child(3){animation-delay:.576s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
   "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };

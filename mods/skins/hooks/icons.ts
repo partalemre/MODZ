@@ -1,7 +1,8 @@
 import type { Kind } from './skin'
 
 // Vector icons and spinners for the surfaces that draw `Svg` (the desktop app). Each is a
-// whole SVG document; animation is CSS, which plays in the image the desktop draws.
+// whole SVG document; animation is CSS, which plays in the image the desktop draws. Its loops step about ten times a
+// second (DESIGN.md §5), delays included, so three bars change in the same frames.
 
 // Outline paths on a 24-unit grid.
 const PATHS: Readonly<Record<Kind, string>> = {
@@ -15,7 +16,7 @@ const PATHS: Readonly<Record<Kind, string>> = {
 }
 
 const SPIN = [
-  '.spin{transform-box:view-box;transform-origin:12px 12px;animation:spin .9s linear infinite}',
+  '.spin{transform-box:view-box;transform-origin:12px 12px;animation:spin .9s steps(9,end) infinite}',
   '@keyframes spin{to{transform:rotate(360deg)}}',
 ].join('')
 
@@ -45,8 +46,8 @@ const thinkingIcon = (color: string): string =>
     20,
     [
       '.core,.wave{transform-box:view-box;transform-origin:12px 12px}',
-      '.core{animation:breathe 1.6s ease-in-out infinite}',
-      '.wave{animation:wave 1.6s ease-out infinite}',
+      '.core{animation:breathe 1.6s steps(8,end) infinite}',
+      '.wave{animation:wave 1.6s steps(16,end) infinite}',
       '@keyframes breathe{0%,100%{transform:scale(.75);opacity:.7}50%{transform:scale(1.05);opacity:1}}',
       '@keyframes wave{from{transform:scale(1);opacity:.55}to{transform:scale(2.7);opacity:0}}',
     ].join(''),
@@ -64,8 +65,8 @@ const respondingIcon = (color: string): string =>
   svg(
     20,
     [
-      '.bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .9s ease-in-out infinite}',
-      '.b2{animation-delay:.15s}.b3{animation-delay:.3s}',
+      '.bar{transform-box:fill-box;transform-origin:center bottom;animation:eq .8s steps(4,end) infinite}',
+      '.b2{animation-delay:.2s}.b3{animation-delay:.3s}',
       '@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}',
     ].join(''),
     [5, 10.5, 16]
@@ -77,8 +78,8 @@ const waitingIcon = (color: string): string =>
   svg(
     20,
     [
-      '.dot{transform-box:fill-box;transform-origin:center;animation:hop 1.1s ease-in-out infinite}',
-      '.d2{animation-delay:.15s}.d3{animation-delay:.3s}',
+      '.dot{transform-box:fill-box;transform-origin:center;animation:hop 1.1s steps(3,end) infinite}',
+      '.d2{animation-delay:.11s}.d3{animation-delay:.33s}',
       '@keyframes hop{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}',
     ].join(''),
     [6, 12, 18].map((x, i) => `<circle class="dot d${i + 1}" cx="${x}" cy="13" r="2.2" ${fillOf(color)}/>`).join(''),

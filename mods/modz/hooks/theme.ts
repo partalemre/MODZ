@@ -61,7 +61,7 @@ export const LIGHT: Palette = paletteOf(true, {
 })
 
 // Breathing marks a live thing; DESIGN.md §5 allows one loop per surface, and it settles when work stops.
-export const MOTION_CSS = '.breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}'
+export const MOTION_CSS = '.breathe{animation:breathe 1.8s steps(9,end) infinite}@keyframes breathe{50%{opacity:.45}}'
 export const REDUCED = '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}'
 
 // An interactive Svg is drawn in a frame of its own; a frame whose colour scheme differs from the page's is painted

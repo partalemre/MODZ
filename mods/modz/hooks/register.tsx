@@ -26,6 +26,10 @@ import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
 import { wirePressLog } from './press-log'
+import { pageFileRefs, readFileRefs } from './pages/file-refs'
+import { pointOf } from './recent'
+import type { Recent } from './recent'
+import { wireRecent } from './recent-hooks'
 import { noteAnswer, openPane, showHub, stepAside } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
@@ -56,6 +60,11 @@ const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Up
 const unansweredAtom = atom({ plugin: 'modz', key: 'unanswered' } as const, null as string | null)
 // The first-time card, mirrored from `$.store` the same way; not due until the store has said so.
 const introAtom = atom({ plugin: 'modz', key: 'isIntroDue' } as const, false)
+// What came of the person's last request (recent-hooks.ts).
+const recentAtom = atom({ plugin: 'modz', key: 'recent' } as const, null as Recent | null)
+const CP_VIEW = { plugin: 'checkpoint', key: 'view' } as const
+const ACT = { plugin: 'modz', key: 'act' } as const
+const UNDO_PAGE = 'checkpoints'
 const LAYOUT_KEY = 'layout'
 const INTRO_KEY = 'isIntroSeen'
 const DEFAULT_COLUMNS = 80
@@ -111,6 +120,14 @@ async function openOrPoint($: EngineInterface, pane: string): Promise<void> {
   $.ui.toast(hubWords().inBand(card.title ?? String(mod)))
 }
 
+// The restore points, asked to take back what came of the last request: the page shows what would change and waits for
+// the yes, as its own button does. With no point of that request the page opens as it is.
+async function undoLast($: EngineInterface, askedAt: number): Promise<void> {
+  const ref = pointOf(await valueOf($.state.get(CP_VIEW)), askedAt)
+  await openOrPoint($, UNDO_PAGE)
+  if (ref !== null) await $.state.set(ACT, { page: UNDO_PAGE, action: 'undo', arg: ref, at: Date.now() })
+}
+
 // Each press of the hub, written where it is kept; a failed write is logged, never thrown into the drawing.
 // The press waits for the work, so the panel has swapped by the time it settles.
 function actionsOf($: EngineInterface): HubActions {
@@ -126,6 +143,8 @@ function actionsOf($: EngineInterface): HubActions {
     onFold: isOpen => run('folding upkeep', () => update($, upkeepAtom, () => isOpen)),
     onIntroSeen: () => run('putting the first-time card away', () => introSeen($)),
     onCopy: (text, press) => run('copying a line', () => copy($, text, press)),
+    onAsk: text => run('asking Claude', () => $.prompt.submit({ text, asUser: true })),
+    onUndoLast: askedAt => run('taking the last request back', () => undoLast($, askedAt)),
   }
 }
 
@@ -169,11 +188,13 @@ async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
 async function partsOf($: EngineInterface): Promise<Parts> {
   // Side by side, each atom still read so it redraws the hub (the beat, cards.ts, for that alone); hud-pro says when
   // its Usage pane hosts the other meter mods.
-  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue, recent] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
     $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false })), marketSoon(diskOf($)), read($, unansweredAtom), $.clock.now().catch(() => Date.now()), read($, updatesAtom), read($, upkeepAtom),
-    valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), read($, introAtom)])
+    valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), read($, introAtom), read($, recentAtom)])
+  // Its files open on a press and show a card under the pointer: read only while there are some to name.
+  const files = recent !== null && recent.files.length > 0 ? pageFileRefs($, await readFileRefs($), recent.files) : undefined
 
-  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue }
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue, recent, ...(files ? { files } : {}) }
 }
 
 // The hub's facts and its frame (theme, village) side by side: one round of waiting, not two.
@@ -351,6 +372,7 @@ export const register: Register = (on, options) => {
   wireLife(on, options)
   stageHooks(on)
   wireCards(on)
+  wireRecent(on)
   wireUpkeep(on)
   paneHooks(on)
   wireFilesPage(on)

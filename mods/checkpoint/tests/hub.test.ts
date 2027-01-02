@@ -75,7 +75,7 @@ test('the hub card counts the checkpoints there at session start, and is rewritt
   const world = worldOf({ refs: refsOf(12) })
   await start($, on, world)
   const first = await greeted($)
-  expect(first).toMatchObject({ pane: 'checkpoints', detail: '12 geri dönüş noktası', tone: 'ok' })
+  expect(first).toMatchObject({ pane: 'checkpoints', detail: '12 nokta', tone: 'ok' })
 
   await $.command.run({ command: 'checkpoints', args: '' })
   expect((await hub($)).at).toBe(first.at)
@@ -87,11 +87,11 @@ test('a count written while the start still lists is newer, and stays', { plugin
   await start($, on, world)
   for (let tries = 0; tries < 200 && world.late !== undefined; tries++) await hub($)
   await $.command.run({ command: 'checkpoints', args: '' })
-  expect(await greeted($)).toMatchObject({ detail: '3 geri dönüş noktası' })
+  expect(await greeted($)).toMatchObject({ detail: '3 nokta' })
 
   answer(refsOf(2))
   for (let tries = 0; tries < 20; tries++) await hub($)
-  expect(await hub($)).toMatchObject({ detail: '3 geri dönüş noktası' })
+  expect(await hub($)).toMatchObject({ detail: '3 nokta' })
 })
 
 test('with no checkpoints the card is idle and empty, and a folder without a repo gets none made at start', { plugins: [modz] }, async ($: any, on: any) => {
@@ -132,7 +132,7 @@ test('with the hub on the opened pane reports itself shown, and steps aside when
 test('the card and the open match are pure', () => {
   setLang('tr')
   expect(hubOf([])).toEqual({ detail: '', tone: 'idle' })
-  expect(hubOf([{ ref: 'r', commit: 'c', at: 0, label: 'x' }])).toEqual({ detail: '1 geri dönüş noktası', tone: 'ok' })
+  expect(hubOf([{ ref: 'r', commit: 'c', at: 0, label: 'x' }])).toEqual({ detail: '1 nokta', tone: 'ok' })
   expect(isOpenFor({ pane: 'checkpoints', at: 1 }, 'checkpoints')).toBe(true)
   expect(isOpenFor({ pane: 'replay' }, 'checkpoints')).toBe(false)
   expect(isOpenFor(null, 'checkpoints')).toBe(false)

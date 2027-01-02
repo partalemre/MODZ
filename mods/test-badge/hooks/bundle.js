@@ -174,6 +174,7 @@ ${commands.join(`
     yes: "Evet, çalıştır",
     no: "Hayır"
   },
+  fixLabel: "Claude düzeltsin",
   fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
   fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   ci: {
@@ -313,6 +314,7 @@ ${commands.join(`
     yes: "Yes, run them",
     no: "No"
   },
+  fixLabel: "Ask Claude to fix it",
   fixSuggestion: "Fix the failing checks test-badge found",
   fixContext: (command, root) => `test-badge ran \`${command}\` in ${root} and it failed. Output:`,
   ci: {
@@ -1774,17 +1776,18 @@ const SEP = " · ";
 const TONE_RANK = { idle: 0, ok: 1, live: 2, warn: 3, bad: 4 };
 function hubWith(badge, ci) {
   const local = hubOf(badge);
+  const ask = local.tone === "bad" ? { ask: { label: words().fixLabel, text: words().fixSuggestion } } : {};
   const line = ci === null ? "" : ciLine(ci);
   if (ci === null || line === "")
-    return local;
+    return { ...local, ...ask };
   const both = local.detail === "" ? line : `${local.detail}${SEP}${line}`;
   const tone = TONE_RANK[ciTone(ci)] > TONE_RANK[local.tone] ? ciTone(ci) : local.tone;
-  return { detail: both.length <= DETAIL_MAX ? both : line, tone };
+  return { detail: both.length <= DETAIL_MAX ? both : line, tone, ...ask };
 }
 function hubCardOf(spec) {
   const shown = hubWith(spec.badge, spec.ci);
   const { standing } = spec;
-  if (standing !== undefined && standing.detail === shown.detail && standing.tone === shown.tone)
+  if (standing !== undefined && standing.detail === shown.detail && standing.tone === shown.tone && standing.ask?.text === shown.ask?.text)
     return null;
   return { pane: HUB_PANE, ...shown, at: spec.at };
 }

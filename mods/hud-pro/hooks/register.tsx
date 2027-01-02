@@ -6,7 +6,7 @@ import { HIDDEN_KEY, onCommand } from './command'
 import { forecastsFrom, forgetBreakdown } from './context'
 import { breakdownView, onDraw } from './draw-hook'
 import { accountHistory, addSample, hasLimitsMoved, isHistory, mergeHistory } from './history'
-import { EMPTY_HUB, HUB_PANE, hubOf } from './hub'
+import { EMPTY_HUB, HUB_PANE, hubOf, metersOf } from './hub'
 import { setLang } from './lang'
 import { withMemory } from './memory'
 import { gaugeViews } from './model'
@@ -56,9 +56,10 @@ async function record($: EngineInterface, fresh: HudUsage): Promise<void> {
 async function writeHub($: EngineInterface, usage: HudUsage, isFirst = false): Promise<void> {
   const nowMs = await $.clock.now()
   const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs })
+  const meters = metersOf(usage)
   const current = await read($, hubAtom)
-  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone) return
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at: nowMs }))
+  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone && isSame(current.meters ?? [], meters)) return
+  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, ...(meters.length === 0 ? {} : { meters }), at: nowMs }))
 }
 
 async function noticeHigh($: EngineInterface, fresh: HudUsage): Promise<void> {

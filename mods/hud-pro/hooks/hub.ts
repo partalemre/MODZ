@@ -1,10 +1,11 @@
 import { clockText } from './forecast'
 import { CONTEXT, CONTEXT_WARN, FIVE_HOUR, isFull, percentText } from './format'
+import { lang } from './lang'
 import type { Pace } from './pace'
 import { pageWords } from './page-words'
 import { usageWords } from './usage-words'
 import { longLabels, paceWords, words } from './words'
-import type { HubCard, HubTone, HudGauge, HudUsage } from '../types'
+import type { HubCard, HubMeter, HubTone, HudGauge, HudUsage } from '../types'
 
 // The MODZ main panel's view of this mod (DESIGN.md §9): a one-line card under `hub`, and the
 // open request it writes to `modz.open` when its row is pressed.
@@ -52,6 +53,21 @@ export function hubOf(usage: HudUsage | null, told: { pace: Pace | null; nowMs: 
   const memory = memoryWarning(usage)
 
   return { detail: [...detail, ...(memory === '' ? [] : [memory])].join(' · '), tone: memory !== '' && hubTone(five) === 'idle' ? 'warn' : hubTone(five) }
+}
+
+const upperFirst = (text: string): string => text.slice(0, 1).toLocaleUpperCase(lang() === 'tr' ? 'tr' : 'en') + text.slice(1)
+
+// The same allowances and the chat's memory as the hub's bars: what is left of each, in whole percents, so a bar moves
+// (and the hub is drawn again) only when its number does.
+export function metersOf(usage: HudUsage | null): HubMeter[] {
+  return [FIVE_HOUR, SEVEN_DAY, CONTEXT].flatMap(id => {
+    const gauge = usage?.gauges.find(one => one.id === id)
+    if (gauge === undefined) return []
+    const used = Math.min(100, Math.max(0, Math.round(gauge.percent)))
+    const memory = used >= CONTEXT_WARN ? 'warn' : 'idle'
+
+    return [{ label: upperFirst(longLabels()[id] ?? id.replace(/_/g, ' ')), left: 100 - used, tone: id === CONTEXT ? memory : (hubTone(used) as HubMeter['tone']) }]
+  })
 }
 
 // The chat's memory past the point where summarizing pays: said on the card, in the warning tone, since the line

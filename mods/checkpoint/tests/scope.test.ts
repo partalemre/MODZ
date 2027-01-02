@@ -161,14 +161,14 @@ test('the list and the count stay with the chat\'s folder while a helper works i
   const hub = async () => (await $.command.run({ command: 'modz-hub', args: '' })).text
   // The start does not wait for the card: asked again until it is there.
   for (let tries = 0; tries < 200 && (await hub()) === 'undefined'; tries++);
-  expect(await hub()).toBe('1 geri dönüş noktası')
+  expect(await hub()).toBe('1 nokta')
 
   // The helper's copy holds two points of its own, and the engine answers its folder while it works.
   await $.prompt.submit({ text: 'split the work', ...PROMPT })
   fake.cwd = HELPER_COPY
   fake.refs = `${scopeOf(HELPER_COPY, 'sess-1')}1\tc8\t300\thelper\n${scopeOf(HELPER_COPY, 'sess-1')}2\tc9\t200\thelper`
   await $.tool.call({ tool: 'Write', file_path: `${HELPER_COPY}/a.ts`, agentId: 'a1' })
-  expect(await hub()).toBe('1 geri dönüş noktası')
+  expect(await hub()).toBe('1 nokta')
 
   // The page asks git about the chat's own folder, whatever folder the engine answers now.
   await $.command.run({ command: 'checkpoints', args: '' })

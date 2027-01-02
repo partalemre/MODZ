@@ -70,13 +70,13 @@ test('the hub line says a note is ready until a conversation takes it', { plugin
   await measure($, 42)
   const card = await hubCardOf($)
 
-  expect(card).toMatchObject({ pane: 'handoff', detail: 'chat memory 42% full · note for the next chat ready', tone: 'ok', title: 'Handoff', icon: 'flag', section: 'meter' })
+  expect(card).toMatchObject({ pane: 'handoff', detail: 'note ready', tone: 'ok', title: 'Handoff', icon: 'flag', section: 'meter' })
   expect(card.detail.length).toBeLessThanOrEqual(120)
 
   await nextChat($, world, 's2')
   await measure($, 42)
   await takeNote($)
-  expect((await hubCardOf($)).detail).toBe('chat memory 42% full')
+  expect((await hubCardOf($)).detail).toBe('')
 })
 
 test('a stale note is skipped', async ($: any, on: any) => {

@@ -154,6 +154,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
 }
 
 test('a section whose every row stands in "Şu an" has no heading left', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
+  // Sections are named to somebody new to the panel: the first-time card is still up.
+  on('store.get', () => ({ value: undefined }))
   stubWorld(on, { enabled: ['modz', 'test-badge'] })
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await say($, 'tests', { pane: 'tests', detail: '42/42 geçti', tone: 'ok', at: 1 })
@@ -277,19 +279,18 @@ test('on first run the welcome comes first and no "calm" line stands above it', 
     const welcome = seen.findIndex(line => line.startsWith('Şimdilik yalnız bu panel kurulu'))
 
     expect(welcome).toBeGreaterThan(-1)
-    expect(seen.some(line => line.startsWith('Sakin'))).toBe(false)
+    expect(seen.some(line => /^(Sakin|Claude hazır)/.test(line))).toBe(false)
     expect(seen.slice(0, welcome).filter(line => line !== 'modz' && line !== '')).toEqual([])
   }
 })
 
-test('an idle hub with a mod installed still says it is calm', { timeoutMs: 20_000 }, async ($: any, on: any) => {
+test('an idle hub with a mod installed says Claude is ready', { timeoutMs: 20_000 }, async ($: any, on: any) => {
   stubWorld(on, { enabled: ['modz', 'test-badge'] })
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   const seen = await texts(await $.ui.mount({ ...PANE, surface: 'desktop' }))
 
-  expect(seen.some(line => line.startsWith('Sakin'))).toBe(true)
-  // The folded upkeep says what it holds beside its label, which stays the same word.
-  expect(seen).toContain('▸ Modlar')
+  expect(seen).toContain('Claude hazır')
+  expect(seen).toContain('▸')
 })
 
 test('the hub\'s own upkeep rows do not hide the first-run line', () => {
@@ -306,6 +307,6 @@ test('desktop: with nothing running but a row waiting, no "calm" line contradict
   const seen = await texts(await $.ui.mount({ ...PANE, surface: 'desktop' }))
 
   expect(seen).toContain('Seni bekleyenler')
-  expect(seen.some(line => line.startsWith('Sakin'))).toBe(false)
+  expect(seen).not.toContain('Claude hazır')
   expect(seen).not.toContain('Şu an')
 })

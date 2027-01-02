@@ -90,7 +90,8 @@ export type CiCard = { id: number; number: number; url: string; failing: CiCheck
 
 // The MODZ main panel's summary card (DESIGN.md §9): lo · Iris · Moss · Amber · Flare.
 export type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'
-export type HubCard = { pane: string; detail: string; tone: HubTone; at: number }
+// `ask`: a request the MODZ hub lets the person send Claude with one press, beside this card while it needs them.
+export type HubCard = { pane: string; detail: string; tone: HubTone; at: number; ask?: { label: string; text: string } }
 
 declare module 'claude-code' {
   interface PluginState {

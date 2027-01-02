@@ -38,14 +38,14 @@ test('a running turn says Claude works, and that nothing is asked; helpers left 
 })
 
 test('a plan whose turn has ended is not called work; what is left of it still shows, and a finished one says so', () => {
-  expect(said({ 'plan-steps': plan(2, 6, 'live') }, resting)).toMatchObject({ title: 'All quiet', progress: { done: 2, total: 6 } })
+  expect(said({ 'plan-steps': plan(2, 6, 'live') }, resting)).toMatchObject({ title: 'Claude is ready', progress: { done: 2, total: 6 } })
   expect(said({ 'plan-steps': plan(6, 6, 'ok') }, resting)).toMatchObject({ title: 'The plan is done', progress: null })
 })
 
 test('with no word of the chat itself the running rows alone say whether anything runs', () => {
   expect(turnOf(undefined)).toBeNull()
   expect(said({ 'plan-steps': plan(1, 3, 'live') }, undefined).title).toBe('Claude is working')
-  expect(said({}, undefined).title).toBe('All quiet')
+  expect(said({}, undefined).title).toBe('Claude is ready')
 })
 
 test('another chat that waits is said under the sentence, unless this one waits itself', () => {

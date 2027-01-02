@@ -10,9 +10,10 @@ type Ui = Record<string, any>
 
 // On first run nothing can run yet: the welcome (first-run.tsx) says what there is instead.
 export function leadArea(ui: Ui, view: HubView) {
-  const { Box, Svg, Text } = ui
+  const { Box, Button, Svg, Text } = ui
   if (view.isEditing || isFirstRun(view)) return null
-  const { title, line, isAlarm, isLineAlarm, progress } = view.lead
+  const { title, line, isAlarm, isLineAlarm, progress, canCarryOn } = view.lead
+  const words = hubWords().lead
   const bar = progress === null ? null : progressSvg(progress, view.theme)
 
   return (
@@ -22,9 +23,10 @@ export function leadArea(ui: Ui, view: HubView) {
       {progress === null || bar === null ? null : (
         <Box key="lead-plan" flexDirection="column" paddingTop={1}>
           <Svg key="lead-bar" source={bar.source} alt={bar.alt} width={bar.width} height={bar.height} />
-          <Text key="lead-steps">{hubWords().lead.steps(progress.done, progress.total)}</Text>
+          <Text key="lead-steps">{words.steps(progress.done, progress.total)}</Text>
         </Box>
       )}
+      {canCarryOn ? <Box key="lead-carry-on" flexDirection="row" paddingTop={1}><Button key="carry-on" label={words.carryOn} variant={view.isIntroDue ? 'secondary' : 'primary'} onPress={() => view.actions.onAsk(words.carryOnText)} /></Box> : null}
     </Box>
   )
 }

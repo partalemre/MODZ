@@ -173,8 +173,11 @@ const HUB = {
       elsewhere: (n) => n === 1 ? "Another chat is waiting for you." : `${n} other chats are waiting for you.`,
       finished: "The plan is done",
       finishedLine: (total) => total === 1 ? "Its one step is finished." : `All ${total} of its steps are finished.`,
-      quiet: "All quiet",
-      quietLine: "Nothing is running, and nothing is needed from you.",
+      quiet: "Claude is ready",
+      quietLine: "Write what you want in the message box.",
+      yourTurn: "Your turn",
+      carryOn: "Carry on",
+      carryOnText: "Carry on with the plan from where you left off.",
       steps: (done, total) => done === 0 ? `A plan of ${count$2(total, "step", "steps")}, none finished yet` : `${done} of ${count$2(total, "step", "steps")} done, ${total - done} to go`
     },
     intro: {
@@ -185,6 +188,19 @@ const HUB = {
       pickView: "Choose a view",
       done: "Got it"
     },
+    recent: {
+      title: "Your last request",
+      ended: {
+        answer: (when) => `Claude finished · ${when}`,
+        stopped: (when) => `You stopped it halfway · ${when}`,
+        failed: (when) => `It broke off halfway · ${when}`
+      },
+      changed: (n) => `${count$2(n, "file", "files")} changed`,
+      moreFiles: (n) => `and ${count$2(n, "more file", "more files")}`,
+      watch: "See what changed",
+      undo: "Take it back"
+    },
+    left: (percent) => `${percent}% left`,
     now: "Now",
     attention: "Needs you",
     folded: (titles) => foldedLine(titles, (n) => ` and ${count$2(n, "more page", "more pages")}`),
@@ -259,8 +275,11 @@ const HUB = {
       elsewhere: (n) => n === 1 ? "Başka bir sohbet seni bekliyor." : `Başka ${n} sohbet seni bekliyor.`,
       finished: "Plan bitti",
       finishedLine: (total) => total === 1 ? "Tek adımı da tamam." : `${total} adımın hepsi tamam.`,
-      quiet: "Sakin",
-      quietLine: "Çalışan iş yok, senden beklenen bir şey de yok.",
+      quiet: "Claude hazır",
+      quietLine: "Ne istediğini mesaj kutusuna yaz.",
+      yourTurn: "Sıra sende",
+      carryOn: "Devam et",
+      carryOnText: "Plana kaldığın yerden devam et.",
       steps: (done, total) => done === 0 ? `Planda ${total} adım var, henüz biten yok` : `${total} adımdan ${done} tanesi bitti, ${total - done} adım kaldı`
     },
     intro: {
@@ -271,6 +290,19 @@ const HUB = {
       pickView: "Manzara seç",
       done: "Anladım"
     },
+    recent: {
+      title: "Son isteğin",
+      ended: {
+        answer: (when) => `Claude işini bitirdi · ${when}`,
+        stopped: (when) => `İşi yarıda durdurdun · ${when}`,
+        failed: (when) => `İş yarıda kesildi · ${when}`
+      },
+      changed: (n) => `${n} dosya değişti`,
+      moreFiles: (n) => `ve ${n} dosya daha`,
+      watch: "Değişenleri gör",
+      undo: "Geri al"
+    },
+    left: (percent) => `%${percent} kaldı`,
     now: "Şu an",
     attention: "Seni bekleyenler",
     folded: (titles) => foldedLine(titles, (n) => ` ve ${n} sayfa daha`),
@@ -476,6 +508,23 @@ function progressOf$1(value) {
   const isCount = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
   return isCount(done) && isCount(total) && total > 0 && done <= total ? { done, total } : undefined;
 }
+const METERS_MAX = 3;
+const METER_TONES = ["idle", "warn", "bad"];
+function metersOf(value) {
+  const meters = (Array.isArray(value) ? value : []).flatMap((one) => {
+    const { label, left, tone } = one ?? {};
+    const name = textOf$5(label, TITLE_MAX$2);
+    if (name === undefined || typeof left !== "number" || !Number.isFinite(left))
+      return [];
+    return [{ label: name, left: Math.round(Math.min(100, Math.max(0, left))), tone: METER_TONES.includes(tone) ? tone : "idle" }];
+  });
+  return meters.length === 0 ? undefined : meters.slice(0, METERS_MAX);
+}
+function requestOf(value) {
+  const { label, text } = value ?? {};
+  const [named, said] = [textOf$5(label, TITLE_MAX$2), textOf$5(text, DETAIL_MAX)];
+  return named === undefined || said === undefined ? undefined : { label: named, text: said };
+}
 function cardOf$3(value) {
   if (typeof value !== "object" || value === null)
     return null;
@@ -490,6 +539,8 @@ function cardOf$3(value) {
     badge: textOf$5(card.badge, BADGE_MAX),
     live: liveOf$1(card.live),
     progress: progressOf$1(card.progress),
+    meters: metersOf(card.meters),
+    ask: requestOf(card.ask),
     isBandOnly: card.isBandOnly === true ? true : undefined
   };
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
@@ -1842,7 +1893,7 @@ function settingsTree(ui, view) {
 }
 
 const IDLE_DAYS = 30;
-const DAY_MS$2 = 24 * 60 * 60 * 1000;
+const DAY_MS$3 = 24 * 60 * 60 * 1000;
 const usageKey = (skill) => skill.name.includes(":") || skill.pluginName === undefined ? skill.name : `${skill.pluginName}:${skill.name}`;
 function lastUsedOf(usage, skill) {
   const use = usage[usageKey(skill)];
@@ -1867,10 +1918,10 @@ function weightsOf(facts) {
     const lastUsedAt = lastUsedOf(usage, skill);
     groups.set(key, { ...kept, skills: kept.skills + 1, tokens: kept.tokens + skill.tokens, lastUsedAt: lastUsedAt === null ? kept.lastUsedAt : Math.max(lastUsedAt, kept.lastUsedAt ?? 0) });
   }
-  const items = [...groups.values()].filter((one) => one.lastUsedAt === null || facts.now - one.lastUsedAt > IDLE_DAYS * DAY_MS$2).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
+  const items = [...groups.values()].filter((one) => one.lastUsedAt === null || facts.now - one.lastUsedAt > IDLE_DAYS * DAY_MS$3).sort((a, b) => b.tokens - a.tokens || a.name.localeCompare(b.name));
   return { items, tokens: items.reduce((sum, one) => sum + one.tokens, 0) };
 }
-const idleDays = (lastUsedAt, now) => Math.floor((now - lastUsedAt) / DAY_MS$2);
+const idleDays = (lastUsedAt, now) => Math.floor((now - lastUsedAt) / DAY_MS$3);
 function weightCard(weights, at) {
   const say = weightWords();
   const detail = weights.items.length === 0 ? say.noneShort : say.count(weights.items.length, weights.tokens);
@@ -2264,7 +2315,7 @@ function wireCards(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const KEPT = 300;
+const KEPT$1 = 300;
 const KEY_MAX = 48;
 const ID_SHOWN = 8;
 const ERROR_MAX = 200;
@@ -2289,7 +2340,7 @@ async function flush($) {
   const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
   const kept = (await $.fs.read(path).catch(() => "")).split(`
 `).filter(Boolean);
-  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT$1).join(`
 `)}
 `);
 }
@@ -2664,6 +2715,16 @@ function progressSvg(progress, theme) {
   const body = total <= pieces ? Array.from({ length: total }, (_, i) => rect(i * piece, piece - gap, i < done ? 1 : i === done ? BAR$3.now : BAR$3.rest)).join("") : rect(0, width, BAR$3.rest) + rect(0, Math.max(height, width * done / total), 1);
   return { source: inkDoc({ width, height: height + BAR$3.under, theme, ink: "plan", body }), alt: `${done}/${total}`, width, height: height + BAR$3.under };
 }
+const METER = { width: 96, height: 6, radius: 3, rest: 0.18, least: 3, box: 20 };
+const METER_INK = { idle: "ok", warn: "warn", bad: "danger" };
+function meterSvg(meter, theme) {
+  const { width, height, radius, box } = METER;
+  const ink = METER_INK[meter.tone];
+  const y = (box - height) / 2;
+  const rect = (w, opacity) => `<rect x="0" y="${y}" width="${w.toFixed(1)}" height="${height}" rx="${radius}" class="fg-${ink}" opacity="${opacity}"/>`;
+  const full = meter.left === 0 ? "" : rect(Math.max(METER.least, width * meter.left / 100), 1);
+  return { source: inkDoc({ width, height: box, theme, ink, body: rect(width, METER.rest) + full }), alt: "", width, height: box };
+}
 const ALARM = { warn: "warn", bad: "danger" };
 function glyphInk(role, card) {
   const hasNews = card !== null && (card.detail !== "" || card.live !== undefined);
@@ -2869,10 +2930,11 @@ function firstRun(ui, view) {
 }
 
 function leadArea(ui, view) {
-  const { Box, Svg, Text } = ui;
+  const { Box, Button, Svg, Text } = ui;
   if (view.isEditing || isFirstRun(view))
     return null;
-  const { title, line, isAlarm, isLineAlarm, progress } = view.lead;
+  const { title, line, isAlarm, isLineAlarm, progress, canCarryOn } = view.lead;
+  const words = hubWords().lead;
   const bar = progress === null ? null : progressSvg(progress, view.theme);
   return h(Box, {
     key: "lead",
@@ -2898,9 +2960,18 @@ function leadArea(ui, view) {
     height: bar.height
   }), h(Text, {
     key: "lead-steps"
-  }, hubWords().lead.steps(progress.done, progress.total))));
+  }, words.steps(progress.done, progress.total))), canCarryOn ? h(Box, {
+    key: "lead-carry-on",
+    flexDirection: "row",
+    paddingTop: 1
+  }, h(Button, {
+    key: "carry-on",
+    label: words.carryOn,
+    variant: view.isIntroDue ? "secondary" : "primary",
+    onPress: () => view.actions.onAsk(words.carryOnText)
+  })) : null);
 }
-const UNDO_PANE = "checkpoints";
+const UNDO_PANE$1 = "checkpoints";
 const LOOK_PANE = "skins";
 function introCard(ui, view) {
   const { Box, Button, Text } = ui;
@@ -2909,7 +2980,7 @@ function introCard(ui, view) {
   const words = hubWords().intro;
   const has = (pane) => view.rows.some((row) => row.entry.pane === pane);
   const canPickView = has(LOOK_PANE) && !view.village;
-  const lines = [...words.lines, ...has(UNDO_PANE) ? [words.undo] : [], ...canPickView ? [words.view] : []];
+  const lines = [...words.lines, ...has(UNDO_PANE$1) ? [words.undo] : [], ...canPickView ? [words.view] : []];
   return h(Box, {
     key: "intro",
     flexDirection: "column",
@@ -2940,10 +3011,649 @@ function introCard(ui, view) {
   })));
 }
 
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE$1 = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE$1.test(path))
+    return "archive";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isBundle = (path) => BUNDLE.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+const reveal = (path) => ["open", "-R", "--", path];
+async function macArgv(io, req) {
+  const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal(path) };
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal(path) };
+  if (kind === "picture")
+    return { argv: ["open", "-a", "Preview", "--", path] };
+  if (kind === "media")
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
+  if (kind === "own")
+    return { argv: ["open", "--", path] };
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
+}
+
+const DEFAULT_EDITOR = "Antigravity IDE";
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
+const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
+const LINUX_OPEN = [
+  "set -f",
+  "f=$1",
+  "if command -v gio >/dev/null; then",
+  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
+  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
+  "      video/* | audio/*)",
+  "        app=$(xdg-mime query default text/plain)",
+  "        IFS=:",
+  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
+  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
+  "        done",
+  '        echo "No text/plain desktop application found for $f" >&2',
+  "        exit 1",
+  "        ;;",
+  "    esac",
+  "  fi",
+  '  if (exec gio open "$f"); then exit 0; fi',
+  "fi",
+  'exec xdg-open "$f"'
+].join(`
+`);
+const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
+function openCommand(os, target) {
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf$3 = (why) => pick$4(NOTES)[why];
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf$3("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$3("shown") } : { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+function opensWith(path, editor) {
+  if (isBundle(path))
+    return "Finder";
+  const kind = openerKind(path);
+  if (kind === "picture")
+    return "Preview";
+  if (kind === "media")
+    return "QuickTime Player";
+  if (kind === "archive")
+    return "Finder";
+  return kind === "editor" ? editor ?? null : null;
+}
+
+const ROLES$5 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX$5 = 16;
+function alphaOf$5(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG$2 = {
+  read: ["#7FB6E8", "#23629C"],
+  edit: ["#E58A5F", "#9C4423"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#10696E"],
+  ok: ["#6FC593", "#1F6C42"],
+  warn: ["#E9B949", "#7F5800"],
+  danger: ["#F2727F", "#B32336"],
+  plan: ["#E07BC0", "#A2317B"]
+};
+function paletteOf$3(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES$5.map((name) => {
+    const fg = ROLE_FG$2[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf$5(fg, a.tint), line: alphaOf$5(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK$4 = paletteOf$3(false);
+const LIGHT$4 = paletteOf$3(true);
+const palette$1 = (isLight) => DARK$4;
+const OWN_BADGES = {
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf$5("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$5("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK$4.mid, tint: DARK$4.track }, light: { fg: LIGHT$4.mid, tint: LIGHT$4.track } }
+};
+const EXT_KIND$1 = {
+  ts: "code",
+  tsx: "code",
+  js: "code",
+  jsx: "code",
+  mjs: "code",
+  cjs: "code",
+  mts: "code",
+  cts: "code",
+  py: "py",
+  pyi: "py",
+  md: "doc",
+  mdx: "doc",
+  txt: "doc",
+  rst: "doc",
+  json: "data",
+  csv: "data",
+  yaml: "data",
+  yml: "data",
+  toml: "data",
+  xml: "data",
+  pdf: "pdf",
+  png: "img",
+  jpg: "img",
+  jpeg: "img",
+  gif: "img",
+  svg: "img",
+  webp: "img",
+  ico: "img"
+};
+const EXT_LABEL = { json: "{}", yaml: "YML", jpeg: "JPG" };
+const BADGE_CHARS = 3;
+function fileType(name) {
+  const base = name.split("/").pop() ?? name;
+  const dot = base.lastIndexOf(".");
+  const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
+  const isGit = base.toLowerCase().startsWith(".git");
+  const kind = isGit ? "misc" : EXT_KIND$1[ext] ?? "misc";
+  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
+  return { kind, label: label || "·" };
+}
+const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+function paintVars(isLight) {
+  const p = palette$1();
+  const vars = {};
+  const { roles, ...neutrals } = p;
+  for (const [name, hex] of Object.entries(neutrals))
+    vars[kebab(name)] = hex;
+  for (const name of ROLES$5) {
+    vars[name] = roles[name].fg;
+    vars[`${name}-tint`] = roles[name].tint;
+    vars[`${name}-line`] = roles[name].line;
+  }
+  for (const kind of ["doc", "misc"]) {
+    const own = OWN_BADGES[kind]["dark"];
+    vars[`file-${kind}`] = own.fg;
+    vars[`file-${kind}-tint`] = own.tint;
+  }
+  return vars;
+}
+Object.keys(paintVars());
+
+const TOKEN_SHAPE = new RegExp([
+  "-----BEGIN ",
+  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
+  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
+  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
+  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`\bAKIA[0-9A-Z]{16}\b`,
+  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
+  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
+  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
+  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
+  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
+].join("|"), "i");
+const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
+const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
+const ABOUT = /^(hint|label|too.*|placeholder)$/;
+const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
+const MIN_VALUE = 4;
+const partsOf$1 = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
+function isKeyName(name) {
+  const parts = partsOf$1(name);
+  const last = parts.at(-1) ?? "";
+  if (parts.length === 1 && last === "key")
+    return false;
+  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
+}
+function isCodeValue(value, name) {
+  if (/^["']/.test(value))
+    return false;
+  if (CODE_WORDS.has(value.toLowerCase()))
+    return true;
+  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
+    return true;
+  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf$1(name).at(-1) ?? "");
+}
+const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
+
+const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
+const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
+const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
+const TAB = /\t/g;
+const TAB_SPACES = "  ";
+const KIB = 1024;
+const MIB = KIB * KIB;
+const DAY_MS$2 = 86400000;
+const MONTH_DAYS = 30;
+const YEAR_DAYS = 365;
+function isSecretPath(path) {
+  const plain = path.replace(/\\/g, "/");
+  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
+}
+const isImagePath = (path) => IMAGE.test(path);
+const isKnownBinary = (path) => KNOWN_BINARY.test(path);
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
+function firstLines(text, cap = PEEK) {
+  const lines = text.replace(/\r\n?/g, `
+`).split(`
+`, cap.lines + 1).slice(0, cap.lines);
+  const kept = lines.map((line) => {
+    const clean = line.replace(TAB, TAB_SPACES).replace(CONTROL, "").trimEnd();
+    const chars = [...clean];
+    return chars.length > cap.cols ? `${chars.slice(0, cap.cols - 1).join("")}…` : clean;
+  });
+  while (kept.length > 0 && kept[kept.length - 1] === "")
+    kept.pop();
+  return kept;
+}
+const TAIL_SHARE = 0.6;
+function shortMiddle(path, max = PEEK.pathCols) {
+  const chars = [...path];
+  if (chars.length <= max)
+    return path;
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
+  return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
+}
+function sizeText$1(bytes) {
+  const dec = pick$4({ en: ".", tr: "," });
+  const one = (n) => n < 10 ? n.toFixed(1).replace(".", dec) : String(Math.round(n));
+  if (bytes < KIB)
+    return `${bytes} B`;
+  return bytes < MIB ? `${one(bytes / KIB)} KB` : `${one(bytes / MIB)} MB`;
+}
+function ageText(mtimeMs, now) {
+  const days = Math.floor((now - mtimeMs) / DAY_MS$2);
+  if (days < 1)
+    return pick$4({ en: "changed today", tr: "bugün değişti" });
+  if (days === 1)
+    return pick$4({ en: "changed yesterday", tr: "dün değişti" });
+  if (days < MONTH_DAYS * 2)
+    return pick$4({ en: `changed ${days} days ago`, tr: `${days} gün önce değişti` });
+  const months = Math.floor(days / MONTH_DAYS);
+  if (days < YEAR_DAYS)
+    return pick$4({ en: `changed ${months} months ago`, tr: `${months} ay önce değişti` });
+  const years = Math.floor(days / YEAR_DAYS);
+  return pick$4({ en: `changed ${years === 1 ? "a year" : `${years} years`} ago`, tr: `${years} yıl önce değişti` });
+}
+const KIND_WORDS = {
+  text: { en: "text", tr: "metin" },
+  image: { en: "picture", tr: "resim" },
+  binary: { en: "file", tr: "dosya" },
+  secret: { en: "file", tr: "dosya" },
+  missing: { en: "file", tr: "dosya" },
+  folder: { en: "folder", tr: "klasör" },
+  other: { en: "file", tr: "dosya" }
+};
+function peekCard$1(peek, now) {
+  const label = fileType(peek.path).label;
+  const kind = peek.state === "folder" ? pick$4(KIND_WORDS.folder) : `${label} ${pick$4(KIND_WORDS[peek.state])}`;
+  const pixels = peek.pixels ? `${peek.pixels.width}×${peek.pixels.height}` : "";
+  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText$1(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
+  return { path: shortMiddle(peek.path), facts: peek.state === "missing" ? "" : facts.filter(Boolean).join(" · "), note: noteOf$2(peek), lines: peek.state === "text" ? peek.lines ?? [] : [] };
+}
+function noteOf$2(peek) {
+  if (peek.state === "missing")
+    return pick$4({ en: "This file is no longer there.", tr: "Bu dosya artık yok." });
+  if (peek.state === "secret")
+    return pick$4({ en: "May hold secrets, no preview.", tr: "Gizli olabilir, önizleme yok." });
+  if (peek.state === "binary")
+    return pick$4({ en: "Not text: press to open it.", tr: "Metin değil: açmak için bas." });
+  if (peek.state === "text" && (peek.lines ?? []).length === 0)
+    return pick$4({ en: "Empty.", tr: "Boş." });
+  return null;
+}
+const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
+
+const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
+const UNC = /^\\\\[^\\/]+[\\/]/;
+const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
+const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
+const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
+const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
+const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
+const baseName$3 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
+function absoluteOf$1(path, cwd) {
+  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
+  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
+  if (!isRootedPath(whole))
+    return null;
+  const drive = DRIVE$1.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
+  const parts = [];
+  for (const part of whole.slice(drive.length).split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `${drive}/${parts.join("/")}`;
+}
+const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
+function isInside$2(path, dir) {
+  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
+  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
+}
+const fileUrl = (path) => {
+  const own = slashed(path);
+  if (own.startsWith("//"))
+    return `file:${own}`;
+  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
+};
+
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const keyOf$1 = (dir) => absoluteOf$1(dir, "/") ?? dir;
+const learnRealFolder = (cwd, real) => void learned.real.set(keyOf$1(cwd), real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
+const isUnder = (path, dir) => dir !== "/" && isInside$2(path, dir);
+function fileSide(path, at) {
+  const cwd = absoluteOf$1(at.cwd, "/") ?? "";
+  const whole = absoluteOf$1(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
+  const real = at.realPath === undefined ? whole : absoluteOf$1(at.realPath, cwd);
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
+}
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
+const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
+const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
+
+const THUMB_MAX_PX = 160;
+const DEFAULT_GROUND = "inverseText";
+const CARD_GAP = 1;
+const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
+function cardColumn(ui, props, children) {
+  const written = children.flat().filter(Boolean).reverse();
+  return h(ui.Box, {
+    ...props,
+    flexDirection: "column-reverse"
+  }, written);
+}
+function thumbView(ui, peek) {
+  if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
+    return null;
+  const scale = Math.min(1, THUMB_MAX_PX / Math.max(peek.pixels.width, peek.pixels.height));
+  const width = Math.max(1, Math.round(peek.pixels.width * scale));
+  const height = Math.max(1, Math.round(peek.pixels.height * scale));
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image href="data:image/jpeg;base64,${peek.thumb}" width="${width}" height="${height}"/></svg>`;
+  return h(ui.Svg, {
+    source,
+    alt: peek.path.split("/").pop() ?? peek.path,
+    width,
+    height
+  });
+}
+function previewCard(ui, peek, at) {
+  const { Box, Text } = ui;
+  const card = peekCard$1(peek, at.now);
+  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP };
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    position: "absolute",
+    ...edge,
+    left: CARD_INDENT,
+    right: 0,
+    backgroundColor: at.ground ?? DEFAULT_GROUND,
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-middle"
+  }, card.path), card.facts === "" ? null : h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, card.facts), card.lines.map((line, i) => h(Text, {
+    key: `l${i}`,
+    mono: true,
+    wrap: "truncate-end"
+  }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
+    wrap: "wrap"
+  }, card.note), at.foot ? h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, at.foot) : null);
+}
+function withPreview(ui, o) {
+  const { Box } = ui;
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
+  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    position: "relative"
+  }, o.children, card);
+}
+const baseName$2 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const FOOT = {
+  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
+  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
+};
+function footOf(path, at) {
+  if (at.isInside)
+    return pick$4(FOOT).claude;
+  const app = opensWith(path, at.editor);
+  return app === null ? undefined : pick$4(FOOT).app(app);
+}
+function fileRef(ui, o) {
+  const { Box, Markdown } = ui;
+  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
+  const text = fileLink(o.label ?? baseName$2(o.path), o.path);
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
+  const name = h(Markdown, {
+    key: o.key,
+    text,
+    ...o.isQuiet ? { dimColor: true } : {},
+    ...press
+  });
+  const line = o.before || o.after?.some(Boolean) ? h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    alignItems: "center"
+  }, o.before ?? null, name, o.after) : name;
+  const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
+  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
+}
+
+const WATCH_PANES = ["replay", "files"];
+const UNDO_PANE = "checkpoints";
+function fileLine(ui, path, refs) {
+  const peek = refs.peeks[path];
+  return fileRef(ui, { path, key: `recent-file-${path}`, cwd: refs.cwd, now: refs.now, isCardless: refs.isCardless, onOpen: () => refs.open(path), ...refs.editor ? { editor: refs.editor } : {}, ...peek ? { peek } : {} });
+}
+function recentArea(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { recent, files } = view;
+  if (!recent || view.isEditing)
+    return null;
+  const words = hubWords().recent;
+  const has = (pane) => view.rows.some((row) => row.entry.pane === pane);
+  const watch = WATCH_PANES.find(has);
+  const hasFiles = recent.files.length > 0;
+  return h(Box, {
+    key: "recent",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "column"
+  }, h(Text, {
+    key: "eyebrow-recent",
+    bold: true,
+    dimColor: true
+  }, words.title), h(Text, {
+    key: "recent-ask",
+    maxLines: 3
+  }, recent.ask)), hasFiles ? h(Box, {
+    key: "recent-files",
+    flexDirection: "column"
+  }, h(Text, {
+    dimColor: true
+  }, words.changed(recent.files.length + recent.more)), files ? recent.files.map((path) => fileLine(ui, path, files)) : null, recent.more > 0 ? h(Text, {
+    dimColor: true
+  }, words.moreFiles(recent.more)) : null) : null, hasFiles && (watch !== undefined || has(UNDO_PANE)) ? h(Box, {
+    key: "recent-acts",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1
+  }, watch === undefined ? null : h(Button, {
+    key: "recent-watch",
+    label: words.watch,
+    variant: "secondary",
+    onPress: () => view.actions.onOpen(watch)
+  }), has(UNDO_PANE) ? h(Button, {
+    key: "recent-undo",
+    label: words.undo,
+    variant: "secondary",
+    onPress: () => view.actions.onUndoLast(recent.askedAt)
+  }) : null) : null);
+}
+
 const TONE_COLOR = { bad: "error", warn: "warning" };
+const METER_CELLS = 9;
+const METER_COLUMNS = 36;
 function valueText$1(ui, opts) {
   const { Text } = ui;
   const color = TONE_COLOR[opts.tone];
+  if (color === undefined && opts.isQuiet)
+    return h(Text, {
+      key: opts.key,
+      dimColor: true
+    }, opts.text);
   return color === undefined ? h(Text, {
     key: opts.key
   }, opts.text) : h(Text, {
@@ -3012,6 +3722,72 @@ function listedRow(ui, view, opts) {
   const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
   return rowBox(ui, view, { row, under: [hint, value], controls });
 }
+const LINE_SPARE = 5;
+function shortRow(ui, view, row) {
+  const { Box, Svg, Text } = ui;
+  const { pane, title, hint } = row.entry;
+  const card = row.card;
+  const value = card === null || card.detail === hint ? "" : card.detail;
+  if (title.length + value.length > view.columns - LINE_SPARE)
+    return rowBox(ui, view, { row, under: [valueText$1(ui, { key: `value-${pane}`, tone: card?.tone ?? "idle", text: value, isQuiet: true })] });
+  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card, theme: view.theme });
+  return h(Box, {
+    key: `row-${pane}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Svg, {
+    key: `icon-${pane}`,
+    source: icon.source,
+    alt: icon.alt,
+    width: icon.width,
+    height: icon.height
+  }), nameLine$2(ui, view, row), h(Box, {
+    flexGrow: 1
+  }), value === "" ? null : h(Text, {
+    key: `value-${pane}`,
+    dimColor: true,
+    maxLines: 1
+  }, value));
+}
+const meteredRow = (view) => view.isEditing ? null : view.rows.find((row) => row.card?.meters !== undefined && !nowRows(view).some((item) => item.row.entry.pane === row.entry.pane)) ?? null;
+function meterArea(ui, view) {
+  const { Box, Svg, Text } = ui;
+  const row = meteredRow(view);
+  if (row === null)
+    return null;
+  const hasBars = view.columns >= METER_COLUMNS;
+  const meters = (row.card?.meters ?? []).map((meter, i) => {
+    const bar = meterSvg(meter, view.theme);
+    return h(Box, {
+      key: `meter-${i}`,
+      flexDirection: "row",
+      columnGap: 1,
+      alignItems: "center"
+    }, h(Text, {
+      dimColor: true
+    }, meter.label), h(Box, {
+      flexGrow: 1
+    }), hasBars ? h(Svg, {
+      key: `meter-bar-${i}`,
+      source: bar.source,
+      alt: bar.alt,
+      width: bar.width,
+      height: bar.height
+    }) : null, h(Box, {
+      width: METER_CELLS,
+      flexShrink: 0,
+      flexDirection: "row",
+      justifyContent: "flex-end"
+    }, h(Text, {
+      color: TONE_COLOR[meter.tone]
+    }, hubWords().left(meter.left))));
+  });
+  return h(Box, {
+    key: "meters",
+    flexDirection: "column"
+  }, rowBox(ui, view, { row, under: meters }));
+}
 function lineText(ui, opts) {
   const { Text } = ui;
   const { line } = opts;
@@ -3022,7 +3798,7 @@ function lineText(ui, opts) {
   }, ` · ${line.value}`));
 }
 function nowRow(ui, view, item) {
-  const { Text } = ui;
+  const { Box, Button, Text } = ui;
   const { row } = item;
   const pane = row.entry.pane;
   const card = row.card;
@@ -3033,7 +3809,18 @@ function nowRow(ui, view, item) {
     key: `now-${pane}-more`,
     dimColor: true
   }, hubWords().more(item.more))] : [];
-  return rowBox(ui, view, { row, under: [value, ...lines, ...more] });
+  const ask = item.needsYou && !view.isWorking ? card?.ask : undefined;
+  const button = ask === undefined ? [] : [h(Box, {
+    key: `ask-row-${pane}`,
+    flexDirection: "row",
+    paddingTop: 1
+  }, h(Button, {
+    key: `ask-${pane}`,
+    label: ask.label,
+    variant: "secondary",
+    onPress: () => view.actions.onAsk(ask.text)
+  }))];
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...button] });
 }
 function heading(ui, opts) {
   const { Text } = ui;
@@ -3062,15 +3849,16 @@ function nowArea(ui, view) {
     }, heading(ui, { key: "eyebrow-now", text: words.now }), running.map((item) => nowRow(ui, view, item)))
   ];
 }
-function foldHeading(ui, view, group) {
+function upkeepArea(ui, view, group) {
   const { Box, Button, Text } = ui;
-  if (view.isEditing)
-    return heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
-  const isOpen = view.isUpkeepOpen;
+  if (view.isEditing || group === undefined)
+    return editBar(ui, view);
   return h(Box, {
+    key: `section-${group.key}`,
+    flexDirection: "column"
+  }, h(Box, {
     key: `fold-row-${group.key}`,
     flexDirection: "row",
-    columnGap: 1,
     alignItems: "center"
   }, h(Button, {
     key: `fold-${group.key}`,
@@ -3080,34 +3868,42 @@ function foldHeading(ui, view, group) {
     onPress: () => view.actions.onFold(!view.isUpkeepOpen)
   }), h(Text, {
     dimColor: true
-  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
+  }, view.isUpkeepOpen ? "▾" : "▸"), h(Box, {
+    flexGrow: 1
+  }), h(Button, {
+    key: "customize",
+    label: hubWords().customize,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onEdit(true)
+  })), view.isUpkeepOpen ? group.rows.map((row) => listedRow(ui, view, { row, panes: null })) : null);
 }
 function section(ui, view, group) {
   const { Box } = ui;
   const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-  const isFolded = group.key === FOLDED_SECTION;
-  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing;
-  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  const isSpelled = view.isEditing || view.isIntroDue;
   return h(Box, {
     key: `section-${group.key}`,
     flexDirection: "column",
-    rowGap: 1
-  }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
+    rowGap: isSpelled ? 1 : 0
+  }, isSpelled ? heading(ui, { key: `eyebrow-${group.key}`, text: group.label }) : null, group.rows.map((row) => isSpelled ? listedRow(ui, view, { row, panes }) : shortRow(ui, view, row)));
 }
 const CHATS_PANE = "agents";
-function villageLine(ui, view, counts) {
+function villageLine(ui, view, counts, isListed) {
   const { Box, Button, Text } = ui;
   if (counts === null)
     return null;
   const words = hubWords().village;
   const hasChatsPage = view.rows.some((row) => row.entry.pane === CHATS_PANE);
+  if (isListed && !hasChatsPage)
+    return null;
   return h(Box, {
     key: "village-line",
     flexDirection: "row",
     flexWrap: "wrap",
     columnGap: 1,
     alignItems: "center"
-  }, h(Text, null, words.chats(counts.chats), counts.working > 0 ? h(Text, {
+  }, isListed ? null : h(Text, null, words.chats(counts.chats), counts.working > 0 ? h(Text, {
     dimColor: true
   }, ` · ${words.working(counts.working)}`) : "", counts.waiting > 0 ? h(Text, {
     color: "warning"
@@ -3170,12 +3966,16 @@ function villageArea(ui, view) {
     key: "village-rows",
     flexDirection: "column",
     rowGap: 1
-  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts));
+  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts, village.rows.length >= (village.counts?.chats ?? 0)));
 }
 const motion$5 = paneMotion();
 function desktopTree$1(ui, view) {
   const { Box, Svg, Text } = ui;
   const mark = hubMarkSvg(view.theme);
+  const metered = meteredRow(view)?.entry.pane;
+  const groups = groupsOf$2(view);
+  const isFolded = (group) => group.key === FOLDED_SECTION && !view.isEditing;
+  const listed = groups.filter((group) => !isFolded(group)).map((group) => ({ ...group, rows: group.rows.filter((row) => row.entry.pane !== metered) })).filter((group) => group.rows.length > 0);
   return h(Box, {
     flexDirection: "column",
     rowGap: 2,
@@ -3191,7 +3991,7 @@ function desktopTree$1(ui, view) {
     ...motion$5.pic("hub-mark", mark)
   }), view.meta === "" ? null : h(Text, {
     dimColor: true
-  }, view.meta)), introCard(ui, view), leadArea(ui, view), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view));
+  }, view.meta)), introCard(ui, view), leadArea(ui, view), villageArea(ui, view), nowArea(ui, view), recentArea(ui, view), firstRun(ui, view), meterArea(ui, view), listed.map((group) => section(ui, view, group)), upkeepArea(ui, view, groups.find(isFolded)));
 }
 
 const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
@@ -4304,43 +5104,6 @@ const langOf$4 = (value) => {
   return "en";
 };
 
-const DRIVE$1 = /^[A-Za-z]:(?=[\\/]|$)/;
-const UNC = /^\\\\[^\\/]+[\\/]/;
-const BASH_DRIVE = /^\/([A-Za-z])(?=\/|$)/;
-const isWindowsPath = (path) => DRIVE$1.test(path) || UNC.test(path);
-const slashed = (path) => isWindowsPath(path) ? path.replace(/\\/g, "/") : path;
-const isRootedPath = (path) => path.startsWith("/") || isWindowsPath(path);
-const fromBash = (path, cwd) => isWindowsPath(cwd) ? path.replace(BASH_DRIVE, (_, drive) => `${drive.toUpperCase()}:`) : path;
-const baseName$3 = (path) => slashed(path).split("/").filter((part) => part !== "").at(-1) ?? path;
-function absoluteOf$1(path, cwd) {
-  const own = isWindowsPath(cwd) ? path.replace(/\\/g, "/") : slashed(path);
-  const whole = isRootedPath(path) ? fromBash(slashed(path), cwd) : `${slashed(cwd).replace(/\/+$/, "")}/${own}`;
-  if (!isRootedPath(whole))
-    return null;
-  const drive = DRIVE$1.exec(whole)?.[0] ?? (whole.startsWith("//") ? "/" : "");
-  const parts = [];
-  for (const part of whole.slice(drive.length).split("/")) {
-    if (part === "" || part === ".")
-      continue;
-    if (part === "..")
-      parts.pop();
-    else
-      parts.push(part);
-  }
-  return `${drive}/${parts.join("/")}`;
-}
-const samePathKey = (path) => isWindowsPath(path) ? slashed(path).replace(/\/+$/, "").toLowerCase() : path.replace(/(?<=.)\/+$/, "");
-function isInside$2(path, dir) {
-  const [inner, outer] = [samePathKey(path), samePathKey(dir)];
-  return outer !== "" && (inner === outer || inner.startsWith(outer === "/" ? "/" : `${outer}/`));
-}
-const fileUrl = (path) => {
-  const own = slashed(path);
-  if (own.startsWith("//"))
-    return `file:${own}`;
-  return own.startsWith("/") ? `file://${own}` : `file:///${own}`;
-};
-
 const KILO = 1000;
 const MEGA = 1e6;
 const COST_WIDE = 10;
@@ -4692,7 +5455,7 @@ const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalı�
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE$1 = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
 const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
 const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
 const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
@@ -4755,11 +5518,11 @@ const COMMANDS$1 = {
   env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
   date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE$1,
-  zip: ARCHIVE$1,
-  unzip: ARCHIVE$1,
-  gzip: ARCHIVE$1,
-  gunzip: ARCHIVE$1,
+  tar: ARCHIVE,
+  zip: ARCHIVE,
+  unzip: ARCHIVE,
+  gzip: ARCHIVE,
+  gunzip: ARCHIVE,
   ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
   scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
   rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
@@ -6592,10 +7355,10 @@ const planIn = (value) => {
 const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
 const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
 const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
-const CHATS_MAX = 8;
+const CHATS_MAX$1 = 8;
 const CHAT_AGENTS_MAX = 6;
 function listedChats(chats) {
-  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
+  const listed = chats.slice(0, CHATS_MAX$1).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
   return { chats: listed, more: chats.length - listed.length };
 }
 
@@ -6876,16 +7639,16 @@ const STROKES = {
   "i-s": MID,
   rk: TRACK$1
 };
-const HEX_RADIX$5 = 16;
+const HEX_RADIX$4 = 16;
 const TINT$2 = ["0.1", "0.16"];
 const LINE$2 = ["0.32", "0.36"];
-const alphaOf$5 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5)).join(",")},${alpha})`;
+const alphaOf$4 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4)).join(",")},${alpha})`;
 const role$1 = (light, dark) => ({
   fg: [light, dark],
-  tint: [alphaOf$5(light, TINT$2[0]), alphaOf$5(dark, TINT$2[1])],
-  line: [alphaOf$5(light, LINE$2[0]), alphaOf$5(dark, LINE$2[1])]
+  tint: [alphaOf$4(light, TINT$2[0]), alphaOf$4(dark, TINT$2[1])],
+  line: [alphaOf$4(light, LINE$2[0]), alphaOf$4(dark, LINE$2[1])]
 });
-const ROLES$5 = {
+const ROLES$4 = {
   read: role$1("#23629C", "#7FB6E8"),
   edit: role$1("#9C4423", "#E58A5F"),
   plan: role$1("#A2317B", "#E07BC0"),
@@ -6898,7 +7661,7 @@ const ROLES$5 = {
 const rulesOf = (side) => {
   const fills = Object.entries(NEUTRALS$3).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
   const strokes = Object.entries(STROKES).map(([cls, pair]) => `.${cls}{stroke:${pair[side]}}`);
-  const roles = Object.entries(ROLES$5).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
+  const roles = Object.entries(ROLES$4).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
   return [...fills, ...strokes, ...roles].join("");
 };
 const TIDEMARK_CSS = `<style>
@@ -7679,29 +8442,6 @@ function draftTree(ui, view, on) {
   })));
 }
 
-const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
-const LEARNED_KEY = "__modzSessionFolders";
-const holder = globalThis;
-const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
-const keyOf$1 = (dir) => absoluteOf$1(dir, "/") ?? dir;
-const learnRealFolder = (cwd, real) => void learned.real.set(keyOf$1(cwd), real);
-const learnAddedFolder = (dir) => void learned.added.add(dir);
-const isUnder = (path, dir) => dir !== "/" && isInside$2(path, dir);
-function fileSide(path, at) {
-  const cwd = absoluteOf$1(at.cwd, "/") ?? "";
-  const whole = absoluteOf$1(path, cwd);
-  if (whole === null || cwd === "/" || cwd === "")
-    return "outside";
-  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
-  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
-  const real = at.realPath === undefined ? whole : absoluteOf$1(at.realPath, cwd);
-  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
-}
-const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi;
-const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
-const linkLabel = (label) => label.replace(/[\r\n]+/g, " ").replace(LABEL_SPECIAL, (ch) => `\\${ch}`);
-const fileLink = (label, path) => `[${linkLabel(label)}](<${(isWindowsPath(path) ? fileUrl(path) : `file://${path}`).replace(PATH_SPECIAL, encodeURIComponent)}>)`;
-
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const SCHEME$2 = /^file:\/\/(localhost)?(?=\/)/i;
 const DRIVE_SLASH = /^\/(?=[A-Za-z]:\/)/;
@@ -7964,525 +8704,6 @@ const filesShown = (files) => {
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
 const touchedPaths = (d) => filesShown(d.list.find((a) => a.id === d.panel.selected)?.files ?? []).map((f) => f.path).filter(isRootedPath);
-
-const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
-const FILE_ONLY = new Set(["TextEdit"]);
-const XCODE_NAME = /^xcode/i;
-const XCODE_ID = "com.apple.dt.Xcode";
-const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
-const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
-const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
-const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
-const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
-const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
-const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
-const PLIST_MS = 3000;
-const APP_DIRS = ["/Applications", "/System/Applications"];
-function openerKind(path) {
-  if (PICTURE.test(path))
-    return "picture";
-  if (MEDIA.test(path))
-    return "media";
-  if (INSTALLER.test(path))
-    return "installer";
-  if (ARCHIVE.test(path))
-    return "archive";
-  return OWN_APP.test(path) ? "own" : "editor";
-}
-const isXcodeName = (name) => XCODE_NAME.test(name);
-const isBundle = (path) => BUNDLE.test(path);
-function editorOrder(chosen, isDir) {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
-  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
-}
-const ableApps = new Map;
-function opensFiles(io, app) {
-  const known = ableApps.get(app);
-  if (known)
-    return known;
-  const plist = `${app}/Contents/Info.plist`;
-  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
-  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
-  ableApps.set(app, able);
-  return able;
-}
-async function appPath(io, name) {
-  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
-  for (const dir of dirs) {
-    const path = `${dir}/${name}.app`;
-    if (await io.stat(path).then(() => true, () => false))
-      return path;
-  }
-  return null;
-}
-async function editorFor(io, order) {
-  for (const name of order) {
-    const path = await appPath(io, name);
-    if (path !== null && await opensFiles(io, path))
-      return name;
-  }
-  return null;
-}
-const reveal = (path) => ["open", "-R", "--", path];
-async function macArgv(io, req) {
-  const { path } = req;
-  if (isBundle(path))
-    return { argv: reveal(path) };
-  const kind = req.isDir ? "editor" : openerKind(path);
-  if (kind === "installer")
-    return { refused: "installer" };
-  if (kind === "archive")
-    return { argv: reveal(path) };
-  if (kind === "picture")
-    return { argv: ["open", "-a", "Preview", "--", path] };
-  if (kind === "media")
-    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
-  if (kind === "own")
-    return { argv: ["open", "--", path] };
-  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
-  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
-}
-
-const DEFAULT_EDITOR = "Antigravity IDE";
-const WEB = /^https?:\/\//i;
-const OPEN_MS = 1e4;
-const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
-const LINUX_OPEN = [
-  "set -f",
-  "f=$1",
-  "if command -v gio >/dev/null; then",
-  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
-  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
-  "      video/* | audio/*)",
-  "        app=$(xdg-mime query default text/plain)",
-  "        IFS=:",
-  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
-  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
-  "        done",
-  '        echo "No text/plain desktop application found for $f" >&2',
-  "        exit 1",
-  "        ;;",
-  "    esac",
-  "  fi",
-  '  if (exec gio open "$f"); then exit 0; fi',
-  "fi",
-  'exec xdg-open "$f"'
-].join(`
-`);
-const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
-function openCommand(os, target) {
-  if (os === "linux")
-    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
-  if (os === "darwin")
-    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
-  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
-  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
-}
-const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
-function chosenEditor(setting) {
-  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
-}
-const NOTES = {
-  en: {
-    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
-    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
-    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
-  },
-  tr: {
-    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
-    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
-    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
-  }
-};
-const noteOf$3 = (why) => pick$4(NOTES)[why];
-async function openArgv(io, req) {
-  const { target } = req;
-  if (WEB.test(target))
-    return openCommand(io.os, target);
-  if (!/^([A-Za-z]:)?[/\\]/.test(target))
-    return { ok: false, why: "relative" };
-  const stat = await io.stat(target).catch(() => null);
-  if (stat === null)
-    return { ok: false, why: "missing" };
-  if (io.os !== "darwin")
-    return openCommand(io.os, target);
-  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
-  if ("refused" in plan)
-    return { ok: false, why: "refused", note: noteOf$3("refused") };
-  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
-}
-async function openPath(io, req) {
-  const cmd = await openArgv(io, req);
-  if ("ok" in cmd)
-    return cmd;
-  try {
-    const run = await io.run(cmd.argv, cmd.init);
-    if (run.exitCode === 0)
-      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$3("shown") } : { ok: true };
-    const detail = run.stderr.trim().split(`
-`)[0] ?? "";
-    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
-  } catch (error) {
-    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
-  }
-}
-function opensWith(path, editor) {
-  if (isBundle(path))
-    return "Finder";
-  const kind = openerKind(path);
-  if (kind === "picture")
-    return "Preview";
-  if (kind === "media")
-    return "QuickTime Player";
-  if (kind === "archive")
-    return "Finder";
-  return kind === "editor" ? editor ?? null : null;
-}
-
-const ROLES$4 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
-const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.56, tint: 0.1, roleLine: 0.32 };
-const HEX_RADIX$4 = 16;
-function alphaOf$4(hex, alpha) {
-  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4));
-  return `rgba(${channels.join(",")},${alpha})`;
-}
-const ROLE_FG$2 = {
-  read: ["#7FB6E8", "#23629C"],
-  edit: ["#E58A5F", "#9C4423"],
-  run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#10696E"],
-  ok: ["#6FC593", "#1F6C42"],
-  warn: ["#E9B949", "#7F5800"],
-  danger: ["#F2727F", "#B32336"],
-  plan: ["#E07BC0", "#A2317B"]
-};
-function paletteOf$3(isLight) {
-  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
-  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
-  const roles = Object.fromEntries(ROLES$4.map((name) => {
-    const fg = ROLE_FG$2[name][isLight ? 1 : 0];
-    return [name, { fg, tint: alphaOf$4(fg, a.tint), line: alphaOf$4(fg, a.roleLine) }];
-  }));
-  return {
-    sheet: ink(a.sheet),
-    card: ink(a.card),
-    inset: ink(a.inset),
-    line: ink(a.line),
-    lineStrong: ink(a.lineStrong),
-    track: ink(a.track),
-    hi: ink(a.hi),
-    mid: ink(a.mid),
-    lo: ink(a.lo),
-    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
-    roles
-  };
-}
-const DARK$4 = paletteOf$3(false);
-const LIGHT$4 = paletteOf$3(true);
-const palette$1 = (isLight) => DARK$4;
-const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: alphaOf$4("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$4("#5A4691", LIGHT_ALPHA.tint) } },
-  misc: { dark: { fg: DARK$4.mid, tint: DARK$4.track }, light: { fg: LIGHT$4.mid, tint: LIGHT$4.track } }
-};
-const EXT_KIND$1 = {
-  ts: "code",
-  tsx: "code",
-  js: "code",
-  jsx: "code",
-  mjs: "code",
-  cjs: "code",
-  mts: "code",
-  cts: "code",
-  py: "py",
-  pyi: "py",
-  md: "doc",
-  mdx: "doc",
-  txt: "doc",
-  rst: "doc",
-  json: "data",
-  csv: "data",
-  yaml: "data",
-  yml: "data",
-  toml: "data",
-  xml: "data",
-  pdf: "pdf",
-  png: "img",
-  jpg: "img",
-  jpeg: "img",
-  gif: "img",
-  svg: "img",
-  webp: "img",
-  ico: "img"
-};
-const EXT_LABEL = { json: "{}", yaml: "YML", jpeg: "JPG" };
-const BADGE_CHARS = 3;
-function fileType(name) {
-  const base = name.split("/").pop() ?? name;
-  const dot = base.lastIndexOf(".");
-  const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
-  const isGit = base.toLowerCase().startsWith(".git");
-  const kind = isGit ? "misc" : EXT_KIND$1[ext] ?? "misc";
-  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
-  return { kind, label: label || "·" };
-}
-const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
-function paintVars(isLight) {
-  const p = palette$1();
-  const vars = {};
-  const { roles, ...neutrals } = p;
-  for (const [name, hex] of Object.entries(neutrals))
-    vars[kebab(name)] = hex;
-  for (const name of ROLES$4) {
-    vars[name] = roles[name].fg;
-    vars[`${name}-tint`] = roles[name].tint;
-    vars[`${name}-line`] = roles[name].line;
-  }
-  for (const kind of ["doc", "misc"]) {
-    const own = OWN_BADGES[kind]["dark"];
-    vars[`file-${kind}`] = own.fg;
-    vars[`file-${kind}-tint`] = own.tint;
-  }
-  return vars;
-}
-Object.keys(paintVars());
-
-const TOKEN_SHAPE = new RegExp([
-  "-----BEGIN ",
-  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
-  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
-  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
-  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
-  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
-  String.raw`\bAKIA[0-9A-Z]{16}\b`,
-  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
-  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
-  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
-  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
-  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
-  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
-].join("|"), "i");
-const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
-const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
-const ABOUT = /^(hint|label|too.*|placeholder)$/;
-const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
-const MIN_VALUE = 4;
-const partsOf$1 = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
-function isKeyName(name) {
-  const parts = partsOf$1(name);
-  const last = parts.at(-1) ?? "";
-  if (parts.length === 1 && last === "key")
-    return false;
-  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
-}
-function isCodeValue(value, name) {
-  if (/^["']/.test(value))
-    return false;
-  if (CODE_WORDS.has(value.toLowerCase()))
-    return true;
-  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
-    return true;
-  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf$1(name).at(-1) ?? "");
-}
-const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
-const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
-
-const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
-const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
-const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
-const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
-const TAB = /\t/g;
-const TAB_SPACES = "  ";
-const KIB = 1024;
-const MIB = KIB * KIB;
-const DAY_MS$1 = 86400000;
-const MONTH_DAYS = 30;
-const YEAR_DAYS = 365;
-function isSecretPath(path) {
-  const plain = path.replace(/\\/g, "/");
-  return SECRET_NAME.test(plain.split("/").pop() ?? plain) || SECRET_DIR.test(plain);
-}
-const isImagePath = (path) => IMAGE.test(path);
-const isKnownBinary = (path) => KNOWN_BINARY.test(path);
-const BAD_CHAR_SHARE = 50;
-const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
-function firstLines(text, cap = PEEK) {
-  const lines = text.replace(/\r\n?/g, `
-`).split(`
-`, cap.lines + 1).slice(0, cap.lines);
-  const kept = lines.map((line) => {
-    const clean = line.replace(TAB, TAB_SPACES).replace(CONTROL, "").trimEnd();
-    const chars = [...clean];
-    return chars.length > cap.cols ? `${chars.slice(0, cap.cols - 1).join("")}…` : clean;
-  });
-  while (kept.length > 0 && kept[kept.length - 1] === "")
-    kept.pop();
-  return kept;
-}
-const TAIL_SHARE = 0.6;
-function shortMiddle(path, max = PEEK.pathCols) {
-  const chars = [...path];
-  if (chars.length <= max)
-    return path;
-  const tail = Math.ceil((max - 1) * TAIL_SHARE);
-  return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
-}
-function sizeText$1(bytes) {
-  const dec = pick$4({ en: ".", tr: "," });
-  const one = (n) => n < 10 ? n.toFixed(1).replace(".", dec) : String(Math.round(n));
-  if (bytes < KIB)
-    return `${bytes} B`;
-  return bytes < MIB ? `${one(bytes / KIB)} KB` : `${one(bytes / MIB)} MB`;
-}
-function ageText(mtimeMs, now) {
-  const days = Math.floor((now - mtimeMs) / DAY_MS$1);
-  if (days < 1)
-    return pick$4({ en: "changed today", tr: "bugün değişti" });
-  if (days === 1)
-    return pick$4({ en: "changed yesterday", tr: "dün değişti" });
-  if (days < MONTH_DAYS * 2)
-    return pick$4({ en: `changed ${days} days ago`, tr: `${days} gün önce değişti` });
-  const months = Math.floor(days / MONTH_DAYS);
-  if (days < YEAR_DAYS)
-    return pick$4({ en: `changed ${months} months ago`, tr: `${months} ay önce değişti` });
-  const years = Math.floor(days / YEAR_DAYS);
-  return pick$4({ en: `changed ${years === 1 ? "a year" : `${years} years`} ago`, tr: `${years} yıl önce değişti` });
-}
-const KIND_WORDS = {
-  text: { en: "text", tr: "metin" },
-  image: { en: "picture", tr: "resim" },
-  binary: { en: "file", tr: "dosya" },
-  secret: { en: "file", tr: "dosya" },
-  missing: { en: "file", tr: "dosya" },
-  folder: { en: "folder", tr: "klasör" },
-  other: { en: "file", tr: "dosya" }
-};
-function peekCard$1(peek, now) {
-  const label = fileType(peek.path).label;
-  const kind = peek.state === "folder" ? pick$4(KIND_WORDS.folder) : `${label} ${pick$4(KIND_WORDS[peek.state])}`;
-  const pixels = peek.pixels ? `${peek.pixels.width}×${peek.pixels.height}` : "";
-  const facts = [kind, pixels, peek.size === undefined || peek.state === "folder" ? "" : sizeText$1(peek.size), peek.mtimeMs === undefined ? "" : ageText(peek.mtimeMs, now)];
-  return { path: shortMiddle(peek.path), facts: peek.state === "missing" ? "" : facts.filter(Boolean).join(" · "), note: noteOf$2(peek), lines: peek.state === "text" ? peek.lines ?? [] : [] };
-}
-function noteOf$2(peek) {
-  if (peek.state === "missing")
-    return pick$4({ en: "This file is no longer there.", tr: "Bu dosya artık yok." });
-  if (peek.state === "secret")
-    return pick$4({ en: "May hold secrets, no preview.", tr: "Gizli olabilir, önizleme yok." });
-  if (peek.state === "binary")
-    return pick$4({ en: "Not text: press to open it.", tr: "Metin değil: açmak için bas." });
-  if (peek.state === "text" && (peek.lines ?? []).length === 0)
-    return pick$4({ en: "Empty.", tr: "Boş." });
-  return null;
-}
-const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
-
-const THUMB_MAX_PX = 160;
-const DEFAULT_GROUND = "inverseText";
-const CARD_GAP = 1;
-const CARD_INDENT = 2;
-const CARD_FRAME_ROWS = 6;
-const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
-function cardColumn(ui, props, children) {
-  const written = children.flat().filter(Boolean).reverse();
-  return h(ui.Box, {
-    ...props,
-    flexDirection: "column-reverse"
-  }, written);
-}
-function thumbView(ui, peek) {
-  if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
-    return null;
-  const scale = Math.min(1, THUMB_MAX_PX / Math.max(peek.pixels.width, peek.pixels.height));
-  const width = Math.max(1, Math.round(peek.pixels.width * scale));
-  const height = Math.max(1, Math.round(peek.pixels.height * scale));
-  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image href="data:image/jpeg;base64,${peek.thumb}" width="${width}" height="${height}"/></svg>`;
-  return h(ui.Svg, {
-    source,
-    alt: peek.path.split("/").pop() ?? peek.path,
-    width,
-    height
-  });
-}
-function previewCard(ui, peek, at) {
-  const { Box, Text } = ui;
-  const card = peekCard$1(peek, at.now);
-  const edge = at.isAbove ? { bottom: CARD_GAP } : { top: CARD_GAP };
-  return h(Box, {
-    display: "none",
-    hover: { display: "flex" },
-    position: "absolute",
-    ...edge,
-    left: CARD_INDENT,
-    right: 0,
-    backgroundColor: at.ground ?? DEFAULT_GROUND,
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: "truncate-middle"
-  }, card.path), card.facts === "" ? null : h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, card.facts), card.lines.map((line, i) => h(Text, {
-    key: `l${i}`,
-    mono: true,
-    wrap: "truncate-end"
-  }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
-    wrap: "wrap"
-  }, card.note), at.foot ? h(Text, {
-    dimColor: true,
-    wrap: "truncate-end"
-  }, at.foot) : null);
-}
-function withPreview(ui, o) {
-  const { Box } = ui;
-  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
-  const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
-  return h(Box, {
-    key: o.key,
-    flexDirection: "column",
-    position: "relative"
-  }, o.children, card);
-}
-const baseName$2 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
-const FOOT = {
-  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
-  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
-};
-function footOf(path, at) {
-  if (at.isInside)
-    return pick$4(FOOT).claude;
-  const app = opensWith(path, at.editor);
-  return app === null ? undefined : pick$4(FOOT).app(app);
-}
-function fileRef(ui, o) {
-  const { Box, Markdown } = ui;
-  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
-  const text = fileLink(o.label ?? baseName$2(o.path), o.path);
-  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
-  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
-  const name = h(Markdown, {
-    key: o.key,
-    text,
-    ...o.isQuiet ? { dimColor: true } : {},
-    ...press
-  });
-  const line = o.before || o.after?.some(Boolean) ? h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    flexWrap: "wrap",
-    alignItems: "center"
-  }, o.before ?? null, name, o.after) : name;
-  const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
-  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
-  return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
-}
 
 const STEPS_SHOWN$1 = 5;
 const FILES_SHOWN$2 = 6;
@@ -9191,7 +9412,7 @@ async function readPeek$1(io, path, opts) {
     return { stamp, peek: base };
   }
 }
-function keep(cache, path, entry) {
+function keep$1(cache, path, entry) {
   cache.entries.delete(path);
   cache.entries.set(path, entry);
   if (cache.entries.size > CACHE_MAX)
@@ -9217,7 +9438,7 @@ async function warmPeeks(cache, io, req) {
     }));
     for (const { path, entry, isChanged } of read) {
       cache.busy.delete(path);
-      keep(cache, path, entry);
+      keep$1(cache, path, entry);
       isNew ||= isChanged;
     }
   }
@@ -9755,7 +9976,7 @@ function agoTr(ms) {
 const EN$7 = {
   title: "Restore points",
   ago: agoEn,
-  hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
+  hubDetail: (count) => count === 1 ? "1 point" : `${count} points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   emptyLead: "No restore points yet",
   emptyRest: "One is saved by itself before the first file change.",
@@ -9802,7 +10023,7 @@ const EN$7 = {
 const TR$7 = {
   title: "Geri dönüş noktaları",
   ago: agoTr,
-  hubDetail: (count) => `${count} geri dönüş noktası`,
+  hubDetail: (count) => `${count} nokta`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
   emptyRest: "İlk dosya değişikliğinden önce kendiliğinden alınır.",
@@ -10280,14 +10501,14 @@ function paneTree$2(ui, view, opts) {
   ]);
 }
 
-const CP_VIEW = { plugin: "checkpoint", key: "view" };
+const CP_VIEW$1 = { plugin: "checkpoint", key: "view" };
 const CP_META = { plugin: "checkpoint", key: "meta" };
 const CP_THEME = { plugin: "checkpoint", key: "theme" };
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 async function checkpointsPage($, ui, site, act) {
   setLang$3(lang$2());
   setLang$6(lang$2());
-  const [viewSet, metaSet, themeSet, now, refs] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now(), readFileRefs($)]);
+  const [viewSet, metaSet, themeSet, now, refs] = await Promise.all([$.state.get(CP_VIEW$1), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now(), readFileRefs($)]);
   const view = viewSet.value ?? EMPTY_VIEW;
   const meta = metaSet.value ?? {};
   const theme = themeSet.value ?? AUTO$1;
@@ -10427,7 +10648,7 @@ const EN$6 = {
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files$1(touched)} read this turn`,
   hubEditedLast: (n) => `${files$1(n)} edited last turn`,
   hubNoRepo: "no file changed yet",
-  hubUncommitted: (n) => `${count$1(n, "file", "files")} changed since the last saved version`,
+  hubUncommitted: (n) => `${count$1(n, "file", "files")} changed`,
   hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
@@ -10509,7 +10730,7 @@ const TR$6 = {
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
   hubNoRepo: "henüz dosya değişmedi",
-  hubUncommitted: (n) => `son kayıttan beri ${n} dosya değişti`,
+  hubUncommitted: (n) => `${n} dosya değişti`,
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
@@ -10863,7 +11084,7 @@ function heroOf$1(input) {
 const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
 const subText = (h) => h.sub.map((p) => p.text).join("");
 
-const LIST_MAX = { touched: 20, changed: 30, found: 20 };
+const LIST_MAX$1 = { touched: 20, changed: 30, found: 20 };
 function itemOf(t, id, did) {
   const diff = t.diff[id];
   return { id, name: baseName$1(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
@@ -10879,7 +11100,7 @@ function touchedItems(t, turn) {
   }
   const liveId = turn.isRunning ? newest[0]?.id : undefined;
   const w = deskWords();
-  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
+  return [...best].slice(0, LIST_MAX$1.touched).map(([id, role]) => {
     const cost = turn.costs?.[id];
     return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText$1(cost)) } : {} };
   });
@@ -10887,12 +11108,12 @@ function touchedItems(t, turn) {
 function changedItems(t) {
   const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
   const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
-  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
+  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX$1.changed).map((id) => itemOf(t, id, ""));
 }
 function foundItems(t) {
   if (!t.query.trim())
     return [];
-  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
+  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX$1.found).map((r) => itemOf(t, r.node.id, ""));
 }
 
 function fileRow(ui, item, at) {
@@ -11978,13 +12199,13 @@ function drawTerminal(ui, frame, act) {
 const TREE$1 = { plugin: "filetree", key: "tree" };
 const THEME$1 = { plugin: "filetree", key: "theme" };
 const ACTIVITY = { plugin: "filetree", key: "activity" };
-const TURN$2 = { plugin: "filetree", key: "turn" };
+const TURN$3 = { plugin: "filetree", key: "turn" };
 const READS = { plugin: "filetree", key: "reads" };
 const LOOK = { plugin: "filetree", key: "look" };
 const FEEL = { plugin: "filetree", key: "feel" };
 const PEEKS = { plugin: "filetree", key: "peeks" };
 const STAGE$2 = { plugin: "modz", key: "stage" };
-const ACT$1 = { plugin: "modz", key: "act" };
+const ACT$2 = { plugin: "modz", key: "act" };
 const PAGE$1 = "files";
 const MIN_WIDTH = 24;
 const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaude: true, follow: true };
@@ -11996,7 +12217,7 @@ async function filesPage($, ui, site, act) {
     $.state.get(TREE$1),
     $.state.get(THEME$1),
     $.state.get(ACTIVITY),
-    $.state.get(TURN$2),
+    $.state.get(TURN$3),
     $.state.get(READS),
     $.state.get(LOOK),
     $.state.get(FEEL),
@@ -12035,7 +12256,7 @@ async function isFilesUp($) {
   return paneOf((await $.state.get(STAGE$2)).value) === PAGE$1;
 }
 async function handOn($, action, sent) {
-  await $.state.set(ACT$1, { page: PAGE$1, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
+  await $.state.set(ACT$2, { page: PAGE$1, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
 }
 function wireFilesPage(on) {
   learnAddedFolders(on);
@@ -13566,7 +13787,7 @@ function touchedOf(card, now) {
 
 const isBeach = (sky) => sky.where === "tropic";
 const isWhite = (sky) => sky.isWhite ?? sky.weather === "snow";
-const DAY_MS = 86400000;
+const DAY_MS$1 = 86400000;
 const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
 const GLOW_MS = 45 * 60000;
 const STEPS = 120;
@@ -13584,8 +13805,8 @@ function skyOf(now, place) {
     return { phase: "dawn", at: 0 };
   if (now > set && now <= set + GLOW_MS)
     return { phase: "dusk", at: 1 };
-  const dusk = now < rise ? set - DAY_MS : set;
-  const dawn = now < rise ? rise : rise + DAY_MS;
+  const dusk = now < rise ? set - DAY_MS$1 : set;
+  const dawn = now < rise ? rise : rise + DAY_MS$1;
   return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
 }
 
@@ -13634,7 +13855,7 @@ const contrast = (a, b) => {
 };
 
 const DEGREES = 180 / Math.PI;
-const TURN$1 = 360;
+const TURN$2 = 360;
 const M1 = [[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]];
 const M2 = [[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]];
 const I1 = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]];
@@ -13646,7 +13867,7 @@ const fromLinear$1 = (v) => v <= SRGB.lin ? v * SRGB.low : SRGB.scale * v ** (1 
 const MAX = 255;
 function lchOf(hex) {
   const [l = 0, a = 0, b = 0] = times$1(M2, times$1(M1, rgbOf(hex).map((v) => toLinear$1(v / MAX))).map(Math.cbrt));
-  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN$1) % TURN$1 };
+  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN$2) % TURN$2 };
 }
 const hexOfLch = ({ l, c, h }) => hexOf(times$1(I2, times$1(I1, [l, c * Math.cos(h / DEGREES), c * Math.sin(h / DEGREES)]).map((v) => v ** 3)).map((v) => fromLinear$1(v) * MAX));
 
@@ -14487,7 +14708,7 @@ const WARM_KEEP = 0.45;
 const LEAN = 22;
 function shiftOf(ground) {
   const own = character(ground.dark.page, ground.muted);
-  const turn = (own.h - HOME.h + TURN$1 * 1.5) % TURN$1 - TURN$1 / 2;
+  const turn = (own.h - HOME.h + TURN$2 * 1.5) % TURN$2 - TURN$2 / 2;
   return { turn: own.c < GREY ? 0 : Math.max(-LEAN, Math.min(LEAN, turn)), keep: Math.min(MOST, own.c / HOME.c) };
 }
 function tinted(hex, { turn, keep }) {
@@ -15044,6 +15265,7 @@ ${commands.join(`
     yes: "Evet, çalıştır",
     no: "Hayır"
   },
+  fixLabel: "Claude düzeltsin",
   fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
   fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   ci: {
@@ -15183,6 +15405,7 @@ ${commands.join(`
     yes: "Yes, run them",
     no: "No"
   },
+  fixLabel: "Ask Claude to fix it",
   fixSuggestion: "Fix the failing checks test-badge found",
   fixContext: (command, root) => `test-badge ran \`${command}\` in ${root} and it failed. Output:`,
   ci: {
@@ -16443,9 +16666,9 @@ function slopeOf(points) {
   const bottom = points.reduce((sum, point) => sum + (point.t - meanT) ** 2, 0);
   return bottom === 0 ? 0 : top / bottom;
 }
-const recentOf = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
+const recentOf$1 = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
 function burnOf(spec) {
-  const recent = recentOf(spec);
+  const recent = recentOf$1(spec);
   const first = recent[0];
   const last = recent[recent.length - 1];
   if (first === undefined || last === undefined || recent.length < PACE_MIN_SAMPLES)
@@ -16508,7 +16731,7 @@ function paceFor(gauge, spec) {
   if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
     return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
-  const readings = recentOf(burn).length;
+  const readings = recentOf$1(burn).length;
   if (gauge.id === SEVEN_DAY && gauge.resetsAt !== null)
     return { gauge, readings, ...weekPaceOf(gauge, spec.nowMs) };
   const slope = burnOf(burn);
@@ -16580,7 +16803,7 @@ const HOUR_MINUTES = 60;
 const DAY_MINUTES = 1440;
 const TWO_DIGITS = 2;
 const pad = (value) => String(value).padStart(TWO_DIGITS, "0");
-function whenText(atMs, nowMs) {
+function whenText$1(atMs, nowMs) {
   const at = new Date(atMs);
   const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   const day = at.toDateString() === new Date(nowMs).toDateString() ? usageWords().today : usageWords().days[at.getDay()] ?? "";
@@ -16622,7 +16845,7 @@ function verdictOf(paces, nowMs) {
     return { verdict: says.usedUp(longLabelOf(full.gauge.id)), tone: "danger" };
   const first = live.filter((pace) => pace.fullAt !== null).sort((a, b) => (a.fullAt ?? 0) - (b.fullAt ?? 0))[0];
   if (first?.fullAt != null)
-    return { verdict: says.fills(longLabelOf(first.gauge.id), whenText(first.fullAt, nowMs)), tone: "warn" };
+    return { verdict: says.fills(longLabelOf(first.gauge.id), whenText$1(first.fullAt, nowMs)), tone: "warn" };
   const blind = live.find((pace) => Number.isNaN(resetOf(pace)) && (pace.perHour ?? 0) > 0);
   if (blind !== undefined)
     return { verdict: says.rateOnly(longLabelOf(blind.gauge.id), rateText(blind.perHour ?? 0)), tone: "neutral" };
@@ -16641,7 +16864,7 @@ function resetLines(paces, nowMs) {
     const resetMs = resetOf(pace);
     if (Number.isNaN(resetMs) || resetMs <= nowMs)
       return [];
-    return [usageWords().refills(longLabelOf(pace.gauge.id), whenText(resetMs, nowMs), waitText(resetMs - nowMs))];
+    return [usageWords().refills(longLabelOf(pace.gauge.id), whenText$1(resetMs, nowMs), waitText(resetMs - nowMs))];
   });
 }
 function shareLines(pace, shares) {
@@ -17518,7 +17741,7 @@ function noteOf(gauge) {
 function refillOf(gauge, view) {
   const resetsAt = view.usage?.gauges.find((each) => each.id === gauge.id)?.resetsAt;
   const at = resetsAt === undefined || resetsAt === null ? Number.NaN : Date.parse(resetsAt);
-  return Number.isNaN(at) || at <= view.nowMs ? "" : usageWords().refill(whenText(at, view.nowMs), waitText(at - view.nowMs));
+  return Number.isNaN(at) || at <= view.nowMs ? "" : usageWords().refill(whenText$1(at, view.nowMs), waitText(at - view.nowMs));
 }
 function gaugeTile(gauge, view) {
   const series = seriesOf(view.history, gauge.id);
@@ -17640,7 +17863,7 @@ function paneTree(ui, view) {
 
 const BEAT$1 = { plugin: "hud-pro", key: "beat" };
 const USAGE = { plugin: "hud-pro", key: "usage" };
-const TURN = { plugin: "hud-pro", key: "turn" };
+const TURN$1 = { plugin: "hud-pro", key: "turn" };
 const LAST_TURN = { plugin: "hud-pro", key: "lastTurn" };
 const HISTORY = { plugin: "hud-pro", key: "history" };
 const COMPACTING = { plugin: "hud-pro", key: "isCompacting" };
@@ -17664,7 +17887,7 @@ async function kept($) {
     $.clock.now(),
     $.state.get(USAGE),
     $.state.get(HISTORY),
-    $.state.get(TURN),
+    $.state.get(TURN$1),
     $.state.get(BREAKDOWN),
     $.state.get(CONTEXT_TURNS),
     $.state.get(LAST_COMPACT),
@@ -17746,19 +17969,133 @@ async function pageOf($, o) {
   }
 }
 const BEAT = { plugin: "modz", key: "beat" };
-const ACT = { plugin: "modz", key: "act" };
+const ACT$1 = { plugin: "modz", key: "act" };
 const HOME_ROWS = 2;
 const DEFAULT_ROWS = 24;
 async function pageTree($, e, o) {
   const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS;
   const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface };
-  const act = (action, arg) => void $.state.set(ACT, { page: o.page, action, ...arg === undefined ? {} : { arg }, at: Date.now() }).catch((cause) => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: "debug" }));
+  const act = (action, arg) => void $.state.set(ACT$1, { page: o.page, action, ...arg === undefined ? {} : { arg }, at: Date.now() }).catch((cause) => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: "debug" }));
   const [, page] = await Promise.all([$.state.get(BEAT), pageOf($, { page: o.page, ui: o.ui, site, act })]);
   const { Box } = o.ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, HomeButton(o.ui, o.onHome, paneWords(o.page).title), page);
+}
+
+const ASK_MAX = 140;
+const FILES_MAX$1 = 4;
+const LIST_MAX = 200;
+function askOf(text) {
+  if (isMachineText(text))
+    return null;
+  const said = turnName(text, lang$2()).replace(/\s+/g, " ").trim();
+  return said === "" ? null : said.length > ASK_MAX ? `${said.slice(0, ASK_MAX - 1).trimEnd()}…` : said;
+}
+function editedIn(turn) {
+  const touches = turn?.touches;
+  if (!Array.isArray(touches))
+    return [];
+  return touches.flatMap((touch) => {
+    const { id, role } = touch ?? {};
+    return typeof id === "string" && id !== "" && role !== "read" ? [id] : [];
+  });
+}
+const ENDS = { answer: "answer", aborted: "stopped" };
+const endOf$2 = (reason) => ENDS[String(reason)] ?? "failed";
+function recentOf(asked, told) {
+  const { files, ask, askedAt } = asked;
+  return { ask, askedAt, ...told, files: files.slice(0, FILES_MAX$1), more: Math.max(0, files.length - FILES_MAX$1) };
+}
+const withFiles = (asked, files) => ({ ...asked, files: [...new Set([...asked.files, ...files])].slice(0, LIST_MAX) });
+function readRecent(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { ask, askedAt, endedAt, end, files, more } = value;
+  const isTime = (at) => typeof at === "number" && Number.isFinite(at);
+  if (typeof ask !== "string" || ask === "" || !isTime(askedAt) || !isTime(endedAt))
+    return null;
+  const named = Array.isArray(files) ? files.filter((file) => typeof file === "string" && file !== "").slice(0, FILES_MAX$1) : [];
+  return { ask: ask.slice(0, ASK_MAX), askedAt, endedAt, end: end === "stopped" || end === "failed" ? end : "answer", files: named, more: isTime(more) && more > 0 ? Math.round(more) : 0 };
+}
+const CHATS_MAX = 40;
+function keptWith(kept, chat, recent) {
+  const before = typeof kept === "object" && kept !== null ? Object.entries(kept) : [];
+  const others = before.flatMap(([id, value]) => {
+    const read = id === chat ? null : readRecent(value);
+    return read === null ? [] : [[id, read]];
+  });
+  return Object.fromEntries([[chat, recent], ...others.sort((a, b) => b[1].endedAt - a[1].endedAt)].slice(0, CHATS_MAX));
+}
+const POINT_SLACK_MS = 1000;
+function pointOf(view, askedAt) {
+  const entries = view?.entries;
+  if (!Array.isArray(entries))
+    return null;
+  const since = entries.filter((one) => typeof one?.ref === "string" && typeof one.at === "number" && one.at >= askedAt - POINT_SLACK_MS);
+  return since.sort((a, b) => a.at - b.at)[0]?.ref ?? null;
+}
+const DAYS = {
+  en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  tr: ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"]
+};
+const DAY_MS = 86400000;
+const WEEK_DAYS = 6;
+const two = (n) => String(n).padStart(2, "0");
+function whenText(at, now) {
+  const then = new Date(at);
+  const time = `${two(then.getHours())}:${two(then.getMinutes())}`;
+  if (then.toDateString() === new Date(now).toDateString())
+    return time;
+  if (now - at < WEEK_DAYS * DAY_MS)
+    return `${pick$4(DAYS)[then.getDay()] ?? ""} ${time}`;
+  return `${then.getDate()}.${two(then.getMonth() + 1)} ${time}`;
+}
+function endedLine(recent, now) {
+  return hubWords().recent.ended[recent.end](whenText(recent.endedAt, now));
+}
+
+const recentAtom$1 = atom({ plugin: "modz", key: "recent" }, null);
+const TURN = { plugin: "filetree", key: "turn" };
+const KEPT = "recent";
+const ANY_END = ["answer", "aborted", "refusal", "error"];
+const live = { asked: null };
+const askedOf = (recent) => recent === null ? null : { ask: recent.ask, askedAt: recent.askedAt, files: recent.files };
+async function keep($, reason) {
+  const asked = live.asked ?? askedOf(await read($, recentAtom$1));
+  if (asked === null)
+    return;
+  const [turn, endedAt, chat] = await Promise.all([$.state.get(TURN).then((got) => got.value, () => {
+    return;
+  }), $.clock.now(), $.session.id()]);
+  live.asked = withFiles(asked, editedIn(turn));
+  const recent = recentOf(live.asked, { endedAt, end: endOf$2(reason) });
+  await update($, recentAtom$1, () => recent);
+  await $.store.set(KEPT, keptWith(await $.store.get(KEPT).catch(() => {
+    return;
+  }), chat, recent));
+}
+async function recallRecent($) {
+  const [kept, chat] = await Promise.all([$.store.get(KEPT), $.session.id()]);
+  const recent = readRecent(kept?.[chat]);
+  live.asked = null;
+  if (recent !== null || await read($, recentAtom$1) !== null)
+    await update($, recentAtom$1, () => recent);
+}
+function wireRecent(on) {
+  on("prompt.submit", async ($, e, next) => {
+    const ask = askOf(e.text);
+    if (ask !== null)
+      live.asked = { ask, askedAt: await $.clock.now().catch(() => Date.now()), files: [] };
+    return next(e);
+  }).catch(($, e, next) => next(e));
+  on("turn.complete", { reason: ANY_END }, async ($, e, next) => {
+    const done = await next(e);
+    if (e.agentId === undefined)
+      keep($, e.reason).catch((cause) => $.ui.log(`modz: the last request could not be kept: ${String(cause)}`, { to: "debug" }));
+    return done;
+  }).catch(($, e, next) => next(e));
 }
 
 const PANE$1 = HUB_PANE;
@@ -17788,6 +18125,7 @@ function wireLife(on, options) {
     await $.state.set(DRAWN, HUB_DRAWN);
     await $.command.register({ name: "modz", description: hubWords().command });
     fillSideRows($);
+    recallRecent($).catch((cause) => $.ui.log(`modz: the last request could not be read: ${String(cause)}`, { to: "debug" }));
     if (options.openOnStart === true) {
       hubDrawings.reset();
       hubKept.isHeld = true;
@@ -19109,7 +19447,7 @@ function turnOf(self) {
   return { asks: Array.isArray(asks) ? asks.length : 0, isWorking: isWorking === true };
 }
 const HELPERS_PANE = "agents";
-function stateOf(now, turn, plan) {
+function stateOf(now, turn, plan, ended) {
   const words = hubWords().lead;
   const waiting = now.filter((item) => item.needsYou).length;
   const running = now.filter((item) => !item.needsYou);
@@ -19124,14 +19462,18 @@ function stateOf(now, turn, plan) {
     return { title: words.helpers, line: words.nothingAsked, isAlarm: false };
   if (plan !== null && plan.done >= plan.total)
     return { title: words.finished, line: words.finishedLine(plan.total), isAlarm: false };
+  if (ended !== "")
+    return { title: words.yourTurn, line: ended, isAlarm: false };
   return { title: words.quiet, line: words.quietLine, isAlarm: false };
 }
 function leadOf(o) {
   const plan = o.plan?.progress ?? null;
-  const state = stateOf(o.now, o.turn, plan);
+  const state = stateOf(o.now, o.turn, plan, o.ended ?? "");
   const elsewhere = o.elsewhere ?? 0;
   const isLineAlarm = !state.isAlarm && elsewhere > 0;
-  return { ...state, ...isLineAlarm ? { line: hubWords().lead.elsewhere(elsewhere) } : {}, isLineAlarm, progress: plan !== null && plan.done < plan.total ? plan : null };
+  const progress = plan !== null && plan.done < plan.total ? plan : null;
+  const isResting = o.turn !== null && !o.turn.isWorking && o.turn.asks === 0 && !o.now.some((item) => item.row.entry.pane === HELPERS_PANE && !item.needsYou);
+  return { ...state, ...isLineAlarm ? { line: hubWords().lead.elsewhere(elsewhere) } : {}, isLineAlarm, progress, canCarryOn: progress !== null && isResting };
 }
 
 const PLAN_PANE = "plan";
@@ -19146,7 +19488,11 @@ function viewOf(parts, frame) {
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
   const now = nowOf$2(rows, parts.now);
   const plan = rows.find((row) => row.entry.pane === PLAN_PANE)?.card ?? null;
-  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  const turn = turnOf(parts.self);
+  const isWorking = turn?.isWorking === true;
+  const recent = isWorking ? null : parts.recent ?? null;
+  const ended = recent === null ? "" : endedLine(recent, parts.now);
+  const view = { recent, ...parts.files ? { files: parts.files } : {}, isWorking, rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn, elsewhere: frame.village?.counts?.waiting ?? 0, ended }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
 }
 function withDigits(view) {
@@ -19173,6 +19519,10 @@ const beatAtom = atom({ plugin: "modz", key: "beat" }, 0);
 const updatesAtom = atom({ plugin: "modz", key: "updates" }, null);
 const unansweredAtom = atom({ plugin: "modz", key: "unanswered" }, null);
 const introAtom = atom({ plugin: "modz", key: "isIntroDue" }, false);
+const recentAtom = atom({ plugin: "modz", key: "recent" }, null);
+const CP_VIEW = { plugin: "checkpoint", key: "view" };
+const ACT = { plugin: "modz", key: "act" };
+const UNDO_PAGE = "checkpoints";
 const LAYOUT_KEY = "layout";
 const INTRO_KEY = "isIntroSeen";
 const DEFAULT_COLUMNS = 80;
@@ -19219,6 +19569,12 @@ async function openOrPoint($, pane) {
     return openPane(swapOf($), pane);
   $.ui.toast(hubWords().inBand(card.title ?? String(mod)));
 }
+async function undoLast($, askedAt) {
+  const ref = pointOf(await valueOf($.state.get(CP_VIEW)), askedAt);
+  await openOrPoint($, UNDO_PAGE);
+  if (ref !== null)
+    await $.state.set(ACT, { page: UNDO_PAGE, action: "undo", arg: ref, at: Date.now() });
+}
 function actionsOf($) {
   const run = (what, work) => work().catch((cause) => $.ui.log(`modz: ${what} failed: ${String(cause)}`, { to: "debug" }));
   return {
@@ -19229,7 +19585,9 @@ function actionsOf($) {
     onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT)),
     onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen)),
     onIntroSeen: () => run("putting the first-time card away", () => introSeen($)),
-    onCopy: (text, press) => run("copying a line", () => copy($, text, press))
+    onCopy: (text, press) => run("copying a line", () => copy($, text, press)),
+    onAsk: (text) => run("asking Claude", () => $.prompt.submit({ text, asUser: true })),
+    onUndoLast: (askedAt) => run("taking the last request back", () => undoLast($, askedAt))
   };
 }
 const MINUTE_MS = 60000;
@@ -19265,7 +19623,7 @@ async function frameOf($, site) {
   return { ...site, theme, actions: actionsOf($), village };
 }
 async function partsOf($) {
-  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue] = await Promise.all([
+  const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen, self, isIntroDue, recent] = await Promise.all([
     read($, beatAtom),
     read($, cardsAtom),
     read($, layoutAtom),
@@ -19277,9 +19635,11 @@ async function partsOf($) {
     read($, updatesAtom),
     read($, upkeepAtom),
     valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
-    read($, introAtom)
+    read($, introAtom),
+    read($, recentAtom)
   ]);
-  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue };
+  const files = recent !== null && recent.files.length > 0 ? pageFileRefs($, await readFileRefs($), recent.files) : undefined;
+  return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen, self, isIntroDue, recent, ...files ? { files } : {} };
 }
 async function hubDrawn($, e, toView) {
   const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
@@ -19412,6 +19772,7 @@ const register = (on, options) => {
   wireLife(on, options);
   stageHooks(on);
   wireCards(on);
+  wireRecent(on);
   wireUpkeep(on);
   paneHooks(on);
   wireFilesPage(on);

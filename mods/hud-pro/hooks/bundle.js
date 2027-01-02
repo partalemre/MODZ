@@ -17,6 +17,7 @@ function setLang(value) {
   current = langOf(value);
   return current;
 }
+const lang = () => current;
 const pick = (table) => table[current];
 
 const SHORT = {
@@ -439,6 +440,17 @@ function hubOf(usage, told = { pace: null, nowMs: 0 }) {
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   const memory = memoryWarning(usage);
   return { detail: [...detail, ...memory === "" ? [] : [memory]].join(" · "), tone: memory !== "" && hubTone(five) === "idle" ? "warn" : hubTone(five) };
+}
+const upperFirst = (text) => text.slice(0, 1).toLocaleUpperCase(lang() === "tr" ? "tr" : "en") + text.slice(1);
+function metersOf(usage) {
+  return [FIVE_HOUR, SEVEN_DAY$1, CONTEXT].flatMap((id) => {
+    const gauge = usage?.gauges.find((one) => one.id === id);
+    if (gauge === undefined)
+      return [];
+    const used = Math.min(100, Math.max(0, Math.round(gauge.percent)));
+    const memory = used >= CONTEXT_WARN ? "warn" : "idle";
+    return [{ label: upperFirst(longLabels()[id] ?? id.replace(/_/g, " ")), left: 100 - used, tone: id === CONTEXT ? memory : hubTone(used) }];
+  });
 }
 function memoryWarning(usage) {
   const memory = usage?.gauges.find((gauge) => gauge.id === CONTEXT);
@@ -2925,10 +2937,11 @@ async function record($, fresh) {
 async function writeHub($, usage, isFirst = false) {
   const nowMs = await $.clock.now();
   const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs });
+  const meters = metersOf(usage);
   const current = await read($, hubAtom);
-  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone)
+  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone && isSame(current.meters ?? [], meters))
     return;
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at: nowMs }));
+  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, ...meters.length === 0 ? {} : { meters }, at: nowMs }));
 }
 async function noticeHigh($, fresh) {
   for (const text of newNotices(fresh, { nowMs: await $.clock.now(), noticed }))

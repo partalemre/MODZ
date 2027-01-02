@@ -46,7 +46,9 @@ export type HudPast = { range: HudRange; activeDays: number; sessions: number; t
 
 // The MODZ main panel's card for this mod (DESIGN.md §9).
 export type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'
-export type HubCard = { pane: string; detail: string; tone: HubTone; at: number }
+// An allowance as the MODZ hub draws it, like a phone's battery: how much of it is left (0 to 100).
+export type HubMeter = { label: string; left: number; tone: 'idle' | 'warn' | 'bad' }
+export type HubCard = { pane: string; detail: string; tone: HubTone; at: number; meters?: HubMeter[] }
 
 // One section of the Usage pane that another meter mod (session-budget, cache-tax, effort-router) publishes under its
 // own `{ plugin, key: 'section' }`, in its own words: a title, plain lines (the first one dim when `isEmpty`, which says

@@ -420,19 +420,27 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 - **Hub'ın görünüşü (masaüstü, `hub-desk.tsx`):** her söz `Text`'tir, sütuna göre sarar; resim yalnızca küçük `modz`
   işareti ve her satırın piksel ikonu (`hub-draw.ts`, renk = durum: kil çalışıyor, amber bekliyor, kırmızı hata). Bir
   satır: ikon, adı taşıyan `plain` bir Button (`open-<pane>`, etiketi satırın başlığı, hiçbir çizimde değişmez;
-  satır kutusu `row-<pane>` anahtarlı, üstüne gelince ad kil rengine döner), altında modun değeri bütün olarak (`bad`
-  kırmızı, `warn` amber); değeri yokken yerinde soluk açıklama (`hint`). Adın altında tek satır: değer ne ölçtüğünü
-  zaten söyler ("5 saatlik haktan %56 kaldı"), açıklama yalnız başlığı tekrarlardı (2026-12-07). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
+  satır kutusu `row-<pane>` anahtarlı, üstüne gelince ad kil rengine döner), sağ ucunda aynı satırda modun kısa
+  değeri ("42/42 geçti", "3 dosya değişti"). Bölüm başlıkları ve satır açıklamaları (`hint`) yalnız tanıtım kartı
+  dururken, düzenlerken ya da sığmayınca çizilir; panele alışan kişi bir satırda ad ve değer okur (2027-01-02). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
   da yeni sürüm varsa bir söz. Bölümler: Çalışma (Plan, Ajanlar, Dosyalar, Son turu izle, Ekip odaları), Güvence,
   Ölçüm ve ayarlar (Kullanım, Sonraki sohbete not, Görünüm, Ayarlar: modların seçeneklerinden insanın değiştirmek
   isteyeceği birkaçı, tek sayfada, tek basışla), en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
   katlı gelir, başlığı kendi düğmesidir (`fold-upkeep`, etiketi hep "Bakım"; açık/kapalı yanındaki `Text`'te).
 - **Tek cümle (`lead.ts`, masaüstü):** hub'ın başında, her satırdan önce okunur: "Claude senden cevap bekliyor", "2 şey
   seni bekliyor", "Claude çalışıyor", "Yardımcı ajanlar çalışıyor", "Plan bitti" ya da "Sakin"; bu sırayla ilk uyan.
-  Bekleyen varsa cümle `warning` rengindedir. Çalışıp çalışmadığını savvy-progress'in `self` değeri söyler; o mod yoksa
+  Bekleyen varsa cümle `warning` rengindedir. Boşta "Claude hazır", iş yeni bittiyse "Sıra sende" ve ne zaman bittiği;
+  planda adım kaldıysa altında tek ana düğme, **Devam et** (`canCarryOn`). Çalışıp çalışmadığını savvy-progress'in `self` değeri söyler; o mod yoksa
   çalışan satırlar. Kartın isteğe bağlı `progress: { done, total }` alanı (plan-steps yazar) cümlenin altında çubuk ve
   "6 adımdan 2 tanesi bitti, 4 adım kaldı" olur; kalan süre ölçülmediği için söylenmez. Plan satırı o zaman yalnız süren
   adımı yazar.
+- **Son isteğin (`recent.ts`, `recent-hooks.ts`, `recent-desk.tsx`):** tur bitince kişinin ne istediği, hangi dosyaların
+  değiştiği (basınca açılır) ve iki düğme: "Değişenleri gör" (Dosyalar) ve "Geri al" (o istekten önceki ilk geri dönüş
+  noktasını açar). Claude çalışırken çizilmez. Sohbet başına bir kayıt `$.store`'da (`recent`) kalır, en çok 40 sohbet.
+- **Kalan hak (`meters`):** kart en çok üç ölçü verebilir; hub bunları pil gibi çizer, çubuk **kalanı** gösterir. Panel
+  dar ise (`METER_COLUMNS`) çubuk çizilmez, ad ve sayı kalır.
+- **Kartın istediği iş (`ask`):** kart `{ label, text }` verirse satırın altında bir düğme çıkar; basınca `text`
+  kişinin mesajı olarak gönderilir. Claude çalışırken çizilmez. Bugün yazan: test-badge ("Claude düzeltsin").
 - **Tanıtım kartı (`lead-desk.tsx`):** panelin ne işe yaradığını üç cümlede söyler; "Anladım" denene dek en üstte durur,
   sonra bir daha çıkmaz (`$.store` `isIntroSeen`).
 - **"Şu an" alanı:** cümlenin altında, bölümlerin üstünde (`now.ts`). Sıra: kendi başlığı altında **Seni bekleyenler**:
@@ -500,10 +508,13 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 ```ts
 type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'   // lo · Iris · Moss · Amber · Flare
 type HubLine = { label: string; since?: number; value?: string }   // ne çalışıyor · ne zamandan beri (ms) · kısa gerçek
+type HubMeter = { label: string; left: number; tone: 'idle' | 'warn' | 'bad' }   // kalan yüzde, 0-100
+type HubAsk = { label: string; text: string }   // düğmenin sözü · gönderilecek mesaj
 type HubLive = { lines: HubLine[]; more?: number }
 type HubCard = { pane: string; detail: string; tone: HubTone; at: number
                  title?: string; hint?: string; icon?: string; section?: 'work' | 'safety' | 'meter'; badge?: string
-                 live?: HubLive; isBandOnly?: true; progress?: { done: number; total: number } }
+                 live?: HubLive; isBandOnly?: true; progress?: { done: number; total: number }
+                 meters?: HubMeter[]; ask?: HubAsk }
 ```
 
 | pane | mod | panel başlığı |

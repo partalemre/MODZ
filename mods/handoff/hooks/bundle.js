@@ -140,7 +140,7 @@ const EN = {
   plain: "no summary",
   ago: { now: "just now", m: (n) => `${n} min ago`, h: (n) => `${n} h ago` },
   hubContext: (n) => `chat memory ${n}% full`,
-  hubReady: "note for the next chat ready",
+  hubReady: "note ready",
   noteTitle: (stamp) => `Handoff · ${stamp}`,
   compactTitle: (stamp) => `Working notes · ${stamp}`,
   noteRepo: "Project",
@@ -213,7 +213,7 @@ const TR = {
   plain: "özetsiz",
   ago: { now: "az önce", m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
   hubContext: (n) => `sohbet hafızası %${n} dolu`,
-  hubReady: "sonraki sohbete not hazır",
+  hubReady: "not hazır",
   noteTitle: (stamp) => `Devir · ${stamp}`,
   compactTitle: (stamp) => `Çalışma notları · ${stamp}`,
   noteRepo: "Proje",
@@ -263,7 +263,7 @@ function toneOf(facts) {
 }
 function hubOf(facts) {
   const says = words();
-  const parts = [facts.percent === null ? "" : says.hubContext(facts.percent), isReady(facts.note, facts.now) ? says.hubReady : ""];
+  const parts = [facts.percent === null || facts.percent < facts.threshold ? "" : says.hubContext(facts.percent), isReady(facts.note, facts.now) ? says.hubReady : ""];
   const detail = parts.filter((part) => part !== "").join(" · ").slice(0, HUB_DETAIL_MAX);
   return { detail, tone: toneOf(facts) };
 }

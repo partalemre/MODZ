@@ -22,6 +22,8 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 17. Arkada bulunduğun şehir, bugünün mevsimi ve dışarıdaki hava var (yağmurda su birikintisi, yerde kar varsa beyaz çim). Vapur, yunuslar ve dalgalar takılmadan hareket ediyor. Yağmurda ve rüzgârda sohbete yazarken gecikme yok. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198, 221)
 18. Yengeçlerin yanındaki iş ne olduğunu belli ediyor: değişiklikte kumdan kule, komutta küçük ekran, aramada kazılan çukur, okumada kitap. (PR 227)
 19. Gece fenerin ışığı kumda yumuşak, karda şapkaların üstü temiz. Plan bitince yengeçler takılmadan seviniyor. (PR 228)
+20. Claude işini bitirince panelde "Sıra sende" ve son isteğin görünüyor. Dosya adına basınca dosya açılıyor, "Geri al" o istekten önceki hâli gösterip geri döndürüyor, "Devam et" mesajı gönderiyor.
+21. İlk sayfada kalan hakkın çubukları sayılarla aynı hizada, satırların değeri sağda tek satırda duruyor.
 
 ## Yalnız MacBook
 1. Projeler sayfasındaki sayılar ve "nerede kaldı" sözü eskisi gibi doğru. Uzun, eski bir sohbet `/replay` ile açılıyor. (PR 220)

@@ -11,6 +11,7 @@ import { keepUpdated } from './market'
 import { hubDrawings, hubKept, show, titleOf } from './own-panes'
 import { HUB_DRAWN } from './pages/index'
 import { noteEngineUp } from './press-log'
+import { recallRecent } from './recent-hooks'
 import { fillSideRows } from './upkeep'
 import { diskOf } from './disk'
 import { hubWords } from './words'
@@ -49,6 +50,7 @@ export function wireLife(on: On, options: Options): void {
     await $.state.set(DRAWN, HUB_DRAWN)
     await $.command.register({ name: 'modz', description: hubWords().command })
     fillSideRows($)
+    void recallRecent($).catch(cause => $.ui.log(`modz: the last request could not be read: ${String(cause)}`, { to: 'debug' }))
     if (options.openOnStart === true) {
       hubDrawings.reset()
       hubKept.isHeld = true

@@ -504,7 +504,7 @@ function agoTr(ms) {
 const EN = {
   title: "Restore points",
   ago: agoEn,
-  hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
+  hubDetail: (count) => count === 1 ? "1 point" : `${count} points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   emptyLead: "No restore points yet",
   emptyRest: "One is saved by itself before the first file change.",
@@ -551,7 +551,7 @@ const EN = {
 const TR = {
   title: "Geri dönüş noktaları",
   ago: agoTr,
-  hubDetail: (count) => `${count} geri dönüş noktası`,
+  hubDetail: (count) => `${count} nokta`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
   emptyRest: "İlk dosya değişikliğinden önce kendiliğinden alınır.",

@@ -49,7 +49,7 @@ test('a commit is a failure only with proof, and the reason is said plainly', ()
 test('hub card: live files this turn, then uncommitted work, then clean', () => {
   setLang('tr')
   expect(hubOf({ isRunning: true, touched: 4, hasRepo: true, changed: 3 })).toEqual({ detail: 'bu turda 4 dosya okundu', tone: 'live' })
-  expect(hubOf({ isRunning: false, touched: 4, hasRepo: true, changed: 3 })).toEqual({ detail: 'son kayıttan beri 3 dosya değişti', tone: 'idle' })
+  expect(hubOf({ isRunning: false, touched: 4, hasRepo: true, changed: 3 })).toEqual({ detail: '3 dosya değişti', tone: 'idle' })
   expect(hubOf({ isRunning: true, touched: 0, hasRepo: true, changed: 0 })).toEqual({ detail: 'hepsi kayıtlı', tone: 'ok' })
   expect(hubOf({ isRunning: false, touched: 0, hasRepo: false, changed: 0 }).tone).toBe('idle')
   for (const n of [1, 999_999]) expect(hubOf({ isRunning: false, touched: 0, hasRepo: true, changed: n }).detail.length).toBeLessThanOrEqual(40)

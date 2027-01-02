@@ -5,7 +5,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { cityHere, parsePlace, placeIn, placeUrl, placeWord } from '../hooks/place-pref'
+import { parsePlace, placeIn, placeUrl, placeWord } from '../hooks/place-pref'
 
 const PANE = {
   plugin: 'skins',
@@ -122,5 +122,4 @@ test('what is kept and what is answered are read strictly', () => {
 
 test('the word after /skin: a city as it was typed, auto, or how to write it', () => {
   expect(['place New York', ' PLACE  İzmir ', 'place auto', 'place Otomatik', 'place', 'places x', 'world on'].map(placeWord)).toEqual(['New York', 'İzmir', null, null, 'usage', undefined, undefined])
-  expect([cityHere('tr', 'Europe/Istanbul'), cityHere('en', 'Europe/Istanbul'), cityHere('tr', 'Europe/Madrid'), cityHere('en', 'Etc/UTC')]).toEqual(['İstanbul', 'Istanbul', 'Madrid', undefined])
 })

@@ -8,7 +8,7 @@ import type { Look } from './look'
 import { sceneNamed } from './scenes'
 import type { PaneUi, Parts } from './settings'
 import { lang } from './lang'
-import { cityHere } from './place-pref'
+import { cityHere } from './place-run'
 import { pageWords } from './settings-words'
 import { say } from './words'
 

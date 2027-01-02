@@ -2192,28 +2192,6 @@ function weatherWord(args) {
 }
 const isNudgeDue = (answer, state) => answer === "unasked" && !state.isNudged && state.surfaces.length > 0;
 
-const CITIES = {
-  istanbul: { lat: 41.02, lon: 28.97, km: 70, name: "Istanbul", tr: "İstanbul", zone: "Europe/Istanbul" },
-  ankara: { lat: 39.92, lon: 32.85, km: 45, name: "Ankara" },
-  izmir: { lat: 38.42, lon: 27.14, km: 45, name: "Izmir", tr: "İzmir" },
-  london: { lat: 51.51, lon: -0.13, km: 45, name: "London", tr: "Londra", zone: "Europe/London" },
-  paris: { lat: 48.86, lon: 2.35, km: 40, name: "Paris", zone: "Europe/Paris" },
-  berlin: { lat: 52.52, lon: 13.4, km: 40, name: "Berlin", zone: "Europe/Berlin" },
-  newyork: { lat: 40.71, lon: -74.01, km: 45, name: "New York", zone: "America/New_York", also: ["nyc", "new york city"] },
-  sanfrancisco: { lat: 37.77, lon: -122.42, km: 60, name: "San Francisco", also: ["sf"] },
-  tokyo: { lat: 35.68, lon: 139.75, km: 50, name: "Tokyo", zone: "Asia/Tokyo", also: ["tokio"] }
-};
-const plainName = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
-const cityNamed = (text) => Object.values(CITIES).find(({ name, tr, also = [] }) => [name, tr ?? name, ...also].some((known) => plainName(known) === plainName(text)));
-
-function cityOfZone(zone) {
-  const parts = zone.split("/");
-  const city = parts.at(-1)?.replaceAll("_", " ").trim();
-  if (parts.length < 2 || parts[0] === "Etc" || city === undefined || !/^[\p{L} .'-]+$/u.test(city))
-    return;
-  return city;
-}
-
 const PLACE_KEY = "place";
 const isWithin = (value, most) => typeof value === "number" && Math.abs(value) <= most;
 function parsePlace(raw) {
@@ -2221,6 +2199,7 @@ function parsePlace(raw) {
   return typeof name === "string" && name !== "" && isWithin(lat, 90) && isWithin(lon, 180) ? { name, lat, lon } : null;
 }
 const placeUrl = (city, lang) => `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=${lang}&format=json`;
+const bare = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 function placeIn(text, region) {
   let results;
   try {
@@ -2229,26 +2208,13 @@ function placeIn(text, region) {
     return null;
   }
   const all = Array.isArray(results) ? results : [];
-  const inRegion = ({ country, country_code: code, admin1 }) => region === "" || [country, code, admin1].some((part) => typeof part === "string" && plainName(part) === plainName(region));
+  const inRegion = ({ country, country_code: code, admin1 }) => region === "" || [country, code, admin1].some((part) => typeof part === "string" && bare(part) === bare(region));
   const found = all.find((one) => parsePlace({ name: one.name, lat: one.latitude, lon: one.longitude }) !== null && inRegion(one));
   return found === undefined ? null : parsePlace({ name: [found.name, found.country].filter((part) => typeof part === "string" && part !== "").join(", "), lat: found.latitude, lon: found.longitude });
 }
-async function findPlace(host, asked, lang) {
-  const known = cityNamed(asked);
-  if (known !== undefined)
-    return { name: nameIn(known, lang), lat: known.lat, lon: known.lon };
-  const [city = "", ...region] = asked.split(",").map((part) => part.trim());
-  return city === "" ? null : placeIn(await host.lookUp(placeUrl(city, lang)), region.join(" "));
-}
-const nameIn = ({ name, tr }, lang) => lang === "tr" ? tr ?? name : name;
 async function keepPlace(host, place) {
   await host.storeSet(PLACE_KEY, place);
   await host.setPlace(place);
-}
-function cityHere(lang, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
-  const city = cityOfZone(zone);
-  const known = city === undefined ? undefined : cityNamed(city);
-  return known === undefined ? city : nameIn(known, lang);
 }
 const AUTO = ["auto", "otomatik"];
 function placeWord(args) {
@@ -6275,6 +6241,58 @@ function HomeButton(ui, onPress, title) {
   }, title));
 }
 
+const CITIES = {
+  istanbul: { lat: 41.02, lon: 28.97, km: 70, name: "Istanbul", tr: "İstanbul", zone: "Europe/Istanbul" },
+  ankara: { lat: 39.92, lon: 32.85, km: 45, name: "Ankara" },
+  izmir: { lat: 38.42, lon: 27.14, km: 45, name: "Izmir", tr: "İzmir" },
+  london: { lat: 51.51, lon: -0.13, km: 45, name: "London", tr: "Londra", zone: "Europe/London" },
+  paris: { lat: 48.86, lon: 2.35, km: 40, name: "Paris", zone: "Europe/Paris" },
+  berlin: { lat: 52.52, lon: 13.4, km: 40, name: "Berlin", zone: "Europe/Berlin" },
+  newyork: { lat: 40.71, lon: -74.01, km: 45, name: "New York", zone: "America/New_York", also: ["nyc", "new york city"] },
+  sanfrancisco: { lat: 37.77, lon: -122.42, km: 60, name: "San Francisco", also: ["sf"] },
+  tokyo: { lat: 35.68, lon: 139.75, km: 50, name: "Tokyo", zone: "Asia/Tokyo", also: ["tokio"] }
+};
+const plainName = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
+const cityNamed = (text) => Object.values(CITIES).find(({ name, tr, also = [] }) => [name, tr ?? name, ...also].some((known) => plainName(known) === plainName(text)));
+
+function cityOfZone(zone) {
+  const parts = zone.split("/");
+  const city = parts.at(-1)?.replaceAll("_", " ").trim();
+  if (parts.length < 2 || parts[0] === "Etc" || city === undefined || !/^[\p{L} .'-]+$/u.test(city))
+    return;
+  return city;
+}
+
+async function findPlace(host, asked, lang) {
+  const known = cityNamed(asked);
+  if (known !== undefined)
+    return { name: nameIn(known, lang), lat: known.lat, lon: known.lon };
+  const [city = "", ...region] = asked.split(",").map((part) => part.trim());
+  return city === "" ? null : placeIn(await host.lookUp(placeUrl(city, lang)), region.join(" "));
+}
+const nameIn = ({ name, tr }, lang) => lang === "tr" ? tr ?? name : name;
+function cityHere(lang, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const city = cityOfZone(zone);
+  const known = city === undefined ? undefined : cityNamed(city);
+  return known === undefined ? city : nameIn(known, lang);
+}
+async function runPlace(host, asked) {
+  const words = say$1();
+  if (asked === null) {
+    await keepPlace(host, null);
+    return { isDone: true, text: words.placeAuto(cityHere(lang())) };
+  }
+  try {
+    const place = await findPlace(host, asked, lang());
+    if (place === null)
+      return { isDone: false, text: words.placeUnknown(asked) };
+    await keepPlace(host, place);
+    return { isDone: true, text: words.placeSet(place.name) };
+  } catch {
+    return { isDone: false, text: words.placeUnreached };
+  }
+}
+
 const EN = {
   presets: "Ready looks",
   presetsHint: "press its name to apply it at once",
@@ -6921,23 +6939,6 @@ async function toolResultView({ view, e, pass }) {
   }
   const output = clippedOutput(e.props, active?.prefs.clipOutput === true);
   return output === undefined ? pass(e) : pass({ ...e, props: { ...e.props, output } });
-}
-
-async function runPlace(host, asked) {
-  const words = say$1();
-  if (asked === null) {
-    await keepPlace(host, null);
-    return { isDone: true, text: words.placeAuto(cityHere(lang())) };
-  }
-  try {
-    const place = await findPlace(host, asked, lang());
-    if (place === null)
-      return { isDone: false, text: words.placeUnknown(asked) };
-    await keepPlace(host, place);
-    return { isDone: true, text: words.placeSet(place.name) };
-  } catch {
-    return { isDone: false, text: words.placeUnreached };
-  }
 }
 
 const skinCommand = () => ({

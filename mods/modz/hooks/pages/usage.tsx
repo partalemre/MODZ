@@ -35,6 +35,12 @@ const BUDGET = { plugin: 'session-budget', key: 'section' } as const
 const CACHE = { plugin: 'cache-tax', key: 'section' } as const
 const EFFORT = { plugin: 'effort-router', key: 'section' } as const
 
+// A row's name and value share a line while their letters fit it. A desktop column is about 9 px and a letter of the
+// app's own face about 7.5, so a pane holds more letters than columns.
+const PX_PER_COLUMN = 9
+const PX_PER_LETTER = 7.5
+const lettersIn = (site: PageSite): number => (site.surface === 'desktop' ? Math.floor((site.columns * PX_PER_COLUMN) / PX_PER_LETTER) : site.columns)
+
 type Ui = Record<string, any>
 // hud-pro's own shapes, taken from its functions: its types file would bring its view of every mod's state.
 type View = Parameters<typeof paneTree>[1]
@@ -104,7 +110,7 @@ export async function usagePage($: EngineInterface, ui: Ui, site: PageSite, act:
     sections: {
       sections: sectionsOf(k),
       press: (section, action) => act('press', JSON.stringify([section, action])),
-      folds: { columns: site.columns, open: k.open, fold: id => act('fold', id), copy: (text, press) => void copy($, text, press) },
+      folds: { columns: lettersIn(site), open: k.open, fold: id => act('fold', id), copy: (text, press) => void copy($, text, press) },
     },
     focus: k.focus,
     ...(site.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),

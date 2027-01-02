@@ -47,14 +47,14 @@ function settingRow(ui: Ui, view: SettingsView, one: Setting) {
   return (
     <Box key={one.key} flexDirection="column">
       <Box flexDirection="row" alignItems="center" columnGap={1}>
-        <Box flexShrink={1} minWidth={0}>
+        {/* The name and what it does read as one; the state and its button stand beside both, never between them. */}
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
           <Text bold>{one.title}</Text>
+          <Text dimColor>{one.hint}</Text>
         </Box>
-        <Box flexGrow={1} minWidth={1} />
-        {isSwitch ? <Text dimColor={!one.isOn}>{one.isOn ? say.on : say.off}</Text> : null}
-        {isSwitch && !one.isLocked ? switchOf(ui, view, one) : null}
+        {isSwitch ? <Box flexShrink={0}><Text dimColor={!one.isOn}>{one.isOn ? say.on : say.off}</Text></Box> : null}
+        {isSwitch && !one.isLocked ? <Box flexShrink={0}>{switchOf(ui, view, one)}</Box> : null}
       </Box>
-      <Text dimColor>{one.hint}</Text>
       {isSwitch ? null : choicesOf(ui, view, one)}
       {one.isLocked ? <Text dimColor>{say.locked}</Text> : null}
       {view.failed === one.key ? <Text color="error">{say.failed}</Text> : null}

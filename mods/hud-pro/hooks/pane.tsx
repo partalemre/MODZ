@@ -66,13 +66,17 @@ function rangeText(series: readonly number[]): string {
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)))
 }
 
+// What is left of a window: the desktop draws it, so the page and the hub's row say one number.
+const WHOLE = 100
+const leftOf = (used: number): number => WHOLE - Math.min(WHOLE, Math.max(0, Math.round(used)))
+
 function noteOf(gauge: GaugeView): { note: string; noteTone: Tile['noteTone'] } {
   if (gauge.forecast !== '') return { note: gauge.forecast, noteTone: gauge.tone }
   if (gauge.pace === null) return { note: '', noteTone: 'neutral' }
   const ahead = Math.round(gauge.percent - gauge.pace)
   if (ahead >= AHEAD_POINTS) return { note: words().ahead(ahead), noteTone: gauge.tone }
 
-  return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
+  return { note: pageWords().mark(gauge.long, percentText(leftOf(gauge.pace))), noteTone: 'neutral' }
 }
 
 // When the window refills, in full words: "today 13:00 · in 3 hours".
@@ -89,12 +93,13 @@ function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   return {
     label: gauge.long,
     refill: refillOf(gauge, view),
-    value: gaugeValue(gauge),
+    value: gauge.isReset ? gaugeValue(gauge) : percentText(leftOf(gauge.percent)),
+    unit: gauge.isReset ? '' : pageWords().left,
     ...noteOf(gauge),
     tone: gauge.tone,
     // The pace tick at whole points, as its note reads it: the clock moves it every few seconds otherwise.
-    arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
-    caption: rangeText(series),
+    arc: { percent: leftOf(gauge.percent), pace: gauge.pace === null ? null : leftOf(gauge.pace) },
+    caption: rangeText(series.map(leftOf)),
   }
 }
 
@@ -190,7 +195,7 @@ function body(ui: Ui, view: PaneView, usage: HudUsage) {
   const limits = gauges.filter(gauge => gauge.id !== CONTEXT)
   // On the desktop each meter says its own refill, and what its mark means is a detail.
   const isDrawn = view.svg !== undefined
-  const marks = isDrawn ? limits.flatMap(gauge => (gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(gauge.pace))])) : []
+  const marks = isDrawn ? limits.flatMap(gauge => (gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(leftOf(gauge.pace)))])) : []
 
   // One rhythm: the same gap between every block, none inside one.
   return (

@@ -12,23 +12,23 @@ type GroupKey = 'chat' | 'news' | 'panel'
 
 const MINUTE = 60
 const SPECS: Spec[] = [
-  { key: 'modz.plainWords', group: 'chat', en: { title: 'Say each step in plain words', hint: 'One short sentence under each step.' }, tr: { title: 'Adımları düz cümleyle anlat', hint: 'Her adımın altında kısa bir açıklama.' } },
-  { key: 'modz.sayWhy', group: 'chat', en: { title: 'Say why before each step', hint: 'Claude says what comes first; replies grow.' }, tr: { title: 'Her adımın nedenini yaz', hint: 'Ne yapacağını önce söyler, cevap uzar.' } },
-  { key: 'modz.keepReplyLanguage', group: 'chat', en: { title: 'Keep to my language', hint: 'An English report never changes the reply.' }, tr: { title: 'Benim dilimde kal', hint: 'İngilizce bir rapor cevabın dilini bozmaz.' } },
-  { key: 'plan-steps.holdFinish', group: 'chat', en: { title: 'Go on until the plan is done', hint: 'With steps left, it goes on twice at most.' }, tr: { title: 'Plan bitene kadar sürdür', hint: 'Adım kaldıysa en çok iki kez sürdürür.' } },
-  { key: 'handoff.summarize', group: 'chat', en: { title: 'Summary in the note', hint: 'A small model writes where things stand.' }, tr: { title: 'Nota özet ekle', hint: 'Küçük bir model nerede kaldığını yazar.' } },
+  { key: 'modz.plainWords', group: 'chat', en: { title: 'Say each step in plain words', hint: 'A short note under each.' }, tr: { title: 'Adımları düz cümleyle anlat', hint: 'Adımın altına kısa not.' } },
+  { key: 'modz.sayWhy', group: 'chat', en: { title: 'Say why before each step', hint: 'Replies grow a little.' }, tr: { title: 'Her adımın nedenini yaz', hint: 'Cevaplar biraz uzar.' } },
+  { key: 'modz.keepReplyLanguage', group: 'chat', en: { title: 'Keep to my language', hint: 'Replies never switch.' }, tr: { title: 'Benim dilimde kal', hint: 'Cevap başka dile kaymaz.' } },
+  { key: 'plan-steps.holdFinish', group: 'chat', en: { title: 'Go on until the plan is done', hint: 'Twice at most.' }, tr: { title: 'Plan bitene kadar sürdür', hint: 'En çok iki kez sürdürür.' } },
+  { key: 'handoff.summarize', group: 'chat', en: { title: 'Summary in the note', hint: 'Says where things stand.' }, tr: { title: 'Nota özet ekle', hint: 'Nerede kaldığını yazar.' } },
   {
     key: 'done-ping.thresholdSeconds', group: 'news', en: { title: 'Tell me when work is done', hint: 'Only for work that took at least this long.' }, tr: { title: 'İş bitince haber ver', hint: 'Yalnız en az bu kadar süren işlerde.' },
     choices: [{ value: 30, en: '30 s', tr: '30 sn' }, { value: MINUTE, en: '1 min', tr: '1 dk' }, { value: 3 * MINUTE, en: '3 min', tr: '3 dk' }, { value: 10 * MINUTE, en: '10 min', tr: '10 dk' }],
   },
-  { key: 'done-ping.pingOnPermission', group: 'news', en: { title: 'Tell me when it asks', hint: 'When Claude waits for your yes or your answer.' }, tr: { title: 'Soru sorunca haber ver', hint: 'Claude onayını ya da cevabını beklerken.' } },
-  { key: 'done-ping.quietWhenFocused', group: 'news', en: { title: 'Quiet while I look', hint: 'No notification while this window is in front.' }, tr: { title: 'Bakarken sessiz kal', hint: 'Bu pencere öndeyken bildirim gelmez.' } },
+  { key: 'done-ping.pingOnPermission', group: 'news', en: { title: 'Tell me when it asks', hint: 'When it needs a yes, too.' }, tr: { title: 'Soru sorunca haber ver', hint: 'Onayını beklerken de.' } },
+  { key: 'done-ping.quietWhenFocused', group: 'news', en: { title: 'Quiet while I look', hint: 'While this window is in front.' }, tr: { title: 'Bakarken sessiz kal', hint: 'Bu pencere öndeyse gelmez.' } },
   {
     key: 'done-ping.soundPack', group: 'news', en: { title: 'Sound', hint: 'Two short sounds: work done, and waiting for you.' }, tr: { title: 'Ses', hint: 'İki kısa ses: iş bitti ve seni bekliyor.' },
     choices: [{ value: 'off', en: 'Normal', tr: 'Normal' }, { value: 'chime', en: 'Chime', tr: 'Çan' }, { value: 'soft', en: 'Soft', tr: 'Yumuşak' }, { value: 'retro', en: 'Retro', tr: 'Retro' }],
   },
-  { key: 'modz.openOnStart', group: 'panel', en: { title: 'Open with each chat', hint: 'This panel opens by itself in a new chat.' }, tr: { title: 'Sohbetle birlikte aç', hint: 'Yeni sohbette bu panel kendiliğinden açılır.' } },
-  { key: 'filetree.follow', group: 'panel', on: 'on', off: 'off', en: { title: 'Files follow Claude', hint: 'The list moves to the file it works on.' }, tr: { title: 'Dosyalar Claude’u izlesin', hint: 'Liste, üstünde çalıştığı dosyaya gider.' } },
+  { key: 'modz.openOnStart', group: 'panel', en: { title: 'Open with each chat', hint: 'It opens by itself.' }, tr: { title: 'Sohbetle birlikte aç', hint: 'Kendiliğinden açılır.' } },
+  { key: 'filetree.follow', group: 'panel', on: 'on', off: 'off', en: { title: 'Files follow Claude', hint: 'Shows the file it works on.' }, tr: { title: 'Dosyalar Claude’u izlesin', hint: 'Çalıştığı dosyayı gösterir.' } },
 ]
 
 const SAY = {

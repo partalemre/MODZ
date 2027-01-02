@@ -332,7 +332,8 @@ function clockText(atMs, nowMs) {
 const EN$1 = {
   allowanceTitle: "Usage allowance",
   details: "Details",
-  mark: (window, percent) => `The mark on the ${window}: where even use would stand now, ${percent}.`,
+  mark: (window, percent) => `The mark on the ${window}: with even use, ${percent} would be left now.`,
+  left: "left",
   costName: "Cost",
   costHintPlan: "This chat at list prices, an estimate; on a subscription the allowance above is what counts.",
   costHintPaid: "This chat so far, at list prices.",
@@ -346,7 +347,8 @@ const EN$1 = {
 const TR$1 = {
   allowanceTitle: "Kullanım hakkı",
   details: "Ayrıntılar",
-  mark: (window, percent) => `${window} çubuğundaki işaret: eşit harcansaydı şimdi ${percent} olurdu.`,
+  mark: (window, percent) => `${window} çubuğundaki işaret: eşit harcansaydı şimdi ${percent} kalırdı.`,
+  left: "kaldı",
   costName: "Maliyet",
   costHintPlan: "Bu sohbetin liste fiyatıyla tahmini; abonelikte asıl ölçü yukarıdaki kullanım hakkıdır.",
   costHintPaid: "Bu sohbetin şimdiye kadarki tutarı, liste fiyatıyla.",
@@ -1243,6 +1245,12 @@ function sparkline(spec) {
 function groupLabel(text, at) {
   return `<text class="f-lo" x="${at.x}" y="${at.y}" font-size="${LABEL_SIZE}" font-weight="${LABEL_WEIGHT}">${escape(text)}</text>`;
 }
+const FIGURE = { size: 18, unit: 13, gap: 5 };
+function sizedFigure(spec, at) {
+  const unitW = spec.unit === "" ? 0 : measure(spec.unit, FIGURE.unit) + FIGURE.gap;
+  const value = `<text class="${fillOf(spec.tone)} num" x="${(at.end - unitW).toFixed(1)}" y="${at.y}" font-size="${FIGURE.size}" font-weight="650" text-anchor="end">${escape(spec.value)}</text>`;
+  return spec.unit === "" ? value : `${value}<text class="f-lo" x="${at.end}" y="${at.y}" font-size="${FIGURE.unit}" text-anchor="end">${escape(spec.unit)}</text>`;
+}
 
 const PAD$2 = 0;
 const LABEL_Y$1 = 13;
@@ -1253,7 +1261,7 @@ const NOTE_SIZE = 11.5;
 const FOOT_H = 40;
 const EMPTY_H = 22;
 const BOTTOM_PAD$1 = 4;
-const VALUE = { y: 40, size: 24, h: 34 };
+const VALUE = { y: 40, size: 24, h: 34, unit: 13, gap: 6 };
 const USED_OPACITY = [1, 0.72, 0.5, 0.34];
 const OTHER_OPACITY = 0.2;
 function paintOf(segment, rank, isSwatch = false) {
@@ -1308,10 +1316,13 @@ function footSvg(spec, top) {
 }
 function headSvg(spec) {
   const value = spec.value === "" ? "" : `<text class="${fillOf(spec.tone)} num" x="${PAD$2}" y="${VALUE.y}" font-size="${VALUE.size}" font-weight="650">${escape(spec.value)}</text>`;
+  const unitX = PAD$2 + measure(spec.value, VALUE.size, true) + VALUE.gap;
+  const unit = spec.value === "" || spec.unit === undefined || spec.unit === "" ? "" : `<text class="f-lo" x="${unitX.toFixed(1)}" y="${VALUE.y}" font-size="${VALUE.unit}">${escape(spec.unit)}</text>`;
   return [
     groupLabel(words().contextTitle, { x: PAD$2, y: LABEL_Y$1 }),
     `<text class="f-lo num" x="${spec.width - PAD$2}" y="${LABEL_Y$1}" font-size="10.5" text-anchor="end">${escape(spec.meta)}</text>`,
-    value
+    value,
+    unit
   ].join("");
 }
 function contextSvg(spec) {
@@ -1323,7 +1334,7 @@ function contextSvg(spec) {
   const hasFoot = spec.turns.length > 1 || spec.forecast !== "";
   const height = (hasFoot ? footTop + FOOT_H : footTop) + BOTTOM_PAD$1 - LEGEND.row / 2 + dy;
   const foot = hasFoot ? footSvg(spec, footTop) : "";
-  const alt = [words().contextTitle, spec.value, spec.meta, ...spec.view?.segments.map((segment) => `${segment.label} ${compact(segment.tokens)}`) ?? [], spec.forecast].filter((part) => part !== "").join(" · ");
+  const alt = [words().contextTitle, [spec.value, spec.unit ?? ""].join(" ").trim(), spec.meta, ...spec.view?.segments.map((segment) => `${segment.label} ${compact(segment.tokens)}`) ?? [], spec.forecast].filter((part) => part !== "").join(" · ");
   const body = dy === 0 ? middle + foot : `<g transform="translate(0 ${dy})">${middle}${foot}</g>`;
   return svgDoc({ width: spec.width, height, body: headSvg(spec) + body, alt });
 }
@@ -1372,13 +1383,14 @@ function legendLines(view) {
   const isFilled = (segment) => segment.kind === "used" || segment.kind === "other";
   return [entries.filter((entry) => isFilled(entry.segment)), entries.filter((entry) => !isFilled(entry.segment))].map((group) => group.map((entry) => entry.text).join(" · ")).filter((line) => line !== "");
 }
+const WHOLE$1 = 100;
 function figuresOf(card) {
   const memory = memoryOf(card);
   if (memory === null)
-    return { meta: "", value: "", tone: "neutral" };
+    return { meta: "", value: "", left: "", tone: "neutral" };
   const meta = memory.window === null ? compact(memory.tokens) : `${compact(memory.tokens)} / ${compact(memory.window)}`;
   const percent = memory.percent;
-  return { meta, value: percent === null ? "" : percentText(percent), tone: percent === null ? "neutral" : toneOf({ id: CONTEXT, percent, pace: null }) };
+  return { meta, value: percent === null ? "" : percentText(percent), left: percent === null ? "" : percentText(Math.max(0, WHOLE$1 - percent)), tone: percent === null ? "neutral" : toneOf({ id: CONTEXT, percent, pace: null }) };
 }
 function compactedText(last) {
   if (last === null)
@@ -1439,7 +1451,8 @@ function bodyOf(ui, card) {
   const Svg = card.svg;
   if (Svg === undefined || card.width === undefined)
     return terminalCard$1(ui, card);
-  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, width: card.width, ...figuresOf(card) };
+  const figures = figuresOf(card);
+  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, width: card.width, ...figures, value: figures.left, unit: figures.left === "" ? "" : pageWords().left };
   return h(Svg, {
     key: "hud-context",
     ...motion.pic("hud-context", contextSvg(spec), { shows: spec })
@@ -1961,7 +1974,7 @@ function sectionsTree(ui, view) {
   }, ordered(view.sections).map((section) => sectionTree(ui, section, view)));
 }
 
-const TILE = { minW: 168, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foot: 6 };
+const TILE = { minW: 190, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foot: 6 };
 const BAR = { top: 22, height: 6 };
 const LIVE = { r: 3, gap: 7 };
 const BREATHE_CSS = ".breathe{animation:breathe 1.8s steps(9,end) infinite}@keyframes breathe{50%{opacity:.35}}";
@@ -1973,13 +1986,14 @@ function columnsFor(count, maxWidth) {
   return { cols, tileW: Math.max(TILE.minW, Math.floor(tileW)) };
 }
 const textAt = (spec) => `<text class="${spec.cls}" x="${spec.x}" y="${spec.y}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${spec.anchor === undefined ? "" : ` text-anchor="${spec.anchor}"`}>${escape(spec.value)}</text>`;
+const figureText = (tile) => tile.unit === "" ? tile.value : `${tile.value} ${tile.unit}`;
 const isNoted = (tile) => tile.note !== "" && tile.noteTone !== "neutral";
 function tileSvg(tile, { x, y, width }, isLive) {
   const bar = tile.arc === null ? "" : meter({ x, y: y + BAR.top, width, height: BAR.height, percent: tile.arc.percent, tone: tile.tone, pace: tile.arc.pace });
   return [
     isLive ? `<circle class="f-edit breathe" cx="${x + LIVE.r}" cy="${y + 9}" r="${LIVE.r}"/>` : "",
     groupLabel(tile.label, { x: isLive ? x + LIVE.r * 2 + LIVE.gap : x, y: y + 13 }),
-    textAt({ x: x + width, y: y + 14, cls: `${fillOf(tile.tone)} num`, size: 18, value: tile.value, weight: 650, anchor: "end" }),
+    sizedFigure({ value: tile.value, unit: tile.unit, tone: tile.tone }, { end: x + width, y: y + 14 }),
     bar,
     textAt({ x, y: y + 44, cls: "f-lo", size: 11.5, value: tile.refill }),
     isNoted(tile) ? textAt({ x, y: y + 60, cls: fillOf(tile.noteTone, "lo"), size: 11.5, value: tile.note }) : ""
@@ -1992,7 +2006,7 @@ function tilesSvg(spec) {
   const rowHeights = Array.from({ length: rows }, (_, row) => spec.tiles.slice(row * cols, (row + 1) * cols).some(isNoted) ? TILE.notedH : TILE.h);
   const rowTops = rowHeights.map((_, row) => rowHeights.slice(0, row).reduce((sum, h) => sum + h + TILE.rowGap, 0));
   const tiles = spec.tiles.map((tile, index) => tileSvg(tile, { x: index % cols * (tileW + TILE.gap), y: rowTops[Math.floor(index / cols)] ?? 0, width: tileW }, spec.isLive === true && index === 0));
-  const alt = [spec.title, ...spec.tiles.map((tile) => `${tile.label} ${tile.value} · ${[tile.refill, tile.note, tile.caption].filter((part) => part !== "").join(" · ")}`)].join("; ");
+  const alt = [spec.title, ...spec.tiles.map((tile) => `${tile.label} ${figureText(tile)} · ${[tile.refill, tile.note, tile.caption].filter((part) => part !== "").join(" · ")}`)].join("; ");
   return svgDoc({ width, height: (rowTops[rows - 1] ?? 0) + (rowHeights[rows - 1] ?? 0) + TILE.foot, body: tiles.join(""), alt, css: BREATHE_CSS });
 }
 
@@ -2006,6 +2020,8 @@ function rangeText(series) {
     return "";
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)));
 }
+const WHOLE = 100;
+const leftOf = (used) => WHOLE - Math.min(WHOLE, Math.max(0, Math.round(used)));
 function noteOf(gauge) {
   if (gauge.forecast !== "")
     return { note: gauge.forecast, noteTone: gauge.tone };
@@ -2014,7 +2030,7 @@ function noteOf(gauge) {
   const ahead = Math.round(gauge.percent - gauge.pace);
   if (ahead >= AHEAD_POINTS)
     return { note: words().ahead(ahead), noteTone: gauge.tone };
-  return { note: words().pace(percentText(gauge.pace)), noteTone: "neutral" };
+  return { note: pageWords().mark(gauge.long, percentText(leftOf(gauge.pace))), noteTone: "neutral" };
 }
 function refillOf(gauge, view) {
   const resetsAt = view.usage?.gauges.find((each) => each.id === gauge.id)?.resetsAt;
@@ -2026,11 +2042,12 @@ function gaugeTile(gauge, view) {
   return {
     label: gauge.long,
     refill: refillOf(gauge, view),
-    value: gaugeValue(gauge),
+    value: gauge.isReset ? gaugeValue(gauge) : percentText(leftOf(gauge.percent)),
+    unit: gauge.isReset ? "" : pageWords().left,
     ...noteOf(gauge),
     tone: gauge.tone,
-    arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
-    caption: rangeText(series)
+    arc: { percent: leftOf(gauge.percent), pace: gauge.pace === null ? null : leftOf(gauge.pace) },
+    caption: rangeText(series.map(leftOf))
   };
 }
 function stillTile(tile, gauge) {
@@ -2110,7 +2127,7 @@ function body(ui, view, usage) {
   const allowance = view.allowance;
   const limits = gauges.filter((gauge) => gauge.id !== CONTEXT);
   const isDrawn = view.svg !== undefined;
-  const marks = isDrawn ? limits.flatMap((gauge) => gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(gauge.pace))]) : [];
+  const marks = isDrawn ? limits.flatMap((gauge) => gauge.pace === null ? [] : [pageWords().mark(gauge.long, percentText(leftOf(gauge.pace)))]) : [];
   return h(Box, {
     flexDirection: "column",
     rowGap: 1

@@ -17,7 +17,8 @@ export function headed(ui: Ui, tree: unknown, o: { pane: string; onHome: () => v
   return (
     <Box flexDirection="column" rowGap={1}>
       {HomeButton(ui, o.onHome, paneWords(o.pane).title)}
-      {tree}
+      {/* One step in, under the words of the way back and where the hub's own rows stand. */}
+      <Box flexDirection="column" paddingX={1}>{tree}</Box>
     </Box>
   )
 }

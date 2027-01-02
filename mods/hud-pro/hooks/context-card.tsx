@@ -86,15 +86,18 @@ function legendLines(view: ContextView): string[] {
     .filter(line => line !== '')
 }
 
-// The size beside the heading, and the percent large: both of the one true whole (memory.ts).
+const WHOLE = 100
+
+// The size beside the heading, and the percent large: both of the one true whole (memory.ts). The terminal says
+// what is used, the desktop what is left, as its allowance meters do.
 function figuresOf(card: CardView) {
   const memory = memoryOf(card)
-  if (memory === null) return { meta: '', value: '', tone: 'neutral' as const }
+  if (memory === null) return { meta: '', value: '', left: '', tone: 'neutral' as const }
   // The same short count every mod uses for it ("363,1k"), with no "~": it is /context's own figure.
   const meta = memory.window === null ? compact(memory.tokens) : `${compact(memory.tokens)} / ${compact(memory.window)}`
   const percent = memory.percent
 
-  return { meta, value: percent === null ? '' : percentText(percent), tone: percent === null ? ('neutral' as const) : toneOf({ id: CONTEXT, percent, pace: null }) }
+  return { meta, value: percent === null ? '' : percentText(percent), left: percent === null ? '' : percentText(Math.max(0, WHOLE - percent)), tone: percent === null ? ('neutral' as const) : toneOf({ id: CONTEXT, percent, pace: null }) }
 }
 
 function compactedText(last: HudCompacted | null): string {
@@ -147,7 +150,8 @@ function terminalCard(ui: Ui, card: CardView) {
 function bodyOf(ui: Ui, card: CardView) {
   const Svg = card.svg
   if (Svg === undefined || card.width === undefined) return terminalCard(ui, card)
-  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, width: card.width, ...figuresOf(card) }
+  const figures = figuresOf(card)
+  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, width: card.width, ...figures, value: figures.left, unit: figures.left === '' ? '' : pageWords().left }
   return <Svg key="hud-context" {...motion.pic('hud-context', contextSvg(spec), { shows: spec })} />
 }
 

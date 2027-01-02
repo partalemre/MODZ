@@ -257,7 +257,7 @@ function toneOf(facts) {
     return "live";
   if (facts.stage === "failed")
     return "bad";
-  if (facts.percent !== null && facts.percent >= facts.threshold)
+  if (facts.isAsking)
     return "warn";
   return isReady(facts.note, facts.now) ? "ok" : "idle";
 }
@@ -542,7 +542,8 @@ async function writeHub(io, settings) {
     threshold: settings.threshold,
     note: await io.get("latest"),
     stage: await io.get("stage"),
-    now: await io.now()
+    now: await io.now(),
+    isAsking: isAskDue(await askFactsOf(io, settings))
   });
   const before = await io.hub.get();
   const isUnchanged = before !== undefined && before.detail === shown.detail && before.tone === shown.tone && before.title === words().title;
@@ -616,6 +617,7 @@ async function snooze(io, settings) {
   await io.put("snoozeUntil", snoozeFrom(await io.get("percent") ?? settings.threshold));
   await io.put("stage", "idle");
   await syncNotice(io, settings);
+  await writeHub(io, settings);
 }
 let isCompactingHere = false;
 const isOwnCompaction = () => isCompactingHere;
@@ -664,6 +666,7 @@ const forgetCompacted = (io) => io.put("compacted", null);
 async function dismiss(io, settings) {
   await io.put("stage", "done");
   await syncNotice(io, settings);
+  await writeHub(io, settings);
 }
 async function toggleInject(io, settings) {
   const note = await io.get("latest");

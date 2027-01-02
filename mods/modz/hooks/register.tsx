@@ -144,6 +144,7 @@ function actionsOf($: EngineInterface): HubActions {
     onIntroSeen: () => run('putting the first-time card away', () => introSeen($)),
     onCopy: (text, press) => run('copying a line', () => copy($, text, press)),
     onAsk: text => run('asking Claude', () => $.prompt.submit({ text, asUser: true })),
+    onAct: (page, action) => run(`handing ${action} to ${page}`, () => $.state.set(ACT, { page, action, at: Date.now() })),
     onUndoLast: askedAt => run('taking the last request back', () => undoLast($, askedAt)),
   }
 }

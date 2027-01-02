@@ -26,6 +26,7 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 21. Claude işini bitirince panelde "Sıra sende" ve son isteğin görünüyor. Dosya adına basınca dosya açılıyor, "Geri al" o istekten önceki hâli gösterip geri döndürüyor, "Devam et" mesajı gönderiyor.
 22. İlk sayfada kalan hakkın çubukları sayılarla aynı hizada, satırların değeri sağda tek satırda duruyor.
 23. Kullanım sayfası da ilk sayfa gibi kalanı söylüyor, iki yerde aynı sayı var. Ayarlar sayfasında açıklama adının hemen altında duruyor.
+24. Uzun bir sohbette hafızanın %70'i dolunca çubukların altında "Şimdi özetle" çıkıyor. Basınca "Özetleniyor…" yazıyor, bitince hafıza çubuğu doluyor ve düğme gidiyor.
 
 ## Yalnız MacBook
 1. Projeler sayfasındaki sayılar ve "nerede kaldı" sözü eskisi gibi doğru. Uzun, eski bir sohbet `/replay` ile açılıyor. (PR 220)

@@ -21,6 +21,7 @@ import type { NoteEntry } from '../types'
 export async function writeHub(io: Io, settings: Settings): Promise<void> {
   const shown = hubOf({
     percent: await io.get('percent'), threshold: settings.threshold, note: await io.get('latest'), stage: await io.get('stage'), now: await io.now(),
+    isAsking: isAskDue(await askFactsOf(io, settings)),
   })
   const before = await io.hub.get()
   const isUnchanged = before !== undefined && before.detail === shown.detail && before.tone === shown.tone && before.title === words().title
@@ -98,6 +99,7 @@ export async function snooze(io: Io, settings: Settings): Promise<void> {
   await io.put('snoozeUntil', snoozeFrom((await io.get('percent')) ?? settings.threshold))
   await io.put('stage', 'idle')
   await syncNotice(io, settings)
+  await writeHub(io, settings)
 }
 
 // Set while this mod's own compaction runs, so its notes are written once, by the press.
@@ -154,6 +156,7 @@ export const forgetCompacted = (io: Io): Promise<void> => io.put('compacted', nu
 export async function dismiss(io: Io, settings: Settings): Promise<void> {
   await io.put('stage', 'done')
   await syncNotice(io, settings)
+  await writeHub(io, settings)
 }
 
 export async function toggleInject(io: Io, settings: Settings): Promise<void> {

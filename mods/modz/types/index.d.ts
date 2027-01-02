@@ -14,8 +14,10 @@ export type HubLive = { lines: HubLine[]; more?: number }
 // One allowance as the hub draws it, like a phone's battery: what it is, and how much of it is left (0 to 100).
 export type HubMeter = { label: string; left: number; tone: 'idle' | 'warn' | 'bad' }
 
-// A request the person can send Claude with one press, beside what waits for them: the button's word, and the text sent.
-export type HubAsk = { label: string; text: string }
+// What the person can set going with one press beside the mod's row: the button's word, and either the `text` sent to
+// Claude or the `act` handed back to the mod (`modz.act`, as from its page); `note` says in a line why it is worth it.
+// `isBusy`: it is under way, and the label stands as plain words.
+export type HubAsk = { label: string; text?: string; act?: string; note?: string; isBusy?: true }
 
 // How far a plan has got, in steps: the hub draws it as a bar under its first sentence.
 export type HubProgress = { done: number; total: number }

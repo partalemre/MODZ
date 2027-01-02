@@ -116,6 +116,22 @@ function shortRow(ui: Ui, view: HubView, row: HubRow) {
   )
 }
 
+// What the mod offers to do about its row: why, then the button; not while a turn runs, when Claude may be at it already.
+// Under way, its words alone.
+function askLines(ui: Ui, view: HubView, row: HubRow) {
+  const { Box, Button, Text } = ui
+  const { pane } = row.entry
+  const ask = row.card?.ask
+  if (ask === undefined || view.isWorking) return []
+  if (ask.isBusy) return [<Text key={`ask-busy-${pane}`} dimColor>{ask.label}</Text>]
+  const press = () => (ask.text === undefined ? view.actions.onAct(pane, ask.act ?? '') : view.actions.onAsk(ask.text))
+
+  return [
+    ask.note === undefined ? null : <Box key={`ask-note-${pane}`} paddingTop={1}><Text>{ask.note}</Text></Box>,
+    <Box key={`ask-row-${pane}`} flexDirection="row" paddingTop={1}><Button key={`ask-${pane}`} label={ask.label} variant="secondary" onPress={press} /></Box>,
+  ]
+}
+
 // The allowances, high on the page: how much is left is asked many times a day. The row's own page has the rest.
 const meteredRow = (view: HubView): HubRow | null => (view.isEditing ? null : (view.rows.find(row => row.card?.meters !== undefined && !nowRows(view).some(item => item.row.entry.pane === row.entry.pane)) ?? null))
 
@@ -138,7 +154,7 @@ function meterArea(ui: Ui, view: HubView) {
     )
   })
 
-  return <Box key="meters" flexDirection="column">{rowBox(ui, view, { row, under: meters })}</Box>
+  return <Box key="meters" flexDirection="column">{rowBox(ui, view, { row, under: [...meters, ...askLines(ui, view, row)] })}</Box>
 }
 
 // A running line: what runs, then how long and what it cost, quieter.
@@ -151,7 +167,7 @@ function lineText(ui: Ui, opts: { key: string; line: NowLine }) {
 
 // A row lifted to the top: the mod's value, then what it has running, one line each.
 function nowRow(ui: Ui, view: HubView, item: NowRow) {
-  const { Box, Button, Text } = ui
+  const { Text } = ui
   const { row } = item
   const pane = row.entry.pane
   const card = row.card
@@ -161,11 +177,7 @@ function nowRow(ui: Ui, view: HubView, item: NowRow) {
   const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }))
   const more = item.more > 0 ? [<Text key={`now-${pane}-more`} dimColor>{hubWords().more(item.more)}</Text>] : []
 
-  // What the mod offers to ask Claude about it; not while a turn runs, when Claude may be at it already.
-  const ask = item.needsYou && !view.isWorking ? card?.ask : undefined
-  const button = ask === undefined ? [] : [<Box key={`ask-row-${pane}`} flexDirection="row" paddingTop={1}><Button key={`ask-${pane}`} label={ask.label} variant="secondary" onPress={() => view.actions.onAsk(ask.text)} /></Box>]
-
-  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...button] })
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...(item.needsYou ? askLines(ui, view, row) : [])] })
 }
 
 function heading(ui: Ui, opts: { key: string; text: string }) {

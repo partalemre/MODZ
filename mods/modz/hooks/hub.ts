@@ -143,10 +143,11 @@ function metersOf(value: unknown): HubMeter[] | undefined {
 }
 
 function requestOf(value: unknown): HubAsk | undefined {
-  const { label, text } = (value ?? {}) as Partial<Record<keyof HubAsk, unknown>>
-  const [named, said] = [textOf(label, TITLE_MAX), textOf(text, DETAIL_MAX)]
+  const { label, text, act, note, isBusy } = (value ?? {}) as Partial<Record<keyof HubAsk, unknown>>
+  const [named, said, asked, why] = [textOf(label, TITLE_MAX), textOf(text, DETAIL_MAX), textOf(act, TITLE_MAX), textOf(note, DETAIL_MAX)]
+  if (named === undefined || (said === undefined && asked === undefined)) return undefined
 
-  return named === undefined || said === undefined ? undefined : { label: named, text: said }
+  return { label: named, ...(said === undefined ? { act: asked } : { text: said }), ...(why === undefined ? {} : { note: why }), ...(isBusy === true ? { isBusy: true as const } : {}) }
 }
 
 // A card as another mod wrote it: anything malformed is dropped rather than drawn; a row's own words are kept short.

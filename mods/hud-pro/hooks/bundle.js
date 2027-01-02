@@ -342,6 +342,7 @@ const EN$1 = {
   copied: "Copied: paste it into your message box.",
   notCopied: "Could not copy; select the line and copy it yourself.",
   worthSummarizing: "worth summarizing now",
+  memoryFilling: "This chat’s memory is filling up. A summary makes room, and the chat goes on.",
   cacheRead: (tokens) => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`
 };
 const TR$1 = {
@@ -357,6 +358,7 @@ const TR$1 = {
   copied: "Kopyalandı: mesaj kutuna yapıştır.",
   notCopied: "Kopyalanamadı; satırı seçip kendin kopyala.",
   worthSummarizing: "özetlemek iyi olur",
+  memoryFilling: "Sohbetin hafızası doluyor. Özetleyince yer açılır, sohbet kaldığı yerden sürer.",
   cacheRead: (tokens) => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`
 };
 const pageWords = () => pick({ en: EN$1, tr: TR$1 });
@@ -441,7 +443,7 @@ function hubOf(usage, told = { pace: null, nowMs: 0 }) {
   });
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   const memory = memoryWarning(usage);
-  return { detail: [...detail, ...memory === "" ? [] : [memory]].join(" · "), tone: memory !== "" && hubTone(five) === "idle" ? "warn" : hubTone(five) };
+  return { detail: [...detail, ...memory === "" ? [] : [memory]].join(" · "), tone: hubTone(five) };
 }
 const upperFirst = (text) => text.slice(0, 1).toLocaleUpperCase(lang() === "tr" ? "tr" : "en") + text.slice(1);
 function metersOf(usage) {
@@ -453,6 +455,11 @@ function metersOf(usage) {
     const memory = used >= CONTEXT_WARN ? "warn" : "idle";
     return [{ label: upperFirst(longLabels()[id] ?? id.replace(/_/g, " ")), left: 100 - used, tone: id === CONTEXT ? memory : hubTone(used) }];
   });
+}
+function askOf(usage, isCompacting) {
+  if (isCompacting)
+    return { label: words().compacting, act: "compact", isBusy: true };
+  return memoryWarning(usage) === "" ? undefined : { label: words().compactNow, act: "compact", note: pageWords().memoryFilling };
 }
 function memoryWarning(usage) {
   const memory = usage?.gauges.find((gauge) => gauge.id === CONTEXT);
@@ -1030,6 +1037,60 @@ function pacesOf(spec) {
   return [...gauges].sort((a, b) => rank(a) - rank(b)).map((gauge) => paceFor(gauge, spec));
 }
 
+function isSame$2(a, b) {
+  if (Object.is(a, b))
+    return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b))
+    return false;
+  const left = a;
+  const right = b;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length)
+    return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame$2(left[key], right[key]));
+}
+
+const usageAtom$3 = atom({ plugin: "hud-pro", key: "usage" }, null);
+const historyAtom$2 = atom({ plugin: "hud-pro", key: "history" }, []);
+const compactingAtom$1 = atom({ plugin: "hud-pro", key: "isCompacting" }, false);
+const hubAtom = atom({ plugin: "hud-pro", key: "hub" }, EMPTY_HUB);
+async function writeHub($, usage, isFirst = false) {
+  const nowMs = await $.clock.now();
+  const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom$2), nowMs }), nowMs });
+  const meters = metersOf(usage);
+  const ask = askOf(usage, await read($, compactingAtom$1));
+  const current = await read($, hubAtom);
+  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone && isSame$2(current.meters ?? [], meters) && isSame$2(current.ask ?? null, ask ?? null))
+    return;
+  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, ...meters.length === 0 ? {} : { meters }, ...ask === undefined ? {} : { ask }, at: nowMs }));
+}
+async function rewriteHub($) {
+  const usage = await read($, usageAtom$3);
+  if (usage !== null)
+    await writeHub($, usage);
+}
+
+function memoryOf(spec) {
+  const { view, context } = spec;
+  if (view !== null) {
+    const window = view.window ?? view.total;
+    if (context !== null && context.tokens !== view.usedTokens)
+      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
+    return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
+  }
+  return context === null ? null : { tokens: context.tokens, window: null, percent: null };
+}
+function withMemory(usage, view) {
+  const limits = usage.gauges.filter((gauge) => gauge.id !== CONTEXT);
+  const memory = memoryOf({ view, context: usage.context });
+  if (view === null || memory === null || memory.percent === null || memory.window === null)
+    return { ...usage, gauges: limits };
+  const gauge = { id: CONTEXT, label: labelOf(CONTEXT), percent: memory.percent, resetsAt: null };
+  return { ...usage, gauges: [...limits, gauge], context: { tokens: memory.tokens, window: memory.window } };
+}
+
 const MINUTE_MS$2 = 60000;
 const HOUR_MINUTES = 60;
 const DAY_MINUTES = 1440;
@@ -1129,14 +1190,14 @@ function percentsOf(usage) {
     percents[gauge.id] = gauge.percent;
   return percents;
 }
-function isSame$2(left, right) {
+function isSame$1(left, right) {
   const keys = new Set([...Object.keys(left.percents), ...Object.keys(right.percents)]);
   return left.cost === right.cost && [...keys].every((key) => left.percents[key] === right.percents[key]);
 }
 function addSample(history, usage, nowMs) {
   const sample = { t: nowMs, percents: percentsOf(usage), ...usage.costUsd === null ? {} : { cost: usage.costUsd } };
   const last = history[history.length - 1];
-  if (last !== undefined && isSame$2(last, sample) && nowMs - last.t < IDLE_SAMPLE_MS)
+  if (last !== undefined && isSame$1(last, sample) && nowMs - last.t < IDLE_SAMPLE_MS)
     return history;
   return [...history, sample].slice(-HISTORY_MAX);
 }
@@ -1160,29 +1221,10 @@ function hasLimitsMoved(before, after) {
   const right = after === undefined ? null : limitsOnly(after);
   if (right === null)
     return false;
-  return left === null || !isSame$2(left, right);
+  return left === null || !isSame$1(left, right);
 }
 function isHistory(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "object" && item !== null && ("percents" in item) && ("t" in item));
-}
-
-function memoryOf(spec) {
-  const { view, context } = spec;
-  if (view !== null) {
-    const window = view.window ?? view.total;
-    if (context !== null && context.tokens !== view.usedTokens)
-      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
-    return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
-  }
-  return context === null ? null : { tokens: context.tokens, window: null, percent: null };
-}
-function withMemory(usage, view) {
-  const limits = usage.gauges.filter((gauge) => gauge.id !== CONTEXT);
-  const memory = memoryOf({ view, context: usage.context });
-  if (view === null || memory === null || memory.percent === null || memory.window === null)
-    return { ...usage, gauges: limits };
-  const gauge = { id: CONTEXT, label: labelOf(CONTEXT), percent: memory.percent, resetsAt: null };
-  return { ...usage, gauges: [...limits, gauge], context: { tokens: memory.tokens, window: memory.window } };
 }
 
 const AREA_OPACITY = 0.12;
@@ -2233,6 +2275,42 @@ function resetSlot() {
   shownAt.clear();
 }
 
+const NOTICE_PERCENT = 90;
+function toUsage(measured) {
+  const gauges = measured.rateLimits.map((limit) => ({
+    id: limit.kind,
+    label: labelOf(limit.kind),
+    percent: limit.percentUsed,
+    resetsAt: limit.resetsAt ?? null
+  }));
+  const { percent, tokens, window } = measured.context;
+  if (percent !== undefined)
+    gauges.push({ id: CONTEXT, label: labelOf(CONTEXT), percent, resetsAt: null });
+  const context = tokens === undefined ? null : { tokens, window };
+  return { gauges, costUsd: measured.cost?.usd ?? null, context };
+}
+function addUsage(turn, usage) {
+  const inputSide = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
+  return {
+    requests: turn.requests + 1,
+    input: turn.input + inputSide,
+    output: turn.output + usage.output_tokens,
+    cacheRead: turn.cacheRead + usage.cache_read_input_tokens
+  };
+}
+function newNotices(fresh, spec) {
+  return fresh.gauges.filter((gauge) => gauge.id !== CONTEXT && gauge.percent >= NOTICE_PERCENT).flatMap((gauge) => {
+    const id = `${gauge.id}:${gauge.resetsAt}`;
+    if (spec.noticed.has(id))
+      return [];
+    spec.noticed.add(id);
+    const reset = untilReset(gauge.resetsAt, spec.nowMs, spacedUnits());
+    const label = longLabelOf(gauge.id);
+    const head = isFull(gauge.percent) ? words().limitFull(label) : words().limitAt(label, valueText(gauge.percent));
+    return [reset === "" ? head : `${head} · ${resetText(reset)}`];
+  });
+}
+
 const usageAtom$2 = atom({ plugin: "hud-pro", key: "usage" }, null);
 const turnAtom$1 = atom({ plugin: "hud-pro", key: "turn" }, { requests: 0, input: 0, output: 0, cacheRead: 0 });
 const lastTurnAtom$1 = atom({ plugin: "hud-pro", key: "lastTurn" }, null);
@@ -2286,6 +2364,8 @@ async function compactOnce($, then) {
     if (done !== null)
       await update($, lastCompactAtom, () => done);
     await then?.();
+    const fresh = withMemory(toUsage(await $.session.usage()), await breakdownView($));
+    await update($, usageAtom$2, () => fresh);
   } catch (error) {
     if (TURN_RUNNING.test(reasonOf(error)))
       waitForTurn($, then);
@@ -2293,10 +2373,11 @@ async function compactOnce($, then) {
       $.ui.toast(words().compactFailed(reasonOf(error)));
   } finally {
     await update($, compactingAtom, () => false);
+    await rewriteHub($);
   }
 }
 function compactNow($, then) {
-  update($, compactingAtom, () => true);
+  update($, compactingAtom, () => true).then(() => rewriteHub($)).catch(() => $.ui.log("hud-pro: the card could not be written", { to: "debug" }));
   $.clock.after(1, () => void compactOnce($, then));
 }
 function compactOwed($) {
@@ -2635,11 +2716,11 @@ async function readAll(io, paths, onRow) {
       await readReplies(io.read, path, onRow);
   }
 }
-const isSame$1 = (kept, file) => kept !== undefined && kept[0] === file.size && kept[1] === file.mtimeMs;
+const isSame = (kept, file) => kept !== undefined && kept[0] === file.size && kept[1] === file.mtimeMs;
 async function scanLog(io, spec) {
   const sinceMs = dayStart(spec.nowMs, DAYS_KEPT - 1);
   const files = await transcriptFiles(io, spec.root, sinceMs);
-  const changed = files.filter((file) => !isSame$1(spec.log.files[file.path], file));
+  const changed = files.filter((file) => !isSame(spec.log.files[file.path], file));
   const open = openLog(spec.log.days);
   await readAll(io, changed.map((file) => file.path), (row) => addRow(open, row));
   return { version: LOG_VERSION, at: spec.nowMs, days: closeLog(open, dayKey(sinceMs)), files: Object.fromEntries(files.map((file) => [file.path, [file.size, file.mtimeMs]])) };
@@ -2828,57 +2909,6 @@ function onPage(on) {
   }).catch(($, e, next) => next(e));
 }
 
-function isSame(a, b) {
-  if (Object.is(a, b))
-    return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
-    return false;
-  if (Array.isArray(a) !== Array.isArray(b))
-    return false;
-  const left = a;
-  const right = b;
-  const keys = Object.keys(left);
-  if (keys.length !== Object.keys(right).length)
-    return false;
-  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
-}
-
-const NOTICE_PERCENT = 90;
-function toUsage(measured) {
-  const gauges = measured.rateLimits.map((limit) => ({
-    id: limit.kind,
-    label: labelOf(limit.kind),
-    percent: limit.percentUsed,
-    resetsAt: limit.resetsAt ?? null
-  }));
-  const { percent, tokens, window } = measured.context;
-  if (percent !== undefined)
-    gauges.push({ id: CONTEXT, label: labelOf(CONTEXT), percent, resetsAt: null });
-  const context = tokens === undefined ? null : { tokens, window };
-  return { gauges, costUsd: measured.cost?.usd ?? null, context };
-}
-function addUsage(turn, usage) {
-  const inputSide = usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
-  return {
-    requests: turn.requests + 1,
-    input: turn.input + inputSide,
-    output: turn.output + usage.output_tokens,
-    cacheRead: turn.cacheRead + usage.cache_read_input_tokens
-  };
-}
-function newNotices(fresh, spec) {
-  return fresh.gauges.filter((gauge) => gauge.id !== CONTEXT && gauge.percent >= NOTICE_PERCENT).flatMap((gauge) => {
-    const id = `${gauge.id}:${gauge.resetsAt}`;
-    if (spec.noticed.has(id))
-      return [];
-    spec.noticed.add(id);
-    const reset = untilReset(gauge.resetsAt, spec.nowMs, spacedUnits());
-    const label = longLabelOf(gauge.id);
-    const head = isFull(gauge.percent) ? words().limitFull(label) : words().limitAt(label, valueText(gauge.percent));
-    return [reset === "" ? head : `${head} · ${resetText(reset)}`];
-  });
-}
-
 const EMPTY_TURN = { requests: 0, input: 0, output: 0, cacheRead: 0 };
 const turnAtom = atom({ plugin: "hud-pro", key: "turn" }, EMPTY_TURN);
 const lastTurnAtom = atom({ plugin: "hud-pro", key: "lastTurn" }, null);
@@ -2934,7 +2964,6 @@ const usageAtom = atom({ plugin: "hud-pro", key: "usage" }, null);
 const hiddenAtom = atom({ plugin: "hud-pro", key: "isHidden" }, false);
 const historyAtom = atom({ plugin: "hud-pro", key: "history" }, []);
 const contextTurnsAtom = atom({ plugin: "hud-pro", key: "contextTurns" }, []);
-const hubAtom = atom({ plugin: "hud-pro", key: "hub" }, EMPTY_HUB);
 const noticesAtom = atom({ plugin: "hud-pro", key: "notices" }, []);
 const paceAtom = atom({ plugin: "hud-pro", key: "pace" }, null);
 const noticed = new Set;
@@ -2950,15 +2979,6 @@ async function record($, fresh) {
     return;
   const stored = await $.store.get(HISTORY_KEY);
   await $.store.set(HISTORY_KEY, mergeHistory(isHistory(stored) ? stored : [], after));
-}
-async function writeHub($, usage, isFirst = false) {
-  const nowMs = await $.clock.now();
-  const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs });
-  const meters = metersOf(usage);
-  const current = await read($, hubAtom);
-  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone && isSame(current.meters ?? [], meters))
-    return;
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, ...meters.length === 0 ? {} : { meters }, at: nowMs }));
 }
 async function noticeHigh($, fresh) {
   for (const text of newNotices(fresh, { nowMs: await $.clock.now(), noticed }))
@@ -2983,7 +3003,7 @@ async function redrawIfMoved($) {
     await update($, noticesAtom, () => [...left]);
   const usage = await read($, usageAtom);
   const gauges = usage === null ? null : gaugeViews(usage, nowMs, await forecastsOf($, usage));
-  if (isSame(gauges, shownGauges) && left === queue)
+  if (isSame$2(gauges, shownGauges) && left === queue)
     return;
   shownGauges = gauges;
   await $.state.set({ plugin: "hud-pro", key: "beat" }, nowMs);
@@ -3026,7 +3046,7 @@ function onUsage(on) {
   on("session.measure", async ($, e, next) => {
     try {
       const fresh = withMemory(toUsage(e), await breakdownView($));
-      if (!isSame(await read($, usageAtom), fresh))
+      if (!isSame$2(await read($, usageAtom), fresh))
         await update($, usageAtom, () => fresh);
       await noticeHigh($, fresh);
       await record($, fresh);

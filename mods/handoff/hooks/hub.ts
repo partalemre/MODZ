@@ -9,14 +9,15 @@ import type { HandoffNote, HandoffStage, HubCard, HubTone } from '../types'
 export const HUB_ICON = 'flag'
 export const HUB_SECTION = 'meter'
 
-export type HubFacts = { percent: number | null; threshold: number; note: HandoffNote | null; stage: HandoffStage; now: number }
+export type HubFacts = { percent: number | null; threshold: number; note: HandoffNote | null; stage: HandoffStage; now: number; isAsking: boolean }
 
 export type HubShown = { detail: string; tone: HubTone }
 
 function toneOf(facts: HubFacts): HubTone {
   if (facts.stage === 'writing') return 'live'
   if (facts.stage === 'failed') return 'bad'
-  if (facts.percent !== null && facts.percent >= facts.threshold) return 'warn'
+  // Only while its question stands above the message box: once answered, a full memory is hud-pro's to say.
+  if (facts.isAsking) return 'warn'
 
   return isReady(facts.note, facts.now) ? 'ok' : 'idle'
 }

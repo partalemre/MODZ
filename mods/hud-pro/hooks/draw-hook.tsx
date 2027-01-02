@@ -7,6 +7,8 @@ import type { ContextView } from './breakdown'
 import { PANE } from './command'
 import { compactedOf, forecastsFrom, forgetBreakdown, freshBreakdown, keepBreakdown, keepLast, reasonOf } from './context'
 import type { Forecasts } from './model'
+import { rewriteHub } from './hub-hooks'
+import { withMemory } from './memory'
 import { pacesOf } from './pace'
 import { allowanceOf } from './pace-section'
 import { pageWords } from './page-words'
@@ -16,6 +18,7 @@ import { pastViewOf } from './past'
 import { pinned } from './pin'
 import { isSection } from './sections'
 import { headToDraw, isLive } from './slot'
+import { toUsage } from './usage'
 import { words } from './words'
 import type { HudUsage, UsageSection } from '../types'
 
@@ -89,17 +92,21 @@ async function compactOnce($: EngineInterface, then?: () => Promise<void>): Prom
     const done = compactedOf(result, await $.clock.now())
     if (done !== null) await update($, lastCompactAtom, () => done)
     await then?.()
+    // The hub's bar shows the room made at once, not at the next turn's reading.
+    const fresh = withMemory(toUsage(await $.session.usage()), await breakdownView($))
+    await update($, usageAtom, () => fresh)
   } catch (error) {
     // The engine's own word for the same thing, should this mod's note of the turn be behind.
     if (TURN_RUNNING.test(reasonOf(error))) waitForTurn($, then)
     else $.ui.toast(words().compactFailed(reasonOf(error)))
   } finally {
     await update($, compactingAtom, () => false)
+    await rewriteHub($)
   }
 }
 
 export function compactNow($: EngineInterface, then?: () => Promise<void>): void {
-  void update($, compactingAtom, () => true)
+  void update($, compactingAtom, () => true).then(() => rewriteHub($)).catch(() => $.ui.log('hud-pro: the card could not be written', { to: 'debug' }))
   $.clock.after(1, () => void compactOnce($, then))
 }
 

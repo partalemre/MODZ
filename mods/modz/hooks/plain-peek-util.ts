@@ -19,7 +19,7 @@ export const linesOf = (text: string): string[] => (text === '' ? [] : text.repl
 export const outputOf = (output: unknown): string => (output === undefined ? '' : outputText(output))
 
 /** A line cut to the card's width, its end marked where it was cut. */
-export const cut = (text: string, width = CELLS): string => ([...text].length > width ? `${[...text].slice(0, width - 1).join('')}…` : text)
+export const cut = (text: string, width = CELLS): string => ([...text].length > width ? `${[...text].slice(0, width - 1).join('').trimEnd()}…` : text)
 
 /** A long line broken at its spaces into rows of the card's width, at most `max` of them, the last marked if cut. */
 export function wrapped(line: string, max: number, width = CELLS): string[] {

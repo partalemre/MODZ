@@ -496,7 +496,10 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 - **Köy (`/skin world on`, masaüstü):** wordmark'ın altında projenin her sohbeti bir yengeç; üstüne gelince kartı
   başlığını, ne yaptığını ve ne zamandan beri (bekliyorsa önce, amber), planı varsa adımını söyler (`village.ts`).
   Birden çok sohbet varken her yengeç başının üstünde numara taşır ve resmin altında aynı numarayla, aynı renkte bir
-  satır kimin sohbeti olduğunu, ne yaptığını, adımını ve çalışan yardımcılarını söyler. Bir sohbetin yengeci her
+  satır kimin sohbeti olduğunu, ne yaptığını, adımını ve çalışan yardımcılarını söyler. Başka sohbetin adı düğmedir:
+  uygulamanın kendi bağlantısıyla (`claude://resume`) o sohbeti açar, ad tek satıra kesilir (düğme saran adı ortalar).
+  Biri bekliyorsa en üstteki cümlenin altında “… sohbetine geç” düğmesi durur; açılamazsa kısa bir bildirim söyler.
+  Bir sohbetin yengeci her
   yerde aynıdır: görünümü tek yerde belirlenir (savvy-progress `home-dress.ts`), her oturum bunu kalp atışıyla
   ötekilere bildirir, köy başka sohbetin yengecine kendi uydurduğu bir renk vermez.
   Yer, sohbetin arkasındaki kıyının küçüğüdür (`village-shore.ts`), aynı yer, mevsim ve havayla: karşı kıyı, tekne, ağaç ve yerdekiler arka

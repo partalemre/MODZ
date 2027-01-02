@@ -7,11 +7,10 @@ Her iş `gelistirme` dalına ayrı PR olarak girer. Biten işin yanına tarih ve
 ## Şimdi sıradakiler (2 Ocak 2027)
 Üstteki önce yapılır; ayrıntısı aşağıdaki bölümlerde.
 1. **Gerçek pencerede bakmak.** Son iki günün işi yalnız çizilerek ve testlerle görüldü. MacBook'ta ekran görüntüsü ve kasma ölçümü, Windows'ta [GERCEK-PENCERE.md](GERCEK-PENCERE.md) listesi. Orada görülen kusur bu listedeki her şeyin önüne geçer.
-2. **Panelin ilk sayfası bir adım daha iş görsün.** Manzaradaki sohbetin adına basınca o sohbetin açılması.
-3. **Windows'ta eksik kalan üç parça.** Adsız sohbetin adını bulmak, Claude dışındaki yardımcıları görmek, eski geri dönüş noktalarını süresi dolunca silmek (kapalı gelir).
-4. **Transceiver'ı iki gerçek bilgisayar arasında denemek.** İş bölümü kendi deposunda hazır, yalnız taklit bilgisayarlarla sınandı.
-5. **Ölü kod.** Hiçbir pencerede görünmeyen eski tepeler (`strip-land.ts`, `sceneSvg`) ve eski filmin kaynakları (`tools/film`).
-6. **Yeni şehirler**, istek geldikçe.
+2. **Windows'ta eksik kalan üç parça.** Adsız sohbetin adını bulmak, Claude dışındaki yardımcıları görmek, eski geri dönüş noktalarını süresi dolunca silmek (kapalı gelir).
+3. **Transceiver'ı iki gerçek bilgisayar arasında denemek.** İş bölümü kendi deposunda hazır, yalnız taklit bilgisayarlarla sınandı.
+4. **Ölü kod.** Hiçbir pencerede görünmeyen eski tepeler (`strip-land.ts`, `sceneSvg`) ve eski filmin kaynakları (`tools/film`).
+5. **Yeni şehirler**, istek geldikçe.
 
 ## 1. Sahne ve arka plan
 Bitti (1 Ocak 2027, PR #198): gök, deniz, kumsal ve yengeçler tek üslupta bir kıyı oldu; her saat, hava, mevsim ve açık tema kendi renklerinde. İkisi de ancak çizilerek görüldü; gerçek pencerede denenecekler PR'da.
@@ -39,7 +38,7 @@ Sırada:
 
 ## 3. Fayda ve kolaylık
 1. İlk açılış: kuran kişi bir dakikada ne olduğunu anlasın. (1 Ocak 2027: panelde bir kez çıkan tanıtım kartı ve ilk kurulum cümlesi.) Kurulum dokuz komuttan tek satıra indi, Mac'te ve Windows'ta aynı satır (1 Ocak 2027, PR #218, `sets/`); GitHub her PR'da o satırı iki sistemde gerçekten kuruyor. README ve tanıtım sayfası bugünkü paneli ve kıyıyı gösteriyor; resimleri `tools/site/pictures.ts` modların kendi çizimiyle yeniden çiziyor, ayrıntı tabloları `docs/REFERENCE.md`'de (1 Ocak 2027). Tanıtım da yeni manzaraya geçti (2 Ocak 2027): README ve sayfada yerleri ve gerçek havayı anlatan bir bölüm ve dokuz yerin resmi var; 52 saniyelik film de artık modların kendi çizimiyle baştan çiziliyor (`tools/site/film.ts`), ekran kaydı gerekmiyor.
-2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027, PR #208). En üstteki cümle, hız ölçülemediğinde nedenini değil ne kadar hak kaldığını söyler (1 Ocak 2027). İlk sayfa sıranın kimde olduğunu, son isteğin değiştirdiği dosyaları (geri alma düğmesiyle) ve kalan hakkı gösteriyor (2 Ocak 2027, PR #235). Hafıza dolarken "Şimdi özetle" düğmesi çıkıyor (2 Ocak 2027). Kalan: manzaradan sohbete geçiş.
+2. Panel tek soruya cevap versin: ne oluyor, benden ne bekleniyor, ne kadar kaldı. (1 Ocak 2027: ana sayfanın başında tek cümle ve plan çubuğu; `tools/panel` ile çizilir. Alt sayfaların ilk hâli de ne yapılacağını söyler.) Kullanım sayfası kısaldı: her sayaç üç satır, öteki modlar birer satır (1 Ocak 2027, PR #208). En üstteki cümle, hız ölçülemediğinde nedenini değil ne kadar hak kaldığını söyler (1 Ocak 2027). İlk sayfa sıranın kimde olduğunu, son isteğin değiştirdiği dosyaları (geri alma düğmesiyle) ve kalan hakkı gösteriyor (2 Ocak 2027, PR #235). Hafıza dolarken "Şimdi özetle" düğmesi çıkıyor (2 Ocak 2027). Manzaradaki sohbetin adına basınca o sohbet açılıyor; biri seni bekliyorsa en üstteki cümlenin altında oraya götüren bir düğme var (2 Ocak 2027).
 3. Az kullanılan modlar birleşsin ya da sadeleşsin; ayarlar tek sayfada toplansın. Ayarlar sayfası geldi (1 Ocak 2027, `modz/hooks/settings.ts`): on bir seçenek, düz sözlerle, tek basışla; Claude Code'un kendi ayar dosyasına yazılır. Modlar sayfası da sadeleşti: her mod düz adıyla, seçenek ve kaynak yazıları olmadan, işine göre gruplu (1 Ocak 2027). Modlar birleştirilmeyecek: her biri ayrı kurulup kapatılabiliyor, kurulu olanı birleştirmek kullanıcının kurulumunu bozar; panelde zaten tek yerde duruyorlar.
 4. "Bundan sonra hep böyle yap" denince kural yakalayan modun neden bazen sormadığı bulunsun. En büyük neden bulundu (1 Ocak 2027): kelime süzgeci "bundan böyle", "artık", "her seferinde", "bir dahaki sefere" gibi günlük sözleri tanımıyordu; denenen 55 uydurma cümlenin 42'si modele hiç gitmiyordu, şimdi 3'ü gitmiyor. Sorulmayan son mesajların nedeni `/reflect-queue` listesinde yazıyor.
 

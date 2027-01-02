@@ -65,8 +65,8 @@ const busy = (now: number, tr: boolean): Record<string, Record<string, unknown>>
 // The village's sky and the other chats of the project, as savvy-progress tells them.
 const under = (says: Record<string, Record<string, unknown>>, sky: Any, chats: Any[] = []): Record<string, Record<string, unknown>> => ({ ...says, 'savvy-progress': { ...says['savvy-progress'], sky, chats } })
 const crowd = (tr: boolean): Any[] => [
-  { id: 'b', project: '/work', title: tr ? 'Ödeme sayfası' : 'Payment page', state: 'waiting', minutes: 3, plan: { done: 3, total: 5, at: 4, step: tr ? 'Hata sözlerini yaz' : 'Write the error words' } },
-  { id: 'c', project: '/work', title: tr ? 'Belgeler' : 'Docs', state: 'idle', minutes: 20 },
+  { id: '00000000-0000-4000-8000-00000000000b', project: '/work', title: tr ? 'Ödeme sayfası' : 'Payment page', state: 'waiting', minutes: 3, plan: { done: 3, total: 5, at: 4, step: tr ? 'Hata sözlerini yaz' : 'Write the error words' } },
+  { id: '00000000-0000-4000-8000-00000000000c', project: '/work', title: tr ? 'Belgeleri yeni kurulum adımlarına göre baştan yaz' : 'Rewrite the docs for the new set-up steps', state: 'idle', minutes: 20 },
 ]
 
 // A plan half walked, two helpers on its step.

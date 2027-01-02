@@ -121,3 +121,29 @@ test('this chat with no name yet is called "this chat" once, not twice', PLUGINS
 
   expect((await rowLines(ui))[0]).toBe('1 Bu sohbet')
 })
+
+test('another chat`s name opens it by the app`s own link; this chat`s name, and one the app has no link to, stay plain words', PLUGINS, async ($: any, on: any) => {
+  const ran: string[] = []
+  const toasts: string[] = []
+  const code = { exit: 0 }
+  on('process.run', (_: any, e: any) => { ran.push((e.argv ?? []).join(' ')); return { value: { exitCode: code.exit, stdout: '', stderr: '' } } })
+  on('ui.toast', (_: any, e: any) => { toasts.push(JSON.stringify(e)); return { value: undefined } })
+  const id = '0f7a1c52-3b1e-4c7a-9c55-2f6f0c1f9a01'
+  const ui = await hubWith($, on, { env: { OS: 'Windows_NT' }, others: [other(id, { title: 'Rapor' }), other('a', { title: 'Harita' })] })
+
+  expect((await rowLines(ui)).filter((_, i) => i % 2 === 0)).toEqual(['1 Köy · bu sohbet', '2', '3 Harita'])
+  expect(rowBoxes(await ui.drawn()).map(box => JSON.stringify(box).includes('village-open-'))).toEqual([false, true, false])
+  await ui.press({ key: 'village-open-1' })
+  expect(ran).toEqual([`cmd /c start  claude://resume?session=${id}`])
+  expect(toasts).toEqual([])
+  // While it waits on the person, the top of the panel leads there too.
+  expect(JSON.stringify(await ui.drawn())).not.toContain('open-waiting-chat')
+  await $.command.run({ command: 'chats-as', args: JSON.stringify([other(id, { title: 'Rapor', state: 'waiting' })]) })
+  expect(JSON.stringify(await ui.drawn())).toContain('“Rapor” sohbetine geç')
+  await ui.press({ key: 'open-waiting-chat' })
+  expect(ran.length).toBe(2)
+  // Nothing on the machine takes the link: the press says so.
+  code.exit = 1
+  await ui.press({ key: 'village-open-1' })
+  expect(toasts.join()).toContain('Sohbet buradan açılamadı.')
+})

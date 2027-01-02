@@ -36,6 +36,8 @@ export type HubActions = {
   onAct: (pane: string, action: string) => unknown
   // Opens the restore points at the one that takes back what was asked at `askedAt`; the yes is given there.
   onUndoLast: (askedAt: number) => unknown
+  // Brings another chat forward in the desktop app, by that app's own link to it.
+  onOpenChat: (link: string) => unknown
 }
 
 export type HubView = {

@@ -80,6 +80,7 @@ const HUB = {
       helpers: 'Helper agents are working',
       nothingAsked: 'Nothing is needed from you now.',
       elsewhere: (n: number) => (n === 1 ? 'Another chat is waiting for you.' : `${n} other chats are waiting for you.`),
+      openChat: (title: string) => `Go to “${title}”`,
       finished: 'The plan is done',
       finishedLine: (total: number) => (total === 1 ? 'Its one step is finished.' : `All ${total} of its steps are finished.`),
       quiet: 'Claude is ready',
@@ -168,6 +169,7 @@ const HUB = {
       working: (n: number) => `${n} at work`,
       waiting: (n: number) => `${n} waiting for you`,
       seeChats: 'See the chats',
+      notOpened: 'The chat could not be opened from here.',
     },
   },
   tr: {
@@ -182,6 +184,7 @@ const HUB = {
       helpers: 'Yardımcı ajanlar çalışıyor',
       nothingAsked: 'Şu an senden bir şey beklenmiyor.',
       elsewhere: (n: number) => (n === 1 ? 'Başka bir sohbet seni bekliyor.' : `Başka ${n} sohbet seni bekliyor.`),
+      openChat: (title: string) => `“${title}” sohbetine geç`,
       finished: 'Plan bitti',
       finishedLine: (total: number) => (total === 1 ? 'Tek adımı da tamam.' : `${total} adımın hepsi tamam.`),
       quiet: 'Claude hazır',
@@ -270,6 +273,7 @@ const HUB = {
       working: (n: number) => `${n} çalışıyor`,
       waiting: (n: number) => `${n} seni bekliyor`,
       seeChats: 'Sohbetleri gör',
+      notOpened: 'Sohbet buradan açılamadı.',
     },
   },
 }

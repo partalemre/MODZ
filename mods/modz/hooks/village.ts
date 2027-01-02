@@ -31,8 +31,9 @@ export type VillageChat = { id: string; title: string; state: ChatState; minutes
 export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[]; sky?: Sky | undefined; ground?: unknown }
 export type Counts = { chats: number; working: number; waiting: number }
 /** One chat's lines under the banner: the number its crab carries (0: none, a chat alone), in that tag's colour, its
- *  name (`isMain`: followed by a quiet "this chat"), what it is doing, and one line per helper, the rest in `more`. */
-export type VillageRow = { tag: number; color: string; title: string; isMain: boolean; said: string; isWaiting: boolean; helpers: string[]; more: number }
+ *  name (`isMain`: followed by a quiet "this chat"), what it is doing, and one line per helper, the rest in `more`.
+ *  `id`: another chat's own, which its name opens; this chat has none, being open already. */
+export type VillageRow = { tag: number; color: string; title: string; isMain: boolean; said: string; isWaiting: boolean; helpers: string[]; more: number; id?: string }
 /** `counts`: what the line under the banner says (`countsOf`); `rows`: one line for each crab drawn, none for a chat alone. */
 export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null; rows: VillageRow[] }
 /** savvy-progress' and plan-steps' values as the hub reads them: anything not in their shape is left out. */
@@ -192,7 +193,7 @@ export function rowOf(chat: VillageChat, tag: number): VillageRow {
   const isUnnamed = chat.isMain && chat.title === ''
   const title = isUnnamed ? words.thisChat : chat.title
 
-  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? '' : '', title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(' · '), isWaiting: chat.state === 'waiting', helpers, more: chat.helpers.length - helpers.length }
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? '' : '', title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(' · '), isWaiting: chat.state === 'waiting', helpers, more: chat.helpers.length - helpers.length, ...(chat.isMain ? {} : { id: chat.id }) }
 }
 
 // Rows say whose crab is whose, and who helps each chat: a chat alone gets its row only for its helpers, untagged.

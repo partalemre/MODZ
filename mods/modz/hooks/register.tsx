@@ -9,6 +9,8 @@ import { wireCards } from './cards'
 import { drawFell, drawnWhole, fallenPage } from './faults'
 import { footerTree, lastFooter } from './footer'
 import { checkFacts, checkText } from './check'
+import { openLink } from '../../projects/hooks/board'
+import { platformFrom } from '../../projects/hooks/platform'
 import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
 import { hubTree } from './hub-pane'
@@ -128,6 +130,20 @@ async function undoLast($: EngineInterface, askedAt: number): Promise<void> {
   if (ref !== null) await $.state.set(ACT, { page: UNDO_PAGE, action: 'undo', arg: ref, at: Date.now() })
 }
 
+// The app's own link to a chat, handed to the system as the Projects page does. A link that goes nowhere says so: the
+// person pressed a name and would otherwise wait for a window that never comes.
+async function openChatLink($: EngineInterface, link: string): Promise<void> {
+  const platform = await platformFrom({
+    os: () => $.env.get('OS'),
+    told: async () => (await $.session.info()).platform,
+    uname: async () => (await $.process.run(['uname', '-s'], { timeoutMs: 3000 })).stdout,
+  })
+  const ran = { exitCode: 1 }
+  const run = async (argv: readonly string[], timeoutMs: number) => Object.assign(ran, await $.process.run(argv, { timeoutMs }))
+  await openLink({ run }, { link, platform }).catch(() => undefined)
+  if (ran.exitCode !== 0) $.ui.toast(hubWords().village.notOpened)
+}
+
 // Each press of the hub, written where it is kept; a failed write is logged, never thrown into the drawing.
 // The press waits for the work, so the panel has swapped by the time it settles.
 function actionsOf($: EngineInterface): HubActions {
@@ -146,6 +162,7 @@ function actionsOf($: EngineInterface): HubActions {
     onAsk: text => run('asking Claude', () => $.prompt.submit({ text, asUser: true })),
     onAct: (page, action) => run(`handing ${action} to ${page}`, () => $.state.set(ACT, { page, action, at: Date.now() })),
     onUndoLast: askedAt => run('taking the last request back', () => undoLast($, askedAt)),
+    onOpenChat: link => run('opening a chat', () => openChatLink($, link)),
   }
 }
 

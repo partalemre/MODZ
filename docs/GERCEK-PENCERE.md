@@ -27,6 +27,7 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 22. İlk sayfada kalan hakkın çubukları sayılarla aynı hizada, satırların değeri sağda tek satırda duruyor.
 23. Kullanım sayfası da ilk sayfa gibi kalanı söylüyor, iki yerde aynı sayı var. Ayarlar sayfasında açıklama adının hemen altında duruyor.
 24. Uzun bir sohbette hafızanın %70'i dolunca çubukların altında "Şimdi özetle" çıkıyor. Basınca "Özetleniyor…" yazıyor, bitince hafıza çubuğu doluyor ve düğme gidiyor.
+25. İki sohbet açıkken paneldeki resmin altında ötekinin adına basınca uygulama o sohbete geçiyor. Öteki sohbet soru sorup beklerken en üstte “… sohbetine geç” düğmesi çıkıyor ve aynı yere götürüyor.
 
 ## Yalnız MacBook
 1. Projeler sayfasındaki sayılar ve "nerede kaldı" sözü eskisi gibi doğru. Uzun, eski bir sohbet `/replay` ile açılıyor. (PR 220)

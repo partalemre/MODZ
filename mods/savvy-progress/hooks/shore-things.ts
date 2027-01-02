@@ -1,5 +1,5 @@
 import type { InkName } from './shore-ink'
-import { isBeach, isWhite } from './sun'
+import { groundOf, isWhite } from './sun'
 import type { Season, Where } from './sun'
 import type { Weather } from './weather'
 
@@ -56,6 +56,15 @@ export const BIG = {
     '.kkkkkkkkkkkkkkkkkkkkkk.', '.rrrrrrrrrrrrrrrrrrrrrr.', '.rryrrryrrryrrryrrryrrr.', '.rrrrrrrrrrrrrrrrrrrrrr.', '...xxx............xxx...', '..x.x.x..........x.x.x..', '..xxxxx..........xxxxx..', '..x.x.x..........x.x.x..', 'uuuxxxuuuuuuuuuuuuxxxuuu',
   ],
   cat: ['..r...r.......', '..rr.rr.......', '..rrrrr.......', '..rkrkr.......', '..rrwrr.....r.', '...www......rr', '...rwrrr.....r', '..rwwwrrrr..rr', '..rwwwryrrrrr.', '..rwwrrryrrr..', '..rwwrrrrrr...', '.wwrwwrrrww...', 'uuuuuuuuuuuuu.'],
+  // A meadow's: a sheep at its grass, a tent; and the desert's camel, lying down.
+  sheep: ['..............', '....cccccc....', '..cciicciicc..', '.ciicciicciicx', '.ccicciiccicxx', '.ciicciicciixkx', '.cciicciiccc.xx', '..cccccccccc..', '...x.x..x.x...', '...x.x..x.x...', 'uuuuuuuuuuuuuu'],
+  tent: [
+    '..........kk..........', '..........rr..........', '.........rrrr.........', '........rrrrhh........', '.......rrrrhhhh.......', '......rrrrrhhhhh......', '.....rrrrrkkhhhhh.....', '....rrrrrrkykhhhhh....', '...rrrrrrkkykkhhhhh...', '..rrrrrrrkyyykhhhhhh..', '.rrrrrrrkkyyykkhhhhhh.', 'rrrrrrrrkyyyyykhhhhhhh',
+    'kuuuuuuuuuuuuuuuuuuuuk',
+  ],
+  camel: [
+    '..................kk....', '.................tttt...', '.................tktttt.', '.........tt......ttttttt', '........tttt.....ttt.kk.', '.......tttttt....ttt....', '......tttttttt..tttt....', '....rrryrryrrrttttt.....', '...trryyryyrrttttt......', '..ttrrryrryrrtttt.......', '.tttttttttttttttt.......', '.tkttttttttttttt........', '.k.ttttttttttttttt......', '..tttuuuttttuuutttt.....', 'uuuuuuuuuuuuuuuuuuuuuuu.',
+  ],
   brazier: ['...rk.rk.rkrk...', '..rkrkrkrkrkrk..', '.xxxxxxxxxxxxxx.', '..kkkkkkkkkkkk..', '..kyykkyykkyyk..', '..kkkkkkkkkkkk..', '...xx......xx...', '...x........x...', 'uuxxuuuuuuuuxxuu'],
 } as const
 export type Big = keyof typeof BIG
@@ -72,11 +81,14 @@ const IN_PARK: Partial<Record<Low, (season: Season) => Low>> = {
   drift: () => 'twig',
   ripple: () => 'blades',
 }
+// A desert has neither shells nor grass.
+const IN_SAND: Partial<Record<Low, Low>> = { shell: 'pebbles', star: 'rock', conch: 'pebbles', drift: 'twig', flower: 'sprig' }
 type Under = { weather?: Weather | undefined; season?: Season | undefined; where?: Where; isWhite?: boolean }
 /** What lies there under `sky`, or what stands in for it where the place, the season or the snow has none. */
 export function lying(thing: Low, sky: Under): Low | undefined {
   const isWet = sky.weather === 'rain' || sky.weather === 'storm'
-  const own = isBeach(sky) ? thing : isWet && thing === 'ripple' ? 'puddle' : (IN_PARK[thing]?.(sky.season ?? 'summer') ?? thing)
+  const ground = groundOf(sky)
+  const own = ground === 'beach' ? thing : ground === 'sand' ? (IN_SAND[thing] ?? thing) : isWet && thing === 'ripple' ? 'puddle' : (IN_PARK[thing]?.(sky.season ?? 'summer') ?? thing)
   if (isWhite(sky)) return SNOWED.includes(own) ? own : undefined
 
   return own === 'flower' && !WARM.includes(sky.season) ? 'sprig' : own

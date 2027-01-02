@@ -1,7 +1,10 @@
-import { SEA, isLampLit, lampOf } from './backdrop-land'
-import { loopIn, n0, n1, rnd, times } from './shore-draw'
-import { box, disc, dome, line, oval, sheet, spire } from './shore-shapes'
+import { SEA, isLampLit } from './backdrop-land'
+import { loopIn, n1, rnd, times } from './shore-draw'
+import type { InkName } from './shore-ink'
+import { box, disc, dome, oval, sheet, spire } from './shore-shapes'
 import type { Sheet } from './shore-shapes'
+import { AT, cupola, house, hungDeck, minaret, ridge, wall } from './shore-town'
+import type { Light } from './shore-town'
 import { isWhite } from './sun'
 import type { Sky } from './sun'
 
@@ -15,33 +18,7 @@ const OLD = { from: 40, to: 940 }
 const GALATA = { from: 1052, to: 1322, tower: 1176 }
 const BRIDGE = { from: 1300, near: 1392, far: 1846, to: 1990, deck: 60, tall: 150 }
 
-// Layers from the back.
-const AT = { haze: 0, hill: 1, trees: 2, back: 3, body: 4, shade: 5, roof: 6, lit: 7, front: 8, lamps: 9 } as const
-
 // --- The mosques. ---
-
-// A minaret: its shaft, its galleries, its cone of lead and its tip.
-type Minaret = { x: number; tall: number; wide?: number; galleries?: number; layer?: number }
-function minaret(to: Sheet, { x, tall, wide = 4.2, galleries = 2, layer = AT.front }: Minaret, up: number): void {
-  to.add(layer, 'stone0', box(x - wide / 2, up, wide, tall), ...times(galleries, i => box(x - wide / 2 - 1.2, up + tall * (0.58 + 0.2 * i), wide + 2.4, 2.2)))
-  to.add(layer + 0.1, 'stone1', box(x + wide * 0.1, up, wide * 0.4, tall))
-  to.add(layer + 0.1, 'dome1', spire(x, up + tall, wide + 1, 13), box(x - 0.4, up + tall + 12, 0.8, 4))
-}
-
-// A great dome on its drum, lit on the left, with its finial.
-function cupola(to: Sheet, x: number, up: number, r: number, tall: number, layer: number = AT.roof): void {
-  to.add(layer, 'dome1', dome(x, up, r, tall))
-  to.add(layer + 0.1, 'dome0', `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(r)} ${n1(-tall)}q${n1(-r * 0.12)} ${n1(tall * 0.5)} ${n1(r * 0.1)} ${n1(tall)}z`)
-  if (r > 8) to.add(layer, 'lamp', box(x - 0.6, up + tall - 0.5, 1.2, 5), disc(x, up + tall + 5, 1.3))
-}
-
-// A wall with its right end in shade and a row of arched windows, which glow when the lamps are lit.
-function wall(to: Sheet, at: { x: number; up: number; wide: number; tall: number; windows?: number; isRose?: boolean }, isLit: boolean): void {
-  const { x, up, wide, tall, windows = 0, isRose = false } = at
-  to.add(AT.body, isRose ? 'rose0' : 'stone0', box(x - wide / 2, up, wide, tall))
-  to.add(AT.shade, isRose ? 'rose1' : 'stone1', box(x + wide * 0.3, up, wide * 0.2, tall))
-  if (windows > 0) to.add(AT.lit, isLit ? 'lamp' : 'dome1', ...times(windows, i => `M${n1(x - wide / 2 + (wide * (i + 0.5)) / windows - 1)} ${n1(-up - tall * 0.28)}v${n1(-tall * 0.34)}a1 1 0 0 1 2 0v${n1(tall * 0.34)}z`))
-}
 
 // Sultanahmet: six minarets, and domes that come down from the great one like steps.
 function blueMosque(to: Sheet, x: number, up: number, isLit: boolean): void {
@@ -100,28 +77,6 @@ const ridgeAt = (x: number): number => {
 
   return Math.max(0, ends) ** 0.6 * (24 + 5 * Math.sin(x / 71) + 3 * Math.sin(x / 29))
 }
-const ridge = (from: number, to: number, high: (x: number) => number): string => {
-  const count = Math.round((to - from) / 22)
-
-  return `M${from} 0${times(count + 1, i => `L${n1(from + ((to - from) * i) / count)} ${n1(-high(from + ((to - from) * i) / count))}`).join('')}V0z`
-}
-// A house seen end on or along, its roof over it; some of its windows lit.
-type Light = { isLit: boolean; isSmall: boolean }
-function house(to: Sheet, at: { x: number; up: number; wide: number; tall: number; seed: number }, { isLit, isSmall }: Light): void {
-  const { x, up, wide, tall, seed } = at
-  const isRose = rnd(seed, 51) < 0.45
-  const layer = AT.back + 0.3
-  to.add(layer, isRose ? 'rose0' : 'stone0', box(x, up, wide, tall))
-  to.add(layer, isRose ? 'rose1' : 'stone1', box(x + wide * 0.68, up, wide * 0.32, tall))
-  to.add(layer, 'roof', `M${n1(x - 1)} ${n1(-up - tall)}l2-3h${n1(wide - 2)}l2 3z`)
-  const [across, down] = [Math.max(1, Math.floor(wide / 5)), Math.max(1, Math.floor(tall / 7))]
-  if (isSmall) return
-  // A floor's windows are one stroke in pieces; by lamplight a row begins later or ends sooner, so not every one is lit.
-  const isOn = (row: number, end: number): number => (isLit ? Math.floor(rnd(seed + row, 52 + end) * 2.2) : 0)
-  const rows = times(down, i => ({ y: up + tall - 4.1 - i * 7, from: isOn(i, 0), to: across - isOn(i, 7) })).filter(row => row.to > row.from)
-  to.draw(layer + 0.2, isLit ? 'lamp' : 'dome1', { wide: 2.8, dash: '1.7 3.3' }, ...rows.map(row => `M${n1(x + 1.8 + row.from * 5)} ${n1(-row.y)}h${n1((row.to - row.from) * 5 - 3.3)}`))
-}
-
 function oldCity(to: Sheet, light: Light): void {
   const { isLit } = light
   to.add(AT.hill, 'isle2', ridge(OLD.from, OLD.to, ridgeAt))
@@ -169,7 +124,6 @@ function galata(to: Sheet, light: Light): void {
 }
 
 function bridge(to: Sheet, light: Light): void {
-  const { isLit } = light
   const { from, near, far, to: end, deck, tall } = BRIDGE
   // The near side's hills, as far as the widest window goes.
   const side = (x: number): number => Math.min(1, Math.max(0, (x - 1900) / 260)) ** 0.8 * (64 + 14 * Math.sin(x / 190) + 6 * Math.sin(x / 67))
@@ -178,16 +132,12 @@ function bridge(to: Sheet, light: Light): void {
   to.rounds(AT.trees, 'pine1', ...times(70, i => ({ x: 1960 + i * 18, up: side(1960 + i * 18) * (0.3 + rnd(i, 64) * 0.7), r: 6 + rnd(i, 65) * 6 })))
   times(44, i => house(to, { x: 1980 + i * 27, up: side(1980 + i * 27) * (0.1 + rnd(i, 66) * 0.6), wide: 12 + rnd(i, 67) * 8, tall: 11 + rnd(i, 68) * 8, seed: 400 + i }, light))
   // Deck, towers and cables.
-  const mid = (near + far) / 2
-  const sag = (x: number): number => deck + 9 + (tall - deck - 12) * ((x - mid) / ((far - near) / 2)) ** 2
-  to.add(AT.back, 'stone1', box(from, deck - 4, end - from, 4.5), ...[1322, 1370, 1880, 1912].map(x => box(x, 0, 4, deck - 2)))
-  to.draw(AT.back, 'stone1', { wide: 0.8, alpha: 0.7 }, ...times(30, i => near + 14 + i * 14).filter(x => x < far - 6).map(x => line(x, deck, x, sag(x))))
-  to.draw(AT.back, 'stone0', { wide: 1.8 }, `M${near} ${-tall + 2}Q${mid} ${-(2 * (deck + 9) - tall + 2)} ${far} ${-tall + 2}M${near} ${-tall + 2}L${from + 6} ${-deck}M${far} ${-tall + 2}L${end - 6} ${-deck}`)
+  hungDeck(to, { from, near, far, to: end, deck, tall, ink: 'stone1', cable: 'stone0' }, light)
+  to.add(AT.back, 'stone1', ...[1322, 1370, 1880, 1912].map(x => box(x, 0, 4, deck - 2)))
   for (const x of [near, far]) {
     to.add(AT.back + 0.1, 'stone0', box(x - 5, 0, 4, tall), box(x + 3, 0, 4, tall), ...[30, 92, 128].map(up => box(x - 5, up, 12, 3.5)))
     to.add(AT.back + 0.2, 'stone1', box(x + 5, 0, 2, tall))
   }
-  if (isLit) to.add(AT.lamps, 'lamp', ...times(Math.floor((end - from) / 21), i => disc(from + 8 + i * 21, deck + 2, 1.5)), ...[near, far].map(x => disc(x + 1, tall + 3, 2)))
 }
 
 // The little mosque at the water's edge before the bridge.
@@ -200,31 +150,23 @@ function ortakoy(to: Sheet, isLit: boolean): void {
   for (const dx of [-22, 22]) minaret(to, { x: x + dx, tall: 56, wide: 3, galleries: 1 }, 4)
 }
 
-/** The far shore, its feet in the water's line; lit by its own lamps when it is dark. `isSmall`: seen in the panel's
- *  little picture, where a house's windows are finer than a pixel and are left out. */
-export function farShore(sky: Sky, isSmall = false): string {
-  const to = sheet()
-  const isLit = isLampLit(sky)
-  const light = { isLit, isSmall }
+/** Istanbul over the strait. */
+export function istanbul(to: Sheet, light: Light): void {
   farMosque(to, 1012, 0.9)
   oldCity(to, light)
   galata(to, light)
   bridge(to, light)
-  ortakoy(to, isLit)
-
-  return `<g transform="translate(0,${-SEA})">${to.svg()}</g>`
+  ortakoy(to, light.isLit)
 }
-/** The town's lamps on the water, in two lots that glimmer by turns; none by day. */
-export const shimmer = (sky: Sky): string =>
-  !isLampLit(sky) ? '' : [0, 1].map(lot => `<path class="b-road s-lamp" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".5"${lot === 0 ? '' : ' style="animation-delay:-1s"'} d="${times(46, i => (i % 2 === lot ? `M${n0(90 + rnd(i, 71) * 1260)} ${n0(-SEA + 4 + rnd(i, 72) * 15)}h${n0(4 + rnd(i, 73) * 8)}` : '')).join('')}"/>`).join('')
 
 // --- The Maiden's Tower, near, on its rock in the strait. ---
 
 const MAIDEN = { x: 1004, down: 44 }
+/** Where the Maiden's Tower carries its lamp. */
+export const MAIDEN_LAMP = { x: MAIDEN.x + 15, up: -MAIDEN.down + 78 }
 /** The Maiden's Tower on its rock. */
-export function maidenTower(sky: Sky): string {
+export function maidenTower(sky: Sky, isLit: boolean): string {
   const to = sheet()
-  const isLit = isLampLit(sky)
   const glass = isLit ? 'lamp' : 'dome1'
   const roof = isWhite(sky) ? 'sand1' : 'roof'
   to.add(0, 'sea2', oval(0, -5, 86, 6))
@@ -245,20 +187,36 @@ export function maidenTower(sky: Sky): string {
   return `<g transform="translate(${MAIDEN.x},${-SEA + MAIDEN.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-82 2h26m12 3h40m14-2h34m8-2h20"/></g>`
 }
 
-/** The lamp of the Maiden's Tower with its beam, when it is lit. */
-export const maidenLamp = (sky: Sky, isWorking: boolean): string => (isLampLit(sky) || isWorking ? lampOf({ x: MAIDEN.x + 15, up: SEA - MAIDEN.down + 78 }, isLampLit(sky)) : '')
-
 // --- The ferry. ---
 
 const FERRY = { seconds: 420, late: 190, down: 15 }
-/** A city ferry on its way over, `seconds` placing it, its smoke behind it. */
-export function ferry(sky: Sky, seconds: number): string {
+// A river's boat: long and low enough for its bridges, and all of glass.
+function barge(to: Sheet, pane: InkName): void {
+  to.add(0, 'iron', 'M-72 4h140l12-12h-156z')
+  to.add(1, 'house', 'M-76-7h158l3-5h-164z', box(-60, 25, 118, 2.4))
+  to.add(2, pane, box(-58, 12, 114, 13))
+  to.add(3, 'stone1', ...times(13, i => box(-59 + i * 9.5, 12, 1.4, 13)), box(-60, 25, 118, 0.9))
+  to.add(4, 'house', box(60, 12, 12, 17), box(58, 29, 16, 2))
+  to.add(5, pane, box(63, 20, 8, 6))
+  to.add(5, 'iron', box(-70, 12, 1, 15))
+  to.add(5, 'roof', 'M-69-27h9v6h-9z')
+}
+/** What crosses in the city's service, `seconds` placing it: a ferry with its smoke behind it (New York's is orange), or a
+ *  river's low boat. */
+export function ferry(sky: Sky, seconds: number, kind: 'ferry' | 'orange' | 'barge' = 'ferry'): string {
   if (sky.weather === 'storm' || (sky.weather === 'fog' && sky.phase === 'night')) return ''
   const to = sheet()
   const isLit = isLampLit(sky)
   const pane = isLit ? 'lamp' : 'sea2'
+  const way = (inner: string): string => `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY.late) % FERRY.seconds}s"><g transform="translate(0,${-SEA + FERRY.down}) scale(.82)">${inner}<path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`
+  if (kind === 'barge') {
+    barge(to, pane)
+
+    return way(`<g class="b-bob">${to.svg()}</g>`)
+  }
+  const hull: InkName = kind === 'orange' ? 'roof' : 'house'
   to.add(0, 'iron', 'M-60 4h116l6-11h-126z')
-  to.add(1, 'house', 'M-64-7h132l4-6h-138z', box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9))
+  to.add(1, hull, 'M-64-7h132l4-6h-138z', box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9))
   to.add(2, 'stone1', box(-56, 24, 108, 2), box(-48, 36, 86, 2), box(14, 47, 19, 1.6))
   to.add(3, pane, ...times(16, i => box(-50 + i * 6.3, 16, 3.8, 5)), ...times(12, i => box(-42 + i * 6.3, 28.5, 3.8, 5)), box(18, 40.5, 11, 4))
   to.add(4, 'lamp', box(-14, 38, 11, 15))
@@ -266,6 +224,6 @@ export function ferry(sky: Sky, seconds: number): string {
   to.add(5, 'roof', 'M-39-50h8v5h-8z')
   const puffs = times(3, i => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="0" style="animation-delay:-${i * 2}s" d="M-9-60h0"/>`).join('')
 
-  return `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY.late) % FERRY.seconds}s"><g transform="translate(0,${-SEA + FERRY.down}) scale(.82)">${puffs}<g class="b-bob">${to.svg()}</g><path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`
+  return way(`${puffs}<g class="b-bob">${to.svg()}</g>`)
 }
 export const ferryCss = `.b-ferry{${loopIn('b-ferry', FERRY.seconds, 1)}}@keyframes b-ferry{from{transform:translateX(-120px)}to{transform:translateX(1760px)}}`

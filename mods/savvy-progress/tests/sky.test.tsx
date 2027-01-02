@@ -17,8 +17,8 @@ import { test } from './fixtures'
 const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: (Weather | undefined)[] = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
-// The park, bare and under snow, and the beach.
-const GROUNDS_SEEN: Partial<Sky>[] = [{}, { isWhite: true }, { where: 'tropic' }]
+// The park, bare and under snow, the beach, and the sand of an oasis.
+const GROUNDS_SEEN: Partial<Sky>[] = [{}, { isWhite: true }, { where: 'tropic' }, { where: 'desert' }]
 const TEXT = { dark: '#ece8e1', light: '#1c1b19' } as const
 // Dim words (the theme's muted text, as skins lifts it over a picture) keep 4:1 over every wide colour.
 const DIM = { dark: '#aba5b2', light: '#57534d' } as const

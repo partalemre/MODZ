@@ -3,12 +3,13 @@ import { changeCss, flashSvg, isFirstFlash, lightKind, TURN_S } from './backdrop
 import type { Was } from './backdrop-change'
 import { aliveCss, swimmers, visitors } from './backdrop-alive'
 import { cloudsOf } from './backdrop-cloud'
-import { cape, isLampLit, isles, landCss, palms, SEA } from './backdrop-land'
-import { farShore, ferry, ferryCss, maidenLamp, maidenTower, shimmer } from './backdrop-istanbul'
+import { landCss, palms, SEA } from './backdrop-land'
+import { ferryCss } from './backdrop-istanbul'
 import { flyers, lifeCss } from './backdrop-life'
 import { ARC_STEPS, lightAt, lightShift } from './backdrop-light'
-import { beach, boat, road, sandY, seaCss, water } from './backdrop-sea'
-import { park, quayFoam } from './backdrop-park'
+import { beach, road, sandY, seaCss, water } from './backdrop-sea'
+import { quayFoam, shoreFoot } from './backdrop-park'
+import { acrossStill, craftOf, farSail, nearOf, seaOf, shimmer } from './backdrop-places'
 import { brightStars, skyCss, stars, wash } from './backdrop-sky'
 import { breathsOf, falling, fogBanks, sheetLightning, weatherCss } from './backdrop-weather'
 import { atRest, BEAT, fromFoot, inkCss, rnd } from './shore-draw'
@@ -151,27 +152,25 @@ export function backdropSvg(spec: BackdropSpec): string {
   const isWorking = mood === 'working'
   const { css, airs, gone, light } = airOf(spec)
   const sea = water(sky)
-  const sailing = { seconds, isLit: isLampLit(sky) }
   // A drawing that carries two skies has no room for what swims by: for those few seconds it stays under.
-  const swims = was === undefined ? swimmers(sky, seconds) : { far: '', near: '' }
-  const city = sky.where === 'istanbul'
+  const swims = was === undefined ? swimmers(sky, seconds, seaOf(sky)) : { far: '', near: '' }
   const isRoad = !isDullOf(sky.weather)
   const paced = isWorking ? (drawn: string): string => drawn : atRest
   const isSand = isBeach(sky)
-  const headland = city ? { still: maidenTower(sky), live: maidenLamp(sky, isWorking) + ferry(sky, seconds) } : cape(sky, isWorking)
+  const near = nearOf(sky, isWorking)
   // The order is what the drawing costs: whatever stands still before something that moves is one more layer as big as
   // the window for the computer to blend at every frame, and scrolling stuttered with many of them. So all that stands
   // still comes first, in one piece; then what moves on the water, which the near shore hides; then the near shore; and
   // last all that moves in the air, which hangs over the land's top in any window of an ordinary height.
-  const still = `${wash()}${airs.stars}${airs.lights}${light}${airs.far}${fromFoot(`${moodGlow(mood)}${city ? '' : isles()}${sea.still}${city ? farShore(sky) : ''}${headland.still}`)}`
-  const onWater = `${sea.swell}${isRoad ? road(sky) : ''}${city ? shimmer(sky) : ''}${swims.far}${boat(1, sky, sailing)}${headland.live}${city ? '' : boat(0, sky, sailing)}${swims.near}${airs.fog}`
-  const land = fromFoot(`${onWater}${isSand ? beach(sky) + palms(sandY) : quayFoam() + park(sky)}`)
+  const still = `${wash()}${airs.stars}${airs.lights}${light}${airs.far}${fromFoot(`${moodGlow(mood)}${sea.still}${acrossStill(sky)}${near.still}`)}`
+  const onWater = `${sea.swell}${isRoad ? road(sky) : ''}${shimmer(sky)}${swims.far}${farSail(sky, seconds)}${near.live}${craftOf(sky, seconds)}${swims.near}${airs.fog}`
+  const land = fromFoot(`${onWater}${isSand ? beach(sky) + palms(sandY) : quayFoam() + shoreFoot(sky)}`)
   const back = still + land
   const air = `${airs.bright}${gone}${airs.clouds}${airs.sheet}${paced(airs.flies)}${isWorking ? fromFoot(embers(share => ({ x: `${n2(share * 100)}%`, y: -SEA }))) : ''}`
   // Rain alone keeps its pace at rest: at half of it drops are seen to jump.
   const drawn = `${back}${air}${paced(airs.breaths)}${sky.weather === 'snow' ? paced(airs.falls) : airs.falls}`
   const inks = inkCss(drawn, { sky, look: skyLookOf(ground), was: was === undefined ? undefined : { sky: was.sky, seconds: TURN_S, elapsed: (at - was.at) / SECOND_MS } })
-  const loops = `${skyCss}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${city ? ferryCss : ''}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`
+  const loops = `${skyCss}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${onWater.includes('b-ferry') ? ferryCss : ''}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`
   const style = `<style>:root{color-scheme:light dark}
 ${inks}
 ${paced(loops)}

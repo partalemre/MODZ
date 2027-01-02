@@ -19,7 +19,8 @@ import { MARKS, clearOf, hearth, landmarkSpans, landmarks } from './foot-place'
 import { thing } from './foot-grove'
 import { meets, seeded as rnd, spriteBoxes } from './foot-sprite'
 import { rgbOf } from './sky-palette'
-import { isBeach } from './sun'
+import { groundOf } from './sun'
+import type { Ground } from './sun'
 
 /** `cue`: the moment to play once over the sand (foot-cue.ts). */
 export type LifeProps = GroundProps & { isLively: boolean; cue?: Cue }
@@ -73,6 +74,8 @@ const smoke = ({ ui, props, t }: Stage, x: number) =>
 
 // The gull about the sandcastle: it walks a few steps, stands and pecks, and turns back.
 const GULL = { stand: ['.ww...', 'yww...', '.wwwwb', '..wwb.', '..y.y.'], peck: ['......', '......', '.wwwwb', 'wwwwb.', 'y.y.y.'], reach: 20, walk: 0.05 }
+// No gull comes to a tent.
+const GULLLESS: readonly Ground[] = ['meadow', 'sand']
 const mirrored = (rows: readonly string[]): string[] => rows.map(row => [...row].reverse().join(''))
 function gull({ ui, props, t }: Stage, x: number) {
   const at = t * GULL.walk
@@ -83,7 +86,7 @@ function gull({ ui, props, t }: Stage, x: number) {
   return thing(ui, { key: 'gull', x: x + Math.sin(at) * GULL.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(facing, { w: props.inks.foam, b: props.inks.belly, y: props.inks.lamp }), tall: 5, wide: 6 })
 }
 
-// Now and then somebody crosses the whole scene behind the crabs, on a dry day: a turtle the beach, a cat the park. It
+// Now and then somebody crosses the whole scene behind the crabs, on a dry day: a turtle the beach, a cat the park, a fennec the desert. It
 // lifts one pair of feet, then the other, stops to look about, and is gone for a good while.
 const TURTLE = {
   key: 'turtle', body: ['...SSSSS......', '..SsSsSsS..gg.', '.SsSSsSSsS.gkg', 'SSSSSSSSSSSggg', '.gggggggggggg.'],
@@ -97,9 +100,11 @@ const CAT = {
   inks: { r: '#C98250', y: '#A5623A', w: '#EADFD0', k: '#1F1E1D' },
   pace: 1.1,
 }
+// The desert's is a fennec: the same step, the sand's own colour.
+const PASSERS = { beach: TURTLE, park: CAT, meadow: CAT, sand: { ...CAT, inks: { r: '#D9B27A', y: '#B98A50', w: '#F3E6CF', k: '#1F1E1D' } } }
 const PASSER = { rounds: 4, from: 0.55, stop: 46, looks: 10 }
 function passer({ ui, props, wide, t }: Stage) {
-  const { key, body, feet, inks, pace } = isBeach(props.air) ? TURTLE : CAT
+  const { key, body, feet, inks, pace } = PASSERS[groundOf(props.air)]
   // Its way in ticks, with a stop of `looks` in each `stop`.
   const walked = Math.floor(t / PASSER.stop) * (PASSER.stop - PASSER.looks) + Math.min(t % PASSER.stop, PASSER.stop - PASSER.looks)
   const isStill = t % PASSER.stop >= PASSER.stop - PASSER.looks
@@ -269,7 +274,7 @@ const Life: ClientModule<LifeProps, Local> = (props, surface: Surface) => {
     <Box width={cols} height={ROWS}>
       {at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire)}
       {at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire)}
-      {at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle)}
+      {at.castle === undefined || GULLLESS.includes(groundOf(air)) || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle)}
       {air.isNight || isWet(air) || isSnowy(air) ? null : passer(stage)}
       {reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)])}
       {flying(stage)}

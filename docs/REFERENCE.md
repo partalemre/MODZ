@@ -112,7 +112,7 @@ Read from the code, not from a promise. "Store" is the mod's own file in `~/.cla
 | `done-ping` | | store | `osascript`, `terminal-notifier`, `afplay` | | |
 | `refusal-card` | your last prompt | the prompt box (on your press) | | | |
 | `reflect-mod` | transcripts, CLAUDE.md | CLAUDE.md (on your press), store | `tail` | | yes |
-| `skins` | settings | store | | | |
+| `skins` | settings | store | | Open-Meteo: the name of a city you type as your place, unless MODZ knows it | |
 | `terminal-browser` | web pages | | the `terminal-browser` CLI | yes | |
 
 ## Settings in a file

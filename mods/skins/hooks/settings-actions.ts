@@ -15,6 +15,8 @@ export type SettingsPorts = {
   gallery: () => void
   home: () => void
   weather: (isOn: boolean) => void
+  place: (city: string | null) => Promise<void>
+  placing: (isOpen: boolean) => void
   fold: (isOpen: boolean) => void
 }
 
@@ -27,6 +29,8 @@ export function settingsActions({ prefs, custom, editing }: SettingsState, ports
   return {
     gallery: ports.gallery,
     weather: ports.weather,
+    placing: ports.placing,
+    place: city => (city === '' ? undefined : ports.place(city)),
     fold: ports.fold,
     backdrop: kind => ports.commit({ ...state, prefs: { ...prefs, ...BACKDROP_PREFS[kind] } }),
     pick: name => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),

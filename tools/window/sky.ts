@@ -23,8 +23,11 @@ export const SHOTS: readonly Shot[] = [
   { ...BASE, name: 'jan-light', phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy', isLight: true },
   { ...BASE, name: 'spring', phase: 'day', at: 0.45, season: 'spring' },
   { ...BASE, name: 'autumn', phase: 'day', at: 0.45, season: 'autumn', weather: 'cloudy', wind: 1 },
-  // Other places: a coast anywhere, a beach in the tropics.
-  { ...BASE, name: 'coast', phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy', where: 'coast' },
+  // Other places (backdrop-places.ts), each in a January of its own: the cities, and the land where there is none.
+  ...(['ankara', 'izmir', 'london', 'paris', 'berlin', 'newyork', 'sanfrancisco', 'tokyo', 'mountain', 'plain', 'north', 'coast'] as const).map((where): Shot => ({ ...BASE, name: where, phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy', where })),
+  ...(['ankara', 'izmir', 'london', 'paris', 'berlin', 'newyork', 'sanfrancisco', 'tokyo', 'mountain', 'plain', 'north', 'desert', 'coast'] as const).map((where): Shot => ({ ...BASE, name: `${where}-night`, phase: 'night', at: 0.4, moon: 3, season: 'spring', weather: 'clear', where })),
+  ...(['mountain', 'plain', 'north', 'tokyo'] as const).map((where): Shot => ({ ...BASE, name: `${where}-spring`, phase: 'day', at: 0.45, season: 'spring', where })),
+  { ...BASE, name: 'desert', phase: 'day', at: 0.45, where: 'desert' },
   { ...BASE, name: 'beach', phase: 'day', at: 0.45, where: 'tropic' },
   // What the session is at: each kind of work on a crab of its own, and the moments that tell the person something.
   { ...BASE, name: 'kinds', phase: 'day', at: 0.45, helpers: 5, kinds: ['edit', 'read', 'search', 'test', 'web', 'message'] },

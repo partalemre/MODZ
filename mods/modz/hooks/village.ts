@@ -11,7 +11,7 @@ import { textWidth } from '../../savvy-progress/hooks/format'
 import { dressIn, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
-import { skyOf } from '../../savvy-progress/hooks/sun'
+import { skyOf, WHERES } from '../../savvy-progress/hooks/sun'
 import type { Force, Season, Sky, Where } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
 import { elapsedText } from './now'
@@ -115,7 +115,6 @@ const otherOf = (chat: Obj): VillageChat => ({
 const PHASES: readonly unknown[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: readonly unknown[] = ['clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
 const SEASONS: readonly unknown[] = ['spring', 'summer', 'autumn', 'winter']
-const WHERES: readonly unknown[] = ['istanbul', 'tropic', 'north', 'coast']
 const FORCES: readonly unknown[] = [0, 1, 2]
 const isMoon = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 8
 
@@ -132,7 +131,7 @@ export function skyIn(value: unknown): Sky | undefined {
     at,
     ...(sky.weather === undefined ? {} : { weather: sky.weather as Sky['weather'] }),
     ...(SEASONS.includes(sky.season) ? { season: sky.season as Season } : {}),
-    ...(WHERES.includes(sky.where) ? { where: sky.where as Where } : {}),
+    ...((WHERES as readonly unknown[]).includes(sky.where) ? { where: sky.where as Where } : {}),
     ...(FORCES.includes(sky.force) ? { force: sky.force as Force } : {}),
     ...(isMoon(sky.moon) ? { moon: sky.moon as number } : {}),
     ...(typeof sky.isWhite === 'boolean' ? { isWhite: sky.isWhite } : {}),

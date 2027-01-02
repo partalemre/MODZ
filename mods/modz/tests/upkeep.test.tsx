@@ -158,6 +158,7 @@ test('the hub fills both rows as the session starts, and asks the engine about f
   const world = stubWorld(on, { files, env: { MODZ_LANG: 'tr', HOME: '/home' } })
   const asked: string[] = []
   const logged: string[] = []
+  on('session.id', () => ({ value: 'chat-1' }))
   on('ui.log', (_: unknown, e: any) => {
     logged.push(String(e.text ?? e.message ?? JSON.stringify(e)))
 

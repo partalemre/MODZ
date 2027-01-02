@@ -234,13 +234,14 @@ test('on the desktop a row is real text: its name a plain button labelled with t
   expect(String(mark?.props?.source)).not.toContain('<text')
 })
 
-test('on the desktop a quiet row says what it is for under its name, and no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+test('on the desktop a quiet row is its name alone once the first-time card is away, and no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'live', detail: '2 okunmamış' })) })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
-  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeDefined()
+  expect(await ui.find({ key: 'open-checkpoints' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeUndefined()
   expect(await ui.findAll({ type: 'Text', text: /2 okunmamış/ })).toHaveLength(1)
   expect(await ui.findAll({ type: 'Button', key: 'open-transceiver' })).toHaveLength(1)
 })

@@ -36,20 +36,20 @@ const reporters = [
 const drawnText = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn())
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`the hub reads Work / Safety / Meters & settings, with the upkeep folded until asked (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
+  test(`the hub lists its rows in English, with the upkeep folded until asked (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
     stubWorld(on, { env: ENGLISH })
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     await $.command.run({ command: 'report', args: '' })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await drawnText(ui)
 
-    for (const word of [/Work/, /Safety/, /Meters & settings/, /Upkeep/, /Agents/, /Restore points/, /Usage/, /Look/, /3 running/]) expect(text).toMatch(word)
+    // The desktop names its sections only to somebody new to the panel; after that the rows alone.
+    const sections = surface === 'terminal' ? [/Work/, /Safety/, /Meters & settings/, /▸ Mods/] : [/▸/]
+    for (const word of [...sections, /Upkeep/, /Agents/, /Restore points/, /Usage/, /Look/, /3 running/]) expect(text).toMatch(word)
     // The head no longer counts the mods that are on: it says nothing a person acts on.
     expect(text).not.toMatch(/mods on/)
     expect(await ui.find({ key: 'open-modz-mods' })).toBeUndefined()
     expect((await ui.find({ key: 'fold-upkeep' }))?.props.label).toBe('Upkeep')
-    // Shut, the words beside it say what the section holds, not how many rows it has.
-    expect(text).toMatch(/▸ Mods/)
     expect(text).not.toMatch(/▸ \d+ rows?/)
     await ui.press({ key: 'fold-upkeep' })
     expect(await drawnText(ui)).toMatch(/Mods/)
@@ -72,7 +72,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const text = await drawnText(await $.ui.mount({ ...PANE, surface }))
 
-    expect(text).toMatch(/All quiet/)
+    expect(text).toMatch(surface === 'terminal' ? /All quiet/ : /Claude is ready/)
     expect(text).not.toMatch(TURKISH_ONLY)
   })
 

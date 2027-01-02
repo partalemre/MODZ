@@ -45,12 +45,15 @@ const ACT = { plugin: 'modz', key: 'act' } as const
 
 // The header above the page ("‹ modz" and the page's name) and the space under it.
 const HOME_ROWS = 2
+// The page stands one step in on the desktop, as the hub's own rows do; the plan's drawing keeps its own margin.
+const PAGE_PAD = 1
 const DEFAULT_ROWS = 24
 
 /** The page the stage names, under the way back to the hub. */
 export async function pageTree($: EngineInterface, e: { props: any; viewport?: { rows?: number } }, o: { page: string; ui: Ui; columns: number; surface: string; onHome: () => void }): Promise<RenderElement> {
   const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS
-  const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface }
+  const pad = o.surface === 'desktop' && o.page !== 'plan' ? PAGE_PAD : 0
+  const site = { columns: o.columns - pad * 2, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface }
   const act: PageAct = (action, arg) =>
     void $.state.set(ACT, { page: o.page, action, ...(arg === undefined ? {} : { arg }), at: Date.now() })
       .catch(cause => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: 'debug' }))
@@ -61,7 +64,7 @@ export async function pageTree($: EngineInterface, e: { props: any; viewport?: {
   return (
     <Box flexDirection="column" rowGap={1}>
       {HomeButton(o.ui, o.onHome, paneWords(o.page).title)}
-      {page}
+      <Box flexDirection="column" paddingX={pad}>{page}</Box>
     </Box>
   )
 }

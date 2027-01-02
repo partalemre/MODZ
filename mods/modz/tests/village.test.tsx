@@ -173,10 +173,10 @@ test('a waiting chat carries a still balloon over its crab, and its card says it
   expect(source).toContain('<tspan class="f-warn" font-weight="600">Seni bekliyor · 1 dk</tspan>')
 })
 
-test('under the banner one line counts the chats in words, and its button opens the page listing them', PLUGINS, async ($: any, on: any) => {
-  const ui = await hubWith($, on, [other('a', { state: 'waiting' }), other('b')])
+test('with more chats than the picture holds one line counts them in words, and its button opens the page listing them', PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { state: 'waiting' }), ...Array.from({ length: 11 }, (_, i) => other(`b${i}`))])
   const drawn = JSON.stringify(await ui.drawn())
-  expect(drawn).toContain('3 sohbet')
+  expect(drawn).toContain('13 sohbet')
   expect(drawn).toContain(' · 1 çalışıyor')
   expect(drawn).toContain(' · 1 seni bekliyor')
   expect((await ui.find({ key: 'village-chats' }))?.props?.label).toBe('Sohbetleri gör')
@@ -184,9 +184,11 @@ test('under the banner one line counts the chats in words, and its button opens 
   expect(await ui.find({ key: 'modz-home' })).toBeDefined()
 })
 
-test('with no Agents row the line still counts, with no button to a page that is not there', PLUGINS, async ($: any, on: any) => {
+test('chats each listed by name are not counted again, and with no Agents row there is no button to a page that is not there', PLUGINS, async ($: any, on: any) => {
   const ui = await hubWith($, on, [other('a')], ['modz', 'skins'])
-  expect(JSON.stringify(await ui.drawn())).toContain('2 sohbet')
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('Öteki a')
+  expect(drawn).not.toContain('2 sohbet')
   expect(await ui.find({ key: 'village-chats' })).toBeUndefined()
 })
 

@@ -88,3 +88,13 @@ export function sparkline(spec: SparkSpec): string {
 export function groupLabel(text: string, at: { x: number; y: number }): string {
   return `<text class="f-lo" x="${at.x}" y="${at.y}" font-size="${LABEL_SIZE}" font-weight="${LABEL_WEIGHT}">${escape(text)}</text>`
 }
+
+const FIGURE = { size: 18, unit: 13, gap: 5 } as const
+
+/** A large figure and the small word after it, both ending at `end`: "%56 kaldı". */
+export function sizedFigure(spec: { value: string; unit: string; tone: Tone }, at: { end: number; y: number }): string {
+  const unitW = spec.unit === '' ? 0 : measure(spec.unit, FIGURE.unit) + FIGURE.gap
+  const value = `<text class="${fillOf(spec.tone)} num" x="${(at.end - unitW).toFixed(1)}" y="${at.y}" font-size="${FIGURE.size}" font-weight="650" text-anchor="end">${escape(spec.value)}</text>`
+
+  return spec.unit === '' ? value : `${value}<text class="f-lo" x="${at.end}" y="${at.y}" font-size="${FIGURE.unit}" text-anchor="end">${escape(spec.unit)}</text>`
+}

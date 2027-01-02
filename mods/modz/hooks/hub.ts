@@ -1,6 +1,6 @@
 // The hub's model: which panes it lists, how a mod's reported card reads, and what leads the head.
 // Pure: no `$`, so the tests and both surfaces share it.
-import type { HubCard, HubLine, HubLive, HubProgress, HubTone } from '../types'
+import type { HubAsk, HubCard, HubLine, HubLive, HubMeter, HubProgress, HubTone } from '../types'
 import type { Market } from './catalog'
 import { ICON_NAMES } from './kit/icons'
 import type { IconName } from './kit/icons'
@@ -126,6 +126,29 @@ function progressOf(value: unknown): HubProgress | undefined {
   return isCount(done) && isCount(total) && total > 0 && done <= total ? { done, total } : undefined
 }
 
+const METERS_MAX = 3
+const METER_TONES: HubMeter['tone'][] = ['idle', 'warn', 'bad']
+
+// The allowances a card brings: the well-formed ones, whole percents; none leaves the card without.
+function metersOf(value: unknown): HubMeter[] | undefined {
+  const meters = (Array.isArray(value) ? value : []).flatMap((one): HubMeter[] => {
+    const { label, left, tone } = (one ?? {}) as Partial<Record<keyof HubMeter, unknown>>
+    const name = textOf(label, TITLE_MAX)
+    if (name === undefined || typeof left !== 'number' || !Number.isFinite(left)) return []
+
+    return [{ label: name, left: Math.round(Math.min(100, Math.max(0, left))), tone: METER_TONES.includes(tone as HubMeter['tone']) ? (tone as HubMeter['tone']) : 'idle' }]
+  })
+
+  return meters.length === 0 ? undefined : meters.slice(0, METERS_MAX)
+}
+
+function requestOf(value: unknown): HubAsk | undefined {
+  const { label, text } = (value ?? {}) as Partial<Record<keyof HubAsk, unknown>>
+  const [named, said] = [textOf(label, TITLE_MAX), textOf(text, DETAIL_MAX)]
+
+  return named === undefined || said === undefined ? undefined : { label: named, text: said }
+}
+
 // A card as another mod wrote it: anything malformed is dropped rather than drawn; a row's own words are kept short.
 export function cardOf(value: unknown): HubCard | null {
   if (typeof value !== 'object' || value === null) return null
@@ -139,6 +162,8 @@ export function cardOf(value: unknown): HubCard | null {
     badge: textOf(card.badge, BADGE_MAX),
     live: liveOf(card.live),
     progress: progressOf(card.progress),
+    meters: metersOf(card.meters),
+    ask: requestOf(card.ask),
     isBandOnly: card.isBandOnly === true ? (true as const) : undefined,
   }
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined))

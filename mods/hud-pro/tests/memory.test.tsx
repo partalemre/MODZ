@@ -52,14 +52,14 @@ test('before any breakdown the tokens alone are said, with no percent and no siz
 const owner = (breakdown: unknown) => ({ ...USAGE, context: { window: 1_000_000, tokens: 363_100, percent: 36, ...(breakdown === null ? {} : { breakdown }) } })
 
 for (const surface of ['desktop', 'terminal'] as const) {
-  test(`${surface}: the page and the line above the prompt say the same 52%, never the 1M or its 36%`, async ($, on) => {
+  test(`${surface}: the page and the line above the prompt say one size (the desktop's page what is left of it), never the 1M or its 36%`, async ($, on) => {
     stubSession(on, owner({ ...BREAKDOWN, gridRows: [], model: 'claude-fable-5-2', memoryFiles: [], mcpTools: [], agents: [], maxTokens: 700_000, autocompactSource: 'env', apiUsage: null }))
     await start($, surface)
     const page = JSON.stringify(await (await $.ui.mount({ ...PANE, surface })).drawn())
     const band = JSON.stringify(await (await $.ui.mount({ ...BAND, surface: 'terminal' })).drawn())
 
     expect(page).toContain('363,1k / 700k')
-    expect(page).toContain('%52')
+    expect(page).toContain(surface === 'desktop' ? '%48' : '%52')
     for (const drawn of [page, band]) {
       expect(drawn).not.toContain('1M')
       expect(drawn).not.toContain('%36')

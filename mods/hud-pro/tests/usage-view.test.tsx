@@ -52,7 +52,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     const drawn = JSON.stringify(await ui.drawn())
 
     expect(drawn).toContain('363,1k / 700k')
-    expect(drawn).toContain('%52')
+    expect(drawn).toContain(surface === 'desktop' ? '%48' : '%52')
     expect(drawn).not.toContain('1M')
     expect(drawn).not.toContain('%36')
   })

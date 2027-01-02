@@ -27,14 +27,23 @@ export type Shot = {
 const MINUTE = 60_000
 const card = (pane: string, detail: string, tone: string, more: Any = {}) => ({ hub: { pane, detail, tone, at: 1, ...more } })
 
+// What the Usage mod's card brings of it, as bars.
+const meters = (tr: boolean) => [{ label: tr ? '5 saatlik hak' : '5-hour allowance', left: 56, tone: 'idle' }, { label: tr ? 'Haftalık hak' : 'Weekly allowance', left: 69, tone: 'idle' }, { label: tr ? 'Sohbet hafızası' : 'Chat memory', left: 48, tone: 'idle' }]
+
+// What came of the last request, as the panel's own hooks keep it (recent.ts).
+const ended = (now: number, tr: boolean) => ({ recent: {
+  ask: tr ? 'Giriş sayfasındaki hata sözlerini düzelt, Türkçe ve kısa olsun' : 'Fix the error words on the sign-in page, keep them short',
+  askedAt: now - 26 * MINUTE, endedAt: now - 12 * MINUTE, end: 'answer', files: ['/work/src/SignIn.tsx', '/work/src/errors.ts', '/work/src/styles.css'], more: 0,
+} })
+
 const quiet = (tr: boolean): Record<string, Record<string, unknown>> => ({
   'plan-steps': card('plan', '', 'idle'),
   'savvy-progress': card('agents', '', 'idle'),
   filetree: card('files', tr ? '3 dosya değişti' : '3 files changed', 'idle'),
-  'test-badge': card('tests', tr ? '42 testin hepsi geçti · 8 dk önce' : 'all 42 tests passed · 8m ago', 'ok'),
-  checkpoint: card('checkpoints', tr ? '6 nokta · en yenisi 4 dk önce' : '6 points · the newest 4m ago', 'ok'),
-  'hud-pro': { ...card('usage', tr ? '5 saatlik haktan %56 kaldı' : '56% of the 5-hour allowance is left', 'idle'), host: true },
-  skins: card('skins', 'Tidemark', 'idle'),
+  'test-badge': card('tests', tr ? '42/42 geçti' : '42/42 passed', 'ok'),
+  checkpoint: card('checkpoints', tr ? '6 nokta' : '6 points', 'ok'),
+  'hud-pro': { ...card('usage', tr ? '5 saatlik haktan %56 kaldı' : '56% of the 5-hour allowance is left', 'idle', { meters: meters(tr) }), host: true },
+  skins: card('skins', tr ? 'tidemark · koyu' : 'tidemark · dark', 'idle'),
 })
 
 // This chat as savvy-progress tells it: whether its turn runs, and the questions open to the person.
@@ -112,6 +121,9 @@ export const SHOTS: Shot[] = [
   { name: 'first-run', isFirstRun: true, isNew: true },
   { name: 'opened', isReal: true, isNew: true },
   { name: 'quiet', says: (_now, tr) => quiet(tr) },
+  { name: 'back', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, modz: ended(now, tr) }) },
+  { name: 'halfway', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, 'plan-steps': { hub: { ...plan(now, tr).hub, tone: 'idle', live: undefined } }, modz: ended(now, tr) }) },
+  { name: 'failed', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, modz: ended(now, tr), 'test-badge': card('tests', tr ? '42 testten 2’si düştü' : '2 of 42 tests failed', 'bad', { ask: { label: tr ? 'Claude düzeltsin' : 'Ask Claude to fix it', text: 'x' } }) }) },
   { name: 'busy', says: busy },
   { name: 'village', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'day', at: 0.35, season: 'summer' }) },
   { name: 'village-crowd', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'dusk', at: 0.4, season: 'summer' }, crowd(tr)) },

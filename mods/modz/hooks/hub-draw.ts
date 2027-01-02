@@ -2,7 +2,7 @@
 // pixel grid (kit/pixels.ts): the head spells MODZ in its letters, small, and each row's mark is a glyph on the same
 // grid. Each mark wears its mod's kind colour (DESIGN.md rule C), the same wherever the mod appears; amber or red
 // take over while it waits or fails, and while its work runs the mark breathes.
-import type { HubCard } from '../types'
+import type { HubCard, HubMeter } from '../types'
 import { pixelGlyph, pixelWord } from './kit/pixels'
 import { DARK, LIGHT, MOTION_CSS, REDUCED, SCHEME } from './theme'
 import type { RoleName, Theme } from './theme'
@@ -53,6 +53,21 @@ export function progressSvg(progress: { done: number; total: number }, theme: Th
     : rect(0, width, BAR.rest) + rect(0, Math.max(height, (width * done) / total), 1)
 
   return { source: inkDoc({ width, height: height + BAR.under, theme, ink: 'plan', body }), alt: `${done}/${total}`, width, height: height + BAR.under }
+}
+
+// An allowance as a phone's battery: what is left of it is filled. Its own ink while there is plenty, amber and red as
+// the mod that measures it says.
+const METER = { width: 96, height: 6, radius: 3, rest: 0.18, least: 3, box: 20 }
+const METER_INK: Record<HubMeter['tone'], RoleName> = { idle: 'ok', warn: 'warn', bad: 'danger' }
+
+export function meterSvg(meter: HubMeter, theme: Theme): Drawing & { width: number } {
+  const { width, height, radius, box } = METER
+  const ink = METER_INK[meter.tone]
+  const y = (box - height) / 2
+  const rect = (w: number, opacity: number) => `<rect x="0" y="${y}" width="${w.toFixed(1)}" height="${height}" rx="${radius}" class="fg-${ink}" opacity="${opacity}"/>`
+  const full = meter.left === 0 ? '' : rect(Math.max(METER.least, (width * meter.left) / 100), 1)
+
+  return { source: inkDoc({ width, height: box, theme, ink, body: rect(width, METER.rest) + full }), alt: '', width, height: box }
 }
 
 // A state that needs the person outranks the mod's colour.

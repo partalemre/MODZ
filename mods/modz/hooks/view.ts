@@ -9,12 +9,16 @@ import type { HubRow } from './hub'
 import type { HubLayout } from './layout'
 import { leadOf, turnOf } from './lead'
 import { nowOf } from './now'
+import type { PageFileRefs } from './pages/file-refs'
+import { endedLine } from './recent'
+import type { Recent } from './recent'
 import { hubWords } from './words'
 
 // `unanswered`: the pane of a row whose mod did not put it up; `now`: the time the running lines are told against;
 // `isUsageHosting`: hud-pro's Usage pane hosts the other meter mods, which then have no row (hub.ts withHosted);
-// `self`: what savvy-progress says of this chat (lead.ts turnOf); `isIntroDue`: the first-time card was never read.
-export type Parts = { market: Market; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; unanswered: string | null; now: number; isUsageHosting: boolean; hasUpdate?: boolean; isUpkeepOpen?: boolean; self?: unknown; isIntroDue?: boolean }
+// `self`: what savvy-progress says of this chat (lead.ts turnOf); `isIntroDue`: the first-time card was never read;
+// `recent`: what came of the person's last request, `files`: its files' cards and the press that opens one.
+export type Parts = { market: Market; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; unanswered: string | null; now: number; isUsageHosting: boolean; hasUpdate?: boolean; isUpkeepOpen?: boolean; self?: unknown; isIntroDue?: boolean; recent?: Recent | null; files?: PageFileRefs }
 
 // Where and how it is drawn, and what its presses do.
 export type Frame = Pick<HubView, 'surface' | 'columns' | 'theme' | 'actions' | 'village'>
@@ -37,7 +41,12 @@ export function viewOf(parts: Parts, frame: Frame): HubView {
   const now = nowOf(rows, parts.now)
   const plan = rows.find(row => row.entry.pane === PLAN_PANE)?.card ?? null
 
-  const view = { rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn: turnOf(parts.self), elsewhere: frame.village?.counts?.waiting ?? 0 }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
+  const turn = turnOf(parts.self)
+  const isWorking = turn?.isWorking === true
+  const recent = isWorking ? null : (parts.recent ?? null)
+  const ended = recent === null ? '' : endedLine(recent, parts.now)
+
+  const view = { recent, ...(parts.files ? { files: parts.files } : {}), isWorking, rows, hidden, focus: focusOf(rows), now, lead: leadOf({ now, plan, turn, elsewhere: frame.village?.counts?.waiting ?? 0, ended }), isIntroDue: parts.isIntroDue === true, starter: starterOf(parts.market), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame }
 
   return withDigits(view)
 }

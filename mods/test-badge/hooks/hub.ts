@@ -8,7 +8,8 @@ import { words } from './words'
 
 export const HUB_PANE = 'tests'
 
-export type HubShown = { detail: string; tone: HubTone }
+// `ask`: with a check of this computer's own failing, the request that hands Claude the failing output (handoff.ts).
+export type HubShown = { detail: string; tone: HubTone; ask?: HubCard['ask'] }
 
 function testsPart(tests: CheckOutcome): string {
   const says = words()
@@ -56,19 +57,20 @@ const TONE_RANK: Record<HubTone, number> = { idle: 0, ok: 1, live: 2, warn: 3, b
 
 export function hubWith(badge: TestBadge, ci: CiWatch | null): HubShown {
   const local = hubOf(badge)
+  const ask = local.tone === 'bad' ? { ask: { label: words().fixLabel, text: words().fixSuggestion } } : {}
   const line = ci === null ? '' : ciLine(ci)
-  if (ci === null || line === '') return local
+  if (ci === null || line === '') return { ...local, ...ask }
   const both = local.detail === '' ? line : `${local.detail}${SEP}${line}`
   const tone = TONE_RANK[ciTone(ci)] > TONE_RANK[local.tone] ? ciTone(ci) : local.tone
 
-  return { detail: both.length <= DETAIL_MAX ? both : line, tone }
+  return { detail: both.length <= DETAIL_MAX ? both : line, tone, ...ask }
 }
 
 // The card to write, or null while the standing one already shows the same: it is written only on a change.
 export function hubCardOf(spec: { badge: TestBadge; ci: CiWatch | null; standing: HubCard | undefined; at: number }): HubCard | null {
   const shown = hubWith(spec.badge, spec.ci)
   const { standing } = spec
-  if (standing !== undefined && standing.detail === shown.detail && standing.tone === shown.tone) return null
+  if (standing !== undefined && standing.detail === shown.detail && standing.tone === shown.tone && standing.ask?.text === shown.ask?.text) return null
 
   return { pane: HUB_PANE, ...shown, at: spec.at }
 }

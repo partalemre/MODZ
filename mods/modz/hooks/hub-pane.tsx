@@ -10,6 +10,8 @@ import type { Install } from './guide'
 import { GLYPH } from './kit/icons'
 import type { Lead } from './lead'
 import type { NowRow } from './now'
+import type { PageFileRefs } from './pages/file-refs'
+import type { Recent } from './recent'
 import { detailText, glyphColor, nowTerminal } from './now-pane'
 import type { Theme } from './theme'
 import type { Banner } from './village'
@@ -28,6 +30,10 @@ export type HubActions = {
   onFold: (isOpen: boolean) => unknown
   onIntroSeen: () => unknown
   onCopy: (text: string, press: unknown) => unknown
+  // Sends Claude a request the person pressed for, as their own words.
+  onAsk: (text: string) => unknown
+  // Opens the restore points at the one that takes back what was asked at `askedAt`; the yes is given there.
+  onUndoLast: (askedAt: number) => unknown
 }
 
 export type HubView = {
@@ -42,6 +48,10 @@ export type HubView = {
   // The line that brings the core set (guide.ts), for the first-run welcome; null when there is nothing to offer.
   starter: Install | null
   meta: string
+  // What came of the person's last request (recent.ts), while nothing runs; with the presses that open its files.
+  recent?: Recent | null
+  files?: PageFileRefs
+  isWorking?: boolean
   surface: string
   columns: number
   theme: Theme

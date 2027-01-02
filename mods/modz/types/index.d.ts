@@ -11,6 +11,12 @@ export type HubLine = { label: string; since?: number; value?: string }
 // What a mod has running now: a few lines, and how many more there are than the lines say ("+2 more").
 export type HubLive = { lines: HubLine[]; more?: number }
 
+// One allowance as the hub draws it, like a phone's battery: what it is, and how much of it is left (0 to 100).
+export type HubMeter = { label: string; left: number; tone: 'idle' | 'warn' | 'bad' }
+
+// A request the person can send Claude with one press, beside what waits for them: the button's word, and the text sent.
+export type HubAsk = { label: string; text: string }
+
 // How far a plan has got, in steps: the hub draws it as a bar under its first sentence.
 export type HubProgress = { done: number; total: number }
 
@@ -29,6 +35,8 @@ export type HubCard = {
   badge?: string
   live?: HubLive
   progress?: HubProgress
+  meters?: HubMeter[]
+  ask?: HubAsk
   // The mod has no pane: what it holds is answered on its own card above the prompt. Its row is drawn only while
   // `detail` says something, and a press says where to answer instead of asking for a pane.
   isBandOnly?: true
@@ -92,6 +100,8 @@ declare module 'claude-code' {
       isOn: boolean
       unanswered: string | null
       beat: number
+      // What came of the person's last request (hooks/recent.ts).
+      recent: { ask: string; askedAt: number; endedAt: number; end: 'answer' | 'stopped' | 'failed'; files: string[]; more: number } | null
       drawn: readonly string[]
       act: ModzAct
       links: Links | null

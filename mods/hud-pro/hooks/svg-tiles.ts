@@ -1,4 +1,4 @@
-import { escape, groupLabel, meter, svgDoc } from './svg'
+import { escape, groupLabel, meter, sizedFigure, svgDoc } from './svg'
 import type { SvgDoc } from './svg'
 import { fillOf } from './theme'
 import type { Tone } from './theme'
@@ -12,6 +12,8 @@ export type Tile = {
   label: string
   refill: string
   value: string
+  // The word after the figure ("left"), small; '' where the value says it all.
+  unit: string
   note: string
   noteTone: Tone
   tone: Tone
@@ -24,7 +26,7 @@ export type TilesSpec = { title: string; tiles: readonly Tile[]; maxWidth: numbe
 // One tile's place in the grid.
 type TileBox = { x: number; y: number; width: number }
 
-const TILE = { minW: 168, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foot: 6 } as const
+const TILE = { minW: 190, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foot: 6 } as const
 const BAR = { top: 22, height: 6 } as const
 const LIVE = { r: 3, gap: 7 } as const
 // The accent is Claude's own clay: the one hue that says "happening now".
@@ -43,6 +45,8 @@ function columnsFor(count: number, maxWidth: number): { cols: number; tileW: num
 const textAt = (spec: { x: number; y: number; cls: string; size: number; value: string; weight?: number; anchor?: 'end' }): string =>
   `<text class="${spec.cls}" x="${spec.x}" y="${spec.y}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${spec.anchor === undefined ? '' : ` text-anchor="${spec.anchor}"`}>${escape(spec.value)}</text>`
 
+const figureText = (tile: Pick<Tile, 'value' | 'unit'>): string => (tile.unit === '' ? tile.value : `${tile.value} ${tile.unit}`)
+
 // A note is drawn when it warns; the even pace is told in the page's details.
 const isNoted = (tile: Tile): boolean => tile.note !== '' && tile.noteTone !== 'neutral'
 
@@ -52,7 +56,7 @@ function tileSvg(tile: Tile, { x, y, width }: TileBox, isLive: boolean): string 
   return [
     isLive ? `<circle class="f-edit breathe" cx="${x + LIVE.r}" cy="${y + 9}" r="${LIVE.r}"/>` : '',
     groupLabel(tile.label, { x: isLive ? x + LIVE.r * 2 + LIVE.gap : x, y: y + 13 }),
-    textAt({ x: x + width, y: y + 14, cls: `${fillOf(tile.tone)} num`, size: 18, value: tile.value, weight: 650, anchor: 'end' }),
+    sizedFigure({ value: tile.value, unit: tile.unit, tone: tile.tone }, { end: x + width, y: y + 14 }),
     bar,
     textAt({ x, y: y + 44, cls: 'f-lo', size: 11.5, value: tile.refill }),
     isNoted(tile) ? textAt({ x, y: y + 60, cls: fillOf(tile.noteTone, 'lo'), size: 11.5, value: tile.note }) : '',
@@ -68,7 +72,7 @@ export function tilesSvg(spec: TilesSpec): SvgDoc {
   )
   const rowTops = rowHeights.map((_, row) => rowHeights.slice(0, row).reduce((sum, h) => sum + h + TILE.rowGap, 0))
   const tiles = spec.tiles.map((tile, index) => tileSvg(tile, { x: (index % cols) * (tileW + TILE.gap), y: rowTops[Math.floor(index / cols)] ?? 0, width: tileW }, spec.isLive === true && index === 0))
-  const alt = [spec.title, ...spec.tiles.map(tile => `${tile.label} ${tile.value} · ${[tile.refill, tile.note, tile.caption].filter(part => part !== '').join(' · ')}`)].join('; ')
+  const alt = [spec.title, ...spec.tiles.map(tile => `${tile.label} ${figureText(tile)} · ${[tile.refill, tile.note, tile.caption].filter(part => part !== '').join(' · ')}`)].join('; ')
 
   return svgDoc({ width, height: (rowTops[rows - 1] ?? 0) + (rowHeights[rows - 1] ?? 0) + TILE.foot, body: tiles.join(''), alt, css: BREATHE_CSS })
 }

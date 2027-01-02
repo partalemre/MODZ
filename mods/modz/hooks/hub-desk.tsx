@@ -9,10 +9,11 @@ import type { HubRow } from './hub'
 import { FOLDED_SECTION } from './hub'
 import type { Group, HubView } from './hub-pane'
 import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
-import { hubIconSvg, hubMarkSvg } from './hub-draw'
+import { hubIconSvg, hubMarkSvg, meterSvg } from './hub-draw'
 import { paneMotion } from './kit/moving'
 import { firstRun } from './first-run'
 import { introCard, leadArea } from './lead-desk'
+import { recentArea } from './recent-desk'
 import type { NowLine, NowRow } from './now'
 import type { Counts, VillageRow } from './village'
 import { hubWords } from './words'
@@ -23,9 +24,14 @@ type Ui = Record<string, any>
 // The words are plain unless something fails or waits; the mark carries the rest of the state.
 const TONE_COLOR: Partial<Record<HubTone, string>> = { bad: 'error', warn: 'warning' }
 
-function valueText(ui: Ui, opts: { key: string; tone: HubTone; text: string }) {
+// As wide as "%100 kaldı" reads, so the bars end on one edge.
+const METER_CELLS = 9
+const METER_COLUMNS = 36
+
+function valueText(ui: Ui, opts: { key: string; tone: HubTone; text: string; isQuiet?: boolean }) {
   const { Text } = ui
   const color = TONE_COLOR[opts.tone]
+  if (color === undefined && opts.isQuiet) return <Text key={opts.key} dimColor>{opts.text}</Text>
 
   return color === undefined ? <Text key={opts.key}>{opts.text}</Text> : <Text key={opts.key} color={color}>{opts.text}</Text>
 }
@@ -87,6 +93,54 @@ function listedRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[] |
   return rowBox(ui, view, { row, under: [hint, value], controls })
 }
 
+// A row once the person knows the panel: its mark, its name and, at the right edge, the mod's value, as a phone's
+// settings list reads. What a page is for is said under its name only while the first-time card stands (listedRow). A
+// value too long for the line beside the name goes under it, whole.
+const LINE_SPARE = 5
+
+function shortRow(ui: Ui, view: HubView, row: HubRow) {
+  const { Box, Svg, Text } = ui
+  const { pane, title, hint } = row.entry
+  const card = row.card
+  const value = card === null || card.detail === hint ? '' : card.detail
+  if (title.length + value.length > view.columns - LINE_SPARE) return rowBox(ui, view, { row, under: [valueText(ui, { key: `value-${pane}`, tone: card?.tone ?? 'idle', text: value, isQuiet: true })] })
+  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card, theme: view.theme })
+
+  return (
+    <Box key={`row-${pane}`} flexDirection="row" columnGap={1} alignItems="center">
+      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.width} height={icon.height} />
+      {nameLine(ui, view, row)}
+      <Box flexGrow={1} />
+      {value === '' ? null : <Text key={`value-${pane}`} dimColor maxLines={1}>{value}</Text>}
+    </Box>
+  )
+}
+
+// The allowances, high on the page: how much is left is asked many times a day. The row's own page has the rest.
+const meteredRow = (view: HubView): HubRow | null => (view.isEditing ? null : (view.rows.find(row => row.card?.meters !== undefined && !nowRows(view).some(item => item.row.entry.pane === row.entry.pane)) ?? null))
+
+function meterArea(ui: Ui, view: HubView) {
+  const { Box, Svg, Text } = ui
+  const row = meteredRow(view)
+  if (row === null) return null
+  // A pane narrower than the app opens it has room for the name and the number alone.
+  const hasBars = view.columns >= METER_COLUMNS
+  const meters = (row.card?.meters ?? []).map((meter, i) => {
+    const bar = meterSvg(meter, view.theme)
+
+    return (
+      <Box key={`meter-${i}`} flexDirection="row" columnGap={1} alignItems="center">
+        <Text dimColor>{meter.label}</Text>
+        <Box flexGrow={1} />
+        {hasBars ? <Svg key={`meter-bar-${i}`} source={bar.source} alt={bar.alt} width={bar.width} height={bar.height} /> : null}
+        <Box width={METER_CELLS} flexShrink={0} flexDirection="row" justifyContent="flex-end"><Text color={TONE_COLOR[meter.tone]}>{hubWords().left(meter.left)}</Text></Box>
+      </Box>
+    )
+  })
+
+  return <Box key="meters" flexDirection="column">{rowBox(ui, view, { row, under: meters })}</Box>
+}
+
 // A running line: what runs, then how long and what it cost, quieter.
 function lineText(ui: Ui, opts: { key: string; line: NowLine }) {
   const { Text } = ui
@@ -97,7 +151,7 @@ function lineText(ui: Ui, opts: { key: string; line: NowLine }) {
 
 // A row lifted to the top: the mod's value, then what it has running, one line each.
 function nowRow(ui: Ui, view: HubView, item: NowRow) {
-  const { Text } = ui
+  const { Box, Button, Text } = ui
   const { row } = item
   const pane = row.entry.pane
   const card = row.card
@@ -107,7 +161,11 @@ function nowRow(ui: Ui, view: HubView, item: NowRow) {
   const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }))
   const more = item.more > 0 ? [<Text key={`now-${pane}-more`} dimColor>{hubWords().more(item.more)}</Text>] : []
 
-  return rowBox(ui, view, { row, under: [value, ...lines, ...more] })
+  // What the mod offers to ask Claude about it; not while a turn runs, when Claude may be at it already.
+  const ask = item.needsYou && !view.isWorking ? card?.ask : undefined
+  const button = ask === undefined ? [] : [<Box key={`ask-row-${pane}`} flexDirection="row" paddingTop={1}><Button key={`ask-${pane}`} label={ask.label} variant="secondary" onPress={() => view.actions.onAsk(ask.text)} /></Box>]
+
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...button] })
 }
 
 function heading(ui: Ui, opts: { key: string; text: string }) {
@@ -140,32 +198,36 @@ function nowArea(ui: Ui, view: HubView) {
   ]
 }
 
-// The folded section's heading is its own button: one label whether open or shut, the state said beside it.
-function foldHeading(ui: Ui, view: HubView, group: Group) {
+// The hub's own upkeep, folded, and "Customize" at the other end of the line: one label whether open or shut, the state
+// said beside it. While customizing the section is held open, so a fold press would do nothing: a plain heading then.
+function upkeepArea(ui: Ui, view: HubView, group: Group | undefined) {
   const { Box, Button, Text } = ui
-  // While customizing the section is held open: a fold press would do nothing, so it is a plain heading then.
-  if (view.isEditing) return heading(ui, { key: `eyebrow-${group.key}`, text: group.label })
-  const isOpen = view.isUpkeepOpen
+  if (view.isEditing || group === undefined) return editBar(ui, view)
 
   return (
-    <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">
-      <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
-      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.map(row => row.entry.title))}</Text>
+    <Box key={`section-${group.key}`} flexDirection="column">
+      <Box key={`fold-row-${group.key}`} flexDirection="row" alignItems="center">
+        <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
+        <Text dimColor>{view.isUpkeepOpen ? '▾' : '▸'}</Text>
+        <Box flexGrow={1} />
+        <Button key="customize" label={hubWords().customize} plain dimColor onPress={() => view.actions.onEdit(true)} />
+      </Box>
+      {view.isUpkeepOpen ? group.rows.map(row => listedRow(ui, view, { row, panes: null })) : null}
     </Box>
   )
 }
 
+// While the person is new to the panel or arranges it, each section has its name and each row says what it is for;
+// after that the names alone, the sections told apart by the space between them.
 function section(ui: Ui, view: HubView, group: Group) {
   const { Box } = ui
   const panes = group.isHiddenGroup ? null : group.rows.map(row => row.entry.pane)
-  const isFolded = group.key === FOLDED_SECTION
-  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing
-  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label })
+  const isSpelled = view.isEditing || view.isIntroDue
 
   return (
-    <Box key={`section-${group.key}`} flexDirection="column" rowGap={1}>
-      {head}
-      {isShut ? null : group.rows.map(row => listedRow(ui, view, { row, panes }))}
+    <Box key={`section-${group.key}`} flexDirection="column" rowGap={isSpelled ? 1 : 0}>
+      {isSpelled ? heading(ui, { key: `eyebrow-${group.key}`, text: group.label }) : null}
+      {group.rows.map(row => (isSpelled ? listedRow(ui, view, { row, panes }) : shortRow(ui, view, row)))}
     </Box>
   )
 }
@@ -174,21 +236,25 @@ function section(ui: Ui, view: HubView, group: Group) {
 // Projects panel opens on its list of projects and the hub cannot pick this one there. No Agents row, no button.
 const CHATS_PANE = 'agents'
 
-// The village, and under it one line counting its chats in words, the waiting part in the waiting colour. The counts
+// The village, and under it one line counting its chats in words, the waiting part in the waiting colour; where each
+// chat is listed by name (`isListed`) the count would only say it again. The counts
 // sit beside the button, never in its label: a press replays only on the same label (DESIGN.md §0.5b).
-function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
+function villageLine(ui: Ui, view: HubView, counts: Counts | null, isListed: boolean) {
   const { Box, Button, Text } = ui
   if (counts === null) return null
   const words = hubWords().village
   const hasChatsPage = view.rows.some(row => row.entry.pane === CHATS_PANE)
+  if (isListed && !hasChatsPage) return null
 
   return (
     <Box key="village-line" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
-      <Text>
-        {words.chats(counts.chats)}
-        {counts.working > 0 ? <Text dimColor>{` · ${words.working(counts.working)}`}</Text> : ''}
-        {counts.waiting > 0 ? <Text color="warning">{` · ${words.waiting(counts.waiting)}`}</Text> : ''}
-      </Text>
+      {isListed ? null : (
+        <Text>
+          {words.chats(counts.chats)}
+          {counts.working > 0 ? <Text dimColor>{` · ${words.working(counts.working)}`}</Text> : ''}
+          {counts.waiting > 0 ? <Text color="warning">{` · ${words.waiting(counts.waiting)}`}</Text> : ''}
+        </Text>
+      )}
       {hasChatsPage ? <Button key="village-chats" label={words.seeChats} plain dimColor onPress={() => view.actions.onOpen(CHATS_PANE)} /> : null}
     </Box>
   )
@@ -228,7 +294,7 @@ function villageArea(ui: Ui, view: HubView) {
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
       {/* A blank line between chats only: a chat alone keeps the picture and its count together. */}
       {village.rows.length > 0 ? <Box key="village-rows" flexDirection="column" rowGap={1}>{villageRows(ui, village.rows)}</Box> : null}
-      {villageLine(ui, view, village.counts)}
+      {villageLine(ui, view, village.counts, village.rows.length >= (village.counts?.chats ?? 0))}
     </Box>
   )
 }
@@ -240,6 +306,10 @@ const motion = paneMotion()
 export function desktopTree(ui: Ui, view: HubView) {
   const { Box, Svg, Text } = ui
   const mark = hubMarkSvg(view.theme)
+  const metered = meteredRow(view)?.entry.pane
+  const groups = groupsOf(view)
+  const isFolded = (group: Group) => group.key === FOLDED_SECTION && !view.isEditing
+  const listed = groups.filter(group => !isFolded(group)).map(group => ({ ...group, rows: group.rows.filter(row => row.entry.pane !== metered) })).filter(group => group.rows.length > 0)
 
   return (
     <Box flexDirection="column" rowGap={2} paddingX={1}>
@@ -251,9 +321,11 @@ export function desktopTree(ui: Ui, view: HubView) {
       {leadArea(ui, view)}
       {villageArea(ui, view)}
       {nowArea(ui, view)}
+      {recentArea(ui, view)}
       {firstRun(ui, view)}
-      {groupsOf(view).map(group => section(ui, view, group))}
-      {editBar(ui, view)}
+      {meterArea(ui, view)}
+      {listed.map(group => section(ui, view, group))}
+      {upkeepArea(ui, view, groups.find(isFolded))}
     </Box>
   )
 }

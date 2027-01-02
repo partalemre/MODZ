@@ -219,7 +219,7 @@ const EN$2 = {
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files$1(touched)} read this turn`,
   hubEditedLast: (n) => `${files$1(n)} edited last turn`,
   hubNoRepo: "no file changed yet",
-  hubUncommitted: (n) => `${count$1(n, "file", "files")} changed since the last saved version`,
+  hubUncommitted: (n) => `${count$1(n, "file", "files")} changed`,
   hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
@@ -301,7 +301,7 @@ const TR$2 = {
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
   hubNoRepo: "henüz dosya değişmedi",
-  hubUncommitted: (n) => `son kayıttan beri ${n} dosya değişti`,
+  hubUncommitted: (n) => `${n} dosya değişti`,
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };

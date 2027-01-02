@@ -125,6 +125,7 @@ const TR = {
     yes: 'Evet, çalıştır',
     no: 'Hayır',
   },
+  fixLabel: 'Claude düzeltsin',
   fixSuggestion: 'test-badge’in bulduğu başarısız testleri düzelt',
   fixContext: (command: string, root: string) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   // The CI watch: the pane's section, the hub card, the band card, the notification and the prompt.
@@ -265,6 +266,7 @@ const EN: Words = {
     yes: 'Yes, run them',
     no: 'No',
   },
+  fixLabel: 'Ask Claude to fix it',
   fixSuggestion: 'Fix the failing checks test-badge found',
   fixContext: (command, root) => `test-badge ran \`${command}\` in ${root} and it failed. Output:`,
   ci: {

@@ -23,7 +23,8 @@ function toneOf(facts: HubFacts): HubTone {
 
 export function hubOf(facts: HubFacts): HubShown {
   const says = words()
-  const parts = [facts.percent === null ? '' : says.hubContext(facts.percent), isReady(facts.note, facts.now) ? says.hubReady : '']
+  // How full the memory is stands on the hub beside the other allowances (hud-pro): said here once a note is due.
+  const parts = [facts.percent === null || facts.percent < facts.threshold ? '' : says.hubContext(facts.percent), isReady(facts.note, facts.now) ? says.hubReady : '']
   const detail = parts.filter(part => part !== '').join(' · ').slice(0, HUB_DETAIL_MAX)
 
   return { detail, tone: toneOf(facts) }

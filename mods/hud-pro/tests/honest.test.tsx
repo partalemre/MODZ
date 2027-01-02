@@ -16,11 +16,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const clock = stubSession(on, RED)
     await start($, surface)
     const before = await $.ui.mount({ ...PANE, surface })
-    expect(await textOf(before)).toContain('%97')
+    // The desktop draws what is left, the terminal what is used.
+    const old = surface === 'desktop' ? '%3 kaldı' : '%97'
+    expect(await textOf(before)).toContain(old)
     await before.unmount()
     await clock.advance(MS_PER_HOUR + 60_000)
     const after = await textOf(await $.ui.mount({ ...PANE, surface }))
-    expect(after).not.toContain('%97')
+    expect(after).not.toContain(old)
     expect(after).toContain('sıfırlandı')
   })
 }

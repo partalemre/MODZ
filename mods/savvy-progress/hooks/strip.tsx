@@ -12,7 +12,7 @@ import type { Team } from './strip-team'
 import { NO_TALLY, spanText } from './strip-svg'
 import type { Tally } from './strip-svg'
 import { skyNow } from './sky-now'
-import type { Wind } from './sun'
+import type { Force, Wind } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
 import { isWorking } from './crew-state'
@@ -34,6 +34,8 @@ export type StripIo = {
   weather: () => Promise<Weather | undefined>
   // How hard it blows there, heard with the weather.
   wind: () => Promise<Wind | undefined>
+  /** How hard it falls and whether snow lies, as far as the weather told. */
+  air?: () => Promise<{ force?: Force; isWhite?: boolean }>
   // plan-steps' task list and whether the modz hub runs; undefined where that mod is not loaded.
   plan: () => Promise<unknown>
   isHubOn: () => Promise<boolean>

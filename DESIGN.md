@@ -253,27 +253,40 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   `e.props.bodyColumns`/viewport'tan hesaplanır, taşmaz.
 - **terminal:** aynı ağaç, Svg yerine metin: eyebrow → `● ETİKET` rol renginde, ölçer → `━━━━╸┊───`,
   ikon kutusu → tek glyph. Her UI testi iki yüzeyde koşar.
-- **arka plan (masaüstü, `/skin sky on` ve `/skin world on`):** bir kıyı: gök, ufukta adalar, deniz, solda fenerli ve
-  köylü bir burun, önde kumsal (`savvy-progress/hooks/backdrop-scene.ts`). Mesaj kutusu bu kumun üstünde durur; iki
-  ayar aynı resmi çizer, `world` yengeçlerin sahnesini de o kuma koyar. Üslup tektir: düz tonlu büyük biçimler, tek
-  ışık yönü, kumda piksel küçük şeyler; bulanıklık ve siyah siluet yoktur.
+- **arka plan (masaüstü, `/skin sky on` ve `/skin world on`):** kişinin bulunduğu yerin kıyısı, o günün mevsiminde
+  ve havasında (`savvy-progress/hooks/backdrop-scene.ts`). **Yer** saat diliminin şehrinden ya da `MODZ_PLACE`ten gelir
+  (`sun.ts`, `whereOf`). İstanbul'da karşıda Sultanahmet, Ayasofya, Topkapı, Galata ve köprü, suda Kız Kulesi ve vapur
+  vardır (`backdrop-istanbul.ts`); başka yerde ufukta adalar ve fenerli bir burun. Önde bir sahil parkı durur
+  (`backdrop-park.ts`): korkuluk, fenerler, banklar, ağaçlar ve çim. Kumsal ve palmiye yalnız dönenceler arasında
+  çizilir: kar yağan yerde kumsal olmaz. Mesaj kutusu bu çimin (ya da kumun) üstünde durur; iki
+  ayar aynı resmi çizer, `world` yengeçlerin sahnesini de oraya koyar. Üslup tektir: düz tonlu büyük biçimler, tek
+  ışık yönü, yerde piksel küçük şeyler; bulanıklık ve siyah siluet yoktur.
+  **Mevsim:** kışın ağaçlar çıplak, çim soluk, gök açık ve gridir; baharda erguvan ve lale, yazın gür yaprak, güzün
+  turuncu ağaç ve yere düşmüş yaprak. Kar havaya değil yere bakar: yerde kar varsa (Open-Meteo `snow_depth`) güneşte de
+  beyazdır, yağıp tutmuyorsa değildir (`isWhite`).
   **Renk:** bütün mürekkepler tek dosyadadır (`shore-ink.ts`) ve göze ulaşacakları hâlleriyle yazılır; her saat bir
   listedir, hava, mevsim ve açık pencere o listeyi renk hesabıyla (`lch.ts`) kaydırır. Uzak ufka karışır, yakın doyar.
   Seçili görünüm (Nord, Gruvbox…) göğü en çok 22° çevirir. `readable()` her mürekkebi altında söz varken 4,5:1, sönük
   sözde 4:1 kalacak kadar geri çeker (skins resmin üstünde sönük sözü gövde yazısına dörtte bir yaklaştırır, `app-look.ts`); cam bu yüzden her görünümde aynıdır (0,5) ve ayrıca kalınlaştırılmaz.
   **Çizim:** biçimler mürekkebini sınıfla söyler (`shore-draw.ts`), yani saat değişince biçim değil renk değişir. Az
-  sayıda uzun yol, çok sayıda küçük parça değil. Bütün döngüler tek vuruşta gider (saniyede 8, dinlenirken 4) ve vuruşun
+  sayıda uzun yol, çok sayıda küçük parça değil: motor 131.072 karakterden uzununu almaz. Ağaç tacı ve çalı, uçları
+  yuvarlak çizgilerdir, pencere sırası kesik çizgi; çim ve ön otlar bir kez çizilip yan yana döşenir (`shore-shapes.ts`).
+  **Sıra:** önce duran her şey tek parça, sonra suda kıpırdayanlar, sonra yakın kıyı, en son havada kıpırdayanlar.
+  Duran bir şey kıpırdayanın önüne konursa pencere boyunda bir katman daha olur ve sohbet takılarak kayar. Pencere
+  boyunda kıpırdayan en çok iki şey vardır: yakın bulutlar ve yağan şey. Bütün döngüler tek vuruşta gider (saniyede 8, dinlenirken 4) ve vuruşun
   üstünde başlar: kıpırdayan her şey pencereyi yeniden boyattığı için hareketler aynı anda olur.
   **Gelip geçenler** (`backdrop-alive.ts`): yunuslar elli saniyede bir iki kez sıçrar, açıkta bir balina üç dakikada bir
-  soluk verip kuyruğunu gösterir, kimi gün bir balon süzülür, kimi kış gecesi kutup ışığı iner. Görünmedikleri sürede
+  soluk verip kuyruğunu gösterir, kış dışında kimi gün bir balon süzülür, 60. enlemin kuzeyinde kimi kış gecesi kutup
+  ışığı iner. İstanbul'a balina, balon ve kutup ışığı gelmez. Görünmedikleri sürede
   hiçbir şey boyatmazlar; fırtınada ve siste gelmezler.
   **Hareket (kural D):** dalga kıyıya doğru uzar ve hızlanır, kabaran dalga sahile yuvarlanıp gelgit en yüksekken kırılır, yel değirmeni rüzgâr
   kadar döner, köyün bacaları tüter, palmiyeler rüzgârla eğilir,
-  yelkenli geçer, gece fener döner ve suya ışık düşer. Tur sürerken bulutlar hızlanır ve burnun ardından Kiln
+  vapur ya da yelkenli geçer, gece fener döner ve suya ışık düşer. Tur sürerken bulutlar hızlanır ve burnun ardından Kiln
   kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır. Kaynakta saniyeyle değişen şey yoktur: çizim
   ancak saat dilimi, hava, mevsim ya da durum değişince yeniden kurulur.
   **Hava:** her türün kendi göğü vardır (`backdrop-weather.ts`, `backdrop-cloud.ts`): açık ve bulutlu günde iki tonlu
-  öbek bulutlar, kapalı gökte alt kenarı kabarık bir tavan, yağmur, salınarak düşen kar, kumda ve damlarda kar örtüsü,
+  öbek bulutlar, kapalı gökte alt kenarı kabarık bir tavan, yağmur, salınarak düşen kar (çiseleme seyrek, sağanak sık),
+  yağmurda yolda ve çimde su birikintisi, yerde, dallarda ve damlarda kar örtüsü,
   ufku yutan sis, fırtınada tavanın içinde arada bir çakan ışık; fırtınada tekne yoktur. Saat ya da hava değişince resim
   birden değişmez (`backdrop-change.ts`, kural D'nin "bir kez"i): renkler dokuz saniyede yenisine döner, eski ışık batar
   ya da kayar, eski bulutlar incelirken yenileri süzülür, yağmur ve kar yavaşça başlar, gelen fırtına bir kez çakar
@@ -282,7 +295,7 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   `/skin weather on|off`; `MODZ_WEATHER` her durumda önce gelir).
   Güneş ve ay pencerenin kendi pikselinde, sohbetin her düzende görünen sol üst bandında yürür (`backdrop-light.ts`,
   `lightPlace`); şafakta ve akşam denizin üstünde durur: yan liste ya da sağ panel açılıp kapanınca çizim değişmez, hiçbir şey zıplamaz. Gök yavaşça
-  yaşar: bulutlar derinliğe göre dakikalarca süren turlarla geçer (alçak olan hızlı), ışığın halesi nefes alır, gece
+  yaşar: yakın bulutlar dakikalarca süren turlarla geçer, uzaktakiler durur, gece
   arada bir kayan yıldız geçer, donuk gökte tavan salınır; hepsi saate göre yerleşir, azaltılmış harekette durur.
 - **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı kıyı; mesaj kutusunun üstünde bant
   yoktur. Şeridin sahnesi (plan adımları, oturumun yengeci, yardımcılar; kartlar süre
@@ -295,11 +308,12 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   107 sütun). Zeminin iki ucu üç sütunda solar. Kart, motorun verdiği yüksekliğe (`floatRows`) sığdırılır: sığmayan
   satırlar ortadan çıkar, ad ve düğmeler kalır.
   Katmanlar bu sırayla boyanır; büyüyen her şey her yengecin ve işaretin altındadır. **Zemin** (`foot-still.tsx`, kanca çizer, yani `Client`
-  gelmezse de durur) kumun kendisidir: renkleri arka planın o saatteki kum mürekkebi olduğundan (`foot-ground.ts`)
-  yengeçler arkadaki kumsalın devamında durur, ayrı bir şerit görünmez. Her yengeç saatin ışığını biraz alır ve kuma
+  gelmezse de durur) parkın çiminin (ya da kumsalın) kendisidir: renkleri arka planın o saatteki yer mürekkebi olduğundan (`foot-ground.ts`)
+  yengeçler arkadaki parkın devamında durur, ayrı bir şerit görünmez. Her yengeç saatin ışığını biraz alır ve kuma
   gölge düşürür (`foot-light.tsx`). Kumun üstünde ot, kabuk, denizyıldızı, çakıl ve odun üç sırada durur, yakındaki
   büyük ve açık (`foot-grove.tsx`); aynı piksel resimler arka planın kumunda da yatar (`shore-things.ts`). Duraklar
-  (şemsiye ya da karaya çekilmiş kayık, kumdan kale, kamp ateşi; `foot-place.ts`) ağaç sınırı dolunca ilk bırakılan
+  (parkta kedi, simit arabası ve kestane mangalı, kumsalda şemsiye, kumdan kale ve kamp ateşi, karda kardan yengeç;
+  `foot-place.ts`) ağaç sınırı dolunca ilk bırakılan
   şeydir. Yengeçlerin ve bayrağın durduğu yerde hiçbir şey büyümez, hiçbir şey mesaj kutusunun üstündeki 53 noktayı
   geçmez. **Yaşayanlar** yalnız çizen ayrı bir istemcidir (`foot-life.tsx`): ateş ve dumanı, kalenin çevresinde gezen
   martı, rüzgârda eğilen uzun ot, gündüz martı ve kelebek, gece ateşböceği, yağmur ve kar.
@@ -315,7 +329,7 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   yanda durur; dört ve daha çok yardımcıda yalnız oturumun yengecinde vardır. **Yürüyüş** (`foot-walk.ts`): adım bitince yengeçler
   yeni yerlerine yürür, gölgeleri ve işaretleri onlarla gider. **Hava ve saat** (`foot-wear.ts`): karda şapkalarında kar
   birikir, yağmurda damla süzülür, gece oturumun yengecinin yanında fener yanar, güzel günde dinlenen güneş gözlüğü takar; plan
-  bitince hepsi birden sevinir. Kuru günde arada bir kaplumbağa kumu boydan boya geçer (`foot-life.tsx`).
+  bitince hepsi birden sevinir. Kuru günde arada bir parkı bir kedi, kumsalı bir kaplumbağa boydan boya geçer (`foot-life.tsx`).
   **İşaret** (`foot-sign.tsx`, hangisinin taşınacağını `sign-of.ts` söyler): her yengecin başında o an yaptığını anlatan
   bir piksel resim durur: kitap okuma, büyüteç arama, kalem yazma, terminal oku komut, deney şişesi test, sandık
   kaydetme, küre web, mektup mesaj, yengeç ajan, kum saati bekleme; geçen test yeşil tik, düşen iş kırmızı çarpı,
@@ -466,10 +480,10 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   satır kimin sohbeti olduğunu, ne yaptığını, adımını ve çalışan yardımcılarını söyler. Bir sohbetin yengeci her
   yerde aynıdır: görünümü tek yerde belirlenir (savvy-progress `home-dress.ts`), her oturum bunu kalp atışıyla
   ötekilere bildirir, köy başka sohbetin yengecine kendi uydurduğu bir renk vermez.
-  Yer, sohbetin arkasındaki kıyının küçüğüdür (`village-shore.ts`): adalar, fener, tekne, palmiye ve kumdakiler arka
+  Yer, sohbetin arkasındaki kıyının küçüğüdür (`village-shore.ts`), aynı yer, mevsim ve havayla: karşı kıyı, tekne, ağaç ve yerdekiler arka
   planın kendi çizimleri, renkler yengeçlerin sahnesininki (`groundSeen`). Yalnız bu alçak banda sığmayanlar (güneş,
   bulut, su, kumun kenarı) burada yeniden çizilir; hiçbiri kımıldamaz. Bir sohbet çalışırken fenerin lambası yanar.
-  Plan sayfasının yolu da bu kıyıda yürür (`pages/plan.tsx`): taşlar ön kumda, hedefin bayrağı palmiyelerin solunda,
+  Plan sayfasının yolu da bu kıyıda yürür (`pages/plan.tsx`): taşlar ön çimde, hedefin bayrağı ağacın solunda,
   yolun altında başka bir şey yatmaz; manzara kapalıyken sayfa kendi sade arazisini çizer.
   Resim kendi çerçevesini doldurur (`width="100%"`, viewBox): sabit genişlik panelden genişken uygulama çerçeveyi
   küçültüyor ve üstüne gelme alanları yengeçlerden kayıyordu (2026-12-07).

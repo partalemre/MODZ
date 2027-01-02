@@ -1,4 +1,4 @@
-import type { Place, Wind } from './sun'
+import type { Force, Place, Wind } from './sun'
 
 // The weather over the strip's scene, asked of Open-Meteo (free, no key, no account). Only the place rounded to
 // a tenth of a degree (about a town's width) leaves the machine, and only once the person said yes (the skins
@@ -7,10 +7,12 @@ import type { Place, Wind } from './sun'
 /** What the sky is doing, as the scene draws it. */
 export type Weather = 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' | 'storm'
 
-export const WEATHER_EVERY_MS = 30 * 60_000
+// Open-Meteo works the present weather out anew each quarter of an hour; a question that got no answer is asked again sooner.
+export const WEATHER_EVERY_MS = 15 * 60_000
+export const WEATHER_AGAIN_MS = 3 * 60_000
 
 export const weatherUrl = (place: Place): string =>
-  `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m`
+  `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m,snow_depth`
 
 // The WMO weather codes Open-Meteo answers with, by where each kind starts.
 const KINDS: readonly [from: number, kind: Weather][] = [
@@ -26,9 +28,10 @@ const KINDS: readonly [from: number, kind: Weather][] = [
 ]
 const CODE_MAX = 99
 
-function currentOf(text: string): { weather_code?: unknown; wind_speed_10m?: unknown } | undefined {
+type Current = { weather_code?: unknown; wind_speed_10m?: unknown; snow_depth?: unknown }
+function currentOf(text: string): Current | undefined {
   try {
-    return (JSON.parse(text) as { current?: { weather_code?: unknown; wind_speed_10m?: unknown } } | null)?.current
+    return (JSON.parse(text) as { current?: Current } | null)?.current
   } catch {
     return undefined
   }
@@ -52,6 +55,23 @@ export function weatherOfText(text: string): Weather | undefined {
   if (typeof code !== 'number' || !(code >= 0 && code <= CODE_MAX)) return undefined
 
   return KINDS.findLast(([from]) => code >= from)?.[1]
+}
+
+// The codes of what falls lightly and of what pours; the rest fall plainly (rain 51 to 67 and 80 to 82, snow 71 to 77 and
+// 85 to 86, thunder 95 to 99).
+const LIGHT: readonly number[] = [51, 53, 56, 61, 66, 71, 77, 80, 85]
+const HEAVY: readonly number[] = [65, 67, 75, 82, 86, 96, 99]
+// Snow this deep, in metres, hides the ground.
+const WHITE_FROM = 0.01
+
+/** What else the answer `text` says of the air: how hard it falls, and whether snow lies on the ground, each only if told. */
+export function airOfText(text: string): { force?: Force; isWhite?: boolean } {
+  const { weather_code: code, snow_depth: deep } = currentOf(text) ?? {}
+
+  return {
+    ...(typeof code === 'number' && code >= 51 ? { force: LIGHT.includes(code) ? 0 : HEAVY.includes(code) ? 2 : 1 } : {}),
+    ...(typeof deep === 'number' && deep >= 0 ? { isWhite: deep >= WHITE_FROM } : {}),
+  }
 }
 
 /** Whether to ask for the weather: MODZ_WEATHER `on` or `off` wins; else the person's answer to the skins mod's question. */

@@ -17,6 +17,8 @@ import { test } from './fixtures'
 const PHASES: Phase[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: (Weather | undefined)[] = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
+// The park, bare and under snow, and the beach.
+const GROUNDS_SEEN: Partial<Sky>[] = [{}, { isWhite: true }, { where: 'tropic' }]
 const TEXT = { dark: '#ece8e1', light: '#1c1b19' } as const
 // Dim words (the theme's muted text, as skins lifts it over a picture) keep 4:1 over every wide colour.
 const DIM = { dark: '#aba5b2', light: '#57534d' } as const
@@ -28,7 +30,7 @@ const AA = 4.5
 const SEEN_GAP = 18
 // The sun, the lamps and their glow are small: body text keeps the 3:1 of large things over them.
 const LIGHTS: readonly InkName[] = ['sun', 'halo', 'lamp']
-const WIDE: readonly InkName[] = ['sky0', 'sky1', 'sky2', 'sky3', 'sea0', 'sea1', 'sea2', 'sand0', 'sand1']
+const WIDE: readonly InkName[] = ['sky0', 'sky1', 'sky2', 'sky3', 'sea0', 'sea1', 'sea2', 'sand0', 'sand1', 'sand2', 'leaf0', 'leaf1', 'leaf2', 'pine0', 'pine1', 'pave', 'pool']
 const seen = (sky: Sky, scheme: Scheme, name: InkName): string => seenOf([TIDEMARK_LOOK.inks(sky, scheme)[name], 1], scheme)
 // A colour is a whole step of a channel once drawn, so a hair under the line is on it.
 const HAIR = 0.03
@@ -38,13 +40,15 @@ test('through the glass body text keeps AA over every ink of the shore and dim t
     for (const phase of PHASES) {
       for (const weather of WEATHERS) {
         for (const season of SEASONS) {
-          const sky: Sky = { phase, at: 0.5, weather, season }
-          for (const name of INK_NAMES) {
-            const where = `${scheme} ${phase} ${weather} ${season} ${name} ${seen(sky, scheme, name)}`
-            expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? LARGE_MIN : AA) - HAIR)
-            if (WIDE.includes(name)) expect(contrast(seen(sky, scheme, name), DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
+          for (const ground of GROUNDS_SEEN) {
+            const sky: Sky = { phase, at: 0.5, weather, season, ...ground }
+            for (const name of INK_NAMES) {
+              const where = `${scheme} ${phase} ${weather} ${season} ${JSON.stringify(ground)} ${name} ${seen(sky, scheme, name)}`
+              expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? LARGE_MIN : AA) - HAIR)
+              if (WIDE.includes(name)) expect(contrast(seen(sky, scheme, name), DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
+            }
+            expect(Math.max(gapOf(seen(sky, scheme, 'sky0'), PAGE[scheme]), gapOf(seen(sky, scheme, 'sky3'), PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)
           }
-          expect(Math.max(gapOf(seen(sky, scheme, 'sky0'), PAGE[scheme]), gapOf(seen(sky, scheme, 'sky3'), PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)
         }
       }
     }

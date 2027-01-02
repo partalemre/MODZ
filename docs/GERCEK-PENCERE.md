@@ -4,7 +4,7 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 
 ## İki bilgisayarda da
 1. **İlk bakılacak:** planın bir adımı bitince yengeçler sonraki adıma akıcı yürüyor. Varınca çift görünmüyor, titremiyor. Windows'ta yürüyüş saniyede beş resimle gösteriliyor. (PR 227)
-2. Yengeçlerin bastığı kum, arkadaki kumsala kenar izi olmadan karışıyor. Mesaj kutusu birkaç satır büyüyünce de öyle. (PR 198)
+2. Yengeçlerin bastığı çim, arkadaki parkın çimine kenar izi olmadan karışıyor. Mesaj kutusu birkaç satır büyüyünce de öyle. (PR 198)
 3. Saat ya da hava değişince renkler sıçramadan, birkaç saniyede dönüyor. Yağmur ve kıvılcım akıcı. (PR 198, 203)
 4. Yengeçlerin başındaki işaretler okunuyor: kitap, büyüteç, kalem. Claude soru sorunca işaret kehribar oluyor. Adım bitince kıvılcım, plan bitince konfeti görünüyor. (PR 207)
 5. Beş ya da daha çok yardımcı çalışırken sohbet akıcı kalıyor. Karttaki sözler en geç iki saniyede yenileniyor. (PR 209)
@@ -13,13 +13,13 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 8. Gündüz, sol listedeki ve paneldeki soluk yazılar rahat okunuyor. (PR 208)
 9. Yeni sohbet açılınca geri dönüş noktaları satırı bir an sonra geliyor. (PR 197)
 10. Panelin Ayarlar sayfasında bir basış "Açık"ı "Kapalı" yapıyor, yeni sohbette de öyle kalıyor.
-11. On ikiden çok adımlı planda kumsal boş kalmıyor: taşların arkasında bitkiler ve eşyalar duruyor. (PR 213)
+11. On ikiden çok adımlı planda çim boş kalmıyor: taşların arkasında bitkiler ve eşyalar duruyor. (PR 213)
 12. Görünüm sayfasında manzara resimleri yan yana sığıyor, basılan manzara hemen arkaya geliyor. (PR 213)
 13. Dosyalar sayfasında "Diğer seçenekler" açılıp kapanıyor, içindeki düğmeler çalışıyor. (PR 214)
 14. Testler ve Geri dönüş noktaları sayfalarındaki yazı, panelin öteki sayfalarıyla aynı boyda görünüyor.
 15. İlk açılış kartındaki “Manzara seç” Görünüm sayfasını açıyor. Modlar sayfasındaki “Kopyala” ile alınan cümle sohbete gönderilince Claude modu kuruyor. (PR 218)
 16. Dosya değiştiren bir istekte ilk değişiklik duraksamadan başlıyor. `/checkpoints` o isteği listeliyor, geri alınca dosya eski hâline dönüyor. (PR 219)
-17. Denizde yunuslar ve dalgalar takılmadan hareket ediyor, değirmen dönüyor. Yağmurda ve rüzgârda sohbete yazarken gecikme yok. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198, 221)
+17. Arkada bulunduğun şehir, bugünün mevsimi ve dışarıdaki hava var (yağmurda su birikintisi, yerde kar varsa beyaz çim). Vapur, yunuslar ve dalgalar takılmadan hareket ediyor. Yağmurda ve rüzgârda sohbete yazarken gecikme yok. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198, 221)
 18. Yengeçlerin yanındaki iş ne olduğunu belli ediyor: değişiklikte kumdan kule, komutta küçük ekran, aramada kazılan çukur, okumada kitap. (PR 227)
 19. Gece fenerin ışığı kumda yumuşak, karda şapkaların üstü temiz. Plan bitince yengeçler takılmadan seviniyor. (PR 228)
 

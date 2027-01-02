@@ -1,5 +1,6 @@
 import type { InkName } from './shore-ink'
-import type { Season } from './sun'
+import { isBeach, isWhite } from './sun'
+import type { Season, Where } from './sun'
 import type { Weather } from './weather'
 
 // The small things that lie and grow on the sand, as pixel pictures: the foot scene stands them round the crabs
@@ -8,7 +9,7 @@ import type { Weather } from './weather'
 
 /** The letters of a picture as inks; `.` is no pixel. */
 export const LETTERS: Readonly<Record<string, InkName>> = {
-  l: 'leaf0', m: 'leaf1', d: 'leaf2', s: 'sand0', t: 'sand1', u: 'sand2', w: 'foam', h: 'house', r: 'roof', p: 'bloom', k: 'wood', b: 'belly', c: 'cloud', i: 'lit', y: 'lamp', a: 'shallow',
+  l: 'leaf0', m: 'leaf1', d: 'leaf2', s: 'sand0', t: 'sand1', u: 'sand2', w: 'foam', h: 'house', r: 'roof', p: 'bloom', k: 'wood', b: 'stone1', c: 'stone0', i: 'lit', y: 'lamp', a: 'shallow', x: 'iron', g: 'pool',
 }
 
 export const LOW = {
@@ -22,6 +23,14 @@ export const LOW = {
   drift: ['.........kk.', 'kk...kkkkk..', '.kkkkkkkk...', 'uukkkuuuuuu.'],
   flower: ['.p...', 'pyp.p', '.p.pyp', '.l..p', '.ll.l', '..ll.'],
   ripple: ['uuuuuuuuuuu'],
+  // What the park has in their place.
+  tulip: ['.r.r.', '.rrr.', '.rrr.', '..m..', 'm.m.m', '.mmm.'],
+  daisy: ['.w...', 'wyw.w', '.w.wyw', '.m..w', '.mm.m', '..mm.'],
+  leaves: ['...y....', '.ry..r..', 'rrr.yrl.', '.r.yyll.'],
+  cone: ['..k..', '.kuk.', 'kukuk', '.kuk.', '..k..'],
+  twig: ['.......k..', 'k..kkkkk..', '.kkk...kk.', 'kk.......k'],
+  blades: ['u...u.....u', '.u.u.u...u.', '.uuuuuu.uu.'],
+  puddle: ['..ggggggg...', 'gggwwwgggggg', '.ggggggwwgg.'],
 } as const
 export type Low = keyof typeof LOW
 
@@ -41,15 +50,34 @@ export const BIG = {
     '...k.......k...', '...w.......w...', '...wwwwwwwww...', '..wwwwwwwwwww..', '..wwkwwwwwkww..', 'w.wwkwwwwwkww.w', 'wwwwwwwwwwwwwww', 'w.wwwkkkkkwww.w', '..wwwwwwwwwww..', '...rrrrrrrrr...', '...wwwwwwrww...', '..wwwwwwwrwww..', '..wwwwwwwwwww..',
   ],
   lantern: ['.kkk.', 'kkkkk', 'khyhk', 'kyyyk', 'khyhk', 'kkkkk', '..k..', '..k..', '..k..', '..k..', '..k..', '..k..', '.uku.'],
+  // The park's: a simit seller's cart, a cat that has sat down, a chestnut roaster's brazier.
+  cart: [
+    '.rrrrrrrrrrrrrrrrrrrrrr.', 'rrrhhhrrrhhhrrrhhhrrrhhh', 'rrrhhhrrrhhhrrrhhhrrrhhh', '.r..h..r..h..r..h..r..h.', '..k..................k..', '..k..................k..', '..kiiiiiiiiiiiiiiiiiik..', '..kiyyyiyyyiyyyiyyyiik..', '..kiyiyiyiyiyiyiyiyiik..', '..kiyyyiyyyiyyyiyyyiik..',
+    '.kkkkkkkkkkkkkkkkkkkkkk.', '.rrrrrrrrrrrrrrrrrrrrrr.', '.rryrrryrrryrrryrrryrrr.', '.rrrrrrrrrrrrrrrrrrrrrr.', '...xxx............xxx...', '..x.x.x..........x.x.x..', '..xxxxx..........xxxxx..', '..x.x.x..........x.x.x..', 'uuuxxxuuuuuuuuuuuuxxxuuu',
+  ],
+  cat: ['..r...r.......', '..rr.rr.......', '..rrrrr.......', '..rkrkr.......', '..rrwrr.....r.', '...www......rr', '...rwrrr.....r', '..rwwwrrrr..rr', '..rwwwryrrrrr.', '..rwwrrryrrr..', '..rwwrrrrrr...', '.wwrwwrrrww...', 'uuuuuuuuuuuuu.'],
+  brazier: ['...rk.rk.rkrk...', '..rkrkrkrkrkrk..', '.xxxxxxxxxxxxxx.', '..kkkkkkkkkkkk..', '..kyykkyykkyyk..', '..kkkkkkkkkkkk..', '...xx......xx...', '...x........x...', 'uuxxuuuuuuuuxxuu'],
 } as const
 export type Big = keyof typeof BIG
 
 // Snow lies over the small things: what shows through it.
-const SNOWED: readonly Low[] = ['tuft', 'rock', 'drift', 'sprig']
+const SNOWED: readonly Low[] = ['tuft', 'rock', 'drift', 'sprig', 'twig']
 const WARM: readonly (Season | undefined)[] = ['spring', 'summer', undefined]
-/** What lies there under `sky`, or what stands in for it where the season or the snow has none. */
-export function lying(thing: Low, sky: { weather?: Weather | undefined; season?: Season | undefined }): Low | undefined {
-  if (sky.weather === 'snow') return SNOWED.includes(thing) ? thing : undefined
+// What the park has where the beach has something the sea left.
+const IN_SEASON: Readonly<Record<Season, readonly [Low, Low]>> = { spring: ['tulip', 'daisy'], summer: ['daisy', 'flower'], autumn: ['leaves', 'cone'], winter: ['cone', 'sprig'] }
+const IN_PARK: Partial<Record<Low, (season: Season) => Low>> = {
+  shell: season => IN_SEASON[season][0],
+  star: season => IN_SEASON[season][0],
+  conch: season => IN_SEASON[season][1],
+  drift: () => 'twig',
+  ripple: () => 'blades',
+}
+type Under = { weather?: Weather | undefined; season?: Season | undefined; where?: Where; isWhite?: boolean }
+/** What lies there under `sky`, or what stands in for it where the place, the season or the snow has none. */
+export function lying(thing: Low, sky: Under): Low | undefined {
+  const isWet = sky.weather === 'rain' || sky.weather === 'storm'
+  const own = isBeach(sky) ? thing : isWet && thing === 'ripple' ? 'puddle' : (IN_PARK[thing]?.(sky.season ?? 'summer') ?? thing)
+  if (isWhite(sky)) return SNOWED.includes(own) ? own : undefined
 
-  return thing === 'flower' && !WARM.includes(sky.season) ? 'sprig' : thing
+  return own === 'flower' && !WARM.includes(sky.season) ? 'sprig' : own
 }

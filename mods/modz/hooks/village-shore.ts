@@ -1,11 +1,14 @@
-// The shore the village stands on: the same place as behind the chat, seen small. The islands, the cape with its
-// lighthouse, the boat, the palms and what lies on the sand are the backdrop's own drawings (savvy-progress'
-// backdrop-land.ts, backdrop-sea.ts, shore-things.ts) in the inks of the sand its crabs walk on (foot-ground.ts), so a
-// change of the shore changes this picture too. What is drawn here is only what has to be laid out anew for a band this
-// low: the sky's light and its clouds, the water and the edge of the sand. Nothing moves: a resting village is a still
+// The shore the village stands on: the same place as behind the chat, seen small. Istanbul over the strait, or the
+// islands and the cape with its lighthouse elsewhere; the boat, the tree or the palms and what lies on the ground are
+// the backdrop's own drawings (savvy-progress' backdrop-istanbul.ts, backdrop-land.ts, backdrop-park.ts, backdrop-sea.ts,
+// shore-things.ts) in the inks of the ground its crabs walk on (foot-ground.ts), so a change of the shore changes this
+// picture too. What is drawn here is only what has to be laid out anew for a band this low: the sky's light and its
+// clouds, the water and the edge of the lawn or the sand. Nothing moves: a resting village is a still
 // picture (rule D). The same width, sky and facts give the very same drawing.
+import { farShore, ferry, maidenLamp, maidenTower } from '../../savvy-progress/hooks/backdrop-istanbul'
 import { cape, isLampLit, isles, palms, SEA } from '../../savvy-progress/hooks/backdrop-land'
 import { litPart } from '../../savvy-progress/hooks/backdrop-light'
+import { loneTree } from '../../savvy-progress/hooks/backdrop-park'
 import { boat } from '../../savvy-progress/hooks/backdrop-sea'
 import { groundSeen } from '../../savvy-progress/hooks/foot-ground'
 import { downward, inkCss, n1, outward, rnd, times } from '../../savvy-progress/hooks/shore-draw'
@@ -13,6 +16,7 @@ import { LETTERS, LOW, lying } from '../../savvy-progress/hooks/shore-things'
 import type { Low } from '../../savvy-progress/hooks/shore-things'
 import { groundIn, skyLookOf } from '../../savvy-progress/hooks/sky-look'
 import { isDullOf } from '../../savvy-progress/hooks/sky-palette'
+import { isBeach, isWhite } from '../../savvy-progress/hooks/sun'
 import type { Sky } from '../../savvy-progress/hooks/sun'
 import type { Weather } from '../../savvy-progress/hooks/weather'
 
@@ -92,6 +96,12 @@ const BOAT = { scale: 0.34, at: 0.2, down: 2 }
 // The tallest palms of the backdrop's beach lean in from the band's right end; the rest of its palms are cut away.
 const PALMS = { scale: 0.34, from: 1470, room: 58 }
 
+// The strait, from the old city's gardens to the bridge; the ferry goes by before the palace.
+const CITY = { scale: 0.24, x: 0, from: 330 }
+const FERRY = { scale: 0.24, x: 96 }
+// The park's tree stands at the band's right end, where the palms do on a beach.
+const TREE = { scale: 0.23, in: 27 }
+
 const WAVE_EVERY = 15
 function water(sky: Sky, width: number): string {
   const waves = times(Math.round(width / WAVE_EVERY), i => {
@@ -106,12 +116,37 @@ function water(sky: Sky, width: number): string {
   return `${downward('vs-sea', [[0, 'sea0'], [0.45, 'sea1'], [1, 'sea2']])}<rect y="${HORIZON}" width="${width}" height="${SAND - HORIZON + 4}" fill="url(#vs-sea)"/><path class="s-wave" fill="none" stroke-width=".9" stroke-linecap="round" opacity=".75" d="${waves}"/>${road}`
 }
 
+// What stands across the water: the city, or the islands and the cape.
+function across(sky: Sky, width: number, isWorking: boolean): string {
+  if (sky.where === 'istanbul') {
+    const way = ferry(sky, 0)
+
+    return `${small(farShore(sky, true) + maidenTower(sky) + maidenLamp(sky, isWorking), CITY)}${way === '' ? '' : small(way, { ...FERRY, from: 0 })}`
+  }
+
+  const { still, live } = cape(sky, isWorking)
+
+  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`
+}
+
 const edge = (width: number, up: number): string => times(Math.ceil(width / STEP) + 1, i => `${i === 0 ? 'M' : 'L'}${i * STEP} ${n1(sandY(i * STEP) - up)}`).join('')
 const beach = (width: number, height: number): string => {
   const under = (up: number): string => `${edge(width, up)}V${height}H0z`
 
   return `<path class="f-shallow" d="${under(3.4)}"/><path class="s-foam" fill="none" stroke-width="1.3" stroke-linecap="round" d="${edge(width, 3.2)}"/><path class="f-sand2" d="${under(1)}"/>${downward('vs-sand', [[0, 'sand1'], [0.5, 'sand0'], [1, 'sand0']])}<path fill="url(#vs-sand)" d="${under(0)}"/>`
 }
+
+// The park's lawn, and before it the walk along the quay.
+const park = (sky: Sky, width: number, height: number): string => {
+  const under = (up: number): string => `${edge(width, up)}V${height}H0z`
+
+  return `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? 'sand1' : 'pave'}" d="${under(2.8)}"/>${downward('vs-sand', [[0, 'sand1'], [0.5, 'sand0'], [1, 'sand0']])}<path fill="url(#vs-sand)" d="${under(0)}"/>`
+}
+// What stands at the band's right end.
+const standing = (sky: Sky, width: number, height: number): string =>
+  isBeach(sky)
+    ? `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>`
+    : `<g transform="translate(${width - TREE.in},57) scale(${TREE.scale})">${loneTree(sky)}</g>`
 
 // What lies on the sand, behind the crabs' feet and before them.
 const LIES: readonly Low[] = ['tuft', 'shell', 'pebbles', 'star', 'sprig', 'drift', 'flower', 'conch', 'rock']
@@ -171,13 +206,12 @@ export function shoreOf({ width, height, sky, ground, isWorking, isPath = false 
     sky.phase === 'night' && !isDullOf(sky.weather) ? stars(width) : '',
     light(sky, width),
     clouds(sky, width),
-    small(isles(), ISLES),
+    sky.where === 'istanbul' ? '' : small(isles(), ISLES),
     water(sky, width),
-    small(cape(sky, isWorking), { ...CAPE, x: width * CAPE.at }),
-    `<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`,
+    across(sky, width, isWorking),
     fog(sky, width),
-    beach(width, height),
-    `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>`,
+    isBeach(sky) ? beach(width, height) : park(sky, width, height),
+    standing(sky, width, height),
     pixels(things.behind),
   ].join('')
   const front = (isPath ? '' : pixels(things.before)) + air(sky, width, height)

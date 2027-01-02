@@ -1,7 +1,7 @@
 // The skies the window is shot under (tools/window): each by a short name, so a picture can be asked for and compared.
-export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'walk' | 'done'; steps?: number }
+export type Shot = { name: string; phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: string; wind?: number; season?: string; moon?: number; where?: string; force?: number; isWhite?: boolean; isLight: boolean; helpers: number; mood: 'working' | 'sleeping' | 'happy' | 'worried'; kinds?: readonly string[]; moment?: 'ask' | 'fail' | 'pass' | 'step' | 'walk' | 'done'; steps?: number }
 
-const BASE = { at: 0.5, season: 'summer', isLight: false, helpers: 2, mood: 'working' } as const
+const BASE = { where: 'istanbul', at: 0.5, season: 'summer', isLight: false, helpers: 2, mood: 'working' } as const
 export const SHOTS: readonly Shot[] = [
   { ...BASE, name: 'dawn', phase: 'dawn', at: 0.03, season: 'spring' },
   { ...BASE, name: 'day', phase: 'day', at: 0.45 },
@@ -11,6 +11,21 @@ export const SHOTS: readonly Shot[] = [
   { ...BASE, name: 'storm', phase: 'night', weather: 'storm', wind: 2 },
   { ...BASE, name: 'snow', phase: 'day', weather: 'snow', season: 'winter' },
   { ...BASE, name: 'fog', phase: 'dawn', at: 0.1, weather: 'fog', season: 'autumn' },
+  // Istanbul in January, as the weather may be on any day of it, and the same place in the other seasons.
+  { ...BASE, name: 'jan', phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy' },
+  { ...BASE, name: 'jan-clear', phase: 'day', at: 0.45, season: 'winter', weather: 'clear' },
+  { ...BASE, name: 'jan-rain', phase: 'day', season: 'winter', weather: 'rain', wind: 1, force: 1 },
+  { ...BASE, name: 'jan-grey', phase: 'day', season: 'winter', weather: 'overcast' },
+  { ...BASE, name: 'jan-night', phase: 'night', at: 0.4, moon: 3, season: 'winter', weather: 'clear' },
+  { ...BASE, name: 'jan-night-rain', phase: 'night', at: 0.4, season: 'winter', weather: 'rain', wind: 1 },
+  { ...BASE, name: 'jan-dusk', phase: 'dusk', at: 0.96, season: 'winter', weather: 'cloudy' },
+  { ...BASE, name: 'jan-dawn', phase: 'dawn', at: 0.05, season: 'winter', weather: 'cloudy' },
+  { ...BASE, name: 'jan-light', phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy', isLight: true },
+  { ...BASE, name: 'spring', phase: 'day', at: 0.45, season: 'spring' },
+  { ...BASE, name: 'autumn', phase: 'day', at: 0.45, season: 'autumn', weather: 'cloudy', wind: 1 },
+  // Other places: a coast anywhere, a beach in the tropics.
+  { ...BASE, name: 'coast', phase: 'day', at: 0.45, season: 'winter', weather: 'cloudy', where: 'coast' },
+  { ...BASE, name: 'beach', phase: 'day', at: 0.45, where: 'tropic' },
   // What the session is at: each kind of work on a crab of its own, and the moments that tell the person something.
   { ...BASE, name: 'kinds', phase: 'day', at: 0.45, helpers: 5, kinds: ['edit', 'read', 'search', 'test', 'web', 'message'] },
   { ...BASE, name: 'kinds-2', phase: 'night', at: 0.4, helpers: 5, kinds: ['agent', 'run', 'save', 'wait', 'other', 'read'] },
@@ -31,4 +46,4 @@ export const SHOTS: readonly Shot[] = [
   { ...BASE, name: 'dusk-light', phase: 'dusk', at: 0.96, isLight: true },
 ]
 
-export const asSky = ({ phase, at, weather, wind, season, moon }: Shot) => ({ phase, at, weather, wind: wind ?? 0, season, moon })
+export const asSky = ({ phase, at, weather, wind, season, moon, where, force, isWhite }: Shot) => ({ phase, at, weather, wind: wind ?? 0, season, moon, where, force, isWhite })

@@ -19,6 +19,7 @@ import { MARKS, clearOf, hearth, landmarkSpans, landmarks } from './foot-place'
 import { thing } from './foot-grove'
 import { meets, seeded as rnd, spriteBoxes } from './foot-sprite'
 import { rgbOf } from './sky-palette'
+import { isBeach } from './sun'
 
 /** `cue`: the moment to play once over the sand (foot-cue.ts). */
 export type LifeProps = GroundProps & { isLively: boolean; cue?: Cue }
@@ -54,10 +55,10 @@ function fire({ ui, props, t }: Stage, x: number) {
   const sparks = Array.from({ length: SPARKS.most }, (_, i) => {
     const age = round(t + (i * SPARKS.life) / SPARKS.most, SPARKS.life)
 
-    return ink(ui, { key: `spark${i}`, x: x + Math.sin(i * 2.4 + age * 0.3) * 7 + age * props.air.wind * 0.6, lift: hearth() + 10 + age, w: 1.5, h: 1.5, c: sheer('#FFC46B', 1 - age / SPARKS.life) })
+    return ink(ui, { key: `spark${i}`, x: x + Math.sin(i * 2.4 + age * 0.3) * 7 + age * props.air.wind * 0.6, lift: hearth(props.air) + 10 + age, w: 1.5, h: 1.5, c: sheer('#FFC46B', 1 - age / SPARKS.life) })
   })
 
-  return [...thing(ui, { key: 'flame', x, lift: hearth() - dot, dot, boxes: FLAMES[t % FLAMES.length] ?? [], tall: 8, wide: 10 }), ...sparks]
+  return [...thing(ui, { key: 'flame', x, lift: hearth(props.air) - dot, dot, boxes: FLAMES[t % FLAMES.length] ?? [], tall: 8, wide: 10 }), ...sparks]
 }
 
 // The fire's smoke: puffs that rise, lean with the wind, grow and thin away.
@@ -67,7 +68,7 @@ const smoke = ({ ui, props, t }: Stage, x: number) =>
     const age = round(t + (i * SMOKE.life) / SMOKE.puffs, SMOKE.life)
     const size = 2 + age * 0.14
 
-    return ink(ui, { key: `smoke${i}`, x: x + age * (0.2 + props.air.wind * 0.55), lift: hearth() + age * SMOKE.up, w: size, h: size, c: sheer(props.inks.lit, 0.5 * (1 - age / SMOKE.life)) })
+    return ink(ui, { key: `smoke${i}`, x: x + age * (0.2 + props.air.wind * 0.55), lift: hearth(props.air) + age * SMOKE.up, w: size, h: size, c: sheer(props.inks.lit, 0.5 * (1 - age / SMOKE.life)) })
   })
 
 // The gull about the sandcastle: it walks a few steps, stands and pecks, and turns back.
@@ -82,23 +83,30 @@ function gull({ ui, props, t }: Stage, x: number) {
   return thing(ui, { key: 'gull', x: x + Math.sin(at) * GULL.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(facing, { w: props.inks.foam, b: props.inks.belly, y: props.inks.lamp }), tall: 5, wide: 6 })
 }
 
-// Now and then a turtle crosses the whole beach behind the crabs, on a dry day: it lifts one pair of feet, then the
-// other, stops to look about, and is gone for a good while.
+// Now and then somebody crosses the whole scene behind the crabs, on a dry day: a turtle the beach, a cat the park. It
+// lifts one pair of feet, then the other, stops to look about, and is gone for a good while.
 const TURTLE = {
-body: ['...SSSSS......', '..SsSsSsS..gg.', '.SsSSsSSsS.gkg', 'SSSSSSSSSSSggg', '.gggggggggggg.'],
+  key: 'turtle', body: ['...SSSSS......', '..SsSsSsS..gg.', '.SsSSsSSsS.gkg', 'SSSSSSSSSSSggg', '.gggggggggggg.'],
   feet: ['.gg.....gg....', '..gg...gg.....'],
   inks: { S: '#3F8F63', s: '#8CCB7A', g: '#C9D68C', k: '#1F1E1D' },
-  pace: 0.55, rounds: 4, from: 0.55, stop: 46, looks: 10,
+  pace: 0.55,
 }
-function turtle({ ui, wide, t }: Stage) {
+const CAT = {
+  key: 'cat', body: ['r............r.r', '.r...........rrr', '.r..rrrrrrrrrrkr', '..rrryrryrryrrrw', '....rrrrrrrrrrw.'],
+  feet: ['....r..r..r..r..', '.....rr....rr...'],
+  inks: { r: '#C98250', y: '#A5623A', w: '#EADFD0', k: '#1F1E1D' },
+  pace: 1.1,
+}
+const PASSER = { rounds: 4, from: 0.55, stop: 46, looks: 10 }
+function passer({ ui, props, wide, t }: Stage) {
+  const { key, body, feet, inks, pace } = isBeach(props.air) ? TURTLE : CAT
   // Its way in ticks, with a stop of `looks` in each `stop`.
-  const walked = Math.floor(t / TURTLE.stop) * (TURTLE.stop - TURTLE.looks) + Math.min(t % TURTLE.stop, TURTLE.stop - TURTLE.looks)
-  const isStill = t % TURTLE.stop >= TURTLE.stop - TURTLE.looks
-  const x = round(walked * TURTLE.pace + wide * (TURTLE.rounds - TURTLE.from), wide * TURTLE.rounds)
+  const walked = Math.floor(t / PASSER.stop) * (PASSER.stop - PASSER.looks) + Math.min(t % PASSER.stop, PASSER.stop - PASSER.looks)
+  const isStill = t % PASSER.stop >= PASSER.stop - PASSER.looks
+  const x = round(walked * pace + wide * (PASSER.rounds - PASSER.from), wide * PASSER.rounds)
   if (x < EDGE * 2 || x > wide - EDGE * 2) return null
-  const feet = TURTLE.feet[isStill ? 0 : Math.floor(t / 2) % 2] ?? ''
 
-  return thing(ui, { key: 'turtle', x, lift: GROUND + 4, dot: dotOf(1.5), boxes: spriteBoxes([...TURTLE.body, feet], TURTLE.inks), tall: 6, wide: 14 })
+  return thing(ui, { key, x, lift: GROUND + 4, dot: dotOf(1.5), boxes: spriteBoxes([...body, feet[isStill ? 0 : Math.floor(t / 2) % 2] ?? ''], inks), tall: body.length + 1, wide: body[0]?.length ?? 0 })
 }
 
 // Tall grass that leans with the wind passing over it: a foot that stands and a tip that moves.
@@ -164,9 +172,10 @@ const leaves = ({ ui, props, wide, t }: Stage) =>
   })
 
 // Rain slants with the wind and splashes where it lands; snow drifts down, swaying.
-const FALL = { drops: 22, flakes: 24, high: 52 }
+const FALL = { drops: 22, flakes: 24, high: 52, share: [0.5, 1, 1.5] }
+const fallingOf = (most: number, air: LifeProps['air']): number => Math.round(most * (FALL.share[air.force ?? 1] ?? 1))
 const rain = ({ ui, props, wide, t }: Stage) =>
-  Array.from({ length: FALL.drops }, (_, i) => {
+  Array.from({ length: fallingOf(FALL.drops, props.air) }, (_, i) => {
     const fallen = round(rnd(i, 71) * FALL.high + t * (13 + rnd(i, 72) * 5), FALL.high)
     const x = round(rnd(i, 73) * wide + fallen * 0.35 * props.air.wind + Math.floor(t / 4) * 37 * rnd(i, 74), wide)
     if (fallen > FALL.high - 9) return ink(ui, { key: `drop${i}`, x: x - 2, lift: GROUND + 2, w: 5, h: 1, c: sheer(props.inks.foam, 0.7) })
@@ -174,7 +183,7 @@ const rain = ({ ui, props, wide, t }: Stage) =>
     return ink(ui, { key: `drop${i}`, x, lift: FALL.high - fallen - 7, w: 1, h: 7, c: sheer(props.inks.rain, 0.8) })
   })
 const snow = ({ ui, props, wide, t }: Stage) =>
-  Array.from({ length: FALL.flakes }, (_, i) => {
+  Array.from({ length: fallingOf(FALL.flakes, props.air) }, (_, i) => {
     const fallen = round(rnd(i, 81) * FALL.high + t * (0.8 + rnd(i, 82) * 0.8), FALL.high)
     const size = rnd(i, 84) < 0.4 ? 2 : 1.5
 
@@ -261,7 +270,7 @@ const Life: ClientModule<LifeProps, Local> = (props, surface: Surface) => {
       {at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire)}
       {at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire)}
       {at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle)}
-      {air.isNight || isWet(air) || isSnowy(air) ? null : turtle(stage)}
+      {air.isNight || isWet(air) || isSnowy(air) ? null : passer(stage)}
       {reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)])}
       {flying(stage)}
       {air.wind > 0 && !isSnowy(air) ? leaves(stage) : null}

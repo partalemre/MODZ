@@ -651,7 +651,7 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
-const short$2 = (tokens, point, unit) => tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1).replace(".", point)}${unit}`;
+const short$3 = (tokens, point, unit) => tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1).replace(".", point)}${unit}`;
 const unbroken = (name) => name.replaceAll("-", "‑");
 const LINKS = {
   en: {
@@ -731,8 +731,8 @@ const WEIGHT$1 = {
     heaviest: "Heaviest first",
     kinds: { plugin: "plugin", skill: "skill" },
     skills: (n) => `${n} ${n === 1 ? "skill" : "skills"}`,
-    tokens: (tokens) => `~${short$2(tokens, ".", "k")} tokens`,
-    total: (tokens) => short$2(tokens, ".", "k"),
+    tokens: (tokens) => `~${short$3(tokens, ".", "k")} tokens`,
+    total: (tokens) => short$3(tokens, ".", "k"),
     never: "never used",
     idle: (days) => `not used for ${days} days`,
     how: "Your own skills have no switch: they are folders under ~/.claude/skills.",
@@ -743,7 +743,7 @@ const WEIGHT$1 = {
     none: "No unused add-ons: everything installed gets used.",
     noneShort: "everything gets used",
     unread: "Not measured yet.",
-    count: (n, tokens) => `${n} ${n === 1 ? "plugin or skill" : "plugins and skills"} unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
+    count: (n, tokens) => `${n} ${n === 1 ? "plugin or skill" : "plugins and skills"} unused · ~${short$3(tokens, ".", "k")} tokens in every chat`
   },
   tr: {
     lead: (n, days, tokens) => `${n} eklenti ve beceri ${days} gündür kullanılmadı. Claude yine de her sohbetin başında hepsinin kısa tanıtımını okur: her seferinde yaklaşık ${tokens} token (kelime parçası).`,
@@ -751,8 +751,8 @@ const WEIGHT$1 = {
     heaviest: "En ağırlar önce",
     kinds: { plugin: "eklenti", skill: "beceri" },
     skills: (n) => `${n} beceri`,
-    tokens: (tokens) => `~${short$2(tokens, ",", " bin")} token`,
-    total: (tokens) => short$2(tokens, ",", " bin"),
+    tokens: (tokens) => `~${short$3(tokens, ",", " bin")} token`,
+    total: (tokens) => short$3(tokens, ",", " bin"),
     never: "hiç kullanılmadı",
     idle: (days) => `${days} gündür kullanılmadı`,
     how: "Kendi becerilerinin düğmesi yok: ~/.claude/skills altındaki klasörlerdir.",
@@ -763,7 +763,7 @@ const WEIGHT$1 = {
     none: "Kullanılmayan eklenti yok: kurulu her şey kullanılıyor.",
     noneShort: "her şey kullanılıyor",
     unread: "Henüz ölçülmedi.",
-    count: (n, tokens) => `${n} eklenti ve beceri kullanılmıyor · her sohbette ~${short$2(tokens, ",", " bin")} token`
+    count: (n, tokens) => `${n} eklenti ve beceri kullanılmıyor · her sohbette ~${short$3(tokens, ",", " bin")} token`
   }
 };
 const weightWords = () => pick$4(WEIGHT$1);
@@ -2441,10 +2441,10 @@ const WORDS$c = {
     someFailed: "✗ işaretli satırlar bir panelin 0 göstermesinin ya da susmasının nedeni. Bu metni modun yazarına gönder."
   }
 };
-const line$3 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
+const line$4 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
 function checkText(facts) {
   const w = pick$4(WORDS$c);
-  const probes = [line$3(w.version, facts.version), line$3(w.surfaces, facts.surfaces), line$3(w.cost, facts.cost), line$3(w.model, facts.model), line$3(w.draws, facts.draws)];
+  const probes = [line$4(w.version, facts.version), line$4(w.surfaces, facts.surfaces), line$4(w.cost, facts.cost), line$4(w.model, facts.model), line$4(w.draws, facts.draws)];
   const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model, facts.draws].every((probe) => probe.isOk);
   return [w.title, "", ...probes, `  ${w.system}: ${facts.system}`, `  ${w.mods}: ${facts.mods.join(", ") || w.none}`, "", isAllOk ? w.allOk : w.someFailed].join(`
 `);
@@ -2573,10 +2573,10 @@ function cells(grid, o, index = 0) {
   return tone === "" ? main : `<g class="${o.toneClass}">${tone}</g>${main}`;
 }
 function pixelGrid(grid, o) {
-  const size = sizeOf(grid, o.pitch, o.cell);
+  const size = sizeOf$1(grid, o.pitch, o.cell);
   return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
 }
-const sizeOf = (grid, pitch, cell) => ({
+const sizeOf$1 = (grid, pitch, cell) => ({
   width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
   height: grid.length * pitch - (pitch - cell)
 });
@@ -2588,7 +2588,7 @@ function pixelWord(word, o) {
   const parts = [...word].map((letter, index) => {
     const grid = LETTERS$1[letter] ?? LETTERS$1[letter.toUpperCase()] ?? LETTERS$1.M;
     const svg = cells(grid, { ...o, x }, index);
-    x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
+    x += sizeOf$1(grid, o.pitch, o.cell).width + o.gap;
     return svg;
   });
   return { svg: parts.join(""), width: Math.max(0, x - o.gap - o.x) };
@@ -7932,18 +7932,18 @@ function answersTree(ui, a, ctx) {
   ].filter(Boolean);
 }
 
-const AT = String.raw`(?:^|[/\s"'=])`;
+const AT$1 = String.raw`(?:^|[/\s"'=])`;
 const END = String.raw`(?=[\s"'|;)]|$)`;
 const SECRET_PATH = new RegExp([
-  String.raw`${AT}\.env(rc)?(\.[\w.-]+)?${END}`,
-  String.raw`${AT}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
+  String.raw`${AT$1}\.env(rc)?(\.[\w.-]+)?${END}`,
+  String.raw`${AT$1}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
   String.raw`(^|/)[^/\s"']+\.key${END}`,
-  String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)(?!\.pub)`,
-  String.raw`${AT}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
+  String.raw`${AT$1}id_(rsa|dsa|ecdsa|ed25519)(?!\.pub)`,
+  String.raw`${AT$1}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
   String.raw`(^|/)credentials${END}`,
   String.raw`secrets?\.(json|ya?ml|toml)${END}`,
-  String.raw`${AT}service-account[^/\s"']*\.json${END}`,
-  String.raw`${AT}\.(npmrc|netrc|pgpass)${END}`
+  String.raw`${AT$1}service-account[^/\s"']*\.json${END}`,
+  String.raw`${AT$1}\.(npmrc|netrc|pgpass)${END}`
 ].join("|"), "i");
 const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)(?![/~$])[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/;
 const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
@@ -9697,7 +9697,7 @@ function rect$1(spec) {
   const cls = spec.className === undefined ? "" : ` class="${spec.className}"`;
   return `<rect${cls} x="${px$2(spec.x)}" y="${px$2(spec.y)}" width="${px$2(spec.w)}" height="${px$2(spec.h)}" rx="${spec.rx ?? 0}" style="${fill}${stroke}"/>`;
 }
-function line$2(spec) {
+function line$3(spec) {
   const dash = spec.dash === undefined ? "" : ` stroke-dasharray="${spec.dash}"`;
   return `<line x1="${px$2(spec.x1)}" y1="${px$2(spec.y1)}" x2="${px$2(spec.x2)}" y2="${px$2(spec.y2)}" stroke-width="1"${dash} style="stroke:var(--${spec.ink})"/>`;
 }
@@ -9890,8 +9890,8 @@ function dotOf$2(spec) {
 }
 const DOT_CLEAR = 6;
 function railOf(spec) {
-  const above = spec.isFirst ? "" : line$2({ x1: DOT_X$1, y1: 0, x2: DOT_X$1, y2: DOT_Y - DOT_CLEAR, ink: "line" });
-  const below = spec.isLast ? "" : line$2({ x1: DOT_X$1, y1: DOT_Y + DOT_CLEAR, x2: DOT_X$1, y2: RAIL_H, ink: "line" });
+  const above = spec.isFirst ? "" : line$3({ x1: DOT_X$1, y1: 0, x2: DOT_X$1, y2: DOT_Y - DOT_CLEAR, ink: "line" });
+  const below = spec.isLast ? "" : line$3({ x1: DOT_X$1, y1: DOT_Y + DOT_CLEAR, x2: DOT_X$1, y2: RAIL_H, ink: "line" });
   return above + below;
 }
 function railSvg(frame, spec) {
@@ -10701,13 +10701,13 @@ const MARK$2 = { exact: "", share: "≈", guess: "~" };
 const THOUSAND$1 = 1000;
 const DECIMAL_BELOW = 100;
 const grouped$1 = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
-function short$1(n) {
+function short$2(n) {
   if (n < THOUSAND$1)
     return String(Math.round(n));
   const k = n / THOUSAND$1;
   return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words$3().decimal)}k` : `${Math.round(k)}k`;
 }
-const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped$1(c.tokens)}`;
+const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$2(c.tokens) : grouped$1(c.tokens)}`;
 function turnCost(turn) {
   const all = Object.values(turn.costs ?? {});
   return all.length ? sumOf(all) : null;
@@ -11975,7 +11975,7 @@ function drawTerminal(ui, frame, act) {
   }), footer(ui, s, chip));
 }
 
-const TREE = { plugin: "filetree", key: "tree" };
+const TREE$1 = { plugin: "filetree", key: "tree" };
 const THEME$1 = { plugin: "filetree", key: "theme" };
 const ACTIVITY = { plugin: "filetree", key: "activity" };
 const TURN$2 = { plugin: "filetree", key: "turn" };
@@ -11993,7 +11993,7 @@ async function filesPage($, ui, site, act) {
   setLang$2(lang$2());
   setLang$6(lang$2());
   const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview, cwd] = await Promise.all([
-    $.state.get(TREE),
+    $.state.get(TREE$1),
     $.state.get(THEME$1),
     $.state.get(ACTIVITY),
     $.state.get(TURN$2),
@@ -12788,7 +12788,7 @@ const rnd$1 = (i, salt) => {
   return v - Math.floor(v);
 };
 const px$1 = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
-const PINE = [[-1, -2, 2, 2], [-4, -5, 8, 3], [-3, -8, 6, 3], [-2, -11, 4, 3], [-1, -13, 2, 2]];
+const PINE$1 = [[-1, -2, 2, 2], [-4, -5, 8, 3], [-3, -8, 6, 3], [-2, -11, 4, 3], [-1, -13, 2, 2]];
 const PINE_STEP = 52;
 const pines = (width) => {
   let out = "";
@@ -12797,7 +12797,7 @@ const pines = (width) => {
       continue;
     const x = 24 + i * PINE_STEP + rnd$1(i, 8) * 24;
     const size = 0.7 + rnd$1(i, 9) * 0.45;
-    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map((box) => px$1("pine", box)).join("")}</g>`;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE$1.map((box) => px$1("pine", box)).join("")}</g>`;
   }
   return out;
 };
@@ -12947,7 +12947,7 @@ function walkCss(lay, fromX, seconds) {
   const strides = Math.max(1, Math.round(seconds / WALK.stride));
   return `.walkin{animation:walkin ${seconds.toFixed(2)}s linear ${WALK.delay}s both}@keyframes walkin{${frames}}` + `.walkin .la{animation:st ${WALK.stride}s steps(1) ${WALK.delay}s ${strides}}.walkin .lb{animation:st ${WALK.stride}s steps(1) ${(WALK.delay + WALK.stride / 2).toFixed(2)}s ${strides}}`;
 }
-const standing = (lay, x, { scale, inner }) => `<g transform="translate(${f1(x - CRAB_GRID.w * scale / 2)},${f1(lay.y(x) + 1)}) scale(${scale})">${inner}</g>`;
+const standing$1 = (lay, x, { scale, inner }) => `<g transform="translate(${f1(x - CRAB_GRID.w * scale / 2)},${f1(lay.y(x) + 1)}) scale(${scale})">${inner}</g>`;
 function helpersSvg(spec, lay, o) {
   const { cues } = o;
   const after = cues.from === undefined ? HOP_DELAY : WALK.delay + o.walk;
@@ -12958,7 +12958,7 @@ function helpersSvg(spec, lay, o) {
     const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
     const body = `<g class="wk">${crabSvg(helper.dress)}</g>`;
     const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
-    return `<g class="st"><title>${xml(helper.task)}</title>${standing(lay, x, { scale: HELPER.scale, inner: isNew ? hop : body })}</g>`;
+    return `<g class="st"><title>${xml(helper.task)}</title>${standing$1(lay, x, { scale: HELPER.scale, inner: isNew ? hop : body })}</g>`;
   }).join("");
 }
 function leadSvg(spec, lay, o) {
@@ -12966,7 +12966,7 @@ function leadSvg(spec, lay, o) {
   const crab = crabSvg(spec.lead, isReached ? "happy" : "awake");
   const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
   const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
-  return standing(lay, lay.standX, { scale: CRAB_SCALE, inner });
+  return standing$1(lay, lay.standX, { scale: CRAB_SCALE, inner });
 }
 const CSS = [
   LAND_CSS,
@@ -13564,6 +13564,8 @@ function touchedOf(card, now) {
   return card.tone === "live" ? now : -1;
 }
 
+const isBeach = (sky) => sky.where === "tropic";
+const isWhite = (sky) => sky.isWhite ?? sky.weather === "snow";
 const DAY_MS = 86400000;
 const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
 const GLOW_MS = 45 * 60000;
@@ -13663,13 +13665,14 @@ const HOURS = {
     road: "#8c7860",
     foam: "#8a848c",
     sand: ["#6c5a58", "#7a6862", "#55484c"],
+    lawn: ["#47604a", "#587058", "#35493f"],
     leaf: ["#4c7468", "#335a5c", "#234450"],
     house: "#7c7078",
     roof: "#7a4048",
     lamp: "#8d6a3c"
   },
   day: {
-    sky: ["#0d3a86", "#14529a", "#1b6296", "#2a6a84"],
+    sky: ["#15437e", "#1d568f", "#2f6c98", "#4f8396"],
     sun: "#8d7230",
     halo: "#7c8478",
     lit: "#7488b0",
@@ -13682,6 +13685,7 @@ const HOURS = {
     road: "#8d8f78",
     foam: "#86929a",
     sand: ["#85603c", "#926a44", "#6c4c34"],
+    lawn: ["#3f6e38", "#4b7d40", "#2c5230"],
     leaf: ["#4f9150", "#2f7048", "#1f5340"],
     house: "#8b857c",
     roof: "#8a4636",
@@ -13701,6 +13705,7 @@ const HOURS = {
     road: "#8c6a3a",
     foam: "#8a6a78",
     sand: ["#5e3c48", "#6d4650", "#49303f"],
+    lawn: ["#3f3a46", "#4d4650", "#2f2a3c"],
     leaf: ["#5a4458", "#3a3050", "#261f40"],
     house: "#6d5564",
     roof: "#5a2b40",
@@ -13720,6 +13725,7 @@ const HOURS = {
     road: "#7c8290",
     foam: "#6c84a4",
     sand: ["#2a2f4c", "#343a5a", "#1f2440"],
+    lawn: ["#1d3446", "#274256", "#152637"],
     leaf: ["#25506a", "#1a3a54", "#12283f"],
     house: "#3c4466",
     roof: "#2c2a4a",
@@ -13765,6 +13771,17 @@ const INK_NAMES = [
   "bloom",
   "wood",
   "bird",
+  "stone0",
+  "stone1",
+  "rose0",
+  "rose1",
+  "dome0",
+  "dome1",
+  "pine0",
+  "pine1",
+  "iron",
+  "pave",
+  "pool",
   "rain",
   "flake",
   "fog"
@@ -13777,23 +13794,41 @@ const moved = (hex, { l = 1, c = 1 }) => {
 const towards = (hex, to, share) => mix(hex, hexOfLch({ l: lchOf(hex).l, ...to }), share);
 const each = (inks, change) => typeof inks === "string" ? change(inks) : Array.isArray(inks) ? inks.map((ink) => each(ink, change)) : Object.fromEntries(Object.entries(inks).map(([name, ink]) => [name, each(ink, change)]));
 const SEEN_BY = { day: 1, dawn: 0.7, dusk: 0.45, night: 0.4 };
-const SEASONS = {
-  spring: { land: { c: 0.11, h: 128, share: 0.55 }, leaf: { c: 0.11, h: 132, share: 0.4 }, sand: {} },
-  summer: { land: { c: 0, h: 0, share: 0 }, leaf: { c: 0, h: 0, share: 0 }, sand: {} },
-  autumn: { land: { c: 0.095, h: 62, share: 0.85 }, leaf: { c: 0.085, h: 75, share: 0.6 }, sand: { c: 0.9 } },
-  winter: { land: { c: 0.022, h: 200, share: 0.7 }, leaf: { c: 0.035, h: 185, share: 0.6 }, sand: { c: 0.55 } }
+const STAYS = { c: 0, h: 0, share: 0 };
+const SEASONS$1 = {
+  spring: { land: { c: 0.11, h: 128, share: 0.55 }, leaf: { c: 0.11, h: 132, share: 0.4 }, lawn: { c: 0.1, h: 132, share: 0.5 }, sand: {}, sky: { c: 0.78 }, sea: { c: 0.85 } },
+  summer: { land: STAYS, leaf: STAYS, lawn: STAYS, sand: {}, sky: { c: 0.95 }, sea: {} },
+  autumn: { land: { c: 0.095, h: 62, share: 0.85 }, leaf: { c: 0.115, h: 56, share: 0.9 }, lawn: { c: 0.075, h: 104, share: 0.75 }, sand: { c: 0.9 }, sky: { c: 0.75 }, sea: { c: 0.7 } },
+  winter: { land: { c: 0.03, h: 150, share: 0.7 }, leaf: { c: 0.04, h: 120, share: 0.6 }, lawn: { c: 0.042, h: 132, share: 0.85 }, sand: { c: 0.55 }, sky: { c: 0.58, l: 1.04 }, sea: { c: 0.52, l: 0.96 } }
 };
 function inSeason(hour, season, phase) {
-  const { land, leaf, sand } = SEASONS[season];
+  const { land, leaf, lawn, sand, sky, sea } = SEASONS$1[season];
   const by = SEEN_BY[phase];
   const grown = (hex, turn) => turn.share === 0 ? hex : towards(hex, turn, turn.share * by);
-  return { ...hour, isle: [hour.isle[0], hour.isle[1], grown(hour.isle[2], land)], isleLit: grown(hour.isleLit, land), leaf: each(hour.leaf, (hex) => grown(hex, leaf)), sand: each(hour.sand, (hex) => moved(hex, sand)) };
+  return {
+    ...hour,
+    sky: each(hour.sky, (hex) => moved(hex, sky)),
+    sea: each(hour.sea, (hex) => moved(hex, sea)),
+    wave: moved(hour.wave, sea),
+    cloud: moved(hour.cloud, sky),
+    belly: moved(hour.belly, sky),
+    lit: moved(hour.lit, sky),
+    halo: moved(hour.halo, sky),
+    sun: season === "winter" ? mix(hour.sun, hour.lit, 0.35) : hour.sun,
+    isle: [moved(hour.isle[0], sky), moved(hour.isle[1], sky), grown(hour.isle[2], land)],
+    isleLit: grown(hour.isleLit, land),
+    leaf: each(hour.leaf, (hex) => grown(hex, leaf)),
+    lawn: each(hour.lawn, (hex) => grown(hex, lawn)),
+    sand: each(hour.sand, (hex) => moved(hex, sand))
+  };
 }
-const DULL = { overcast: { l: 0.94, c: 0.5 }, rain: { l: 0.86, c: 0.5 }, storm: { l: 0.82, c: 0.6 }, snow: { l: 0.95, c: 0.36 }, fog: { l: 1, c: 0.4 } };
+const DULL = { overcast: { l: 0.94, c: 0.5 }, rain: { l: 0.86, c: 0.5 }, storm: { l: 0.82, c: 0.6 }, snow: { l: 0.66, c: 0.5 }, fog: { l: 1, c: 0.4 } };
+const SNOWY_NIGHT = { l: 0.9, c: 0.5 };
 const CEILING = 0.45;
-const SNOW = { dawn: "#8a8698", day: "#8a96a8", dusk: "#7a6484", night: "#46557e" };
+const SNOW = { dawn: "#8a8698", day: "#a3b2c8", dusk: "#8a7498", night: "#46557e" };
 function inWeather(hour, weather, phase) {
-  const move = weather === undefined ? undefined : DULL[weather];
+  const day = weather === undefined ? undefined : DULL[weather];
+  const move = weather === "snow" && phase === "night" ? SNOWY_NIGHT : day;
   if (move === undefined)
     return hour;
   const dull = each(hour, (hex) => moved(hex, move));
@@ -13801,16 +13836,17 @@ function inWeather(hour, weather, phase) {
   const sky = [mix(dull.sky[0], low, CEILING), mix(dull.sky[1], low, CEILING), low, mix(dull.sky[3], low, CEILING)];
   const heaps = weather === "snow" || weather === "fog" ? {} : { lit: mix(dull.cloud, dull.belly, 0.35), cloud: mix(dull.belly, sky[1], 0.25), belly: mix(dull.belly, "#14131a", 0.35) };
   const wet = { ...dull, ...heaps, sky, sun: hour.sun, lamp: hour.lamp };
-  if (weather === "snow") {
-    const lying = (hex, share) => mix(hex, SNOW[phase], share);
-    return { ...wet, sand: [lying(wet.sand[0], 0.72), lying(wet.sand[1], 0.85), lying(wet.sand[2], 0.5)], isleLit: lying(wet.isleLit, 0.75), leaf: [lying(wet.leaf[0], 0.6), lying(wet.leaf[1], 0.2), wet.leaf[2]], roof: lying(wet.roof, 0.7) };
-  }
   if (weather === "fog") {
     const air = mix(sky[3], sky[1], 0.55);
     const lost = (hex, share) => mix(hex, air, share);
     return { ...wet, sky: [sky[0], sky[1], mix(sky[2], air, 0.5), air], isle: [lost(wet.isle[0], 0.75), lost(wet.isle[1], 0.6), lost(wet.isle[2], 0.35)], isleLit: lost(wet.isleLit, 0.4), sea: [lost(wet.sea[0], 0.7), lost(wet.sea[1], 0.4), wet.sea[2]] };
   }
   return wet;
+}
+function inSnow(hour, phase) {
+  const lying = (hex, share) => mix(hex, SNOW[phase], share);
+  const ground = (own) => [lying(own[0], 0.78), lying(own[1], 0.92), lying(own[2], 0.55)];
+  return { ...hour, sand: ground(hour.sand), lawn: ground(hour.lawn), isleLit: lying(hour.isleLit, 0.75), leaf: [lying(hour.leaf[0], 0.6), lying(hour.leaf[1], 0.2), hour.leaf[2]], roof: lying(hour.roof, 0.7) };
 }
 const KNEE = { at: 0.04, over: 0.3 };
 const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4, lin: 0.0031308 };
@@ -13829,10 +13865,21 @@ const pastel = (hex) => {
   return hexOfLch({ l: Math.min(PASTEL.most, PASTEL.least + Math.max(0, ink.l - PASTEL.from) * PASTEL.per), c: ink.c * PASTEL.c, h: ink.h });
 };
 const LIGHTS = ["sun", "lamp"];
-const WIDE$1 = ["sky0", "sky1", "sky2", "sky3", "cloud", "belly", "farlit", "farcloud", "farbelly", "isle0", "isle1", "isle2", "lit0", "lit1", "lit2", "sea0", "sea1", "sea2", "shallow", "sand0", "sand1", "sand2", "fog"];
-function named$1(hour, phase) {
+const TOWN = ["stone0", "rose0", "dome0", "stone1", "flake"];
+const WIDE$1 = ["sky0", "sky1", "sky2", "sky3", "cloud", "belly", "farlit", "farcloud", "farbelly", "isle0", "isle1", "isle2", "lit0", "lit1", "lit2", "sea0", "sea1", "sea2", "shallow", "sand0", "sand1", "sand2", "fog", "leaf0", "leaf1", "leaf2", "pine0", "pine1", "pave", "pool"];
+const PINE = { c: 0.05, h: 152, share: 0.75 };
+const BLOOM = { c: 0.1, h: 355, share: 0.75 };
+const HAZE = 0.1;
+const LOST = 0.7;
+function named$1(hour, phase, { grown, isLost, isBeach }) {
   const { sky, isle, sea, sand, leaf } = hour;
   const far = (hex) => mix(hex, sky[2], 0.45);
+  const over = (hex) => mix(hex, sky[3], isLost ? LOST : HAZE);
+  const stone = mix(hour.house, hour.lit, 0.25);
+  const rose = mix(hour.house, hour.roof, 0.42);
+  const lead = mix(hour.belly, hour.house, 0.34);
+  const pine = (hex) => mix(towards(hex, PINE, PINE.share), hour.belly, 0.14);
+  const dark = "#14131a";
   return {
     sky0: sky[0],
     sky1: sky[1],
@@ -13869,18 +13916,31 @@ function named$1(hour, phase) {
     roof: hour.roof,
     sail: mix(hour.lit, "#8c8a84", 0.5),
     lamp: hour.lamp,
-    bloom: mix(hour.roof, hour.foam, 0.45),
-    wood: mix(sand[2], "#14131a", 0.38),
+    bloom: towards(mix(hour.roof, hour.foam, 0.6), BLOOM, BLOOM.share),
+    wood: isBeach ? mix(sand[2], "#14131a", 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45),
     bird: mix(hour.belly, "#14131a", 0.35),
+    stone0: over(stone),
+    stone1: over(mix(stone, hour.belly, 0.42)),
+    rose0: over(rose),
+    rose1: over(mix(rose, hour.belly, 0.45)),
+    dome0: over(mix(lead, hour.lit, 0.45)),
+    dome1: over(mix(lead, dark, 0.22)),
+    pine0: pine(grown[1]),
+    pine1: pine(grown[2]),
+    iron: mix(mix(sand[2], hour.belly, 0.4), dark, 0.55),
+    pave: mix(stone, sand[0], 0.5),
+    pool: mix(sky[2], sky[3], 0.5),
     rain: mix(hour.foam, sky[3], 0.25),
     flake: phase === "night" ? "#7c86a0" : "#8c9098",
     fog: mix(hour.lit, sky[3], 0.45)
   };
 }
 function inksSeen(sky, scheme) {
-  const hour = inWeather(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
-  const inks = named$1(hour, sky.phase);
-  return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) ? inks[name] : calm(inks[name])]));
+  const weathered = inWeather(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
+  const snowed = isWhite(sky) ? inSnow(weathered, sky.phase) : weathered;
+  const grown = inWeather(HOURS[sky.phase], sky.weather, sky.phase).leaf;
+  const inks = named$1(isBeach(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === "fog", isBeach: isBeach(sky) });
+  return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) || TOWN.includes(name) ? inks[name] : calm(inks[name])]));
 }
 const AA = 4.5;
 const DIM = 4;
@@ -13903,6 +13963,7 @@ function readable(name, seen, side, shown) {
 const BEAT$2 = 8;
 const onBeat = (seconds) => Math.round(seconds * 2) / 2;
 const n1 = (v) => String(Math.round(v * 10) / 10);
+const n0 = (v) => Math.round(v);
 const percent = (share) => String(Math.round(share * 1000) / 10);
 const rnd = (i, salt) => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -13943,10 +14004,10 @@ ${[...classes.values()].join("")}`;
 }
 
 const SEA = 318;
-const ridge = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
+const ridge$1 = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
 const POINTS = 26;
 function isle({ x, wide, tall, seed, shade, lit }) {
-  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge(i / POINTS, tall, seed) }));
+  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge$1(i / POINTS, tall, seed) }));
   const isCrest = (i) => i > 1 && i < POINTS - 1 && (points[i]?.h ?? 0) > (points[i - 1]?.h ?? 0) && (points[i]?.h ?? 0) >= (points[i + 1]?.h ?? 0);
   const flanks = points.flatMap((top, from) => {
     if (!isCrest(from))
@@ -13969,7 +14030,7 @@ const FAR = [
 ];
 const isles = () => FAR.map(isle).join("");
 const CAPE$1 = { x: 1130, wide: 620, tall: 128, seed: 0.4, shade: "isle2", lit: "lit2" };
-const onCape = (x) => SEA + ridge((x - CAPE$1.x) / CAPE$1.wide, CAPE$1.tall, CAPE$1.seed);
+const onCape = (x) => SEA + ridge$1((x - CAPE$1.x) / CAPE$1.wide, CAPE$1.tall, CAPE$1.seed);
 const isLampLit = (sky) => sky.phase === "night" || sky.phase === "dusk" || isDullOf(sky.weather) && sky.weather !== "overcast";
 const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]];
 const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1386, 46, 5], [1268, 44, 5]];
@@ -13999,16 +14060,17 @@ function village(isLit, isSpring) {
   const trees = TREES.map(([x, down, r]) => ({ x, y: -(onCape(x) - down) - r * 0.6, r }));
   const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join("");
   const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join("");
-  return `${mill()}${smoke()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
+  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
 }
 const n1Of = (v) => Math.round(v * 10) / 10;
+const lampOf = (at, isLit) => `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${n1(at.x)},${n1(-at.up)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
 function cape(sky, isWorking) {
   const isLit = isLampLit(sky);
   const y = -(onCape(TOWER) - 3);
   const at = (dy) => n1(y - dy);
   const tower = `<path class="f-house" d="M${TOWER - 9} ${at(0)}l3-52h12l3 52z"/><path class="f-roof" d="M${TOWER - 8} ${at(17)}h16l-.7-12h-14.6zM${n1(TOWER - 6.6)} ${at(41)}h13.2l-.6-11h-12zM${TOWER - 7} ${at(64)}l7-9 7 9z"/><path class="f-${isLit || isWorking ? "lamp" : "sky3"}" d="M${TOWER - 5} ${at(52)}v-12h10v12z"/>`;
-  const beam = `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${TOWER},${at(58)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
-  return isle(CAPE$1) + village(isLit, sky.season === "spring" && sky.weather !== "snow") + tower + (isLit || isWorking ? beam : "");
+  const beam = lampOf({ x: TOWER, up: onCape(TOWER) + 55 }, isLit);
+  return { still: isle(CAPE$1) + village(isLit, sky.season === "spring" && !isWhite(sky)) + tower, live: mill() + smoke() + (isLit || isWorking ? beam : "") };
 }
 const PALMS$1 = [[92, 120, 0.9], [150, 92, -0.5], [330, 104, 0.7], [1392, 88, 0.6], [1446, 126, -0.8], [1660, 110, 0.7], [2080, 120, -0.6], [2150, 92, 0.7]];
 const FRONDS = [-168, -140, -112, -74, -44, -14, 14];
@@ -14026,6 +14088,247 @@ function palm(x, y, size, lean, late) {
 }
 const palms = (sand) => PALMS$1.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join("");
 
+const box = (x, up, wide, tall) => `M${n1(x)} ${n1(-up)}v${n1(-tall)}h${n1(wide)}v${n1(tall)}z`;
+const dome = (x, up, r, tall) => `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(2 * r)} 0z`;
+const spire = (x, up, wide, tall) => `M${n1(x - wide / 2)} ${n1(-up)}l${n1(wide / 2)} ${n1(-tall)}l${n1(wide / 2)} ${n1(tall)}z`;
+const disc = (x, up, r) => `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(r)} 0 1 1 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 1 ${n1(-2 * r)} 0z`;
+const oval = (x, up, rx, ry) => `M${n1(x - rx)} ${n1(-up)}a${n1(rx)} ${n1(ry)} 0 1 1 ${n1(2 * rx)} 0a${n1(rx)} ${n1(ry)} 0 1 1 ${n1(-2 * rx)} 0z`;
+const line$2 = (x, up, toX, toUp) => `M${n1(x)} ${n1(-up)}L${n1(toX)} ${n1(-toUp)}`;
+const short$1 = (d) => d.replace(/ -/g, "-").replace(/(^|[^\d.])0\./g, "$1.");
+const sizeOf = (r) => r < 4 ? Math.max(2, Math.round(r) * 2) : r < 10 ? Math.round(r / 1.5) * 3 : Math.round(r / 3) * 6;
+function sheet() {
+  const held = new Map;
+  const hold = (layer, key, open, d) => {
+    const kept = held.get(key) ?? { layer, open, d: [] };
+    kept.d.push(...d);
+    held.set(key, kept);
+  };
+  const draw = (layer, ink, { wide, alpha, dash }, ...strokes) => hold(layer, `${layer} ${ink} ${n1(wide)} ${alpha} ${dash}`, `<path class="s-${ink}" fill="none" stroke-width="${n1(wide)}"${dash === undefined ? ' stroke-linecap="round"' : ` stroke-dasharray="${dash}"`}${alpha === undefined ? "" : ` opacity="${alpha}"`}`, strokes);
+  return {
+    add: (layer, ink, ...shapes) => hold(layer, `${layer} ${ink}`, `<path class="f-${ink}"`, shapes),
+    draw,
+    rounds: (layer, ink, ...list) => {
+      for (const { x, up, r } of list)
+        draw(layer, ink, { wide: sizeOf(r) }, `M${n0(x)} ${n0(-up)}h0`);
+    },
+    svg: () => [...held.values()].sort((a, b) => a.layer - b.layer).map(({ open, d }) => d.length === 0 ? "" : `${open} d="${short$1(d.join(""))}"/>`).join("")
+  };
+}
+
+const OLD = { from: 40, to: 940 };
+const GALATA = { from: 1052, to: 1322, tower: 1176 };
+const BRIDGE = { from: 1300, near: 1392, far: 1846, to: 1990, deck: 60, tall: 150 };
+const AT = { haze: 0, hill: 1, trees: 2, back: 3, body: 4, shade: 5, roof: 6, lit: 7, front: 8, lamps: 9 };
+function minaret(to, { x, tall, wide = 4.2, galleries = 2, layer = AT.front }, up) {
+  to.add(layer, "stone0", box(x - wide / 2, up, wide, tall), ...times(galleries, (i) => box(x - wide / 2 - 1.2, up + tall * (0.58 + 0.2 * i), wide + 2.4, 2.2)));
+  to.add(layer + 0.1, "stone1", box(x + wide * 0.1, up, wide * 0.4, tall));
+  to.add(layer + 0.1, "dome1", spire(x, up + tall, wide + 1, 13), box(x - 0.4, up + tall + 12, 0.8, 4));
+}
+function cupola(to, x, up, r, tall, layer = AT.roof) {
+  to.add(layer, "dome1", dome(x, up, r, tall));
+  to.add(layer + 0.1, "dome0", `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(r)} ${n1(-tall)}q${n1(-r * 0.12)} ${n1(tall * 0.5)} ${n1(r * 0.1)} ${n1(tall)}z`);
+  if (r > 8)
+    to.add(layer, "lamp", box(x - 0.6, up + tall - 0.5, 1.2, 5), disc(x, up + tall + 5, 1.3));
+}
+function wall(to, at, isLit) {
+  const { x, up, wide, tall, windows = 0, isRose = false } = at;
+  to.add(AT.body, isRose ? "rose0" : "stone0", box(x - wide / 2, up, wide, tall));
+  to.add(AT.shade, isRose ? "rose1" : "stone1", box(x + wide * 0.3, up, wide * 0.2, tall));
+  if (windows > 0)
+    to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(windows, (i) => `M${n1(x - wide / 2 + wide * (i + 0.5) / windows - 1)} ${n1(-up - tall * 0.28)}v${n1(-tall * 0.34)}a1 1 0 0 1 2 0v${n1(tall * 0.34)}z`));
+}
+function blueMosque(to, x, up, isLit) {
+  for (const [dx, tall] of [[-34, 92], [34, 92]])
+    minaret(to, { x: x + dx, tall, layer: AT.back }, up);
+  wall(to, { x, up, wide: 132, tall: 20, windows: 17 }, isLit);
+  wall(to, { x, up: up + 20, wide: 92, tall: 13, windows: 11 }, isLit);
+  wall(to, { x, up: up + 33, wide: 52, tall: 12, windows: 9 }, isLit);
+  for (const dx of [-54, -42, 42, 54])
+    cupola(to, x + dx, up + 20, 6, 6);
+  for (const dx of [-32, 32])
+    cupola(to, x + dx, up + 32, 14, 13);
+  for (const dx of [-29, 29])
+    cupola(to, x + dx, up + 45, 4, 6, AT.lit);
+  cupola(to, x, up + 45, 26, 23, AT.lit);
+  for (const [dx, tall] of [[-88, 76], [-64, 98], [64, 98], [88, 76]])
+    minaret(to, { x: x + dx, tall, galleries: tall > 80 ? 3 : 2 }, up);
+}
+function ayasofya(to, x, up, isLit) {
+  wall(to, { x, up, wide: 124, tall: 24, windows: 13, isRose: true }, isLit);
+  wall(to, { x, up: up + 24, wide: 84, tall: 16, windows: 8, isRose: true }, isLit);
+  for (const dx of [-47, 47])
+    cupola(to, x + dx, up + 24, 11, 9);
+  for (const dx of [-36, 36]) {
+    to.add(AT.lit, "rose0", box(x + dx - 7, up, 14, 44));
+    to.add(AT.lit + 0.1, "rose1", box(x + dx + 2, up, 5, 44));
+  }
+  to.add(AT.body, "rose0", box(x - 30, up + 40, 60, 9));
+  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(13, (i) => box(x - 27 + i * 4.3, up + 42, 1.8, 5)));
+  cupola(to, x, up + 49, 31, 21, AT.lit);
+  for (const [dx, tall] of [[-76, 78], [-60, 84], [60, 84], [76, 78]])
+    minaret(to, { x: x + dx, tall, wide: 5.6, galleries: 1 }, up);
+}
+function palace(to, x, up, isLit) {
+  for (const [dx, wide, tall] of [[-62, 40, 11], [-18, 38, 14], [30, 48, 11]]) {
+    wall(to, { x: x + dx, up, wide, tall, windows: Math.round(wide / 7) }, isLit);
+    to.add(AT.roof, "dome1", `M${n1(x + dx - wide / 2 - 2)} ${n1(-up - tall)}l5-6h${n1(wide - 6)}l5 6z`);
+  }
+  to.add(AT.roof, "stone1", ...times(7, (i) => box(x - 44 + i * 8, up + 16, 2.4, 9)));
+  to.add(AT.lit, "stone0", box(x + 2, up, 13, 42));
+  to.add(AT.lit + 0.1, "stone1", box(x + 10, up, 5, 42));
+  to.add(AT.lit + 0.1, isLit ? "lamp" : "dome1", ...[4.5, 8.5, 12].map((dx) => box(x + dx, up + 32, 1.8, 7)));
+  to.add(AT.lit + 0.1, "dome1", spire(x + 8.5, up + 42, 16, 24));
+}
+function farMosque(to, x, size) {
+  const up = 26 * size;
+  to.add(AT.haze, "isle0", `M${n1(x - 150 * size)} 0q${n1(70 * size)} ${n1(-up * 1.2)} ${n1(150 * size)} ${n1(-up * 1.1)}t${n1(150 * size)} ${n1(up * 1.1)}z`);
+  to.add(AT.haze, "isle0", box(x - 30 * size, up * 0.9, 60 * size, 16 * size), box(x - 18 * size, up * 0.9, 36 * size, 27 * size), dome(x, up * 0.9 + 26 * size, 18 * size, 17 * size));
+  to.add(AT.haze, "isle0", ...[-44, -32, 32, 44].flatMap((dx) => [box(x + dx * size - 1, up * 0.8, 2, 58 * size), spire(x + dx * size, up * 0.8 + 58 * size, 3, 8 * size)]));
+}
+const ridgeAt = (x) => {
+  const t = (x - OLD.from) / (OLD.to - OLD.from);
+  const ends = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.09);
+  return Math.max(0, ends) ** 0.6 * (24 + 5 * Math.sin(x / 71) + 3 * Math.sin(x / 29));
+};
+const ridge = (from, to, high) => {
+  const count = Math.round((to - from) / 22);
+  return `M${from} 0${times(count + 1, (i) => `L${n1(from + (to - from) * i / count)} ${n1(-high(from + (to - from) * i / count))}`).join("")}V0z`;
+};
+function house(to, at, { isLit, isSmall }) {
+  const { x, up, wide, tall, seed } = at;
+  const isRose = rnd(seed, 51) < 0.45;
+  const layer = AT.back + 0.3;
+  to.add(layer, isRose ? "rose0" : "stone0", box(x, up, wide, tall));
+  to.add(layer, isRose ? "rose1" : "stone1", box(x + wide * 0.68, up, wide * 0.32, tall));
+  to.add(layer, "roof", `M${n1(x - 1)} ${n1(-up - tall)}l2-3h${n1(wide - 2)}l2 3z`);
+  const [across, down] = [Math.max(1, Math.floor(wide / 5)), Math.max(1, Math.floor(tall / 7))];
+  if (isSmall)
+    return;
+  const isOn = (row, end) => isLit ? Math.floor(rnd(seed + row, 52 + end) * 2.2) : 0;
+  const rows = times(down, (i) => ({ y: up + tall - 4.1 - i * 7, from: isOn(i, 0), to: across - isOn(i, 7) })).filter((row) => row.to > row.from);
+  to.draw(layer + 0.2, isLit ? "lamp" : "dome1", { wide: 2.8, dash: "1.7 3.3" }, ...rows.map((row) => `M${n1(x + 1.8 + row.from * 5)} ${n1(-row.y)}h${n1((row.to - row.from) * 5 - 3.3)}`));
+}
+function oldCity(to, light) {
+  const { isLit } = light;
+  to.add(AT.hill, "isle2", ridge(OLD.from, OLD.to, ridgeAt));
+  const gardens = times(74, (i) => ({ x: OLD.from + 24 + i * 11.2, up: ridgeAt(OLD.from + 24 + i * 11.2) + rnd(i, 53) * 3, r: rnd(i, 54) }));
+  to.rounds(AT.trees, "pine1", ...gardens.map(({ x, up, r }) => ({ x, up: up - 2, r: 5 + r * 4 })));
+  to.rounds(AT.trees + 0.1, "pine0", ...gardens.map(({ x, up, r }) => ({ x: x - 2, up: up + 1, r: 3 + r * 3 })));
+  for (const [from, to_] of [[96, 418], [616, 628], [786, 800]])
+    for (let x = from, i = from;x < to_; i += 1) {
+      const wide = 9 + rnd(i, 55) * 9;
+      house(to, { x, up: ridgeAt(x) * (0.45 + rnd(i, 56) * 0.4), wide, tall: 8 + rnd(i, 57) * 8, seed: i }, light);
+      x += wide + 1 + rnd(i, 58) * 5;
+    }
+  blueMosque(to, 520, 20, isLit);
+  ayasofya(to, 706, 21, isLit);
+  palace(to, 862, 24, isLit);
+  to.add(AT.front, "stone1", box(OLD.from + 20, 0, OLD.to - OLD.from - 44, 5.5), ...times(13, (i) => box(OLD.from + 40 + i * 64, 0, 9, 10)));
+}
+const hillAt = (x) => {
+  const t = (x - GALATA.from) / (GALATA.to - GALATA.from);
+  return 44 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.8;
+};
+function galata(to, light) {
+  const { isLit } = light;
+  to.add(AT.hill, "isle2", ridge(GALATA.from, GALATA.to, hillAt));
+  for (const [row, share] of [0.86, 0.5, 0.06].entries())
+    for (let x = GALATA.from + 8 + row * 2, i = row * 40;x < GALATA.to - 14; i += 1) {
+      const wide = 10 + rnd(i, 61) * 8;
+      const tall = 13 + rnd(i, 62) * 11;
+      if (rnd(i, 63) > 0.1)
+        house(to, { x, up: hillAt(x + wide / 2) * share, wide, tall, seed: 200 + i }, light);
+      else
+        to.add(AT.back + 0.3, "pine0", disc(x + wide / 2, hillAt(x) * share + 6, 7));
+      x += wide + 0.5;
+    }
+  const [x, up] = [GALATA.tower, hillAt(GALATA.tower) - 4];
+  to.add(AT.body, "stone0", `M${x - 14} ${n1(-up)}l1.6-62h24.8l1.6 62z`, box(x - 15.5, up + 62, 31, 4), box(x - 11, up + 66, 22, 15), box(x - 13, up + 81, 26, 3));
+  to.add(AT.shade, "stone1", `M${x + 4} ${n1(-up)}v-62h8.4l1.6 62z`, box(x + 4, up + 62, 11.5, 4), box(x + 4, up + 66, 7, 15), box(x + 4, up + 81, 9, 3));
+  to.add(AT.roof, "dome1", spire(x, up + 84, 29, 33), box(x - 0.6, up + 116, 1.2, 8));
+  to.add(AT.roof + 0.1, "dome0", `M${x - 14.5} ${n1(-up - 84)}l14.5-33 1 33z`);
+  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(5, (i) => `M${n1(x - 9.4 + i * 4.3)} ${n1(-up - 68)}v-7a1 1 0 0 1 2.2 0v7z`), ...[16, 30, 44].flatMap((h) => [box(x - 7, up + h, 2.2, 4.5), box(x + 1, up + h + 4, 2.2, 4.5)]));
+}
+function bridge(to, light) {
+  const { isLit } = light;
+  const { from, near, far, to: end, deck, tall } = BRIDGE;
+  const side = (x) => Math.min(1, Math.max(0, (x - 1900) / 260)) ** 0.8 * (64 + 14 * Math.sin(x / 190) + 6 * Math.sin(x / 67));
+  to.add(AT.haze, "isle0", `M1010 0q160-40 330-34t300-10 330 12 420-8 800 6V0z`);
+  to.add(AT.hill, "isle2", ridge(1900, 3200, side));
+  to.rounds(AT.trees, "pine1", ...times(70, (i) => ({ x: 1960 + i * 18, up: side(1960 + i * 18) * (0.3 + rnd(i, 64) * 0.7), r: 6 + rnd(i, 65) * 6 })));
+  times(44, (i) => house(to, { x: 1980 + i * 27, up: side(1980 + i * 27) * (0.1 + rnd(i, 66) * 0.6), wide: 12 + rnd(i, 67) * 8, tall: 11 + rnd(i, 68) * 8, seed: 400 + i }, light));
+  const mid = (near + far) / 2;
+  const sag = (x) => deck + 9 + (tall - deck - 12) * ((x - mid) / ((far - near) / 2)) ** 2;
+  to.add(AT.back, "stone1", box(from, deck - 4, end - from, 4.5), ...[1322, 1370, 1880, 1912].map((x) => box(x, 0, 4, deck - 2)));
+  to.draw(AT.back, "stone1", { wide: 0.8, alpha: 0.7 }, ...times(30, (i) => near + 14 + i * 14).filter((x) => x < far - 6).map((x) => line$2(x, deck, x, sag(x))));
+  to.draw(AT.back, "stone0", { wide: 1.8 }, `M${near} ${-tall + 2}Q${mid} ${-(2 * (deck + 9) - tall + 2)} ${far} ${-tall + 2}M${near} ${-tall + 2}L${from + 6} ${-deck}M${far} ${-tall + 2}L${end - 6} ${-deck}`);
+  for (const x of [near, far]) {
+    to.add(AT.back + 0.1, "stone0", box(x - 5, 0, 4, tall), box(x + 3, 0, 4, tall), ...[30, 92, 128].map((up) => box(x - 5, up, 12, 3.5)));
+    to.add(AT.back + 0.2, "stone1", box(x + 5, 0, 2, tall));
+  }
+  if (isLit)
+    to.add(AT.lamps, "lamp", ...times(Math.floor((end - from) / 21), (i) => disc(from + 8 + i * 21, deck + 2, 1.5)), ...[near, far].map((x) => disc(x + 1, tall + 3, 2)));
+}
+function ortakoy(to, isLit) {
+  const x = 1346;
+  to.add(AT.front, "stone0", box(x - 30, 0, 60, 4), box(x - 16, 4, 32, 30));
+  to.add(AT.front + 0.1, "stone1", box(x + 7, 4, 9, 30), box(x + 16, 0, 14, 4));
+  to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...[-12, -5, 2].flatMap((dx) => [`M${x + dx} -8v-9a2 2 0 0 1 4 0v9z`, `M${x + dx} -22v-6a2 2 0 0 1 4 0v6z`]));
+  cupola(to, x, 34, 14, 14, AT.front + 0.3);
+  for (const dx of [-22, 22])
+    minaret(to, { x: x + dx, tall: 56, wide: 3, galleries: 1 }, 4);
+}
+function farShore(sky, isSmall = false) {
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const light = { isLit, isSmall };
+  farMosque(to, 1012, 0.9);
+  oldCity(to, light);
+  galata(to, light);
+  bridge(to, light);
+  ortakoy(to, isLit);
+  return `<g transform="translate(0,${-SEA})">${to.svg()}</g>`;
+}
+const MAIDEN = { x: 1004, down: 44 };
+function maidenTower(sky) {
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const glass = isLit ? "lamp" : "dome1";
+  const roof = isWhite(sky) ? "sand1" : "roof";
+  to.add(0, "sea2", oval(0, -5, 86, 6));
+  to.add(1, "belly", `M-74 4q10-12 26-11h96q18 0 26 11z`);
+  to.add(2, "house", box(-58, 4, 112, 11), box(-46, 15, 50, 21), box(36, 15, 14, 13));
+  to.add(3, "stone1", box(-58, 4, 112, 3), box(-8, 15, 12, 21), box(45, 15, 5, 13));
+  to.add(3, roof, "M-50-36l9-9h37l9 9z", "M33-28l10-8 10 8z");
+  to.add(4, glass, ...[-41, -31, -21].map((x) => `M${x}-20v-8a2 2 0 0 1 4 0v8z`));
+  to.add(5, "house", box(2, 15, 26, 52), box(-1, 67, 32, 4), box(5, 71, 20, 14), box(3, 85, 24, 2.5));
+  to.add(6, "stone1", box(18, 15, 10, 52), box(20, 67, 11, 4), box(18, 71, 7, 14));
+  to.add(7, glass, ...[24, 42].map((up) => `M12-${up}v-7a2 2 0 0 1 4 0v7z`), ...[7.5, 13, 18.5].map((x) => box(x, 73, 3.6, 9)));
+  to.add(7, "dome1", `M4-87.5q2-12 11-15 9 3 11 15z`);
+  to.add(8, "dome0", `M4-87.5q2-12 11-15-1 8-3 15z`);
+  to.add(8, "iron", box(14.3, 102, 1.4, 21));
+  to.add(9, "roof", "M15.7-123h14v9h-14z");
+  return `<g transform="translate(${MAIDEN.x},${-SEA + MAIDEN.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-82 2h26m12 3h40m14-2h34m8-2h20"/></g>`;
+}
+const maidenLamp = (sky, isWorking) => isLampLit(sky) || isWorking ? lampOf({ x: MAIDEN.x + 15, up: SEA - MAIDEN.down + 78 }, isLampLit(sky)) : "";
+const FERRY$1 = { seconds: 420, late: 190, down: 15 };
+function ferry(sky, seconds) {
+  if (sky.weather === "storm" || sky.weather === "fog" && sky.phase === "night")
+    return "";
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const pane = isLit ? "lamp" : "sea2";
+  to.add(0, "iron", "M-60 4h116l6-11h-126z");
+  to.add(1, "house", "M-64-7h132l4-6h-138z", box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9));
+  to.add(2, "stone1", box(-56, 24, 108, 2), box(-48, 36, 86, 2), box(14, 47, 19, 1.6));
+  to.add(3, pane, ...times(16, (i) => box(-50 + i * 6.3, 16, 3.8, 5)), ...times(12, (i) => box(-42 + i * 6.3, 28.5, 3.8, 5)), box(18, 40.5, 11, 4));
+  to.add(4, "lamp", box(-14, 38, 11, 15));
+  to.add(5, "iron", box(-14.5, 51, 12, 5), box(24, 48, 1, 12), box(-40, 38, 1, 12));
+  to.add(5, "roof", "M-39-50h8v5h-8z");
+  const puffs = times(3, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="0" style="animation-delay:-${i * 2}s" d="M-9-60h0"/>`).join("");
+  return `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY$1.late) % FERRY$1.seconds}s"><g transform="translate(0,${-SEA + FERRY$1.down}) scale(.82)">${puffs}<g class="b-bob">${to.svg()}</g><path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`;
+}
+
 const EIGHTHS = 8;
 function litPart(phase, r) {
   if (phase === 0)
@@ -14037,6 +14340,70 @@ function litPart(phase, r) {
   const edge = Math.abs(turn * r).toFixed(1);
   const isCrescent = turn > 0;
   return `M0 ${-r}A${r} ${r} 0 0 ${isGrowing ? 1 : 0} 0 ${r}A${edge} ${r} 0 0 ${isGrowing === isCrescent ? 0 : 1} 0 ${-r}z`;
+}
+
+const lawnY = (x) => 200 + 4 * Math.sin(x / 310 + 0.6) + 1.5 * Math.sin(x / 97);
+const GIRTH = [1, 0.56, 0.3, 0.16, 0.085];
+function grow(into, at) {
+  const { x, up, turn, long, depth, seed } = at;
+  const [toX, toUp] = [x + Math.sin(turn) * long, up + Math.cos(turn) * long];
+  const bow = (rnd(seed, 81) - 0.5) * long * 0.28;
+  const way = depth < 3 ? n1 : n0;
+  const stroke = `M${way(x)} ${way(-up)}Q${way((x + toX) / 2 + bow)} ${way(-(up + toUp) / 2)} ${way(toX)} ${way(-toUp)}`;
+  into.strokes.set(depth, [...into.strokes.get(depth) ?? [], stroke]);
+  if (depth >= 2)
+    into.tips.push({ x: toX, up: toUp, size: long });
+  if (depth === GIRTH.length - 1)
+    return;
+  const arms = depth === 0 ? 4 : depth === 3 ? 2 : rnd(seed, 82) > 0.45 ? 3 : 2;
+  times(arms, (i) => {
+    const spread = depth === 0 ? 1.25 : 0.95;
+    const aside = ((i + 0.5) / arms - 0.5) * 2 * spread + (rnd(seed + i, 83) - 0.5) * 0.3;
+    grow(into, { x: toX, up: toUp, turn: turn * 0.72 + aside, long: long * (0.62 + rnd(seed + i, 84) * 0.18), depth: depth + 1, seed: seed * 3 + i * 7 + 1 });
+  });
+}
+const CROWN = {
+  spring: { share: 0.95, size: 0.46, inks: ["leaf1", "bloom", "bloom"] },
+  summer: { share: 1, size: 0.95, inks: ["leaf2", "leaf1", "leaf0"] },
+  autumn: { share: 0.62, size: 0.7, inks: ["leaf2", "leaf1", "leaf0"] },
+  winter: undefined
+};
+function leafy(to, { x, tall, seed, lean = 0 }, sky) {
+  const twigs = { strokes: new Map, tips: [] };
+  const up = lawnY(x) - 8;
+  grow(twigs, { x, up, turn: lean, long: tall * 0.34, depth: 0, seed });
+  const girth = tall * 0.062;
+  to.add(17, "sand2", oval(x + tall * 0.16, up - 3, tall * 0.3, tall * 0.035));
+  to.add(20, "wood", `M${n1(x - girth * 1.1)} ${n1(-up + 3)}q${n1(girth * 0.7)} -6 ${n1(girth * 0.65)}-22h${n1(girth * 0.9)}q0 16 ${n1(girth * 0.9)} 22z`);
+  const crown = isWhite(sky) ? undefined : CROWN[sky.season ?? "summer"];
+  for (const [depth, strokes] of twigs.strokes) {
+    if (crown !== undefined && depth === GIRTH.length - 1)
+      continue;
+    const wide = Math.max(1, Math.round(girth * (GIRTH[depth] ?? 0.1) * 2) / 2);
+    to.draw(20, "wood", { wide }, ...strokes);
+    if (isWhite(sky) && depth > 0 && depth < 4)
+      to.draw(21, "sand1", { wide: wide * 0.36 }, ...strokes.map((d) => d.replace(/^M(-?[\d.]+) (-?[\d.]+)Q(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/, (_, ...p) => {
+        const [a = 0, b = 0, c = 0, e = 0, f = 0, g = 0] = p.map(Number);
+        const high = wide * 0.36;
+        return `M${n1(a)} ${n1(b - high)}Q${n1(c)} ${n1(e - high)} ${n1(f)} ${n1(g - high)}`;
+      })));
+  }
+  if (crown === undefined) {
+    if (!isWhite(sky))
+      to.add(22, "roof", ...twigs.tips.filter((_, i) => rnd(i, 85) < 0.05).map((tip) => oval(tip.x, tip.up - 2, 1.6, 2.2)));
+    return;
+  }
+  const tips = twigs.tips.filter((_, i) => rnd(i, 86) < crown.share);
+  crown.inks.forEach((ink, k) => {
+    const shown = tips.filter((_, i) => k === 0 || i % (k + 1) === 0);
+    to.rounds(22 + k, ink, ...shown.map((tip, i) => ({ x: tip.x - k * tip.size * 0.16 + (rnd(i, 87) - 0.5) * 5, up: tip.up + k * tip.size * 0.2, r: Math.max(3, tip.size * crown.size * (1 - k * 0.28)) })));
+  });
+}
+function loneTree(sky) {
+  const to = sheet();
+  const tree = { x: 1488, tall: 236, seed: 11, lean: 0.06 };
+  leafy(to, tree, sky);
+  return `<g transform="translate(${-tree.x},${n1(lawnY(tree.x) - 8)})">${to.svg()}</g>`;
 }
 
 const LETTERS = {
@@ -14051,11 +14418,13 @@ const LETTERS = {
   r: "roof",
   p: "bloom",
   k: "wood",
-  b: "belly",
-  c: "cloud",
+  b: "stone1",
+  c: "stone0",
   i: "lit",
   y: "lamp",
-  a: "shallow"
+  a: "shallow",
+  x: "iron",
+  g: "pool"
 };
 const LOW = {
   tuft: ["....l....", ".l..l..m.", ".l..lm.m.", "dl.lmm.md", ".lmlmdmd.", "..lmmdd..", "...mdd..."],
@@ -14067,14 +14436,31 @@ const LOW = {
   rock: ["....cccc....", "..ccccccb...", ".ccccccbbb..", ".cccccbbbbcb", "cccccbbbbbbb"],
   drift: [".........kk.", "kk...kkkkk..", ".kkkkkkkk...", "uukkkuuuuuu."],
   flower: [".p...", "pyp.p", ".p.pyp", ".l..p", ".ll.l", "..ll."],
-  ripple: ["uuuuuuuuuuu"]
+  ripple: ["uuuuuuuuuuu"],
+  tulip: [".r.r.", ".rrr.", ".rrr.", "..m..", "m.m.m", ".mmm."],
+  daisy: [".w...", "wyw.w", ".w.wyw", ".m..w", ".mm.m", "..mm."],
+  leaves: ["...y....", ".ry..r..", "rrr.yrl.", ".r.yyll."],
+  cone: ["..k..", ".kuk.", "kukuk", ".kuk.", "..k.."],
+  twig: [".......k..", "k..kkkkk..", ".kkk...kk.", "kk.......k"],
+  blades: ["u...u.....u", ".u.u.u...u.", ".uuuuuu.uu."],
+  puddle: ["..ggggggg...", "gggwwwgggggg", ".ggggggwwgg."]
 };
-const SNOWED = ["tuft", "rock", "drift", "sprig"];
+const SNOWED = ["tuft", "rock", "drift", "sprig", "twig"];
 const WARM = ["spring", "summer", undefined];
+const IN_SEASON = { spring: ["tulip", "daisy"], summer: ["daisy", "flower"], autumn: ["leaves", "cone"], winter: ["cone", "sprig"] };
+const IN_PARK = {
+  shell: (season) => IN_SEASON[season][0],
+  star: (season) => IN_SEASON[season][0],
+  conch: (season) => IN_SEASON[season][1],
+  drift: () => "twig",
+  ripple: () => "blades"
+};
 function lying(thing, sky) {
-  if (sky.weather === "snow")
-    return SNOWED.includes(thing) ? thing : undefined;
-  return thing === "flower" && !WARM.includes(sky.season) ? "sprig" : thing;
+  const isWet = sky.weather === "rain" || sky.weather === "storm";
+  const own = isBeach(sky) ? thing : isWet && thing === "ripple" ? "puddle" : IN_PARK[thing]?.(sky.season ?? "summer") ?? thing;
+  if (isWhite(sky))
+    return SNOWED.includes(own) ? own : undefined;
+  return own === "flower" && !WARM.includes(sky.season) ? "sprig" : own;
 }
 
 const BOATS = [{ seconds: 420, late: 190, down: 18, size: 1.15 }, { seconds: 640, late: 250, down: 5, size: 0.6 }];
@@ -14111,12 +14497,12 @@ function tinted(hex, { turn, keep }) {
   return hexOfLch({ l: ink.l, c: ink.c * kept, h: ink.h + cool * turn });
 }
 const tintAll = (inks, shift) => Object.fromEntries(Object.entries(inks).map(([name, [color, alpha]]) => [name, [tinted(color, shift), alpha]]));
-const LANDS = /^(isle|lit\d|sea|wave|shallow|sand|leaf|house|roof|sail|lamp|sun|halo)/;
+const LANDS = /^(isle|lit\d|sea|wave|shallow|sand|leaf|house|roof|sail|lamp|sun|halo|stone|rose|dome|pine|pave|wood)/;
 const LAND_TURN = 0.25;
 function lookOf(key, base, sides, shift) {
   const made = new Map;
   const inks = (sky, scheme) => {
-    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? ""].join(" ");
+    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? "", isBeach(sky), isWhite(sky)].join(" ");
     const known = made.get(name);
     if (known !== undefined)
       return known;
@@ -14231,6 +14617,9 @@ const ISLES = { scale: 0.22, x: 8, from: 160 };
 const CAPE = { scale: 0.25, from: 1130, at: 0.36 };
 const BOAT = { scale: 0.34, at: 0.2, down: 2 };
 const PALMS = { scale: 0.34, from: 1470, room: 58 };
+const CITY = { scale: 0.24, x: 0, from: 330 };
+const FERRY = { scale: 0.24, x: 96 };
+const TREE = { scale: 0.23, in: 27 };
 const WAVE_EVERY = 15;
 function water(sky, width) {
   const waves = times(Math.round(width / WAVE_EVERY), (i) => {
@@ -14242,11 +14631,24 @@ function water(sky, width) {
   const road = isDullOf(sky.weather) ? "" : `<path class="s-road" fill="none" stroke-width="1.1" stroke-linecap="round" d="${times(7, (i) => `M${n1(at - 3 - i * 0.9 + (rnd(i, 12) - 0.5) * 5)} ${n1(HORIZON + 1.5 + i * 2)}h${n1(6 + i * 1.8 * rnd(i, 11))}`).join("")}"/>`;
   return `${downward("vs-sea", [[0, "sea0"], [0.45, "sea1"], [1, "sea2"]])}<rect y="${HORIZON}" width="${width}" height="${SAND - HORIZON + 4}" fill="url(#vs-sea)"/><path class="s-wave" fill="none" stroke-width=".9" stroke-linecap="round" opacity=".75" d="${waves}"/>${road}`;
 }
+function across(sky, width, isWorking) {
+  if (sky.where === "istanbul") {
+    const way = ferry(sky, 0);
+    return `${small(farShore(sky, true) + maidenTower(sky) + maidenLamp(sky, isWorking), CITY)}${way === "" ? "" : small(way, { ...FERRY, from: 0 })}`;
+  }
+  const { still, live } = cape(sky, isWorking);
+  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`;
+}
 const edge = (width, up) => times(Math.ceil(width / STEP) + 1, (i) => `${i === 0 ? "M" : "L"}${i * STEP} ${n1(sandY(i * STEP) - up)}`).join("");
 const beach = (width, height) => {
   const under = (up) => `${edge(width, up)}V${height}H0z`;
   return `<path class="f-shallow" d="${under(3.4)}"/><path class="s-foam" fill="none" stroke-width="1.3" stroke-linecap="round" d="${edge(width, 3.2)}"/><path class="f-sand2" d="${under(1)}"/>${downward("vs-sand", [[0, "sand1"], [0.5, "sand0"], [1, "sand0"]])}<path fill="url(#vs-sand)" d="${under(0)}"/>`;
 };
+const park = (sky, width, height) => {
+  const under = (up) => `${edge(width, up)}V${height}H0z`;
+  return `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? "sand1" : "pave"}" d="${under(2.8)}"/>${downward("vs-sand", [[0, "sand1"], [0.5, "sand0"], [1, "sand0"]])}<path fill="url(#vs-sand)" d="${under(0)}"/>`;
+};
+const standing = (sky, width, height) => isBeach(sky) ? `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>` : `<g transform="translate(${width - TREE.in},57) scale(${TREE.scale})">${loneTree(sky)}</g>`;
 const LIES = ["tuft", "shell", "pebbles", "star", "sprig", "drift", "flower", "conch", "rock"];
 const APART = { first: 16, least: 30, more: 26 };
 const DOT = 1;
@@ -14297,13 +14699,12 @@ function shoreOf({ width, height, sky, ground, isWorking, isPath = false }) {
     sky.phase === "night" && !isDullOf(sky.weather) ? stars(width) : "",
     light(sky, width),
     clouds(sky, width),
-    small(isles(), ISLES),
+    sky.where === "istanbul" ? "" : small(isles(), ISLES),
     water(sky, width),
-    small(cape(sky, isWorking), { ...CAPE, x: width * CAPE.at }),
-    `<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`,
+    across(sky, width, isWorking),
     fog(sky, width),
-    beach(width, height),
-    `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>`,
+    isBeach(sky) ? beach(width, height) : park(sky, width, height),
+    standing(sky, width, height),
     pixels(things.behind)
   ].join("");
   const front = (isPath ? "" : pixels(things.before)) + air(sky, width, height);
@@ -14362,6 +14763,10 @@ const otherOf = (chat) => ({
 });
 const PHASES = ["dawn", "day", "dusk", "night"];
 const WEATHERS = ["clear", "cloudy", "overcast", "fog", "rain", "snow", "storm"];
+const SEASONS = ["spring", "summer", "autumn", "winter"];
+const WHERES = ["istanbul", "tropic", "north", "coast"];
+const FORCES = [0, 1, 2];
+const isMoon = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 8;
 function skyIn(value) {
   const sky = objOf(value);
   const at = sky?.at;
@@ -14369,7 +14774,16 @@ function skyIn(value) {
     return;
   if (sky.weather !== undefined && !WEATHERS.includes(sky.weather))
     return;
-  return { phase: sky.phase, at, ...sky.weather === undefined ? {} : { weather: sky.weather } };
+  return {
+    phase: sky.phase,
+    at,
+    ...sky.weather === undefined ? {} : { weather: sky.weather },
+    ...SEASONS.includes(sky.season) ? { season: sky.season } : {},
+    ...WHERES.includes(sky.where) ? { where: sky.where } : {},
+    ...FORCES.includes(sky.force) ? { force: sky.force } : {},
+    ...isMoon(sky.moon) ? { moon: sky.moon } : {},
+    ...typeof sky.isWhite === "boolean" ? { isWhite: sky.isWhite } : {}
+  };
 }
 function chatsOf(kept, now) {
   const project = textOf$1(objOf(kept.self)?.project);

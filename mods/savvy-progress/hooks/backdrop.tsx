@@ -21,7 +21,7 @@ import type { Sky } from './sun'
 // the drawing made again: `crab` when the session starts or ends a turn, `skyStep` when the sun has moved on.
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const skyStep = atom({ plugin: 'savvy-progress', key: 'skyStep' } as const, '')
-// The sky the backdrop shows (its phase, the sun's step, the weather), for the modz panel's village to show the same
+// The sky the backdrop shows (its phase, the sun's step, the weather, the place and the season), for the modz panel's village to show the same
 // one. Written only when it changes: a couple of times an hour.
 const shownSky = atom({ plugin: 'savvy-progress', key: 'sky' } as const, null as Sky | null)
 // What the look in use mixes the sky over, written by skins as it paints the look: written, the sky is drawn again.
@@ -71,8 +71,13 @@ function later($: EngineInterface, failure: string, write: () => Promise<void>):
   $.clock.after(0, () => void write().catch((cause: unknown) => $.ui.log(`savvy-progress: ${failure}: ${String(cause)}`, { to: 'debug' })))
 }
 
-// What the village is told: the sky as drawn, the sun's place in the backdrop's own steps.
-const toldOf = (sky: Sky): Sky => ({ phase: sky.phase, at: Math.round(sky.at * ARC_STEPS) / ARC_STEPS, ...(sky.weather === undefined ? {} : { weather: sky.weather }) })
+// What the village is told: the sky as drawn with its place and season, the sun's place in the backdrop's own steps.
+const toldOf = ({ phase, at, weather, season, where, force, moon, isWhite }: Sky): Sky => {
+  const all = { phase, at: Math.round(at * ARC_STEPS) / ARC_STEPS, weather, season, where, force, moon, isWhite }
+
+  // State is kept as JSON, which has no undefined: what is not known is not told.
+  return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined)) as Sky
+}
 
 async function tell($: EngineInterface, sky: Sky): Promise<void> {
   const told = toldOf(sky)

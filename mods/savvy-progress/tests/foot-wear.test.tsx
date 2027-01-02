@@ -64,20 +64,22 @@ test('wear: a finished plan has everybody cheer, without their work and never ov
   }
 })
 
-test('life: a turtle crosses the sand now and then on a dry day, from end to end, and never by night', () => {
-  const at = (t: number, sky: Partial<SceneSpec['sky']> = {}): number | undefined => {
-    const spec = scene(sky)
-    const props = footOf(spec, COLS)
-    const life = { cols: COLS, laid: laidOf(props), air: props.air, inks: groundSeen(spec.sky, 'dark', null), isLively: true }
-    const surface = { elements: { Box: 'Box', Text: 'Text' }, state: { t, ref: { props: life, beat: 0 } }, setState: () => undefined, every: () => () => undefined }
-    const tree = JSON.stringify((Life as unknown as (props: unknown, surface: unknown) => unknown)(life, surface))
-    const from = tree.indexOf('"key":"turtle-0"')
+// Who crosses: a turtle the beach, a cat the park.
+for (const [who, where] of [['turtle', 'tropic'], ['cat', 'istanbul']] as const)
+  test(`life: a ${who} crosses the scene now and then on a dry day, from end to end, and never by night`, () => {
+    const at = (t: number, sky: Partial<SceneSpec['sky']> = {}): number | undefined => {
+      const spec = scene({ where, ...sky })
+      const props = footOf(spec, COLS)
+      const life = { cols: COLS, laid: laidOf(props), air: props.air, inks: groundSeen(spec.sky, 'dark', null), isLively: true }
+      const surface = { elements: { Box: 'Box', Text: 'Text' }, state: { t, ref: { props: life, beat: 0 } }, setState: () => undefined, every: () => () => undefined }
+      const tree = JSON.stringify((Life as unknown as (props: unknown, surface: unknown) => unknown)(life, surface))
+      const from = tree.indexOf(`"key":"${who}-0"`)
 
-    return from < 0 ? undefined : Number(/"left":([0-9.]+)/.exec(tree.slice(from))?.[1])
-  }
-  const seen = Array.from({ length: 1000 }, (_, i) => at(i * 12))
-  const shown = seen.filter(x => x !== undefined)
-  expect([shown.length > 60, shown.length < 400]).toEqual([true, true])
-  expect([Math.min(...shown) < 12, Math.max(...shown) > COLS - 16]).toEqual([true, true])
-  expect(at(seen.findIndex(x => x !== undefined) * 12 + 120, { phase: 'night' })).toBeUndefined()
-})
+      return from < 0 ? undefined : Number(/"left":([0-9.]+)/.exec(tree.slice(from))?.[1])
+    }
+    const seen = Array.from({ length: 1000 }, (_, i) => at(i * 12))
+    const shown = seen.filter(x => x !== undefined)
+    expect([shown.length > 60, shown.length < 400]).toEqual([true, true])
+    expect([Math.min(...shown) < 12, Math.max(...shown) > COLS - 16]).toEqual([true, true])
+    expect(at(seen.findIndex(x => x !== undefined) * 12 + 120, { phase: 'night' })).toBeUndefined()
+  })

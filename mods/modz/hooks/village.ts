@@ -12,7 +12,7 @@ import { dressIn, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
 import { skyOf } from '../../savvy-progress/hooks/sun'
-import type { Sky } from '../../savvy-progress/hooks/sun'
+import type { Force, Season, Sky, Where } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
 import { elapsedText } from './now'
 import { FOOT_Y, shoreOf } from './village-shore'
@@ -114,6 +114,10 @@ const otherOf = (chat: Obj): VillageChat => ({
 
 const PHASES: readonly unknown[] = ['dawn', 'day', 'dusk', 'night']
 const WEATHERS: readonly unknown[] = ['clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
+const SEASONS: readonly unknown[] = ['spring', 'summer', 'autumn', 'winter']
+const WHERES: readonly unknown[] = ['istanbul', 'tropic', 'north', 'coast']
+const FORCES: readonly unknown[] = [0, 1, 2]
+const isMoon = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 8
 
 /** The backdrop's sky as savvy-progress keeps it (`sky`), or none where the value is not one. */
 export function skyIn(value: unknown): Sky | undefined {
@@ -122,7 +126,17 @@ export function skyIn(value: unknown): Sky | undefined {
   if (sky === null || !PHASES.includes(sky.phase) || typeof at !== 'number' || !(at >= 0 && at <= 1)) return undefined
   if (sky.weather !== undefined && !WEATHERS.includes(sky.weather)) return undefined
 
-  return { phase: sky.phase as Sky['phase'], at, ...(sky.weather === undefined ? {} : { weather: sky.weather as Sky['weather'] }) }
+  // What else it says is taken where it is known: a version that says less, or more, still has its hour and its weather.
+  return {
+    phase: sky.phase as Sky['phase'],
+    at,
+    ...(sky.weather === undefined ? {} : { weather: sky.weather as Sky['weather'] }),
+    ...(SEASONS.includes(sky.season) ? { season: sky.season as Season } : {}),
+    ...(WHERES.includes(sky.where) ? { where: sky.where as Where } : {}),
+    ...(FORCES.includes(sky.force) ? { force: sky.force as Force } : {}),
+    ...(isMoon(sky.moon) ? { moon: sky.moon as number } : {}),
+    ...(typeof sky.isWhite === 'boolean' ? { isWhite: sky.isWhite } : {}),
+  }
 }
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */

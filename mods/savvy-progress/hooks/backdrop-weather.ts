@@ -4,73 +4,64 @@ import type { Weather } from './weather'
 
 // What the weather does in the air behind the chat (backdrop-scene.ts): rain, snow, wind, lightning, and the fog over the
 // sea. Words lie over all of it, so nothing is loud. What falls is
-// drawn once on a tile and laid over the window in two or three sheets, near and far, and each sheet moves as one:
+// drawn once on a tile and laid over the window in one sheet, which moves as one:
 // seventy drops each on a clock of its own were seventy things to move at every frame (the owner's laptop lagged).
 // What falls is laid in the window's own px, over as much as a big window shows; fog is px up from the window's foot.
 
 const W = 3200
 const H = 1500
 
-// A sheet of what falls: its tile, how many of them on it, how long a tile's fall takes, and how it is drawn.
-type Sheet = { wide: number; tall: number; count: number; seconds: number; draw: string; size: readonly [least: number, more: number] }
-const RAIN: readonly Sheet[] = [
-  { wide: 370, tall: 470, count: 24, seconds: 0.95, draw: 'b-drop b-rfar', size: [13, 9] },
-  { wide: 590, tall: 640, count: 16, seconds: 0.8, draw: 'b-drop b-rnear', size: [26, 16] },
-]
-const STORM: readonly Sheet[] = [
-  { wide: 330, tall: 470, count: 30, seconds: 0.72, draw: 'b-drop b-rfar', size: [16, 10] },
-  { wide: 530, tall: 640, count: 24, seconds: 0.6, draw: 'b-drop b-rnear', size: [32, 20] },
-]
-const SNOW: readonly Sheet[] = [
-  { wide: 310, tall: 420, count: 26, seconds: 26, draw: 'b-flake b-sfar', size: [0, 0] },
-  { wide: 450, tall: 560, count: 19, seconds: 21, draw: 'b-flake b-smid', size: [0, 0] },
-  { wide: 690, tall: 740, count: 13, seconds: 17, draw: 'b-flake b-snear', size: [0, 0] },
-]
-const FALLS: Partial<Record<Weather, readonly Sheet[]>> = { rain: RAIN, storm: STORM, snow: SNOW }
+// What falls, drawn once on a tile: how long a tile's fall takes, and its drops or flakes by how near they are, each as
+// how many, how long (none: a flake) and how it is drawn. Near and far fall together in one sheet: every sheet is as big
+// as the window and blended anew at every frame, and three of them halved how smoothly the chat scrolls.
+type Lot = { count: number; draw: string; size: readonly [least: number, more: number] }
+type Fall = { wide: number; tall: number; seconds: number; lots: readonly Lot[] }
+const flakes = (count: number, draw: string): Lot => ({ count, draw, size: [0, 0] })
+const FALLS: Partial<Record<Weather, Fall>> = {
+  rain: { wide: 610, tall: 620, seconds: 0.8, lots: [{ count: 52, draw: 'b-drop b-rfar', size: [13, 9] }, { count: 18, draw: 'b-drop b-rnear', size: [26, 16] }] },
+  storm: { wide: 570, tall: 620, seconds: 0.6, lots: [{ count: 68, draw: 'b-drop b-rfar', size: [16, 10] }, { count: 28, draw: 'b-drop b-rnear', size: [32, 20] }] },
+  snow: { wide: 690, tall: 720, seconds: 24, lots: [flakes(84, 'b-flake b-sfar'), flakes(36, 'b-flake b-smid'), flakes(13, 'b-flake b-snear')] },
+}
+// How much of it falls when it is light, plain and heavy.
+const FORCE = [0.45, 1, 1.7] as const
 // How far the wind pushes what falls aside for each px it falls; a flake goes further than a drop.
 const LEAN: Record<Wind, { drop: number; flake: number }> = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } }
 
 // What falls moves this many times in a beat: rain at a film's pace, slow snow at half of it. All of it lands on the one
-// beat, so its sheets are painted in the same frames and not each in its own.
+// beat, so it is painted in the frames the rest is painted in.
 const FASTER = { drop: 3, flake: 2, breeze: 3 }
-const falls = (seconds: number, faster: number): string => {
-  // An even number, so at rest, at half of it, the sheets still move together.
-  const steps = 2 * Math.round((seconds * BEAT * faster) / 2)
+// Snow goes from side to side on its way down, this many px at each eighth of it; rain goes straight.
+const SWAY = [0, 9, 13, 9, 0, -9, -13, -9]
+const falls = (seconds: number, isSnow: boolean): string => {
+  const faster = FASTER[isSnow ? 'flake' : 'drop']
+  const parts = isSnow ? SWAY.length : 1
+  // An even number, so at rest, at half of it, it still lands on the beat.
+  const steps = 2 * Math.round((seconds * BEAT * faster) / parts / 2)
 
-  return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`
+  return `${isSnow ? 'b-snow' : 'b-fall'} ${Number(((steps * parts) / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`
 }
-// A flake's sway from side to side, in px.
-const SWAY = [-13, -9, 0, 9, 13, 9, 0, -9]
-const swayOf = (i: number): string => loopIn('b-float', 16 + i * 4, SWAY.length)
 
-// Every drop of a tile as one path: straight down, since the whole sheet leans; a flake is a stroke of no length,
+// Every drop of a lot as one path: straight down, since the whole sheet leans; a flake is a stroke of no length,
 // which a round cap makes a dot.
-const tilePath = ({ wide, tall, count, size }: Sheet, salt: number): string =>
+const lotPath = ({ count, size }: Lot, { wide, tall }: Fall, salt: number): string =>
   Array.from({ length: count }, (_, i) => {
     const long = Math.round(size[0] + rnd(i, salt + 2) * size[1])
 
     return `M${Math.round(((i + rnd(i, salt)) * wide) / count)} ${Math.round(12 + rnd(i, salt + 1) * (tall - long - 24))}v${long}`
   }).join('')
 
-/** What falls from `sky`, in sheets that each move by one tile and begin again unseen; '' when nothing does. */
-export function falling({ weather, wind = 0 }: Sky, name = 'b-f'): string {
-  const sheets = weather === undefined ? undefined : FALLS[weather]
-  if (sheets === undefined) return ''
+/** What falls from `sky`, one sheet that moves by its tile and begins again unseen; '' when nothing does. */
+export function falling({ weather, wind = 0, force = 1 }: Sky, name = 'b-f'): string {
+  const fall = weather === undefined ? undefined : FALLS[weather]
+  if (fall === undefined) return ''
   const isSnow = weather === 'snow'
   const lean = LEAN[wind][isSnow ? 'flake' : 'drop']
+  const { wide, tall } = fall
+  const aside = Math.round(lean * tall)
+  const drawn = fall.lots.map((lot, i) => `<path class="${lot.draw} s-${isSnow ? 'flake' : 'rain'}" d="${lotPath({ ...lot, count: Math.round(lot.count * (FORCE[force] ?? 1)) }, fall, 41 + i * 5)}"/>`).join('')
 
-  return sheets
-    .map((sheet, i) => {
-      const id = `${name}-${i}`
-      const { wide, tall } = sheet
-      const aside = Math.round(lean * tall)
-      // The tile leans by a skew, so falling along the lean by one tile's height lands on the same picture.
-      const pattern = `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)"><path class="${sheet.draw} s-${isSnow ? 'flake' : 'rain'}" d="${tilePath(sheet, 41 + i * 5)}"/></pattern>`
-      const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(sheet.seconds, FASTER[isSnow ? 'flake' : 'drop'])}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`
-
-      return pattern + (isSnow ? `<g class="b-float" style="${swayOf(i)}">${sheetRect}</g>` : sheetRect)
-    })
-    .join('')
+  // The tile leans by a skew, so falling along the lean by one tile's height lands on the same picture.
+  return `<pattern id="${name}-all" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)">${drawn}</pattern><rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(fall.seconds, isSnow)}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${name}-all)"/>`
 }
 
 // The wind itself, where one sees it: a few long breaths that curl and are gone, more of them the harder it blows.
@@ -98,7 +89,8 @@ const SWELL = { every: 520, wide: 480 }
 export function fogBanks(wide = W): string {
   const swells = (up: number, tall: number, salt: number): string =>
     Array.from({ length: Math.ceil((wide + 2 * FOG_REACH) / SWELL.every) }, (_, i) => `<ellipse cx="${Math.round(-FOG_REACH + (i + rnd(i, salt) * 0.5) * SWELL.every)}" cy="${Math.round(-up + (rnd(i, salt + 1) - 0.5) * 30)}" rx="${SWELL.wide}" ry="${Math.round(tall * (0.45 + rnd(i, salt + 2) * 0.3))}" fill="url(#b-fog)"/>`).join('')
-  const banks = BANKS.map(([up, tall], i) => `<g class="b-bank" style="animation-delay:-${i * 31}s">${swells(up, tall, 71 + i * 3)}</g>`).join('')
+  // The banks drift as one: each by itself would be one more layer as wide as the window.
+  const banks = `<g class="b-bank">${BANKS.map(([up, tall], i) => swells(up, tall, 71 + i * 3)).join('')}</g>`
   const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="c-fog" stop-opacity="0"/><stop offset=".65" class="c-fog" stop-opacity=".7"/><stop offset="1" class="c-fog" stop-opacity="0"/></linearGradient><rect y="${-HAZE.top}" width="100%" height="${HAZE.top - HAZE.foot}" fill="url(#b-haze)"/>`
 
   return `${outward('b-fog', [[0, 'fog', 0.9], [0.5, 'fog', 0.5], [1, 'fog', 0]])}${haze}${banks}`
@@ -108,7 +100,7 @@ export function fogBanks(wide = W): string {
 export const weatherCss = `.b-drop,.b-flake,.b-breeze{fill:none;stroke-linecap:round}.b-rfar{stroke-width:1.4;opacity:.45}.b-rnear{stroke-width:2;opacity:.7}
 .b-sfar{stroke-width:3;opacity:.5}.b-smid{stroke-width:4.6;opacity:.75}.b-snear{stroke-width:7;opacity:.9}
 @keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
-@keyframes b-float{${[...SWAY, SWAY[0]].map((x, i) => `${(i * 100) / SWAY.length}%{transform:translateX(${x}px)}`).join('')}}
+@keyframes b-snow{${[...SWAY, 0].map((x, i) => `${(i * 100) / SWAY.length}%{transform:translate(calc(var(--b-x)*${i / SWAY.length} + ${x}px),calc(var(--b-y)*${i / SWAY.length}))}`).join('')}}
 .b-breeze{stroke-width:2.4;opacity:0}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%{transform:translateX(-160px);opacity:.5}50%{transform:translateX(480px);opacity:.5}75%{transform:translateX(1140px);opacity:.25}100%{transform:translateX(1500px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s steps(1,end) infinite}@keyframes b-sheet{0%,87%{opacity:0}87.5%{opacity:.7}88.5%{opacity:.1}90%{opacity:.45}91%,100%{opacity:0}}
 .b-bank{${loopIn('b-bank', 92, 2)}}@keyframes b-bank{50%{transform:translateX(150px)}}

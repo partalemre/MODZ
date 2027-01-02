@@ -1,13 +1,13 @@
 // Where the foot scene's landmarks stand (a parasol or a beached boat, a campfire, a sandcastle with a gull about it) and
 // what they look like. Every drawer of the scene works the same places out from the same facts, so the flames burn on
 // their wood and nothing grows in the castle. A place too full for one of them simply goes without it.
-import { isSnowy } from './foot-air'
 import type { Air } from './foot-air'
 import { cellWidth, dotOf } from './foot-grain'
 import { FLAG, STUD, crabGround, flagWide, isStudded, layout } from './foot-lay'
 import type { Laid } from './foot-lay'
 import { meets, seeded } from './foot-sprite'
 import { BIG } from './shore-things'
+import { isBeach, isWhite } from './sun'
 import type { Big } from './shore-things'
 
 type Span = [from: number, to: number]
@@ -43,12 +43,15 @@ export type Mark = keyof typeof MARKS
 export type Landmarks = Partial<Record<Mark, number>>
 
 const WARM: readonly Air['season'][] = ['spring', 'summer']
-/** What stands at a landmark's place: under a warm dry sky a parasol, else a boat drawn up; in snow a crab of snow. */
+// The park's own: a cat, a simit seller's cart with the gulls about it, a chestnut roaster's brazier.
+const IN_PARK: Readonly<Record<Mark, Big>> = { shade: 'cat', castle: 'cart', fire: 'brazier' }
+/** What stands at a landmark's place: on a beach a parasol under a warm dry sky, else a boat drawn up, a sandcastle and a
+ *  campfire; in the park its own; in snow a crab of snow. */
 export const standing = (mark: Mark, air: Air): Big =>
-  mark === 'shade' ? (WARM.includes(air.season) && !isSnowy(air) ? 'umbrella' : 'boat') : mark === 'castle' && isSnowy(air) ? 'snowcrab' : mark
+  mark === 'castle' && isWhite(air) ? 'snowcrab' : !isBeach(air) ? IN_PARK[mark] : mark === 'shade' ? (WARM.includes(air.season) && !isWhite(air) ? 'umbrella' : 'boat') : mark
 
-/** Over the box's edge, how high a campfire's wood lies: the flames burn from there (hooks/foot-life.tsx). */
-export const hearth = (): number => MARKS.fire.lift + (BIG.fire.length - 1) * dotOf(MARKS.fire.dot)
+/** Over the box's edge, how high a fire's wood or its brazier reaches: the flames burn from there (hooks/foot-life.tsx). */
+export const hearth = (air: Air): number => MARKS.fire.lift + (BIG[standing('fire', air)].length - 1) * dotOf(MARKS.fire.dot)
 
 const TRIES = 24
 // In the order they are placed, each with its own tries.

@@ -945,7 +945,7 @@ const familyOf = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCas
 const CELL$1 = { fable: 2, mythos: 2, opus: 1.5, sonnet: 1.5, haiku: 1 };
 const PLAIN = 1.5;
 const LEAD_SIZE = 2;
-const sizeOf$2 = (who) => {
+const sizeOf$3 = (who) => {
   const family = familyOf(who.model);
   return family === undefined ? PLAIN : CELL$1[family];
 };
@@ -1171,9 +1171,9 @@ function withStates(list, at) {
   return isMoved ? next : list;
 }
 const crewStateOf = (a) => a.crew ?? stateOf$3(a, lastHeard(a));
-const kindOf$5 = (a) => crewStateOf(a).kind;
-const isWorking$1 = (a) => kindOf$5(a) === "working";
-const isOpen = (a) => OPEN.includes(kindOf$5(a));
+const kindOf$4 = (a) => crewStateOf(a).kind;
+const isWorking$1 = (a) => kindOf$4(a) === "working";
+const isOpen = (a) => OPEN.includes(kindOf$4(a));
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own$1 = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -2002,7 +2002,7 @@ const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "un
 const WAITS$1 = new Set(["sleep"]);
 const MARKERS = new Set(["echo", "printf"]);
 const isWait = (call) => WAITS$1.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-const HEAVY = new Set(["edit", "delete"]);
+const HEAVY$1 = new Set(["edit", "delete"]);
 const FETCHES = new Set(["curl", "wget"]);
 const INLINE_DEPTH = 3;
 const isSilent$1 = (call) => SILENT.has(base(call.name));
@@ -2016,13 +2016,13 @@ function teeOf(call, before) {
   const isFedText = before.every((other) => WRITERS.has(base(other.name)));
   return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
 }
-const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY$1.has(commandKind(call));
 const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
 function leadOf$2(pipe) {
   const plain = pipe.map(callOf).filter((call) => call !== null);
   const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
   const working = calls.filter((call) => !isShaping(call) && !isSilent$1(call) && !(calls.length > 1 && isWait(call)));
-  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY$1.has(commandKind(call)));
   const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
   return heaviest ?? working[0] ?? calls[0] ?? null;
 }
@@ -2065,7 +2065,7 @@ const fieldOf$2 = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$4(tool, input) {
+function kindOf$3(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf$2(input, "command"));
   const reached = tool.startsWith("mcp__") ? own$1(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
@@ -2510,7 +2510,7 @@ const FROM$1 = {
   plan: "other"
 };
 const MESSAGE = /SendMessage|transceiver|send_message|start_session|slack|(^|_)(send|reply|ask|inbox)$/i;
-const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM$1[kindOf$4(tool, input)] ?? "other";
+const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM$1[kindOf$3(tool, input)] ?? "other";
 const IS_HANDS_ON = {
   read: false,
   search: false,
@@ -2690,7 +2690,7 @@ function tradeOfCall(tool, input) {
   const named = BY_NAME.find(([, pattern]) => pattern.test(tool) || pattern.test(fieldOf$1(input, "skill")));
   if (named)
     return named[0];
-  const kind = kindOf$4(tool, input);
+  const kind = kindOf$3(tool, input);
   if (kind === "ask" || kind === "wait")
     return null;
   if (workKindOf(tool, input) === "message")
@@ -2738,7 +2738,7 @@ const OUTSIDE = [
 let isDimiOn = false;
 const setDimiOn = (isOn) => void (isDimiOn = isOn);
 const known$2 = () => OUTSIDE.filter((kind) => kind.isOptIn !== true || isDimiOn);
-const kindOf$3 = (worker) => OUTSIDE.find((k) => k.worker === worker);
+const kindOf$2 = (worker) => OUTSIDE.find((k) => k.worker === worker);
 function argOf(command, flags) {
   const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
   return m ? m[1] ?? m[2] ?? m[3] : undefined;
@@ -2844,7 +2844,7 @@ const SHELLS = ["Bash", "PowerShell"];
 const isShell = (tool) => SHELLS.includes(tool);
 const isInBackground = (result) => typeof result?.backgroundTaskId === "string";
 function outsideCall(a, { call, at, result, isClosed }) {
-  const kind = a.outside && kindOf$3(a.outside.worker);
+  const kind = a.outside && kindOf$2(a.outside.worker);
   const command = typeof call.command === "string" ? call.command : "";
   if (!a.outside || !kind || !isShell(call.tool) || !kind.isCommand(command))
     return a;
@@ -2874,7 +2874,7 @@ const specOf$1 = (o, t) => [o.model === undefined ? "" : workerModelName(o.model
 const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
-  const kind = o && kindOf$3(o.worker);
+  const kind = o && kindOf$2(o.worker);
   if (!o || !kind)
     return;
   const words = t.outside;
@@ -3243,7 +3243,7 @@ const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 let latest;
 let onBusy;
 const sent = new Map;
-const isMoving = (run) => kindOf$5(run) === "working" || kindOf$5(run) === "silent";
+const isMoving = (run) => kindOf$4(run) === "working" || kindOf$4(run) === "silent";
 async function crewNow($) {
   if (latest !== undefined)
     return latest;
@@ -3542,7 +3542,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => kindOf$5(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$4(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -3685,7 +3685,7 @@ function paneDataOf(state) {
 }
 const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
 const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$5(a) === kind).length;
+  const count = (kind) => crew.filter((a) => kindOf$4(a) === kind).length;
   return {
     total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
     running: count("working"),
@@ -3738,7 +3738,7 @@ const whyOf$1 = (d) => {
 
 const NEAR_DONE = 0.99;
 const PERCENT = 100;
-const isBusy = (a) => kindOf$5(a) === "working" || kindOf$5(a) === "silent";
+const isBusy = (a) => kindOf$4(a) === "working" || kindOf$4(a) === "silent";
 const partialOf = (a) => {
   if (!isBusy(a))
     return null;
@@ -4401,8 +4401,24 @@ const spanText = (ms) => {
   return words.seconds(s);
 };
 
+const ISTANBUL = { lat: [40.75, 41.45], lon: [28, 29.95] };
+const isIn = (value, [from, to]) => value >= from && value <= to;
+const TROPIC = 23.5;
+const POLAR = 60;
+function whereOf(place) {
+  if (place === undefined)
+    return "coast";
+  if (isIn(place.lat, ISTANBUL.lat) && isIn(place.lon, ISTANBUL.lon))
+    return "istanbul";
+  const far = Math.abs(place.lat);
+  return far < TROPIC ? "tropic" : far >= POLAR ? "north" : "coast";
+}
+const isBeach = (sky) => sky.where === "tropic";
+const isWhite = (sky) => sky.isWhite ?? sky.weather === "snow";
 const SEASONS$1 = ["winter", "spring", "summer", "autumn"];
 function seasonOf(now, place) {
+  if (whereOf(place) === "tropic")
+    return "summer";
   const quarter = Math.floor((new Date(now).getMonth() + 1) % 12 / 3);
   return SEASONS$1[(quarter + ((place?.lat ?? 0) < 0 ? 2 : 0)) % SEASONS$1.length] ?? "summer";
 }
@@ -4453,6 +4469,8 @@ function skyOf(now, place) {
   const dawn = now < rise ? rise : rise + DAY_MS$1;
   return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
 }
+const KNOWN = { "Europe/Istanbul": { lat: 41.02, lon: 28.97 }, "Asia/Istanbul": { lat: 41.02, lon: 28.97 }, Turkey: { lat: 41.02, lon: 28.97 } };
+const placeKnown = (zone) => KNOWN[zone];
 function placeFromText(text) {
   const [lat, lon] = (text ?? "").split(",").map(Number);
   if (lat === undefined || lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
@@ -4471,8 +4489,9 @@ function placeOfZone(zoneTab, zone) {
   return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
 }
 
-const WEATHER_EVERY_MS = 30 * 60000;
-const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m`;
+const WEATHER_EVERY_MS = 15 * 60000;
+const WEATHER_AGAIN_MS = 3 * 60000;
+const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code,wind_speed_10m,snow_depth`;
 const KINDS = [
   [0, "clear"],
   [2, "cloudy"],
@@ -4506,6 +4525,16 @@ function weatherOfText(text) {
   if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
     return;
   return KINDS.findLast(([from]) => code >= from)?.[1];
+}
+const LIGHT$2 = [51, 53, 56, 61, 66, 71, 77, 80, 85];
+const HEAVY = [65, 67, 75, 82, 86, 96, 99];
+const WHITE_FROM = 0.01;
+function airOfText(text) {
+  const { weather_code: code, snow_depth: deep } = currentOf(text) ?? {};
+  return {
+    ...typeof code === "number" && code >= 51 ? { force: LIGHT$2.includes(code) ? 0 : HEAVY.includes(code) ? 2 : 1 } : {},
+    ...typeof deep === "number" && deep >= 0 ? { isWhite: deep >= WHITE_FROM } : {}
+  };
 }
 const isWeatherOn = (env, answer) => env === "on" || env === "off" ? env === "on" : answer === "on";
 function cityOfZone(zone) {
@@ -4570,27 +4599,33 @@ async function placeOf$2($) {
   const table = await $.fs.read(ZONE_TAB).catch(() => {
     return;
   });
-  return (table === undefined ? undefined : placeOfZone(table, zone)) ?? await placeByName($, zone).catch(() => {
+  return (table === undefined ? placeKnown(zone) : placeOfZone(table, zone)) ?? await placeByName($, zone).catch(() => {
     return;
   });
 }
 const NEVER$1 = Number.NEGATIVE_INFINITY;
-let weatherSeen = { at: NEVER$1, kind: undefined, wind: undefined };
+let weatherSeen = { at: NEVER$1, kind: undefined, wind: undefined, air: {} };
 async function askWeather($) {
   const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$2($)) : undefined;
   if (place === undefined)
     placeFound = undefined;
   const text = place === undefined ? "" : (await $.http.fetch(weatherUrl(place))).text;
-  const [kind, wind] = [weatherOfText(text), windOfText(text)];
-  if (kind === weatherSeen.kind && wind === weatherSeen.wind)
+  const heard = { kind: weatherOfText(text), wind: windOfText(text), air: airOfText(text) };
+  if (place !== undefined && heard.kind === undefined)
+    throw new Error("the forecast said nothing of the present weather");
+  const { at, ...known } = weatherSeen;
+  if (JSON.stringify(heard) === JSON.stringify(known))
     return;
-  weatherSeen = { ...weatherSeen, kind, wind };
+  weatherSeen = { ...heard, at };
   await $.ui.invalidate("ui.render");
 }
 const weatherOf = ($, now) => {
   if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
     weatherSeen = { ...weatherSeen, at: now };
-    $.clock.after(0, () => void askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" })));
+    $.clock.after(0, () => void askWeather($).catch((cause) => {
+      weatherSeen = { ...weatherSeen, at: Math.min(weatherSeen.at, now - WEATHER_EVERY_MS + WEATHER_AGAIN_MS) };
+      $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" });
+    }));
   }
   return weatherSeen.kind;
 };
@@ -4638,6 +4673,7 @@ const stripIo = ($) => ({
   place: () => placeFound ??= placeOf$2($),
   weather: async () => weatherOf($, await $.clock.now()),
   wind: async () => weatherSeen.wind,
+  air: async () => weatherSeen.air,
   plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
   isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
   pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
@@ -4667,8 +4703,8 @@ const SETTLE_MS$1 = 16000;
 const TURN_S = 9;
 const ARC_STEPS$1 = 24;
 const stepOf = (sky) => Math.round(sky.at * ARC_STEPS$1);
-const isOther = (from, to) => from.weather !== to.weather || (from.wind ?? 0) !== (to.wind ?? 0);
-const isMoved = (from, to) => from.phase !== to.phase || isOther(from, to) || stepOf(from) !== stepOf(to);
+const isOther = (from, to) => from.weather !== to.weather || (from.wind ?? 0) !== (to.wind ?? 0) || (from.force ?? 1) !== (to.force ?? 1);
+const isMoved = (from, to) => from.phase !== to.phase || isOther(from, to) || isWhite(from) !== isWhite(to) || stepOf(from) !== stepOf(to);
 const lightKind = (sky) => sky.phase === "night" ? "moon" : "sun";
 const once$1 = (name, timing, elapsed) => `animation:${name} ${timing.seconds}s ${timing.ease ?? "ease-in-out"} ${((timing.delay ?? 0) - elapsed).toFixed(2)}s backwards`;
 function changeCss({ from, to, elapsed, shift }) {
@@ -4695,7 +4731,7 @@ const PAGE$1 = { dark: "#14131a", light: "#f9f7f2" };
 const GLASS = 0.5;
 const TIDEMARK_BASE = { page: PAGE$1, glass: GLASS };
 const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-const kindOf$2 = (weather) => weather === "storm" ? "storm" : isDullOf(weather) ? "dull" : "clear";
+const kindOf$1 = (weather) => weather === "storm" ? "storm" : isDullOf(weather) ? "dull" : "clear";
 const WEATHER_INK = {
   dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
@@ -4719,7 +4755,7 @@ const seenOf = (tints, scheme, base = TIDEMARK_BASE) => {
   const page = base.page[scheme];
   return over$1(layers.reduce(over$1, page), [page, base.glass]);
 };
-const under$1 = (seen, page, glass) => {
+const under$2 = (seen, page, glass) => {
   const below = rgbOf(page);
   return hexOf(rgbOf(seen).map((v, i) => (v - (below[i] ?? 0) * glass) / (1 - glass)));
 };
@@ -4768,13 +4804,14 @@ const HOURS = {
     road: "#8c7860",
     foam: "#8a848c",
     sand: ["#6c5a58", "#7a6862", "#55484c"],
+    lawn: ["#47604a", "#587058", "#35493f"],
     leaf: ["#4c7468", "#335a5c", "#234450"],
     house: "#7c7078",
     roof: "#7a4048",
     lamp: "#8d6a3c"
   },
   day: {
-    sky: ["#0d3a86", "#14529a", "#1b6296", "#2a6a84"],
+    sky: ["#15437e", "#1d568f", "#2f6c98", "#4f8396"],
     sun: "#8d7230",
     halo: "#7c8478",
     lit: "#7488b0",
@@ -4787,6 +4824,7 @@ const HOURS = {
     road: "#8d8f78",
     foam: "#86929a",
     sand: ["#85603c", "#926a44", "#6c4c34"],
+    lawn: ["#3f6e38", "#4b7d40", "#2c5230"],
     leaf: ["#4f9150", "#2f7048", "#1f5340"],
     house: "#8b857c",
     roof: "#8a4636",
@@ -4806,6 +4844,7 @@ const HOURS = {
     road: "#8c6a3a",
     foam: "#8a6a78",
     sand: ["#5e3c48", "#6d4650", "#49303f"],
+    lawn: ["#3f3a46", "#4d4650", "#2f2a3c"],
     leaf: ["#5a4458", "#3a3050", "#261f40"],
     house: "#6d5564",
     roof: "#5a2b40",
@@ -4825,6 +4864,7 @@ const HOURS = {
     road: "#7c8290",
     foam: "#6c84a4",
     sand: ["#2a2f4c", "#343a5a", "#1f2440"],
+    lawn: ["#1d3446", "#274256", "#152637"],
     leaf: ["#25506a", "#1a3a54", "#12283f"],
     house: "#3c4466",
     roof: "#2c2a4a",
@@ -4870,6 +4910,17 @@ const INK_NAMES = [
   "bloom",
   "wood",
   "bird",
+  "stone0",
+  "stone1",
+  "rose0",
+  "rose1",
+  "dome0",
+  "dome1",
+  "pine0",
+  "pine1",
+  "iron",
+  "pave",
+  "pool",
   "rain",
   "flake",
   "fog"
@@ -4882,23 +4933,41 @@ const moved = (hex, { l = 1, c = 1 }) => {
 const towards = (hex, to, share) => mix(hex, hexOfLch({ l: lchOf(hex).l, ...to }), share);
 const each = (inks, change) => typeof inks === "string" ? change(inks) : Array.isArray(inks) ? inks.map((ink) => each(ink, change)) : Object.fromEntries(Object.entries(inks).map(([name, ink]) => [name, each(ink, change)]));
 const SEEN_BY = { day: 1, dawn: 0.7, dusk: 0.45, night: 0.4 };
+const STAYS = { c: 0, h: 0, share: 0 };
 const SEASONS = {
-  spring: { land: { c: 0.11, h: 128, share: 0.55 }, leaf: { c: 0.11, h: 132, share: 0.4 }, sand: {} },
-  summer: { land: { c: 0, h: 0, share: 0 }, leaf: { c: 0, h: 0, share: 0 }, sand: {} },
-  autumn: { land: { c: 0.095, h: 62, share: 0.85 }, leaf: { c: 0.085, h: 75, share: 0.6 }, sand: { c: 0.9 } },
-  winter: { land: { c: 0.022, h: 200, share: 0.7 }, leaf: { c: 0.035, h: 185, share: 0.6 }, sand: { c: 0.55 } }
+  spring: { land: { c: 0.11, h: 128, share: 0.55 }, leaf: { c: 0.11, h: 132, share: 0.4 }, lawn: { c: 0.1, h: 132, share: 0.5 }, sand: {}, sky: { c: 0.78 }, sea: { c: 0.85 } },
+  summer: { land: STAYS, leaf: STAYS, lawn: STAYS, sand: {}, sky: { c: 0.95 }, sea: {} },
+  autumn: { land: { c: 0.095, h: 62, share: 0.85 }, leaf: { c: 0.115, h: 56, share: 0.9 }, lawn: { c: 0.075, h: 104, share: 0.75 }, sand: { c: 0.9 }, sky: { c: 0.75 }, sea: { c: 0.7 } },
+  winter: { land: { c: 0.03, h: 150, share: 0.7 }, leaf: { c: 0.04, h: 120, share: 0.6 }, lawn: { c: 0.042, h: 132, share: 0.85 }, sand: { c: 0.55 }, sky: { c: 0.58, l: 1.04 }, sea: { c: 0.52, l: 0.96 } }
 };
 function inSeason(hour, season, phase) {
-  const { land, leaf, sand } = SEASONS[season];
+  const { land, leaf, lawn, sand, sky, sea } = SEASONS[season];
   const by = SEEN_BY[phase];
   const grown = (hex, turn) => turn.share === 0 ? hex : towards(hex, turn, turn.share * by);
-  return { ...hour, isle: [hour.isle[0], hour.isle[1], grown(hour.isle[2], land)], isleLit: grown(hour.isleLit, land), leaf: each(hour.leaf, (hex) => grown(hex, leaf)), sand: each(hour.sand, (hex) => moved(hex, sand)) };
+  return {
+    ...hour,
+    sky: each(hour.sky, (hex) => moved(hex, sky)),
+    sea: each(hour.sea, (hex) => moved(hex, sea)),
+    wave: moved(hour.wave, sea),
+    cloud: moved(hour.cloud, sky),
+    belly: moved(hour.belly, sky),
+    lit: moved(hour.lit, sky),
+    halo: moved(hour.halo, sky),
+    sun: season === "winter" ? mix(hour.sun, hour.lit, 0.35) : hour.sun,
+    isle: [moved(hour.isle[0], sky), moved(hour.isle[1], sky), grown(hour.isle[2], land)],
+    isleLit: grown(hour.isleLit, land),
+    leaf: each(hour.leaf, (hex) => grown(hex, leaf)),
+    lawn: each(hour.lawn, (hex) => grown(hex, lawn)),
+    sand: each(hour.sand, (hex) => moved(hex, sand))
+  };
 }
-const DULL = { overcast: { l: 0.94, c: 0.5 }, rain: { l: 0.86, c: 0.5 }, storm: { l: 0.82, c: 0.6 }, snow: { l: 0.95, c: 0.36 }, fog: { l: 1, c: 0.4 } };
+const DULL = { overcast: { l: 0.94, c: 0.5 }, rain: { l: 0.86, c: 0.5 }, storm: { l: 0.82, c: 0.6 }, snow: { l: 0.66, c: 0.5 }, fog: { l: 1, c: 0.4 } };
+const SNOWY_NIGHT = { l: 0.9, c: 0.5 };
 const CEILING = 0.45;
-const SNOW$1 = { dawn: "#8a8698", day: "#8a96a8", dusk: "#7a6484", night: "#46557e" };
+const SNOW = { dawn: "#8a8698", day: "#a3b2c8", dusk: "#8a7498", night: "#46557e" };
 function inWeather$1(hour, weather, phase) {
-  const move = weather === undefined ? undefined : DULL[weather];
+  const day = weather === undefined ? undefined : DULL[weather];
+  const move = weather === "snow" && phase === "night" ? SNOWY_NIGHT : day;
   if (move === undefined)
     return hour;
   const dull = each(hour, (hex) => moved(hex, move));
@@ -4906,16 +4975,17 @@ function inWeather$1(hour, weather, phase) {
   const sky = [mix(dull.sky[0], low, CEILING), mix(dull.sky[1], low, CEILING), low, mix(dull.sky[3], low, CEILING)];
   const heaps = weather === "snow" || weather === "fog" ? {} : { lit: mix(dull.cloud, dull.belly, 0.35), cloud: mix(dull.belly, sky[1], 0.25), belly: mix(dull.belly, "#14131a", 0.35) };
   const wet = { ...dull, ...heaps, sky, sun: hour.sun, lamp: hour.lamp };
-  if (weather === "snow") {
-    const lying = (hex, share) => mix(hex, SNOW$1[phase], share);
-    return { ...wet, sand: [lying(wet.sand[0], 0.72), lying(wet.sand[1], 0.85), lying(wet.sand[2], 0.5)], isleLit: lying(wet.isleLit, 0.75), leaf: [lying(wet.leaf[0], 0.6), lying(wet.leaf[1], 0.2), wet.leaf[2]], roof: lying(wet.roof, 0.7) };
-  }
   if (weather === "fog") {
     const air = mix(sky[3], sky[1], 0.55);
     const lost = (hex, share) => mix(hex, air, share);
     return { ...wet, sky: [sky[0], sky[1], mix(sky[2], air, 0.5), air], isle: [lost(wet.isle[0], 0.75), lost(wet.isle[1], 0.6), lost(wet.isle[2], 0.35)], isleLit: lost(wet.isleLit, 0.4), sea: [lost(wet.sea[0], 0.7), lost(wet.sea[1], 0.4), wet.sea[2]] };
   }
   return wet;
+}
+function inSnow(hour, phase) {
+  const lying = (hex, share) => mix(hex, SNOW[phase], share);
+  const ground = (own) => [lying(own[0], 0.78), lying(own[1], 0.92), lying(own[2], 0.55)];
+  return { ...hour, sand: ground(hour.sand), lawn: ground(hour.lawn), isleLit: lying(hour.isleLit, 0.75), leaf: [lying(hour.leaf[0], 0.6), lying(hour.leaf[1], 0.2), hour.leaf[2]], roof: lying(hour.roof, 0.7) };
 }
 const KNEE = { at: 0.04, over: 0.3 };
 const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4, lin: 0.0031308 };
@@ -4934,10 +5004,21 @@ const pastel = (hex) => {
   return hexOfLch({ l: Math.min(PASTEL.most, PASTEL.least + Math.max(0, ink.l - PASTEL.from) * PASTEL.per), c: ink.c * PASTEL.c, h: ink.h });
 };
 const LIGHTS = ["sun", "lamp"];
-const WIDE$2 = ["sky0", "sky1", "sky2", "sky3", "cloud", "belly", "farlit", "farcloud", "farbelly", "isle0", "isle1", "isle2", "lit0", "lit1", "lit2", "sea0", "sea1", "sea2", "shallow", "sand0", "sand1", "sand2", "fog"];
-function named$1(hour, phase) {
+const TOWN = ["stone0", "rose0", "dome0", "stone1", "flake"];
+const WIDE$3 = ["sky0", "sky1", "sky2", "sky3", "cloud", "belly", "farlit", "farcloud", "farbelly", "isle0", "isle1", "isle2", "lit0", "lit1", "lit2", "sea0", "sea1", "sea2", "shallow", "sand0", "sand1", "sand2", "fog", "leaf0", "leaf1", "leaf2", "pine0", "pine1", "pave", "pool"];
+const PINE = { c: 0.05, h: 152, share: 0.75 };
+const BLOOM = { c: 0.1, h: 355, share: 0.75 };
+const HAZE$1 = 0.1;
+const LOST = 0.7;
+function named$1(hour, phase, { grown, isLost, isBeach }) {
   const { sky, isle, sea, sand, leaf } = hour;
   const far = (hex) => mix(hex, sky[2], 0.45);
+  const over = (hex) => mix(hex, sky[3], isLost ? LOST : HAZE$1);
+  const stone = mix(hour.house, hour.lit, 0.25);
+  const rose = mix(hour.house, hour.roof, 0.42);
+  const lead = mix(hour.belly, hour.house, 0.34);
+  const pine = (hex) => mix(towards(hex, PINE, PINE.share), hour.belly, 0.14);
+  const dark = "#14131a";
   return {
     sky0: sky[0],
     sky1: sky[1],
@@ -4974,33 +5055,46 @@ function named$1(hour, phase) {
     roof: hour.roof,
     sail: mix(hour.lit, "#8c8a84", 0.5),
     lamp: hour.lamp,
-    bloom: mix(hour.roof, hour.foam, 0.45),
-    wood: mix(sand[2], "#14131a", 0.38),
+    bloom: towards(mix(hour.roof, hour.foam, 0.6), BLOOM, BLOOM.share),
+    wood: isBeach ? mix(sand[2], "#14131a", 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45),
     bird: mix(hour.belly, "#14131a", 0.35),
+    stone0: over(stone),
+    stone1: over(mix(stone, hour.belly, 0.42)),
+    rose0: over(rose),
+    rose1: over(mix(rose, hour.belly, 0.45)),
+    dome0: over(mix(lead, hour.lit, 0.45)),
+    dome1: over(mix(lead, dark, 0.22)),
+    pine0: pine(grown[1]),
+    pine1: pine(grown[2]),
+    iron: mix(mix(sand[2], hour.belly, 0.4), dark, 0.55),
+    pave: mix(stone, sand[0], 0.5),
+    pool: mix(sky[2], sky[3], 0.5),
     rain: mix(hour.foam, sky[3], 0.25),
     flake: phase === "night" ? "#7c86a0" : "#8c9098",
     fog: mix(hour.lit, sky[3], 0.45)
   };
 }
 function inksSeen(sky, scheme) {
-  const hour = inWeather$1(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
-  const inks = named$1(hour, sky.phase);
-  return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) ? inks[name] : calm(inks[name])]));
+  const weathered = inWeather$1(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
+  const snowed = isWhite(sky) ? inSnow(weathered, sky.phase) : weathered;
+  const grown = inWeather$1(HOURS[sky.phase], sky.weather, sky.phase).leaf;
+  const inks = named$1(isBeach(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === "fog", isBeach: isBeach(sky) });
+  return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) || TOWN.includes(name) ? inks[name] : calm(inks[name])]));
 }
 const AA = 4.5;
 const DIM = 4;
 const LARGE = 3;
 const OWN$1 = 0.85;
-const STEP$2 = { down: 0.965, up: 1.012 };
+const STEP$3 = { down: 0.965, up: 1.012 };
 const TRIES$1 = 60;
 function readable(name, seen, side, shown) {
   const isDark = luminance(side.page) < luminance(side.text);
   const text = Math.min(LIGHTS.includes(name) ? LARGE : AA, contrast(side.page, side.text) * OWN$1);
-  const dim = WIDE$2.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN$1) : 0;
+  const dim = WIDE$3.includes(name) ? Math.min(DIM, contrast(side.page, side.dim) * OWN$1) : 0;
   let ink = seen;
   for (let i = 0;i < TRIES$1 && (contrast(shown(ink), side.text) < text || contrast(shown(ink), side.dim) < dim); i += 1) {
     const { l, c, h } = lchOf(ink);
-    ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP$2.down : STEP$2.up)), c, h });
+    ink = hexOfLch({ l: Math.min(1, l * (isDark ? STEP$3.down : STEP$3.up)), c, h });
   }
   return ink;
 }
@@ -5057,10 +5151,10 @@ const REST = 1 / 2;
 const atRest = (css) => css.replace(/(s steps\()(\d+)(,end\))/g, (_, before, steps, after) => `${before}${Math.max(1, Math.round(Number(steps) * REST))}${after}`);
 
 const SEA = 318;
-const ridge = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
+const ridge$1 = (t, tall, seed) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.7 * (0.62 + 0.24 * Math.sin(t * 7 + seed) + 0.14 * Math.sin(t * 17 + seed * 2));
 const POINTS = 26;
 function isle({ x, wide, tall, seed, shade, lit }) {
-  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge(i / POINTS, tall, seed) }));
+  const points = times(POINTS + 1, (i) => ({ x: x + wide * i / POINTS, h: ridge$1(i / POINTS, tall, seed) }));
   const isCrest = (i) => i > 1 && i < POINTS - 1 && (points[i]?.h ?? 0) > (points[i - 1]?.h ?? 0) && (points[i]?.h ?? 0) >= (points[i + 1]?.h ?? 0);
   const flanks = points.flatMap((top, from) => {
     if (!isCrest(from))
@@ -5083,7 +5177,7 @@ const FAR$1 = [
 ];
 const isles = () => FAR$1.map(isle).join("");
 const CAPE = { x: 1130, wide: 620, tall: 128, seed: 0.4, shade: "isle2", lit: "lit2" };
-const onCape = (x) => SEA + ridge((x - CAPE.x) / CAPE.wide, CAPE.tall, CAPE.seed);
+const onCape = (x) => SEA + ridge$1((x - CAPE.x) / CAPE.wide, CAPE.tall, CAPE.seed);
 const isLampLit = (sky) => sky.phase === "night" || sky.phase === "dusk" || isDullOf(sky.weather) && sky.weather !== "overcast";
 const HOUSES = [[1184, 12, 15, 10], [1206, 14, 18, 12], [1300, 42, 15, 10], [1322, 24, 20, 13], [1346, 34, 16, 11], [1364, 22, 24, 16]];
 const TREES = [[1172, 8, 5], [1230, 6, 6], [1240, 10, 4.5], [1290, 20, 6], [1312, 12, 5], [1398, 22, 7], [1410, 26, 5], [1386, 46, 5], [1268, 44, 5]];
@@ -5113,17 +5207,18 @@ function village$1(isLit, isSpring) {
   const trees = TREES.map(([x, down, r]) => ({ x, y: -(onCape(x) - down) - r * 0.6, r }));
   const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join("");
   const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join("");
-  return `${mill()}${smoke$1()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
+  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? "bloom" : "leaf0"}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ""}`;
 }
 const n1Of = (v) => Math.round(v * 10) / 10;
 const BEAM_S = 12;
+const lampOf = (at, isLit) => `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${n1(at.x)},${n1(-at.up)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
 function cape(sky, isWorking) {
   const isLit = isLampLit(sky);
   const y = -(onCape(TOWER) - 3);
   const at = (dy) => n1(y - dy);
   const tower = `<path class="f-house" d="M${TOWER - 9} ${at(0)}l3-52h12l3 52z"/><path class="f-roof" d="M${TOWER - 8} ${at(17)}h16l-.7-12h-14.6zM${n1(TOWER - 6.6)} ${at(41)}h13.2l-.6-11h-12zM${TOWER - 7} ${at(64)}l7-9 7 9z"/><path class="f-${isLit || isWorking ? "lamp" : "sky3"}" d="M${TOWER - 5} ${at(52)}v-12h10v12z"/>`;
-  const beam = `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward("b-lamp", [[0, "lamp", 0.9], [1, "lamp", 0]])}<g transform="translate(${TOWER},${at(58)})"${isLit ? "" : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`;
-  return isle(CAPE) + village$1(isLit, sky.season === "spring" && sky.weather !== "snow") + tower + (isLit || isWorking ? beam : "");
+  const beam = lampOf({ x: TOWER, up: onCape(TOWER) + 55 }, isLit);
+  return { still: isle(CAPE) + village$1(isLit, sky.season === "spring" && !isWhite(sky)) + tower, live: mill() + smoke$1() + (isLit || isWorking ? beam : "") };
 }
 const PALMS = [[92, 120, 0.9], [150, 92, -0.5], [330, 104, 0.7], [1392, 88, 0.6], [1446, 126, -0.8], [1660, 110, 0.7], [2080, 120, -0.6], [2150, 92, 0.7]];
 const FRONDS = [-168, -140, -112, -74, -44, -14, 14];
@@ -5162,7 +5257,7 @@ const showing = ({ name, round, seconds, pace, out, at }) => {
 const delayed = (seconds, round, late = 0) => `style="animation-delay:${n1(late - seconds % round)}s"`;
 const pane$1 = (at, inner) => `<svg x="${at.x}" y="${-SEA + at.down - at.tall}" width="${at.wide}" height="${at.tall}">${inner}</svg>`;
 const POD = { round: 52, seconds: 4, down: 66, wide: 460, tall: 100 };
-const LEAP = { long: 130, high: 72, under: 40, turn: 58, size: 1.5 };
+const LEAP = { long: 130, high: 72, under: 40, turn: 58, size: 0.85 };
 const DOLPHIN = '<path class="f-lit" d="M-20 1Q-9-11 7-8q7 1 11 6l6 2-7 3Q3 8-11 5l-8 6q-1-5 1-8l-7-5q5-1 9 1zM-3-9l-7-7q9 0 12 7z"/><path class="f-foam" d="M17 1Q6 9-10 4q12 1 25-5z"/><circle class="f-bird" cx="11" cy="-3" r="1.2"/>';
 const leapAt = (t) => {
   const leaps = 2;
@@ -5199,12 +5294,12 @@ const RIBBONS = [{ ink: "#3fa58c", d: "M-90 316q90-74 200-22t220-12 200-34 240 3
 const BANDS = [0.34, 0.27, 0.2, 0.14, 0.09, 0.05];
 const BAND$1 = 24;
 const aurora = () => RIBBONS.map(({ ink, d, late }) => `<g class="b-veil" style="animation-delay:-${late}s" fill="none" stroke="${ink}"><path stroke-width="3" opacity=".5" d="${d}"/>${BANDS.map((alpha, i) => `<path transform="translate(0,${-(i + 0.5) * BAND$1})" stroke-width="${BAND$1}" opacity="${alpha}" d="${d}"/>`).join("")}</g>`).join("");
-const swimmers = (sky, seconds) => isCalm(sky) ? { far: whale(seconds), near: dolphins(seconds) } : { far: "", near: "" };
+const swimmers = (sky, seconds) => isCalm(sky) ? { far: sky.where === "istanbul" ? "" : whale(seconds), near: dolphins(seconds) } : { far: "", near: "" };
 const FAIR$1 = [undefined, "clear", "cloudy"];
 function visitors(sky, seconds) {
   if (sky.phase === "night")
-    return sky.season === "winter" && !isDullOf(sky.weather) && isItsDay(seconds, 92, 0.5) ? aurora() : "";
-  return FAIR$1.includes(sky.weather) && (sky.wind ?? 0) < 2 && isItsDay(seconds, 93, 0.6) ? balloon(seconds) : "";
+    return sky.where === "north" && sky.season === "winter" && !isDullOf(sky.weather) && isItsDay(seconds, 92, 0.5) ? aurora() : "";
+  return sky.where !== "istanbul" && sky.season !== "winter" && FAIR$1.includes(sky.weather) && (sky.wind ?? 0) < 2 && isItsDay(seconds, 93, 0.6) ? balloon(seconds) : "";
 }
 const fade = (v) => `opacity:${Number(v.toFixed(2))}`;
 const swimCss = `.b-pod{${POD_OUT};animation:b-pod ${POD.round}s steps(1,end) infinite}${showing({ name: "b-pod", round: POD.round, seconds: POD.seconds, pace: 8, out: `${POD_OUT};opacity:0`, at: leapAt })}
@@ -5217,7 +5312,8 @@ const veilCss = `.b-veil{animation:b-veil 12s steps(24,end) infinite}@keyframes 
 const aliveCss = (svg) => (svg.includes('"b-pod"') ? swimCss : "") + (svg.includes('"b-air"') ? airCss : "") + (svg.includes('"b-veil"') ? veilCss : "");
 
 const ROUND$5 = 1700;
-const PACE$1 = [900, 520, 300];
+const REACH = 3200 + ROUND$5;
+const PACE$1 = 420;
 const HURRY = { 0: 1, 1: 0.55, 2: 0.26 };
 const NEAR$1 = ["belly", "cloud", "lit"];
 const FAR = ["farbelly", "farcloud", "farlit"];
@@ -5239,42 +5335,285 @@ function heap(wide, seed, tones) {
   const d = (grow, dx, dy) => discs.map(({ x, y, r }) => disc(x + dx * r, y + dy * r, r * grow)).join("");
   const [from, to] = [discs[0]?.x ?? 0, discs.at(-1)?.x ?? 0];
   const foot = `M${n0(from)} 0h${n0(to - from)}v${n0(-wide * 0.05)}h${n0(from - to)}z`;
-  return `<path class="f-${tones[0]}" d="${d(1, 0, 0)}${foot}"/><path class="f-${tones[1]}" d="${d(0.88, SIDE * 0.1, -0.16)}"/><path class="f-${tones[2]}" d="${d(0.72, SIDE * 0.2, -0.4)}"/>`;
+  return `<path class="f-${tones[0]}" d="${d(1, 0, 0)}${foot}"/><path class="f-${tones[1]}" d="${d(0.93, SIDE * 0.06, -0.17)}"/><path class="f-${tones[2]}" d="${d(0.7, SIDE * 0.26, -0.44)}"/>`;
 }
 const FAIR = [[[140, 330, 120], [640, 372, 90], [1080, 318, 150], [1400, 360, 100]], [[250, 250, 210], [1010, 196, 250], [1420, 262, 180]], [[800, 96, 330], [180, 128, 240]]];
 const CLOUDY = [[[120, 330, 150], [470, 372, 120], [820, 340, 140], [1180, 318, 170], [1500, 360, 110]], [[260, 244, 260], [690, 268, 190], [1060, 200, 300], [1480, 250, 210]], [[840, 104, 400], [230, 120, 340], [1380, 90, 300]]];
-const LOW$2 = [[[150, 300, 210], [520, 332, 180], [930, 306, 230], [1350, 326, 200]], [[180, 214, 420], [560, 190, 400], [960, 226, 440], [1330, 196, 420], [1560, 214, 260]], [[260, 104, 520], [700, 86, 480], [1130, 110, 540], [1470, 84, 440]]];
-const kindOf$1 = (sky) => {
-  if (sky.weather === "fog")
-    return;
-  if (sky.weather === undefined || sky.weather === "clear")
-    return FAIR;
-  return sky.weather === "cloudy" ? CLOUDY : LOW$2;
+const LOW$2 = [[296, 40, [210, 130, 320, 170, 90, 260, 140, 240, 140]], [196, 48, [300, 160, 110, 260, 190, 340, 120, 220]], [88, 52, [180, 340, 130, 240, 100, 290, 160, 260]]];
+const DECKS = [["farbelly", "farcloud", "farlit"], ["cloud", "farcloud", "cloud"], ["belly", "cloud", "belly"]];
+const deckOf = ([down, deep, swells], [body, , hem]) => {
+  const hung = (by, aside) => `M0 0h${ROUND$5}v${down + by}${swells.map((_, i) => swells[(i + aside) % swells.length] ?? 0).map((wide) => `a${n0(wide * 0.54)} ${n0(deep * (0.4 + wide / 420))} 0 0 1 ${-wide} 0`).join("")}z`;
+  return `<path class="f-${hem}" opacity=".55" d="${hung(13, 2)}"/><path class="f-${body}" d="${hung(0, 0)}"/>`;
 };
-const TILE = 460;
-const ROOF = { tall: 44, deep: 30, scallops: [190, 130, 250, 160, 210, 120, 240, 170, 130] };
+const isFair$1 = (sky) => sky.weather === undefined || sky.weather === "clear";
+const TALL$3 = { far: 460, near: 290 };
 function cloudsOf(sky, seconds, name = "b-c") {
-  const layers = kindOf$1(sky);
-  if (layers === undefined)
-    return { css: "", svg: "" };
-  const isLow = layers === LOW$2;
-  const shown = layers.map((layer, depth) => sky.phase === "night" && layers === FAIR && depth === 2 ? [] : layer);
-  const css = [];
-  const svg = shown.map((layer, depth) => {
-    if (layer.length === 0)
-      return "";
-    const id = `${name}-${depth}`;
-    css.push(slide(`${name}${depth}`, ROUND$5, Math.round((PACE$1[depth] ?? 300) * HURRY[sky.wind ?? 0]), seconds));
-    const heaps = layer.flatMap(([x, y, wide], i) => {
+  if (sky.weather === "fog")
+    return { css: "", far: "", near: "" };
+  const isLow = !isFair$1(sky) && sky.weather !== "cloudy";
+  const shown = (isFair$1(sky) ? FAIR : CLOUDY).map((row, depth) => sky.phase === "night" && isFair$1(sky) && depth === 2 ? [] : row);
+  const rows = shown.map((row, depth) => {
+    const deck = LOW$2[depth];
+    if (isLow && deck !== undefined)
+      return deckOf(deck, DECKS[depth] ?? NEAR$1);
+    const heaps = row.flatMap(([x, y, wide], i) => {
       const shape = heap(wide, x + i, depth === 0 ? FAR : NEAR$1);
       const at = [x, ...x - wide / 2 < 0 ? [x + ROUND$5] : [], ...x + wide / 2 > ROUND$5 ? [x - ROUND$5] : []];
       return at.map((left) => `<g transform="translate(${left},${y})">${shape}</g>`);
     });
-    const roof = isLow && depth === 2 ? `<path class="f-belly" d="M0 0h${ROUND$5}v${ROOF.tall}${ROOF.scallops.map((wide) => `a${wide / 2} ${ROOF.deep} 0 0 1 ${-wide} 0`).join("")}z"/>` : "";
-    return `<pattern id="${id}" width="${ROUND$5}" height="${TILE}" patternUnits="userSpaceOnUse">${roof}${heaps.join("")}</pattern><rect class="${name}${depth}" x="${-ROUND$5}" width="6000" height="${TILE - 1}" fill="url(#${id})"/>`;
+    return heaps.join("");
   });
-  return { css: css.join(""), svg: svg.join("") };
+  const laid = (id, { rect, tall }, drawn) => `<pattern id="${id}" width="${ROUND$5}" height="${tall}" patternUnits="userSpaceOnUse">${drawn.replace(/ -/g, "-")}</pattern><rect ${rect} height="${tall - 1}" fill="url(#${id})"/>`;
+  const [far = "", ...near] = rows;
+  return {
+    css: slide(name, ROUND$5, Math.round(PACE$1 * HURRY[sky.wind ?? 0]), seconds),
+    far: laid(`${name}-far`, { rect: 'width="100%"', tall: TALL$3.far }, far),
+    near: laid(`${name}-near`, { rect: `class="${name}" x="${-ROUND$5}" width="${REACH}"`, tall: TALL$3.near }, near.join(""))
+  };
 }
+
+const box = (x, up, wide, tall) => `M${n1(x)} ${n1(-up)}v${n1(-tall)}h${n1(wide)}v${n1(tall)}z`;
+const dome = (x, up, r, tall) => `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(2 * r)} 0z`;
+const spire = (x, up, wide, tall) => `M${n1(x - wide / 2)} ${n1(-up)}l${n1(wide / 2)} ${n1(-tall)}l${n1(wide / 2)} ${n1(tall)}z`;
+const disc = (x, up, r) => `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(r)} 0 1 1 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 1 ${n1(-2 * r)} 0z`;
+const oval = (x, up, rx, ry) => `M${n1(x - rx)} ${n1(-up)}a${n1(rx)} ${n1(ry)} 0 1 1 ${n1(2 * rx)} 0a${n1(rx)} ${n1(ry)} 0 1 1 ${n1(-2 * rx)} 0z`;
+const line$1 = (x, up, toX, toUp) => `M${n1(x)} ${n1(-up)}L${n1(toX)} ${n1(-toUp)}`;
+const short = (d) => d.replace(/ -/g, "-").replace(/(^|[^\d.])0\./g, "$1.");
+const sizeOf$2 = (r) => r < 4 ? Math.max(2, Math.round(r) * 2) : r < 10 ? Math.round(r / 1.5) * 3 : Math.round(r / 3) * 6;
+function sheet() {
+  const held = new Map;
+  const hold = (layer, key, open, d) => {
+    const kept = held.get(key) ?? { layer, open, d: [] };
+    kept.d.push(...d);
+    held.set(key, kept);
+  };
+  const draw = (layer, ink, { wide, alpha, dash }, ...strokes) => hold(layer, `${layer} ${ink} ${n1(wide)} ${alpha} ${dash}`, `<path class="s-${ink}" fill="none" stroke-width="${n1(wide)}"${dash === undefined ? ' stroke-linecap="round"' : ` stroke-dasharray="${dash}"`}${alpha === undefined ? "" : ` opacity="${alpha}"`}`, strokes);
+  return {
+    add: (layer, ink, ...shapes) => hold(layer, `${layer} ${ink}`, `<path class="f-${ink}"`, shapes),
+    draw,
+    rounds: (layer, ink, ...list) => {
+      for (const { x, up, r } of list)
+        draw(layer, ink, { wide: sizeOf$2(r) }, `M${n0(x)} ${n0(-up)}h0`);
+    },
+    svg: () => [...held.values()].sort((a, b) => a.layer - b.layer).map(({ open, d }) => d.length === 0 ? "" : `${open} d="${short(d.join(""))}"/>`).join("")
+  };
+}
+
+const OLD$1 = { from: 40, to: 940 };
+const GALATA = { from: 1052, to: 1322, tower: 1176 };
+const BRIDGE = { from: 1300, near: 1392, far: 1846, to: 1990, deck: 60, tall: 150 };
+const AT$1 = { haze: 0, hill: 1, trees: 2, back: 3, body: 4, shade: 5, roof: 6, lit: 7, front: 8, lamps: 9 };
+function minaret(to, { x, tall, wide = 4.2, galleries = 2, layer = AT$1.front }, up) {
+  to.add(layer, "stone0", box(x - wide / 2, up, wide, tall), ...times(galleries, (i) => box(x - wide / 2 - 1.2, up + tall * (0.58 + 0.2 * i), wide + 2.4, 2.2)));
+  to.add(layer + 0.1, "stone1", box(x + wide * 0.1, up, wide * 0.4, tall));
+  to.add(layer + 0.1, "dome1", spire(x, up + tall, wide + 1, 13), box(x - 0.4, up + tall + 12, 0.8, 4));
+}
+function cupola(to, x, up, r, tall, layer = AT$1.roof) {
+  to.add(layer, "dome1", dome(x, up, r, tall));
+  to.add(layer + 0.1, "dome0", `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(r)} ${n1(-tall)}q${n1(-r * 0.12)} ${n1(tall * 0.5)} ${n1(r * 0.1)} ${n1(tall)}z`);
+  if (r > 8)
+    to.add(layer, "lamp", box(x - 0.6, up + tall - 0.5, 1.2, 5), disc(x, up + tall + 5, 1.3));
+}
+function wall(to, at, isLit) {
+  const { x, up, wide, tall, windows = 0, isRose = false } = at;
+  to.add(AT$1.body, isRose ? "rose0" : "stone0", box(x - wide / 2, up, wide, tall));
+  to.add(AT$1.shade, isRose ? "rose1" : "stone1", box(x + wide * 0.3, up, wide * 0.2, tall));
+  if (windows > 0)
+    to.add(AT$1.lit, isLit ? "lamp" : "dome1", ...times(windows, (i) => `M${n1(x - wide / 2 + wide * (i + 0.5) / windows - 1)} ${n1(-up - tall * 0.28)}v${n1(-tall * 0.34)}a1 1 0 0 1 2 0v${n1(tall * 0.34)}z`));
+}
+function blueMosque(to, x, up, isLit) {
+  for (const [dx, tall] of [[-34, 92], [34, 92]])
+    minaret(to, { x: x + dx, tall, layer: AT$1.back }, up);
+  wall(to, { x, up, wide: 132, tall: 20, windows: 17 }, isLit);
+  wall(to, { x, up: up + 20, wide: 92, tall: 13, windows: 11 }, isLit);
+  wall(to, { x, up: up + 33, wide: 52, tall: 12, windows: 9 }, isLit);
+  for (const dx of [-54, -42, 42, 54])
+    cupola(to, x + dx, up + 20, 6, 6);
+  for (const dx of [-32, 32])
+    cupola(to, x + dx, up + 32, 14, 13);
+  for (const dx of [-29, 29])
+    cupola(to, x + dx, up + 45, 4, 6, AT$1.lit);
+  cupola(to, x, up + 45, 26, 23, AT$1.lit);
+  for (const [dx, tall] of [[-88, 76], [-64, 98], [64, 98], [88, 76]])
+    minaret(to, { x: x + dx, tall, galleries: tall > 80 ? 3 : 2 }, up);
+}
+function ayasofya(to, x, up, isLit) {
+  wall(to, { x, up, wide: 124, tall: 24, windows: 13, isRose: true }, isLit);
+  wall(to, { x, up: up + 24, wide: 84, tall: 16, windows: 8, isRose: true }, isLit);
+  for (const dx of [-47, 47])
+    cupola(to, x + dx, up + 24, 11, 9);
+  for (const dx of [-36, 36]) {
+    to.add(AT$1.lit, "rose0", box(x + dx - 7, up, 14, 44));
+    to.add(AT$1.lit + 0.1, "rose1", box(x + dx + 2, up, 5, 44));
+  }
+  to.add(AT$1.body, "rose0", box(x - 30, up + 40, 60, 9));
+  to.add(AT$1.lit, isLit ? "lamp" : "dome1", ...times(13, (i) => box(x - 27 + i * 4.3, up + 42, 1.8, 5)));
+  cupola(to, x, up + 49, 31, 21, AT$1.lit);
+  for (const [dx, tall] of [[-76, 78], [-60, 84], [60, 84], [76, 78]])
+    minaret(to, { x: x + dx, tall, wide: 5.6, galleries: 1 }, up);
+}
+function palace(to, x, up, isLit) {
+  for (const [dx, wide, tall] of [[-62, 40, 11], [-18, 38, 14], [30, 48, 11]]) {
+    wall(to, { x: x + dx, up, wide, tall, windows: Math.round(wide / 7) }, isLit);
+    to.add(AT$1.roof, "dome1", `M${n1(x + dx - wide / 2 - 2)} ${n1(-up - tall)}l5-6h${n1(wide - 6)}l5 6z`);
+  }
+  to.add(AT$1.roof, "stone1", ...times(7, (i) => box(x - 44 + i * 8, up + 16, 2.4, 9)));
+  to.add(AT$1.lit, "stone0", box(x + 2, up, 13, 42));
+  to.add(AT$1.lit + 0.1, "stone1", box(x + 10, up, 5, 42));
+  to.add(AT$1.lit + 0.1, isLit ? "lamp" : "dome1", ...[4.5, 8.5, 12].map((dx) => box(x + dx, up + 32, 1.8, 7)));
+  to.add(AT$1.lit + 0.1, "dome1", spire(x + 8.5, up + 42, 16, 24));
+}
+function farMosque(to, x, size) {
+  const up = 26 * size;
+  to.add(AT$1.haze, "isle0", `M${n1(x - 150 * size)} 0q${n1(70 * size)} ${n1(-up * 1.2)} ${n1(150 * size)} ${n1(-up * 1.1)}t${n1(150 * size)} ${n1(up * 1.1)}z`);
+  to.add(AT$1.haze, "isle0", box(x - 30 * size, up * 0.9, 60 * size, 16 * size), box(x - 18 * size, up * 0.9, 36 * size, 27 * size), dome(x, up * 0.9 + 26 * size, 18 * size, 17 * size));
+  to.add(AT$1.haze, "isle0", ...[-44, -32, 32, 44].flatMap((dx) => [box(x + dx * size - 1, up * 0.8, 2, 58 * size), spire(x + dx * size, up * 0.8 + 58 * size, 3, 8 * size)]));
+}
+const ridgeAt = (x) => {
+  const t = (x - OLD$1.from) / (OLD$1.to - OLD$1.from);
+  const ends = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.09);
+  return Math.max(0, ends) ** 0.6 * (24 + 5 * Math.sin(x / 71) + 3 * Math.sin(x / 29));
+};
+const ridge = (from, to, high) => {
+  const count = Math.round((to - from) / 22);
+  return `M${from} 0${times(count + 1, (i) => `L${n1(from + (to - from) * i / count)} ${n1(-high(from + (to - from) * i / count))}`).join("")}V0z`;
+};
+function house(to, at, { isLit, isSmall }) {
+  const { x, up, wide, tall, seed } = at;
+  const isRose = rnd(seed, 51) < 0.45;
+  const layer = AT$1.back + 0.3;
+  to.add(layer, isRose ? "rose0" : "stone0", box(x, up, wide, tall));
+  to.add(layer, isRose ? "rose1" : "stone1", box(x + wide * 0.68, up, wide * 0.32, tall));
+  to.add(layer, "roof", `M${n1(x - 1)} ${n1(-up - tall)}l2-3h${n1(wide - 2)}l2 3z`);
+  const [across, down] = [Math.max(1, Math.floor(wide / 5)), Math.max(1, Math.floor(tall / 7))];
+  if (isSmall)
+    return;
+  const isOn = (row, end) => isLit ? Math.floor(rnd(seed + row, 52 + end) * 2.2) : 0;
+  const rows = times(down, (i) => ({ y: up + tall - 4.1 - i * 7, from: isOn(i, 0), to: across - isOn(i, 7) })).filter((row) => row.to > row.from);
+  to.draw(layer + 0.2, isLit ? "lamp" : "dome1", { wide: 2.8, dash: "1.7 3.3" }, ...rows.map((row) => `M${n1(x + 1.8 + row.from * 5)} ${n1(-row.y)}h${n1((row.to - row.from) * 5 - 3.3)}`));
+}
+function oldCity(to, light) {
+  const { isLit } = light;
+  to.add(AT$1.hill, "isle2", ridge(OLD$1.from, OLD$1.to, ridgeAt));
+  const gardens = times(74, (i) => ({ x: OLD$1.from + 24 + i * 11.2, up: ridgeAt(OLD$1.from + 24 + i * 11.2) + rnd(i, 53) * 3, r: rnd(i, 54) }));
+  to.rounds(AT$1.trees, "pine1", ...gardens.map(({ x, up, r }) => ({ x, up: up - 2, r: 5 + r * 4 })));
+  to.rounds(AT$1.trees + 0.1, "pine0", ...gardens.map(({ x, up, r }) => ({ x: x - 2, up: up + 1, r: 3 + r * 3 })));
+  for (const [from, to_] of [[96, 418], [616, 628], [786, 800]])
+    for (let x = from, i = from;x < to_; i += 1) {
+      const wide = 9 + rnd(i, 55) * 9;
+      house(to, { x, up: ridgeAt(x) * (0.45 + rnd(i, 56) * 0.4), wide, tall: 8 + rnd(i, 57) * 8, seed: i }, light);
+      x += wide + 1 + rnd(i, 58) * 5;
+    }
+  blueMosque(to, 520, 20, isLit);
+  ayasofya(to, 706, 21, isLit);
+  palace(to, 862, 24, isLit);
+  to.add(AT$1.front, "stone1", box(OLD$1.from + 20, 0, OLD$1.to - OLD$1.from - 44, 5.5), ...times(13, (i) => box(OLD$1.from + 40 + i * 64, 0, 9, 10)));
+}
+const hillAt = (x) => {
+  const t = (x - GALATA.from) / (GALATA.to - GALATA.from);
+  return 44 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.8;
+};
+function galata(to, light) {
+  const { isLit } = light;
+  to.add(AT$1.hill, "isle2", ridge(GALATA.from, GALATA.to, hillAt));
+  for (const [row, share] of [0.86, 0.5, 0.06].entries())
+    for (let x = GALATA.from + 8 + row * 2, i = row * 40;x < GALATA.to - 14; i += 1) {
+      const wide = 10 + rnd(i, 61) * 8;
+      const tall = 13 + rnd(i, 62) * 11;
+      if (rnd(i, 63) > 0.1)
+        house(to, { x, up: hillAt(x + wide / 2) * share, wide, tall, seed: 200 + i }, light);
+      else
+        to.add(AT$1.back + 0.3, "pine0", disc(x + wide / 2, hillAt(x) * share + 6, 7));
+      x += wide + 0.5;
+    }
+  const [x, up] = [GALATA.tower, hillAt(GALATA.tower) - 4];
+  to.add(AT$1.body, "stone0", `M${x - 14} ${n1(-up)}l1.6-62h24.8l1.6 62z`, box(x - 15.5, up + 62, 31, 4), box(x - 11, up + 66, 22, 15), box(x - 13, up + 81, 26, 3));
+  to.add(AT$1.shade, "stone1", `M${x + 4} ${n1(-up)}v-62h8.4l1.6 62z`, box(x + 4, up + 62, 11.5, 4), box(x + 4, up + 66, 7, 15), box(x + 4, up + 81, 9, 3));
+  to.add(AT$1.roof, "dome1", spire(x, up + 84, 29, 33), box(x - 0.6, up + 116, 1.2, 8));
+  to.add(AT$1.roof + 0.1, "dome0", `M${x - 14.5} ${n1(-up - 84)}l14.5-33 1 33z`);
+  to.add(AT$1.lit, isLit ? "lamp" : "dome1", ...times(5, (i) => `M${n1(x - 9.4 + i * 4.3)} ${n1(-up - 68)}v-7a1 1 0 0 1 2.2 0v7z`), ...[16, 30, 44].flatMap((h) => [box(x - 7, up + h, 2.2, 4.5), box(x + 1, up + h + 4, 2.2, 4.5)]));
+}
+function bridge(to, light) {
+  const { isLit } = light;
+  const { from, near, far, to: end, deck, tall } = BRIDGE;
+  const side = (x) => Math.min(1, Math.max(0, (x - 1900) / 260)) ** 0.8 * (64 + 14 * Math.sin(x / 190) + 6 * Math.sin(x / 67));
+  to.add(AT$1.haze, "isle0", `M1010 0q160-40 330-34t300-10 330 12 420-8 800 6V0z`);
+  to.add(AT$1.hill, "isle2", ridge(1900, 3200, side));
+  to.rounds(AT$1.trees, "pine1", ...times(70, (i) => ({ x: 1960 + i * 18, up: side(1960 + i * 18) * (0.3 + rnd(i, 64) * 0.7), r: 6 + rnd(i, 65) * 6 })));
+  times(44, (i) => house(to, { x: 1980 + i * 27, up: side(1980 + i * 27) * (0.1 + rnd(i, 66) * 0.6), wide: 12 + rnd(i, 67) * 8, tall: 11 + rnd(i, 68) * 8, seed: 400 + i }, light));
+  const mid = (near + far) / 2;
+  const sag = (x) => deck + 9 + (tall - deck - 12) * ((x - mid) / ((far - near) / 2)) ** 2;
+  to.add(AT$1.back, "stone1", box(from, deck - 4, end - from, 4.5), ...[1322, 1370, 1880, 1912].map((x) => box(x, 0, 4, deck - 2)));
+  to.draw(AT$1.back, "stone1", { wide: 0.8, alpha: 0.7 }, ...times(30, (i) => near + 14 + i * 14).filter((x) => x < far - 6).map((x) => line$1(x, deck, x, sag(x))));
+  to.draw(AT$1.back, "stone0", { wide: 1.8 }, `M${near} ${-tall + 2}Q${mid} ${-(2 * (deck + 9) - tall + 2)} ${far} ${-tall + 2}M${near} ${-tall + 2}L${from + 6} ${-deck}M${far} ${-tall + 2}L${end - 6} ${-deck}`);
+  for (const x of [near, far]) {
+    to.add(AT$1.back + 0.1, "stone0", box(x - 5, 0, 4, tall), box(x + 3, 0, 4, tall), ...[30, 92, 128].map((up) => box(x - 5, up, 12, 3.5)));
+    to.add(AT$1.back + 0.2, "stone1", box(x + 5, 0, 2, tall));
+  }
+  if (isLit)
+    to.add(AT$1.lamps, "lamp", ...times(Math.floor((end - from) / 21), (i) => disc(from + 8 + i * 21, deck + 2, 1.5)), ...[near, far].map((x) => disc(x + 1, tall + 3, 2)));
+}
+function ortakoy(to, isLit) {
+  const x = 1346;
+  to.add(AT$1.front, "stone0", box(x - 30, 0, 60, 4), box(x - 16, 4, 32, 30));
+  to.add(AT$1.front + 0.1, "stone1", box(x + 7, 4, 9, 30), box(x + 16, 0, 14, 4));
+  to.add(AT$1.front + 0.2, isLit ? "lamp" : "dome1", ...[-12, -5, 2].flatMap((dx) => [`M${x + dx} -8v-9a2 2 0 0 1 4 0v9z`, `M${x + dx} -22v-6a2 2 0 0 1 4 0v6z`]));
+  cupola(to, x, 34, 14, 14, AT$1.front + 0.3);
+  for (const dx of [-22, 22])
+    minaret(to, { x: x + dx, tall: 56, wide: 3, galleries: 1 }, 4);
+}
+function farShore(sky, isSmall = false) {
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const light = { isLit, isSmall };
+  farMosque(to, 1012, 0.9);
+  oldCity(to, light);
+  galata(to, light);
+  bridge(to, light);
+  ortakoy(to, isLit);
+  return `<g transform="translate(0,${-SEA})">${to.svg()}</g>`;
+}
+const shimmer = (sky) => !isLampLit(sky) ? "" : [0, 1].map((lot) => `<path class="b-road s-lamp" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".5"${lot === 0 ? "" : ' style="animation-delay:-1s"'} d="${times(46, (i) => i % 2 === lot ? `M${n0(90 + rnd(i, 71) * 1260)} ${n0(-SEA + 4 + rnd(i, 72) * 15)}h${n0(4 + rnd(i, 73) * 8)}` : "").join("")}"/>`).join("");
+const MAIDEN = { x: 1004, down: 44 };
+function maidenTower(sky) {
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const glass = isLit ? "lamp" : "dome1";
+  const roof = isWhite(sky) ? "sand1" : "roof";
+  to.add(0, "sea2", oval(0, -5, 86, 6));
+  to.add(1, "belly", `M-74 4q10-12 26-11h96q18 0 26 11z`);
+  to.add(2, "house", box(-58, 4, 112, 11), box(-46, 15, 50, 21), box(36, 15, 14, 13));
+  to.add(3, "stone1", box(-58, 4, 112, 3), box(-8, 15, 12, 21), box(45, 15, 5, 13));
+  to.add(3, roof, "M-50-36l9-9h37l9 9z", "M33-28l10-8 10 8z");
+  to.add(4, glass, ...[-41, -31, -21].map((x) => `M${x}-20v-8a2 2 0 0 1 4 0v8z`));
+  to.add(5, "house", box(2, 15, 26, 52), box(-1, 67, 32, 4), box(5, 71, 20, 14), box(3, 85, 24, 2.5));
+  to.add(6, "stone1", box(18, 15, 10, 52), box(20, 67, 11, 4), box(18, 71, 7, 14));
+  to.add(7, glass, ...[24, 42].map((up) => `M12-${up}v-7a2 2 0 0 1 4 0v7z`), ...[7.5, 13, 18.5].map((x) => box(x, 73, 3.6, 9)));
+  to.add(7, "dome1", `M4-87.5q2-12 11-15 9 3 11 15z`);
+  to.add(8, "dome0", `M4-87.5q2-12 11-15-1 8-3 15z`);
+  to.add(8, "iron", box(14.3, 102, 1.4, 21));
+  to.add(9, "roof", "M15.7-123h14v9h-14z");
+  return `<g transform="translate(${MAIDEN.x},${-SEA + MAIDEN.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-82 2h26m12 3h40m14-2h34m8-2h20"/></g>`;
+}
+const maidenLamp = (sky, isWorking) => isLampLit(sky) || isWorking ? lampOf({ x: MAIDEN.x + 15, up: SEA - MAIDEN.down + 78 }, isLampLit(sky)) : "";
+const FERRY = { seconds: 420, late: 190, down: 15 };
+function ferry(sky, seconds) {
+  if (sky.weather === "storm" || sky.weather === "fog" && sky.phase === "night")
+    return "";
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const pane = isLit ? "lamp" : "sea2";
+  to.add(0, "iron", "M-60 4h116l6-11h-126z");
+  to.add(1, "house", "M-64-7h132l4-6h-138z", box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9));
+  to.add(2, "stone1", box(-56, 24, 108, 2), box(-48, 36, 86, 2), box(14, 47, 19, 1.6));
+  to.add(3, pane, ...times(16, (i) => box(-50 + i * 6.3, 16, 3.8, 5)), ...times(12, (i) => box(-42 + i * 6.3, 28.5, 3.8, 5)), box(18, 40.5, 11, 4));
+  to.add(4, "lamp", box(-14, 38, 11, 15));
+  to.add(5, "iron", box(-14.5, 51, 12, 5), box(24, 48, 1, 12), box(-40, 38, 1, 12));
+  to.add(5, "roof", "M-39-50h8v5h-8z");
+  const puffs = times(3, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="0" style="animation-delay:-${i * 2}s" d="M-9-60h0"/>`).join("");
+  return `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY.late) % FERRY.seconds}s"><g transform="translate(0,${-SEA + FERRY.down}) scale(.82)">${puffs}<g class="b-bob">${to.svg()}</g><path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`;
+}
+const ferryCss = `.b-ferry{${loopIn("b-ferry", FERRY.seconds, 1)}}@keyframes b-ferry{from{transform:translateX(-120px)}to{transform:translateX(1760px)}}`;
 
 const isFair = (sky) => sky.weather === undefined || sky.weather === "clear" || sky.weather === "cloudy";
 const FLOCK = [[0, 0, 1], [-24, 11, 0.9], [-30, -9, 0.85], [-52, 20, 0.8], [-60, -2, 0.75], [-84, 9, 0.7]];
@@ -5336,15 +5675,13 @@ function moonSvg(phase, id) {
 }
 const shareOf = (phase) => (1 - Math.cos(2 * Math.PI * phase / EIGHTHS)) / 2;
 const RINGS = [[2.9, 0.12], [2.05, 0.18], [1.45, 0.24]];
-const GLOW_S = 8;
-const glowCss = (seconds) => `.b-glow{${loopSlow("b-glow", GLOW_S, 2, seconds)}}@keyframes b-glow{50%{opacity:.6}}`;
 function lightAt(sky, id) {
   const r = radiusOf(sky);
   const isNight = sky.phase === "night";
   const phase = sky.moon ?? FULL$3;
   const share = isNight ? 0.3 + 0.7 * shareOf(phase) : 1;
   const rings = RINGS.map(([k, alpha]) => `<circle class="f-halo" r="${n1(r * k)}" opacity="${n1(alpha * share * 10) === "0" ? 0 : (alpha * share).toFixed(2)}"/>`).join("");
-  const disc = `${outward(id, [[0, "halo", 0.75], [0.35, "halo", 0.34], [1, "halo", 0]])}<g opacity="${n1(share)}"><circle class="b-glow" r="${r * 7}" fill="url(#${id})"/></g>${rings}${isNight ? moonSvg(phase, id) : `<circle class="b-sun f-sun" r="${r}"/>`}`;
+  const disc = `${outward(id, [[0, "halo", 0.75], [0.35, "halo", 0.34], [1, "halo", 0]])}<g opacity="${n1(share)}"><circle r="${r * 7}" fill="url(#${id})"/></g>${rings}${isNight ? moonSvg(phase, id) : `<circle class="b-sun f-sun" r="${r}"/>`}`;
   const place = lightPlace(sky);
   return "top" in place ? `<g transform="translate(${place.x},${place.top})">${disc}</g>` : fromFoot(`<g transform="translate(${place.x},${-place.up})">${disc}</g>`);
 }
@@ -5362,11 +5699,13 @@ const LETTERS = {
   r: "roof",
   p: "bloom",
   k: "wood",
-  b: "belly",
-  c: "cloud",
+  b: "stone1",
+  c: "stone0",
   i: "lit",
   y: "lamp",
-  a: "shallow"
+  a: "shallow",
+  x: "iron",
+  g: "pool"
 };
 const LOW = {
   tuft: ["....l....", ".l..l..m.", ".l..lm.m.", "dl.lmm.md", ".lmlmdmd.", "..lmmdd..", "...mdd..."],
@@ -5378,7 +5717,14 @@ const LOW = {
   rock: ["....cccc....", "..ccccccb...", ".ccccccbbb..", ".cccccbbbbcb", "cccccbbbbbbb"],
   drift: [".........kk.", "kk...kkkkk..", ".kkkkkkkk...", "uukkkuuuuuu."],
   flower: [".p...", "pyp.p", ".p.pyp", ".l..p", ".ll.l", "..ll."],
-  ripple: ["uuuuuuuuuuu"]
+  ripple: ["uuuuuuuuuuu"],
+  tulip: [".r.r.", ".rrr.", ".rrr.", "..m..", "m.m.m", ".mmm."],
+  daisy: [".w...", "wyw.w", ".w.wyw", ".m..w", ".mm.m", "..mm."],
+  leaves: ["...y....", ".ry..r..", "rrr.yrl.", ".r.yyll."],
+  cone: ["..k..", ".kuk.", "kukuk", ".kuk.", "..k.."],
+  twig: [".......k..", "k..kkkkk..", ".kkk...kk.", "kk.......k"],
+  blades: ["u...u.....u", ".u.u.u...u.", ".uuuuuu.uu."],
+  puddle: ["..ggggggg...", "gggwwwgggggg", ".ggggggwwgg."]
 };
 const BIG = {
   umbrella: [
@@ -5440,24 +5786,58 @@ const BIG = {
     "..wwwwwwwrwww..",
     "..wwwwwwwwwww.."
   ],
-  lantern: [".kkk.", "kkkkk", "khyhk", "kyyyk", "khyhk", "kkkkk", "..k..", "..k..", "..k..", "..k..", "..k..", "..k..", ".uku."]
+  lantern: [".kkk.", "kkkkk", "khyhk", "kyyyk", "khyhk", "kkkkk", "..k..", "..k..", "..k..", "..k..", "..k..", "..k..", ".uku."],
+  cart: [
+    ".rrrrrrrrrrrrrrrrrrrrrr.",
+    "rrrhhhrrrhhhrrrhhhrrrhhh",
+    "rrrhhhrrrhhhrrrhhhrrrhhh",
+    ".r..h..r..h..r..h..r..h.",
+    "..k..................k..",
+    "..k..................k..",
+    "..kiiiiiiiiiiiiiiiiiik..",
+    "..kiyyyiyyyiyyyiyyyiik..",
+    "..kiyiyiyiyiyiyiyiyiik..",
+    "..kiyyyiyyyiyyyiyyyiik..",
+    ".kkkkkkkkkkkkkkkkkkkkkk.",
+    ".rrrrrrrrrrrrrrrrrrrrrr.",
+    ".rryrrryrrryrrryrrryrrr.",
+    ".rrrrrrrrrrrrrrrrrrrrrr.",
+    "...xxx............xxx...",
+    "..x.x.x..........x.x.x..",
+    "..xxxxx..........xxxxx..",
+    "..x.x.x..........x.x.x..",
+    "uuuxxxuuuuuuuuuuuuxxxuuu"
+  ],
+  cat: ["..r...r.......", "..rr.rr.......", "..rrrrr.......", "..rkrkr.......", "..rrwrr.....r.", "...www......rr", "...rwrrr.....r", "..rwwwrrrr..rr", "..rwwwryrrrrr.", "..rwwrrryrrr..", "..rwwrrrrrr...", ".wwrwwrrrww...", "uuuuuuuuuuuuu."],
+  brazier: ["...rk.rk.rkrk...", "..rkrkrkrkrkrk..", ".xxxxxxxxxxxxxx.", "..kkkkkkkkkkkk..", "..kyykkyykkyyk..", "..kkkkkkkkkkkk..", "...xx......xx...", "...x........x...", "uuxxuuuuuuuuxxuu"]
 };
-const SNOWED = ["tuft", "rock", "drift", "sprig"];
+const SNOWED = ["tuft", "rock", "drift", "sprig", "twig"];
 const WARM$1 = ["spring", "summer", undefined];
+const IN_SEASON = { spring: ["tulip", "daisy"], summer: ["daisy", "flower"], autumn: ["leaves", "cone"], winter: ["cone", "sprig"] };
+const IN_PARK$1 = {
+  shell: (season) => IN_SEASON[season][0],
+  star: (season) => IN_SEASON[season][0],
+  conch: (season) => IN_SEASON[season][1],
+  drift: () => "twig",
+  ripple: () => "blades"
+};
 function lying(thing, sky) {
-  if (sky.weather === "snow")
-    return SNOWED.includes(thing) ? thing : undefined;
-  return thing === "flower" && !WARM$1.includes(sky.season) ? "sprig" : thing;
+  const isWet = sky.weather === "rain" || sky.weather === "storm";
+  const own = isBeach(sky) ? thing : isWet && thing === "ripple" ? "puddle" : IN_PARK$1[thing]?.(sky.season ?? "summer") ?? thing;
+  if (isWhite(sky))
+    return SNOWED.includes(own) ? own : undefined;
+  return own === "flower" && !WARM$1.includes(sky.season) ? "sprig" : own;
 }
 
-const WIDE$1 = 3200;
-const STEP$1 = 40;
+const WIDE$2 = 3200;
+const STEP$2 = 40;
 const sandY = (x) => 196 + 15 * Math.sin(x / 290 + 0.6) + 5 * Math.sin(x / 97);
-const ROWS$5 = 8;
+const ROWS$5 = { beach: 6, quay: 4 };
 const PERIOD = { least: 260, more: 60 };
 function water(sky) {
   const wind = sky.weather === "storm" ? 2 : sky.wind ?? 0;
-  const rows = times(ROWS$5, (i) => {
+  const [count, apart] = isBeach(sky) ? [ROWS$5.beach, 3.2] : [ROWS$5.quay, 7.4];
+  const rows = times(count, (i) => {
     const wide = PERIOD.least + i * PERIOD.more;
     const tall = 14;
     const ink = wind === 2 && i > 2 && i % 2 === 1 ? "foam" : "wave";
@@ -5465,12 +5845,13 @@ function water(sky) {
       const w = (10 + i * 7) * (0.6 + rnd(i * 9 + k, 7));
       return `M${n1(rnd(i * 5 + k, 8) * (wide - w))} ${n1(4 + k * (1 + i * 0.5))}q${n1(w / 2)} ${n1(-(1 + i * 0.45) * (1 + wind * 0.6))} ${n1(w)} 0`;
     }).join("");
-    return `<pattern id="b-w-${i}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse"><path class="s-${ink}" fill="none" stroke-width="${n1(0.9 + i * 0.22 + wind * 0.25)}" stroke-linecap="round" opacity="${n1(0.45 + i * 0.06)}" d="${d}"/></pattern><g transform="translate(0,${n1(-SEA + 3 + i * i * 1.9)})"><rect class="b-w${i}" x="${-wide}" width="${WIDE$1 + 2 * wide}" height="${tall}" fill="url(#b-w-${i})"/></g>`;
+    return `<pattern id="b-w-${i}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse"><path class="s-${ink}" fill="none" stroke-width="${n1(0.9 + i * 0.22 + wind * 0.25)}" stroke-linecap="round" opacity="${n1(0.45 + i * 0.06)}" d="${d}"/></pattern><g transform="translate(0,${n1(-SEA + 3 + i * i * apart)})"><rect class="b-w${i}" x="${-wide}" width="${WIDE$2 + 2 * wide}" height="${tall}" fill="url(#b-w-${i})"/></g>`;
   });
   const hurry = [1, 0.7, 0.45][wind] ?? 1;
   return {
-    css: times(ROWS$5, (i) => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(""),
-    svg: `${downward("b-sea", [[0, "sea0"], [0.4, "sea1"], [1, "sea2"]])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>${rows.join("")}`
+    css: times(count, (i) => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(""),
+    still: `${downward("b-sea", [[0, "sea0"], [0.4, "sea1"], [1, "sea2"]])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>`,
+    swell: rows.join("")
   };
 }
 const GLINTS = 30;
@@ -5494,8 +5875,8 @@ function boat(which, sky, timing) {
   const { late, down, size, seconds } = BOATS[which];
   return `<g class="b-boat${which}" style="animation-delay:-${(timing.seconds + late) % seconds}s"><g transform="translate(0,${-SEA + down}) scale(${size})"><g class="b-bob"><path class="f-roof" d="M-17 0h36l-7 9h-23z"/><path class="f-sail" d="M1-44V-4h22z"/><path class="f-cloud" d="M-2-38V-4h-15z"/>${timing.isLit ? '<circle class="f-lamp" cx="14" cy="-3" r="2.6"/>' : ""}</g></g></g>`;
 }
-const line = (up, isFirst = true) => times(WIDE$1 / STEP$1 + 1, (i) => `${i === 0 && isFirst ? "M" : "L"}${i * STEP$1} ${n1(-sandY(i * STEP$1) - up - 3 * Math.sin(i * STEP$1 / 61))}`).join("");
-const under = (up) => `M0 0${line(up, false)}L${WIDE$1} 0z`;
+const line = (up, isFirst = true) => times(WIDE$2 / STEP$2 + 1, (i) => `${i === 0 && isFirst ? "M" : "L"}${i * STEP$2} ${n1(-sandY(i * STEP$2) - up - 3 * Math.sin(i * STEP$2 / 61))}`).join("");
+const under$1 = (up) => `M0 0${line(up, false)}L${WIDE$2} 0z`;
 const LIES = ["pebbles", "sprig", "shell", "tuft", "star", "ripple", "conch", "tuft", "drift", "pebbles", "flower", "rock", "ripple", "shell"];
 const APART = { least: 24, more: 40 };
 const DOT$1 = 1.5;
@@ -5522,7 +5903,7 @@ function things(sky) {
 }
 function beach(sky) {
   const glimmer = sky.phase === "night" && sky.weather !== "snow" ? `<path class="b-road s-foam" fill="none" stroke-width="2.4" stroke-linecap="round" d="${times(46, (i) => `M${n1(rnd(i, 15) * 1700)} ${n1(-sandY(rnd(i, 15) * 1700) - 12 - rnd(i, 16) * 26)}h0`).join("")}"/>` : "";
-  return `${rollers()}<g class="b-tide"><path class="f-shallow" d="${under(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under(4)}"/>${downward("b-sand", [[0, "sand1"], [SAND_EVEN, "sand0"], [1, "sand0"]])}<path fill="url(#b-sand)" d="${under(0)}"/>${things(sky)}`;
+  return `${rollers()}<g class="b-tide"><path class="f-shallow" d="${under$1(13)}"/><path class="s-foam" fill="none" stroke-width="3.4" stroke-linecap="round" d="${line(13)}"/><path class="s-foam" fill="none" stroke-width="1.6" stroke-dasharray="46 30 14 22" d="${line(21)}"/></g>${glimmer}<path class="f-sand2" d="${under$1(4)}"/>${downward("b-sand", [[0, "sand1"], [SAND_EVEN, "sand0"], [1, "sand0"]])}<path fill="url(#b-sand)" d="${under$1(0)}"/>${things(sky)}`;
 }
 const SAND_EVEN = 0.16;
 const TIDE$1 = { seconds: 8, by: [8, 10, 15] };
@@ -5540,6 +5921,209 @@ function seaCss(sky, seconds) {
 `;
 }
 
+const WIDE$1 = 3200;
+const STEP$1 = 40;
+const lawnY = (x) => 200 + 4 * Math.sin(x / 310 + 0.6) + 1.5 * Math.sin(x / 97);
+const WALK$2 = 13;
+const QUAY = 9;
+const edge = (up, isFirst = true) => {
+  const at = (i) => Math.round((-lawnY(i * STEP$1) - up) * 10) / 10;
+  return `${isFirst ? "M" : "L"}0 ${n1(at(0))}l${times(WIDE$1 / STEP$1, (i) => `${STEP$1} ${n1(at(i + 1) - at(i))}`).join(" ")}`.replace(/ -/g, "-");
+};
+const under = (up) => `M0 0${edge(up, false)}L${WIDE$1} 0z`;
+const GIRTH = [1, 0.56, 0.3, 0.16, 0.085];
+function grow(into, at) {
+  const { x, up, turn, long, depth, seed } = at;
+  const [toX, toUp] = [x + Math.sin(turn) * long, up + Math.cos(turn) * long];
+  const bow = (rnd(seed, 81) - 0.5) * long * 0.28;
+  const way = depth < 3 ? n1 : n0;
+  const stroke = `M${way(x)} ${way(-up)}Q${way((x + toX) / 2 + bow)} ${way(-(up + toUp) / 2)} ${way(toX)} ${way(-toUp)}`;
+  into.strokes.set(depth, [...into.strokes.get(depth) ?? [], stroke]);
+  if (depth >= 2)
+    into.tips.push({ x: toX, up: toUp, size: long });
+  if (depth === GIRTH.length - 1)
+    return;
+  const arms = depth === 0 ? 4 : depth === 3 ? 2 : rnd(seed, 82) > 0.45 ? 3 : 2;
+  times(arms, (i) => {
+    const spread = depth === 0 ? 1.25 : 0.95;
+    const aside = ((i + 0.5) / arms - 0.5) * 2 * spread + (rnd(seed + i, 83) - 0.5) * 0.3;
+    grow(into, { x: toX, up: toUp, turn: turn * 0.72 + aside, long: long * (0.62 + rnd(seed + i, 84) * 0.18), depth: depth + 1, seed: seed * 3 + i * 7 + 1 });
+  });
+}
+const CROWN = {
+  spring: { share: 0.95, size: 0.46, inks: ["leaf1", "bloom", "bloom"] },
+  summer: { share: 1, size: 0.95, inks: ["leaf2", "leaf1", "leaf0"] },
+  autumn: { share: 0.62, size: 0.7, inks: ["leaf2", "leaf1", "leaf0"] },
+  winter: undefined
+};
+function leafy(to, { x, tall, seed, lean = 0 }, sky) {
+  const twigs = { strokes: new Map, tips: [] };
+  const up = lawnY(x) - 8;
+  grow(twigs, { x, up, turn: lean, long: tall * 0.34, depth: 0, seed });
+  const girth = tall * 0.062;
+  to.add(17, "sand2", oval(x + tall * 0.16, up - 3, tall * 0.3, tall * 0.035));
+  to.add(20, "wood", `M${n1(x - girth * 1.1)} ${n1(-up + 3)}q${n1(girth * 0.7)} -6 ${n1(girth * 0.65)}-22h${n1(girth * 0.9)}q0 16 ${n1(girth * 0.9)} 22z`);
+  const crown = isWhite(sky) ? undefined : CROWN[sky.season ?? "summer"];
+  for (const [depth, strokes] of twigs.strokes) {
+    if (crown !== undefined && depth === GIRTH.length - 1)
+      continue;
+    const wide = Math.max(1, Math.round(girth * (GIRTH[depth] ?? 0.1) * 2) / 2);
+    to.draw(20, "wood", { wide }, ...strokes);
+    if (isWhite(sky) && depth > 0 && depth < 4)
+      to.draw(21, "sand1", { wide: wide * 0.36 }, ...strokes.map((d) => d.replace(/^M(-?[\d.]+) (-?[\d.]+)Q(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/, (_, ...p) => {
+        const [a = 0, b = 0, c = 0, e = 0, f = 0, g = 0] = p.map(Number);
+        const high = wide * 0.36;
+        return `M${n1(a)} ${n1(b - high)}Q${n1(c)} ${n1(e - high)} ${n1(f)} ${n1(g - high)}`;
+      })));
+  }
+  if (crown === undefined) {
+    if (!isWhite(sky))
+      to.add(22, "roof", ...twigs.tips.filter((_, i) => rnd(i, 85) < 0.05).map((tip) => oval(tip.x, tip.up - 2, 1.6, 2.2)));
+    return;
+  }
+  const tips = twigs.tips.filter((_, i) => rnd(i, 86) < crown.share);
+  crown.inks.forEach((ink, k) => {
+    const shown = tips.filter((_, i) => k === 0 || i % (k + 1) === 0);
+    to.rounds(22 + k, ink, ...shown.map((tip, i) => ({ x: tip.x - k * tip.size * 0.16 + (rnd(i, 87) - 0.5) * 5, up: tip.up + k * tip.size * 0.2, r: Math.max(3, tip.size * crown.size * (1 - k * 0.28)) })));
+  });
+}
+function cypress(to, x, tall) {
+  const up = lawnY(x) - 4;
+  const wide = tall * 0.13;
+  const flame = (w, t, dx) => `M${n1(x + dx)} ${n1(-up - t)}C${n1(x + dx + w * 0.9)} ${n1(-up - t * 0.66)} ${n1(x + dx + w * 1.15)} ${n1(-up - t * 0.2)} ${n1(x + dx + w * 0.5)} ${n1(-up - 5)}h${n1(-w)}C${n1(x + dx - w * 1.15)} ${n1(-up - t * 0.2)} ${n1(x + dx - w * 0.9)} ${n1(-up - t * 0.66)} ${n1(x + dx)} ${n1(-up - t)}z`;
+  to.add(18, "wood", box(x - 2, up, 4, 8));
+  to.add(18, "pine1", flame(wide, tall, 0));
+  to.add(19, "pine0", flame(wide * 0.52, tall * 0.9, -wide * 0.3));
+}
+function stonePine(to, { x, tall, seed }, sky) {
+  const up = lawnY(x) - 6;
+  const reach = tall * 0.44;
+  const top = up + tall * 0.8;
+  to.draw(20, "wood", { wide: tall * 0.042 }, `M${n1(x)} ${n1(-up)}Q${n1(x - tall * 0.05)} ${n1(-up - tall * 0.3)} ${n1(x + tall * 0.02)} ${n1(-up - tall * 0.52)}`);
+  to.draw(20, "wood", { wide: tall * 0.022 }, ...[-0.75, -0.3, 0.25, 0.7].map((k) => `M${n1(x + tall * 0.02)} ${n1(-up - tall * 0.5)}Q${n1(x + k * reach * 0.35)} ${n1(-up - tall * 0.66)} ${n1(x + k * reach)} ${n1(-top)}`));
+  const pads = times(9, (i) => {
+    const k = i / 8 * 2 - 1;
+    return { px: x + k * reach, pu: top + (1 - k * k) * tall * 0.1 + (rnd(seed + i, 88) - 0.5) * 6, r: tall * (0.11 + 0.05 * (1 - k * k)) };
+  });
+  to.add(22, "pine1", ...pads.map(({ px, pu, r }) => oval(px, pu, r * 1.25, r * 0.62)));
+  to.add(23, "pine0", ...pads.map(({ px, pu, r }) => oval(px - r * 0.15, pu + r * 0.24, r, r * 0.38)));
+  if (isWhite(sky))
+    to.add(24, "sand1", ...pads.map(({ px, pu, r }) => oval(px, pu + r * 0.45, r * 0.85, r * 0.16)));
+}
+const LEAFY = [{ x: 312, tall: 262, seed: 3, lean: -0.05 }, { x: 1488, tall: 236, seed: 11, lean: 0.06 }, { x: 2010, tall: 290, seed: 17, lean: 0.05 }];
+const CYPRESS = [[168, 176], [204, 138], [1590, 184], [1630, 150], [2230, 170]];
+const PINES = [{ x: 70, tall: 226, seed: 5 }, { x: 1790, tall: 236, seed: 7 }, { x: 2390, tall: 220, seed: 9 }, { x: 2640, tall: 240, seed: 13 }];
+const LAMPS = [250, 566, 882, 1232, 1548, 1864, 2180, 2496];
+const LAMP = { tall: 104 };
+function lampPost(to, x, sky) {
+  const up = lawnY(x) + 5;
+  const top = up + LAMP.tall;
+  to.add(26, "iron", box(x - 5, up, 10, 4), box(x - 3.2, up + 4, 6.4, 10), box(x - 1.4, up + 14, 2.8, LAMP.tall - 14), box(x - 2.6, up + 40, 5.2, 2), box(x - 4.5, top, 9, 2), spire(x, top + 16, 15, 7), box(x - 0.7, top + 22, 1.4, 4));
+  to.add(27, isLampLit(sky) ? "lamp" : "sky3", `M${x - 3.5} ${n1(-top - 2)}l-2.5-14h12l-2.5 14z`);
+  if (isWhite(sky))
+    to.add(28, "sand1", spire(x, top + 19, 10, 5));
+}
+function bench(to, x, sky) {
+  const up = lawnY(x) + 1;
+  to.add(26, "iron", ...[-24, 20].flatMap((dx) => [box(x + dx, up, 3, 15), box(x + dx - 1, up, 6, 2), box(x + dx, up + 15, 2.4, 17)]));
+  to.add(27, "roof", box(x - 29, up + 13, 58, 3.4), box(x - 28, up + 20, 56, 3.2), box(x - 28, up + 25.5, 56, 3.2));
+  if (isWhite(sky))
+    to.add(28, "sand1", `M${x - 29} ${n1(-up - 16)}q29-9 58 0z`, `M${x - 28} ${n1(-up - 28.5)}q28-5 56 0z`);
+}
+const BENCHES = [700, 1110, 1690, 2100];
+function railing(to, isSnowed) {
+  const at = (x) => lawnY(x) + WALK$2 - 1;
+  const posts = times(WIDE$1 / 158, (i) => i * 158 + 92);
+  to.add(12, "stone1", ...posts.map((x) => box(x - 4.5, at(x), 9, 21)));
+  to.add(13, "stone0", ...posts.flatMap((x) => [box(x - 4.5, at(x), 5, 21), box(x - 6, at(x) + 21, 12, 3.4)]));
+  for (const up of [5, 16.5])
+    to.draw(11, "iron", { wide: 1.7 }, edge(WALK$2 - 1 + up));
+  to.draw(11, "iron", { wide: 11.5, dash: "1 10" }, edge(WALK$2 - 1 + 10.75));
+  if (isSnowed)
+    to.add(14, "sand1", ...posts.map((x) => `M${x - 6.5} ${n1(-at(x) - 24)}q6.5-7 13 0z`));
+}
+const laid = (id, { wide, tall }, drawn) => `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" y="${-tall}">${`<g transform="translate(0,${tall})">${drawn}</g>`}</pattern><rect y="${-tall}" width="${WIDE$1}" height="${tall}" fill="url(#${id})"/>`;
+const TURF = { wide: 1320, tall: 196 };
+function lawn(sky) {
+  const to = sheet();
+  const isSnowed = isWhite(sky);
+  const spot = (i, salt) => {
+    const near = rnd(i, salt + 1) ** 0.8;
+    return { x: 12 + rnd(i, salt) * (TURF.wide - 24), up: 182 - near * 174, near };
+  };
+  const tuft = ({ x, up, near }) => {
+    const t = 4 + near * 7;
+    return `M${n0(x)} ${n0(-up)}l${n0(-t * 0.5)} ${n0(-t * 0.7)}m${n0(t * 0.6)} ${n0(t * 0.6)}v${n0(-t)}m${n0(t * 0.3)} ${n0(t)}l${n0(t * 0.5)} ${n0(-t * 0.7)}`;
+  };
+  const tufts = (ink, count, salt) => times(count, (i) => spot(i, salt)).forEach((at) => to.draw(6, ink, { wide: at.near > 0.5 ? 2.6 : 1.6 }, tuft(at)));
+  tufts("sand2", isSnowed ? 24 : 78, 101);
+  if (!isSnowed)
+    tufts("sand1", 54, 104);
+  if (isSnowed)
+    to.add(5, "sand1", ...times(15, (i) => spot(i, 107)).map(({ x, up, near }) => oval(Math.min(TURF.wide - 140, Math.max(140, x)), up, 46 + near * 90, 4 + near * 8)));
+  else if (sky.season === "spring") {
+    const beds = times(90, (i) => spot(i, 110));
+    for (const [k, ink] of ["roof", "lamp", "bloom"].entries())
+      to.add(8, ink, ...beds.filter((_, i) => i % 3 === k).map(({ x, up, near }) => `M${n1(x - 1 - near * 1.5)} ${n1(-up - 5 - near * 7)}l${n1(1 + near * 1.5)} 2 ${n1(1 + near * 1.5)}-2v${n1(3 + near * 3)}q${n1(-1 - near * 1.5)} 3 ${n1(-2 - near * 3)} 0z`));
+    to.draw(7, "leaf1", { wide: 1.2 }, ...beds.map(({ x, up, near }) => `M${n1(x)} ${n1(-up)}v${n1(-2 - near * 4)}`));
+  } else if (sky.season === "summer")
+    to.rounds(8, "foam", ...times(54, (i) => spot(i, 113)).map(({ x, up, near }) => ({ x, up, r: 1 + near * 1.3 })));
+  else {
+    const fallen = times(sky.season === "autumn" ? 124 : 20, (i) => spot(i, 116));
+    for (const [k, ink] of ["roof", "lamp", "leaf0"].entries())
+      fallen.filter((_, i) => i % 3 === k).forEach(({ x, up, near }, i) => to.draw(8, ink, { wide: near > 0.5 ? 3.4 : 2.2 }, `M${n0(x)} ${n0(-up)}h${n0(1 + near * 3 * (0.5 + rnd(i, 119)))}`));
+  }
+  return laid("b-turf", TURF, to.svg());
+}
+function puddles(to) {
+  const at = [[330, 166, 44], [452, 190, 34], [340, 92, 58], [600, 26, 74], [764, 207, 34], [1184, 208, 40], [1450, 156, 46], [1440, 78, 52], [1130, 22, 66], [150, 70, 80], [1760, 120, 80], [2100, 60, 90]];
+  to.add(9, "sand2", ...at.map(([x, up, r]) => oval(x + 2, up - 1.5, r + 4, r * 0.1 + 3)));
+  to.add(9.1, "pool", ...at.map(([x, up, r]) => oval(x, up, r, r * 0.1 + 1.5)));
+  to.draw(9.2, "foam", { wide: 1.2, alpha: 0.6 }, ...at.map(([x, up, r]) => `M${n1(x - r * 0.5)} ${n1(-up - r * 0.03)}h${n1(r * 0.4)}m${n1(r * 0.2)} 2h${n1(r * 0.22)}`));
+}
+const BLADES = { wide: 690, tall: 44 };
+const near = (isSnowed) => {
+  const blades = (salt, tall) => times(BLADES.wide / 15, (i) => {
+    const x = 4 + i * 15 + rnd(i, salt) * 6;
+    const t = tall * (0.5 + rnd(i, salt + 1) * 0.6);
+    const lean = (rnd(i, salt + 2) - 0.5) * t * 0.9;
+    return `M${n0(x - 3)} 2q${n0(1 + lean * 0.2)} ${n0(-t * 0.7)} ${n0(3 + lean)} ${n0(-t)}q${n0(-lean * 0.3)} ${n0(t * 0.5)} ${n0(4 - lean)} ${n0(t)}z`;
+  }).join("").replace(/ -/g, "-");
+  return laid("b-blades", BLADES, isSnowed ? `<path class="f-sand2" d="${blades(121, 17)}"/>` : `<path class="f-leaf2" d="${blades(121, 30)}"/><path class="f-sand2" d="${blades(125, 20)}"/>`);
+};
+const lampLight = () => `${outward("b-pool", [[0, "lamp", 0.5], [0.5, "lamp", 0.16], [1, "lamp", 0]])}<g fill="url(#b-pool)">${LAMPS.map((x) => `<circle cx="${x}" cy="${n1(-lawnY(x) - LAMP.tall - 15)}" r="44"/><ellipse cx="${x}" cy="${n1(-lawnY(x) - 2)}" rx="96" ry="20"/>`).join("")}</g>`;
+const EVEN = 0.1;
+const quayFoam = () => `<path class="s-foam b-tide" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="64 22 30 40 110 26" d="${edge(WALK$2 + QUAY + 2)}"/>`;
+function park(sky) {
+  const isSnowed = isWhite(sky);
+  const isWet = sky.weather === "rain" || sky.weather === "storm";
+  const ground = sheet();
+  if (isWet)
+    puddles(ground);
+  railing(ground, isSnowed);
+  const stands = sheet();
+  for (const [x, tall] of CYPRESS)
+    cypress(stands, x, tall);
+  for (const tree of PINES)
+    stonePine(stands, tree, sky);
+  for (const tree of LEAFY)
+    leafy(stands, tree, sky);
+  for (const x of LAMPS)
+    lampPost(stands, x, sky);
+  for (const x of BENCHES)
+    bench(stands, x, sky);
+  const walk = isSnowed ? "sand1" : "pave";
+  return [
+    `<path class="f-stone1" d="${under(WALK$2 + QUAY)}"/><path class="f-${walk}" d="${under(WALK$2)}"/><path class="f-sand2" d="${under(1.5)}"/>`,
+    `${downward("b-sand", [[0, "sand1"], [EVEN, "sand0"], [1, "sand0"]])}<path fill="url(#b-sand)" d="${under(0)}"/>`,
+    lawn(sky),
+    ground.svg(),
+    stands.svg(),
+    isLampLit(sky) ? lampLight() : "",
+    near(isSnowed)
+  ].join("");
+}
+
 const TALL$1 = 620;
 const BEYOND = 2600;
 const wash = () => `${downward("b-sky", [[0, "sky0"], [0.42, "sky1"], [0.78, "sky2"], [1, "sky3"]])}${fromFoot(`<rect class="f-sky0" y="${-BEYOND}" width="100%" height="${BEYOND - SEA - TALL$1 + 1}"/><rect y="${-SEA - TALL$1}" width="100%" height="${TALL$1 + 1}" fill="url(#b-sky)"/>`)}`;
@@ -5547,13 +6131,14 @@ const STARS = { count: 130, wide: 2600, tall: 440 };
 const SIZES = [{ width: 2, alpha: 0.5 }, { width: 2.6, alpha: 0.75 }, { width: 3.4, alpha: 0.9 }];
 const BRIGHT = [[232, 96], [716, 70], [1180, 210], [1424, 112], [1990, 150]];
 const METEOR_S = 98;
-function stars(seconds) {
+function stars() {
   const field = SIZES.map(({ width, alpha }, kind) => {
     const d = times(STARS.count, (i) => i % SIZES.length === kind ? `M${n1(rnd(i, 3) * STARS.wide)} ${n1(rnd(i, 4) * STARS.tall)}h0` : "").join("");
-    return `<path${kind === 0 ? "" : ` class="b-tw" style="animation-delay:-${kind * 3}s"`} stroke-width="${width}" opacity="${alpha}" d="${d}"/>`;
+    return `<path stroke-width="${width}" opacity="${alpha}" d="${d}"/>`;
   }).join("");
-  return `<g class="b-star">${field}<path stroke-width=".9" opacity=".6" d="${BRIGHT.map(([x, y]) => `M${x - 6} ${y}h12M${x} ${y - 6}v12`).join("")}"/><path class="b-meteor" style="animation-delay:-${seconds % METEOR_S}s" stroke-width="2.2" d="M560 110l46-18"/></g>`;
+  return `<g class="b-star">${field}</g>`;
 }
+const brightStars = (seconds) => `<g class="b-star"><path class="b-tw" stroke-width=".9" opacity=".7" d="${BRIGHT.map(([x, y]) => `M${x - 6} ${y}h12M${x} ${y - 6}v12`).join("")}"/><path class="b-meteor" style="animation-delay:-${seconds % METEOR_S}s" stroke-width="2.2" d="M560 110l46-18"/></g>`;
 const skyCss = `.b-star{fill:none;stroke:#fff;stroke-linecap:round}
 .b-tw{${loopSlow("b-tw", 6, 2)}}@keyframes b-tw{50%{opacity:.2}}
 .b-meteor{opacity:0;${loop("b-meteor", METEOR_S)}}@keyframes b-meteor{0%,98.9%{opacity:0;transform:none;animation-timing-function:steps(1,end)}99%{opacity:.8;transform:none;animation-timing-function:linear}100%{opacity:0;transform:translate(-170px,66px)}}
@@ -5561,46 +6146,36 @@ const skyCss = `.b-star{fill:none;stroke:#fff;stroke-linecap:round}
 
 const W = 3200;
 const H = 1500;
-const RAIN = [
-  { wide: 370, tall: 470, count: 24, seconds: 0.95, draw: "b-drop b-rfar", size: [13, 9] },
-  { wide: 590, tall: 640, count: 16, seconds: 0.8, draw: "b-drop b-rnear", size: [26, 16] }
-];
-const STORM = [
-  { wide: 330, tall: 470, count: 30, seconds: 0.72, draw: "b-drop b-rfar", size: [16, 10] },
-  { wide: 530, tall: 640, count: 24, seconds: 0.6, draw: "b-drop b-rnear", size: [32, 20] }
-];
-const SNOW = [
-  { wide: 310, tall: 420, count: 26, seconds: 26, draw: "b-flake b-sfar", size: [0, 0] },
-  { wide: 450, tall: 560, count: 19, seconds: 21, draw: "b-flake b-smid", size: [0, 0] },
-  { wide: 690, tall: 740, count: 13, seconds: 17, draw: "b-flake b-snear", size: [0, 0] }
-];
-const FALLS = { rain: RAIN, storm: STORM, snow: SNOW };
+const flakes = (count, draw) => ({ count, draw, size: [0, 0] });
+const FALLS = {
+  rain: { wide: 610, tall: 620, seconds: 0.8, lots: [{ count: 52, draw: "b-drop b-rfar", size: [13, 9] }, { count: 18, draw: "b-drop b-rnear", size: [26, 16] }] },
+  storm: { wide: 570, tall: 620, seconds: 0.6, lots: [{ count: 68, draw: "b-drop b-rfar", size: [16, 10] }, { count: 28, draw: "b-drop b-rnear", size: [32, 20] }] },
+  snow: { wide: 690, tall: 720, seconds: 24, lots: [flakes(84, "b-flake b-sfar"), flakes(36, "b-flake b-smid"), flakes(13, "b-flake b-snear")] }
+};
+const FORCE = [0.45, 1, 1.7];
 const LEAN$2 = { 0: { drop: 0.1, flake: 0.12 }, 1: { drop: 0.3, flake: 0.6 }, 2: { drop: 0.55, flake: 1.5 } };
 const FASTER = { drop: 3, flake: 2, breeze: 3 };
-const falls = (seconds, faster) => {
-  const steps = 2 * Math.round(seconds * BEAT * faster / 2);
-  return `b-fall ${Number((steps / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`;
+const SWAY = [0, 9, 13, 9, 0, -9, -13, -9];
+const falls = (seconds, isSnow) => {
+  const faster = FASTER[isSnow ? "flake" : "drop"];
+  const parts = isSnow ? SWAY.length : 1;
+  const steps = 2 * Math.round(seconds * BEAT * faster / parts / 2);
+  return `${isSnow ? "b-snow" : "b-fall"} ${Number((steps * parts / BEAT / faster).toFixed(4))}s steps(${steps},end) infinite`;
 };
-const SWAY = [-13, -9, 0, 9, 13, 9, 0, -9];
-const swayOf = (i) => loopIn("b-float", 16 + i * 4, SWAY.length);
-const tilePath = ({ wide, tall, count, size }, salt) => Array.from({ length: count }, (_, i) => {
+const lotPath = ({ count, size }, { wide, tall }, salt) => Array.from({ length: count }, (_, i) => {
   const long = Math.round(size[0] + rnd(i, salt + 2) * size[1]);
   return `M${Math.round((i + rnd(i, salt)) * wide / count)} ${Math.round(12 + rnd(i, salt + 1) * (tall - long - 24))}v${long}`;
 }).join("");
-function falling({ weather, wind = 0 }, name = "b-f") {
-  const sheets = weather === undefined ? undefined : FALLS[weather];
-  if (sheets === undefined)
+function falling({ weather, wind = 0, force = 1 }, name = "b-f") {
+  const fall = weather === undefined ? undefined : FALLS[weather];
+  if (fall === undefined)
     return "";
   const isSnow = weather === "snow";
   const lean = LEAN$2[wind][isSnow ? "flake" : "drop"];
-  return sheets.map((sheet, i) => {
-    const id = `${name}-${i}`;
-    const { wide, tall } = sheet;
-    const aside = Math.round(lean * tall);
-    const pattern = `<pattern id="${id}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)"><path class="${sheet.draw} s-${isSnow ? "flake" : "rain"}" d="${tilePath(sheet, 41 + i * 5)}"/></pattern>`;
-    const sheetRect = `<rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(sheet.seconds, FASTER[isSnow ? "flake" : "drop"])}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${id})"/>`;
-    return pattern + (isSnow ? `<g class="b-float" style="${swayOf(i)}">${sheetRect}</g>` : sheetRect);
-  }).join("");
+  const { wide, tall } = fall;
+  const aside = Math.round(lean * tall);
+  const drawn = fall.lots.map((lot, i) => `<path class="${lot.draw} s-${isSnow ? "flake" : "rain"}" d="${lotPath({ ...lot, count: Math.round(lot.count * (FORCE[force] ?? 1)) }, fall, 41 + i * 5)}"/>`).join("");
+  return `<pattern id="${name}-all" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0 ${-lean} 1 0 0)">${drawn}</pattern><rect class="b-fall" style="--b-x:${-aside}px;--b-y:${tall}px;animation:${falls(fall.seconds, isSnow)}" x="-20" y="${-tall}" width="${W + aside + 40}" height="${H + tall}" fill="url(#${name}-all)"/>`;
 }
 const BREATHS = [["M0 330q150-34 270-6t190-16q34-20 14-38t-34 4", 7, 0], ["M0 560q210-30 330 2t240-22", 9, 3.1], ["M0 210q120 26 250 2t170 14q40 14 26 36t-36-2", 8, 5.4], ["M0 700q180-26 300-4t210-18", 10, 6.8]];
 const breathsOf = ({ wind = 0 }) => BREATHS.slice(0, wind * 2).map(([d, seconds, late]) => `<path class="b-breeze s-lit" style="${loopIn("b-breeze", Math.round(seconds / wind) + 2, 4 / FASTER.breeze, Math.round(late))}" d="${d}"/>`).join("");
@@ -5611,14 +6186,14 @@ const HAZE = { top: 640, foot: 190 };
 const SWELL = { every: 520, wide: 480 };
 function fogBanks(wide = W) {
   const swells = (up, tall, salt) => Array.from({ length: Math.ceil((wide + 2 * FOG_REACH) / SWELL.every) }, (_, i) => `<ellipse cx="${Math.round(-FOG_REACH + (i + rnd(i, salt) * 0.5) * SWELL.every)}" cy="${Math.round(-up + (rnd(i, salt + 1) - 0.5) * 30)}" rx="${SWELL.wide}" ry="${Math.round(tall * (0.45 + rnd(i, salt + 2) * 0.3))}" fill="url(#b-fog)"/>`).join("");
-  const banks = BANKS.map(([up, tall], i) => `<g class="b-bank" style="animation-delay:-${i * 31}s">${swells(up, tall, 71 + i * 3)}</g>`).join("");
+  const banks = `<g class="b-bank">${BANKS.map(([up, tall], i) => swells(up, tall, 71 + i * 3)).join("")}</g>`;
   const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="c-fog" stop-opacity="0"/><stop offset=".65" class="c-fog" stop-opacity=".7"/><stop offset="1" class="c-fog" stop-opacity="0"/></linearGradient><rect y="${-HAZE.top}" width="100%" height="${HAZE.top - HAZE.foot}" fill="url(#b-haze)"/>`;
   return `${outward("b-fog", [[0, "fog", 0.9], [0.5, "fog", 0.5], [1, "fog", 0]])}${haze}${banks}`;
 }
 const weatherCss = `.b-drop,.b-flake,.b-breeze{fill:none;stroke-linecap:round}.b-rfar{stroke-width:1.4;opacity:.45}.b-rnear{stroke-width:2;opacity:.7}
 .b-sfar{stroke-width:3;opacity:.5}.b-smid{stroke-width:4.6;opacity:.75}.b-snear{stroke-width:7;opacity:.9}
 @keyframes b-fall{to{transform:translate(var(--b-x),var(--b-y))}}
-@keyframes b-float{${[...SWAY, SWAY[0]].map((x, i) => `${i * 100 / SWAY.length}%{transform:translateX(${x}px)}`).join("")}}
+@keyframes b-snow{${[...SWAY, 0].map((x, i) => `${i * 100 / SWAY.length}%{transform:translate(calc(var(--b-x)*${i / SWAY.length} + ${x}px),calc(var(--b-y)*${i / SWAY.length}))}`).join("")}}
 .b-breeze{stroke-width:2.4;opacity:0}@keyframes b-breeze{0%{transform:translateX(-520px);opacity:0}25%{transform:translateX(-160px);opacity:.5}50%{transform:translateX(480px);opacity:.5}75%{transform:translateX(1140px);opacity:.25}100%{transform:translateX(1500px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s steps(1,end) infinite}@keyframes b-sheet{0%,87%{opacity:0}87.5%{opacity:.7}88.5%{opacity:.1}90%{opacity:.45}91%,100%{opacity:0}}
 .b-bank{${loopIn("b-bank", 92, 2)}}@keyframes b-bank{50%{transform:translateX(150px)}}
@@ -5649,21 +6224,21 @@ function tinted(hex, { turn, keep }) {
   return hexOfLch({ l: ink.l, c: ink.c * kept, h: ink.h + cool * turn });
 }
 const tintAll = (inks, shift) => Object.fromEntries(Object.entries(inks).map(([name, [color, alpha]]) => [name, [tinted(color, shift), alpha]]));
-const LANDS = /^(isle|lit\d|sea|wave|shallow|sand|leaf|house|roof|sail|lamp|sun|halo)/;
+const LANDS = /^(isle|lit\d|sea|wave|shallow|sand|leaf|house|roof|sail|lamp|sun|halo|stone|rose|dome|pine|pave|wood)/;
 const LAND_TURN = 0.25;
 function lookOf(key, base, sides, shift) {
   const made = new Map;
   const inks = (sky, scheme) => {
-    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? ""].join(" ");
+    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? "", isBeach(sky), isWhite(sky)].join(" ");
     const known = made.get(name);
     if (known !== undefined)
       return known;
     const seen = inksSeen(sky, scheme);
     const page = base.page[scheme];
-    const shown = (ink) => seenOf([under$1(ink, page, base.glass), 1], scheme, base);
+    const shown = (ink) => seenOf([under$2(ink, page, base.glass), 1], scheme, base);
     const fresh = Object.fromEntries(INK_NAMES.map((ink) => {
       const own = shift === null ? seen[ink] : tinted(seen[ink], LANDS.test(ink) ? { turn: shift.turn * LAND_TURN, keep: shift.keep } : shift);
-      return [ink, under$1(readable(ink, own, sides[scheme], shown), page, base.glass)];
+      return [ink, under$2(readable(ink, own, sides[scheme], shown), page, base.glass)];
     }));
     made.set(name, fresh);
     return fresh;
@@ -5731,30 +6306,33 @@ const moodGlow = (mood) => {
   if (tint === undefined)
     return "";
   const stop = (offset, alpha) => `<stop offset="${offset}" stop-color="${tint}" stop-opacity="${alpha}"/>`;
-  return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === "working" ? " b-breath" : " b-in"}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`;
+  return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === "working" ? "" : " b-in"}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`;
 };
 const moodCss = `.b-em{fill:#E58A5F;opacity:0}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
-.b-breath{${loopSlow("b-breath", 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `;
-const backdropKey = ({ sky, mood, ground }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", sky.wind ?? 0, sky.season ?? "", sky.phase === "night" ? sky.moon ?? "" : "", mood, skyLookOf(ground).key].join(" ");
+const backdropKey = ({ sky, mood, ground }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", sky.wind ?? 0, sky.season ?? "", sky.where ?? "", sky.force ?? "", isWhite(sky), sky.phase === "night" ? sky.moon ?? "" : "", mood, skyLookOf(ground).key].join(" ");
 const SECOND_MS = 1000;
 const THROUGH = { fog: 0.5, overcast: 0.3 };
 const lightOf = (sky, id) => {
   const through = isDullOf(sky.weather) ? (sky.weather === undefined ? undefined : THROUGH[sky.weather]) ?? 0 : 1;
   return through === 0 ? "" : through === 1 ? lightAt(sky, id) : `<g opacity="${through}">${lightAt(sky, id)}</g>`;
 };
-const COMES_IN = { stars: "b-new", clouds: "b-cin", sheet: "b-cin", flies: "b-new", breaths: "b-new", falls: "b-fin", fog: "b-fogin" };
+const COMES_IN = { stars: "b-new", lights: "b-new", far: "b-new", bright: "b-new", clouds: "b-cin", sheet: "b-cin", flies: "b-new", breaths: "b-new", falls: "b-fin", fog: "b-fogin" };
 const NOW = { cloud: "b-c", flash: "b-g-flash", fall: "b-f" };
 const OLD = { cloud: "b-o", flash: "b-g-wflash", fall: "b-of" };
 function airsOf(sky, seconds, names) {
   const clouds = cloudsOf(sky, seconds, names.cloud);
+  const isStarry = sky.phase === "night" && !isDullOf(sky.weather);
   return {
     css: clouds.css,
     airs: {
-      stars: sky.phase === "night" && !isDullOf(sky.weather) ? stars(seconds) + visitors(sky, seconds) : "",
-      clouds: clouds.svg,
+      stars: isStarry ? stars() : "",
+      lights: isStarry ? visitors(sky, seconds) : "",
+      far: clouds.far,
+      bright: isStarry ? brightStars(seconds) : "",
+      clouds: clouds.near,
       sheet: sheetLightning(sky.weather, names.flash),
       flies: (sky.phase === "night" ? "" : visitors(sky, seconds)) + flyers(sky, seconds),
       breaths: breathsOf(sky),
@@ -5791,13 +6369,19 @@ function backdropSvg(spec) {
   const sea = water(sky);
   const sailing = { seconds, isLit: isLampLit(sky) };
   const swims = was === undefined ? swimmers(sky, seconds) : { far: "", near: "" };
+  const city = sky.where === "istanbul";
   const isRoad = !isDullOf(sky.weather);
   const paced = isWorking ? (drawn) => drawn : atRest;
-  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + paced(airs.flies);
-  const land = fromFoot(`${moodGlow(mood)}${isWorking ? embers((share) => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ""}${isles()}${sea.svg}${isRoad ? road$1(sky) : ""}${swims.far}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${swims.near}${airs.fog}${beach(sky)}${palms(sandY)}`);
-  const drawn = `${back}${land}${paced(airs.breaths)}${sky.weather === "snow" ? paced(airs.falls) : airs.falls}`;
+  const isSand = isBeach(sky);
+  const headland = city ? { still: maidenTower(sky), live: maidenLamp(sky, isWorking) + ferry(sky, seconds) } : cape(sky, isWorking);
+  const still = `${wash()}${airs.stars}${airs.lights}${light}${airs.far}${fromFoot(`${moodGlow(mood)}${city ? "" : isles()}${sea.still}${city ? farShore(sky) : ""}${headland.still}`)}`;
+  const onWater = `${sea.swell}${isRoad ? road$1(sky) : ""}${city ? shimmer(sky) : ""}${swims.far}${boat(1, sky, sailing)}${headland.live}${city ? "" : boat(0, sky, sailing)}${swims.near}${airs.fog}`;
+  const land = fromFoot(`${onWater}${isSand ? beach(sky) + palms(sandY) : quayFoam() + park(sky)}`);
+  const back = still + land;
+  const air = `${airs.bright}${gone}${airs.clouds}${airs.sheet}${paced(airs.flies)}${isWorking ? fromFoot(embers((share) => ({ x: `${n2(share * 100)}%`, y: -SEA }))) : ""}`;
+  const drawn = `${back}${air}${paced(airs.breaths)}${sky.weather === "snow" ? paced(airs.falls) : airs.falls}`;
   const inks = inkCss(drawn, { sky, look: skyLookOf(ground), was: was === undefined ? undefined : { sky: was.sky, seconds: TURN_S, elapsed: (at - was.at) / SECOND_MS } });
-  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`;
+  const loops = `${skyCss}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${city ? ferryCss : ""}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`;
   const style = `<style>:root{color-scheme:light dark}
 ${inks}
 ${paced(loops)}
@@ -5814,9 +6398,22 @@ async function skyNow(io, now) {
   const wind = await io.wind().catch(() => {
     return;
   });
-  return { ...skyOf(now, place), season: seasonOf(now, place), moon: moonOf(now), weather: await io.weather().catch(() => {
+  const weather = await io.weather().catch(() => {
     return;
-  }), ...wind === undefined ? {} : { wind } };
+  });
+  const { force, isWhite } = await io.air?.().catch(() => {
+    return;
+  }) ?? {};
+  return {
+    ...skyOf(now, place),
+    season: seasonOf(now, place),
+    moon: moonOf(now),
+    where: whereOf(place),
+    weather,
+    ...wind === undefined ? {} : { wind },
+    ...force === undefined ? {} : { force },
+    ...isWhite === undefined ? {} : { isWhite }
+  };
 }
 
 const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -5851,7 +6448,10 @@ function watch($) {
 function later($, failure, write) {
   $.clock.after(0, () => void write().catch((cause) => $.ui.log(`savvy-progress: ${failure}: ${String(cause)}`, { to: "debug" })));
 }
-const toldOf = (sky) => ({ phase: sky.phase, at: Math.round(sky.at * ARC_STEPS) / ARC_STEPS, ...sky.weather === undefined ? {} : { weather: sky.weather } });
+const toldOf = ({ phase, at, weather, season, where, force, moon, isWhite }) => {
+  const all = { phase, at: Math.round(at * ARC_STEPS) / ARC_STEPS, weather, season, where, force, moon, isWhite };
+  return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
+};
 async function tell($, sky) {
   const told = toldOf(sky);
   if (JSON.stringify(await read($, shownSky)) !== JSON.stringify(told))
@@ -6637,7 +7237,7 @@ function linesOf$1(h, now) {
   const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)] : [words.spec];
   const head = [lookOf$2(run).name, ...spec].filter(Boolean).join(" · ");
   const ends = { stopped: card.stopped, failed: card.failed, ended: card.gone };
-  const leaving = ends[kindOf$5(run)] ?? card.ended;
+  const leaving = ends[kindOf$4(run)] ?? card.ended;
   const doing = isLeaving(h) ? leaving : words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? "other"];
   const job = words === undefined ? jobWord(run) : "";
   return [
@@ -7137,7 +7737,7 @@ const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0
 const crewGoneIds = atom({ plugin: "savvy-progress", key: "crewGoneIds" }, []);
 const GONE_IDS_MAX = 500;
 const CARD_STEPS = 12;
-const crewIndexOf = (list) => list.filter((run) => run.isMain !== true).map((run) => ({ id: run.id, ...run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }, status: run.status, kind: kindOf$5(run) }));
+const crewIndexOf = (list) => list.filter((run) => run.isMain !== true).map((run) => ({ id: run.id, ...run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }, status: run.status, kind: kindOf$4(run) }));
 const cardRunOf = (run) => {
   const { files: _files, thread: _thread, todos: _todos, ...rest } = run;
   return (run.history?.length ?? 0) > CARD_STEPS ? { ...rest, history: run.history?.slice(-CARD_STEPS) } : rest;
@@ -7147,7 +7747,7 @@ function evicted(list) {
   if (over <= 0)
     return { list, gone: [] };
   const gone = list.filter((run) => {
-    const isDropped = over > 0 && run.isMain !== true && FINAL.includes(kindOf$5(run));
+    const isDropped = over > 0 && run.isMain !== true && FINAL.includes(kindOf$4(run));
     if (isDropped)
       over -= 1;
     return isDropped;
@@ -7155,7 +7755,7 @@ function evicted(list) {
   return { list: list.filter((run) => !gone.includes(run)), gone };
 }
 const tallied = (tally, gone) => gone.reduce((sum, run) => {
-  const kind = kindOf$5(run);
+  const kind = kindOf$4(run);
   const key = kind === "done" || kind === "failed" || kind === "stopped" ? kind : "ended";
   return { ...sum, [key]: sum[key] + 1 };
 }, tally);
@@ -9710,7 +10310,7 @@ function glyphOf(ui, tool) {
   }, KIND_GLYPH[kind]);
 }
 function kindIcon(ui, e) {
-  const kind = kindOf$4(e.tool, { command: e.target, file_path: e.path });
+  const kind = kindOf$3(e.tool, { command: e.target, file_path: e.path });
   return h(ui.Svg, {
     key: "kind",
     source: stepIconSvg(kind),
@@ -9942,7 +10542,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = isOpen(a) ? s.lastSaid : kindOf$5(a) === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$4(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -9961,7 +10561,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = kindOf$5(a) === "done";
+  const isDone = kindOf$4(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -10043,7 +10643,7 @@ const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running",
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  const kind = kindOf$5(a);
+  const kind = kindOf$4(a);
   if (kind === "working")
     return { color: "claude" };
   return kind === "failed" ? { color: "error" } : { dimColor: true };
@@ -10059,7 +10659,7 @@ function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (kindOf$5(a) === "done")
+  if (kindOf$4(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return lastStepSay(a);
 }
@@ -10104,7 +10704,7 @@ function markOf(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH[KIND_STATUS[kindOf$5(a)]] ?? "●");
+    }, GLYPH[KIND_STATUS[kindOf$4(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
   const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -10157,7 +10757,7 @@ function sayTree(ui, a, ctx) {
   if (say === null || ctx.selected === a.id)
     return null;
   const isEnded = !isOpen(a) || isQuiet;
-  const mark = ctx.isDesktop && !isOpen(a) && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$5(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const mark = ctx.isDesktop && !isOpen(a) && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$4(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -10867,8 +11467,11 @@ const airOf = (sky) => ({
   isNight: NIGHT.includes(sky.phase),
   season: sky.season ?? "summer",
   wind: sky.wind ?? 0,
-  lean: kindOf$2(sky.weather) === "clear" ? LEAN[sky.phase] : 0,
-  ...sky.weather === undefined ? {} : { weather: sky.weather }
+  lean: kindOf$1(sky.weather) === "clear" ? LEAN[sky.phase] : 0,
+  ...sky.weather === undefined ? {} : { weather: sky.weather },
+  ...sky.force === undefined ? {} : { force: sky.force },
+  ...isWhite(sky) || sky.weather === "snow" ? { isWhite: isWhite(sky) } : {},
+  ...isBeach(sky) ? { where: "tropic" } : {}
 });
 const isWet = (air) => air.weather === "rain" || air.weather === "storm";
 const isSnowy = (air) => air.weather === "snow";
@@ -11419,7 +12022,7 @@ function callSign(run) {
   return kind === "test" && last.isError === false ? "ok" : kind;
 }
 const ENDS = { done: "ok", failed: "bad", waiting: "wait", silent: "wait" };
-const helperSign = ({ run, motion }) => isWorking$1(run) && motion !== "leave" ? callSign(run) : ENDS[kindOf$5(run)];
+const helperSign = ({ run, motion }) => isWorking$1(run) && motion !== "leave" ? callSign(run) : ENDS[kindOf$4(run)];
 const RESTS$1 = { sleeping: "sleep", working: "other", happy: "ok", worried: "bad" };
 const leadSign = (spec) => {
   const main = spec.crew.find((a) => a.isMain === true);
@@ -11501,7 +12104,7 @@ function plain(lines, who = { name: "", isLive: false }) {
     return { text: text === generic || text === "" ? who.run?.lastPlain || text : text, label, isLive: true };
   });
 }
-const standsAs = (helper, run) => run === undefined ? { size: sizeOf$2(helper), rects: merged(crabRects({ ...dressOf(helper), look: lookOf$2(helper) })) } : { size: OUTSIDE_SIZE, rects: merged(runRects(run)) };
+const standsAs = (helper, run) => run === undefined ? { size: sizeOf$3(helper), rects: merged(crabRects({ ...dressOf(helper), look: lookOf$2(helper) })) } : { size: OUTSIDE_SIZE, rects: merged(runRects(run)) };
 const signed = (sign) => sign === undefined ? {} : { sign };
 function footOf(spec, cols) {
   const props = crewOf$1(spec, cols);
@@ -11586,8 +12189,9 @@ const MARKS$1 = {
   fire: { half: 18, lift: 4, dot: 2 }
 };
 const WARM = ["spring", "summer"];
-const standing = (mark, air) => mark === "shade" ? WARM.includes(air.season) && !isSnowy(air) ? "umbrella" : "boat" : mark === "castle" && isSnowy(air) ? "snowcrab" : mark;
-const hearth = () => MARKS$1.fire.lift + (BIG.fire.length - 1) * dotOf(MARKS$1.fire.dot);
+const IN_PARK = { shade: "cat", castle: "cart", fire: "brazier" };
+const standing = (mark, air) => mark === "castle" && isWhite(air) ? "snowcrab" : !isBeach(air) ? IN_PARK[mark] : mark === "shade" ? WARM.includes(air.season) && !isWhite(air) ? "umbrella" : "boat" : mark;
+const hearth = (air) => MARKS$1.fire.lift + (BIG[standing("fire", air)].length - 1) * dotOf(MARKS$1.fire.dot);
 const TRIES = 24;
 const PLACED = [["shade", 41], ["castle", 42], ["fire", 43]];
 function landmarks(laid, cols) {
@@ -11981,15 +12585,15 @@ function fire({ ui, props, t }, x) {
   const dot = dotOf(MARKS$1.fire.dot);
   const sparks = Array.from({ length: SPARKS.most }, (_, i) => {
     const age = round(t + i * SPARKS.life / SPARKS.most, SPARKS.life);
-    return ink(ui, { key: `spark${i}`, x: x + Math.sin(i * 2.4 + age * 0.3) * 7 + age * props.air.wind * 0.6, lift: hearth() + 10 + age, w: 1.5, h: 1.5, c: sheer("#FFC46B", 1 - age / SPARKS.life) });
+    return ink(ui, { key: `spark${i}`, x: x + Math.sin(i * 2.4 + age * 0.3) * 7 + age * props.air.wind * 0.6, lift: hearth(props.air) + 10 + age, w: 1.5, h: 1.5, c: sheer("#FFC46B", 1 - age / SPARKS.life) });
   });
-  return [...thing(ui, { key: "flame", x, lift: hearth() - dot, dot, boxes: FLAMES[t % FLAMES.length] ?? [], tall: 8, wide: 10 }), ...sparks];
+  return [...thing(ui, { key: "flame", x, lift: hearth(props.air) - dot, dot, boxes: FLAMES[t % FLAMES.length] ?? [], tall: 8, wide: 10 }), ...sparks];
 }
 const SMOKE = { puffs: 4, life: 26, up: 0.9 };
 const smoke = ({ ui, props, t }, x) => Array.from({ length: SMOKE.puffs }, (_, i) => {
   const age = round(t + i * SMOKE.life / SMOKE.puffs, SMOKE.life);
   const size = 2 + age * 0.14;
-  return ink(ui, { key: `smoke${i}`, x: x + age * (0.2 + props.air.wind * 0.55), lift: hearth() + age * SMOKE.up, w: size, h: size, c: sheer(props.inks.lit, 0.5 * (1 - age / SMOKE.life)) });
+  return ink(ui, { key: `smoke${i}`, x: x + age * (0.2 + props.air.wind * 0.55), lift: hearth(props.air) + age * SMOKE.up, w: size, h: size, c: sheer(props.inks.lit, 0.5 * (1 - age / SMOKE.life)) });
 });
 const GULL = { stand: [".ww...", "yww...", ".wwwwb", "..wwb.", "..y.y."], peck: ["......", "......", ".wwwwb", "wwwwb.", "y.y.y."], reach: 20, walk: 0.05 };
 const mirrored = (rows) => rows.map((row) => [...row].reverse().join(""));
@@ -12001,23 +12605,28 @@ function gull({ ui, props, t }, x) {
   return thing(ui, { key: "gull", x: x + Math.sin(at) * GULL.reach, lift: GROUND + 2, dot: dotOf(1.5), boxes: spriteBoxes(facing, { w: props.inks.foam, b: props.inks.belly, y: props.inks.lamp }), tall: 5, wide: 6 });
 }
 const TURTLE = {
+  key: "turtle",
   body: ["...SSSSS......", "..SsSsSsS..gg.", ".SsSSsSSsS.gkg", "SSSSSSSSSSSggg", ".gggggggggggg."],
   feet: [".gg.....gg....", "..gg...gg....."],
   inks: { S: "#3F8F63", s: "#8CCB7A", g: "#C9D68C", k: "#1F1E1D" },
-  pace: 0.55,
-  rounds: 4,
-  from: 0.55,
-  stop: 46,
-  looks: 10
+  pace: 0.55
 };
-function turtle({ ui, wide, t }) {
-  const walked = Math.floor(t / TURTLE.stop) * (TURTLE.stop - TURTLE.looks) + Math.min(t % TURTLE.stop, TURTLE.stop - TURTLE.looks);
-  const isStill = t % TURTLE.stop >= TURTLE.stop - TURTLE.looks;
-  const x = round(walked * TURTLE.pace + wide * (TURTLE.rounds - TURTLE.from), wide * TURTLE.rounds);
+const CAT = {
+  key: "cat",
+  body: ["r............r.r", ".r...........rrr", ".r..rrrrrrrrrrkr", "..rrryrryrryrrrw", "....rrrrrrrrrrw."],
+  feet: ["....r..r..r..r..", ".....rr....rr..."],
+  inks: { r: "#C98250", y: "#A5623A", w: "#EADFD0", k: "#1F1E1D" },
+  pace: 1.1
+};
+const PASSER = { rounds: 4, from: 0.55, stop: 46, looks: 10 };
+function passer({ ui, props, wide, t }) {
+  const { key, body, feet, inks, pace } = isBeach(props.air) ? TURTLE : CAT;
+  const walked = Math.floor(t / PASSER.stop) * (PASSER.stop - PASSER.looks) + Math.min(t % PASSER.stop, PASSER.stop - PASSER.looks);
+  const isStill = t % PASSER.stop >= PASSER.stop - PASSER.looks;
+  const x = round(walked * pace + wide * (PASSER.rounds - PASSER.from), wide * PASSER.rounds);
   if (x < EDGE * 2 || x > wide - EDGE * 2)
     return null;
-  const feet = TURTLE.feet[isStill ? 0 : Math.floor(t / 2) % 2] ?? "";
-  return thing(ui, { key: "turtle", x, lift: GROUND + 4, dot: dotOf(1.5), boxes: spriteBoxes([...TURTLE.body, feet], TURTLE.inks), tall: 6, wide: 14 });
+  return thing(ui, { key, x, lift: GROUND + 4, dot: dotOf(1.5), boxes: spriteBoxes([...body, feet[isStill ? 0 : Math.floor(t / 2) % 2] ?? ""], inks), tall: body.length + 1, wide: body[0]?.length ?? 0 });
 }
 const REEDS = { most: 16, w: 1.5, foot: 4, tip: 4.5, sway: [0.8, 2, 3.4] };
 function reeds({ ui, props, wide, t }, taken) {
@@ -12065,15 +12674,16 @@ const leaves = ({ ui, props, wide, t }) => Array.from({ length: LEAF.most }, (_,
   const isFlat = (t + i) % 4 < 2;
   return ink(ui, { key: `leaf${i}`, x, lift: GROUND + 6 + seeded(i, 63) * 34 + Math.sin(t * 0.3 + i * 2) * 5, w: isFlat ? 3 : 1.5, h: isFlat ? 1.5 : 3, c: props.inks[LEAF.inks[i % LEAF.inks.length] ?? "leaf0"] });
 });
-const FALL = { drops: 22, flakes: 24, high: 52 };
-const rain = ({ ui, props, wide, t }) => Array.from({ length: FALL.drops }, (_, i) => {
+const FALL = { drops: 22, flakes: 24, high: 52, share: [0.5, 1, 1.5] };
+const fallingOf = (most, air) => Math.round(most * (FALL.share[air.force ?? 1] ?? 1));
+const rain = ({ ui, props, wide, t }) => Array.from({ length: fallingOf(FALL.drops, props.air) }, (_, i) => {
   const fallen = round(seeded(i, 71) * FALL.high + t * (13 + seeded(i, 72) * 5), FALL.high);
   const x = round(seeded(i, 73) * wide + fallen * 0.35 * props.air.wind + Math.floor(t / 4) * 37 * seeded(i, 74), wide);
   if (fallen > FALL.high - 9)
     return ink(ui, { key: `drop${i}`, x: x - 2, lift: GROUND + 2, w: 5, h: 1, c: sheer(props.inks.foam, 0.7) });
   return ink(ui, { key: `drop${i}`, x, lift: FALL.high - fallen - 7, w: 1, h: 7, c: sheer(props.inks.rain, 0.8) });
 });
-const snow = ({ ui, props, wide, t }) => Array.from({ length: FALL.flakes }, (_, i) => {
+const snow = ({ ui, props, wide, t }) => Array.from({ length: fallingOf(FALL.flakes, props.air) }, (_, i) => {
   const fallen = round(seeded(i, 81) * FALL.high + t * (0.8 + seeded(i, 82) * 0.8), FALL.high);
   const size = seeded(i, 84) < 0.4 ? 2 : 1.5;
   return ink(ui, { key: `flake${i}`, x: round(seeded(i, 83) * wide + Math.sin(t * 0.08 + i) * 5 + t * props.air.wind * 1.4, wide), lift: FALL.high - fallen, w: size, h: size, c: sheer(props.inks.flake, 0.95) });
@@ -12146,7 +12756,7 @@ const Life = (props, surface) => {
   return h(Box, {
     width: cols,
     height: ROWS$1
-  }, at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire), at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire), at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle), air.isNight || isWet(air) || isSnowy(air) ? null : turtle(stage), reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)]), flying(stage), air.wind > 0 && !isSnowy(air) ? leaves(stage) : null, isWet(air) ? rain(stage) : null, isSnowy(air) ? snow(stage) : null, moment(stage, state.ref));
+  }, at.fire === undefined || isWet(air) ? null : smoke(stage, at.fire), at.fire === undefined || !isBurning(air) ? null : fire(stage, at.fire), at.castle === undefined || air.isNight || isWet(air) || isSnowy(air) ? null : gull(stage, at.castle), air.isNight || isWet(air) || isSnowy(air) ? null : passer(stage), reeds(stage, [...clearOf(laid, cols), ...landmarkSpans(at)]), flying(stage), air.wind > 0 && !isSnowy(air) ? leaves(stage) : null, isWet(air) ? rain(stage) : null, isSnowy(air) ? snow(stage) : null, moment(stage, state.ref));
 };
 
 const Near = (props, surface) => {

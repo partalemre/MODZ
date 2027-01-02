@@ -1,6 +1,7 @@
 import { loopIn, n1, onBeat, outward, times, rnd } from './shore-draw'
 import type { InkName } from './shore-ink'
 import { isDullOf } from './sky-palette'
+import { isWhite } from './sun'
 import type { Sky } from './sun'
 
 // The land of the shore (backdrop-scene.ts): islands on the horizon, and a cape with a lighthouse, a village and what
@@ -89,21 +90,24 @@ function village(isLit: boolean, isSpring: boolean): string {
   const crowns = trees.map(({ x, y, r }) => disc(x, y, r)).join('')
   const tops = trees.map(({ x, y, r }) => disc(x - r * 0.2, y - r * 0.25, n1Of(r * 0.66))).join('')
 
-  return `${mill()}${smoke()}<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? 'bloom' : 'leaf0'}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ''}`
+  return `<path class="f-leaf2" d="${crowns}"/><path class="f-${isSpring ? 'bloom' : 'leaf0'}" d="${tops}"/><path class="f-house" d="${walls}"/><path class="f-roof" d="${roofs}"/>${isLit ? `<path class="b-panes f-lamp" d="${panes}"/>` : ''}`
 }
 const n1Of = (v: number): number => Math.round(v * 10) / 10
 
 const BEAM_S = 12
-/** The cape with its village and its lighthouse, `seconds` placing the lamp's beam on its turn. `isWorking`: Claude is at
+/** A lighthouse's lamp where `at` stands: its round of light and the beam that turns, fainter by day. */
+export const lampOf = (at: { x: number; up: number }, isLit: boolean): string =>
+  `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward('b-lamp', [[0, 'lamp', 0.9], [1, 'lamp', 0]])}<g transform="translate(${n1(at.x)},${n1(-at.up)})"${isLit ? '' : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`
+/** The cape with its village and its lighthouse, what moves on it after what stands still. `isWorking`: Claude is at
  *  work, and the lamp is lit at any hour. */
-export function cape(sky: Sky, isWorking: boolean): string {
+export function cape(sky: Sky, isWorking: boolean): { still: string; live: string } {
   const isLit = isLampLit(sky)
   const y = -(onCape(TOWER) - 3)
   const at = (dy: number): string => n1(y - dy)
   const tower = `<path class="f-house" d="M${TOWER - 9} ${at(0)}l3-52h12l3 52z"/><path class="f-roof" d="M${TOWER - 8} ${at(17)}h16l-.7-12h-14.6zM${n1(TOWER - 6.6)} ${at(41)}h13.2l-.6-11h-12zM${TOWER - 7} ${at(64)}l7-9 7 9z"/><path class="f-${isLit || isWorking ? 'lamp' : 'sky3'}" d="M${TOWER - 5} ${at(52)}v-12h10v12z"/>`
-  const beam = `<linearGradient id="b-beam" x1="1" y1="0" x2="0" y2="0"><stop class="c-lamp" offset="0" stop-opacity=".62"/><stop class="c-lamp" offset="1" stop-opacity="0"/></linearGradient>${outward('b-lamp', [[0, 'lamp', 0.9], [1, 'lamp', 0]])}<g transform="translate(${TOWER},${at(58)})"${isLit ? '' : ' opacity=".55"'}><path class="b-beam" fill="url(#b-beam)" d="M0-2L-640-54V46L0 2z"/><circle r="26" fill="url(#b-lamp)"/></g>`
+  const beam = lampOf({ x: TOWER, up: onCape(TOWER) + 55 }, isLit)
 
-  return isle(CAPE) + village(isLit, sky.season === 'spring' && sky.weather !== 'snow') + tower + (isLit || isWorking ? beam : '')
+  return { still: isle(CAPE) + village(isLit, sky.season === 'spring' && !isWhite(sky)) + tower, live: mill() + smoke() + (isLit || isWorking ? beam : '') }
 }
 
 // Palms on the sand: [x, height, which way it leans, and how far].

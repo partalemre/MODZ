@@ -30,7 +30,7 @@ const pane = (at: { x: number; down: number; wide: number; tall: number }, inner
 // --- Dolphins: three, one after another, each in two leaps. ---
 
 const POD = { round: 52, seconds: 4, down: 66, wide: 460, tall: 100 }
-const LEAP = { long: 130, high: 72, under: 40, turn: 58, size: 1.5 }
+const LEAP = { long: 130, high: 72, under: 40, turn: 58, size: 0.85 }
 // As light as the clouds, or the sea would swallow it; its belly the foam's, its underside the clouds' own.
 const DOLPHIN = '<path class="f-lit" d="M-20 1Q-9-11 7-8q7 1 11 6l6 2-7 3Q3 8-11 5l-8 6q-1-5 1-8l-7-5q5-1 9 1zM-3-9l-7-7q9 0 12 7z"/><path class="f-foam" d="M17 1Q6 9-10 4q12 1 25-5z"/><circle class="f-bird" cx="11" cy="-3" r="1.2"/>'
 // One leap after another: half a wave's height over the water, nose up and then down.
@@ -90,15 +90,15 @@ const BAND = 24
 const aurora = (): string =>
   RIBBONS.map(({ ink, d, late }) => `<g class="b-veil" style="animation-delay:-${late}s" fill="none" stroke="${ink}"><path stroke-width="3" opacity=".5" d="${d}"/>${BANDS.map((alpha, i) => `<path transform="translate(0,${-(i + 0.5) * BAND})" stroke-width="${BAND}" opacity="${alpha}" d="${d}"/>`).join('')}</g>`).join('')
 
-/** What swims by, `seconds` placing each on its round: the whale far out, behind the boats, the dolphins before them. */
-export const swimmers = (sky: Sky, seconds: number): { far: string; near: string } => (isCalm(sky) ? { far: whale(seconds), near: dolphins(seconds) } : { far: '', near: '' })
+/** What swims by, `seconds` placing each on its round: the whale far out, behind the boats (none comes into the strait at Istanbul), the dolphins before them. */
+export const swimmers = (sky: Sky, seconds: number): { far: string; near: string } => (isCalm(sky) ? { far: sky.where === 'istanbul' ? '' : whale(seconds), near: dolphins(seconds) } : { far: '', near: '' })
 
 const FAIR: readonly (Sky['weather'])[] = [undefined, 'clear', 'cloudy']
 /** What is up in the sky on some days only, behind everything that flies. */
 export function visitors(sky: Sky, seconds: number): string {
-  if (sky.phase === 'night') return sky.season === 'winter' && !isDullOf(sky.weather) && isItsDay(seconds, 92, 0.5) ? aurora() : ''
+  if (sky.phase === 'night') return sky.where === 'north' && sky.season === 'winter' && !isDullOf(sky.weather) && isItsDay(seconds, 92, 0.5) ? aurora() : ''
 
-  return FAIR.includes(sky.weather) && (sky.wind ?? 0) < 2 && isItsDay(seconds, 93, 0.6) ? balloon(seconds) : ''
+  return sky.where !== 'istanbul' && sky.season !== 'winter' && FAIR.includes(sky.weather) && (sky.wind ?? 0) < 2 && isItsDay(seconds, 93, 0.6) ? balloon(seconds) : ''
 }
 
 const fade = (v: number): string => `opacity:${Number(v.toFixed(2))}`

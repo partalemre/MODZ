@@ -103,10 +103,14 @@ test('ground: under a long plan the beach is as full as ever, and only what lies
 
 test('ground: the season and the weather change what stands there; the fire is lit from dusk on, unless it is wet', () => {
   const far = (sky: Partial<Sky>) => drawnBy(Far, groundOf(0, 120, sky))
-  const [summer, autumn, snowy] = [far({}), far({ season: 'autumn' }), far({ season: 'winter', weather: 'snow' })]
+  const [summer, autumn, snowy] = [far({ where: 'tropic' }), far({ where: 'tropic', season: 'autumn' }), far({ season: 'winter', weather: 'snow' })]
   const shade = (drawn: string) => boxes(drawn, /^shade/).length
   expect(shade(summer)).not.toBe(shade(autumn))
   expect(boxes(snowy, /^castle/).length).not.toBe(boxes(summer, /^castle/).length)
+  // A park has a cat and a cart where a beach has its parasol and its castle; snow that lies has its crab under any sky.
+  const park = far({})
+  for (const mark of [/^shade/, /^castle/]) expect(boxes(park, mark).length).not.toBe(boxes(summer, mark).length)
+  expect(boxes(far({ weather: 'clear', isWhite: true }), /^castle/).length).toBe(boxes(snowy, /^castle/).length)
   const isLit = (sky: Partial<Sky>) => [far(sky).includes('"key":"glow'), living(sky).includes('"key":"flame')]
   expect([isLit({}), isLit({ phase: 'night' }), isLit({ phase: 'dusk' }), isLit({ phase: 'night', weather: 'rain' })]).toEqual([[false, false], [true, true], [true, true], [false, false]])
 })

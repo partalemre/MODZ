@@ -11,6 +11,8 @@ Deniz canlandı (1 Ocak 2027, PR #221): arada bir yunuslar atlıyor, uzakta bali
 
 Yengeçler işlerini yaparken görülüyor (1 Ocak 2027, PR #227): değişiklik kumdan kule, komut küçük ekran, arama çukur. Adım bitince sonraki adıma sıçramadan yürüyorlar. Havayı ve saati de hissediyorlar (1 Ocak 2027, PR #228): karda şapkalar beyazlıyor, yağmurda damlıyor, gece fener yanıyor, boşta güneş gözlüğü takılıyor; plan bitince hepsi seviniyor, arada bir kaplumbağa geçiyor. Çizim sayısı değişmedi. Kalan: yürüyüşün gerçek pencerede akıcılığı.
 
+Kıyı artık bulunulan yer (2 Ocak 2027): İstanbul'da Boğaz ve tarihî yarımada, önde mevsimine göre değişen bir sahil parkı; kumsal yalnız sıcak ülkelerde. Hava çeyrek saatte bir sorulur, yağışın şiddeti ve yerdeki kar da çizilir. Duran her şey tek parça olduğu için sohbet kayarken yük yarıya indi. Yalnız çizilerek görüldü.
+
 Sırada:
 1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
 2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Kalan tek eski tepe çizimi (`strip-land.ts`, `sceneSvg`) artık hiçbir pencerede görünmüyor: manzara kapalıyken sahne hiç çizilmiyor (1 Ocak 2027'de koddan doğrulandı). Kalan: bu ölü çizimi ve onu sınayan testleri kaldırmak; görünen bir şeyi değiştirmez.

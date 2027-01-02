@@ -6,9 +6,9 @@ import { restingCrab } from './mood'
 import type { StripIo } from './strip'
 import { DIMI_PANE } from './state'
 import { NO_TALLY } from './strip-svg'
-import { placeFromText, placeOfZone } from './sun'
-import type { Place, Wind } from './sun'
-import { cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_EVERY_MS, weatherOfText, weatherUrl, windOfText } from './weather'
+import { placeFromText, placeKnown, placeOfZone } from './sun'
+import type { Force, Place, Wind } from './sun'
+import { airOfText, cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_AGAIN_MS, WEATHER_EVERY_MS, weatherOfText, weatherUrl, windOfText } from './weather'
 import type { Weather } from './weather'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -51,7 +51,7 @@ async function placeByName($: EngineInterface, zone: string): Promise<Place | un
 }
 
 // The place does not move within a run: looked up once. MODZ_PLACE ("lat,lon") wins over the time zone's city, read
-// from the system's table of zones where there is one (macOS, Linux), else found by name (Windows).
+// from the system's table of zones where there is one (macOS, Linux), else known here or found by name (Windows).
 let placeFound: Promise<Place | undefined> | undefined
 async function placeOf($: EngineInterface): Promise<Place | undefined> {
   const exact = placeFromText(await $.env.get('MODZ_PLACE'))
@@ -59,35 +59,45 @@ async function placeOf($: EngineInterface): Promise<Place | undefined> {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const table = await $.fs.read(ZONE_TAB).catch(() => undefined)
 
-  return (table === undefined ? undefined : placeOfZone(table, zone)) ?? (await placeByName($, zone).catch(() => undefined))
+  return (table === undefined ? placeKnown(zone) : placeOfZone(table, zone)) ?? (await placeByName($, zone).catch(() => undefined))
 }
 
 // The weather last heard is drawn at once; a new one is asked for in the background, so no draw waits on the
 // network, and the strip is drawn again when the answer differs.
 // `at` NEVER: asked at the next look, whatever the clock says.
 const NEVER = Number.NEGATIVE_INFINITY
-let weatherSeen: { at: number; kind: Weather | undefined; wind: Wind | undefined } = { at: NEVER, kind: undefined, wind: undefined }
+type Seen = { kind: Weather | undefined; wind: Wind | undefined; air: { force?: Force; isWhite?: boolean } }
+let weatherSeen: Seen & { at: number } = { at: NEVER, kind: undefined, wind: undefined, air: {} }
 async function askWeather($: EngineInterface): Promise<void> {
   const place = (await isWeatherAsked($)) ? await (placeFound ??= placeOf($)) : undefined
   // No place yet (the answer came after the first look, or the lookup failed): looked up again at the next ask.
   if (place === undefined) placeFound = undefined
   const text = place === undefined ? '' : (await $.http.fetch(weatherUrl(place))).text
-  const [kind, wind] = [weatherOfText(text), windOfText(text)]
-  if (kind === weatherSeen.kind && wind === weatherSeen.wind) return
-  weatherSeen = { ...weatherSeen, kind, wind }
+  const heard: Seen = { kind: weatherOfText(text), wind: windOfText(text), air: airOfText(text) }
+  // Asked and not answered in words that are known: what was last heard stays, and it is asked again soon.
+  if (place !== undefined && heard.kind === undefined) throw new Error('the forecast said nothing of the present weather')
+  const { at, ...known } = weatherSeen
+  if (JSON.stringify(heard) === JSON.stringify(known)) return
+  weatherSeen = { ...heard, at }
   await $.ui.invalidate('ui.render')
 }
 const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
   if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
     weatherSeen = { ...weatherSeen, at: now }
     // Work a draw starts ends with the draw: a timer asks in a dispatch of its own, which lasts until the answer.
-    $.clock.after(0, () => void askWeather($).catch((cause: unknown) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: 'debug' })))
+    $.clock.after(0, () =>
+      void askWeather($).catch((cause: unknown) => {
+        // A laptop that has just woken has no network yet: not another quarter of an hour of yesterday's sky.
+        weatherSeen = { ...weatherSeen, at: Math.min(weatherSeen.at, now - WEATHER_EVERY_MS + WEATHER_AGAIN_MS) }
+        $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: 'debug' })
+      }),
+    )
   }
 
   return weatherSeen.kind
 }
 
-/** The person answered the weather question: asked again at once, the place too, rather than at the next half hour. */
+/** The person answered the weather question: asked again at once, the place too, rather than at the next quarter of an hour. */
 export function onWeatherAnswer(on: On): void {
   on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
     const done = await next(e)
@@ -145,6 +155,7 @@ export const stripIo = ($: EngineInterface): StripIo => ({
   place: () => (placeFound ??= placeOf($)),
   weather: async () => weatherOf($, await $.clock.now()),
   wind: async () => weatherSeen.wind,
+  air: async () => weatherSeen.air,
   plan: async () => (await $.state.get({ plugin: 'plan-steps', key: 'tasks' })).value,
   isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
   pace: async () => (await $.state.get({ plugin: 'hud-pro', key: 'pace' })).value,

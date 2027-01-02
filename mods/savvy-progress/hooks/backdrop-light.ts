@@ -1,4 +1,4 @@
-import { fromFoot, loopSlow, n1, outward } from './shore-draw'
+import { fromFoot, n1, outward } from './shore-draw'
 import { SEA } from './backdrop-land'
 import type { Sky } from './sun'
 
@@ -68,9 +68,6 @@ function moonSvg(phase: number, id: string): string {
 const shareOf = (phase: number): number => (1 - Math.cos((2 * Math.PI * phase) / EIGHTHS)) / 2
 
 const RINGS = [[2.9, 0.12], [2.05, 0.18], [1.45, 0.24]] as const
-const GLOW_S = 8
-/** The glow's breath, placed on it by the clock `seconds` so a drawing made again does not restart it. */
-export const glowCss = (seconds: number): string => `.b-glow{${loopSlow('b-glow', GLOW_S, 2, seconds)}}@keyframes b-glow{50%{opacity:.6}}`
 
 /** The sun or the moon under `sky` where it stands; `id` leads its glow's name. */
 export function lightAt(sky: Sky, id: string): string {
@@ -79,7 +76,7 @@ export function lightAt(sky: Sky, id: string): string {
   const phase = sky.moon ?? FULL
   const share = isNight ? 0.3 + 0.7 * shareOf(phase) : 1
   const rings = RINGS.map(([k, alpha]) => `<circle class="f-halo" r="${n1(r * k)}" opacity="${n1(alpha * share * 10) === '0' ? 0 : (alpha * share).toFixed(2)}"/>`).join('')
-  const disc = `${outward(id, [[0, 'halo', 0.75], [0.35, 'halo', 0.34], [1, 'halo', 0]])}<g opacity="${n1(share)}"><circle class="b-glow" r="${r * 7}" fill="url(#${id})"/></g>${rings}${isNight ? moonSvg(phase, id) : `<circle class="b-sun f-sun" r="${r}"/>`}`
+  const disc = `${outward(id, [[0, 'halo', 0.75], [0.35, 'halo', 0.34], [1, 'halo', 0]])}<g opacity="${n1(share)}"><circle r="${r * 7}" fill="url(#${id})"/></g>${rings}${isNight ? moonSvg(phase, id) : `<circle class="b-sun f-sun" r="${r}"/>`}`
   const place = lightPlace(sky)
 
   return 'top' in place ? `<g transform="translate(${place.x},${place.top})">${disc}</g>` : fromFoot(`<g transform="translate(${place.x},${-place.up})">${disc}</g>`)

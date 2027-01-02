@@ -4,22 +4,25 @@ import type { Was } from './backdrop-change'
 import { aliveCss, swimmers, visitors } from './backdrop-alive'
 import { cloudsOf } from './backdrop-cloud'
 import { cape, isLampLit, isles, landCss, palms, SEA } from './backdrop-land'
+import { farShore, ferry, ferryCss, maidenLamp, maidenTower, shimmer } from './backdrop-istanbul'
 import { flyers, lifeCss } from './backdrop-life'
-import { ARC_STEPS, glowCss, lightAt, lightShift } from './backdrop-light'
+import { ARC_STEPS, lightAt, lightShift } from './backdrop-light'
 import { beach, boat, road, sandY, seaCss, water } from './backdrop-sea'
-import { skyCss, stars, wash } from './backdrop-sky'
+import { park, quayFoam } from './backdrop-park'
+import { brightStars, skyCss, stars, wash } from './backdrop-sky'
 import { breathsOf, falling, fogBanks, sheetLightning, weatherCss } from './backdrop-weather'
-import { atRest, BEAT, fromFoot, inkCss, loopSlow, rnd } from './shore-draw'
+import { atRest, BEAT, fromFoot, inkCss, rnd } from './shore-draw'
 import { skyLookOf } from './sky-look'
 import { isDullOf } from './sky-palette'
+import { isBeach, isWhite } from './sun'
 import type { Sky } from './sun'
 import type { Weather } from './weather'
 
 // The backdrop behind the whole conversation (a look's backdrop, `$.theme.set`): the crabs' own shore, in flat shapes and
-// one light (shore-ink.ts). The sky by the hour and the weather outside, islands and a lighthouse on a cape, the sea, and
-// at the window's foot the beach the message box stands on, where the session's scene goes on in the same sand
-// (foot-still.tsx). What the session is doing is said by the light: while a turn runs the lighthouse turns its lamp, sparks
-// rise from behind the islands and the horizon glows; an answered turn leaves a moss glow there, a failed one a flare glow.
+// one light (shore-ink.ts). The sky by the hour and the weather outside; across the water the place one is in (Istanbul
+// its own, elsewhere islands and a cape with a lighthouse); and at the window's foot the park or the beach the message box
+// stands on, where the session's scene goes on in the same ground (foot-still.tsx). What the session is doing is said by the light: while a turn runs the lighthouse turns its lamp, sparks
+// rise from the horizon and the horizon glows; an answered turn leaves a moss glow there, a failed one a flare glow.
 // Words sit over all of it. Everything is measured in the window's own pixels, the land up from the window's foot, since
 // that is where the message box is at every window size.
 // A new drawing starts every loop again, so what travels is placed by the clock (`at`): made again a moment later, the
@@ -34,7 +37,7 @@ export const WORLD_SCENE = 'modz-world'
 // What the session's last word leaves on the horizon: the colour of live work, of a finished turn, of a failed one.
 const MOOD: Partial<Record<CrabMood, string>> = { working: '#E58A5F', happy: '#6FC593', worried: '#F2727F' }
 
-// Embers rise from behind the cape while a turn runs; at rest (and with motion reduced) none is drawn. They go up
+// Embers rise from the horizon while a turn runs; at rest (and with motion reduced) none is drawn. They go up
 // in a few sparks together, each lot on a beat of its own.
 const LOTS = 5
 const PER_LOT = 4
@@ -60,12 +63,11 @@ const moodGlow = (mood: CrabMood): string => {
   if (tint === undefined) return ''
   const stop = (offset: number, alpha: number): string => `<stop offset="${offset}" stop-color="${tint}" stop-opacity="${alpha}"/>`
 
-  return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === 'working' ? ' b-breath' : ' b-in'}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`
+  return `<radialGradient id="b-g-mood">${stop(0, 0.42)}${stop(0.35, 0.2)}${stop(0.7, 0.06)}${stop(1, 0)}</radialGradient><ellipse class="b-hz${mood === 'working' ? '' : ' b-in'}" cx="50%" cy="${-SEA}" rx="${MOOD_GLOW.rx}" ry="${MOOD_GLOW.ry}" fill="url(#b-g-mood)"/>`
 }
 
 const moodCss = `.b-em{fill:#E58A5F;opacity:0}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}25%{transform:translateY(calc(var(--b-rise)*.42));opacity:.8}50%{transform:translateY(calc(var(--b-rise)*.7));opacity:.6}75%{transform:translateY(calc(var(--b-rise)*.89));opacity:.3}100%{transform:translateY(var(--b-rise));opacity:0}}
-.b-breath{${loopSlow('b-breath', 6, 2)}}@keyframes b-breath{50%{opacity:.5}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 `
 
@@ -78,7 +80,7 @@ export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | 
 
 /** What the drawing shows, what travels aside: while this stays the same, the drawing on screen is kept. Nothing of the
  *  window's layout is in it, so a side panel opening or closing never has it made again. */
-export const backdropKey = ({ sky, mood, ground }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', sky.wind ?? 0, sky.season ?? '', sky.phase === 'night' ? (sky.moon ?? '') : '', mood, skyLookOf(ground).key].join(' ')
+export const backdropKey = ({ sky, mood, ground }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', sky.wind ?? 0, sky.season ?? '', sky.where ?? '', sky.force ?? '', isWhite(sky), sky.phase === 'night' ? (sky.moon ?? '') : '', mood, skyLookOf(ground).key].join(' ')
 
 const SECOND_MS = 1000
 // How much of the light comes through each dull sky: a pale disc in fog, a brighter patch in an even ceiling, and none
@@ -91,19 +93,23 @@ const lightOf = (sky: Sky, id: string): string => {
 }
 
 // What belongs to one sky and comes and goes with it: where a change brings each in (backdrop-change.ts).
-type Airs = { stars: string; clouds: string; sheet: string; flies: string; breaths: string; falls: string; fog: string }
-const COMES_IN: Readonly<Record<keyof Airs, string>> = { stars: 'b-new', clouds: 'b-cin', sheet: 'b-cin', flies: 'b-new', breaths: 'b-new', falls: 'b-fin', fog: 'b-fogin' }
+type Airs = { stars: string; lights: string; far: string; bright: string; clouds: string; sheet: string; flies: string; breaths: string; falls: string; fog: string }
+const COMES_IN: Readonly<Record<keyof Airs, string>> = { stars: 'b-new', lights: 'b-new', far: 'b-new', bright: 'b-new', clouds: 'b-cin', sheet: 'b-cin', flies: 'b-new', breaths: 'b-new', falls: 'b-fin', fog: 'b-fogin' }
 type Names = { cloud: string; flash: string; fall: string }
 const NOW: Names = { cloud: 'b-c', flash: 'b-g-flash', fall: 'b-f' }
 const OLD: Names = { cloud: 'b-o', flash: 'b-g-wflash', fall: 'b-of' }
 function airsOf(sky: Sky, seconds: number, names: Names): { css: string; airs: Airs } {
   const clouds = cloudsOf(sky, seconds, names.cloud)
+  const isStarry = sky.phase === 'night' && !isDullOf(sky.weather)
 
   return {
     css: clouds.css,
     airs: {
-      stars: sky.phase === 'night' && !isDullOf(sky.weather) ? stars(seconds) + visitors(sky, seconds) : '',
-      clouds: clouds.svg,
+      stars: isStarry ? stars() : '',
+      lights: isStarry ? visitors(sky, seconds) : '',
+      far: clouds.far,
+      bright: isStarry ? brightStars(seconds) : '',
+      clouds: clouds.near,
       sheet: sheetLightning(sky.weather, names.flash),
       flies: (sky.phase === 'night' ? '' : visitors(sky, seconds)) + flyers(sky, seconds),
       breaths: breathsOf(sky),
@@ -148,17 +154,24 @@ export function backdropSvg(spec: BackdropSpec): string {
   const sailing = { seconds, isLit: isLampLit(sky) }
   // A drawing that carries two skies has no room for what swims by: for those few seconds it stays under.
   const swims = was === undefined ? swimmers(sky, seconds) : { far: '', near: '' }
+  const city = sky.where === 'istanbul'
   const isRoad = !isDullOf(sky.weather)
   const paced = isWorking ? (drawn: string): string => drawn : atRest
-  // From the back: the sky, its light and its clouds; what the land hides; the land and the sea; the weather before all.
-  const back = wash() + airs.stars + light + airs.clouds + gone + airs.sheet + paced(airs.flies)
-  const land = fromFoot(
-    `${moodGlow(mood)}${isWorking ? embers(share => ({ x: `${n2(share * 100)}%`, y: -SEA })) : ''}${isles()}${sea.svg}${isRoad ? road(sky) : ''}${swims.far}${boat(1, sky, sailing)}${cape(sky, isWorking)}${boat(0, sky, sailing)}${swims.near}${airs.fog}${beach(sky)}${palms(sandY)}`,
-  )
+  const isSand = isBeach(sky)
+  const headland = city ? { still: maidenTower(sky), live: maidenLamp(sky, isWorking) + ferry(sky, seconds) } : cape(sky, isWorking)
+  // The order is what the drawing costs: whatever stands still before something that moves is one more layer as big as
+  // the window for the computer to blend at every frame, and scrolling stuttered with many of them. So all that stands
+  // still comes first, in one piece; then what moves on the water, which the near shore hides; then the near shore; and
+  // last all that moves in the air, which hangs over the land's top in any window of an ordinary height.
+  const still = `${wash()}${airs.stars}${airs.lights}${light}${airs.far}${fromFoot(`${moodGlow(mood)}${city ? '' : isles()}${sea.still}${city ? farShore(sky) : ''}${headland.still}`)}`
+  const onWater = `${sea.swell}${isRoad ? road(sky) : ''}${city ? shimmer(sky) : ''}${swims.far}${boat(1, sky, sailing)}${headland.live}${city ? '' : boat(0, sky, sailing)}${swims.near}${airs.fog}`
+  const land = fromFoot(`${onWater}${isSand ? beach(sky) + palms(sandY) : quayFoam() + park(sky)}`)
+  const back = still + land
+  const air = `${airs.bright}${gone}${airs.clouds}${airs.sheet}${paced(airs.flies)}${isWorking ? fromFoot(embers(share => ({ x: `${n2(share * 100)}%`, y: -SEA }))) : ''}`
   // Rain alone keeps its pace at rest: at half of it drops are seen to jump.
-  const drawn = `${back}${land}${paced(airs.breaths)}${sky.weather === 'snow' ? paced(airs.falls) : airs.falls}`
+  const drawn = `${back}${air}${paced(airs.breaths)}${sky.weather === 'snow' ? paced(airs.falls) : airs.falls}`
   const inks = inkCss(drawn, { sky, look: skyLookOf(ground), was: was === undefined ? undefined : { sky: was.sky, seconds: TURN_S, elapsed: (at - was.at) / SECOND_MS } })
-  const loops = `${skyCss}${glowCss(seconds)}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`
+  const loops = `${skyCss}${sea.css}${seaCss(sky, seconds)}${landCss(sky, seconds)}${city ? ferryCss : ''}${lifeCss}${aliveCss(drawn)}${moodCss}${weatherCss}${css}`
   const style = `<style>:root{color-scheme:light dark}
 ${inks}
 ${paced(loops)}

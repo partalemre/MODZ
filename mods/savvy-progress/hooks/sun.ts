@@ -6,14 +6,39 @@ import type { Weather } from './weather'
 export type Place = { lat: number; lon: number }
 export type Phase = 'dawn' | 'day' | 'dusk' | 'night'
 /** `at`: how far the sun (by night, the moon) is across the sky, 0 at its rising and 1 at its setting. */
-export type Sky = { phase: Phase; at: number; weather?: Weather | undefined; season?: Season; wind?: Wind; moon?: number }
+export type Sky = { phase: Phase; at: number; weather?: Weather | undefined; season?: Season; wind?: Wind; moon?: number; where?: Where; force?: Force; isWhite?: boolean }
+/** What kind of place the shore is drawn as: Istanbul its own city over the Bosphorus; `tropic` a beach with palms, warm
+ *  the year round; `north` where the northern lights are seen; `coast` anywhere else, or nowhere known. */
+export type Where = 'istanbul' | 'tropic' | 'north' | 'coast'
+/** How hard it rains or snows: 0 a drizzle or a few flakes, 1 plainly, 2 a downpour. */
+export type Force = 0 | 1 | 2
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 /** How hard it blows: 0 still or a breath, 1 a breeze that moves the trees, 2 a strong wind. */
 export type Wind = 0 | 1 | 2
 
-// A quarter each from March on; south of the equator the year runs half a turn ahead.
+// Istanbul from Silivri to Sile, in degrees.
+const ISTANBUL = { lat: [40.75, 41.45], lon: [28, 29.95] } as const
+const isIn = (value: number, [from, to]: readonly [number, number]): boolean => value >= from && value <= to
+// Past the tropics a winter is a winter; past this far north (or south) the lights are an ordinary sight.
+const TROPIC = 23.5
+const POLAR = 60
+/** The kind of place `place` is. */
+export function whereOf(place: Place | undefined): Where {
+  if (place === undefined) return 'coast'
+  if (isIn(place.lat, ISTANBUL.lat) && isIn(place.lon, ISTANBUL.lon)) return 'istanbul'
+  const far = Math.abs(place.lat)
+
+  return far < TROPIC ? 'tropic' : far >= POLAR ? 'north' : 'coast'
+}
+/** Whether the ground of the picture is a beach; elsewhere it is a park over the water, whose lawn has its seasons. */
+export const isBeach = (sky: Pick<Sky, 'where'>): boolean => sky.where === 'tropic'
+/** Whether snow lies on the ground: as the weather told, else whenever it snows. */
+export const isWhite = (sky: Pick<Sky, 'isWhite' | 'weather'>): boolean => sky.isWhite ?? sky.weather === 'snow'
+
+// A quarter each from March on; south of the equator the year runs half a turn ahead, and in the tropics it is always summer.
 const SEASONS: readonly Season[] = ['winter', 'spring', 'summer', 'autumn']
 export function seasonOf(now: number, place: Place | undefined): Season {
+  if (whereOf(place) === 'tropic') return 'summer'
   const quarter = Math.floor(((new Date(now).getMonth() + 1) % 12) / 3)
 
   return SEASONS[(quarter + ((place?.lat ?? 0) < 0 ? 2 : 0)) % SEASONS.length] ?? 'summer'
@@ -79,6 +104,12 @@ export function skyOf(now: number, place: Place | undefined): Sky {
 
   return { phase: 'night', at: stepped((now - dusk) / (dawn - dusk)) }
 }
+
+// What the system's table says of the zones whose picture is the place's own, for a system without one (Windows): known
+// here, nothing has to be asked of anybody.
+const KNOWN: Readonly<Record<string, Place>> = { 'Europe/Istanbul': { lat: 41.02, lon: 28.97 }, 'Asia/Istanbul': { lat: 41.02, lon: 28.97 }, Turkey: { lat: 41.02, lon: 28.97 } }
+/** The main city of `zone` where this mod knows it by itself. */
+export const placeKnown = (zone: string): Place | undefined => KNOWN[zone]
 
 /** `"41.01,28.97"` (latitude, longitude) as a place. */
 export function placeFromText(text: string | undefined): Place | undefined {

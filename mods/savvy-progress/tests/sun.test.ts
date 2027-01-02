@@ -1,8 +1,8 @@
 import { expect } from 'claude-code/testing'
 
 import { sceneSvg } from '../hooks/strip-scene'
-import { moonOf, placeFromText, placeOfZone, seasonOf, skyOf, sunTimes } from '../hooks/sun'
-import { weatherOfText, weatherUrl } from '../hooks/weather'
+import { isWhite, moonOf, placeFromText, placeKnown, placeOfZone, seasonOf, skyOf, sunTimes, whereOf } from '../hooks/sun'
+import { airOfText, weatherOfText, weatherUrl } from '../hooks/weather'
 import type { Weather } from '../hooks/weather'
 import { test } from './fixtures'
 
@@ -69,8 +69,23 @@ test('weather: Open-Meteo codes become what the scene draws; anything else is no
   expect([kind(-1), kind(120), kind('63'), weatherOfText('not json'), weatherOfText('null'), weatherOfText('{}')]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
 })
 
+test('weather: how hard it falls and whether snow lies come with it; what is not said is not made up', async () => {
+  const air = (current: unknown) => airOfText(JSON.stringify({ current }))
+  expect([51, 61, 63, 65, 71, 75, 82].map(code => air({ weather_code: code }).force)).toEqual([0, 0, 1, 2, 0, 2, 2])
+  expect([air({ weather_code: 0, snow_depth: 0.2 }).isWhite, air({ weather_code: 73, snow_depth: 0 }).isWhite, air({ weather_code: 73 }).isWhite, airOfText('not json').isWhite]).toEqual([true, false, undefined, undefined])
+  expect([isWhite({ weather: 'snow' }), isWhite({ weather: 'snow', isWhite: false }), isWhite({ weather: 'clear', isWhite: true }), isWhite({})]).toEqual([true, false, true, false])
+})
+
+test('sun: a place has its own kind of shore; the tropics are warm the year round', async () => {
+  expect([{ lat: 41.01, lon: 28.97 }, { lat: 41.1, lon: 29.1 }, { lat: 39.9, lon: 32.9 }, { lat: 1.3, lon: 103.8 }, { lat: 69.6, lon: 18.9 }, undefined].map(whereOf)).toEqual(['istanbul', 'istanbul', 'coast', 'tropic', 'north', 'coast'])
+  expect([seasonOf(at('2027-01-02T12:00:00Z'), ISTANBUL), seasonOf(at('2027-01-02T12:00:00Z'), { lat: 1.3, lon: 103.8 }), seasonOf(at('2027-01-02T12:00:00Z'), { lat: -33.9, lon: 151.2 })]).toEqual(['winter', 'summer', 'summer'])
+  // Known without a table of zones and without asking anyone, which Windows has not.
+  expect(whereOf(placeKnown('Europe/Istanbul'))).toBe('istanbul')
+  expect(placeKnown('America/New_York')).toBeUndefined()
+})
+
 test('weather: only a rounded place is sent', async () => {
-  expect(weatherUrl({ lat: 41.016666, lon: 28.966666 })).toBe('https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=29.0&current=weather_code,wind_speed_10m')
+  expect(weatherUrl({ lat: 41.016666, lon: 28.966666 })).toBe('https://api.open-meteo.com/v1/forecast?latitude=41.0&longitude=29.0&current=weather_code,wind_speed_10m,snow_depth')
 })
 
 test('weather: rain falls in the scene, a clear sky has no clouds, no weather draws the fair sky', async () => {

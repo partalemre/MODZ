@@ -3,6 +3,7 @@ import { lightPlace, roadWide } from './backdrop-light'
 import { downward, loop, loopIn, loopSlow, n1, rnd, slide, times } from './shore-draw'
 import { LETTERS, LOW, lying } from './shore-things'
 import type { Low } from './shore-things'
+import { isBeach } from './sun'
 import type { Sky } from './sun'
 
 // The sea and the beach of the shore (backdrop-scene.ts): swell that lengthens and quickens towards the land, the light's
@@ -17,12 +18,14 @@ export const sandY = (x: number): number => 196 + 15 * Math.sin(x / 290 + 0.6) +
 
 // --- The water. ---
 
-const ROWS = 8
+// A beach shows more of the sea than the park's quay does; each row moves by itself, so there are few.
+const ROWS = { beach: 6, quay: 4 }
 const PERIOD = { least: 260, more: 60 }
 /** The water with its swell; the wind raises it. */
-export function water(sky: Sky): { css: string; svg: string } {
+export function water(sky: Sky): { css: string; still: string; swell: string } {
   const wind = sky.weather === 'storm' ? 2 : (sky.wind ?? 0)
-  const rows = times(ROWS, i => {
+  const [count, apart] = isBeach(sky) ? [ROWS.beach, 3.2] : [ROWS.quay, 7.4]
+  const rows = times(count, i => {
     const wide = PERIOD.least + i * PERIOD.more
     const tall = 14
     // White caps on the near rows in a strong wind.
@@ -33,13 +36,14 @@ export function water(sky: Sky): { css: string; svg: string } {
       return `M${n1(rnd(i * 5 + k, 8) * (wide - w))} ${n1(4 + k * (1 + i * 0.5))}q${n1(w / 2)} ${n1(-(1 + i * 0.45) * (1 + wind * 0.6))} ${n1(w)} 0`
     }).join('')
 
-    return `<pattern id="b-w-${i}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse"><path class="s-${ink}" fill="none" stroke-width="${n1(0.9 + i * 0.22 + wind * 0.25)}" stroke-linecap="round" opacity="${n1(0.45 + i * 0.06)}" d="${d}"/></pattern><g transform="translate(0,${n1(-SEA + 3 + i * i * 1.9)})"><rect class="b-w${i}" x="${-wide}" width="${WIDE + 2 * wide}" height="${tall}" fill="url(#b-w-${i})"/></g>`
+    return `<pattern id="b-w-${i}" width="${wide}" height="${tall}" patternUnits="userSpaceOnUse"><path class="s-${ink}" fill="none" stroke-width="${n1(0.9 + i * 0.22 + wind * 0.25)}" stroke-linecap="round" opacity="${n1(0.45 + i * 0.06)}" d="${d}"/></pattern><g transform="translate(0,${n1(-SEA + 3 + i * i * apart)})"><rect class="b-w${i}" x="${-wide}" width="${WIDE + 2 * wide}" height="${tall}" fill="url(#b-w-${i})"/></g>`
   })
   const hurry = [1, 0.7, 0.45][wind] ?? 1
 
   return {
-    css: times(ROWS, i => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(''),
-    svg: `${downward('b-sea', [[0, 'sea0'], [0.4, 'sea1'], [1, 'sea2']])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>${rows.join('')}`,
+    css: times(count, i => slide(`b-w${i}`, (i % 2 === 0 ? 1 : -1) * (PERIOD.least + i * PERIOD.more), Math.round((60 - i * 4) * hurry))).join(''),
+    still: `${downward('b-sea', [[0, 'sea0'], [0.4, 'sea1'], [1, 'sea2']])}<rect y="${-SEA}" width="100%" height="${SEA}" fill="url(#b-sea)"/>`,
+    swell: rows.join(''),
   }
 }
 

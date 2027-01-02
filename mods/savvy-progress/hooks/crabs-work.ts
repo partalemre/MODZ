@@ -106,18 +106,18 @@ export const WORK_COSTUMES: Record<string, Costume> = {
 }
 
 // Each outfit's one motion, on top of the walk every crab has; the keyframes it borrows are crabs.ts's.
-export const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+export const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s steps(4,end) infinite}
 @keyframes leaf{40%,60%{transform:scaleX(.15)}}
-.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s steps(2,end) infinite}
 @keyframes pen{50%{transform:rotate(-9deg)}}
-.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
-.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s steps(5,end) infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s steps(5,end) infinite}
 @keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
-.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-ship:is(.run,.act) .box{animation:float 1s steps(5,end) infinite}
 .c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
 :is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
-:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
-.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
-.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
-.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s steps(2,end) infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s steps(2,end) infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s steps(2,end) infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s steps(5,end) infinite}
 `

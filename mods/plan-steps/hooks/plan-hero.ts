@@ -143,8 +143,8 @@ const CSS = [
   // `rect.flag`: the racer's outfit holds a flag group of its own, which this rule must not dim.
   '.way{stroke:var(--line2)}.lit{stroke:var(--ok);opacity:.85}rect.flag{fill:var(--lo);opacity:.6}',
   '.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}',
-  '.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}',
-  '.br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}',
+  '.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s steps(17,end) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}',
+  '.br{animation:br 2.8s steps(14,end) infinite}@keyframes br{50%{transform:translateY(-1px)}}',
   '.wk .la{animation:st .5s steps(1) infinite}.wk .lb{animation:st .5s steps(1) -.25s infinite}@keyframes st{50%{transform:translateY(-1px)}}',
   '.pop{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}@keyframes pop{from{transform:scale(.3);opacity:0}}',
   '.tk{stroke-dasharray:1;animation:tk .35s cubic-bezier(.2,.8,.2,1) .3s both}@keyframes tk{from{stroke-dashoffset:1}}',

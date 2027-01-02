@@ -24,7 +24,7 @@ const SKELETON_WIDTHS = [1, 0.82, 0.6]
 const SKELETON_STAGGER_MS = 160
 /** The kit's shimmer (DESIGN.md §5); `doc` ends every style with the reduced-motion rule, which stills it. */
 const SHIMMER_S = 1.4
-const SHIMMER = `@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.4}}.shimmer{animation:shimmer ${SHIMMER_S}s linear infinite}`
+const SHIMMER = `@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.4}}.shimmer{animation:shimmer ${SHIMMER_S}s steps(7,end) infinite}`
 
 export type Head = { eyebrow: string; headline: string; meta: string; isLoading: boolean }
 

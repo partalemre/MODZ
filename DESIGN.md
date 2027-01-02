@@ -205,6 +205,9 @@ kuralı bir kez alır). Her `@keyframes` dinlenme pozuna döner: hareket azaltı
   `m-write` düzenleme (kalem çizgisi kendini yazar, `pathLength=1`) · `m-caret` komut (imleç yanıp söner) · `m-sweep`
   arama (mercek ±14° süpürür) · `m-ticks` test (grubun tikleri tek tek belirir) · `m-breathe` bekleme (Amber nefes) ·
   `m-ring` canlı noktanın yumuşak halkası.
+- **Döngü adım adım yürür:** sonsuz döngü `steps(n,end)` ile yazılır, saniyede yaklaşık on resim; gecikmesi de bir adımın
+  katıdır. `ease` ya da `linear` bırakılan tek bir nokta bile uygulamaya bütün pencereyi saniyede 60 (120 Hz ekranda 120)
+  kez yeniden birleştirtir. `bin/modz loops` bunu denetler. Bir kez oynayan hareketler yumuşak kalır.
 - **Üzerine gelme:** `m-wash` satırın alfa yıkaması, `m-tile` resmin 1 px kalkışı (120 ms).
 Masaüstünde her panenin Svg'si `isInteractive` ile kendi çerçevesinde çizilir; çerçeve, kaynağı bayt bayt aynı kaldıkça
 korunur ve döngüleri kesilmez. Bu yüzden her çizimin kaynağı gösterdiği şeye göre bir kez kurulur (`kit/moving.ts`,

@@ -112,7 +112,7 @@ test('pane in English on the desktop: figures with English labels, notes and cap
   const ui = await fullPane($, on, 'desktop')
   const svg = await svgOf(ui)
 
-  for (const text of ['Usage allowance', '5-hour allowance 64%', 'range 32%–64%']) {
+  for (const text of ['Usage allowance', '5-hour allowance 36% left', 'range 36%–68%']) {
     expect(svg?.props.alt).toContain(text)
   }
   // The memory has its own heading and the cost its own row: the allowance's figures say neither.

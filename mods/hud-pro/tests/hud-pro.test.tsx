@@ -172,8 +172,8 @@ test('/hud full on the desktop: one short figure a limit, its meter and its refi
   const svg = (await ui.find({ type: 'Svg' })) as Drawn
 
   expect(svg?.props.alt).toContain('Kullanım hakkı')
-  expect(svg?.props.alt).toContain('5 saatlik hak %64')
-  expect(svg?.props.alt).toContain('aralık %32–%64')
+  expect(svg?.props.alt).toContain('5 saatlik hak %36 kaldı')
+  expect(svg?.props.alt).toContain('aralık %36–%68')
   expect(((await ui.find({ type: 'Button', key: 'fold-hud-cost' })) as any)?.props.label).toBe('Maliyet')
   expect(await ui.find({ type: 'Text', text: '≈$1,23' })).toBeDefined()
   expect(svg?.props.source).toMatch(/>yenilenme: bugün \d\d:\d\d · 2 saat sonra</)

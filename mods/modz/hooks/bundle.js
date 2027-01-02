@@ -19187,7 +19187,9 @@ async function keepRecent($, reason) {
   }), chat, recent));
 }
 async function recallRecent($) {
-  const [kept, chat] = await Promise.all([$.store.get(KEPT), $.session.id()]);
+  const [kept, chat] = await Promise.all([$.store.get(KEPT).catch(() => {
+    return;
+  }), $.session.id()]);
   const recent = readRecent(kept?.[chat]);
   live.asked = null;
   if (recent !== null || await read($, recentAtom$1) !== null)

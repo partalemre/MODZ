@@ -32,7 +32,7 @@ async function keepRecent($: EngineInterface, reason: unknown): Promise<void> {
 
 /** What this chat's last request came to, as an earlier run of it kept it. */
 export async function recallRecent($: EngineInterface): Promise<void> {
-  const [kept, chat] = await Promise.all([$.store.get(KEPT), $.session.id()])
+  const [kept, chat] = await Promise.all([$.store.get(KEPT).catch(() => undefined), $.session.id()])
   const recent = readRecent((kept as Record<string, unknown> | undefined)?.[chat])
   live.asked = null
   if (recent !== null || (await read($, recentAtom)) !== null) await update($, recentAtom, () => recent)

@@ -1,6 +1,5 @@
 // The top of the hub on the desktop: the panel's one sentence (lead.ts) with the plan's bar under it, and, the first
 // time the panel is opened, a short card saying what the panel is for.
-import { chatLink } from '../../projects/hooks/chats'
 import type { HubView } from './hub-pane'
 import { progressSvg } from './hub-draw'
 import { isFirstRun } from './first-run'
@@ -16,8 +15,8 @@ const CHAT_NAME_MAX = 28
 // are opened by their names under the village.
 function waitingChat(ui: Ui, view: HubView) {
   const { Box, Button } = ui
-  const row = view.village?.rows.find(each => each.isWaiting && each.id !== undefined && chatLink(each.id) !== null)
-  const link = row?.id === undefined ? null : chatLink(row.id)
+  const row = view.village?.rows.find(each => each.isWaiting && each.link !== null)
+  const link = row?.link ?? null
   if (row === undefined || link === null) return null
 
   return <Box key="lead-chat" flexDirection="row" paddingTop={1} paddingBottom={view.lead.progress === null ? 0 : 1}><Button key="open-waiting-chat" label={hubWords().lead.openChat(cut(row.title, CHAT_NAME_MAX))} variant="secondary" onPress={() => view.actions.onOpenChat(link)} /></Box>

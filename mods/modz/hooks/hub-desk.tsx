@@ -4,7 +4,6 @@
 // only on the same label), its key `open-<pane>`; under it the mod's own value, whole, or while it has none the
 // row's one-line description, dim. The top says in one sentence whether anything is asked of the person (lead.ts), then
 // what that is and what runs (now.ts).
-import { chatLink } from '../../projects/hooks/chats'
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
 import { FOLDED_SECTION } from './hub'
@@ -284,7 +283,7 @@ const CHAT_NAME_ROOM = 6
 function villageRow(ui: Ui, view: HubView, row: VillageRow, i: number) {
   const { Box, Button, Text } = ui
   const words = hubWords().village
-  const link = row.id === undefined ? null : chatLink(row.id)
+  const { link } = row
   const more = row.more > 0 ? [<Text key={`village-more-${i}`} dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
 
   return (

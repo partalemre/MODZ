@@ -4,6 +4,7 @@
 // state and its step in words. savvy-progress' own pure drawing is used, as on the Agents page (pages/agents.tsx).
 // Nothing here ticks: the clock comes in whole minutes, so the same facts give the same source and the app keeps its
 // frame, and a resting village is a still picture (rule D).
+import { chatLink } from '../../projects/hooks/chats'
 import { planIn, sharedPlanOf } from '../../savvy-progress/hooks/chats'
 import { crab } from '../../savvy-progress/hooks/crabs'
 import type { CrabOptions } from '../../savvy-progress/hooks/crabs'
@@ -32,8 +33,8 @@ export type VillageFacts = { width: number; now: number; chats: readonly Village
 export type Counts = { chats: number; working: number; waiting: number }
 /** One chat's lines under the banner: the number its crab carries (0: none, a chat alone), in that tag's colour, its
  *  name (`isMain`: followed by a quiet "this chat"), what it is doing, and one line per helper, the rest in `more`.
- *  `id`: another chat's own, which its name opens; this chat has none, being open already. */
-export type VillageRow = { tag: number; color: string; title: string; isMain: boolean; said: string; isWaiting: boolean; helpers: string[]; more: number; id?: string }
+ *  `link`: what opens another chat in the app; none for this chat, open already, or where the app has no link to it. */
+export type VillageRow = { tag: number; color: string; title: string; isMain: boolean; said: string; isWaiting: boolean; helpers: string[]; more: number; link: string | null }
 /** `counts`: what the line under the banner says (`countsOf`); `rows`: one line for each crab drawn, none for a chat alone. */
 export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null; rows: VillageRow[] }
 /** savvy-progress' and plan-steps' values as the hub reads them: anything not in their shape is left out. */
@@ -193,7 +194,7 @@ export function rowOf(chat: VillageChat, tag: number): VillageRow {
   const isUnnamed = chat.isMain && chat.title === ''
   const title = isUnnamed ? words.thisChat : chat.title
 
-  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? '' : '', title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(' · '), isWaiting: chat.state === 'waiting', helpers, more: chat.helpers.length - helpers.length, ...(chat.isMain ? {} : { id: chat.id }) }
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? '' : '', title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(' · '), isWaiting: chat.state === 'waiting', helpers, more: chat.helpers.length - helpers.length, link: chat.isMain ? null : chatLink(chat.id) }
 }
 
 // Rows say whose crab is whose, and who helps each chat: a chat alone gets its row only for its helpers, untagged.

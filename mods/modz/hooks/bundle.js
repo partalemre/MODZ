@@ -2644,150 +2644,6 @@ function helpText(market, commands) {
 `);
 }
 
-const ADVISOR_AWK = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`;
-String.raw`
-function flush(   id) {
-  if (file == "") return
-  print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
-  for (id in model) print "R\t" file "\t" id "\t" model[id] "\t" hour[id] "\t" ui[id] "\t" uc[id] "\t" ur[id] "\t" uo[id]
-  split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
-}
-function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
-function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
-FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
-{
-  if (cwd == "" && index($0, "\"cwd\":\"")) cwd = grab($0, "\"cwd\":\"[^\"]*\"", 7)
-  p = index($0, "\"timestamp\":\"")
-  if (p) { t = substr($0, p + 13, 24); if (first == "") first = t; last = t }
-  if (index($0, "\"type\":\"custom-title\"")) title = grab($0, "\"customTitle\":\"[^\"]*\"", 15)
-  else if (title == "" && index($0, "\"type\":\"ai-title\"")) title = grab($0, "\"aiTitle\":\"[^\"]*\"", 11)
-  if (!index($0, "\"type\":\"assistant\"")) next
-  if (index($0, "\"type\":\"tool_use\"")) tools++
-  u = index($0, "\"usage\":{\"input_tokens\":"); if (u == 0) next
-  if (!match($0, /"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) next
-  head = substr($0, RSTART + 9, RLENGTH - 9)
-  split(head, parts, "\""); id = parts[5]
-  rest = substr($0, u)
-  if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
-  split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
-  model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
-  n = 0
-  while (match(rest, ADVISOR)) {
-    one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++; aid = id "#a" n
-    model[aid] = grab(one, "\"model\":\"[^\"]*\"", 9); hour[aid] = hour[id]
-    ui[aid] = num(one, "\"input_tokens\":[0-9]+[,}]", 15); uc[aid] = num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30)
-    ur[aid] = num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26); uo[aid] = num(one, "\"output_tokens\":[0-9]+[,}]", 16)
-  }
-}
-END { flush() }
-`.replaceAll("ADVISOR", () => ADVISOR_AWK);
-
-const ENGINE_TAGS = [
-  "task-notification",
-  "system-reminder",
-  "command-name",
-  "command-message",
-  "command-args",
-  "local-command-stdout",
-  "local-command-stderr",
-  "local-command-caveat",
-  "ci-monitor-event",
-  "side-sessions-event",
-  "scheduled-task",
-  "ide_opened_file",
-  "ide_selection",
-  "bash-input",
-  "bash-stdout",
-  "bash-stderr",
-  "user-prompt-submit-hook",
-  "persisted-output",
-  "tool_use_error"
-];
-const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
-const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
-const SCAN_CHARS = 8192;
-const SUMMARY = /<summary>([^<]*)<\/summary>/;
-const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
-const HELPER$2 = /^Agent "(.+)" (?:was )?(\w+)/;
-const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
-const EXIT = /exit code (\d+)/;
-const FAILED = /^(failed|errored|crashed)$/;
-const STOPPED$1 = /^(stopped|killed|cancelled|canceled)$/;
-const DONE$1 = /^(finished|completed|done)$/;
-const ENTITIES$2 = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
-const SAID = {
-  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
-  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
-  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
-  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
-  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
-  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
-  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
-  command: ["{x} command", "{x} komutu"],
-  automatic: ["Automatic turn", "Otomatik tur"]
-};
-const say$1 = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
-const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES$2[code] ?? code);
-const NAMED$2 = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
-const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
-const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
-const isTurnName = (name) => NAMED$2.test(name);
-function helperEntry(verb) {
-  if (FAILED.test(verb))
-    return SAID.helperFailed;
-  if (STOPPED$1.test(verb))
-    return SAID.helperStopped;
-  return DONE$1.test(verb) ? SAID.helperDone : SAID.helperNews;
-}
-function jobEntry(verb, summary) {
-  const code = summary.match(EXIT)?.[1];
-  if (FAILED.test(verb) || code !== undefined && code !== "0")
-    return SAID.jobFailed;
-  return STOPPED$1.test(verb) ? SAID.jobStopped : SAID.jobDone;
-}
-function summaryName(summary, lang) {
-  const helper = summary.match(HELPER$2);
-  if (helper !== null)
-    return say$1(helperEntry(helper[2]), lang, decoded(helper[1]));
-  const job = summary.match(JOB);
-  return job === null ? null : say$1(jobEntry(job[2], summary), lang, decoded(job[1]));
-}
-const HANDED$1 = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
-const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/;
-const RELAYED = /^\s*(?:Another Claude session sent a message:\s*)?<cross-session-message from="[^\n]*(?:\n|$)/;
-const RELAYED_ENDS = ["<artifact-content-authored-by-others", "</cross-session-message>"];
-function relayedWords(text) {
-  const opening = text.match(RELAYED)?.[0];
-  if (opening === undefined)
-    return null;
-  const body = text.slice(opening.length);
-  const end = Math.min(...RELAYED_ENDS.map((mark) => body.indexOf(mark)).filter((at) => at >= 0), body.length);
-  return body.slice(0, end).trim();
-}
-function turnName(text, lang) {
-  const unreminded = text.replace(REMINDER, "");
-  const relayed = relayedWords(unreminded);
-  const own = relayed ?? unreminded;
-  if (own.trim() !== "" && !isMachineText(own))
-    return own.replace(HANDED$1, "");
-  if (relayed === null && !isMachineText(text))
-    return text.replace(HANDED$1, "");
-  const head = text.slice(0, SCAN_CHARS);
-  const command = head.match(COMMAND$1);
-  if (command !== null)
-    return say$1(SAID.command, lang, `/${command[1]}`);
-  const summary = head.match(SUMMARY)?.[1];
-  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
-  return named ?? say$1(SAID.automatic, lang);
-}
-
-const LIST_TOOLS = { desk: "mcp__ccd_turn__update_plan", todo: "TodoWrite", create: "TaskCreate", update: "TaskUpdate", wrap: "mcp__ccd_turn__wrap_up" };
-const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
-
-LIST_TOOL_NAMES.map((name) => `"name":"${name}","input"`);
-const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
-
 const LETTERS$1 = {
   M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
   O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
@@ -2953,7 +2809,7 @@ function hubIconSvg(spec) {
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
+const DONE$1 = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const WIDTH$4 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -2981,9 +2837,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  const had = (before.match(DONE) ?? []).length;
+  const had = (before.match(DONE$1) ?? []).length;
   let index = 0;
-  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+  return now.replace(DONE$1, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -3231,8 +3087,8 @@ function ends(lines, keep, lang) {
 const CHAT_NAME_MAX = 28;
 function waitingChat(ui, view) {
   const { Box, Button } = ui;
-  const row = view.village?.rows.find((each) => each.isWaiting && each.id !== undefined && chatLink(each.id) !== null);
-  const link = row?.id === undefined ? null : chatLink(row.id);
+  const row = view.village?.rows.find((each) => each.isWaiting && each.link !== null);
+  const link = row?.link ?? null;
   if (row === undefined || link === null)
     return null;
   return h(Box, {
@@ -4218,7 +4074,7 @@ const CHAT_NAME_ROOM = 6;
 function villageRow(ui, view, row, i) {
   const { Box, Button, Text } = ui;
   const words = hubWords().village;
-  const link = row.id === undefined ? null : chatLink(row.id);
+  const { link } = row;
   const more = row.more > 0 ? [h(Text, {
     key: `village-more-${i}`,
     dimColor: true
@@ -4601,7 +4457,7 @@ const TURKISH = {
   words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
   letters: /[çğıöşü]/
 };
-const NAMED$1 = [
+const NAMED$2 = [
   { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
   { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
 ];
@@ -4611,7 +4467,7 @@ const PROSE_SHARE = 0.2;
 function targetOf$1(opts) {
   if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
     const name = opts.setting.trim();
-    const named = NAMED$1.find((entry) => entry.pattern.test(name));
+    const named = NAMED$2.find((entry) => entry.pattern.test(name));
     return named ? named.target : { name };
   }
   return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
@@ -6391,7 +6247,7 @@ const GH_ACTS = {
   "repo delete": ["repoDelete", "delete"],
   "repo clone": ["repoClone", "github"]
 };
-const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const STOPPED$1 = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
 const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
 const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
@@ -6409,9 +6265,9 @@ function gitSpecial({ verb, plain, has, letter }) {
     return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
   if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
     return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
-  if (STOPPED.has(verb) && has("--abort", "--quit"))
+  if (STOPPED$1.has(verb) && has("--abort", "--quit"))
     return { say: "abortMerge", kind: "save" };
-  if (STOPPED.has(verb) && has("--continue", "--skip"))
+  if (STOPPED$1.has(verb) && has("--continue", "--skip"))
     return { say: "continueMerge", kind: "save" };
   const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
   if (verb === "reset" && has("--hard", "--merge", "--keep"))
@@ -6695,25 +6551,25 @@ const namedOf$2 = (kind, args) => {
     return clip$3(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$3(plain[0] ?? "") : "";
 };
-const say = (entry, lang, x = "") => fill(textOf$2(entry, lang), x);
+const say$1 = (entry, lang, x = "") => fill(textOf$2(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
-    return say(VERSION, lang);
+    return say$1(VERSION, lang);
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
-    return say(SCRIPT, lang, clip$3(base(sub)));
+    return say$1(SCRIPT, lang, clip$3(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$2(entry[2], words.slice(at + 1)));
+  return say$1(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$2(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
   const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
   const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
   if (isRunner && isInline)
-    return say(SHELL.inlineScript, lang);
+    return say$1(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
@@ -6722,7 +6578,7 @@ function scriptSay(call, lang) {
     dropOptions(rest, FETCH_VALUES);
     const [tool = "", ...args] = rest;
     const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
+    return known === say$1(SHELL.unknown, lang, clip$3(base(tool))) ? say$1(SHELL.fetchedTool, lang, clip$3(tool)) : known;
   }
   return null;
 }
@@ -6732,7 +6588,7 @@ function callSay(call, lang) {
     return null;
   const special = specialOf(call);
   if (special?.say !== undefined)
-    return say(SHELL[special.say], lang, clip$3(special.x ?? ""));
+    return say$1(SHELL[special.say], lang, clip$3(special.x ?? ""));
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
@@ -6741,10 +6597,10 @@ function callSay(call, lang) {
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS$1, name);
   if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$2(entry[2], call.args));
+    return say$1(entry, lang, entry === SERVICE ? name : namedOf$2(entry[2], call.args));
   if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
+    return say$1(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$3(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
@@ -6753,14 +6609,14 @@ function plainShell(command, lang) {
   const said = leads.map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
+    return say$1(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
   const weightiest = weightiestOf(leads);
   const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
   const first = unique.slice(0, STEPS_SHOWN$2);
   const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf$2(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$2(SHELL.then, lang)) + (more > 0 ? say$1(SHELL.more, lang, String(more)) : "");
 }
 
 const TR$8 = {
@@ -6905,7 +6761,7 @@ const EN$8 = {
 };
 const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
 const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
-const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const NAMED$1 = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
 const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
 function pastOfPart(text, lang) {
@@ -6918,17 +6774,17 @@ function pastOfPart(text, lang) {
   });
 }
 function doneOf(sentence, lang) {
-  const at = sentence.search(NAMED);
+  const at = sentence.search(NAMED$1);
   if (at < 0)
     return pastOfPart(sentence, lang);
-  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  const named = NAMED$1.exec(sentence.slice(at))?.[0] ?? "";
   return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX$1 = 48;
 const EDIT$1 = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
 const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
-const HELPER$1 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const HELPER$2 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
 const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
 const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
 const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
@@ -6943,8 +6799,8 @@ const TOOLS = {
   LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
   WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
   WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
-  Agent: HELPER$1,
-  Task: HELPER$1,
+  Agent: HELPER$2,
+  Task: HELPER$2,
   SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
   SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
   TodoWrite: TASKS,
@@ -7446,7 +7302,7 @@ const shareNumber = (points) => {
 
 const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
-const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
+const HANDED$1 = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 
 const TIER_COLOR$1 = {
   fable: "#7F77DD",
@@ -7640,7 +7496,7 @@ const MASK = "•••";
 const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
 const TAG$2 = /<\/?[a-z][\w-]*[^>]*>/gi;
 const titleOf$1 = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$2, " ");
+  const said = text.replace(WRAPPED, " ").replace(HANDED$1, "").replace(TAG$2, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
@@ -9990,6 +9846,105 @@ function ActionRow(ui, o) {
     ...hotkey,
     onPress: o.onPress
   }))), o.body ?? null));
+}
+
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER$1 = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED = /^(stopped|killed|cancelled|canceled)$/;
+const DONE = /^(finished|completed|done)$/;
+const ENTITIES$2 = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES$2[code] ?? code);
+const NAMED = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED.test(verb))
+    return SAID.helperStopped;
+  return DONE.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER$1);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
+const REMINDER = /^\s*(<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/;
+const RELAYED = /^\s*(?:Another Claude session sent a message:\s*)?<cross-session-message from="[^\n]*(?:\n|$)/;
+const RELAYED_ENDS = ["<artifact-content-authored-by-others", "</cross-session-message>"];
+function relayedWords(text) {
+  const opening = text.match(RELAYED)?.[0];
+  if (opening === undefined)
+    return null;
+  const body = text.slice(opening.length);
+  const end = Math.min(...RELAYED_ENDS.map((mark) => body.indexOf(mark)).filter((at) => at >= 0), body.length);
+  return body.slice(0, end).trim();
+}
+function turnName(text, lang) {
+  const unreminded = text.replace(REMINDER, "");
+  const relayed = relayedWords(unreminded);
+  const own = relayed ?? unreminded;
+  if (own.trim() !== "" && !isMachineText(own))
+    return own.replace(HANDED, "");
+  if (relayed === null && !isMachineText(text))
+    return text.replace(HANDED, "");
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND$1);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
 }
 
 const AUTO$1 = { mode: "auto", isLight: false };
@@ -14028,6 +13983,51 @@ function skyOf(now, place) {
   return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
 }
 
+const ADVISOR_AWK = String.raw`/\{[^{}]*(\{[^{}]*\})?[^{}]*"type":"advisor_message"[^{}]*\}/`;
+String.raw`
+function flush(   id) {
+  if (file == "") return
+  print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
+  for (id in model) print "R\t" file "\t" id "\t" model[id] "\t" hour[id] "\t" ui[id] "\t" uc[id] "\t" ur[id] "\t" uo[id]
+  split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
+}
+function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
+function num(text, re, skip,   found) { found = grab(text, re, skip); return found == "" ? 0 : found }
+FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
+{
+  if (cwd == "" && index($0, "\"cwd\":\"")) cwd = grab($0, "\"cwd\":\"[^\"]*\"", 7)
+  p = index($0, "\"timestamp\":\"")
+  if (p) { t = substr($0, p + 13, 24); if (first == "") first = t; last = t }
+  if (index($0, "\"type\":\"custom-title\"")) title = grab($0, "\"customTitle\":\"[^\"]*\"", 15)
+  else if (title == "" && index($0, "\"type\":\"ai-title\"")) title = grab($0, "\"aiTitle\":\"[^\"]*\"", 11)
+  if (!index($0, "\"type\":\"assistant\"")) next
+  if (index($0, "\"type\":\"tool_use\"")) tools++
+  u = index($0, "\"usage\":{\"input_tokens\":"); if (u == 0) next
+  if (!match($0, /"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) next
+  head = substr($0, RSTART + 9, RLENGTH - 9)
+  split(head, parts, "\""); id = parts[5]
+  rest = substr($0, u)
+  if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
+  split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
+  model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  n = 0
+  while (match(rest, ADVISOR)) {
+    one = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH); n++; aid = id "#a" n
+    model[aid] = grab(one, "\"model\":\"[^\"]*\"", 9); hour[aid] = hour[id]
+    ui[aid] = num(one, "\"input_tokens\":[0-9]+[,}]", 15); uc[aid] = num(one, "\"cache_creation_input_tokens\":[0-9]+[,}]", 30)
+    ur[aid] = num(one, "\"cache_read_input_tokens\":[0-9]+[,}]", 26); uo[aid] = num(one, "\"output_tokens\":[0-9]+[,}]", 16)
+  }
+}
+END { flush() }
+`.replaceAll("ADVISOR", () => ADVISOR_AWK);
+
+const LIST_TOOLS = { desk: "mcp__ccd_turn__update_plan", todo: "TodoWrite", create: "TaskCreate", update: "TaskUpdate", wrap: "mcp__ccd_turn__wrap_up" };
+const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
+
+LIST_TOOL_NAMES.map((name) => `"name":"${name}","input"`);
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
+
 const PAGE = { dark: "#14131a", light: "#f9f7f2" };
 const GLASS = 0.5;
 const TIDEMARK_BASE = { page: PAGE, glass: GLASS };
@@ -16334,7 +16334,7 @@ function rowOf(chat, tag) {
   const helpers = chat.helpers.slice(0, ROW_HELPERS_MAX).map((helper) => words.helperLine(helper.name, helper.title));
   const isUnnamed = chat.isMain && chat.title === "";
   const title = isUnnamed ? words.thisChat : chat.title;
-  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? "" : "", title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(" · "), isWaiting: chat.state === "waiting", helpers, more: chat.helpers.length - helpers.length, ...chat.isMain ? {} : { id: chat.id } };
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? "" : "", title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(" · "), isWaiting: chat.state === "waiting", helpers, more: chat.helpers.length - helpers.length, link: chat.isMain ? null : chatLink(chat.id) };
 }
 function rowsOf$1(shown) {
   const isCrowd = shown.length > 1;

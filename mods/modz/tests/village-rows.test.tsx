@@ -129,7 +129,7 @@ test('another chat`s name opens it by the app`s own link; this chat`s name, and 
   on('process.run', (_: any, e: any) => { ran.push((e.argv ?? []).join(' ')); return { value: { exitCode: code.exit, stdout: '', stderr: '' } } })
   on('ui.toast', (_: any, e: any) => { toasts.push(JSON.stringify(e)); return { value: undefined } })
   const id = '0f7a1c52-3b1e-4c7a-9c55-2f6f0c1f9a01'
-  const ui = await hubWith($, on, { env: { OS: 'Windows_NT' }, others: [other(id, { title: 'Rapor' }), other('a', { title: 'Harita' })] })
+  const ui = await hubWith($, on, { env: { MODZ_LANG: 'tr', OS: 'Windows_NT' }, others: [other(id, { title: 'Rapor' }), other('a', { title: 'Harita' })] })
 
   expect((await rowLines(ui)).filter((_, i) => i % 2 === 0)).toEqual(['1 Köy · bu sohbet', '2', '3 Harita'])
   expect(rowBoxes(await ui.drawn()).map(box => JSON.stringify(box).includes('village-open-'))).toEqual([false, true, false])

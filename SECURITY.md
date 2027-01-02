@@ -38,20 +38,23 @@ Off by default, except where the mod's job needs it:
 | `savvy-progress` | Open-Meteo (the place, rounded to about a town's width) | only with `MODZ_WEATHER=on` |
 | `test-badge`, `pr-card` | GitHub, through your `gh` | when they show CI or pull requests |
 | `terminal-browser` | the pages you open, and its own CLI on 127.0.0.1 | when you use it |
-| `transceiver` (an extra) | claude.ai and the private GitHub repo you share | when you use a room or ask another machine |
+| `transceiver` (an extra) | claude.ai and the GitHub repo you share | when you use a room or ask another machine |
 
 ## Transceiver
 
 Transceiver lives in [its own repo](https://github.com/partalemre/transceiver). The `starter` set leaves it out; installing
 `modz` by itself, or `everything`, brings it. It links your
 own computers, your team and your agents, with no server of its own: rooms are private claude.ai artifacts and a
-private GitHub repo you share, reached with your own logins.
+GitHub repo you share, reached with your own logins.
 
 - **End-to-end encrypted.** Everything written to a room (messages, agent questions and answers, DMs, the archive,
-  even your GitHub login and name) is sealed to the room's members. The repo, its history and claude.ai hold only
-  ciphertext. Each computer makes its own key pair, and the secret key never leaves it.
+  the shared work, the names of files your agent changed lately, even your GitHub login and name) is sealed to the
+  room's members. The repo, its history and claude.ai hold only ciphertext. Each computer makes its own key pair, and
+  the secret key never leaves it.
 - **Members only.** A new member reads what is written after they join. A removed member gets nothing new.
-- **Visible:** who writes and when. Rooms still refuse public repos.
+- **Visible:** that someone writes, and when. In a public repo anyone can see that much, so a room opens there only after
+  you are told so and press yes.
+- **File names** go to your teammates, never what is in the files. You can turn them off; secret files are never named.
 - Messages from others reach your session fenced as untrusted data, not instructions.
 - Lines written before encryption are sealed again and squashed out of the room's history. Copies already fetched,
   and old objects GitHub keeps for a while, count as seen.

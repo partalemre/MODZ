@@ -28,7 +28,7 @@ const TILE = { minW: 168, maxW: 260, h: 48, notedH: 64, gap: 28, rowGap: 16, foo
 const BAR = { top: 22, height: 6 } as const
 const LIVE = { r: 3, gap: 7 } as const
 // The accent is Claude's own clay: the one hue that says "happening now".
-const BREATHE_CSS = '.breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}'
+const BREATHE_CSS = '.breathe{animation:breathe 1.8s steps(9,end) infinite}@keyframes breathe{50%{opacity:.35}}'
 const COLUMN_CHOICES = [4, 2, 1] as const
 
 function columnsFor(count: number, maxWidth: number): { cols: number; tileW: number } {

@@ -4099,13 +4099,13 @@ const RULES = {
   "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
-  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s steps(9,end) infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s steps(18,end) infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s steps(4,end) infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s steps(8,end) infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
   "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
-  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
-  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s steps(5,end) infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s steps(3,end) infinite}.m-ticks>:nth-child(2){animation-delay:.288s}.m-ticks>:nth-child(3){animation-delay:.576s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
   "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
@@ -6580,20 +6580,20 @@ const WORK_COSTUMES = {
     stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$2.m, w: WHITE }, cls: "sh" });
   }
 };
-const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s steps(4,end) infinite}
 @keyframes leaf{40%,60%{transform:scaleX(.15)}}
-.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s steps(2,end) infinite}
 @keyframes pen{50%{transform:rotate(-9deg)}}
-.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
-.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s steps(5,end) infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s steps(5,end) infinite}
 @keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
-.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-ship:is(.run,.act) .box{animation:float 1s steps(5,end) infinite}
 .c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
 :is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
-:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
-.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
-.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
-.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s steps(2,end) infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s steps(2,end) infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s steps(2,end) infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s steps(5,end) infinite}
 `;
 
 const CRAB_CSS = `<style>
@@ -6602,7 +6602,7 @@ const CRAB_CSS = `<style>
 :is(.run,.act) g{transform-box:fill-box}
 :is(.run,.act) .bk{animation:st 1s steps(1) infinite -.5s}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s steps(5,end) infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
 .c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
 .c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
@@ -6610,17 +6610,17 @@ const CRAB_CSS = `<style>
 .c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
 .c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s steps(2,end) infinite}
 @keyframes twist{50%{transform:rotate(-30deg)}}
-.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s steps(2,end) infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s steps(3,end) infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
 .c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s steps(2,end) infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-.c-other:is(.run,.act) .it{animation:float 1s ease-in-out infinite}
+.c-other:is(.run,.act) .it{animation:float 1s steps(5,end) infinite}
 ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`;
 const everyday = (f, t, look) => {
@@ -6796,7 +6796,7 @@ const rulesOf = (side) => {
 const TIDEMARK_CSS = `<style>
 ${rulesOf(0)}
 @media (prefers-color-scheme: dark){${rulesOf(1)}}
-.live{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+.live{animation:p 1.8s steps(9,end) infinite}@keyframes p{50%{opacity:.35}}
 .chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>`;
@@ -6981,16 +6981,16 @@ const MORE = {
 };
 const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
 const ROW_CSS = `<style>
-.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
-.dropin{animation:dropin 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
-.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
-.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
+.swp{animation:swp 1.8s steps(9,end) infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
+.dropin{animation:dropin 1.8s steps(6,end) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s steps(11,end) infinite}@keyframes spin{50%{transform:scaleX(.15)}}
+.fly{animation:fly 1.8s steps(4,end) infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
+.trail{animation:trail 1.8s steps(4,end) infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
 .hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
-.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
-.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
+.mv-read,.mv-web{animation:hops 3.4s steps(4,end) infinite}.mv-search{animation:hops 1.7s steps(2,end) infinite}
+.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s steps(2,end) infinite}.mv-agent,.mv-other{animation:hops 4.2s steps(5,end) infinite}
 @keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
-.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
+.mv-message{animation:nod 2s steps(3,end) infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
 .wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
 @keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 .born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
@@ -7298,12 +7298,12 @@ const ONCE = `
 .tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
 `;
 const SCENE_CSS = `<style>${ONCE}
-.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
+.br{animation:br 2.8s steps(14,end) infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}
 .lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
-.now{transform-box:fill-box;transform-origin:center;animation:now 1.8s ease-in-out infinite}
+.now{transform-box:fill-box;transform-origin:center;animation:now 1.8s steps(9,end) infinite}
 @keyframes now{50%{transform:scale(1.35);opacity:.5}}
-.d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}
+.d1,.d2,.d3{animation:dot 1.6s steps(5,end) infinite}.d2{animation-delay:.192s}.d3{animation-delay:.384s}
 @keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.6}30%{transform:translateY(-2.5px);opacity:1}}
 .car{animation:car 1.1s steps(1) infinite}@keyframes car{50%{opacity:0}}
 .ty1{animation:ty1 2s steps(1) infinite}.ty2{animation:ty2 2s steps(1) infinite}.ty3{animation:ty3 2s steps(1) infinite}

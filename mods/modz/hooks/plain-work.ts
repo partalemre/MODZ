@@ -74,7 +74,7 @@ export function workOf(work: Motion, grid: readonly string[]): Moving {
 
 // Hidden until its turn, then shown for the rest of the pass.
 function revealRule(name: string, at: number, seconds: number, isLoop: boolean): string {
-  return `.${name}{animation:${name} ${seconds}s linear ${isLoop ? 'infinite' : 'both'}}@keyframes ${name}{0%,${pct(at)}{opacity:0}${pct(at + EPS / PCT)},100%{opacity:1}}`
+  return `.${name}{animation:${name} ${seconds}s steps(1,end) ${isLoop ? 'infinite' : 'both'}}@keyframes ${name}{0%,${pct(at)}{opacity:0}${pct(at + EPS / PCT)},100%{opacity:1}}`
 }
 
 // A lit copy of a tone cell, unseen at rest, shown at the full colour while its turn lasts: opacity only, so the frame
@@ -83,13 +83,13 @@ function litRule(name: string, from: number, to: number, seconds: number): strin
   const head = from === 0 ? '' : `0%,${pct(from)}{opacity:0}`
   const lit = `${from === 0 ? '0%' : pct(from + EPS / PCT)},${pct(to)}{opacity:1}`
 
-  return `.${name}{opacity:0;animation:${name} ${seconds}s linear infinite}@keyframes ${name}{${head}${lit}${pct(to + EPS / PCT)},100%{opacity:0}}`
+  return `.${name}{opacity:0;animation:${name} ${seconds}s steps(1,end) infinite}@keyframes ${name}{${head}${lit}${pct(to + EPS / PCT)},100%{opacity:0}}`
 }
 
 const FIXED: Partial<Record<Motion, (s: number) => string>> = {
   scan: s => `.w-scan{animation:w-scan ${s}s steps(6,end) infinite}@keyframes w-scan{from{transform:translateY(0)}to{transform:translateY(12px)}}`,
   sweep: s => `.w-sw{animation:w-sw ${s}s steps(1,end) infinite}@keyframes w-sw{0%{transform:translate(-1px,0)}25%{transform:translate(0,-1px)}50%{transform:translate(1px,0)}75%{transform:translate(0,1px)}}`,
-  breathe: s => `.w-br{animation:w-br ${s}s ease-in-out infinite}@keyframes w-br{50%{opacity:${BREATHE_LOW}}}`,
+  breathe: s => `.w-br{animation:w-br ${s}s steps(${Math.round(s * 5)},end) infinite}@keyframes w-br{50%{opacity:${BREATHE_LOW}}}`,
   caret: s => `.w-caret0{animation:w-caret0 ${s}s steps(1,end) infinite}@keyframes w-caret0{50%{opacity:0}}`,
 }
 

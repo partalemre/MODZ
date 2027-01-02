@@ -29,6 +29,7 @@ modz <command>
                        hover card, shoot it, put the pointer back; never clicks
   sync                 bring marketplace.json in line with mods/
   sets                 check that the one-line installs (sets/) bring the mods they say
+  loops                check that no drawing's loop moves at every frame
   import <folder>      copy a mod from a dev-mods folder into MODZ
   dev                  show every session mod under ~/.claude/dev-mods
   status               show whether each mod is linked
@@ -66,6 +67,17 @@ json.dump(market, open(path, "w"), indent=2, ensure_ascii=False)
 open(path, "a").write("\n")
 print(f"marketplace.json: {len(kept)} mod")
 PY
+}
+
+# A drawing's loop steps (DESIGN.md §5): left on "ease" or "linear" it has the app put the whole window together again at
+# every frame, for one dot. The moving band of `/skin scene` is the one picture that is asked for its motion.
+cmd_loops() {
+  local found
+  found="$(grep -rnE '(ease(-in|-out|-in-out)?|linear|cubic-bezier\([^)]*\)|EASE\}) (-?[0-9.]+s )?infinite' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' | grep -v '/skins/hooks/svg-scene.ts:' || true)"
+  [[ -z "$found" ]] && return 0
+  echo "$found"
+  echo "✘ the loops above move at every frame: give them steps(n,end), about ten a second"
+  return 1
 }
 
 # The sets bring what they say: sets/starter the hub's own core list (guide.ts), sets/everything every mod, each name a
@@ -194,6 +206,7 @@ cmd_check() {
   # A copy of savvy-progress' crab drawing left behind would draw another crab on another page.
   "$ROOT/bin/creature-sync" --check || failed=1
   cmd_sets || failed=1
+  cmd_loops || failed=1
   # No press may rely on a blank label: the app draws the Hangul filler with no width since 18.35363.2, so a
   # blank-label button is a 28 px box at the row's edge (kit/press.tsx). A test cannot read the sources; this can.
   if grep -rn $'\u3164' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v '/bundle.js:'; then
@@ -367,6 +380,7 @@ case "${1:-}" in
   look) shift; cmd_look "$@" ;;
   sync) cmd_sync ;;
   sets) cmd_sets ;;
+  loops) cmd_loops ;;
   import) shift; cmd_import "$@" ;;
   dev) cmd_dev ;;
   status) cmd_status ;;

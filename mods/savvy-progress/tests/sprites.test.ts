@@ -170,7 +170,7 @@ const GOLDEN: Record<string, string> = {
   "guard/3/still": "71a5c8ab",
   "guard/3/walk": "2cf5acfa",
   "heavy/dim/scale2": "193bc3a9",
-  "css": "224a30fb"
+  "css": "908e04da"
 }
 
 // The first six were drawn for the tiers and now say a job; `other` is the everyday outfit, which an unknown
@@ -190,6 +190,12 @@ test('every costume, look and walk frame draws the same crab as before', () => {
 test('a dim, scaled crab and the walk animation css are unchanged', () => {
   expect(fnv(crab(3, 4, { costume: 'heavy', isDim: true, scale: 2 }))).toBe(GOLDEN['heavy/dim/scale2'])
   expect(fnv(CRAB_CSS)).toBe(GOLDEN.css)
+})
+
+test('no loop of a crab moves at every frame: each one steps', () => {
+  const loops = CRAB_CSS.split(/[;{}]/).filter(rule => rule.startsWith('animation:') && rule.includes('infinite'))
+  expect(loops.length).toBeGreaterThan(20)
+  expect(loops.filter(rule => !rule.includes('steps('))).toEqual([])
 })
 
 test('a costume wears the accent it is handed, and its own without one', () => {

@@ -17,7 +17,7 @@ export const CRAB_CSS = `<style>
 :is(.run,.act) g{transform-box:fill-box}
 :is(.run,.act) .bk{animation:st 1s steps(1) infinite -.5s}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s steps(5,end) infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
 .c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
 .c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
@@ -25,17 +25,17 @@ export const CRAB_CSS = `<style>
 .c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
 .c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s steps(2,end) infinite}
 @keyframes twist{50%{transform:rotate(-30deg)}}
-.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s steps(2,end) infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s steps(3,end) infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
 .c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s steps(2,end) infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-.c-other:is(.run,.act) .it{animation:float 1s ease-in-out infinite}
+.c-other:is(.run,.act) .it{animation:float 1s steps(5,end) infinite}
 ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`
 

@@ -211,9 +211,13 @@ export function paintVars(isLight: boolean): Record<string, string> {
 
 export const PAINTS = Object.keys(paintVars(false))
 
+// A loop changes its picture ten times a second at most (DESIGN.md §5): on "ease" or "linear" it has the app put the
+// whole window together again at every frame, 60 or 120 times a second, for one dot.
+const BEATS_A_SECOND = 10
+const beats = (seconds: number): number => Math.round(seconds * BEATS_A_SECOND)
 const LOOPS: Record<string, string> = {
-  breathe: `@keyframes breathe{50%{opacity:${MOTION.breatheLow}}}.breathe{animation:breathe ${MOTION.breatheS}s ease-in-out infinite}`,
-  shimmer: `@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.4}}.shimmer{animation:shimmer ${MOTION.shimmerS}s linear infinite}`,
+  breathe: `@keyframes breathe{50%{opacity:${MOTION.breatheLow}}}.breathe{animation:breathe ${MOTION.breatheS}s steps(${beats(MOTION.breatheS / 2)},end) infinite}`,
+  shimmer: `@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.4}}.shimmer{animation:shimmer ${MOTION.shimmerS}s steps(${beats(MOTION.shimmerS / 2)},end) infinite}`,
 }
 
 export const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`

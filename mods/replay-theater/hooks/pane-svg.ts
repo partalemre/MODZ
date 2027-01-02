@@ -21,7 +21,7 @@ const DOT_X = 16
 const NAME_X = 38
 const COUNT_SIZE = 11.5
 const CSS = `${DOT_CSS}.row-on{fill:var(--track)}`
-const SHIMMER_CSS = '.shimmer{animation:sh 1.4s ease-in-out infinite}@keyframes sh{50%{opacity:.45}}'
+const SHIMMER_CSS = '.shimmer{animation:sh 1.4s steps(7,end) infinite}@keyframes sh{50%{opacity:.45}}'
 const SHIMMER = { h: 10, share: 0.55 } as const
 
 export const baseName = (file: string): string => file.split('/').pop() ?? file

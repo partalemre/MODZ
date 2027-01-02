@@ -467,10 +467,11 @@ declare module 'claude-code' {
     // The skins mod's prefs: with `world` on, its look names the world as the backdrop and the strip is drawn open
     // over it (hooks/band.tsx reads it).
     // Its `weather`: the person's answer to the real-weather question (skins' hooks/weather-pref.ts).
+    // Its `place`: where the person said they are, null for automatic (skins' hooks/place-pref.ts).
     // Its `ground`: what the sky behind the chat is mixed over in the look in use (hooks/sky-palette.ts).
     // Its `isLight`: whether it draws for a light window; the foot scene paints its ground for the same one
     // (hooks/foot-hook.tsx).
-    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked'; ground: SkyGround | null; isLight: boolean }
+    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked'; place: { name: string; lat: number; lon: number } | null; ground: SkyGround | null; isLight: boolean }
     'plan-steps': { tasks: { id: string; subject: string; status: string }[] }
     // Who else works on this project (transceiver's hooks/team.ts); the session strip's teammate chip reads it.
     transceiver: {

@@ -114,17 +114,18 @@ const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
   return weatherSeen.kind
 }
 
+// Both asked again at the next draw, `kept` aside what was last heard.
+async function askAgain($: EngineInterface, kept: Partial<Seen>): Promise<void> {
+  weatherSeen = { ...weatherSeen, ...kept, at: NEVER }
+  placeFound = undefined
+  await $.ui.invalidate('ui.render')
+}
 /** The person answered the weather question or chose a place: both asked again at once, rather than at the next quarter of an
  *  hour. Another place's weather is not this one's: until the answer comes the sky has none. */
 export function onPlaceAndWeather(on: On): void {
-  const again = async ($: EngineInterface, kept: Partial<Seen>): Promise<void> => {
-    weatherSeen = { ...weatherSeen, ...kept, at: NEVER }
-    placeFound = undefined
-    await $.ui.invalidate('ui.render')
-  }
   on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
     const done = await next(e)
-    await again($, {})
+    await askAgain($, {})
 
     return done
   }).catch(($, e, next) => next(e))
@@ -135,7 +136,7 @@ export function onPlaceAndWeather(on: On): void {
     if (chosen === chosenPlace) return done
     chosenPlace = chosen
     moves += 1
-    await again($, { kind: undefined, wind: undefined, air: {} })
+    await askAgain($, { kind: undefined, wind: undefined, air: {} })
 
     return done
   }).catch(($, e, next) => next(e))

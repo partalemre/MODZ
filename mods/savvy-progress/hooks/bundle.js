@@ -4686,15 +4686,15 @@ const weatherOf = ($, now) => {
   }
   return weatherSeen.kind;
 };
+async function askAgain($, kept) {
+  weatherSeen = { ...weatherSeen, ...kept, at: NEVER$1 };
+  placeFound = undefined;
+  await $.ui.invalidate("ui.render");
+}
 function onPlaceAndWeather(on) {
-  const again = async ($, kept) => {
-    weatherSeen = { ...weatherSeen, ...kept, at: NEVER$1 };
-    placeFound = undefined;
-    await $.ui.invalidate("ui.render");
-  };
   on("state.set", { plugin: "skins", key: "weather" }, async ($, e, next) => {
     const done = await next(e);
-    await again($, {});
+    await askAgain($, {});
     return done;
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "skins", key: "place" }, async ($, e, next) => {
@@ -4704,7 +4704,7 @@ function onPlaceAndWeather(on) {
       return done;
     chosenPlace = chosen;
     moves += 1;
-    await again($, { kind: undefined, wind: undefined, air: {} });
+    await askAgain($, { kind: undefined, wind: undefined, air: {} });
     return done;
   }).catch(($, e, next) => next(e));
 }

@@ -16,6 +16,7 @@ import { introCard, leadArea } from './lead-desk'
 import { recentArea } from './recent-desk'
 import type { NowLine, NowRow } from './now'
 import type { Counts, VillageRow } from './village'
+import { cut } from './plain-peek-util'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -272,21 +273,34 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null, isListed: boo
   )
 }
 
+// A plain button centres a name that wraps, so a chat's is cut to its line; the crab's card has it whole. What is left
+// for the number, the button's inset and the pane's own edges.
+const CHAT_NAME_ROOM = 6
+
 // A few lines for each crab of the village, so the picture never has to be hovered to be read: its number in its tag's
 // colour and its chat's name, then what that chat is doing (in the waiting colour when it waits on the person), then
-// each helper at work there and what it does.
-function villageRow(ui: Ui, row: VillageRow, i: number) {
-  const { Box, Text } = ui
+// each helper at work there and what it does. Another chat's name opens that chat, where the app has a link to it.
+function villageRow(ui: Ui, view: HubView, row: VillageRow, i: number) {
+  const { Box, Button, Text } = ui
   const words = hubWords().village
+  const { link } = row
   const more = row.more > 0 ? [<Text key={`village-more-${i}`} dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
 
   return (
     <Box key={`village-row-${i}`} flexDirection="column">
-      <Text key={`village-name-${i}`} maxLines={2}>
-        {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag} `}</Text> : ''}
-        <Text bold>{row.title}</Text>
-        {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
-      </Text>
+      {link === null ? (
+        <Text key={`village-name-${i}`} maxLines={2}>
+          {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag} `}</Text> : ''}
+          <Text bold>{row.title}</Text>
+          {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
+        </Text>
+      ) : (
+        <Box key={`village-name-${i}`} flexDirection="row" alignItems="center">
+          {/* No space after the number: the app's plain button brings its own. */}
+          {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag}`}</Text> : null}
+          <Button key={`village-open-${i}`} label={cut(row.title, view.columns - CHAT_NAME_ROOM)} plain onPress={() => view.actions.onOpenChat(link)} />
+        </Box>
+      )}
       <Text key={`village-said-${i}`} maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
       {row.helpers.map((line, k) => <Text key={`village-helper-${i}-${k}`} maxLines={2} dimColor>{`  ${line}`}</Text>)}
       {more}
@@ -294,7 +308,7 @@ function villageRow(ui: Ui, row: VillageRow, i: number) {
   )
 }
 
-const villageRows = (ui: Ui, rows: readonly VillageRow[]) => rows.map((row, i) => villageRow(ui, row, i))
+const villageRows = (ui: Ui, view: HubView, rows: readonly VillageRow[]) => rows.map((row, i) => villageRow(ui, view, row, i))
 
 function villageArea(ui: Ui, view: HubView) {
   const { Box, Svg } = ui
@@ -305,7 +319,7 @@ function villageArea(ui: Ui, view: HubView) {
     <Box key="village-area" flexDirection="column">
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
       {/* A blank line between chats only: a chat alone keeps the picture and its count together. */}
-      {village.rows.length > 0 ? <Box key="village-rows" flexDirection="column" rowGap={1}>{villageRows(ui, village.rows)}</Box> : null}
+      {village.rows.length > 0 ? <Box key="village-rows" flexDirection="column" rowGap={1}>{villageRows(ui, view, village.rows)}</Box> : null}
       {villageLine(ui, view, village.counts, village.rows.length >= (village.counts?.chats ?? 0))}
     </Box>
   )

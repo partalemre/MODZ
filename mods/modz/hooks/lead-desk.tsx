@@ -3,10 +3,24 @@
 import type { HubView } from './hub-pane'
 import { progressSvg } from './hub-draw'
 import { isFirstRun } from './first-run'
+import { cut } from './plain-peek-util'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
 type Ui = Record<string, any>
+
+const CHAT_NAME_MAX = 28
+
+// "Another chat waits for you" with the way there: the first one that waits and that the app has a link to. The rest
+// are opened by their names under the village.
+function waitingChat(ui: Ui, view: HubView) {
+  const { Box, Button } = ui
+  const row = view.village?.rows.find(each => each.isWaiting && each.link !== null)
+  const link = row?.link ?? null
+  if (row === undefined || link === null) return null
+
+  return <Box key="lead-chat" flexDirection="row" paddingTop={1} paddingBottom={view.lead.progress === null ? 0 : 1}><Button key="open-waiting-chat" label={hubWords().lead.openChat(cut(row.title, CHAT_NAME_MAX))} variant="secondary" onPress={() => view.actions.onOpenChat(link)} /></Box>
+}
 
 // On first run nothing can run yet: the welcome (first-run.tsx) says what there is instead.
 export function leadArea(ui: Ui, view: HubView) {
@@ -20,6 +34,7 @@ export function leadArea(ui: Ui, view: HubView) {
     <Box key="lead" flexDirection="column">
       <Text key="lead-title" size="heading" weight="semibold" color={isAlarm ? 'warning' : undefined}>{title}</Text>
       {line === '' ? null : <Text key="lead-line" dimColor={!isLineAlarm} color={isLineAlarm ? 'warning' : undefined}>{line}</Text>}
+      {isLineAlarm ? waitingChat(ui, view) : null}
       {progress === null || bar === null ? null : (
         <Box key="lead-plan" flexDirection="column" paddingTop={1}>
           <Svg key="lead-bar" source={bar.source} alt={bar.alt} width={bar.width} height={bar.height} />

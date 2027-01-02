@@ -67,7 +67,7 @@ export async function patchRequests(io: Pick<Io, 'read' | 'write'>, own: string,
 }
 
 // Hands the link to the system, which passes it to the desktop app.
-export async function openLink(io: Io, spec: { link: string; platform: string }): Promise<void> {
+export async function openLink(io: Pick<Io, 'run'>, spec: { link: string; platform: string }): Promise<void> {
   const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? []
   await io.run([...opener, spec.link], OPEN_MS)
 }

@@ -20,10 +20,12 @@ Buradaki işler çizim araçlarıyla ve GitHub'daki testlerle sınandı, ama hen
 15. İlk açılış kartındaki “Manzara seç” Görünüm sayfasını açıyor. Modlar sayfasındaki “Kopyala” ile alınan cümle sohbete gönderilince Claude modu kuruyor. (PR 218)
 16. Dosya değiştiren bir istekte ilk değişiklik duraksamadan başlıyor. `/checkpoints` o isteği listeliyor, geri alınca dosya eski hâline dönüyor. (PR 219)
 17. Arkada bulunduğun şehir, bugünün mevsimi ve dışarıdaki hava var (yağmurda su birikintisi, yerde kar varsa beyaz çim). Vapur, yunuslar ve dalgalar takılmadan hareket ediyor. Yağmurda ve rüzgârda sohbete yazarken gecikme yok. Gece, pencere boştayken bilgisayar ısınmıyor ve fan açılmıyor. (PR 198, 221)
-18. Yengeçlerin yanındaki iş ne olduğunu belli ediyor: değişiklikte kumdan kule, komutta küçük ekran, aramada kazılan çukur, okumada kitap. (PR 227)
-19. Gece fenerin ışığı kumda yumuşak, karda şapkaların üstü temiz. Plan bitince yengeçler takılmadan seviniyor. (PR 228)
-20. Claude işini bitirince panelde "Sıra sende" ve son isteğin görünüyor. Dosya adına basınca dosya açılıyor, "Geri al" o istekten önceki hâli gösterip geri döndürüyor, "Devam et" mesajı gönderiyor.
-21. İlk sayfada kalan hakkın çubukları sayılarla aynı hizada, satırların değeri sağda tek satırda duruyor.
+18. Görünüm › Özelleştir › “Yer ve hava”da “Yer”e basılınca yazı kutusu çıkıyor, sayfa zıplamıyor. Londra ya da Ankara yazılınca arkadaki manzara, güneş ve hava birkaç saniyede oraya geçiyor; “Otomatiğe dön” geri getiriyor. Paneldeki küçük resim de aynı yeri gösteriyor.
+19. Yengeçlerin yanındaki iş ne olduğunu belli ediyor: değişiklikte kumdan kule, komutta küçük ekran, aramada kazılan çukur, okumada kitap. (PR 227)
+20. Gece fenerin ışığı kumda yumuşak, karda şapkaların üstü temiz. Plan bitince yengeçler takılmadan seviniyor. (PR 228)
+21. Claude işini bitirince panelde "Sıra sende" ve son isteğin görünüyor. Dosya adına basınca dosya açılıyor, "Geri al" o istekten önceki hâli gösterip geri döndürüyor, "Devam et" mesajı gönderiyor.
+22. İlk sayfada kalan hakkın çubukları sayılarla aynı hizada, satırların değeri sağda tek satırda duruyor.
+23. Kullanım sayfası da ilk sayfa gibi kalanı söylüyor, iki yerde aynı sayı var. Ayarlar sayfasında açıklama adının hemen altında duruyor.
 
 ## Yalnız MacBook
 1. Projeler sayfasındaki sayılar ve "nerede kaldı" sözü eskisi gibi doğru. Uzun, eski bir sohbet `/replay` ile açılıyor. (PR 220)

@@ -107,10 +107,11 @@ export function offPicture({ isOn, isLight }: { isOn: boolean; isLight: boolean 
 
 export type BackdropChoice = 'none' | 'sky' | 'world'
 
-// The shore savvy-progress draws (its shore-ink.ts), as the window shows it: dusk on dark, day on light.
+// The shore savvy-progress draws (its shore-ink.ts), as the window shows it: a town across the water and the park before
+// it, dusk on dark, day on light. Whose town it is goes by the place (place-pref.ts); here it is nobody's.
 const SHORE = {
-  dark: { sky: ['#4b2270', '#8a4230'], sun: '#c9804a', cape: '#3a2450', sea: '#4a2858', sand: '#6d4650' },
-  light: { sky: ['#9ccdf6', '#b6ecf8'], sun: '#ffdf8a', cape: '#a6e29a', sea: '#86d8ee', sand: '#fbd9b4' },
+  dark: { sky: ['#3d2a63', '#93504a'], sun: '#d99a5a', far: '#4a3560', town: '#6b4a62', lamp: '#f2c27a', sea: '#43315f', lawn: '#36503a', tree: '#22372c' },
+  light: { sky: ['#9ccdf6', '#d3eef8'], sun: '#ffdf8a', far: '#b4d3dd', town: '#f4e3d0', lamp: '#8fb4c8', sea: '#86c8e0', lawn: '#9fd08a', tree: '#5f9f6a' },
 } as const
 const CRAB = '#e2663f'
 
@@ -121,18 +122,23 @@ function crab(x: number, y: number): string {
 function scenery(kind: BackdropChoice, scheme: 'dark' | 'light'): string {
   const { width, height } = BACKDROP_PICTURE
   if (kind === 'none') return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`
-  const { sky, sun, cape, sea, sand } = SHORE[scheme]
+  const { sky, sun, far, town, lamp, sea, lawn, tree } = SHORE[scheme]
   const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`
 
   return [
-    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/></linearGradient></defs>`,
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".5" stop-color="${sky[1]}"/></linearGradient></defs>`,
     `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
-    `<circle cx="40" cy="${scheme === 'dark' ? 23 : 12}" r="5" fill="${sun}"/>`,
-    `<path d="M${width - 40} 26 Q${width - 22} 12 ${width} 20 V26Z" fill="${cape}"/>`,
-    `<path d="M0 26 H${width} ${foot}" fill="${sea}"/>`,
-    `<path d="M0 37 Q30 34 60 37 T${width} 36 ${foot}" fill="${sand}"/>`,
+    `<circle cx="38" cy="${scheme === 'dark' ? 19 : 12}" r="5" fill="${sun}"/>`,
+    `<path d="M0 27 V21 Q14 15 30 21 T62 20 T${width} 18 V27Z" fill="${far}"/>`,
+    `<path d="${TOWN}" fill="${town}"/><path d="${WINDOWS}" stroke="${lamp}" stroke-width="1" fill="none"/>`,
+    `<path d="M0 27 H${width} ${foot}" fill="${sea}"/>`,
+    `<path d="M0 37 Q30 35 60 37 T${width} 36 ${foot}" fill="${lawn}"/>`,
+    `<g fill="${tree}"><path d="M84.3 40V30h1.4v10z"/><circle cx="85" cy="25" r="5.5"/><circle cx="81" cy="29" r="4"/><circle cx="89" cy="29" r="4"/></g>`,
   ].join('')
 }
+// Roofs, a dome and a tower, and the lamps in them.
+const TOWN = 'M44 27v-7h4v-3h4v5h2v-2a5 5 0 0 1 10 0v2h2v-11l1.5-4 1.5 4v11h3v-5h4v3h3v7z'
+const WINDOWS = 'M49.5 19.5h1M46 23h1M58.5 23h1M67 14h1M73.5 20h1M77 23.5h1'
 
 export function backdropPicture(kind: BackdropChoice, opts: { isOn: boolean; isLight: boolean; accent: string }): string {
   const scheme = opts.isLight ? 'light' : 'dark'

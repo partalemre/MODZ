@@ -45,6 +45,10 @@ const SKINS = {
       await $.state.set({ plugin: 'skins', key: 'weather' }, e.args)
       return {}
     })
+    on('command.run', { command: 'place' }, async ($: any, e: any) => {
+      await $.state.set({ plugin: 'skins', key: 'place' }, JSON.parse(e.args))
+      return {}
+    })
   },
 }
 const WITH_SKINS = { plugins: [SKINS] }
@@ -121,6 +125,33 @@ test('MODZ_WEATHER=off wins over a yes: nothing is asked for', WITH_SKINS, async
   await sourceOf($)
   await settle(seen.clock)
 
+  expect(seen.urls).toEqual([])
+})
+
+test('a place the person types moves the shore at once, and its weather is asked for there; cleared, all goes back', WITH_SKINS, async ($: any, on: any) => {
+  const seen = await windows($, on)
+  const choose = (place: unknown) => $.command.run({ command: 'place', args: JSON.stringify(place) } as never)
+  // The first of the dunes.
+  const DUNE = 'class="f-sand1" d="M-210 0Q'
+  await answer($, 'on')
+  await drawnUntil($, seen, source => source.includes(DROP))
+  await choose({ name: 'Cairo', lat: 30.04, lon: 31.24 })
+  expect(await drawnUntil($, seen, source => source.includes(DUNE))).toContain(DUNE)
+  for (let i = 0; i < 40 && !seen.urls.some(url => url.includes('latitude=30.0&longitude=31.2')); i += 1) await settle(seen.clock)
+  expect(seen.urls.some(url => url.includes('latitude=30.0&longitude=31.2'))).toBe(true)
+  // The place is known: no name is looked up for it.
+  expect(seen.urls.filter(url => url.includes('geocoding'))).toHaveLength(1)
+
+  await choose(null)
+  expect(await drawnUntil($, seen, source => !source.includes(DUNE))).not.toContain(DUNE)
+})
+
+test('with the weather off a typed place still moves the shore, and nothing leaves the machine', WITH_SKINS, async ($: any, on: any) => {
+  const seen = await windows($, on)
+  const before = await sourceOf($)
+  await $.command.run({ command: 'place', args: JSON.stringify({ name: 'Paris', lat: 48.86, lon: 2.35 }) } as never)
+
+  expect(await drawnUntil($, seen, source => source !== before)).not.toBe(before)
   expect(seen.urls).toEqual([])
 })
 

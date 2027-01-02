@@ -10,6 +10,7 @@ import { customise, heading, hotkeyOf } from './settings-custom'
 import { pageWords } from './settings-words'
 import type { Palette } from './skin'
 import type { WeatherAnswer } from './weather-pref'
+import type { PlaceAnswer } from './place-pref'
 import { say } from './words'
 
 export type PaneUi = Pick<ElementTable<'terminal' | 'desktop'>, 'Box' | 'Text' | 'Markdown' | 'Button' | 'Input' | 'Select'>
@@ -26,6 +27,9 @@ export type SettingsModel = {
   width: number
   // The real-weather answer (weather-pref.ts).
   weather: WeatherAnswer
+  // The place they chose (place-pref.ts), and whether its field is open.
+  place: PlaceAnswer
+  isPlacing: boolean
   // Whether "Customise" is open; the terminal draws every group open, its shortcuts live.
   isOpen: boolean
   isLight: boolean
@@ -44,6 +48,9 @@ export type SettingsActions = {
   reset: () => void
   gallery: () => void
   weather: (isOn: boolean) => void
+  // A city's name, or null for automatic; `placing` opens and shuts the field it is typed in.
+  place: (city: string | null) => Promise<void> | undefined
+  placing: (isOpen: boolean) => void
   backdrop: (kind: BackdropChoice) => void
   fold: (isOpen: boolean) => void
 }

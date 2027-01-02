@@ -1,4 +1,4 @@
-// The real-weather answer as a person gives it: a switch under Özelleştir › Hava in the Görünüm pane, pointed
+// The real-weather answer as a person gives it: a switch under Özelleştir › Yer ve hava in the Görünüm pane, pointed
 // at once for the machine by a toast, kept in the store for every later session, and changed by a press or
 // /skin weather on|off. savvy-progress reads it as `{ plugin: 'skins', key: 'weather' }`.
 import type { On } from 'claude-code'
@@ -61,7 +61,7 @@ const stateOf = async (ui: { find: (q: object) => Promise<unknown> }, key: strin
   return row?.text?.slice(label.length)
 }
 
-test('never answered: Özelleştir › Hava says so, says what leaves the machine, and one press answers for good', async ($, on) => {
+test('never answered: Özelleştir › Yer ve hava says so, says what leaves the machine, and one press answers for good', async ($, on) => {
   const world: World = { store: {}, toasts: [] }
   stubEngine(on, world)
   await begin($)
@@ -70,7 +70,7 @@ test('never answered: Özelleştir › Hava says so, says what leaves the machin
   expect(await labelOf(ui, 'toggle-weather'), 'shut away under Özelleştir').toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Open-Meteo/ }), 'no question heads the page').toBeUndefined()
   await ui.press({ key: 'customise' })
-  expect(await ui.find({ type: 'Text', text: /şehrinin yeri \(bir kasaba genişliğine yuvarlanmış\) Open-Meteo/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /o yerin konumu \(bir kasaba genişliğine yuvarlanmış\) Open-Meteo/ })).toBeDefined()
   expect(await stateOf(ui, 'weather'), 'never answered reads as off').toBe('Kapalı')
   expect(world.store.weather, 'nothing is stored before the first press').toBeUndefined()
   await ui.press({ key: 'toggle-weather' })

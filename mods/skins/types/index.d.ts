@@ -90,6 +90,10 @@ declare module 'claude-code' {
       shown: { pane: string; at: number }
       // Whether the sky may follow the real weather, the person's one answer (hooks/weather-pref.ts); savvy-progress reads it.
       weather: 'on' | 'off' | 'unasked'
+      // The place the person typed for the shore, its sun and its weather; null is automatic (hooks/place-pref.ts).
+      // savvy-progress reads it. `placing`: its field is open on the Look page.
+      place: { name: string; lat: number; lon: number } | null
+      placing: boolean
       ground: SkyGround | null
     }
     // Written by the MODZ hub, which owns both: true while the hub runs, so the settings pane draws its way back;

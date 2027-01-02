@@ -35,7 +35,8 @@ Off by default, except where the mod's job needs it:
 | Mod | Where | When |
 |---|---|---|
 | `modz` | GitHub (`git ls-remote` of the MODZ repo: its latest commit, nothing about you) | once a session, to say when an update is ready |
-| `savvy-progress` | Open-Meteo (the place, rounded to about a town's width) | only with `MODZ_WEATHER=on` |
+| `savvy-progress` | Open-Meteo (the place, rounded to about a town's width; on Windows once the name of your time zone's city) | only after you say yes to real weather (`/skin weather on`, or `MODZ_WEATHER=on`) |
+| `skins` | Open-Meteo (the city name you typed) | when you type a city in the look settings or after `/skin place`, unless it is one MODZ knows |
 | `test-badge`, `pr-card` | GitHub, through your `gh` | when they show CI or pull requests |
 | `terminal-browser` | the pages you open, and its own CLI on 127.0.0.1 | when you use it |
 | `transceiver` (an extra) | claude.ai and the GitHub repo you share | when you use a room or ask another machine |

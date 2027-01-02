@@ -1,6 +1,7 @@
 import type { StripIo } from './strip'
-import { moonOf, seasonOf, skyOf, whereOf } from './sun'
+import { moonOf, skyOf } from './sun'
 import type { Sky } from './sun'
+import { seasonOf, whereOf } from './where'
 
 /** The whole sky at `now`: the sun's place, the moon's phase, the season and what kind of place it is worked out here;
  *  the weather, the wind and the rest as last heard, where the person asked for them. */

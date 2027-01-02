@@ -13,6 +13,8 @@ Yengeçler işlerini yaparken görülüyor (1 Ocak 2027, PR #227): değişiklik 
 
 Kıyı artık bulunulan yer (2 Ocak 2027): İstanbul'da Boğaz ve tarihî yarımada, önde mevsimine göre değişen bir sahil parkı; kumsal yalnız sıcak ülkelerde. Hava çeyrek saatte bir sorulur, yağışın şiddeti ve yerdeki kar da çizilir. Duran her şey tek parça olduğu için sohbet kayarken yük yarıya indi. Yalnız çizilerek görüldü.
 
+Her yerin kendi manzarası var (2 Ocak 2027): dokuz büyük şehir kendi siluetiyle, öteki her yer toprağıyla (deniz, dağ, ova, çöl, kuzey, sıcak kumsal). Yer, Görünüm sayfasında şehir yazarak da seçilir; sahne, güneş, mevsim ve hava oraya geçer. Yalnız çizilerek görüldü. Sonraki şehirler isteğe göre: her biri `backdrop-places.ts` tablosunda bir satır ve bir çizim.
+
 Sırada:
 1. **Anlam** (1 Ocak 2027, PR #207). Her yengecin başında o an yaptığını anlatan bir işaret var; kişiden cevap beklenince kehribar soru işareti çıkar, biten adımda kıvılcım, biten planda konfeti oynar. Yalnız çizilerek görüldü. Kalan: gerçek pencerede işaretlerin boyu ve anların akıcılığı.
 2. **Kalan eski tepeler.** Paneldeki köy aynı kıyı oldu (1 Ocak 2027, `modz/hooks/village-shore.ts`). Plan sayfasındaki yol da aynı kumsaldan geçiyor (1 Ocak 2027, PR #209, `modz/hooks/pages/plan.tsx`). Kalan tek eski tepe çizimi (`strip-land.ts`, `sceneSvg`) artık hiçbir pencerede görünmüyor: manzara kapalıyken sahne hiç çizilmiyor (1 Ocak 2027'de koddan doğrulandı). Kalan: bu ölü çizimi ve onu sınayan testleri kaldırmak; görünen bir şeyi değiştirmez.

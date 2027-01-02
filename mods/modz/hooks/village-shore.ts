@@ -1,23 +1,21 @@
-// The shore the village stands on: the same place as behind the chat, seen small. Istanbul over the strait, or the
-// islands and the cape with its lighthouse elsewhere; the boat, the tree or the palms and what lies on the ground are
-// the backdrop's own drawings (savvy-progress' backdrop-istanbul.ts, backdrop-land.ts, backdrop-park.ts, backdrop-sea.ts,
-// shore-things.ts) in the inks of the ground its crabs walk on (foot-ground.ts), so a change of the shore changes this
+// The shore the village stands on: the same place as behind the chat, seen small. The city or the land across the water,
+// the boat, the tree or the palms and what lies on the ground are the backdrop's own drawings (savvy-progress'
+// backdrop-places.ts, backdrop-land.ts, backdrop-park.ts, shore-things.ts) in the inks of the ground its crabs walk on (foot-ground.ts), so a change of the shore changes this
 // picture too. What is drawn here is only what has to be laid out anew for a band this low: the sky's light and its
 // clouds, the water and the edge of the lawn or the sand. Nothing moves: a resting village is a still
 // picture (rule D). The same width, sky and facts give the very same drawing.
-import { farShore, ferry, maidenLamp, maidenTower } from '../../savvy-progress/hooks/backdrop-istanbul'
-import { cape, isLampLit, isles, palms, SEA } from '../../savvy-progress/hooks/backdrop-land'
+import { palms, SEA } from '../../savvy-progress/hooks/backdrop-land'
 import { litPart } from '../../savvy-progress/hooks/backdrop-light'
 import { loneTree } from '../../savvy-progress/hooks/backdrop-park'
-import { boat } from '../../savvy-progress/hooks/backdrop-sea'
+import { acrossStill, craftOf, nearOf } from '../../savvy-progress/hooks/backdrop-places'
 import { groundSeen } from '../../savvy-progress/hooks/foot-ground'
 import { downward, inkCss, n1, outward, rnd, times } from '../../savvy-progress/hooks/shore-draw'
 import { LETTERS, LOW, lying } from '../../savvy-progress/hooks/shore-things'
 import type { Low } from '../../savvy-progress/hooks/shore-things'
 import { groundIn, skyLookOf } from '../../savvy-progress/hooks/sky-look'
 import { isDullOf } from '../../savvy-progress/hooks/sky-palette'
-import { isBeach, isWhite } from '../../savvy-progress/hooks/sun'
-import type { Sky } from '../../savvy-progress/hooks/sun'
+import { groundOf, isBeach, isWhite } from '../../savvy-progress/hooks/sun'
+import type { Sky, Where } from '../../savvy-progress/hooks/sun'
 import type { Weather } from '../../savvy-progress/hooks/weather'
 
 /** `isWorking`: a chat is at work, and the lighthouse's lamp is lit at any hour, as behind the chat;
@@ -96,9 +94,24 @@ const BOAT = { scale: 0.34, at: 0.2, down: 2 }
 // The tallest palms of the backdrop's beach lean in from the band's right end; the rest of its palms are cut away.
 const PALMS = { scale: 0.34, from: 1470, room: 58 }
 
-// The strait, from the old city's gardens to the bridge; the ferry goes by before the palace.
-const CITY = { scale: 0.24, x: 0, from: 330 }
-const FERRY = { scale: 0.24, x: 96 }
+// Every other place by what makes it known: the backdrop's piece from `from` on, as small as its tallest needs to stand
+// under the sky's edge, and where what sails by is met.
+type Glimpse = { scale: number; from: number; craft: number }
+const GLIMPSE: Readonly<Record<Exclude<Where, 'coast' | 'tropic'>, Glimpse>> = {
+  istanbul: { scale: 0.24, from: 330, craft: 96 },
+  ankara: { scale: 0.22, from: 330, craft: 120 },
+  izmir: { scale: 0.24, from: 330, craft: 96 },
+  london: { scale: 0.19, from: 330, craft: 120 },
+  paris: { scale: 0.155, from: 60, craft: 130 },
+  berlin: { scale: 0.21, from: 330, craft: 120 },
+  newyork: { scale: 0.17, from: 100, craft: 110 },
+  sanfrancisco: { scale: 0.19, from: 60, craft: 110 },
+  tokyo: { scale: 0.2, from: 330, craft: 120 },
+  mountain: { scale: 0.16, from: 200, craft: 120 },
+  plain: { scale: 0.19, from: 330, craft: 96 },
+  desert: { scale: 0.22, from: 330, craft: 96 },
+  north: { scale: 0.17, from: 200, craft: 120 },
+}
 // The park's tree stands at the band's right end, where the palms do on a beach.
 const TREE = { scale: 0.23, in: 27 }
 
@@ -116,18 +129,19 @@ function water(sky: Sky, width: number): string {
   return `${downward('vs-sea', [[0, 'sea0'], [0.45, 'sea1'], [1, 'sea2']])}<rect y="${HORIZON}" width="${width}" height="${SAND - HORIZON + 4}" fill="url(#vs-sea)"/><path class="s-wave" fill="none" stroke-width=".9" stroke-linecap="round" opacity=".75" d="${waves}"/>${road}`
 }
 
-// What stands across the water: the city, or the islands and the cape.
+// What stands across the water, and what sails on it: a city or the land there, or the cape with its lighthouse.
 function across(sky: Sky, width: number, isWorking: boolean): string {
-  if (sky.where === 'istanbul') {
-    const way = ferry(sky, 0)
+  const { still, live } = nearOf(sky, isWorking)
+  const craft = craftOf(sky, 0)
+  if (sky.where !== undefined && sky.where !== 'coast' && sky.where !== 'tropic') {
+    const { scale, from, craft: x } = GLIMPSE[sky.where]
 
-    return `${small(farShore(sky, true) + maidenTower(sky) + maidenLamp(sky, isWorking), CITY)}${way === '' ? '' : small(way, { ...FERRY, from: 0 })}`
+    return `${small(acrossStill(sky, true) + still + live, { scale, x: 0, from })}${craft === '' ? '' : small(craft, { scale, x, from: 0 })}`
   }
 
-  const { still, live } = cape(sky, isWorking)
-
-  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`
+  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${craft}</g>`
 }
+const isOpenSea = (sky: Sky): boolean => sky.where === undefined || sky.where === 'coast' || sky.where === 'tropic'
 
 const edge = (width: number, up: number): string => times(Math.ceil(width / STEP) + 1, i => `${i === 0 ? 'M' : 'L'}${i * STEP} ${n1(sandY(i * STEP) - up)}`).join('')
 const beach = (width: number, height: number): string => {
@@ -136,11 +150,11 @@ const beach = (width: number, height: number): string => {
   return `<path class="f-shallow" d="${under(3.4)}"/><path class="s-foam" fill="none" stroke-width="1.3" stroke-linecap="round" d="${edge(width, 3.2)}"/><path class="f-sand2" d="${under(1)}"/>${downward('vs-sand', [[0, 'sand1'], [0.5, 'sand0'], [1, 'sand0']])}<path fill="url(#vs-sand)" d="${under(0)}"/>`
 }
 
-// The park's lawn, and before it the walk along the quay.
+// The park's lawn, and before it the walk along the quay; no walk where no town is.
 const park = (sky: Sky, width: number, height: number): string => {
   const under = (up: number): string => `${edge(width, up)}V${height}H0z`
 
-  return `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? 'sand1' : 'pave'}" d="${under(2.8)}"/>${downward('vs-sand', [[0, 'sand1'], [0.5, 'sand0'], [1, 'sand0']])}<path fill="url(#vs-sand)" d="${under(0)}"/>`
+  return `${groundOf(sky) === 'park' ? `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? 'sand1' : 'pave'}" d="${under(2.8)}"/>` : `<path class="f-shallow" d="${under(3.4)}"/><path class="f-sand2" d="${under(1)}"/>`}${downward('vs-sand', [[0, 'sand1'], [0.5, 'sand0'], [1, 'sand0']])}<path fill="url(#vs-sand)" d="${under(0)}"/>`
 }
 // What stands at the band's right end.
 const standing = (sky: Sky, width: number, height: number): string =>
@@ -206,7 +220,7 @@ export function shoreOf({ width, height, sky, ground, isWorking, isPath = false 
     sky.phase === 'night' && !isDullOf(sky.weather) ? stars(width) : '',
     light(sky, width),
     clouds(sky, width),
-    sky.where === 'istanbul' ? '' : small(isles(), ISLES),
+    isOpenSea(sky) ? small(acrossStill(sky), ISLES) : '',
     water(sky, width),
     across(sky, width, isWorking),
     fog(sky, width),

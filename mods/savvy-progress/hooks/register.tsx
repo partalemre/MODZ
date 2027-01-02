@@ -6,7 +6,7 @@ import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
 import { crewNow, forgetCrew, isAnyBusy, isCrewBusy, noteCrew, whenBusy } from './crew-memory'
 import { withStates } from './crew-state'
 import { onBackdrop } from './backdrop'
-import { onWeatherAnswer } from './band-io'
+import { onPlaceAndWeather } from './band-io'
 import { onBand } from './band'
 import { onDispatch } from './offer'
 import { onEvents } from './events'
@@ -288,7 +288,7 @@ export const register: Register = (on, options) => {
   onDispatch(on)
   onBand(on, { isCrabInBand: options.crabInBand === true })
   onBackdrop(on)
-  onWeatherAnswer(on)
+  onPlaceAndWeather(on)
   onFoot(on)
   onPresence(on)
   onHubSources(on)

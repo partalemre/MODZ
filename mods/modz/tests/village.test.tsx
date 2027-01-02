@@ -290,7 +290,7 @@ test('the banner shows the sky the backdrop behind the chat shows; a value that 
 
 test('the shore is a still picture whose every ink has its colour in a dark and in a light window', PLUGINS, async ($: any, on: any) => {
   await villageOf($, on)
-  for (const sky of [{ phase: 'day', at: 0.4 }, { phase: 'night', at: 0.5, weather: 'storm' }, { phase: 'dawn', at: 0.5, weather: 'snow' }, { phase: 'dusk', at: 0.5, where: 'istanbul', season: 'autumn' }, { phase: 'day', at: 0.5, where: 'tropic' }]) {
+  for (const sky of [{ phase: 'day', at: 0.4 }, { phase: 'night', at: 0.5, weather: 'storm' }, { phase: 'dawn', at: 0.5, weather: 'snow' }, { phase: 'dusk', at: 0.5, where: 'istanbul', season: 'autumn' }, { phase: 'day', at: 0.5, where: 'tropic' }, { phase: 'night', at: 0.5, where: 'london' }, { phase: 'day', at: 0.5, where: 'desert' }, { phase: 'dawn', at: 0.5, where: 'mountain', isWhite: true }]) {
     await $.command.run({ command: 'sky', args: JSON.stringify(sky) })
     const source = (await drawAgain($))?.source ?? ''
     const inks = new Set([...source.matchAll(/var\(--([a-z]+\d?)\)/g)].map(found => found[1]))

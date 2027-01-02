@@ -7,6 +7,8 @@ import { SLOTS } from './custom'
 import type { Look } from './look'
 import { sceneNamed } from './scenes'
 import type { PaneUi, Parts } from './settings'
+import { lang } from './lang'
+import { cityHere } from './place-run'
 import { pageWords } from './settings-words'
 import { say } from './words'
 
@@ -87,6 +89,27 @@ function chat(parts: Parts) {
   ])
 }
 
+// Where the shore stands: the time zone's city until a name is typed. The field is drawn only while it is asked for (see
+// SettingsModel.isTyping), and the way back to automatic only while there is a way to go.
+function place({ look, ui, model, actions }: Parts) {
+  const { Box, Button, Input, Text } = ui
+  const words = pageWords()
+  const here = cityHere(lang())
+  const state = model.place?.name ?? (here === undefined ? words.placeAuto : `${words.placeAuto} · ${here}`)
+
+  return (
+    <Box key="option-place" flexDirection="column" alignItems="flex-start" rowGap={model.isPlacing ? 1 : 0}>
+      <Box key="row-place" flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2}>
+        <Button key="place" label={words.names.place} plain {...hotkeyOf(look, 'y')} onPress={() => actions.placing(!model.isPlacing)} />
+        <Text dimColor={model.place === null}>{state}</Text>
+        {model.place === null ? null : <Button key="place-auto" label={words.placeBack} plain dimColor onPress={() => actions.place(null)} />}
+      </Box>
+      <Text dimColor>{model.isPlacing ? words.hints.placing : words.hints.place}</Text>
+      {model.isPlacing ? <Input key="city" label={words.city} placeholder={words.cityExample} value="" submitLabel={words.placeGo} onSubmit={(value: string) => actions.place(value.trim())} /> : null}
+    </Box>
+  )
+}
+
 function weather(parts: Parts) {
   const words = pageWords()
   const answer = parts.model.weather
@@ -94,6 +117,7 @@ function weather(parts: Parts) {
   const state = onOff(answer === 'on')
 
   return group(parts, words.weather, [
+    place(parts),
     option(parts, { key: 'weather', name: words.names.weather, state, isOn: answer === 'on', hint: words.hints.weather, hotkey: 'h', onPress: () => parts.actions.weather(answer !== 'on') }),
   ])
 }

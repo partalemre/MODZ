@@ -1,9 +1,11 @@
 import { expect } from 'claude-code/testing'
 
 import { sceneSvg } from '../hooks/strip-scene'
-import { isWhite, moonOf, placeFromText, placeKnown, placeOfZone, seasonOf, skyOf, sunTimes, whereOf } from '../hooks/sun'
+import { isWhite, moonOf, placeFromText, placeOfZone, skyOf, sunTimes } from '../hooks/sun'
 import { airOfText, weatherOfText, weatherUrl } from '../hooks/weather'
 import type { Weather } from '../hooks/weather'
+import { cityNamed } from '../hooks/cities'
+import { placeKnown, seasonOf, whereOf } from '../hooks/where'
 import { test } from './fixtures'
 
 const MINUTE = 60_000
@@ -77,11 +79,33 @@ test('weather: how hard it falls and whether snow lies come with it; what is not
 })
 
 test('sun: a place has its own kind of shore; the tropics are warm the year round', async () => {
-  expect([{ lat: 41.01, lon: 28.97 }, { lat: 41.1, lon: 29.1 }, { lat: 39.9, lon: 32.9 }, { lat: 1.3, lon: 103.8 }, { lat: 69.6, lon: 18.9 }, undefined].map(whereOf)).toEqual(['istanbul', 'istanbul', 'coast', 'tropic', 'north', 'coast'])
+  expect([{ lat: 41.01, lon: 28.97 }, { lat: 41.1, lon: 29.1 }, { lat: 39.9, lon: 32.9 }, { lat: 1.3, lon: 103.8 }, { lat: 69.6, lon: 18.9 }, undefined].map(whereOf)).toEqual(['istanbul', 'istanbul', 'ankara', 'tropic', 'north', 'coast'])
   expect([seasonOf(at('2027-01-02T12:00:00Z'), ISTANBUL), seasonOf(at('2027-01-02T12:00:00Z'), { lat: 1.3, lon: 103.8 }), seasonOf(at('2027-01-02T12:00:00Z'), { lat: -33.9, lon: 151.2 })]).toEqual(['winter', 'summer', 'summer'])
   // Known without a table of zones and without asking anyone, which Windows has not.
   expect(whereOf(placeKnown('Europe/Istanbul'))).toBe('istanbul')
-  expect(placeKnown('America/New_York')).toBeUndefined()
+  expect(['America/New_York', 'GB', 'Asia/Tokyo'].map(zone => whereOf(placeKnown(zone)))).toEqual(['newyork', 'london', 'tokyo'])
+  expect([placeKnown('Europe/Madrid'), placeKnown('Etc/UTC')]).toEqual([undefined, undefined])
+})
+
+test('sun: a place with no skyline of its own is drawn as the land it lies in, wherever on earth it is', () => {
+  const PLACES = {
+    coast: { Barcelona: [41.39, 2.17], Sydney: [-33.87, 151.21], Antalya: [36.89, 30.7], Trabzon: [41.0, 39.72] },
+    plain: { Warsaw: [52.23, 21.01], Chicago: [41.6, -88.5], Budapest: [47.5, 19.04] },
+    mountain: { Innsbruck: [47.27, 11.39], Kathmandu: [27.72, 85.32], Erzurum: [39.9, 41.27] },
+    desert: { Cairo: [30.04, 31.24], Riyadh: [24.71, 46.68], Phoenix: [33.45, -112.07] },
+    north: { Tromso: [69.65, 18.96], Reykjavik: [64.15, -21.94] },
+    tropic: { Singapore: [1.35, 103.82], Honolulu: [21.31, -157.86] },
+  } as const
+  const found = Object.fromEntries(Object.values(PLACES).flatMap(cities => Object.entries(cities).map(([name, [lat, lon]]) => [name, whereOf({ lat, lon })])))
+  const want = Object.fromEntries(Object.entries(PLACES).flatMap(([where, cities]) => Object.keys(cities).map(name => [name, where])))
+  expect(found).toEqual(want)
+  // It never snows on the dunes by the calendar alone.
+  expect([seasonOf(at('2027-01-02T12:00:00Z'), { lat: 30.04, lon: 31.24 }), seasonOf(at('2027-01-02T12:00:00Z'), { lat: 47.27, lon: 11.39 })]).toEqual(['summer', 'winter'])
+})
+
+test('sun: a city with a skyline is known by its name in English and in Turkish, however it is typed', () => {
+  expect(['istanbul', 'İSTANBUL', ' Londra ', 'new  york', 'NYC', 'Izmir', 'izmir', 'İzmir'].map(name => cityNamed(name)?.name)).toEqual(['Istanbul', 'Istanbul', 'London', 'New York', 'New York', 'Izmir', 'Izmir', 'Izmir'])
+  expect([cityNamed('Paris, Texas'), cityNamed(''), cityNamed('Lon')]).toEqual([undefined, undefined, undefined])
 })
 
 test('weather: only a rounded place is sent', async () => {

@@ -20,7 +20,7 @@ const live = { asked: null as Asked | null }
 
 const askedOf = (recent: Recent | null): Asked | null => (recent === null ? null : { ask: recent.ask, askedAt: recent.askedAt, files: recent.files })
 
-async function keep($: EngineInterface, reason: unknown): Promise<void> {
+async function keepRecent($: EngineInterface, reason: unknown): Promise<void> {
   const asked = live.asked ?? askedOf(await read($, recentAtom))
   if (asked === null) return
   const [turn, endedAt, chat] = await Promise.all([$.state.get(TURN).then(got => got.value as unknown, () => undefined), $.clock.now(), $.session.id()])
@@ -49,7 +49,7 @@ export function wireRecent(on: On): void {
   on('turn.complete', { reason: ANY_END }, async ($, e, next) => {
     const done = await next(e)
     // A helper's own turn is part of the request, not its end.
-    if (e.agentId === undefined) void keep($, e.reason).catch(cause => $.ui.log(`modz: the last request could not be kept: ${String(cause)}`, { to: 'debug' }))
+    if (e.agentId === undefined) void keepRecent($, e.reason).catch(cause => $.ui.log(`modz: the last request could not be kept: ${String(cause)}`, { to: 'debug' }))
 
     return done
   }).catch(($, e, next) => next(e))

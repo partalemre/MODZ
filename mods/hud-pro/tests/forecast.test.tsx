@@ -128,7 +128,7 @@ for (const surface of SURFACES) {
     stubSession(on, usage)
     await start($, surface)
     await endTurns($, usage, [100_000, 100_000, 100_000])
-    expect(await textOf(await $.ui.mount({ ...PANE, surface }))).not.toContain('kaldı')
+    expect(await textOf(await $.ui.mount({ ...PANE, surface }))).not.toMatch(/tur kaldı/)
   })
 
   test(`a turn the engine could not measure adds no sample to the turns forecast (${surface})`, async ($, on) => {

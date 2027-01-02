@@ -9418,7 +9418,7 @@ async function readPeek$1(io, path, opts) {
     return { stamp, peek: base };
   }
 }
-function keep$1(cache, path, entry) {
+function keep(cache, path, entry) {
   cache.entries.delete(path);
   cache.entries.set(path, entry);
   if (cache.entries.size > CACHE_MAX)
@@ -9444,7 +9444,7 @@ async function warmPeeks(cache, io, req) {
     }));
     for (const { path, entry, isChanged } of read) {
       cache.busy.delete(path);
-      keep$1(cache, path, entry);
+      keep(cache, path, entry);
       isNew ||= isChanged;
     }
   }
@@ -19172,7 +19172,7 @@ const KEPT = "recent";
 const ANY_END = ["answer", "aborted", "refusal", "error"];
 const live = { asked: null };
 const askedOf = (recent) => recent === null ? null : { ask: recent.ask, askedAt: recent.askedAt, files: recent.files };
-async function keep($, reason) {
+async function keepRecent($, reason) {
   const asked = live.asked ?? askedOf(await read($, recentAtom$1));
   if (asked === null)
     return;
@@ -19203,7 +19203,7 @@ function wireRecent(on) {
   on("turn.complete", { reason: ANY_END }, async ($, e, next) => {
     const done = await next(e);
     if (e.agentId === undefined)
-      keep($, e.reason).catch((cause) => $.ui.log(`modz: the last request could not be kept: ${String(cause)}`, { to: "debug" }));
+      keepRecent($, e.reason).catch((cause) => $.ui.log(`modz: the last request could not be kept: ${String(cause)}`, { to: "debug" }));
     return done;
   }).catch(($, e, next) => next(e));
 }

@@ -4,7 +4,7 @@ import { inksSeen, INK_NAMES, readable } from './shore-ink'
 import type { Inks } from './shore-ink'
 import { GLASS, PAGE, seenOf, TIDEMARK_BASE, under, WEATHER_INK } from './sky-palette'
 import type { Base, Scheme, Tint, Wash, WeatherInk } from './sky-palette'
-import { isBeach, isWhite } from './sun'
+import { isSandy, isWhite } from './sun'
 import type { Sky } from './sun'
 
 // The sky in the colours of the look in use (skins tells its ground, `skins.ground`). sky-palette.ts holds the sky
@@ -71,7 +71,7 @@ type Side = SkyGround['dark']
 function lookOf(key: string, base: Base, sides: Readonly<Record<Scheme, Side>>, shift: Shift | null): SkyLook {
   const made = new Map<string, Inks>()
   const inks = (sky: Sky, scheme: Scheme): Inks => {
-    const name = [scheme, sky.phase, sky.weather ?? '', sky.season ?? '', isBeach(sky), isWhite(sky)].join(' ')
+    const name = [scheme, sky.phase, sky.weather ?? '', sky.season ?? '', isSandy(sky), isWhite(sky)].join(' ')
     const known = made.get(name)
     if (known !== undefined) return known
     const seen = inksSeen(sky, scheme)

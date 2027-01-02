@@ -6,8 +6,9 @@ import { restingCrab } from './mood'
 import type { StripIo } from './strip'
 import { DIMI_PANE } from './state'
 import { NO_TALLY } from './strip-svg'
-import { placeFromText, placeKnown, placeOfZone } from './sun'
+import { placeFromText, placeOfZone } from './sun'
 import type { Force, Place, Wind } from './sun'
+import { placeKnown } from './where'
 import { airOfText, cityOfZone, geocodeUrl, isWeatherOn, placeOfGeocode, WEATHER_AGAIN_MS, WEATHER_EVERY_MS, weatherOfText, weatherUrl, windOfText } from './weather'
 import type { Weather } from './weather'
 
@@ -50,11 +51,22 @@ async function placeByName($: EngineInterface, zone: string): Promise<Place | un
   return found
 }
 
-// The place does not move within a run: looked up once. MODZ_PLACE ("lat,lon") wins over the time zone's city, read
-// from the system's table of zones where there is one (macOS, Linux), else known here or found by name (Windows).
+// The place the person typed in the look settings (skins' place-pref.ts), where that mod is loaded and they did.
+async function placeChosen($: EngineInterface): Promise<Place | undefined> {
+  try {
+    const { lat, lon } = (await $.state.get({ plugin: 'skins', key: 'place' })).value as Partial<Place>
+    return placeFromText(`${lat},${lon}`)
+  } catch {
+    return undefined
+  }
+}
+
+// The place is looked up once, and again when the person types another. MODZ_PLACE ("lat,lon") wins, then the place
+// they chose; else it is the time zone's city, read from the system's table of zones where there is one (macOS, Linux),
+// else known here or found by name (Windows).
 let placeFound: Promise<Place | undefined> | undefined
 async function placeOf($: EngineInterface): Promise<Place | undefined> {
-  const exact = placeFromText(await $.env.get('MODZ_PLACE'))
+  const exact = placeFromText(await $.env.get('MODZ_PLACE')) ?? (await placeChosen($))
   if (exact !== undefined) return exact
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const table = await $.fs.read(ZONE_TAB).catch(() => undefined)
@@ -68,11 +80,16 @@ async function placeOf($: EngineInterface): Promise<Place | undefined> {
 const NEVER = Number.NEGATIVE_INFINITY
 type Seen = { kind: Weather | undefined; wind: Wind | undefined; air: { force?: Force; isWhite?: boolean } }
 let weatherSeen: Seen & { at: number } = { at: NEVER, kind: undefined, wind: undefined, air: {} }
+// Counts the person's moves, so an answer for the place they have left is not taken for the new one's.
+let moves = 0
+let chosenPlace = 'null'
 async function askWeather($: EngineInterface): Promise<void> {
+  const asked = moves
   const place = (await isWeatherAsked($)) ? await (placeFound ??= placeOf($)) : undefined
   // No place yet (the answer came after the first look, or the lookup failed): looked up again at the next ask.
   if (place === undefined) placeFound = undefined
   const text = place === undefined ? '' : (await $.http.fetch(weatherUrl(place))).text
+  if (asked !== moves) return
   const heard: Seen = { kind: weatherOfText(text), wind: windOfText(text), air: airOfText(text) }
   // Asked and not answered in words that are known: what was last heard stays, and it is asked again soon.
   if (place !== undefined && heard.kind === undefined) throw new Error('the forecast said nothing of the present weather')
@@ -97,13 +114,28 @@ const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
   return weatherSeen.kind
 }
 
-/** The person answered the weather question: asked again at once, the place too, rather than at the next quarter of an hour. */
-export function onWeatherAnswer(on: On): void {
-  on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
-    const done = await next(e)
-    weatherSeen = { ...weatherSeen, at: NEVER }
+/** The person answered the weather question or chose a place: both asked again at once, rather than at the next quarter of an
+ *  hour. Another place's weather is not this one's: until the answer comes the sky has none. */
+export function onPlaceAndWeather(on: On): void {
+  const again = async ($: EngineInterface, kept: Partial<Seen>): Promise<void> => {
+    weatherSeen = { ...weatherSeen, ...kept, at: NEVER }
     placeFound = undefined
     await $.ui.invalidate('ui.render')
+  }
+  on('state.set', { plugin: 'skins', key: 'weather' }, async ($, e, next) => {
+    const done = await next(e)
+    await again($, {})
+
+    return done
+  }).catch(($, e, next) => next(e))
+  on('state.set', { plugin: 'skins', key: 'place' }, async ($, e, next) => {
+    const done = await next(e)
+    // Put back with the prefs at every start and /clear: the same place again is no move.
+    const chosen = JSON.stringify(e.value ?? null)
+    if (chosen === chosenPlace) return done
+    chosenPlace = chosen
+    moves += 1
+    await again($, { kind: undefined, wind: undefined, air: {} })
 
     return done
   }).catch(($, e, next) => next(e))

@@ -1368,8 +1368,13 @@ const EN$3 = {
   compact: "Summarize",
   tools: (n) => count(n, "tool", "tools"),
   samplePrompt: "add rate limiting to the hub api",
-  weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin, Customise › Weather), or /skin weather on|off.",
+  weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin, Customise › Place and weather), or /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "weather on: the sky follows the real weather" : "weather off: the sky keeps the time of day only",
+  placeUsage: "write it as: /skin place <city>, or /skin place auto",
+  placeSet: (name) => `place: ${name}`,
+  placeAuto: (city) => city === undefined ? "place: automatic" : `place: automatic (${city})`,
+  placeUnknown: (name) => `no place called “${name}” was found; the place stays as it was`,
+  placeUnreached: "the city could not be looked up: no connection; the place stays as it was",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
   off: "Off",
   slots: { user: "Accent", fg: "Text", muted: "Quiet text", surface: "Table header", zebra: "Striped row", ok: "Done", err: "Failed", warn: "Stopped", read: "Reading", write: "Editing", run: "Commands", search: "Searching", web: "Web", mcp: "Connected service", other: "Other" }
@@ -1422,8 +1427,13 @@ const TR$3 = {
   compact: "Özetle",
   tools: (n) => `${n} araç`,
   samplePrompt: "hub api'ye hız sınırı ekle",
-  weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin, Özelleştir › Hava) ya da /skin weather on|off.",
+  weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin, Özelleştir › Yer ve hava) ya da /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "hava açık: gökyüzü gerçek havayı izliyor" : "hava kapalı: gökyüzü yalnızca günün saatini izliyor",
+  placeUsage: "şöyle yazılır: /skin place <şehir> ya da /skin place auto",
+  placeSet: (name) => `yer: ${name}`,
+  placeAuto: (city) => city === undefined ? "yer: otomatik" : `yer: otomatik (${city})`,
+  placeUnknown: (name) => `“${name}” adında bir yer bulunamadı; yer değişmedi`,
+  placeUnreached: "şehir aranamadı: bağlantı yok; yer değişmedi",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
   off: "Kapalı",
   slots: { user: "Vurgu", fg: "Yazı", muted: "Soluk yazı", surface: "Tablo başlığı", zebra: "Çizgili satır", ok: "Bitti", err: "Hata", warn: "Durduruldu", read: "Okuma", write: "Düzenleme", run: "Komut", search: "Arama", web: "İnternet", mcp: "Bağlı servis", other: "Diğer" }
@@ -2182,6 +2192,72 @@ function weatherWord(args) {
 }
 const isNudgeDue = (answer, state) => answer === "unasked" && !state.isNudged && state.surfaces.length > 0;
 
+const CITIES = {
+  istanbul: { lat: 41.02, lon: 28.97, km: 70, name: "Istanbul", tr: "İstanbul", zone: "Europe/Istanbul" },
+  ankara: { lat: 39.92, lon: 32.85, km: 45, name: "Ankara" },
+  izmir: { lat: 38.42, lon: 27.14, km: 45, name: "Izmir", tr: "İzmir" },
+  london: { lat: 51.51, lon: -0.13, km: 45, name: "London", tr: "Londra", zone: "Europe/London" },
+  paris: { lat: 48.86, lon: 2.35, km: 40, name: "Paris", zone: "Europe/Paris" },
+  berlin: { lat: 52.52, lon: 13.4, km: 40, name: "Berlin", zone: "Europe/Berlin" },
+  newyork: { lat: 40.71, lon: -74.01, km: 45, name: "New York", zone: "America/New_York", also: ["nyc", "new york city"] },
+  sanfrancisco: { lat: 37.77, lon: -122.42, km: 60, name: "San Francisco", also: ["sf"] },
+  tokyo: { lat: 35.68, lon: 139.75, km: 50, name: "Tokyo", zone: "Asia/Tokyo", also: ["tokio"] }
+};
+const plainName = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i").toLowerCase().replace(/\s+/g, " ").trim();
+const cityNamed = (text) => Object.values(CITIES).find(({ name, tr, also = [] }) => [name, tr ?? name, ...also].some((known) => plainName(known) === plainName(text)));
+
+function cityOfZone(zone) {
+  const parts = zone.split("/");
+  const city = parts.at(-1)?.replaceAll("_", " ").trim();
+  if (parts.length < 2 || parts[0] === "Etc" || city === undefined || !/^[\p{L} .'-]+$/u.test(city))
+    return;
+  return city;
+}
+
+const PLACE_KEY = "place";
+const isWithin = (value, most) => typeof value === "number" && Math.abs(value) <= most;
+function parsePlace(raw) {
+  const { name, lat, lon } = raw ?? {};
+  return typeof name === "string" && name !== "" && isWithin(lat, 90) && isWithin(lon, 180) ? { name, lat, lon } : null;
+}
+const placeUrl = (city, lang) => `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=${lang}&format=json`;
+function placeIn(text, region) {
+  let results;
+  try {
+    results = JSON.parse(text)?.results;
+  } catch {
+    return null;
+  }
+  const all = Array.isArray(results) ? results : [];
+  const inRegion = ({ country, country_code: code, admin1 }) => region === "" || [country, code, admin1].some((part) => typeof part === "string" && plainName(part) === plainName(region));
+  const found = all.find((one) => parsePlace({ name: one.name, lat: one.latitude, lon: one.longitude }) !== null && inRegion(one));
+  return found === undefined ? null : parsePlace({ name: [found.name, found.country].filter((part) => typeof part === "string" && part !== "").join(", "), lat: found.latitude, lon: found.longitude });
+}
+async function findPlace(host, asked, lang) {
+  const known = cityNamed(asked);
+  if (known !== undefined)
+    return { name: nameIn(known, lang), lat: known.lat, lon: known.lon };
+  const [city = "", ...region] = asked.split(",").map((part) => part.trim());
+  return city === "" ? null : placeIn(await host.lookUp(placeUrl(city, lang)), region.join(" "));
+}
+const nameIn = ({ name, tr }, lang) => lang === "tr" ? tr ?? name : name;
+async function keepPlace(host, place) {
+  await host.storeSet(PLACE_KEY, place);
+  await host.setPlace(place);
+}
+function cityHere(lang, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const city = cityOfZone(zone);
+  const known = city === undefined ? undefined : cityNamed(city);
+  return known === undefined ? city : nameIn(known, lang);
+}
+const AUTO = ["auto", "otomatik"];
+function placeWord(args) {
+  const [, head = "", city = ""] = /^\s*(\S+)\s*(.*?)\s*$/s.exec(args) ?? [];
+  if (head.toLowerCase() !== PLACE_KEY)
+    return;
+  return city === "" ? "usage" : AUTO.includes(city.toLowerCase()) ? null : city;
+}
+
 async function activeSkin(host) {
   const prefs = await host.prefs();
   const custom = await host.custom();
@@ -2209,6 +2285,7 @@ async function load(host) {
   await host.setCustom(custom);
   await host.setPrefs(prefs);
   await host.setPinned(Object.hasOwn(folders, folder));
+  await host.setPlace(parsePlace(await host.storeGet(PLACE_KEY)));
   await host.setWeather(parseWeather(await host.storeGet(WEATHER_KEY)));
 }
 async function savePrefs(host, prefs) {
@@ -6142,8 +6219,8 @@ function offPicture({ isOn, isLight }) {
   return chat$1({ ground: app.ground, fg: app.fg, muted: app.muted, accent: app.fg, run: app.muted, edit: app.muted, link: app.link, ok: app.muted }, isOn);
 }
 const SHORE = {
-  dark: { sky: ["#4b2270", "#8a4230"], sun: "#c9804a", cape: "#3a2450", sea: "#4a2858", sand: "#6d4650" },
-  light: { sky: ["#9ccdf6", "#b6ecf8"], sun: "#ffdf8a", cape: "#a6e29a", sea: "#86d8ee", sand: "#fbd9b4" }
+  dark: { sky: ["#3d2a63", "#93504a"], sun: "#d99a5a", far: "#4a3560", town: "#6b4a62", lamp: "#f2c27a", sea: "#43315f", lawn: "#36503a", tree: "#22372c" },
+  light: { sky: ["#9ccdf6", "#d3eef8"], sun: "#ffdf8a", far: "#b4d3dd", town: "#f4e3d0", lamp: "#8fb4c8", sea: "#86c8e0", lawn: "#9fd08a", tree: "#5f9f6a" }
 };
 const CRAB = "#e2663f";
 function crab(x, y) {
@@ -6153,17 +6230,21 @@ function scenery(kind, scheme) {
   const { width, height } = BACKDROP_PICTURE;
   if (kind === "none")
     return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`;
-  const { sky, sun, cape, sea, sand } = SHORE[scheme];
+  const { sky, sun, far, town, lamp, sea, lawn, tree } = SHORE[scheme];
   const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`;
   return [
-    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/></linearGradient></defs>`,
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".5" stop-color="${sky[1]}"/></linearGradient></defs>`,
     `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
-    `<circle cx="40" cy="${scheme === "dark" ? 23 : 12}" r="5" fill="${sun}"/>`,
-    `<path d="M${width - 40} 26 Q${width - 22} 12 ${width} 20 V26Z" fill="${cape}"/>`,
-    `<path d="M0 26 H${width} ${foot}" fill="${sea}"/>`,
-    `<path d="M0 37 Q30 34 60 37 T${width} 36 ${foot}" fill="${sand}"/>`
+    `<circle cx="38" cy="${scheme === "dark" ? 19 : 12}" r="5" fill="${sun}"/>`,
+    `<path d="M0 27 V21 Q14 15 30 21 T62 20 T${width} 18 V27Z" fill="${far}"/>`,
+    `<path d="${TOWN}" fill="${town}"/><path d="${WINDOWS}" stroke="${lamp}" stroke-width="1" fill="none"/>`,
+    `<path d="M0 27 H${width} ${foot}" fill="${sea}"/>`,
+    `<path d="M0 37 Q30 35 60 37 T${width} 36 ${foot}" fill="${lawn}"/>`,
+    `<g fill="${tree}"><path d="M84.3 40V30h1.4v10z"/><circle cx="85" cy="25" r="5.5"/><circle cx="81" cy="29" r="4"/><circle cx="89" cy="29" r="4"/></g>`
   ].join("");
 }
+const TOWN = "M44 27v-7h4v-3h4v5h2v-2a5 5 0 0 1 10 0v2h2v-11l1.5-4 1.5 4v11h3v-5h4v3h3v7z";
+const WINDOWS = "M49.5 19.5h1M46 23h1M58.5 23h1M67 14h1M73.5 20h1M77 23.5h1";
 function backdropPicture(kind, opts) {
   const scheme = opts.isLight ? "light" : "dark";
   const app = APP[scheme];
@@ -6206,16 +6287,16 @@ const EN = {
   lookAlt: (name) => `How the chat looks in ${name}`,
   customise: "Customise",
   customiseShut: "▸",
-  customiseWhat: "Chat, app, weather and colours, one by one",
+  customiseWhat: "Chat, app, place, weather and colours, one by one",
   customiseOpen: "▾",
   chat: "Chat",
   app: "App",
-  weather: "Weather",
+  weather: "Place and weather",
   colors: "Colours",
   terminal: "Terminal",
   on: "On",
   off: "Off",
-  names: { links: "Links in colour", tables: "Tables as cards", clip: "Shorten long output", band: "Usage line", scene: "Scene", app: "Colour the app", weather: "Real weather", rail: "Line joining the steps", shimmer: "Shimmering wait word", icons: "Icons" },
+  names: { links: "Links in colour", tables: "Tables as cards", clip: "Shorten long output", band: "Usage line", scene: "Scene", app: "Colour the app", place: "Place", weather: "Real weather", rail: "Line joining the steps", shimmer: "Shimmering wait word", icons: "Icons" },
   hints: {
     links: "A link takes the colour of where it goes: code, docs, video…",
     tables: "Drawn as a picture: a table card cannot be selected or copied",
@@ -6223,11 +6304,18 @@ const EN = {
     band: "Above the message box: how full the chat's memory is and how much allowance is used",
     scene: "A small living picture above the message box; press for the next one",
     app: "The desktop app itself takes this look's colours",
-    weather: "The sky follows the weather of your time zone's city. Only that city's place, rounded to a town's width, leaves the computer, to Open-Meteo: no account, nothing else.",
+    weather: "The sky follows the weather of that place. Only its position, rounded to a town's width, leaves the computer, to Open-Meteo: no account, nothing else.",
+    place: "The land, the sun and the season behind the chat; press to type another city",
+    placing: "A large city has its own skyline, any other place its own kind of land. The name you type is looked up at Open-Meteo.",
     icons: "The marks of the steps and the turn; plain letters suit older terminals"
   },
   iconStyles: { unicode: "Symbols", ascii: "Plain letters" },
   sceneOff: "Turn the scene off",
+  placeAuto: "Automatic",
+  placeBack: "Back to automatic",
+  city: "City",
+  cityExample: "e.g. London",
+  placeGo: "Go there",
   terminalElsewhere: "Two settings matter only in the terminal (the line joining the steps, the shimmering wait word): open this page there with /skin.",
   colorsHint: "Press a colour, then type its new code",
   colorNow: (name, hex) => `${name}: ${hex}`,
@@ -6252,16 +6340,16 @@ const TR = {
   lookAlt: (name) => `Sohbetin ${name} görünümündeki hali`,
   customise: "Özelleştir",
   customiseShut: "▸",
-  customiseWhat: "Sohbet, uygulama, hava ve renkler, tek tek",
+  customiseWhat: "Sohbet, uygulama, yer, hava ve renkler, tek tek",
   customiseOpen: "▾",
   chat: "Sohbet",
   app: "Uygulama",
-  weather: "Hava",
+  weather: "Yer ve hava",
   colors: "Renkler",
   terminal: "Terminal",
   on: "Açık",
   off: "Kapalı",
-  names: { links: "Renkli bağlantılar", tables: "Tablolar kart olarak", clip: "Uzun çıktıyı kısalt", band: "Kullanım satırı", scene: "Sahne", app: "Uygulamayı boya", weather: "Gerçek hava", rail: "Adımları birleştiren çizgi", shimmer: "Işıldayan bekleme sözü", icons: "İkonlar" },
+  names: { links: "Renkli bağlantılar", tables: "Tablolar kart olarak", clip: "Uzun çıktıyı kısalt", band: "Kullanım satırı", scene: "Sahne", app: "Uygulamayı boya", place: "Yer", weather: "Gerçek hava", rail: "Adımları birleştiren çizgi", shimmer: "Işıldayan bekleme sözü", icons: "İkonlar" },
   hints: {
     links: "Bağlantı gittiği yerin rengini alır: kod, belge, video…",
     tables: "Resim olarak çizilir: kart halindeki tablo seçilip kopyalanamaz",
@@ -6269,11 +6357,18 @@ const TR = {
     band: "Mesaj kutusunun üstünde: sohbet hafızası ne kadar dolu, kullanım hakkının ne kadarı gitti",
     scene: "Mesaj kutusunun üstünde küçük, canlı bir resim; bas, sıradakine geç",
     app: "Masaüstü uygulamasının kendisi de bu görünümün renklerini alır",
-    weather: "Gökyüzü saat diliminin şehrindeki havayı izler. Bilgisayardan yalnız saat diliminin şehrinin yeri (bir kasaba genişliğine yuvarlanmış) Open-Meteo'ya gider: hesap yok, başka bilgi yok.",
+    weather: "Gökyüzü o yerdeki havayı izler. Bilgisayardan yalnız o yerin konumu (bir kasaba genişliğine yuvarlanmış) Open-Meteo'ya gider: hesap yok, başka bilgi yok.",
+    place: "Sohbetin arkasındaki manzara, güneş ve mevsim; başka şehir yazmak için bas",
+    placing: "Büyük şehirlerin kendi silueti var, öteki yerler kendi doğasıyla çizilir. Yazdığın ad Open-Meteo'da aranır.",
     icons: "Adımların ve turun işaretleri; düz harfler eski terminallere uyar"
   },
   iconStyles: { unicode: "Simgeler", ascii: "Düz harfler" },
   sceneOff: "Sahneyi kapat",
+  placeAuto: "Otomatik",
+  placeBack: "Otomatiğe dön",
+  city: "Şehir",
+  cityExample: "örn. İzmir",
+  placeGo: "Oraya geç",
   terminalElsewhere: "İki ayar yalnız terminalde işe yarar (adımları birleştiren çizgi, ışıldayan bekleme sözü): bu sayfayı orada /skin ile aç.",
   colorsHint: "Bir renge bas, sonra yeni kodunu yaz",
   colorNow: (name, hex) => `${name}: ${hex}`,
@@ -6362,11 +6457,53 @@ function chat(parts) {
     option(parts, { key: "icons", button: "icons", name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: "i", onPress: actions.icons })
   ]);
 }
+function place({ look, ui, model, actions }) {
+  const { Box, Button, Input, Text } = ui;
+  const words = pageWords();
+  const here = cityHere(lang());
+  const state = model.place?.name ?? (here === undefined ? words.placeAuto : `${words.placeAuto} · ${here}`);
+  return h(Box, {
+    key: "option-place",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    rowGap: model.isPlacing ? 1 : 0
+  }, h(Box, {
+    key: "row-place",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 2
+  }, h(Button, {
+    key: "place",
+    label: words.names.place,
+    plain: true,
+    ...hotkeyOf(look, "y"),
+    onPress: () => actions.placing(!model.isPlacing)
+  }), h(Text, {
+    dimColor: model.place === null
+  }, state), model.place === null ? null : h(Button, {
+    key: "place-auto",
+    label: words.placeBack,
+    plain: true,
+    dimColor: true,
+    onPress: () => actions.place(null)
+  })), h(Text, {
+    dimColor: true
+  }, model.isPlacing ? words.hints.placing : words.hints.place), model.isPlacing ? h(Input, {
+    key: "city",
+    label: words.city,
+    placeholder: words.cityExample,
+    value: "",
+    submitLabel: words.placeGo,
+    onSubmit: (value) => actions.place(value.trim())
+  }) : null);
+}
 function weather(parts) {
   const words = pageWords();
   const answer = parts.model.weather;
   const state = onOff(answer === "on");
   return group(parts, words.weather, [
+    place(parts),
     option(parts, { key: "weather", name: words.names.weather, state, isOn: answer === "on", hint: words.hints.weather, hotkey: "h", onPress: () => parts.actions.weather(answer !== "on") })
   ]);
 }
@@ -6640,6 +6777,8 @@ function settingsActions({ prefs, custom, editing }, ports) {
   return {
     gallery: ports.gallery,
     weather: ports.weather,
+    placing: ports.placing,
+    place: (city) => city === "" ? undefined : ports.place(city),
     fold: ports.fold,
     backdrop: (kind) => ports.commit({ ...state, prefs: { ...prefs, ...BACKDROP_PREFS[kind] } }),
     pick: (name) => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),
@@ -6692,7 +6831,7 @@ async function settingsView(host, e) {
   const isLight = await host.isLight();
   const looks = skinNames(custom).flatMap((name) => resolveSkin(name, custom) ?? []).map((one) => ({ name: one.name, palette: forTheme(one, isLight).palette, ground: groundOf(one, isLight) }));
   const changed = Object.keys(custom[prefs.skin]?.palette ?? {});
-  const model = { looks, editing, isTyping: await host.isTyping(), width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed };
+  const model = { looks, editing, isTyping: await host.isTyping(), width: e.props.bodyColumns, weather: await host.weather(), place: await host.place(), isPlacing: await host.isPlacing(), isOpen: await host.isCustomOpen(), isLight, changed };
   const home = await host.isHubOn() ? host.ports.home : undefined;
   return pinned(e, settingsPane({ look, ui, model, home, actions: settingsActions({ prefs, custom, editing }, host.ports) }));
 }
@@ -6784,10 +6923,27 @@ async function toolResultView({ view, e, pass }) {
   return output === undefined ? pass(e) : pass({ ...e, props: { ...e.props, output } });
 }
 
+async function runPlace(host, asked) {
+  const words = say$1();
+  if (asked === null) {
+    await keepPlace(host, null);
+    return { isDone: true, text: words.placeAuto(cityHere(lang())) };
+  }
+  try {
+    const place = await findPlace(host, asked, lang());
+    if (place === null)
+      return { isDone: false, text: words.placeUnknown(asked) };
+    await keepPlace(host, place);
+    return { isDone: true, text: words.placeSet(place.name) };
+  } catch {
+    return { isDone: false, text: words.placeUnreached };
+  }
+}
+
 const skinCommand = () => ({
   name: "skin",
   description: say$1().command,
-  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | links | shimmer | band | clip | app | sky | world | weather | icons | scene]",
+  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | links | shimmer | band | clip | app | sky | world | weather | place | icons | scene]",
   immediate: true
 });
 async function runSkinWord(host, word) {
@@ -6810,6 +6966,13 @@ async function runSkin(host, args) {
   if (weather !== undefined) {
     await answerWeather(host, weather);
     host.toast(say$1().weatherSet(weather));
+    return {};
+  }
+  const place = placeWord(args);
+  if (place === "usage")
+    return { text: say$1().placeUsage };
+  if (place !== undefined) {
+    host.toast((await runPlace(host, place)).text);
     return {};
   }
   const current = await host.prefs();
@@ -7180,6 +7343,8 @@ const pinnedAtom = atom({ plugin: "skins", key: "pinned" }, false);
 const hubAtom = atom({ plugin: "skins", key: "hub" }, EMPTY_HUB);
 const customOpenAtom = atom({ plugin: "skins", key: "customOpen" }, false);
 const weatherAtom = atom({ plugin: "skins", key: "weather" }, "unasked");
+const placeAtom = atom({ plugin: "skins", key: "place" }, null);
+const placingAtom = atom({ plugin: "skins", key: "placing" }, false);
 function storeOf($) {
   return {
     storeGet: (key) => $.store.get(key),
@@ -7201,7 +7366,10 @@ function storeOf($) {
     hub: () => read$1($, hubAtom),
     setHub: (card) => update($, hubAtom, () => card),
     weather: () => read$1($, weatherAtom),
-    setWeather: (answer) => update($, weatherAtom, () => answer)
+    setWeather: (answer) => update($, weatherAtom, () => answer),
+    place: () => read$1($, placeAtom),
+    setPlace: (place) => update($, placeAtom, () => place),
+    lookUp: async (url) => (await $.http.fetch(url)).text
   };
 }
 function themeOf($) {
@@ -7276,9 +7444,11 @@ function viewOf($, e, live) {
 function goHome($) {
   $.clock.now().then((at) => $.state.set({ plugin: "skins", key: "home" }, { at })).catch(() => $.ui.log("skins: could not go back to the hub", { to: "debug" }));
 }
-async function typed($, isTyping) {
+async function typed($, isTyping, isPlacing = false) {
   if (await read$1($, typingAtom) !== isTyping)
     await update($, typingAtom, () => isTyping);
+  if (await read$1($, placingAtom) !== isPlacing)
+    await update($, placingAtom, () => isPlacing);
 }
 function paneOf($, e) {
   return {
@@ -7286,6 +7456,7 @@ function paneOf($, e) {
     ui: () => $.ui.resolve(e),
     editing: () => read$1($, editingAtom),
     isTyping: () => read$1($, typingAtom),
+    isPlacing: () => read$1($, placingAtom),
     isCustomOpen: () => read$1($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
     ports: {
@@ -7295,6 +7466,13 @@ function paneOf($, e) {
       fold: (isOpen) => void update($, customOpenAtom, () => isOpen).then(() => typed($, false)),
       toast: (text) => $.ui.toast(text),
       gallery: () => void openGallery($),
+      placing: (isOpen) => void typed($, false, isOpen),
+      place: async (city) => {
+        const { isDone, text } = await runPlace(storeOf($), city);
+        $.ui.toast(text);
+        if (isDone)
+          await typed($, false);
+      },
       weather: (isOn) => void answerWeather(storeOf($), isOn).catch((error) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: "debug" }))
     }
   };

@@ -7,7 +7,8 @@ import { FLAG, STUD, crabGround, flagWide, isStudded, layout } from './foot-lay'
 import type { Laid } from './foot-lay'
 import { meets, seeded } from './foot-sprite'
 import { BIG } from './shore-things'
-import { isBeach, isWhite } from './sun'
+import { groundOf, isWhite } from './sun'
+import type { Ground } from './sun'
 import type { Big } from './shore-things'
 
 type Span = [from: number, to: number]
@@ -43,12 +44,22 @@ export type Mark = keyof typeof MARKS
 export type Landmarks = Partial<Record<Mark, number>>
 
 const WARM: readonly Air['season'][] = ['spring', 'summer']
-// The park's own: a cat, a simit seller's cart with the gulls about it, a chestnut roaster's brazier.
-const IN_PARK: Readonly<Record<Mark, Big>> = { shade: 'cat', castle: 'cart', fire: 'brazier' }
+// The park's own: a cat, a simit seller's cart with the gulls about it, a chestnut roaster's brazier; a sheep and a tent
+// by its fire in a meadow, a camel in the desert.
+const OWN: Readonly<Record<Exclude<Ground, 'beach'>, Readonly<Record<Mark, Big>>>> = {
+  park: { shade: 'cat', castle: 'cart', fire: 'brazier' },
+  meadow: { shade: 'sheep', castle: 'tent', fire: 'fire' },
+  sand: { shade: 'camel', castle: 'tent', fire: 'fire' },
+}
 /** What stands at a landmark's place: on a beach a parasol under a warm dry sky, else a boat drawn up, a sandcastle and a
- *  campfire; in the park its own; in snow a crab of snow. */
-export const standing = (mark: Mark, air: Air): Big =>
-  mark === 'castle' && isWhite(air) ? 'snowcrab' : !isBeach(air) ? IN_PARK[mark] : mark === 'shade' ? (WARM.includes(air.season) && !isWhite(air) ? 'umbrella' : 'boat') : mark
+ *  campfire; elsewhere the place's own; in snow a crab of snow. */
+export function standing(mark: Mark, air: Air): Big {
+  const ground = groundOf(air)
+  if (mark === 'castle' && isWhite(air)) return 'snowcrab'
+  if (ground !== 'beach') return OWN[ground][mark]
+
+  return mark === 'shade' ? (WARM.includes(air.season) && !isWhite(air) ? 'umbrella' : 'boat') : mark
+}
 
 /** Over the box's edge, how high a fire's wood or its brazier reaches: the flames burn from there (hooks/foot-life.tsx). */
 export const hearth = (air: Air): number => MARKS.fire.lift + (BIG[standing('fire', air)].length - 1) * dotOf(MARKS.fire.dot)

@@ -1,10 +1,11 @@
-import { isLampLit } from './backdrop-land'
+import { isLampLit, palm } from './backdrop-land'
+import { things } from './backdrop-sea'
 import { downward, n0, n1, outward, rnd, times } from './shore-draw'
 import type { InkName } from './shore-ink'
 import { box, disc, oval, sheet, spire } from './shore-shapes'
 import type { Sheet } from './shore-shapes'
-import { isWhite } from './sun'
-import type { Season, Sky } from './sun'
+import { groundOf, isWhite } from './sun'
+import type { Season, Sky, Where } from './sun'
 
 // The park over the water, on whose lawn the message box stands and the session's crabs walk (foot-still.tsx lays the same
 // lawn under them): a paved walk with its railing, lamps and benches as big as the crabs, trees that go with the season,
@@ -93,14 +94,6 @@ function leafy(to: Sheet, { x, tall, seed, lean = 0 }: Tree, sky: Sky): void {
   })
 }
 
-/** One tree of the park for the panel's little picture, its foot at (0, 0). */
-export function loneTree(sky: Sky): string {
-  const to = sheet()
-  const tree = { x: 1488, tall: 236, seed: 11, lean: 0.06 }
-  leafy(to, tree, sky)
-
-  return `<g transform="translate(${-tree.x},${n1(lawnY(tree.x) - 8)})">${to.svg()}</g>`
-}
 
 // A cypress: a tall flame, lit down its left side.
 function cypress(to: Sheet, x: number, tall: number): void {
@@ -129,11 +122,96 @@ function stonePine(to: Sheet, { x, tall, seed }: Tree, sky: Sky): void {
   if (isWhite(sky)) to.add(24, 'sand1', ...pads.map(({ px, pu, r }) => oval(px, pu + r * 0.45, r * 0.85, r * 0.16)))
 }
 
+// A fir, taller than the rest: its skirts one over another, lit down the left side, and snow on each.
+function bigFir(to: Sheet, x: number, tall: number, isSnowed: boolean): void {
+  const up = lawnY(x) - 6
+  to.add(17, 'sand2', oval(x + tall * 0.1, up - 2, tall * 0.22, tall * 0.03))
+  to.add(18, 'wood', box(x - tall * 0.022, up, tall * 0.044, tall * 0.14))
+  const skirts = 6
+  times(skirts, i => {
+    const foot = up + tall * (0.1 + (0.9 * i) / skirts * 0.86)
+    const half = tall * 0.215 * (1 - (i / skirts) * 0.8)
+    const high = (tall / skirts) * 1.45
+    const layer = 19 + i * 0.1
+    const fringe = times(4, k => `l${n1(-half * 0.25)} ${k % 2 === 0 ? n1(-high * 0.1) : n1(high * 0.1)}`).join('')
+    to.add(layer, 'pine1', `M${n1(x)} ${n1(-foot - high)}q${n1(half * 0.3)} ${n1(high * 0.62)} ${n1(half)} ${n1(high)}${fringe}${fringe}q${n1(half * 0.7)} ${n1(-high * 0.38)} ${n1(half)} ${n1(-high)}z`)
+    to.add(layer + 0.02, 'pine0', `M${n1(x)} ${n1(-foot - high)}q${n1(-half * 0.3)} ${n1(high * 0.62)} ${n1(-half)} ${n1(high)}l${n1(half * 0.55)} ${n1(-high * 0.16)}z`)
+    if (isSnowed) to.add(layer + 0.03, 'sand1', `M${n1(x)} ${n1(-foot - high)}q${n1(-half * 0.3)} ${n1(high * 0.62)} ${n1(-half)} ${n1(high)}q${n1(half * 0.66)} ${n1(-high * 0.3)} ${n1(half)} ${n1(-high * 0.62)}q${n1(half * 0.24)} ${n1(high * 0.2)} ${n1(half * 0.55)} ${n1(high * 0.24)}q${n1(-half * 0.4)} ${n1(-high * 0.3)} ${n1(-half * 0.55)} ${n1(-high * 0.62)}z`)
+  })
+}
+// A poplar, which loses its leaves: bare, it is a broom of twigs.
+function poplar(to: Sheet, x: number, tall: number, sky: Sky): void {
+  const up = lawnY(x) - 4
+  to.draw(18, 'wood', { wide: 4 }, `M${x} ${n1(-up)}v${n1(-tall * 0.9)}`)
+  to.draw(18, 'wood', { wide: 1.4 }, ...times(16, i => {
+    const foot = up + tall * (0.16 + i * 0.045)
+    const way = i % 2 === 0 ? 1 : -1
+
+    return `M${x} ${n1(-foot)}q${n1(way * tall * 0.05)} ${n1(-tall * 0.06)} ${n1(way * tall * 0.055 * (1 - i / 22))} ${n1(-tall * 0.2)}`
+  }))
+  const crown = isWhite(sky) ? undefined : CROWN[sky.season ?? 'summer']
+  if (crown === undefined) return
+  const [low, , high] = sky.season === 'spring' ? (['leaf1', 'leaf0', 'leaf0'] as const) : crown.inks
+  const flame = (w: number, t: number, dx: number): string => `M${n1(x + dx)} ${n1(-up - t)}C${n1(x + dx + w)} ${n1(-up - t * 0.7)} ${n1(x + dx + w * 1.1)} ${n1(-up - t * 0.34)} ${n1(x + dx + w * 0.3)} ${n1(-up - t * 0.14)}h${n1(-w * 0.6)}C${n1(x + dx - w * 1.1)} ${n1(-up - t * 0.34)} ${n1(x + dx - w)} ${n1(-up - t * 0.7)} ${n1(x + dx)} ${n1(-up - t)}z`
+  to.add(19, low, flame(tall * 0.12, tall, 0))
+  to.add(20, high, flame(tall * 0.06, tall * 0.92, -tall * 0.035))
+}
+// A clipped hedge of round bushes.
+function bushes(to: Sheet, x: number, count: number, r: number, isSnowed: boolean): void {
+  const all = times(count, i => ({ x: x + (i - (count - 1) / 2) * r * 1.3, up: lawnY(x) + r * 0.3, r: r * (0.86 + rnd(i + x, 89) * 0.3) }))
+  to.rounds(18, 'pine1', ...all)
+  to.rounds(19, 'pine0', ...all.map(one => ({ x: one.x - r * 0.2, up: one.up + r * 0.26, r: one.r * 0.62 })))
+  if (isSnowed) to.add(20, 'sand1', ...all.map(one => oval(one.x - r * 0.1, one.up + r * 0.72, one.r * 0.66, r * 0.2)))
+}
+
 // The ones that frame the chat stand beside the message box on both computers (its sides are at 382 and 1406 on a
 // MacBook, at 523 and 1290 on the Windows laptop); the rest wait behind the chat list and out past a narrower window.
 const LEAFY: readonly Tree[] = [{ x: 312, tall: 262, seed: 3, lean: -0.05 }, { x: 1488, tall: 236, seed: 11, lean: 0.06 }, { x: 2010, tall: 290, seed: 17, lean: 0.05 }]
-const CYPRESS = [[168, 176], [204, 138], [1590, 184], [1630, 150], [2230, 170]] as const
+const SLIM = [[168, 176], [204, 138], [1590, 184], [1630, 150], [2230, 170]] as const
 const PINES: readonly Tree[] = [{ x: 70, tall: 226, seed: 5 }, { x: 1790, tall: 236, seed: 7 }, { x: 2390, tall: 220, seed: 9 }, { x: 2640, tall: 240, seed: 13 }]
+const LOW_SPOTS = [[70, 5, 20], [186, 4, 15], [1606, 5, 17], [1790, 5, 22], [2230, 4, 18], [2420, 6, 22]] as const
+
+/** What grows in each place's park: `leafy` trees frame the chat in most, or stone pines, firs or palms; `slim` ones
+ *  stand behind the chat list; `low` is a hedge where no tall ones are. */
+type Planting = { frame: 'leafy' | 'pine' | 'fir' | 'palm'; slim: 'cypress' | 'fir' | 'poplar' | 'none'; far: 'pine' | 'fir' | 'bush' | 'palm' | 'none' }
+const MILD: Planting = { frame: 'leafy', slim: 'cypress', far: 'pine' }
+const TEMPERATE: Planting = { frame: 'leafy', slim: 'none', far: 'bush' }
+const PLANTED: Partial<Record<Where, Planting>> = {
+  ankara: { frame: 'leafy', slim: 'poplar', far: 'fir' },
+  izmir: { frame: 'palm', slim: 'cypress', far: 'pine' },
+  london: TEMPERATE, newyork: TEMPERATE, berlin: { ...TEMPERATE, slim: 'fir' }, paris: { ...TEMPERATE, slim: 'cypress' },
+  sanfrancisco: { frame: 'pine', slim: 'cypress', far: 'bush' },
+  tokyo: { frame: 'leafy', slim: 'none', far: 'pine' },
+  mountain: { frame: 'fir', slim: 'fir', far: 'fir' }, north: { frame: 'fir', slim: 'fir', far: 'fir' },
+  plain: { frame: 'leafy', slim: 'poplar', far: 'bush' },
+  desert: { frame: 'palm', slim: 'none', far: 'palm' },
+}
+const plantingOf = (sky: Sky): Planting => PLANTED[sky.where ?? 'coast'] ?? MILD
+function planted(to: Sheet, sky: Sky): string {
+  const { frame, slim, far } = plantingOf(sky)
+  const isSnowed = isWhite(sky)
+  const alone: string[] = []
+  const still = (x: number, tall: number, lean: number): number => alone.push(palm(x, lawnY(x) - 10, tall, lean))
+  for (const [x, tall] of SLIM) {
+    if (slim === 'cypress') cypress(to, x, tall)
+    if (slim === 'fir') bigFir(to, x, tall * 0.94, isSnowed)
+    if (slim === 'poplar') poplar(to, x, tall * 1.16, sky)
+  }
+  for (const tree of PINES) {
+    if (far === 'pine') stonePine(to, tree, sky)
+    if (far === 'fir') bigFir(to, tree.x, tree.tall, isSnowed)
+    if (far === 'palm') still(tree.x, tree.tall * 0.62, tree.seed % 4 === 1 ? 0.8 : -0.6)
+  }
+  if (far === 'bush') for (const [x, count, r] of LOW_SPOTS) bushes(to, x, count, r, isSnowed)
+  for (const tree of LEAFY) {
+    if (frame === 'leafy') leafy(to, tree, sky)
+    if (frame === 'pine') stonePine(to, { ...tree, tall: tree.tall * 0.86 }, sky)
+    if (frame === 'fir') bigFir(to, tree.x, tree.tall * 0.95, isSnowed)
+    if (frame === 'palm') still(tree.x, tree.tall * 0.72, tree.seed === 11 ? 0.7 : -0.7), still(tree.x + (tree.seed === 11 ? 62 : -66), tree.tall * 0.5, tree.seed === 11 ? -0.5 : 0.6)
+  }
+
+  return alone.join('')
+}
 
 // --- What people put there. ---
 
@@ -164,6 +242,26 @@ function railing(to: Sheet, isSnowed: boolean): void {
   // Its bars are one stroke as thick as they are long, in pieces.
   to.draw(11, 'iron', { wide: 11.5, dash: '1 10' }, edge(WALK - 1 + 10.75))
   if (isSnowed) to.add(14, 'sand1', ...posts.map(x => `M${x - 6.5} ${n1(-at(x) - 24)}q6.5-7 13 0z`))
+}
+
+// --- Where no town is: a fence of split rails, and stones. ---
+
+const ROCKS = [[470, 118, 30], [1196, 142, 22], [1340, 96, 34], [226, 64, 40], [1730, 110, 36], [2120, 150, 30], [2560, 90, 44]] as const
+function rocks(to: Sheet, isSnowed: boolean): void {
+  for (const [x, up, r] of ROCKS) {
+    to.add(9, 'sand2', oval(x + r * 0.2, up - r * 0.06, r * 1.25, r * 0.2))
+    to.add(10, 'stone1', `M${x - r} ${-up}l${n1(r * 0.24)} ${n1(-r * 0.5)} ${n1(r * 0.5)} ${n1(-r * 0.3)} ${n1(r * 0.6)} ${n1(r * 0.12)} ${n1(r * 0.5)} ${n1(r * 0.34)} ${n1(r * 0.16)} ${n1(r * 0.34)}z`)
+    to.add(10.1, isSnowed ? 'sand1' : 'stone0', `M${x - r} ${-up}l${n1(r * 0.24)} ${n1(-r * 0.5)} ${n1(r * 0.5)} ${n1(-r * 0.3)} ${n1(r * 0.6)} ${n1(r * 0.12)} ${n1(-r * 0.5)} ${n1(r * 0.16)} ${n1(-r * 0.36)} ${n1(r * 0.52)}z`)
+  }
+}
+const FENCE = { every: 86, tall: 30 }
+function fence(to: Sheet, isSnowed: boolean): void {
+  const posts = times(WIDE / FENCE.every, i => i * FENCE.every + 30)
+  const at = (x: number): number => lawnY(x) - 2
+  for (const up of [12, 23]) to.draw(25, 'wood', { wide: 3.4 }, ...posts.map((x, i) => `M${x} ${n1(-at(x) - up - (i % 3))}L${x + FENCE.every} ${n1(-at(x + FENCE.every) - up + (i % 2))}`))
+  to.add(25.1, 'wood', ...posts.map((x, i) => box(x - 3, at(x), 6, FENCE.tall + (i % 3) * 2)))
+  to.add(25.2, isSnowed ? 'sand1' : 'roof', ...posts.map((x, i) => box(x - 3, at(x) + FENCE.tall + (i % 3) * 2 - 1, 6, isSnowed ? 4 : 1.6)))
+  if (isSnowed) to.draw(25.2, 'sand1', { wide: 2.2 }, ...posts.map((x, i) => `M${x + 5} ${n1(-at(x) - 25 - (i % 3))}L${x + FENCE.every - 5} ${n1(-at(x + FENCE.every) - 25 + (i % 2))}`))
 }
 
 // --- The lawn. ---
@@ -235,28 +333,78 @@ const lampLight = (): string =>
 const EVEN = 0.1
 /** The line of foam where the strait laps at the quay. */
 export const quayFoam = (): string => `<path class="s-foam b-tide" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="64 22 30 40 110 26" d="${edge(WALK + QUAY + 2)}"/>`
+const GROUND = (): string => `${downward('b-sand', [[0, 'sand1'], [EVEN, 'sand0'], [1, 'sand0']])}<path fill="url(#b-sand)" d="${under(0)}"/>`
+const isWetUnder = (sky: Sky): boolean => sky.weather === 'rain' || sky.weather === 'storm'
+
 /** The park, from the quay to the window's foot. */
-export function park(sky: Sky): string {
+function park(sky: Sky): string {
   const isSnowed = isWhite(sky)
-  const isWet = sky.weather === 'rain' || sky.weather === 'storm'
   const ground = sheet()
-  if (isWet) puddles(ground)
+  if (isWetUnder(sky)) puddles(ground)
   railing(ground, isSnowed)
   const stands = sheet()
-  for (const [x, tall] of CYPRESS) cypress(stands, x, tall)
-  for (const tree of PINES) stonePine(stands, tree, sky)
-  for (const tree of LEAFY) leafy(stands, tree, sky)
+  const palms = planted(stands, sky)
   for (const x of LAMPS) lampPost(stands, x, sky)
   for (const x of BENCHES) bench(stands, x, sky)
   const walk = isSnowed ? 'sand1' : 'pave'
 
   return [
     `<path class="f-stone1" d="${under(WALK + QUAY)}"/><path class="f-${walk}" d="${under(WALK)}"/><path class="f-sand2" d="${under(1.5)}"/>`,
-    `${downward('b-sand', [[0, 'sand1'], [EVEN, 'sand0'], [1, 'sand0']])}<path fill="url(#b-sand)" d="${under(0)}"/>`,
+    GROUND(),
     lawn(sky),
     ground.svg(),
+    palms,
     stands.svg(),
     isLampLit(sky) ? lampLight() : '',
     near(isSnowed),
   ].join('')
+}
+// A meadow down to the water, with its fence: no town keeps it.
+function meadow(sky: Sky): string {
+  const isSnowed = isWhite(sky)
+  const ground = sheet()
+  if (isWetUnder(sky)) puddles(ground)
+  rocks(ground, isSnowed)
+  const stands = sheet()
+  fence(stands, isSnowed)
+  const palms = planted(stands, sky)
+  bench(stands, 700, sky)
+
+  return [`<path class="f-shallow" d="${under(QUAY + 5)}"/><path class="f-stone1" d="${under(QUAY)}"/><path class="f-sand2" d="${under(3)}"/>`, GROUND(), lawn(sky), ground.svg(), palms, stands.svg(), near(isSnowed)].join('')
+}
+// The sand of an oasis: what the wind wrote on it, stones, reeds at the water's edge, and palms.
+function oasis(sky: Sky): string {
+  const ground = sheet()
+  ground.draw(4, 'sand2', { wide: 1.8 }, ...times(64, i => {
+    const [x, up, long] = [rnd(i, 131) * 2400, 14 + rnd(i, 132) * 160, 26 + rnd(i, 133) * 60]
+
+    return `M${n0(x)} ${n0(-up)}q${n0(long * 0.25)} -4 ${n0(long * 0.5)} 0t${n0(long * 0.5)} 0`
+  }))
+  rocks(ground, isWhite(sky))
+  const reeds = sheet()
+  for (const [k, ink] of (['pine1', 'pine0'] as const).entries()) reeds.add(k, ink, ...times(46, i => {
+    const x = (i % 2 === 0 ? 560 : 1290) + Math.floor(i / 2) * 9 + rnd(i, 134 + k) * 9 - (i % 3) * 160
+    const tall = 18 + rnd(i, 135 + k) * 26
+
+    return `M${n1(x)} ${n1(-lawnY(x) - 2)}q1 ${n1(-tall * 0.6)} ${n1((rnd(i, 136 + k) - 0.5) * 14)} ${n1(-tall)}q3 ${n1(tall * 0.5)} 3.6 ${n1(tall)}z`
+  }))
+
+  return [`<path class="f-shallow" d="${under(QUAY + 5)}"/><path class="f-sand2" d="${under(4)}"/>`, GROUND(), ground.svg(), things(sky, lawnY), planted(reeds, sky), reeds.svg()].join('')
+}
+/** The near shore where it is no beach, from the water to the window's foot: a park, a meadow or an oasis' sand. */
+export function shoreFoot(sky: Sky): string {
+  const ground = groundOf(sky)
+
+  return ground === 'meadow' ? meadow(sky) : ground === 'sand' ? oasis(sky) : park(sky)
+}
+/** The tree that frames the chat there, alone for the panel's little picture, its foot at (0, 0). */
+export function loneTree(sky: Sky): string {
+  const to = sheet()
+  const tree = { x: 1488, tall: 236, seed: 11, lean: 0.06 }
+  const { frame } = plantingOf(sky)
+  if (frame === 'leafy') leafy(to, tree, sky)
+  if (frame === 'pine') stonePine(to, tree, sky)
+  if (frame === 'fir') bigFir(to, tree.x, tree.tall, isWhite(sky))
+
+  return `<g transform="translate(${-tree.x},${n1(lawnY(tree.x) - 8)})">${frame === 'palm' ? palm(tree.x, lawnY(tree.x) - 10, 170, -0.7) : to.svg()}</g>`
 }

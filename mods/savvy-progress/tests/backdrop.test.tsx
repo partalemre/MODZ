@@ -6,13 +6,13 @@ import { expect } from 'claude-code/testing'
 import { litPart } from '../hooks/backdrop-light'
 import { backdropKey, backdropSvg, SKY_SCENE } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
-import { skyOf } from '../hooks/sun'
+import { skyOf, WHERES } from '../hooks/sun'
 import { test, SECOND, mainStart, setup } from './fixtures'
 
 // What the desktop takes (docs/ENGINE-FACTS.md): so many characters at most. Many short tags fill it up sooner than a few
-// long ones, so the shore is few paths.
+// long ones, so the shore is few paths. The fullest drawing of all, Istanbul on a cloudy autumn night at work, has 390.
 const DESKTOP_ROOM = 115_000
-const TAGS_MOST = 380
+const TAGS_MOST = 400
 const NIGHT: BackdropSpec = { sky: { phase: 'night', at: 0.3 }, mood: 'sleeping' }
 const HEAVIEST: BackdropSpec = { sky: { phase: 'night', at: 0.3, weather: 'storm' }, mood: 'working' }
 const SPECS: BackdropSpec[] = [
@@ -236,9 +236,34 @@ test('no drawing outgrows what the desktop takes, in any season and weather, nor
     for (const phase of ['day', 'night'] as const)
       for (const weather of ['clear', 'cloudy', 'rain', 'snow', 'fog', 'storm'] as const) {
         const sky = { phase, at: 0.5, season, weather, wind: 2, force: 2, where: 'istanbul' } as const
-        expect(backdropSvg({ sky, mood: 'working' }).length).toBeLessThan(DESKTOP_ROOM)
+        const svg = backdropSvg({ sky, mood: 'working' })
+        expect(svg.length).toBeLessThan(DESKTOP_ROOM)
+        expect(svg.match(/<[a-z]/gi)?.length).toBeLessThan(TAGS_MOST)
         expect(backdropSvg({ sky, mood: 'working', at: 2000, was: { at: 0, sky: { ...sky, phase: 'dusk', weather: 'cloudy', wind: 0 } } }).length).toBeLessThan(LIMIT)
       }
+})
+
+// Each place is a drawing of its own, so each is measured: what a city's windows, its trees and the falling snow come to
+// together is what fills the room.
+for (const where of WHERES.filter(one => one !== 'istanbul'))
+  test(`${where}: whole, its lamp over the water, and never longer than the desktop takes, in any season or through a change`, () => {
+    const LIMIT = 131_072
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const)
+      for (const weather of ['cloudy', season === 'winter' ? 'snow' : 'rain'] as const) {
+        const sky = { phase: 'night', at: 0.5, season, weather, wind: 2, force: 2, where } as const
+        const svg = backdropSvg({ sky, mood: 'working' })
+        expect([season, weather, svg.length < DESKTOP_ROOM, (svg.match(/<[a-z]/gi)?.length ?? 0) < TAGS_MOST, /undefined|NaN|<image|<text|href|&|\\/.test(svg)]).toEqual([season, weather, true, true, false])
+        // Its one lamp turns while there is work, drawn on the water's side of the near shore.
+        expect([[...svg.matchAll(/class="b-beam"/g)].length, svg.indexOf('class="b-beam"') < svg.indexOf('fill="url(#b-sand)"')]).toEqual([1, true])
+        if (season === 'spring' || season === 'winter') expect(backdropSvg({ sky, mood: 'working', at: 2000, was: { at: 0, sky: { ...sky, phase: 'dusk', weather: 'cloudy', wind: 0 } } }).length).toBeLessThan(LIMIT)
+      }
+  })
+
+test('no two places are drawn alike, and each has the ground of its land', () => {
+  const drawn = WHERES.map(where => backdropSvg({ sky: { phase: 'day', at: 0.5, season: 'summer', where }, mood: 'sleeping' }))
+  expect(new Set(drawn).size).toBe(WHERES.length)
+  const kindOf = (svg: string) => (svg.includes('class="f-iron"') ? (svg.includes('class="f-pave"') ? 'park' : 'meadow') : 'sand')
+  expect(Object.fromEntries(WHERES.map((where, i) => [where, kindOf(drawn[i] ?? '')]).filter(([, kind]) => kind !== 'park'))).toEqual({ tropic: 'sand', north: 'meadow', desert: 'sand', mountain: 'meadow', plain: 'meadow' })
 })
 
 test('the ground goes with the season and the weather: bare trees in winter, snow where it lies, puddles in the rain', () => {

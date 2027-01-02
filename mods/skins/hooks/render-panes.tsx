@@ -44,6 +44,7 @@ export type SettingsHost = PrefsHost & {
   ui(): Elements[RenderSurface]
   editing(): Promise<SkinSlot>
   isTyping(): Promise<boolean>
+  isPlacing(): Promise<boolean>
   isCustomOpen(): Promise<boolean>
   isHubOn(): Promise<boolean>
   ports: SettingsPorts
@@ -66,7 +67,7 @@ export async function settingsView(host: SettingsHost, e: Frozen<RenderInput<'Pa
   const isLight = await host.isLight()
   const looks = skinNames(custom).flatMap(name => resolveSkin(name, custom) ?? []).map(one => ({ name: one.name, palette: forTheme(one, isLight).palette, ground: groundOf(one, isLight) }))
   const changed = Object.keys(custom[prefs.skin]?.palette ?? {}) as SkinSlot[]
-  const model = { looks, editing, isTyping: await host.isTyping(), width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed }
+  const model = { looks, editing, isTyping: await host.isTyping(), width: e.props.bodyColumns, weather: await host.weather(), place: await host.place(), isPlacing: await host.isPlacing(), isOpen: await host.isCustomOpen(), isLight, changed }
 
   const home = (await host.isHubOn()) ? host.ports.home : undefined
 

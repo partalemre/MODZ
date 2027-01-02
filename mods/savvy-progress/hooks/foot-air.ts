@@ -3,12 +3,12 @@
 // foot-life.tsx) go by it, and their colours are the shore's own (foot-ground.ts). Coarse on purpose: a Client is told
 // again only when one of these really changes.
 import { kindOf } from './sky-palette'
-import { isBeach, isWhite } from './sun'
-import type { Force, Phase, Season, Sky, Wind } from './sun'
+import { groundOf, isWhite } from './sun'
+import type { Force, Phase, Season, Sky, Where, Wind } from './sun'
 import type { Weather } from './weather'
 
-/** `isWhite`: snow lies on the ground; `where`: told only of a beach, the one place that is no park. `lean`: how far to the side a shadow falls, in shares of what casts it; 0 under a dull sky, which casts none. */
-export type Air = { isNight: boolean; season: Season; wind: Wind; lean: number; weather?: Weather; force?: Force; isWhite?: boolean; where?: 'tropic' }
+/** `isWhite`: snow lies on the ground; `where`: told only where the ground is no park (sun.ts, groundOf). `lean`: how far to the side a shadow falls, in shares of what casts it; 0 under a dull sky, which casts none. */
+export type Air = { isNight: boolean; season: Season; wind: Wind; lean: number; weather?: Weather; force?: Force; isWhite?: boolean; where?: Where }
 
 const NIGHT: readonly string[] = ['night', 'dusk']
 const LEAN: Record<Phase, number> = { dawn: 1, day: 0.4, dusk: 1, night: 0.6 }
@@ -21,7 +21,7 @@ export const airOf = (sky: Sky): Air => ({
   ...(sky.weather === undefined ? {} : { weather: sky.weather }),
   ...(sky.force === undefined ? {} : { force: sky.force }),
   ...(isWhite(sky) || sky.weather === 'snow' ? { isWhite: isWhite(sky) } : {}),
-  ...(isBeach(sky) ? { where: 'tropic' as const } : {}),
+  ...(sky.where === undefined || groundOf(sky) === 'park' ? {} : { where: sky.where }),
 })
 
 /** Whether drops or flakes come down over the scene. */

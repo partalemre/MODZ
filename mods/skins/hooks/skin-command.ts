@@ -5,13 +5,15 @@ import { skinNames } from './custom'
 import { commit, isFolderWord, runFolderCommand } from './prefs-store'
 import type { PrefsHost } from './prefs-store'
 import { answerWeather, weatherWord } from './weather-pref'
+import { placeWord } from './place-pref'
+import { runPlace } from './place-run'
 import { say } from './words'
 
 // What /skin registers as: the settings alone, or a skin, a folder word or a switch by name.
 export const skinCommand = (): CommandSpec => ({
   name: 'skin',
   description: say().command,
-  argumentHint: '[gallery | name | list | off | pin | unpin | share | rail | tables | links | shimmer | band | clip | app | sky | world | weather | icons | scene]',
+  argumentHint: '[gallery | name | list | off | pin | unpin | share | rail | tables | links | shimmer | band | clip | app | sky | world | weather | place | icons | scene]',
   immediate: true,
 })
 
@@ -48,6 +50,14 @@ export async function runSkin(host: SkinCommandHost, args: string): Promise<{ te
   if (weather !== undefined) {
     await answerWeather(host, weather)
     host.toast(say().weatherSet(weather))
+
+    return {}
+  }
+
+  const place = placeWord(args)
+  if (place === 'usage') return { text: say().placeUsage }
+  if (place !== undefined) {
+    host.toast((await runPlace(host, place)).text)
 
     return {}
   }

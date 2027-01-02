@@ -86,13 +86,14 @@ const LIES: readonly Low[] = ['pebbles', 'sprig', 'shell', 'tuft', 'star', 'ripp
 const APART = { least: 24, more: 40 }
 const DOT = 1.5
 
-function things(sky: Sky): string {
+/** What lies on the sand, under the line `edge`. */
+export function things(sky: Sky, edge: (x: number) => number = sandY): string {
   const d = new Map<string, string[]>()
   for (let x = 20, i = 0; x < 2200; i += 1, x += APART.least + rnd(i, 21) * APART.more) {
     const thing = lying(LIES[Math.floor(rnd(i, 23) * LIES.length)] ?? 'sprig', sky)
     if (thing === undefined) continue
     const rows: readonly string[] = LOW[thing]
-    const top = -sandY(x) + 14 + rnd(i, 22) ** 1.4 * 150
+    const top = -edge(x) + 14 + rnd(i, 22) ** 1.4 * 150
     rows.forEach((row, y) => {
       for (const found of row.matchAll(/([a-z])\1*/g)) {
         const ink = LETTERS[found[1] ?? '']

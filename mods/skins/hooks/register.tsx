@@ -31,6 +31,8 @@ import { setLang as setKitLang } from './kit/lang'
 import { isOffStage, shownOf } from './stage'
 import { answerWeather, isNudgeDue, NUDGED_KEY } from './weather-pref'
 import type { WeatherAnswer } from './weather-pref'
+import type { PlaceAnswer } from './place-pref'
+import { runPlace } from './place-run'
 import { say } from './words'
 import { openFileOf } from './file-press'
 import { learnAddedFolders, readSessionCwd } from './kit/session-dirs'
@@ -59,6 +61,8 @@ const pinnedAtom = atom({ plugin: 'skins', key: 'pinned' } as const, false)
 const hubAtom = atom({ plugin: 'skins', key: 'hub' } as const, EMPTY_HUB)
 const customOpenAtom = atom({ plugin: 'skins', key: 'customOpen' } as const, false)
 const weatherAtom = atom({ plugin: 'skins', key: 'weather' } as const, 'unasked' as WeatherAnswer)
+const placeAtom = atom({ plugin: 'skins', key: 'place' } as const, null as PlaceAnswer)
+const placingAtom = atom({ plugin: 'skins', key: 'placing' } as const, false)
 
 // The prefs store's port (prefs-store.ts).
 function storeOf($: EngineInterface): PrefsHost {
@@ -83,6 +87,9 @@ function storeOf($: EngineInterface): PrefsHost {
     setHub: card => update($, hubAtom, () => card),
     weather: () => read($, weatherAtom),
     setWeather: answer => update($, weatherAtom, () => answer),
+    place: () => read($, placeAtom),
+    setPlace: place => update($, placeAtom, () => place),
+    lookUp: async url => (await $.http.fetch(url)).text,
   }
 }
 
@@ -190,9 +197,11 @@ function goHome($: EngineInterface): void {
     .catch(() => $.ui.log('skins: could not go back to the hub', { to: 'debug' }))
 }
 
-// Whether a colour's code is awaited on the Look page; written only when it changes, so a press redraws once.
-async function typed($: EngineInterface, isTyping: boolean): Promise<void> {
+// Whether a colour's code, or a city's name, is awaited on the Look page: one field at a time. Written only when it
+// changes, so a press redraws once.
+async function typed($: EngineInterface, isTyping: boolean, isPlacing = false): Promise<void> {
   if ((await read($, typingAtom)) !== isTyping) await update($, typingAtom, () => isTyping)
+  if ((await read($, placingAtom)) !== isPlacing) await update($, placingAtom, () => isPlacing)
 }
 
 // The settings pane's port (render-panes.tsx).
@@ -202,6 +211,7 @@ function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
     ui: () => $.ui.resolve(e),
     editing: () => read($, editingAtom),
     isTyping: () => read($, typingAtom),
+    isPlacing: () => read($, placingAtom),
     isCustomOpen: () => read($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     ports: {
@@ -212,6 +222,13 @@ function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
       fold: isOpen => void update($, customOpenAtom, () => isOpen).then(() => typed($, false)),
       toast: text => $.ui.toast(text),
       gallery: () => void openGallery($),
+      placing: isOpen => void typed($, false, isOpen),
+      // Returned: a press that ends takes its unfinished work with it, and a city may have to be looked up.
+      place: async city => {
+        const { isDone, text } = await runPlace(storeOf($), city)
+        $.ui.toast(text)
+        if (isDone) await typed($, false)
+      },
       weather: isOn => void answerWeather(storeOf($), isOn).catch((error: unknown) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: 'debug' })),
     },
   }

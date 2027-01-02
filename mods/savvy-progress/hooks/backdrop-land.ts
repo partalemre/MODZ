@@ -113,7 +113,8 @@ export function cape(sky: Sky, isWorking: boolean): { still: string; live: strin
 // Palms on the sand: [x, height, which way it leans, and how far].
 const PALMS = [[92, 120, 0.9], [150, 92, -0.5], [330, 104, 0.7], [1392, 88, 0.6], [1446, 126, -0.8], [1660, 110, 0.7], [2080, 120, -0.6], [2150, 92, 0.7]] as const
 const FRONDS = [-168, -140, -112, -74, -44, -14, 14]
-function palm(x: number, y: number, size: number, lean: number, late: number): string {
+/** One palm, its foot `y` over the window's. `late`: how far into its sway it starts; none, and it stands still. */
+export function palm(x: number, y: number, size: number, lean: number, late?: number): string {
   const [tx, ty] = [lean * size * 0.34, -size]
   const frond = (deg: number, k: number): string => {
     const a = (deg * Math.PI) / 180
@@ -125,7 +126,7 @@ function palm(x: number, y: number, size: number, lean: number, late: number): s
   }
   const tone = (ink: InkName, from: number, to: number): string => `<path class="f-${ink}" d="${FRONDS.slice(from, to).map((deg, k) => frond(deg, from + k)).join('')}"/>`
 
-  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone('leaf2', 0, 3)}${tone('leaf1', 3, 5)}${tone('leaf0', 5, 7)}</g></g></g>`
+  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g${late === undefined ? '' : ` class="b-palm" style="animation-delay:-${n1(late)}s"`}>${tone('leaf2', 0, 3)}${tone('leaf1', 3, 5)}${tone('leaf0', 5, 7)}</g></g></g>`
 }
 /** The palms, their feet in the sand whose line is `sand`. */
 export const palms = (sand: (x: number) => number): string => PALMS.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join('')

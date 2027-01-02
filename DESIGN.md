@@ -257,11 +257,16 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
 - **terminal:** aynı ağaç, Svg yerine metin: eyebrow → `● ETİKET` rol renginde, ölçer → `━━━━╸┊───`,
   ikon kutusu → tek glyph. Her UI testi iki yüzeyde koşar.
 - **arka plan (masaüstü, `/skin sky on` ve `/skin world on`):** kişinin bulunduğu yerin kıyısı, o günün mevsiminde
-  ve havasında (`savvy-progress/hooks/backdrop-scene.ts`). **Yer** saat diliminin şehrinden ya da `MODZ_PLACE`ten gelir
-  (`sun.ts`, `whereOf`). İstanbul'da karşıda Sultanahmet, Ayasofya, Topkapı, Galata ve köprü, suda Kız Kulesi ve vapur
-  vardır (`backdrop-istanbul.ts`); başka yerde ufukta adalar ve fenerli bir burun. Önde bir sahil parkı durur
-  (`backdrop-park.ts`): korkuluk, fenerler, banklar, ağaçlar ve çim. Kumsal ve palmiye yalnız dönenceler arasında
-  çizilir: kar yağan yerde kumsal olmaz. Mesaj kutusu bu çimin (ya da kumun) üstünde durur; iki
+  ve havasında (`savvy-progress/hooks/backdrop-scene.ts`). **Yer** kişinin yazdığı şehirdir (skins'in Görünüm
+  sayfası, `/skin place <şehir>`), yazmadıysa saat diliminin şehri; `MODZ_PLACE` her durumda önce gelir. On beş yer
+  vardır ve hepsi tek tablodadır (`backdrop-places.ts`, `VIEWS`): dokuz şehrin kendi silueti (İstanbul, Ankara, İzmir,
+  Londra, Paris, Berlin, New York, San Francisco, Tokyo), öteki her yer bulunduğu toprakla: deniz kıyısı, göl ve dağ,
+  ova, çöl vahası, kuzey fiyordu, sıcak kumsal. Hangisi olduğunu bilgisayar kendi haritasından bulur (`where.ts`,
+  `lands.ts`), kimseye sormaz. Yeni bir yer bu tabloya bir satır ve kendi çizimidir: uzakta siluet, suda duran bir şey,
+  dönen tek lamba, geçen tekne. Tanınmasını sağlayan yapılar soldan 40 ile 1500 piksel arasında durur, daha sağdakini
+  iki bilgisayar da göstermez. Önde yerin kendi zemini vardır (`backdrop-park.ts`): şehirde korkuluklu sahil parkı,
+  kırda çitli çayır, çölde sazlı kum, sıcak ülkede kumsal; ağaçlar da yerine göredir (köknar, kavak, servi, çam,
+  palmiye). Kar yağan yerde kumsal olmaz. Mesaj kutusu bu çimin (ya da kumun) üstünde durur; iki
   ayar aynı resmi çizer, `world` yengeçlerin sahnesini de oraya koyar. Üslup tektir: düz tonlu büyük biçimler, tek
   ışık yönü, yerde piksel küçük şeyler; bulanıklık ve siyah siluet yoktur.
   **Mevsim:** kışın ağaçlar çıplak, çim soluk, gök açık ve gridir; baharda erguvan ve lale, yazın gür yaprak, güzün
@@ -280,7 +285,7 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   üstünde başlar: kıpırdayan her şey pencereyi yeniden boyattığı için hareketler aynı anda olur.
   **Gelip geçenler** (`backdrop-alive.ts`): yunuslar elli saniyede bir iki kez sıçrar, açıkta bir balina üç dakikada bir
   soluk verip kuyruğunu gösterir, kış dışında kimi gün bir balon süzülür, 60. enlemin kuzeyinde kimi kış gecesi kutup
-  ışığı iner. İstanbul'a balina, balon ve kutup ışığı gelmez. Görünmedikleri sürede
+  ışığı iner. Şehirlere balina, balon ve kutup ışığı gelmez; göl, nehir ve vahada yunus da yoktur. Görünmedikleri sürede
   hiçbir şey boyatmazlar; fırtınada ve siste gelmezler.
   **Hareket (kural D):** dalga kıyıya doğru uzar ve hızlanır, kabaran dalga sahile yuvarlanıp gelgit en yüksekken kırılır, yel değirmeni rüzgâr
   kadar döner, köyün bacaları tüter, palmiyeler rüzgârla eğilir,

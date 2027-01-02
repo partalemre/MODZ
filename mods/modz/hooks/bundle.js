@@ -13564,7 +13564,11 @@ function touchedOf(card, now) {
   return card.tone === "live" ? now : -1;
 }
 
-const isBeach = (sky) => sky.where === "tropic";
+const WHERES = ["istanbul", "ankara", "izmir", "london", "paris", "berlin", "newyork", "sanfrancisco", "tokyo", "tropic", "north", "desert", "mountain", "plain", "coast"];
+const GROUNDS = { tropic: "beach", desert: "sand", mountain: "meadow", plain: "meadow", north: "meadow" };
+const groundOf = (sky) => GROUNDS[sky.where ?? "coast"] ?? "park";
+const isBeach = (sky) => groundOf(sky) === "beach";
+const isSandy = (sky) => isBeach(sky) || groundOf(sky) === "sand";
 const isWhite = (sky) => sky.isWhite ?? sky.weather === "snow";
 const DAY_MS = 86400000;
 const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
@@ -13871,7 +13875,7 @@ const PINE = { c: 0.05, h: 152, share: 0.75 };
 const BLOOM = { c: 0.1, h: 355, share: 0.75 };
 const HAZE = 0.1;
 const LOST = 0.7;
-function named$1(hour, phase, { grown, isLost, isBeach }) {
+function named$1(hour, phase, { grown, isLost, isSandy }) {
   const { sky, isle, sea, sand, leaf } = hour;
   const far = (hex) => mix(hex, sky[2], 0.45);
   const over = (hex) => mix(hex, sky[3], isLost ? LOST : HAZE);
@@ -13917,7 +13921,7 @@ function named$1(hour, phase, { grown, isLost, isBeach }) {
     sail: mix(hour.lit, "#8c8a84", 0.5),
     lamp: hour.lamp,
     bloom: towards(mix(hour.roof, hour.foam, 0.6), BLOOM, BLOOM.share),
-    wood: isBeach ? mix(sand[2], "#14131a", 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45),
+    wood: isSandy ? mix(sand[2], "#14131a", 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45),
     bird: mix(hour.belly, "#14131a", 0.35),
     stone0: over(stone),
     stone1: over(mix(stone, hour.belly, 0.42)),
@@ -13939,7 +13943,7 @@ function inksSeen(sky, scheme) {
   const weathered = inWeather(inSeason(HOURS[sky.phase], sky.season ?? "summer", sky.phase), sky.weather, sky.phase);
   const snowed = isWhite(sky) ? inSnow(weathered, sky.phase) : weathered;
   const grown = inWeather(HOURS[sky.phase], sky.weather, sky.phase).leaf;
-  const inks = named$1(isBeach(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === "fog", isBeach: isBeach(sky) });
+  const inks = named$1(isSandy(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === "fog", isSandy: isSandy(sky) });
   return Object.fromEntries(INK_NAMES.map((name) => [name, scheme === "light" ? pastel(inks[name]) : LIGHTS.includes(name) || TOWN.includes(name) ? inks[name] : calm(inks[name])]));
 }
 const AA = 4.5;
@@ -14084,9 +14088,90 @@ function palm(x, y, size, lean, late) {
     return `M0 0Q${n1(mx)} ${n1(my - size * 0.07)} ${n1(ex)} ${n1(ey)}Q${n1(mx * 0.9)} ${n1(my + size * 0.1)} 0 0z`;
   };
   const tone = (ink, from, to) => `<path class="f-${ink}" d="${FRONDS.slice(from, to).map((deg, k) => frond(deg, from + k)).join("")}"/>`;
-  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g class="b-palm" style="animation-delay:-${n1(late)}s">${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
+  return `<g transform="translate(${x},${n1(-y)})"><ellipse class="f-sand2" cx="${n1(size * 0.2)}" cy="5" rx="${n1(size * 0.3)}" ry="4"/><path class="s-wood" fill="none" stroke-width="${n1(size * 0.07)}" stroke-linecap="round" d="M0 4Q${n1(lean * size * 0.02)} ${n1(-size * 0.6)} ${n1(tx)} ${n1(ty)}"/><g transform="translate(${n1(tx)},${n1(ty)})"><g${late === undefined ? "" : ` class="b-palm" style="animation-delay:-${n1(late)}s"`}>${tone("leaf2", 0, 3)}${tone("leaf1", 3, 5)}${tone("leaf0", 5, 7)}</g></g></g>`;
 }
 const palms = (sand) => PALMS$1.map(([x, size, lean], i) => palm(x, sand(x) - 10, size, lean, onBeat(rnd(i, 61) * 4))).join("");
+
+const EIGHTHS = 8;
+function litPart(phase, r) {
+  if (phase === 0)
+    return "";
+  if (phase === EIGHTHS / 2)
+    return `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+  const isGrowing = phase < EIGHTHS / 2;
+  const turn = Math.cos(2 * Math.PI * phase / EIGHTHS);
+  const edge = Math.abs(turn * r).toFixed(1);
+  const isCrescent = turn > 0;
+  return `M0 ${-r}A${r} ${r} 0 0 ${isGrowing ? 1 : 0} 0 ${r}A${edge} ${r} 0 0 ${isGrowing === isCrescent ? 0 : 1} 0 ${-r}z`;
+}
+
+const LETTERS = {
+  l: "leaf0",
+  m: "leaf1",
+  d: "leaf2",
+  s: "sand0",
+  t: "sand1",
+  u: "sand2",
+  w: "foam",
+  h: "house",
+  r: "roof",
+  p: "bloom",
+  k: "wood",
+  b: "stone1",
+  c: "stone0",
+  i: "lit",
+  y: "lamp",
+  a: "shallow",
+  x: "iron",
+  g: "pool"
+};
+const LOW = {
+  tuft: ["....l....", ".l..l..m.", ".l..lm.m.", "dl.lmm.md", ".lmlmdmd.", "..lmmdd..", "...mdd..."],
+  sprig: ["..l..", "l.l.m", "lmlmd", ".mdd."],
+  shell: ["..w..", ".wpw.", "wpwpw", ".www."],
+  conch: ["....ww", ".wwwpw", "wwpppw", ".ww..."],
+  star: ["..r..", ".rrr.", "rrrrr", ".r.r."],
+  pebbles: [".cc....", "cccb.c.", "bbbbccb"],
+  rock: ["....cccc....", "..ccccccb...", ".ccccccbbb..", ".cccccbbbbcb", "cccccbbbbbbb"],
+  drift: [".........kk.", "kk...kkkkk..", ".kkkkkkkk...", "uukkkuuuuuu."],
+  flower: [".p...", "pyp.p", ".p.pyp", ".l..p", ".ll.l", "..ll."],
+  ripple: ["uuuuuuuuuuu"],
+  tulip: [".r.r.", ".rrr.", ".rrr.", "..m..", "m.m.m", ".mmm."],
+  daisy: [".w...", "wyw.w", ".w.wyw", ".m..w", ".mm.m", "..mm."],
+  leaves: ["...y....", ".ry..r..", "rrr.yrl.", ".r.yyll."],
+  cone: ["..k..", ".kuk.", "kukuk", ".kuk.", "..k.."],
+  twig: [".......k..", "k..kkkkk..", ".kkk...kk.", "kk.......k"],
+  blades: ["u...u.....u", ".u.u.u...u.", ".uuuuuu.uu."],
+  puddle: ["..ggggggg...", "gggwwwgggggg", ".ggggggwwgg."]
+};
+const SNOWED = ["tuft", "rock", "drift", "sprig", "twig"];
+const WARM = ["spring", "summer", undefined];
+const IN_SEASON = { spring: ["tulip", "daisy"], summer: ["daisy", "flower"], autumn: ["leaves", "cone"], winter: ["cone", "sprig"] };
+const IN_PARK = {
+  shell: (season) => IN_SEASON[season][0],
+  star: (season) => IN_SEASON[season][0],
+  conch: (season) => IN_SEASON[season][1],
+  drift: () => "twig",
+  ripple: () => "blades"
+};
+const IN_SAND = { shell: "pebbles", star: "rock", conch: "pebbles", drift: "twig", flower: "sprig" };
+function lying(thing, sky) {
+  const isWet = sky.weather === "rain" || sky.weather === "storm";
+  const ground = groundOf(sky);
+  const own = ground === "beach" ? thing : ground === "sand" ? IN_SAND[thing] ?? thing : isWet && thing === "ripple" ? "puddle" : IN_PARK[thing]?.(sky.season ?? "summer") ?? thing;
+  if (isWhite(sky))
+    return SNOWED.includes(own) ? own : undefined;
+  return own === "flower" && !WARM.includes(sky.season) ? "sprig" : own;
+}
+
+const BOATS = [{ seconds: 420, late: 190, down: 18, size: 1.15 }, { seconds: 640, late: 250, down: 5, size: 0.6 }];
+const isOut = (sky) => sky.weather !== "storm" && !(sky.weather === "snow" && sky.wind === 2);
+function boat(which, sky, timing) {
+  if (!isOut(sky))
+    return "";
+  const { late, down, size, seconds } = BOATS[which];
+  return `<g class="b-boat${which}" style="animation-delay:-${(timing.seconds + late) % seconds}s"><g transform="translate(0,${-SEA + down}) scale(${size})"><g class="b-bob"><path class="f-roof" d="M-17 0h36l-7 9h-23z"/><path class="f-sail" d="M1-44V-4h22z"/><path class="f-cloud" d="M-2-38V-4h-15z"/>${timing.isLit ? '<circle class="f-lamp" cx="14" cy="-3" r="2.6"/>' : ""}</g></g></g>`;
+}
 
 const box = (x, up, wide, tall) => `M${n1(x)} ${n1(-up)}v${n1(-tall)}h${n1(wide)}v${n1(tall)}z`;
 const dome = (x, up, r, tall) => `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(2 * r)} 0z`;
@@ -14113,233 +14198,6 @@ function sheet() {
     },
     svg: () => [...held.values()].sort((a, b) => a.layer - b.layer).map(({ open, d }) => d.length === 0 ? "" : `${open} d="${short$1(d.join(""))}"/>`).join("")
   };
-}
-
-const OLD = { from: 40, to: 940 };
-const GALATA = { from: 1052, to: 1322, tower: 1176 };
-const BRIDGE = { from: 1300, near: 1392, far: 1846, to: 1990, deck: 60, tall: 150 };
-const AT = { haze: 0, hill: 1, trees: 2, back: 3, body: 4, shade: 5, roof: 6, lit: 7, front: 8, lamps: 9 };
-function minaret(to, { x, tall, wide = 4.2, galleries = 2, layer = AT.front }, up) {
-  to.add(layer, "stone0", box(x - wide / 2, up, wide, tall), ...times(galleries, (i) => box(x - wide / 2 - 1.2, up + tall * (0.58 + 0.2 * i), wide + 2.4, 2.2)));
-  to.add(layer + 0.1, "stone1", box(x + wide * 0.1, up, wide * 0.4, tall));
-  to.add(layer + 0.1, "dome1", spire(x, up + tall, wide + 1, 13), box(x - 0.4, up + tall + 12, 0.8, 4));
-}
-function cupola(to, x, up, r, tall, layer = AT.roof) {
-  to.add(layer, "dome1", dome(x, up, r, tall));
-  to.add(layer + 0.1, "dome0", `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(r)} ${n1(-tall)}q${n1(-r * 0.12)} ${n1(tall * 0.5)} ${n1(r * 0.1)} ${n1(tall)}z`);
-  if (r > 8)
-    to.add(layer, "lamp", box(x - 0.6, up + tall - 0.5, 1.2, 5), disc(x, up + tall + 5, 1.3));
-}
-function wall(to, at, isLit) {
-  const { x, up, wide, tall, windows = 0, isRose = false } = at;
-  to.add(AT.body, isRose ? "rose0" : "stone0", box(x - wide / 2, up, wide, tall));
-  to.add(AT.shade, isRose ? "rose1" : "stone1", box(x + wide * 0.3, up, wide * 0.2, tall));
-  if (windows > 0)
-    to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(windows, (i) => `M${n1(x - wide / 2 + wide * (i + 0.5) / windows - 1)} ${n1(-up - tall * 0.28)}v${n1(-tall * 0.34)}a1 1 0 0 1 2 0v${n1(tall * 0.34)}z`));
-}
-function blueMosque(to, x, up, isLit) {
-  for (const [dx, tall] of [[-34, 92], [34, 92]])
-    minaret(to, { x: x + dx, tall, layer: AT.back }, up);
-  wall(to, { x, up, wide: 132, tall: 20, windows: 17 }, isLit);
-  wall(to, { x, up: up + 20, wide: 92, tall: 13, windows: 11 }, isLit);
-  wall(to, { x, up: up + 33, wide: 52, tall: 12, windows: 9 }, isLit);
-  for (const dx of [-54, -42, 42, 54])
-    cupola(to, x + dx, up + 20, 6, 6);
-  for (const dx of [-32, 32])
-    cupola(to, x + dx, up + 32, 14, 13);
-  for (const dx of [-29, 29])
-    cupola(to, x + dx, up + 45, 4, 6, AT.lit);
-  cupola(to, x, up + 45, 26, 23, AT.lit);
-  for (const [dx, tall] of [[-88, 76], [-64, 98], [64, 98], [88, 76]])
-    minaret(to, { x: x + dx, tall, galleries: tall > 80 ? 3 : 2 }, up);
-}
-function ayasofya(to, x, up, isLit) {
-  wall(to, { x, up, wide: 124, tall: 24, windows: 13, isRose: true }, isLit);
-  wall(to, { x, up: up + 24, wide: 84, tall: 16, windows: 8, isRose: true }, isLit);
-  for (const dx of [-47, 47])
-    cupola(to, x + dx, up + 24, 11, 9);
-  for (const dx of [-36, 36]) {
-    to.add(AT.lit, "rose0", box(x + dx - 7, up, 14, 44));
-    to.add(AT.lit + 0.1, "rose1", box(x + dx + 2, up, 5, 44));
-  }
-  to.add(AT.body, "rose0", box(x - 30, up + 40, 60, 9));
-  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(13, (i) => box(x - 27 + i * 4.3, up + 42, 1.8, 5)));
-  cupola(to, x, up + 49, 31, 21, AT.lit);
-  for (const [dx, tall] of [[-76, 78], [-60, 84], [60, 84], [76, 78]])
-    minaret(to, { x: x + dx, tall, wide: 5.6, galleries: 1 }, up);
-}
-function palace(to, x, up, isLit) {
-  for (const [dx, wide, tall] of [[-62, 40, 11], [-18, 38, 14], [30, 48, 11]]) {
-    wall(to, { x: x + dx, up, wide, tall, windows: Math.round(wide / 7) }, isLit);
-    to.add(AT.roof, "dome1", `M${n1(x + dx - wide / 2 - 2)} ${n1(-up - tall)}l5-6h${n1(wide - 6)}l5 6z`);
-  }
-  to.add(AT.roof, "stone1", ...times(7, (i) => box(x - 44 + i * 8, up + 16, 2.4, 9)));
-  to.add(AT.lit, "stone0", box(x + 2, up, 13, 42));
-  to.add(AT.lit + 0.1, "stone1", box(x + 10, up, 5, 42));
-  to.add(AT.lit + 0.1, isLit ? "lamp" : "dome1", ...[4.5, 8.5, 12].map((dx) => box(x + dx, up + 32, 1.8, 7)));
-  to.add(AT.lit + 0.1, "dome1", spire(x + 8.5, up + 42, 16, 24));
-}
-function farMosque(to, x, size) {
-  const up = 26 * size;
-  to.add(AT.haze, "isle0", `M${n1(x - 150 * size)} 0q${n1(70 * size)} ${n1(-up * 1.2)} ${n1(150 * size)} ${n1(-up * 1.1)}t${n1(150 * size)} ${n1(up * 1.1)}z`);
-  to.add(AT.haze, "isle0", box(x - 30 * size, up * 0.9, 60 * size, 16 * size), box(x - 18 * size, up * 0.9, 36 * size, 27 * size), dome(x, up * 0.9 + 26 * size, 18 * size, 17 * size));
-  to.add(AT.haze, "isle0", ...[-44, -32, 32, 44].flatMap((dx) => [box(x + dx * size - 1, up * 0.8, 2, 58 * size), spire(x + dx * size, up * 0.8 + 58 * size, 3, 8 * size)]));
-}
-const ridgeAt = (x) => {
-  const t = (x - OLD.from) / (OLD.to - OLD.from);
-  const ends = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.09);
-  return Math.max(0, ends) ** 0.6 * (24 + 5 * Math.sin(x / 71) + 3 * Math.sin(x / 29));
-};
-const ridge = (from, to, high) => {
-  const count = Math.round((to - from) / 22);
-  return `M${from} 0${times(count + 1, (i) => `L${n1(from + (to - from) * i / count)} ${n1(-high(from + (to - from) * i / count))}`).join("")}V0z`;
-};
-function house(to, at, { isLit, isSmall }) {
-  const { x, up, wide, tall, seed } = at;
-  const isRose = rnd(seed, 51) < 0.45;
-  const layer = AT.back + 0.3;
-  to.add(layer, isRose ? "rose0" : "stone0", box(x, up, wide, tall));
-  to.add(layer, isRose ? "rose1" : "stone1", box(x + wide * 0.68, up, wide * 0.32, tall));
-  to.add(layer, "roof", `M${n1(x - 1)} ${n1(-up - tall)}l2-3h${n1(wide - 2)}l2 3z`);
-  const [across, down] = [Math.max(1, Math.floor(wide / 5)), Math.max(1, Math.floor(tall / 7))];
-  if (isSmall)
-    return;
-  const isOn = (row, end) => isLit ? Math.floor(rnd(seed + row, 52 + end) * 2.2) : 0;
-  const rows = times(down, (i) => ({ y: up + tall - 4.1 - i * 7, from: isOn(i, 0), to: across - isOn(i, 7) })).filter((row) => row.to > row.from);
-  to.draw(layer + 0.2, isLit ? "lamp" : "dome1", { wide: 2.8, dash: "1.7 3.3" }, ...rows.map((row) => `M${n1(x + 1.8 + row.from * 5)} ${n1(-row.y)}h${n1((row.to - row.from) * 5 - 3.3)}`));
-}
-function oldCity(to, light) {
-  const { isLit } = light;
-  to.add(AT.hill, "isle2", ridge(OLD.from, OLD.to, ridgeAt));
-  const gardens = times(74, (i) => ({ x: OLD.from + 24 + i * 11.2, up: ridgeAt(OLD.from + 24 + i * 11.2) + rnd(i, 53) * 3, r: rnd(i, 54) }));
-  to.rounds(AT.trees, "pine1", ...gardens.map(({ x, up, r }) => ({ x, up: up - 2, r: 5 + r * 4 })));
-  to.rounds(AT.trees + 0.1, "pine0", ...gardens.map(({ x, up, r }) => ({ x: x - 2, up: up + 1, r: 3 + r * 3 })));
-  for (const [from, to_] of [[96, 418], [616, 628], [786, 800]])
-    for (let x = from, i = from;x < to_; i += 1) {
-      const wide = 9 + rnd(i, 55) * 9;
-      house(to, { x, up: ridgeAt(x) * (0.45 + rnd(i, 56) * 0.4), wide, tall: 8 + rnd(i, 57) * 8, seed: i }, light);
-      x += wide + 1 + rnd(i, 58) * 5;
-    }
-  blueMosque(to, 520, 20, isLit);
-  ayasofya(to, 706, 21, isLit);
-  palace(to, 862, 24, isLit);
-  to.add(AT.front, "stone1", box(OLD.from + 20, 0, OLD.to - OLD.from - 44, 5.5), ...times(13, (i) => box(OLD.from + 40 + i * 64, 0, 9, 10)));
-}
-const hillAt = (x) => {
-  const t = (x - GALATA.from) / (GALATA.to - GALATA.from);
-  return 44 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.8;
-};
-function galata(to, light) {
-  const { isLit } = light;
-  to.add(AT.hill, "isle2", ridge(GALATA.from, GALATA.to, hillAt));
-  for (const [row, share] of [0.86, 0.5, 0.06].entries())
-    for (let x = GALATA.from + 8 + row * 2, i = row * 40;x < GALATA.to - 14; i += 1) {
-      const wide = 10 + rnd(i, 61) * 8;
-      const tall = 13 + rnd(i, 62) * 11;
-      if (rnd(i, 63) > 0.1)
-        house(to, { x, up: hillAt(x + wide / 2) * share, wide, tall, seed: 200 + i }, light);
-      else
-        to.add(AT.back + 0.3, "pine0", disc(x + wide / 2, hillAt(x) * share + 6, 7));
-      x += wide + 0.5;
-    }
-  const [x, up] = [GALATA.tower, hillAt(GALATA.tower) - 4];
-  to.add(AT.body, "stone0", `M${x - 14} ${n1(-up)}l1.6-62h24.8l1.6 62z`, box(x - 15.5, up + 62, 31, 4), box(x - 11, up + 66, 22, 15), box(x - 13, up + 81, 26, 3));
-  to.add(AT.shade, "stone1", `M${x + 4} ${n1(-up)}v-62h8.4l1.6 62z`, box(x + 4, up + 62, 11.5, 4), box(x + 4, up + 66, 7, 15), box(x + 4, up + 81, 9, 3));
-  to.add(AT.roof, "dome1", spire(x, up + 84, 29, 33), box(x - 0.6, up + 116, 1.2, 8));
-  to.add(AT.roof + 0.1, "dome0", `M${x - 14.5} ${n1(-up - 84)}l14.5-33 1 33z`);
-  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(5, (i) => `M${n1(x - 9.4 + i * 4.3)} ${n1(-up - 68)}v-7a1 1 0 0 1 2.2 0v7z`), ...[16, 30, 44].flatMap((h) => [box(x - 7, up + h, 2.2, 4.5), box(x + 1, up + h + 4, 2.2, 4.5)]));
-}
-function bridge(to, light) {
-  const { isLit } = light;
-  const { from, near, far, to: end, deck, tall } = BRIDGE;
-  const side = (x) => Math.min(1, Math.max(0, (x - 1900) / 260)) ** 0.8 * (64 + 14 * Math.sin(x / 190) + 6 * Math.sin(x / 67));
-  to.add(AT.haze, "isle0", `M1010 0q160-40 330-34t300-10 330 12 420-8 800 6V0z`);
-  to.add(AT.hill, "isle2", ridge(1900, 3200, side));
-  to.rounds(AT.trees, "pine1", ...times(70, (i) => ({ x: 1960 + i * 18, up: side(1960 + i * 18) * (0.3 + rnd(i, 64) * 0.7), r: 6 + rnd(i, 65) * 6 })));
-  times(44, (i) => house(to, { x: 1980 + i * 27, up: side(1980 + i * 27) * (0.1 + rnd(i, 66) * 0.6), wide: 12 + rnd(i, 67) * 8, tall: 11 + rnd(i, 68) * 8, seed: 400 + i }, light));
-  const mid = (near + far) / 2;
-  const sag = (x) => deck + 9 + (tall - deck - 12) * ((x - mid) / ((far - near) / 2)) ** 2;
-  to.add(AT.back, "stone1", box(from, deck - 4, end - from, 4.5), ...[1322, 1370, 1880, 1912].map((x) => box(x, 0, 4, deck - 2)));
-  to.draw(AT.back, "stone1", { wide: 0.8, alpha: 0.7 }, ...times(30, (i) => near + 14 + i * 14).filter((x) => x < far - 6).map((x) => line$2(x, deck, x, sag(x))));
-  to.draw(AT.back, "stone0", { wide: 1.8 }, `M${near} ${-tall + 2}Q${mid} ${-(2 * (deck + 9) - tall + 2)} ${far} ${-tall + 2}M${near} ${-tall + 2}L${from + 6} ${-deck}M${far} ${-tall + 2}L${end - 6} ${-deck}`);
-  for (const x of [near, far]) {
-    to.add(AT.back + 0.1, "stone0", box(x - 5, 0, 4, tall), box(x + 3, 0, 4, tall), ...[30, 92, 128].map((up) => box(x - 5, up, 12, 3.5)));
-    to.add(AT.back + 0.2, "stone1", box(x + 5, 0, 2, tall));
-  }
-  if (isLit)
-    to.add(AT.lamps, "lamp", ...times(Math.floor((end - from) / 21), (i) => disc(from + 8 + i * 21, deck + 2, 1.5)), ...[near, far].map((x) => disc(x + 1, tall + 3, 2)));
-}
-function ortakoy(to, isLit) {
-  const x = 1346;
-  to.add(AT.front, "stone0", box(x - 30, 0, 60, 4), box(x - 16, 4, 32, 30));
-  to.add(AT.front + 0.1, "stone1", box(x + 7, 4, 9, 30), box(x + 16, 0, 14, 4));
-  to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...[-12, -5, 2].flatMap((dx) => [`M${x + dx} -8v-9a2 2 0 0 1 4 0v9z`, `M${x + dx} -22v-6a2 2 0 0 1 4 0v6z`]));
-  cupola(to, x, 34, 14, 14, AT.front + 0.3);
-  for (const dx of [-22, 22])
-    minaret(to, { x: x + dx, tall: 56, wide: 3, galleries: 1 }, 4);
-}
-function farShore(sky, isSmall = false) {
-  const to = sheet();
-  const isLit = isLampLit(sky);
-  const light = { isLit, isSmall };
-  farMosque(to, 1012, 0.9);
-  oldCity(to, light);
-  galata(to, light);
-  bridge(to, light);
-  ortakoy(to, isLit);
-  return `<g transform="translate(0,${-SEA})">${to.svg()}</g>`;
-}
-const MAIDEN = { x: 1004, down: 44 };
-function maidenTower(sky) {
-  const to = sheet();
-  const isLit = isLampLit(sky);
-  const glass = isLit ? "lamp" : "dome1";
-  const roof = isWhite(sky) ? "sand1" : "roof";
-  to.add(0, "sea2", oval(0, -5, 86, 6));
-  to.add(1, "belly", `M-74 4q10-12 26-11h96q18 0 26 11z`);
-  to.add(2, "house", box(-58, 4, 112, 11), box(-46, 15, 50, 21), box(36, 15, 14, 13));
-  to.add(3, "stone1", box(-58, 4, 112, 3), box(-8, 15, 12, 21), box(45, 15, 5, 13));
-  to.add(3, roof, "M-50-36l9-9h37l9 9z", "M33-28l10-8 10 8z");
-  to.add(4, glass, ...[-41, -31, -21].map((x) => `M${x}-20v-8a2 2 0 0 1 4 0v8z`));
-  to.add(5, "house", box(2, 15, 26, 52), box(-1, 67, 32, 4), box(5, 71, 20, 14), box(3, 85, 24, 2.5));
-  to.add(6, "stone1", box(18, 15, 10, 52), box(20, 67, 11, 4), box(18, 71, 7, 14));
-  to.add(7, glass, ...[24, 42].map((up) => `M12-${up}v-7a2 2 0 0 1 4 0v7z`), ...[7.5, 13, 18.5].map((x) => box(x, 73, 3.6, 9)));
-  to.add(7, "dome1", `M4-87.5q2-12 11-15 9 3 11 15z`);
-  to.add(8, "dome0", `M4-87.5q2-12 11-15-1 8-3 15z`);
-  to.add(8, "iron", box(14.3, 102, 1.4, 21));
-  to.add(9, "roof", "M15.7-123h14v9h-14z");
-  return `<g transform="translate(${MAIDEN.x},${-SEA + MAIDEN.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-82 2h26m12 3h40m14-2h34m8-2h20"/></g>`;
-}
-const maidenLamp = (sky, isWorking) => isLampLit(sky) || isWorking ? lampOf({ x: MAIDEN.x + 15, up: SEA - MAIDEN.down + 78 }, isLampLit(sky)) : "";
-const FERRY$1 = { seconds: 420, late: 190, down: 15 };
-function ferry(sky, seconds) {
-  if (sky.weather === "storm" || sky.weather === "fog" && sky.phase === "night")
-    return "";
-  const to = sheet();
-  const isLit = isLampLit(sky);
-  const pane = isLit ? "lamp" : "sea2";
-  to.add(0, "iron", "M-60 4h116l6-11h-126z");
-  to.add(1, "house", "M-64-7h132l4-6h-138z", box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9));
-  to.add(2, "stone1", box(-56, 24, 108, 2), box(-48, 36, 86, 2), box(14, 47, 19, 1.6));
-  to.add(3, pane, ...times(16, (i) => box(-50 + i * 6.3, 16, 3.8, 5)), ...times(12, (i) => box(-42 + i * 6.3, 28.5, 3.8, 5)), box(18, 40.5, 11, 4));
-  to.add(4, "lamp", box(-14, 38, 11, 15));
-  to.add(5, "iron", box(-14.5, 51, 12, 5), box(24, 48, 1, 12), box(-40, 38, 1, 12));
-  to.add(5, "roof", "M-39-50h8v5h-8z");
-  const puffs = times(3, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="0" style="animation-delay:-${i * 2}s" d="M-9-60h0"/>`).join("");
-  return `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY$1.late) % FERRY$1.seconds}s"><g transform="translate(0,${-SEA + FERRY$1.down}) scale(.82)">${puffs}<g class="b-bob">${to.svg()}</g><path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`;
-}
-
-const EIGHTHS = 8;
-function litPart(phase, r) {
-  if (phase === 0)
-    return "";
-  if (phase === EIGHTHS / 2)
-    return `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-  const isGrowing = phase < EIGHTHS / 2;
-  const turn = Math.cos(2 * Math.PI * phase / EIGHTHS);
-  const edge = Math.abs(turn * r).toFixed(1);
-  const isCrescent = turn > 0;
-  return `M0 ${-r}A${r} ${r} 0 0 ${isGrowing ? 1 : 0} 0 ${r}A${edge} ${r} 0 0 ${isGrowing === isCrescent ? 0 : 1} 0 ${-r}z`;
 }
 
 const lawnY = (x) => 200 + 4 * Math.sin(x / 310 + 0.6) + 1.5 * Math.sin(x / 97);
@@ -14399,77 +14257,1284 @@ function leafy(to, { x, tall, seed, lean = 0 }, sky) {
     to.rounds(22 + k, ink, ...shown.map((tip, i) => ({ x: tip.x - k * tip.size * 0.16 + (rnd(i, 87) - 0.5) * 5, up: tip.up + k * tip.size * 0.2, r: Math.max(3, tip.size * crown.size * (1 - k * 0.28)) })));
   });
 }
+function stonePine(to, { x, tall, seed }, sky) {
+  const up = lawnY(x) - 6;
+  const reach = tall * 0.44;
+  const top = up + tall * 0.8;
+  to.draw(20, "wood", { wide: tall * 0.042 }, `M${n1(x)} ${n1(-up)}Q${n1(x - tall * 0.05)} ${n1(-up - tall * 0.3)} ${n1(x + tall * 0.02)} ${n1(-up - tall * 0.52)}`);
+  to.draw(20, "wood", { wide: tall * 0.022 }, ...[-0.75, -0.3, 0.25, 0.7].map((k) => `M${n1(x + tall * 0.02)} ${n1(-up - tall * 0.5)}Q${n1(x + k * reach * 0.35)} ${n1(-up - tall * 0.66)} ${n1(x + k * reach)} ${n1(-top)}`));
+  const pads = times(9, (i) => {
+    const k = i / 8 * 2 - 1;
+    return { px: x + k * reach, pu: top + (1 - k * k) * tall * 0.1 + (rnd(seed + i, 88) - 0.5) * 6, r: tall * (0.11 + 0.05 * (1 - k * k)) };
+  });
+  to.add(22, "pine1", ...pads.map(({ px, pu, r }) => oval(px, pu, r * 1.25, r * 0.62)));
+  to.add(23, "pine0", ...pads.map(({ px, pu, r }) => oval(px - r * 0.15, pu + r * 0.24, r, r * 0.38)));
+  if (isWhite(sky))
+    to.add(24, "sand1", ...pads.map(({ px, pu, r }) => oval(px, pu + r * 0.45, r * 0.85, r * 0.16)));
+}
+function bigFir(to, x, tall, isSnowed) {
+  const up = lawnY(x) - 6;
+  to.add(17, "sand2", oval(x + tall * 0.1, up - 2, tall * 0.22, tall * 0.03));
+  to.add(18, "wood", box(x - tall * 0.022, up, tall * 0.044, tall * 0.14));
+  const skirts = 6;
+  times(skirts, (i) => {
+    const foot = up + tall * (0.1 + 0.9 * i / skirts * 0.86);
+    const half = tall * 0.215 * (1 - i / skirts * 0.8);
+    const high = tall / skirts * 1.45;
+    const layer = 19 + i * 0.1;
+    const fringe = times(4, (k) => `l${n1(-half * 0.25)} ${k % 2 === 0 ? n1(-high * 0.1) : n1(high * 0.1)}`).join("");
+    to.add(layer, "pine1", `M${n1(x)} ${n1(-foot - high)}q${n1(half * 0.3)} ${n1(high * 0.62)} ${n1(half)} ${n1(high)}${fringe}${fringe}q${n1(half * 0.7)} ${n1(-high * 0.38)} ${n1(half)} ${n1(-high)}z`);
+    to.add(layer + 0.02, "pine0", `M${n1(x)} ${n1(-foot - high)}q${n1(-half * 0.3)} ${n1(high * 0.62)} ${n1(-half)} ${n1(high)}l${n1(half * 0.55)} ${n1(-high * 0.16)}z`);
+    if (isSnowed)
+      to.add(layer + 0.03, "sand1", `M${n1(x)} ${n1(-foot - high)}q${n1(-half * 0.3)} ${n1(high * 0.62)} ${n1(-half)} ${n1(high)}q${n1(half * 0.66)} ${n1(-high * 0.3)} ${n1(half)} ${n1(-high * 0.62)}q${n1(half * 0.24)} ${n1(high * 0.2)} ${n1(half * 0.55)} ${n1(high * 0.24)}q${n1(-half * 0.4)} ${n1(-high * 0.3)} ${n1(-half * 0.55)} ${n1(-high * 0.62)}z`);
+  });
+}
+const MILD = { frame: "leafy", slim: "cypress", far: "pine" };
+const TEMPERATE = { frame: "leafy", slim: "none", far: "bush" };
+const PLANTED = {
+  ankara: { frame: "leafy", slim: "poplar", far: "fir" },
+  izmir: { frame: "palm", slim: "cypress", far: "pine" },
+  london: TEMPERATE,
+  newyork: TEMPERATE,
+  berlin: { ...TEMPERATE, slim: "fir" },
+  paris: { ...TEMPERATE, slim: "cypress" },
+  sanfrancisco: { frame: "pine", slim: "cypress", far: "bush" },
+  tokyo: { frame: "leafy", slim: "none", far: "pine" },
+  mountain: { frame: "fir", slim: "fir", far: "fir" },
+  north: { frame: "fir", slim: "fir", far: "fir" },
+  plain: { frame: "leafy", slim: "poplar", far: "bush" },
+  desert: { frame: "palm", slim: "none", far: "palm" }
+};
+const plantingOf = (sky) => PLANTED[sky.where ?? "coast"] ?? MILD;
 function loneTree(sky) {
   const to = sheet();
   const tree = { x: 1488, tall: 236, seed: 11, lean: 0.06 };
-  leafy(to, tree, sky);
-  return `<g transform="translate(${-tree.x},${n1(lawnY(tree.x) - 8)})">${to.svg()}</g>`;
+  const { frame } = plantingOf(sky);
+  if (frame === "leafy")
+    leafy(to, tree, sky);
+  if (frame === "pine")
+    stonePine(to, tree, sky);
+  if (frame === "fir")
+    bigFir(to, tree.x, tree.tall, isWhite(sky));
+  return `<g transform="translate(${-tree.x},${n1(lawnY(tree.x) - 8)})">${frame === "palm" ? palm(tree.x, lawnY(tree.x) - 10, 170, -0.7) : to.svg()}</g>`;
 }
 
-const LETTERS = {
-  l: "leaf0",
-  m: "leaf1",
-  d: "leaf2",
-  s: "sand0",
-  t: "sand1",
-  u: "sand2",
-  w: "foam",
-  h: "house",
-  r: "roof",
-  p: "bloom",
-  k: "wood",
-  b: "stone1",
-  c: "stone0",
-  i: "lit",
-  y: "lamp",
-  a: "shallow",
-  x: "iron",
-  g: "pool"
+const AT = { haze: 0, hill: 1, trees: 2, back: 3, body: 4, shade: 5, roof: 6, lit: 7, front: 8, lamps: 9 };
+const RIDGE_STEP = 22;
+const ridge = (from, to, high, step = RIDGE_STEP) => {
+  const count = Math.round((to - from) / step);
+  return `M${from} 0${times(count + 1, (i) => `L${n1(from + (to - from) * i / count)} ${n1(-high(from + (to - from) * i / count))}`).join("")}V0z`;
 };
-const LOW = {
-  tuft: ["....l....", ".l..l..m.", ".l..lm.m.", "dl.lmm.md", ".lmlmdmd.", "..lmmdd..", "...mdd..."],
-  sprig: ["..l..", "l.l.m", "lmlmd", ".mdd."],
-  shell: ["..w..", ".wpw.", "wpwpw", ".www."],
-  conch: ["....ww", ".wwwpw", "wwpppw", ".ww..."],
-  star: ["..r..", ".rrr.", "rrrrr", ".r.r."],
-  pebbles: [".cc....", "cccb.c.", "bbbbccb"],
-  rock: ["....cccc....", "..ccccccb...", ".ccccccbbb..", ".cccccbbbbcb", "cccccbbbbbbb"],
-  drift: [".........kk.", "kk...kkkkk..", ".kkkkkkkk...", "uukkkuuuuuu."],
-  flower: [".p...", "pyp.p", ".p.pyp", ".l..p", ".ll.l", "..ll."],
-  ripple: ["uuuuuuuuuuu"],
-  tulip: [".r.r.", ".rrr.", ".rrr.", "..m..", "m.m.m", ".mmm."],
-  daisy: [".w...", "wyw.w", ".w.wyw", ".m..w", ".mm.m", "..mm."],
-  leaves: ["...y....", ".ry..r..", "rrr.yrl.", ".r.yyll."],
-  cone: ["..k..", ".kuk.", "kukuk", ".kuk.", "..k.."],
-  twig: [".......k..", "k..kkkkk..", ".kkk...kk.", "kk.......k"],
-  blades: ["u...u.....u", ".u.u.u...u.", ".uuuuuu.uu."],
-  puddle: ["..ggggggg...", "gggwwwgggggg", ".ggggggwwgg."]
-};
-const SNOWED = ["tuft", "rock", "drift", "sprig", "twig"];
-const WARM = ["spring", "summer", undefined];
-const IN_SEASON = { spring: ["tulip", "daisy"], summer: ["daisy", "flower"], autumn: ["leaves", "cone"], winter: ["cone", "sprig"] };
-const IN_PARK = {
-  shell: (season) => IN_SEASON[season][0],
-  star: (season) => IN_SEASON[season][0],
-  conch: (season) => IN_SEASON[season][1],
-  drift: () => "twig",
-  ripple: () => "blades"
-};
-function lying(thing, sky) {
-  const isWet = sky.weather === "rain" || sky.weather === "storm";
-  const own = isBeach(sky) ? thing : isWet && thing === "ripple" ? "puddle" : IN_PARK[thing]?.(sky.season ?? "summer") ?? thing;
-  if (isWhite(sky))
-    return SNOWED.includes(own) ? own : undefined;
-  return own === "flower" && !WARM.includes(sky.season) ? "sprig" : own;
+const mound = (x, { from, to, tall, soft = 0.8 }) => tall * Math.sin(Math.PI * Math.max(0, Math.min(1, (x - from) / (to - from)))) ** soft;
+function trees(to, { from, every, count, seed, high, size = 7, layer = AT.trees }) {
+  const all = times(count, (i) => {
+    const x = from + i * every + (rnd(i, seed) - 0.5) * every * 0.6;
+    return { x, up: high(x) + rnd(i, seed + 1) * 3, r: size * (0.7 + rnd(i, seed + 2) * 0.6) };
+  });
+  to.rounds(layer, "pine1", ...all.map(({ x, up, r }) => ({ x, up: up - 2, r })));
+  to.rounds(layer + 0.1, "pine0", ...all.map(({ x, up, r }) => ({ x: x - 2, up: up + 1, r: r * 0.66 })));
+}
+function house(to, at, { isLit, isSmall }) {
+  const { x, up, wide, tall, seed, isRose = rnd(seed, 51) < 0.45, roof = "roof" } = at;
+  const layer = AT.back + 0.3;
+  to.add(layer, isRose ? "rose0" : "stone0", box(x, up, wide, tall));
+  to.add(layer, isRose ? "rose1" : "stone1", box(x + wide * 0.68, up, wide * 0.32, tall));
+  to.add(layer, roof, `M${n1(x - 1)} ${n1(-up - tall)}l2-3h${n1(wide - 2)}l2 3z`);
+  const [across, down] = [Math.max(1, Math.floor(wide / 5)), Math.max(1, Math.floor(tall / 7))];
+  if (isSmall)
+    return;
+  const isOn = (row, end) => isLit ? Math.floor(rnd(seed + row, 52 + end) * 2.2) : 0;
+  const rows = times(down, (i) => ({ y: up + tall - 4.1 - i * 7, from: isOn(i, 0), to: across - isOn(i, 7) })).filter((row) => row.to > row.from);
+  to.draw(layer + 0.2, isLit ? "lamp" : "dome1", { wide: 2.8, dash: "1.7 3.3" }, ...rows.map((row) => `M${n1(x + 1.8 + row.from * 5)} ${n1(-row.y)}h${n1((row.to - row.from) * 5 - 3.3)}`));
+}
+function street(to, { from, to: end, up, wide, tall, seed, gap = 1, ...more }, light) {
+  for (let x = from, i = seed;x < end; i += 1) {
+    const w = wide[0] + rnd(i, 55) * (wide[1] - wide[0]);
+    house(to, { x, up: up(x + w / 2), wide: w, tall: tall[0] + rnd(i, 57) * (tall[1] - tall[0]), seed: i, ...more }, light);
+    x += w + gap * (0.4 + rnd(i, 58) * 1.2);
+  }
+}
+function slab(to, layer, stuff, { x, up, wide, tall, dark = 0.36 }) {
+  to.add(layer, `${stuff}0`, box(x, up, wide, tall));
+  to.add(layer + 0.1, `${stuff}1`, box(x + wide * (1 - dark), up, wide * dark, tall));
+}
+function panes(to, layer, { x, up, wide, tall, seed, every = 5 }, { isLit, isSmall }) {
+  if (isSmall)
+    return;
+  const columns = Math.max(1, Math.floor((wide - 2) / every));
+  const first = x + (wide - (columns - 1) * every) / 2;
+  to.draw(layer, isLit ? "lamp" : "dome1", { wide: 2, dash: "2.4 3.6" }, ...times(columns, (i) => {
+    const [from, end] = isLit ? [rnd(seed + i, 74) * 0.5, 0.55 + rnd(seed + i, 75) * 0.45] : [0, 1];
+    const floors = Math.floor((tall - 5) / 6);
+    const [low, high] = [Math.floor(from * floors), Math.ceil(end * floors)];
+    return `M${n1(first + i * every)} ${n1(-up - 3 - low * 6)}v${n1(-(high - low) * 6 + 3.6)}`;
+  }));
+}
+function block(to, { stuff, layer = AT.back + 0.3, ...at }, light) {
+  slab(to, layer, stuff, at);
+  panes(to, layer + 0.2, at, light);
+}
+function blocks(to, { from, to: end, tall, seed, layer, wide = [15, 30], stuffs = ["stone", "dome", "rose"] }, light) {
+  for (let x = from, i = seed;x < end; i += 1) {
+    const w = Math.round(wide[0] + rnd(i, 76) * (wide[1] - wide[0]));
+    const high = Math.round(tall(x + w / 2) * (0.62 + rnd(i, 77) * 0.5));
+    const stuff = stuffs[Math.floor(rnd(i, 78) * stuffs.length)] ?? "stone";
+    block(to, { x: Math.round(x), up: 0, wide: w, tall: high, seed: i, stuff, ...layer === undefined ? {} : { layer } }, light);
+    if (rnd(i, 79) < 0.3)
+      to.add((layer ?? AT.back + 0.3) - 0.1, "dome1", box(x + w * 0.3, high, w * 0.34, 5));
+    x += w + 1 + rnd(i, 80) * 4;
+  }
+}
+function farTown(to, { from, to: end, tall, seed }) {
+  let d = `M${from} 0`;
+  for (let x = from, i = seed;x < end; i += 1) {
+    const w = Math.round(12 + rnd(i, 81) * 20);
+    d += `V${Math.round(-tall(x) * (0.55 + rnd(i, 82) * 0.6))}h${w}`;
+    x += w;
+  }
+  to.add(AT.haze, "isle0", `${d}V0z`);
+}
+function minaret(to, { x, tall, wide = 4.2, galleries = 2, layer = AT.front }, up) {
+  to.add(layer, "stone0", box(x - wide / 2, up, wide, tall), ...times(galleries, (i) => box(x - wide / 2 - 1.2, up + tall * (0.58 + 0.2 * i), wide + 2.4, 2.2)));
+  to.add(layer + 0.1, "stone1", box(x + wide * 0.1, up, wide * 0.4, tall));
+  to.add(layer + 0.1, "dome1", spire(x, up + tall, wide + 1, 13), box(x - 0.4, up + tall + 12, 0.8, 4));
+}
+function cupola(to, x, up, r, tall, layer = AT.roof) {
+  to.add(layer, "dome1", dome(x, up, r, tall));
+  to.add(layer + 0.1, "dome0", `M${n1(x - r)} ${n1(-up)}a${n1(r)} ${n1(tall)} 0 0 1 ${n1(r)} ${n1(-tall)}q${n1(-r * 0.12)} ${n1(tall * 0.5)} ${n1(r * 0.1)} ${n1(tall)}z`);
+  if (r > 8)
+    to.add(layer, "lamp", box(x - 0.6, up + tall - 0.5, 1.2, 5), disc(x, up + tall + 5, 1.3));
+}
+const arch = (x, up, wide, tall) => `M${n1(x)} ${n1(-up)}v${n1(-tall + wide / 2)}a${n1(wide / 2)} ${n1(wide / 2)} 0 0 1 ${n1(wide)} 0v${n1(tall - wide / 2)}z`;
+function wall(to, at, isLit) {
+  const { x, up, wide, tall, windows = 0, isRose = false } = at;
+  to.add(AT.body, isRose ? "rose0" : "stone0", box(x - wide / 2, up, wide, tall));
+  to.add(AT.shade, isRose ? "rose1" : "stone1", box(x + wide * 0.3, up, wide * 0.2, tall));
+  if (windows > 0)
+    to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(windows, (i) => `M${n1(x - wide / 2 + wide * (i + 0.5) / windows - 1)} ${n1(-up - tall * 0.28)}v${n1(-tall * 0.34)}a1 1 0 0 1 2 0v${n1(tall * 0.34)}z`));
+}
+function hungDeck(to, { from, near, far, to: end, deck, tall, ink, cable, every = 14 }, { isLit }) {
+  const mid = (near + far) / 2;
+  const sag = (x) => deck + 9 + (tall - deck - 12) * ((x - mid) / ((far - near) / 2)) ** 2;
+  to.add(AT.back, ink, box(from, deck - 4, end - from, 4.5));
+  to.draw(AT.back, ink, { wide: 0.8, alpha: 0.7 }, ...times(Math.ceil((far - near) / every), (i) => near + every * (i + 1)).filter((x) => x < far - 6).map((x) => line$2(x, deck, x, sag(x))));
+  to.draw(AT.back, cable, { wide: 1.8 }, `M${near} ${-tall + 2}Q${mid} ${-(2 * (deck + 9) - tall + 2)} ${far} ${-tall + 2}M${near} ${-tall + 2}L${from + 6} ${-deck}M${far} ${-tall + 2}L${end - 6} ${-deck}`);
+  if (isLit)
+    to.add(AT.lamps, "lamp", ...times(Math.floor((end - from) / 21), (i) => disc(from + 8 + i * 21, deck + 2, 1.5)), ...[near, far].map((x) => disc(x + 1, tall + 3, 2)));
+}
+function arched(to, { from, to: end, count, deck, stuff, layer = AT.front }, { isLit }) {
+  const each = (end - from) / count;
+  const pier = 11;
+  const r = (each - pier) / 2;
+  const high = deck - 7;
+  const bays = times(count, (i) => from + i * each + pier / 2);
+  const foot = bays.map((x) => `L${n1(x)} 0V${n1(-high * 0.25)}a${n1(r)} ${n1(high * 0.75)} 0 0 1 ${n1(2 * r)} 0V0`).join("");
+  to.add(layer, `${stuff}0`, `M${n1(from)} ${n1(-deck)}V0${foot}H${n1(end)}V${n1(-deck)}z`);
+  to.add(layer + 0.1, `${stuff}1`, box(from, deck - 4.5, end - from, 1.6), ...bays.map((x) => `M${n1(x + 2 * r)} 0V${n1(-high * 0.25)}a${n1(r)} ${n1(high * 0.75)} 0 0 0 ${n1(-r * 0.5)} ${n1(-high * 0.65)}q${n1(r * 0.2)} ${n1(high * 0.3)} ${n1(r * 0.16)} ${n1(high * 0.9)}z`));
+  if (isLit)
+    to.add(AT.lamps, "lamp", ...times(count + 1, (i) => disc(from + i * each, deck + 6, 1.8)));
+  to.add(layer, "iron", ...times(count + 1, (i) => box(from + i * each - 0.5, deck, 1, 6)));
 }
 
-const BOATS = [{ seconds: 420, late: 190, down: 18, size: 1.15 }, { seconds: 640, late: 250, down: 5, size: 0.6 }];
-const isOut = (sky) => sky.weather !== "storm" && !(sky.weather === "snow" && sky.wind === 2);
-function boat(which, sky, timing) {
-  if (!isOut(sky))
+function bank(to, { from, to: end, seed, size = 5.5, gaps = [] }) {
+  to.add(AT.front + 0.4, "stone1", box(from, 0, end - from, 6));
+  const starts = [from, ...gaps.map((gap) => gap[1])];
+  const ends = [...gaps.map((gap) => gap[0]), end];
+  starts.forEach((start, i) => {
+    const wide = (ends[i] ?? end) - start;
+    if (wide < 20)
+      return;
+    trees(to, { from: start + 9, every: 17, count: Math.floor(wide / 17), seed: seed + i, size, layer: AT.front + 0.2, high: () => 8 });
+  });
+}
+const row = (x, up, count, apart, wide, tall) => times(count, (i) => arch(x + i * apart, up, wide, tall));
+const glassOf = (light) => light.isLit ? "lamp" : "dome1";
+function westminster(to, x, light) {
+  const glass = glassOf(light);
+  slab(to, AT.body, "rose", { x, up: 6, wide: 236, tall: 34, dark: 0.1 });
+  to.add(AT.lit, glass, ...row(x + 6, 11, 29, 8, 3.4, 11), ...row(x + 6, 26, 29, 8, 3.4, 9));
+  to.add(AT.shade, "rose1", ...times(15, (i) => box(x + 1 + i * 16, 6, 2, 39)), ...times(15, (i) => spire(x + 2 + i * 16, 45, 4, 8)));
+  to.add(AT.body - 0.1, "dome1", `M${x + 6}-40l10-13h204l10 13z`);
+  slab(to, AT.lit, "rose", { x: x - 10, up: 6, wide: 30, tall: 84 });
+  to.add(AT.lit + 0.2, glass, ...row(x - 5, 22, 3, 8, 4, 22), ...row(x - 5, 56, 3, 8, 4, 22));
+  to.add(AT.lit + 0.2, "rose0", ...[-10, 16].flatMap((dx) => [box(x + dx, 90, 4, 9), spire(x + dx + 2, 99, 5, 9)]));
+  to.add(AT.lit, "iron", box(x + 4.6, 90, 0.9, 24));
+  to.add(AT.lit, "rose0", box(x + 102, 52, 22, 20));
+  to.add(AT.lit + 0.1, "rose1", box(x + 115, 52, 9, 20));
+  to.add(AT.lit + 0.1, "dome1", spire(x + 113, 72, 22, 34));
+  const at = x + 246;
+  slab(to, AT.front, "rose", { x: at, up: 4, wide: 22, tall: 88 });
+  to.add(AT.front + 0.2, "rose1", ...[4, 8.4, 12.8].map((dx) => box(at + dx, 14, 1, 72)));
+  slab(to, AT.front + 0.3, "stone", { x: at - 2, up: 92, wide: 26, tall: 24 });
+  to.add(AT.front + 0.5, "lamp", disc(at + 8.6, 104, 8));
+  to.draw(AT.front + 0.6, "iron", { wide: 1.3 }, `M${at + 8.6}-104v-5.5M${at + 8.6}-104l3.6 2`);
+  to.add(AT.front + 0.3, "rose0", box(at, 116, 22, 9));
+  to.add(AT.front + 0.5, glass, ...row(at + 2, 117, 4, 5, 2.6, 7));
+  to.add(AT.front + 0.4, "dome1", `M${at - 2}-125h26l-7 15h-12z`, box(at + 5, 139, 12, 6), spire(at + 11, 145, 13, 27));
+  to.add(AT.front + 0.5, "dome0", `M${at - 2}-125h13l-1 15h-5z`);
+}
+function eye(to, x, { isLit }) {
+  const [up, r] = [66, 58];
+  const around = (i, count, far) => [x + Math.cos(i / count * 2 * Math.PI) * far, up + Math.sin(i / count * 2 * Math.PI) * far];
+  to.draw(AT.front, "dome1", { wide: 4 }, line$2(x, up, x - 26, 0), line$2(x, up, x + 26, 0));
+  to.draw(AT.front, "stone1", { wide: 0.7, alpha: 0.8 }, ...times(16, (i) => line$2(x, up, ...around(i + 0.5, 16, r))));
+  const ring = (far) => `M${x - far} ${-up}a${far} ${far} 0 1 1 ${2 * far} 0a${far} ${far} 0 1 1 ${-2 * far} 0`;
+  to.draw(AT.front + 0.1, "stone0", { wide: 2.4 }, ring(r));
+  to.draw(AT.front + 0.1, "stone1", { wide: 1 }, ring(r - 5));
+  to.add(AT.front + 0.2, isLit ? "lamp" : "stone0", ...times(28, (i) => disc(...around(i, 28, r + 4), 2.4)), disc(x, up, 4));
+}
+function stPauls(to, x, light) {
+  const glass = glassOf(light);
+  slab(to, AT.body, "stone", { x: x - 66, up: 6, wide: 132, tall: 34, dark: 0.3 });
+  to.add(AT.lit, glass, ...row(x - 60, 12, 15, 8.4, 3.4, 10), ...row(x - 60, 26, 15, 8.4, 3.4, 9));
+  for (const dx of [-58, 42]) {
+    slab(to, AT.lit, "stone", { x: x + dx, up: 34, wide: 16, tall: 34 });
+    to.add(AT.lit + 0.1, "dome1", dome(x + dx + 8, 68, 7, 9), box(x + dx + 7, 76, 2, 7));
+  }
+  slab(to, AT.lit, "stone", { x: x - 25, up: 40, wide: 50, tall: 9 });
+  slab(to, AT.lit, "stone", { x: x - 21, up: 49, wide: 42, tall: 17 });
+  to.add(AT.lit + 0.2, "stone1", ...times(10, (i) => box(x - 20 + i * 4.3, 50, 1.4, 15)));
+  cupola(to, x, 66, 20, 27, AT.lit + 0.3);
+  slab(to, AT.lit + 0.5, "stone", { x: x - 4, up: 91, wide: 8, tall: 11 });
+  to.add(AT.lit + 0.6, "lamp", spire(x, 102, 6, 6), box(x - 0.7, 106, 1.4, 9), box(x - 3, 111, 6, 1.4));
+}
+function cityTowers(to, x, light) {
+  blocks(to, { from: x - 30, to: x + 190, tall: (at) => 62 + mound(at, { from: x - 40, to: x + 200, tall: 34 }), seed: 310, layer: AT.back - 0.5, stuffs: ["stone", "dome"] }, light);
+  const gherkin = `M${x + 4} -6c-6-50-3-96 12-122 15 26 18 72 12 122z`;
+  to.add(AT.body, "dome0", gherkin);
+  to.add(AT.body + 0.1, "dome1", `M${x + 16}-128c15 26 18 72 12 122h-10c4-44 4-90-2-122z`);
+  to.draw(AT.body + 0.2, light.isLit ? "lamp" : "stone1", { wide: 1, alpha: 0.7 }, ...times(5, (i) => `M${x + 2} ${-22 - i * 17}q14-16 28-14M${x + 30} ${-22 - i * 17}q-14-16-28-14`));
+  to.add(AT.body, "dome0", `M${x + 52} 0v-150l34 150z`);
+  to.add(AT.body + 0.1, "dome1", `M${x + 52}-150l34 150h-12z`);
+  to.draw(AT.body + 0.2, light.isLit ? "lamp" : "stone1", { wide: 1.2, dash: "2.4 3.6", alpha: 0.8 }, ...[0, 1, 2, 3].map((i) => `M${x + 56 + i * 6}-6v${-128 + i * 28}`));
+  to.add(AT.body, "stone0", `M${x + 108} 0q4-60-4-112q18-9 38-3q-8 55-4 115z`);
+  to.add(AT.body + 0.1, "stone1", `M${x + 130} 0q-3-60 1-117l11 2q-8 55-4 115z`);
+  to.draw(AT.body + 0.2, glassOf(light), { wide: 1.6, dash: "2.4 3.6" }, ...[0, 1, 2, 3].map((i) => `M${x + 111 + i * 6}-8v-100`));
+}
+function shard(to, x, light) {
+  to.add(AT.body, "dome0", `M${x - 30} 0l24-190 3-6 3 200z`);
+  to.add(AT.body + 0.1, "dome1", `M${x - 1}-196l5 8 24 188h-29z`);
+  to.draw(AT.body + 0.2, light.isLit ? "lamp" : "stone1", { wide: 1.4, dash: "2.4 4.6", alpha: 0.75 }, `M${x - 20}-4l13-118`, `M${x - 12}-4l8-150`, `M${x + 6}-4l-4-150`, `M${x + 15}-4l-9-118`);
+}
+function towerBridge(to, { near, far, end }, light) {
+  const glass = glassOf(light);
+  const deck = 24;
+  to.add(AT.front, "dome0", box(near - 130, deck - 4, end - near + 130, 5));
+  to.draw(AT.front, "dome0", { wide: 3.4 }, `M${near - 128}-32q66 2 ${128 - 8}-46`, `M${far + 8}-78q58 46 ${end - far - 14} 46`);
+  to.draw(AT.front, "dome0", { wide: 1, alpha: 0.8 }, ...times(8, (i) => line$2(near - 114 + i * 14, deck, near - 114 + i * 14, 32 + (i / 8) ** 2 * 40)), ...times(8, (i) => line$2(far + 18 + i * 14, deck, far + 18 + i * 14, 32 + ((8 - i) / 8) ** 2 * 40)));
+  to.add(AT.front, "dome0", box(near, 88, far - near, 4), box(near, 98, far - near, 3));
+  to.draw(AT.front, "dome0", { wide: 1 }, `M${near} -92${times(Math.round((far - near) / 12), (i) => `l6-6l6 6`).join("")}`);
+  for (const x of [near, far]) {
+    to.add(AT.front + 0.1, "stone1", box(x - 24, 0, 48, 15));
+    slab(to, AT.front + 0.2, "stone", { x: x - 16, up: 15, wide: 32, tall: 96 });
+    to.add(AT.front + 0.4, glass, arch(x - 7, 15, 14, 24), ...[46, 64, 82].flatMap((up) => row(x - 9, up, 3, 7, 4, 11)));
+    to.add(AT.front + 0.4, "dome1", spire(x, 111, 26, 34));
+    to.add(AT.front + 0.5, "dome0", `M${x - 13}-111l13-34v34z`);
+    for (const dx of [-16, 16]) {
+      to.add(AT.front + 0.5, "stone0", box(x + dx - 3.5, 15, 7, 101));
+      to.add(AT.front + 0.6, "stone1", box(x + dx + 0.5, 15, 3, 101));
+      to.add(AT.front + 0.6, "dome1", spire(x + dx, 116, 8, 15));
+    }
+    to.add(AT.front + 0.6, "lamp", box(x - 0.8, 143, 1.6, 9));
+  }
+  if (light.isLit)
+    to.add(AT.lamps, "lamp", ...times(Math.round((end - near + 120) / 24), (i) => disc(near - 124 + i * 24, deck + 4, 1.5)));
+}
+function london(to, light) {
+  farTown(to, { from: 0, to: 3200, tall: (x) => 34 + 16 * Math.sin(x / 130) ** 2, seed: 300 });
+  street(to, { from: 30, to: 372, up: () => 5, wide: [13, 24], tall: [20, 34], seed: 320 }, light);
+  westminster(to, 398, light);
+  eye(to, 752, light);
+  street(to, { from: 690, to: 866, up: () => 5, wide: [13, 22], tall: [16, 26], seed: 340 }, light);
+  stPauls(to, 916, light);
+  cityTowers(to, 1020, light);
+  towerBridge(to, { near: 1310, far: 1446, end: 1580 }, light);
+  shard(to, 1640, light);
+  street(to, { from: 1576, to: 1900, up: () => 5, wide: [14, 26], tall: [20, 40], seed: 360 }, light);
+  blocks(to, { from: 1900, to: 3200, tall: (x) => 52 + 30 * Math.sin(x / 210) ** 2, seed: 380, wide: [22, 46] }, light);
+  bank(to, { from: 0, to: 1200, seed: 390, gaps: [[380, 690], [800, 830]] });
+  bank(to, { from: 1580, to: 3200, seed: 392 });
+}
+function boulevard(to, { from, end, seed, up = () => 5, tall = [26, 30] }, light) {
+  street(to, { from, to: end, up, wide: [20, 32], tall, seed, gap: 0, isRose: false, roof: "dome1" }, light);
+  to.add(AT.back + 0.29, "dome0", ridge(from, end, (x) => up(x) + tall[1] + 5));
+}
+function montmartre(to, x, light) {
+  const high = (at) => mound(at, { from: x - 250, to: x + 230, tall: 62 });
+  to.add(AT.hill, "isle2", ridge(x - 250, x + 230, high));
+  trees(to, { from: x - 200, every: 13, count: 30, seed: 410, high: (at) => high(at) * 0.94 });
+  for (const [i, share] of [0.72, 0.34].entries())
+    street(to, { from: x - 190 + i * 14, to: x + 176, up: (at) => high(at) * share, wide: [12, 20], tall: [12, 20], seed: 414 + i * 40, isRose: false, roof: "dome1" }, light);
+  const up = 58;
+  slab(to, AT.body, "stone", { x: x - 30, up, wide: 60, tall: 24 });
+  to.add(AT.body + 0.2, glassOf(light), ...[-12, -3, 6].map((dx) => arch(x + dx, up, 6, 13)));
+  const egg = (at, foot, r, tall) => {
+    to.add(AT.lit, "stone0", `M${n1(at - r)} ${-foot}c0 ${n1(-tall * 0.66)} ${n1(r * 0.6)} ${n1(-tall * 0.9)} ${n1(r)} ${-tall}c${n1(r * 0.4)} ${n1(tall * 0.1)} ${n1(r)} ${n1(tall * 0.34)} ${n1(r)} ${tall}z`);
+    to.add(AT.lit + 0.1, "stone1", `M${n1(at + r * 0.2)} ${-foot}q${n1(r * 0.2)} ${n1(-tall * 0.6)} ${n1(-r * 0.2)} ${-tall}c${n1(r * 0.4)} ${n1(tall * 0.1)} ${n1(r)} ${n1(tall * 0.34)} ${n1(r)} ${tall}z`, box(at - 1, foot + tall - 1, 2, 7));
+  };
+  for (const dx of [-22, 22]) {
+    slab(to, AT.lit, "stone", { x: x + dx - 6, up: up + 24, wide: 12, tall: 7 });
+    egg(x + dx, up + 31, 6.5, 16);
+  }
+  slab(to, AT.lit, "stone", { x: x - 12, up: up + 24, wide: 24, tall: 15 });
+  to.add(AT.lit + 0.2, "dome1", ...row(x - 10, up + 27, 5, 4.2, 2, 9));
+  egg(x, up + 39, 13, 35);
+  slab(to, AT.body, "stone", { x: x + 34, up, wide: 9, tall: 50 });
+  egg(x + 38.5, up + 50, 5, 11);
+}
+function notreDame(to, x, light) {
+  const glass = glassOf(light);
+  slab(to, AT.body, "stone", { x: x - 20, up: 6, wide: 132, tall: 32, dark: 0.12 });
+  to.add(AT.body, "dome1", `M${x - 20}-38l6-17h118l8 17z`);
+  to.add(AT.body + 0.1, glass, ...row(x + 32, 16, 9, 8.6, 4, 17));
+  to.add(AT.shade, "stone1", ...times(9, (i) => box(x + 29 + i * 8.6, 6, 1.8, 34)));
+  for (const dx of [-22, 12]) {
+    slab(to, AT.lit, "stone", { x: x + dx, up: 6, wide: 24, tall: 74 });
+    to.add(AT.lit + 0.2, "dome1", arch(x + dx + 4, 50, 6, 24), arch(x + dx + 13, 50, 6, 24));
+  }
+  slab(to, AT.lit, "stone", { x: x + 2, up: 6, wide: 10, tall: 46, dark: 0 });
+  to.add(AT.lit + 0.3, glass, disc(x + 7, 42, 7), ...[-15, 3, 19].map((dx) => arch(x + dx, 6, 9, 17)));
+  to.add(AT.lit, "dome1", spire(x + 62, 54, 9, 46), box(x + 61.4, 98, 1.2, 8));
+}
+function invalides(to, x, light) {
+  slab(to, AT.body, "stone", { x: x - 48, up: 6, wide: 96, tall: 24 });
+  to.add(AT.body + 0.2, glassOf(light), ...row(x - 43, 12, 11, 8, 3.4, 12));
+  slab(to, AT.body + 0.2, "stone", { x: x - 17, up: 30, wide: 34, tall: 20 });
+  to.add(AT.body + 0.4, "dome1", ...row(x - 14, 33, 6, 4.9, 2.4, 13));
+  to.add(AT.lit, "lamp", dome(x, 50, 16, 25));
+  to.add(AT.lit + 0.1, "rose1", dome(x + 9, 50, 5, 16));
+  slab(to, AT.lit, "stone", { x: x - 3.5, up: 74, wide: 7, tall: 9 });
+  to.add(AT.lit + 0.1, "lamp", spire(x, 83, 6, 17));
+}
+const EIFFEL = { x: 1128, tall: 226 };
+function eiffel(to, { isLit, isSmall }) {
+  const { x } = EIFFEL;
+  const half = (up) => 3 + 47 * Math.exp(-up / 46);
+  const ups = [4, 24, 44, 50, 70, 92, 98, 130, 165, 205];
+  const edgeOf = (side, inner) => ups.map((up) => `L${n1(x + side * inner(up))} ${-up}`).join("");
+  const inside = (up) => up < 92 ? Math.max(0, half(up) - 15 * (1 - up / 210)) : 0;
+  for (const side of [-1, 1]) {
+    const back = [...ups].reverse().map((up) => `L${n1(x + side * inside(up))} ${-up}`).join("");
+    to.add(AT.front + (side === 1 ? 0.1 : 0), side === -1 ? "rose0" : "rose1", `M${n1(x + side * half(4))}-4${edgeOf(side, half)}L${x}-205${back}z`);
+  }
+  if (!isSmall)
+    to.draw(AT.front + 0.2, "iron", { wide: 1, alpha: 0.55 }, ...times(20, (i) => 8 + i * 9).flatMap((up) => [-1, 1].map((side) => `M${n1(x + side * half(up))} ${-up}L${n1(x + side * inside(up + 9))} ${-up - 9}M${n1(x + side * inside(up))} ${-up}L${n1(x + side * half(up + 9))} ${-up - 9}`)));
+  to.draw(AT.front + 0.1, "rose1", { wide: 3.4 }, `M${n1(x - half(10) + 13)}-10Q${x}-64 ${n1(x + half(10) - 13)}-10`);
+  to.add(AT.front + 0.3, "rose0", box(x - half(47) - 4, 45, 2 * half(47) + 8, 5), box(x - half(95) - 3, 93, 2 * half(95) + 6, 4.4), box(x - 6, 205, 12, 4), box(x - 3.6, 209, 7.2, 8));
+  to.add(AT.front + 0.4, "rose1", box(x - half(47) - 4, 44, 2 * half(47) + 8, 1.6), box(x - half(95) - 3, 92, 2 * half(95) + 6, 1.4));
+  to.add(AT.front + 0.3, "iron", box(x - 0.7, 217, 1.4, 14));
+  to.add(AT.front, "stone1", box(x - 58, 0, 24, 8), box(x + 34, 0, 24, 8));
+  if (isLit)
+    to.draw(AT.lamps, "lamp", { wide: 1.6, dash: "1.6 5" }, ...[-1, 1].map((side) => `M${n1(x + side * half(4))}-4${edgeOf(side, half)}`), `M${n1(x - half(47))}-50h${n1(2 * half(47))}M${n1(x - half(95))}-98h${n1(2 * half(95))}`);
+}
+function paris(to, light) {
+  farTown(to, { from: 0, to: 3200, tall: (x) => 28 + 8 * Math.sin(x / 170), seed: 400 });
+  montmartre(to, 500, light);
+  boulevard(to, { from: 20, end: 716, seed: 430 }, light);
+  notreDame(to, 752, light);
+  boulevard(to, { from: 868, end: 912, seed: 450 }, light);
+  invalides(to, 968, light);
+  eiffel(to, light);
+  boulevard(to, { from: 1024, end: 1066, seed: 470 }, light);
+  boulevard(to, { from: 1196, end: 1272, seed: 480 }, light);
+  const far = (x) => mound(x, { from: 1500, to: 2700, tall: 34 });
+  to.add(AT.hill, "isle2", ridge(1500, 2700, far));
+  boulevard(to, { from: 1606, end: 3200, seed: 500 }, light);
+  arched(to, { from: 1270, to: 1610, count: 5, deck: 30, stuff: "stone" }, light);
+  for (const x of [1278, 1594]) {
+    slab(to, AT.front + 0.3, "stone", { x, up: 0, wide: 12, tall: 62 });
+    to.add(AT.front + 0.5, "lamp", spire(x + 6, 66, 14, 9), box(x, 62, 12, 4));
+  }
+  bank(to, { from: 0, to: 1274, seed: 520, gaps: [[726, 870], [1066, 1190]] });
+  bank(to, { from: 1610, to: 3200, seed: 524 });
+}
+function reichstag(to, x, light) {
+  const glass = glassOf(light);
+  slab(to, AT.body, "stone", { x: x - 84, up: 6, wide: 168, tall: 36, dark: 0.12 });
+  to.add(AT.lit, glass, ...row(x - 76, 13, 6, 10, 4.6, 12), ...row(x + 22, 13, 6, 10, 4.6, 12), ...row(x - 76, 29, 6, 10, 4.6, 9), ...row(x + 22, 29, 6, 10, 4.6, 9));
+  for (const dx of [-84, 64])
+    slab(to, AT.lit + 0.1, "stone", { x: x + dx, up: 6, wide: 20, tall: 52 });
+  to.add(AT.lit + 0.3, "dome1", ...[-79, 69].flatMap((dx) => row(x + dx, 14, 2, 6, 3.6, 30)));
+  to.add(AT.lit + 0.1, "stone1", box(x - 22, 8, 44, 32));
+  to.add(AT.lit + 0.2, "stone0", ...times(6, (i) => box(x - 21 + i * 7.6, 8, 4, 30)), box(x - 24, 38, 48, 4), spire(x, 42, 50, 13));
+  to.add(AT.body, "dome0", dome(x, 42, 23, 35));
+  to.draw(AT.body + 0.1, light.isLit ? "lamp" : "stone0", { wide: 1, alpha: 0.85 }, ...[50, 57, 64, 70].map((up) => `M${n1(x - 23 * Math.sqrt(1 - ((up - 42) / 35) ** 2))} ${-up}h${n1(46 * Math.sqrt(1 - ((up - 42) / 35) ** 2))}`), ...[-12, 0, 12].map((dx) => `M${x + dx}-42Q${n1(x + dx * 0.9)}-62 ${x}-77`));
+}
+function brandenburg(to, x, { isLit }) {
+  to.add(AT.body, isLit ? "lamp" : "rose1", box(x - 46, 8, 92, 40));
+  for (const i of times(6, (k) => k))
+    slab(to, AT.lit, "stone", { x: x - 48 + i * 17.6, up: 6, wide: 8, tall: 42 });
+  slab(to, AT.lit + 0.2, "stone", { x: x - 52, up: 48, wide: 104, tall: 9, dark: 0.1 });
+  slab(to, AT.lit + 0.2, "stone", { x: x - 46, up: 57, wide: 92, tall: 5, dark: 0.1 });
+  slab(to, AT.lit + 0.2, "stone", { x: x - 22, up: 62, wide: 44, tall: 8, dark: 0.2 });
+  to.add(AT.lit + 0.4, "dome1", ...[-13, -7, -1, 5].map((dx) => `M${x + dx}-70v-6l-3-1 1-4 4-3 1 4h6l1 10h-2v-5h-5v5z`), box(x + 12, 70, 5, 12), disc(x + 14.5, 85, 2.4), box(x + 9, 78, 1, 15));
+}
+const FERNSEHTURM = { x: 952, tall: 216 };
+const TV_TOWER = FERNSEHTURM;
+function tvTower(to, { isLit }) {
+  const { x } = FERNSEHTURM;
+  to.add(AT.body, "stone0", `M${x - 7} 0q4-60 4-140h6q0 80 4 140z`);
+  to.add(AT.body + 0.1, "stone1", `M${x + 1} 0v-140h2q0 80 4 140z`);
+  to.add(AT.body + 0.2, "dome1", disc(x, 148, 15));
+  to.add(AT.body + 0.3, "dome0", `M${x - 15}-148a15 15 0 0 1 15-15q-5 14 2 30a15 15 0 0 1-17-15z`);
+  to.add(AT.body + 0.4, isLit ? "lamp" : "stone0", box(x - 14, 145, 28, 3.4));
+  to.add(AT.body + 0.2, "stone0", box(x - 3, 162, 6, 14));
+  to.add(AT.body + 0.3, "roof", ...[176, 192, 208].map((up, i) => box(x - 1.9 + i * 0.4, up, 3.8 - i * 0.8, 8)));
+  to.add(AT.body + 0.3, "stone0", ...[184, 200].map((up) => box(x - 1.5, up, 3, 8)));
+}
+function berlinDom(to, x, light) {
+  slab(to, AT.body, "stone", { x: x - 54, up: 6, wide: 108, tall: 34, dark: 0.24 });
+  to.add(AT.lit, glassOf(light), arch(x - 8, 6, 16, 27), ...row(x - 46, 14, 4, 9, 5, 18), ...row(x + 14, 14, 4, 9, 5, 18));
+  for (const dx of [-45, 45]) {
+    slab(to, AT.lit, "stone", { x: x + dx - 9, up: 40, wide: 18, tall: 15 });
+    to.add(AT.lit + 0.1, "pine1", dome(x + dx, 55, 9, 13), box(x + dx - 0.8, 67, 1.6, 9));
+    to.add(AT.lit + 0.2, "pine0", dome(x + dx - 3, 55, 5, 11));
+  }
+  slab(to, AT.lit, "stone", { x: x - 24, up: 40, wide: 48, tall: 17 });
+  to.add(AT.lit + 0.2, "dome1", ...row(x - 21, 43, 7, 6.2, 3, 11));
+  to.add(AT.lit + 0.2, "pine1", dome(x, 57, 24, 31));
+  to.add(AT.lit + 0.3, "pine0", `M${x - 24}-57a24 31 0 0 1 24-31q-7 14-5 31z`);
+  slab(to, AT.lit + 0.4, "stone", { x: x - 4, up: 86, wide: 8, tall: 9 });
+  to.add(AT.lit + 0.6, "lamp", dome(x, 95, 4, 6), box(x - 0.8, 100, 1.6, 10), box(x - 3, 105, 6, 1.5));
+}
+function oberbaum(to, { from, end }, light) {
+  arched(to, { from, to: end, count: 7, deck: 26, stuff: "rose" }, light);
+  const mid = (from + end) / 2;
+  slab(to, AT.front, "rose", { x: from, up: 40, wide: end - from, tall: 4, dark: 0 });
+  to.add(AT.front, "rose1", ...times(Math.floor((end - from) / 12), (i) => box(from + 4 + i * 12, 26, 2.6, 14)));
+  to.add(AT.front + 0.1, "lamp", box(from + 54, 45, 96, 11));
+  to.add(AT.front + 0.2, "iron", ...times(12, (i) => box(from + 57 + i * 7.8, 49, 5, 4)), box(from + 54, 44, 96, 1.6));
+  for (const x of [mid - 34, mid + 34]) {
+    slab(to, AT.front + 0.3, "rose", { x: x - 11, up: 0, wide: 22, tall: 76 });
+    to.add(AT.front + 0.5, light.isLit ? "lamp" : "rose1", ...row(x - 7, 54, 3, 5.4, 3, 14));
+    to.add(AT.front + 0.5, "rose0", ...[-11, -4, 3, 8].map((dx) => box(x + dx, 76, 3, 5)));
+    to.add(AT.front + 0.4, "dome1", spire(x, 78, 18, 28));
+  }
+}
+function berlin(to, light) {
+  farTown(to, { from: 0, to: 3200, tall: (x) => 30 + 10 * Math.sin(x / 150) ** 2, seed: 600 });
+  street(to, { from: 20, to: 384, up: () => 5, wide: [18, 30], tall: [24, 34], seed: 610 }, light);
+  reichstag(to, 486, light);
+  street(to, { from: 582, to: 664, up: () => 5, wide: [18, 26], tall: [18, 26], seed: 630 }, light);
+  brandenburg(to, 728, light);
+  street(to, { from: 790, to: 930, up: () => 5, wide: [18, 28], tall: [24, 36], seed: 640 }, light);
+  tvTower(to, light);
+  for (const [x, tall] of [[976, 62], [1002, 78]])
+    block(to, { x, up: 4, wide: 24, tall, seed: 650 + x, stuff: "stone" }, light);
+  berlinDom(to, 1104, light);
+  street(to, { from: 1166, to: 1222, up: () => 5, wide: [18, 30], tall: [26, 36], seed: 660 }, light);
+  oberbaum(to, { from: 1226, end: 1570 }, light);
+  street(to, { from: 1570, to: 2100, up: () => 5, wide: [20, 32], tall: [26, 40], seed: 680 }, light);
+  blocks(to, { from: 2100, to: 3200, tall: (x) => 48 + 20 * Math.sin(x / 190) ** 2, seed: 690, wide: [24, 48], stuffs: ["stone", "rose"] }, light);
+  bank(to, { from: 0, to: 1230, seed: 700, gaps: [[396, 576], [668, 786], [1046, 1162]] });
+  bank(to, { from: 1570, to: 3200, seed: 706 });
+  to.add(AT.trees + 0.2, "pine1", ...times(10, (i) => oval(594 + i * 7.5, 24 + i % 3 * 3, 5, 18)));
+}
+
+function empireState(to, x, light) {
+  for (const [half, up, tall] of [[30, 0, 42], [22, 42, 62], [16, 104, 42], [11, 146, 9], [7, 155, 8]]) {
+    slab(to, AT.body, "stone", { x: x - half, up, wide: 2 * half, tall });
+    if (tall > 20)
+      panes(to, AT.body + 0.2, { x: x - half, up, wide: 2 * half, tall, seed: 800 + up }, light);
+  }
+  to.add(AT.body + 0.2, "dome1", `M${x - 4}-163l1.4-13h5.2l1.4 13z`, box(x - 0.7, 176, 1.4, 22));
+  if (light.isLit)
+    to.add(AT.lamps, "lamp", box(x - 11, 146, 22, 3), box(x - 7, 155, 14, 2.4));
+}
+function chrysler(to, x, light) {
+  slab(to, AT.body, "stone", { x: x - 18, up: 0, wide: 36, tall: 74 });
+  slab(to, AT.body, "stone", { x: x - 12, up: 74, wide: 24, tall: 46 });
+  panes(to, AT.body + 0.2, { x: x - 18, up: 0, wide: 36, tall: 74, seed: 820 }, light);
+  panes(to, AT.body + 0.2, { x: x - 12, up: 74, wide: 24, tall: 44, seed: 826 }, light);
+  to.add(AT.body + 0.3, "dome0", dome(x, 120, 12, 17), dome(x, 129, 8.5, 16), dome(x, 138, 5.4, 16));
+  to.add(AT.body + 0.4, "dome1", `M${x + 3}-120h9a12 17 0 0 0-9-16z`, spire(x, 150, 5, 32));
+  to.draw(AT.body + 0.5, light.isLit ? "lamp" : "dome1", { wide: 1.2 }, `M${x - 8}-122a8 11 0 0 1 16 0`, `M${x - 5.6}-132a5.6 9 0 0 1 11 0`, `M${x - 3.4}-141a3.4 7 0 0 1 6.8 0`);
+}
+function oneWorldTrade(to, x, light) {
+  to.add(AT.body, "dome0", `M${x - 21} 0v-20l9-158h24l9 158v20z`);
+  to.add(AT.body + 0.1, "dome1", `M${x - 21} 0v-20l21 20zM${x + 21} 0v-20l-9-158-17 178z`);
+  to.draw(AT.body + 0.2, light.isLit ? "lamp" : "stone1", { wide: 1.4, dash: "2.4 4.6", alpha: 0.8 }, ...[-14, -8, -2, 4, 10].map((dx) => `M${x + dx}-22V${-168 + Math.abs(dx)}`));
+  to.add(AT.body + 0.2, "stone0", box(x - 10, 178, 20, 3), box(x - 0.9, 181, 1.8, 34));
+}
+function brooklynBridge(to, light) {
+  const at = { from: 1260, near: 1356, far: 1640, to: 1760, deck: 46, tall: 116 };
+  hungDeck(to, { ...at, ink: "rose1", cable: "stone0", every: 11 }, light);
+  for (const x of [at.near, at.far]) {
+    slab(to, AT.back + 0.2, "rose", { x: x - 20, up: 0, wide: 40, tall: 112, dark: 0.3 });
+    to.add(AT.back + 0.5, "rose1", box(x - 23, 110, 46, 5), box(x - 22, 42, 44, 4));
+    to.add(AT.back + 0.5, "sky3", ...[-13, 3].map((dx) => `M${x + dx}-48v-34q0-10 5-15 5 5 5 15v34z`));
+  }
+}
+function newYork(to, light) {
+  farTown(to, { from: 0, to: 3200, tall: (x) => 34 + mound(x, { from: 260, to: 1290, tall: 70 }), seed: 830 });
+  blocks(to, { from: 24, to: 360, tall: (x) => 34 + x / 9, seed: 840, wide: [18, 34] }, light);
+  blocks(to, { from: 352, to: 1236, tall: (x) => 74 + 44 * Math.sin((x - 340) / 120) ** 2 - mound(x, { from: 980, to: 1110, tall: 62 }), seed: 860, layer: AT.back - 0.5, wide: [18, 32] }, light);
+  oneWorldTrade(to, 612, light);
+  for (const [x, wide, tall, stuff] of [[404, 30, 96, "stone"], [452, 26, 118, "rose"], [520, 34, 132, "stone"], [560, 24, 104, "dome"], [646, 30, 126, "rose"], [686, 26, 92, "stone"], [742, 34, 88, "rose"], [800, 28, 104, "dome"], [1194, 30, 88, "stone"]])
+    block(to, { x, up: 0, wide, tall, stuff, seed: x }, light);
+  slab(to, AT.body, "stone", { x: 486, up: 0, wide: 22, tall: 140 });
+  panes(to, AT.body + 0.2, { x: 486, up: 0, wide: 22, tall: 140, seed: 870 }, light);
+  to.add(AT.body + 0.2, "pine0", spire(497, 140, 22, 30));
+  slab(to, AT.body, "stone", { x: 884, up: 0, wide: 13, tall: 184 });
+  panes(to, AT.body + 0.2, { x: 884, up: 0, wide: 13, tall: 184, seed: 880, every: 4 }, light);
+  empireState(to, 956, light);
+  chrysler(to, 1146, light);
+  brooklynBridge(to, light);
+  blocks(to, { from: 1744, to: 3200, tall: (x) => 52 + 22 * Math.sin(x / 160) ** 2, seed: 890, wide: [22, 44], stuffs: ["rose", "stone", "rose"] }, light);
+  bank(to, { from: 0, to: 1264, seed: 896 });
+  bank(to, { from: 1750, to: 3200, seed: 898 });
+}
+const LIBERTY = { x: 1040, down: 42 };
+const TORCH = { x: LIBERTY.x + 19, up: -LIBERTY.down + 139 };
+function liberty(sky, isLit) {
+  const to = sheet();
+  const ground = isWhite(sky) ? "sand1" : "pine0";
+  to.add(0, "sea2", oval(0, -5, 96, 6));
+  to.add(1, "belly", "M-84 4q10-10 24-10h118q16 0 26 10z");
+  to.add(2, ground, "M-70-6q10-8 30-8h80q20 0 30 8z");
+  to.rounds(3, "pine1", ...[-58, -47, 46, 57].map((x) => ({ x, up: 14, r: 7 })));
+  to.add(3, "stone1", "M-40-12l5-9h70l5 9z");
+  to.add(4, "stone0", "M-35-21h40l-2-4h-34z", "M-17-25l4-35h26l4 35z", box(-15, 60, 30, 4));
+  to.add(5, "stone1", "M5-25l-1-35h9l4 35z", box(5, 60, 10, 4));
+  to.add(5, isLit ? "lamp" : "dome1", ...[-7, -1.5, 4].map((x) => arch(x, 42, 3, 9)));
+  to.add(6, "pine0", "M-11-64q-1-24 4-40l3-9h9l4 11q4 18 3 38z", "M6-106l9-22 4 1-6 26z", disc(0.6, 117, 5), box(-1.6, 108, 4.6, 6));
+  to.add(7, "pine1", "M3-64q2-24 1-42l5-1q4 20 3 43z", "M-10-80l-5-12 8-4 4 9z", ...[-5, -3, -0.5, 2, 4.4, 6.6].map((x, i) => `M${n1(x)}-121l${n1((i - 2.5) * 1.5)}-7 1.8 6z`));
+  to.add(7, "lamp", "M14-128h7l-1.4 5h-4.4z", "M17.5-139q5 6 1.6 11h-4q-2.6-6 2.4-11z");
+  return `<g transform="translate(${LIBERTY.x},${-SEA + LIBERTY.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-94 2h28m14 3h44m12-2h36m10-2h22"/></g>`;
+}
+const GATE = { from: 1086, near: 1200, far: 1478, to: 1600, deck: 46, tall: 164 };
+function goldenGate(to, light) {
+  const { near, far, tall } = GATE;
+  hungDeck(to, { ...GATE, ink: "roof", cable: "roof", every: 12 }, light);
+  for (const x of [near, far]) {
+    to.add(AT.back + 0.1, "stone1", box(x - 15, 0, 30, 8));
+    for (const [up, high, wide] of [[6, 58, 7], [64, 42, 6], [106, 32, 5], [138, 26, 4]])
+      to.add(AT.back + 0.2, "roof", box(x - 11, up, wide, high), box(x + 11 - wide, up, wide, high));
+    to.add(AT.back + 0.3, "rose1", ...[6, 64, 106, 138].map((up, i) => box(x + 11 - 2.4, up, 2.4, [58, 42, 32, 26][i] ?? 26)));
+    to.add(AT.back + 0.2, "roof", ...[30, 62, 84, 104, 122, 138, tall - 6].map((up) => box(x - 9, up, 18, 3.6)));
+  }
+}
+const slope = (x) => Math.max(6, mound(x, { from: 250, to: 680, tall: 58 }) + mound(x, { from: 540, to: 1120, tall: 30 }) * 0.9);
+function sanFrancisco(to, light) {
+  const { isLit } = light;
+  const marin = (x) => mound(x, { from: 1500, to: 2500, tall: 96 }) + mound(x, { from: 2200, to: 3300, tall: 70 }) + 6 * Math.sin(x / 41);
+  to.add(AT.haze, "isle0", `M980 0${times(26, (i) => `L${980 + i * 40} ${n1(-mound(980 + i * 40, { from: 960, to: 1980, tall: 62 }) - 5 * Math.sin(i * 1.9))}`).join("")}V0z`);
+  to.add(AT.hill, "isle2", ridge(1510, 3200, (x) => Math.max(0, marin(x))));
+  to.add(AT.hill + 0.1, "lit2", `M1560 0${times(13, (i) => `L${1560 + i * 30} ${n1(-Math.max(0, marin(1560 + i * 30) - 4))}`).join("")}q-40 30-90 40t-70 40z`);
+  trees(to, { from: 1600, every: 24, count: 64, seed: 905, high: (x) => Math.max(0, marin(x)) * 0.4, size: 9 });
+  to.add(AT.hill, "isle2", ridge(20, 1100, (x) => x < 60 || x > 1070 ? 2 : slope(x)));
+  blocks(to, { from: 560, to: 1000, tall: (x) => 72 + mound(x, { from: 540, to: 980, tall: 56 }), seed: 910, layer: AT.back - 0.5, wide: [18, 30] }, light);
+  to.add(AT.body - 0.4, "dome0", "M740 0v-150q0-28 17-32 17 4 17 32v150z");
+  to.add(AT.body - 0.3, "dome1", "M757-182q17 4 17 32v150h-13z");
+  panes(to, AT.body - 0.2, { x: 740, up: 0, wide: 34, tall: 156, seed: 912 }, light);
+  to.add(AT.body - 0.4, "stone0", "M640 0l21-190 2-6 2 6 21 190z");
+  to.add(AT.body - 0.3, "stone1", "M663-196l2 6 21 190h-19z", "M649-118l-5 8v32l2 1z", "M677-118l5 8v32l-2 1z");
+  if (!light.isSmall)
+    to.draw(AT.body - 0.2, isLit ? "lamp" : "dome1", { wide: 1.8, dash: "2.4 2.6" }, ...times(15, (i) => `M${n1(663 - 17 + i * 0.95)} ${-18 - i * 9}H${n1(663 + 17 - i * 0.95)}`));
+  for (const [i, share] of [0.84, 0.56, 0.24].entries())
+    street(to, { from: 64 + i * 8, to: 1066, up: (x) => slope(x) * share - 2, wide: [13, 18], tall: [16, 24], seed: 920 + i * 90, gap: 0.6 }, light);
+  const coit = 470;
+  const top = slope(coit) - 2;
+  trees(to, { from: coit - 66, every: 11, count: 13, seed: 916, high: (x) => slope(x) - 3 });
+  slab(to, AT.body, "stone", { x: coit - 9, up: top, wide: 18, tall: 56 });
+  to.add(AT.body + 0.2, isLit ? "lamp" : "stone1", ...times(4, (i) => arch(coit - 7.4 + i * 4, top + 44, 2.4, 9)));
+  to.add(AT.body + 0.1, "stone0", box(coit - 10, top + 56, 20, 3));
+  slab(to, AT.front, "stone", { x: 846, up: 4, wide: 150, tall: 17, dark: 0.1 });
+  to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...times(17, (i) => arch(851 + i * 8.4, 6, 4.6, 10)));
+  slab(to, AT.front + 0.2, "stone", { x: 914, up: 21, wide: 14, tall: 44 });
+  to.add(AT.front + 0.4, "lamp", disc(920, 52, 4.2));
+  to.add(AT.front + 0.2, "stone1", box(916, 65, 10, 9), box(918, 74, 6, 7), spire(921, 81, 5, 9));
+  to.add(AT.front, "stone1", box(30, 0, 1070, 4.5));
+  goldenGate(to, light);
+}
+const ALCATRAZ = { x: 1120, down: 40 };
+const ROCK_LAMP = { x: ALCATRAZ.x + 46, up: -ALCATRAZ.down + 92 };
+function alcatraz(sky, isLit) {
+  const to = sheet();
+  const glass = isLit ? "lamp" : "dome1";
+  to.add(0, "sea2", oval(0, -5, 118, 7));
+  to.add(1, "belly", "M-112 4l9-14 14-4 9-9 22-3h96l20 8 14 4 20 2 12 16z");
+  to.add(1.1, isWhite(sky) ? "sand1" : "pine0", "M-90-16l12-10 20-2h96l18 8 12 4q-60-7-158 0z");
+  to.add(2, "house", box(-62, 26, 92, 22), box(-50, 48, 66, 6));
+  to.add(3, "stone1", box(-62, 26, 92, 3), box(20, 26, 10, 22));
+  to.add(3, glass, ...times(13, (i) => box(-58 + i * 6, 34, 2.6, 8)));
+  to.add(3, "rose1", box(54, 18, 26, 12), box(-92, 14, 16, 12));
+  to.draw(3, "iron", { wide: 1.3 }, line$2(-82, 14, -79, 46), line$2(-68, 14, -71, 46), line$2(-82, 26, -69, 38), line$2(-68, 26, -81, 38));
+  to.add(4, "house", box(-83, 46, 16, 10), spire(-75, 56, 18, 6));
+  to.add(4, "house", `M40-24l2.4-54h8l2.4 54z`);
+  to.add(5, "stone1", "M47-24v-54h3.4l2.4 54z", box(39, 78, 14, 2.6));
+  to.add(5, "lamp", box(42.4, 80.6, 7, 8));
+  to.add(6, "roof", spire(46, 88, 11, 7));
+  return `<g transform="translate(${ALCATRAZ.x},${-SEA + ALCATRAZ.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-116 2h30m12 3h52m16-2h40m14-2h46"/></g>`;
+}
+
+const farHills = (to, tall, seed) => {
+  const high = (k) => (x) => tall * (1 - k * 0.3) * (0.66 + 0.22 * Math.sin(x / (210 - k * 60) + seed + k * 2) + 0.12 * Math.sin(x / (83 - k * 20) + seed * 2));
+  to.add(AT.haze, "isle0", ridge(0, 3200, high(0), 40));
+  to.add(AT.haze + 0.1, "isle1", ridge(0, 3200, (x) => high(1)(x) * 0.72, 40));
+};
+const CASTLE = { from: 250, to: 640, tall: 74 };
+const crag = (x) => mound(x, { ...CASTLE, soft: 0.7 }) + (x > CASTLE.from && x < CASTLE.to ? 2 * Math.sin(x / 13) : 0);
+function castle(to, light) {
+  to.add(AT.hill, "isle2", ridge(CASTLE.from, CASTLE.to, (x) => Math.max(0, crag(x)), 16));
+  for (const [i, share] of [0.62, 0.36, 0.1].entries())
+    street(to, { from: CASTLE.from + 46 - i * 14, to: CASTLE.to - 60 + i * 16, up: (x) => crag(x) * share, wide: [11, 17], tall: [10, 17], seed: 1100 + i * 50 }, light);
+  const stand = (x) => crag(x) - 5;
+  const towers = [372, 404, 436, 468, 500, 530];
+  for (const [i, x] of towers.entries()) {
+    const next = towers[i + 1];
+    slab(to, AT.body + 0.2, "rose", { x: x - 6, up: stand(x), wide: 13, tall: 27 });
+    to.add(AT.body + 0.3, "rose0", ...[-6, -1.4, 3.2].map((dx) => box(x + dx, stand(x) + 27, 2.8, 3)));
+    if (next !== undefined)
+      to.add(AT.body, "rose1", `M${x} ${n1(-stand(x) + 4)}V${n1(-stand(x) - 18)}L${next} ${n1(-stand(next) - 18)}V${n1(-stand(next) + 4)}z`);
+  }
+  to.add(AT.body + 0.4, "iron", box(435.6, stand(436) + 27, 1, 20));
+  to.add(AT.body + 0.4, "roof", box(436.6, stand(436) + 38, 14, 9));
+}
+function anitkabir(to, x, light) {
+  const high = (at) => mound(at, { from: x - 210, to: x + 210, tall: 34, soft: 0.6 });
+  to.add(AT.hill, "isle2", ridge(x - 210, x + 210, high, 20));
+  trees(to, { from: x - 196, every: 11, count: 36, seed: 1150, high: (at) => high(at) * 0.5, size: 9 });
+  const up = 32;
+  to.add(AT.body, "stone0", box(x - 104, up, 208, 5), box(x - 92, up + 5, 184, 4));
+  to.add(AT.body + 0.1, "stone1", ...[0, 1, 2, 3].map((i) => box(x - 40, up + 1 + i * 2.2, 80, 0.9)));
+  to.add(AT.body + 0.1, light.isLit ? "lamp" : "rose1", box(x - 82, up + 9, 164, 38));
+  slab(to, AT.lit, "stone", { x: x - 86, up: up + 46, wide: 172, tall: 9, dark: 0.08 });
+  for (const i of times(10, (k) => k))
+    slab(to, AT.lit, "stone", { x: x - 84 + i * 17.8, up: up + 9, wide: 8, tall: 37 });
+  slab(to, AT.lit + 0.2, "stone", { x: x - 60, up: up + 55, wide: 120, tall: 12, dark: 0.1 });
+  for (const dx of [-132, 116]) {
+    slab(to, AT.lit, "stone", { x: x + dx, up: up - 2, wide: 16, tall: 20 });
+    to.add(AT.lit + 0.2, "dome1", spire(x + dx + 8, up + 18, 19, 9));
+  }
+  to.add(AT.lit, "iron", box(x - 112, up, 1.2, 62));
+  to.add(AT.lit, "roof", box(x - 111, up + 50, 17, 11));
+}
+function kocatepe(to, x, { isLit }) {
+  const up = 16;
+  to.add(AT.hill, "isle2", ridge(x - 130, x + 130, (at) => mound(at, { from: x - 130, to: x + 130, tall: 20 }), 20));
+  for (const dx of [-38, 38])
+    minaret(to, { x: x + dx, tall: 96, layer: AT.back, galleries: 3 }, up);
+  wall(to, { x, up, wide: 116, tall: 21, windows: 14 }, isLit);
+  wall(to, { x, up: up + 21, wide: 82, tall: 13, windows: 10 }, isLit);
+  wall(to, { x, up: up + 34, wide: 48, tall: 9, windows: 8 }, isLit);
+  for (const dx of [-47, 47])
+    cupola(to, x + dx, up + 21, 8, 8);
+  for (const dx of [-28, 28])
+    cupola(to, x + dx, up + 33, 13, 12);
+  cupola(to, x, up + 43, 23, 21, AT.lit);
+  for (const dx of [-62, 62])
+    minaret(to, { x: x + dx, tall: 104, galleries: 3 }, up);
+}
+const ATAKULE = { x: 1400, tall: 168 };
+function atakule(to, { isLit }) {
+  const { x } = ATAKULE;
+  slab(to, AT.body, "stone", { x: x - 6, up: 0, wide: 12, tall: 118 });
+  to.add(AT.body + 0.2, "stone1", `M${x - 6}-100l-14-18h40l-14 18z`);
+  to.add(AT.body + 0.3, "stone0", box(x - 24, 118, 48, 5), box(x - 20, 131, 40, 3));
+  to.add(AT.body + 0.3, isLit ? "lamp" : "dome1", box(x - 21, 123, 42, 8));
+  cupola(to, x, 134, 17, 17, AT.body + 0.4);
+  to.add(AT.body + 0.4, "iron", box(x - 0.7, 150, 1.4, 20));
+}
+function ankara(to, light) {
+  farHills(to, 64, 1.1);
+  blocks(to, { from: 20, to: 268, tall: (x) => 44 + 12 * Math.sin(x / 50), seed: 1160, wide: [20, 32], stuffs: ["stone", "rose"] }, light);
+  castle(to, light);
+  blocks(to, { from: 622, to: 720, tall: () => 46, seed: 1170, wide: [20, 30], stuffs: ["stone", "rose"] }, light);
+  anitkabir(to, 846, light);
+  blocks(to, { from: 1010, to: 1086, tall: () => 50, seed: 1176, wide: [20, 30], stuffs: ["stone", "rose"] }, light);
+  kocatepe(to, 1178, light);
+  blocks(to, { from: 1270, to: 1384, tall: () => 62, seed: 1184, wide: [18, 28] }, light);
+  atakule(to, light);
+  blocks(to, { from: 1420, to: 2000, tall: (x) => 66 + 34 * Math.sin(x / 110) ** 2, seed: 1190, wide: [20, 34] }, light);
+  blocks(to, { from: 2000, to: 3200, tall: (x) => 50 + 20 * Math.sin(x / 160) ** 2, seed: 1230, wide: [26, 48], stuffs: ["stone", "rose"] }, light);
+  const poplars = times(26, (i) => 30 + i * 61 + rnd(i, 1240) * 22);
+  to.add(AT.front, "pine1", ...poplars.map((x, i) => poplar(x, 30 + rnd(i, 1241) * 14)));
+  to.add(AT.front + 0.1, "pine0", ...poplars.map((x, i) => poplar(x - 1.6, 25 + rnd(i, 1241) * 12, 2.4)));
+  bank(to, { from: 0, to: 3200, seed: 1250 });
+}
+const poplar = (x, tall, half = 4.6) => `M${n1(x)} ${n1(-tall)}q${n1(half * 1.5)} ${n1(tall * 0.5)} ${n1(half * 0.6)} ${n1(tall)}h${n1(-half * 1.2)}q${n1(-half * 0.9)} ${n1(-tall * 0.5)} ${n1(half * 0.6)} ${n1(-tall)}z`;
+const kadifekale = (x) => mound(x, { from: 320, to: 980, tall: 84, soft: 0.75 });
+const varyant = (x) => mound(x, { from: 1010, to: 1640, tall: 62, soft: 0.7 });
+const CLOCK = { x: 968, tall: 112 };
+function clockTower(to, { isLit }) {
+  const { x } = CLOCK;
+  const glass = isLit ? "lamp" : "rose1";
+  to.add(AT.front, "stone1", box(x - 32, 4, 64, 4), box(x - 27, 8, 54, 3));
+  for (const dx of [-21, 21]) {
+    slab(to, AT.front + 0.1, "stone", { x: x + dx - 7, up: 11, wide: 14, tall: 17 });
+    to.add(AT.front + 0.3, glass, arch(x + dx - 3.4, 11, 6.8, 13));
+    cupola(to, x + dx, 28, 7, 9, AT.front + 0.2);
+  }
+  slab(to, AT.front + 0.3, "stone", { x: x - 13, up: 11, wide: 26, tall: 30 });
+  to.add(AT.front + 0.5, glass, arch(x - 6, 11, 12, 24));
+  to.add(AT.front + 0.3, "stone0", box(x - 15, 41, 30, 3));
+  slab(to, AT.front + 0.3, "stone", { x: x - 9.5, up: 44, wide: 19, tall: 24 });
+  to.add(AT.front + 0.5, "lamp", disc(x - 1, 57, 5.6));
+  to.draw(AT.front + 0.6, "iron", { wide: 1 }, `M${x - 1}-57v-3.6M${x - 1}-57l2.6 1.4`);
+  to.add(AT.front + 0.3, "stone0", box(x - 12, 68, 24, 3));
+  slab(to, AT.front + 0.3, "stone", { x: x - 7, up: 71, wide: 14, tall: 15 });
+  to.add(AT.front + 0.5, glass, ...[-5, 1].map((dx) => arch(x + dx, 73, 3.6, 10)));
+  to.add(AT.front + 0.3, "stone0", box(x - 9, 86, 18, 2.4));
+  cupola(to, x, 88, 6.4, 13, AT.front + 0.4);
+  to.add(AT.front + 0.4, "iron", box(x - 0.6, 101, 1.2, 9));
+}
+function asansor(to, x, light) {
+  slab(to, AT.body, "rose", { x: x - 11, up: 6, wide: 22, tall: 78 });
+  to.add(AT.body + 0.2, light.isLit ? "lamp" : "dome1", ...[0, 1, 2].flatMap((i) => [-7, 1].map((dx) => arch(x + dx, 18 + i * 20, 5, 12))));
+  slab(to, AT.body + 0.1, "rose", { x: x + 11, up: 72, wide: 62, tall: 9, dark: 0 });
+  to.add(AT.body, "rose1", ...[28, 50].map((dx) => box(x + dx, 34, 4, 38)));
+  slab(to, AT.body + 0.2, "stone", { x: x - 14, up: 84, wide: 28, tall: 10 });
+  to.add(AT.body + 0.4, "roof", spire(x, 94, 32, 11));
+}
+function izmir(to, light) {
+  farHills(to, 104, 2.7);
+  for (const [x, wide, tall] of [[96, 26, 118], [132, 24, 148], [166, 24, 148], [212, 30, 100], [256, 28, 86]])
+    block(to, { x, up: 0, wide, tall, seed: 1300 + x, stuff: "dome", layer: AT.back - 0.5 }, light);
+  to.add(AT.hill, "isle2", ridge(320, 980, kadifekale));
+  for (const [i, share] of [0.84, 0.6, 0.38].entries())
+    street(to, { from: 352 - i * 4, to: 950, up: (x) => kadifekale(x) * share, wide: [13, 21], tall: [10, 16], seed: 1310 + i * 60, gap: 2, isRose: false }, light);
+  const rampart = (up) => times(13, (i) => `${i === 0 ? "M" : "L"}${562 + i * 15} ${n1(-kadifekale(562 + i * 15) - up)}`).join("");
+  to.draw(AT.body, "rose1", { wide: 13 }, rampart(6));
+  to.draw(AT.body + 0.05, "rose0", { wide: 2.4 }, rampart(12));
+  for (const x of [566, 612, 656, 700, 736])
+    slab(to, AT.body + 0.1, "rose", { x: x - 6, up: kadifekale(x) + 2, wide: 12, tall: 20 });
+  to.add(AT.body + 0.2, "pine0", ...times(14, (i) => disc(566 + i * 13, kadifekale(566 + i * 13) - 3, 6)));
+  for (let x = 24, i = 0;x < 900; i += 1) {
+    const wide = Math.round(24 + rnd(i, 1560) * 16);
+    const tall = Math.round(38 + rnd(i, 1561) * 12);
+    slab(to, AT.lit, "stone", { x, up: 4, wide, tall, dark: 0.2 });
+    panes(to, AT.lit + 0.2, { x, up: 4, wide, tall, seed: 1562 + i }, light);
+    to.draw(AT.lit + 0.2, "stone1", { wide: 0.9 }, ...times(Math.floor(tall / 6) - 1, (k) => line$2(x + 1, 9.4 + k * 6, x + wide - 1, 9.4 + k * 6)));
+    x += wide + 1;
+  }
+  to.add(AT.hill, "isle2", ridge(1010, 1640, varyant));
+  for (const [i, share] of [0.8, 0.5, 0.16].entries())
+    street(to, { from: 1040 - i * 6, to: 1610, up: (x) => varyant(x) * share, wide: [14, 22], tall: [12, 20], seed: 1700 + i * 60, gap: 2, isRose: false }, light);
+  asansor(to, 1196, light);
+  clockTower(to, light);
+  blocks(to, { from: 1620, to: 3200, tall: (x) => 46 + 18 * Math.sin(x / 120) ** 2, seed: 1900, wide: [24, 42], stuffs: ["stone", "stone", "rose"] }, light);
+  to.add(AT.front + 0.4, "stone1", box(0, 0, 3200, 5));
+  palmRow(to, [...times(15, (i) => 52 + i * 58), 912, 1024, ...times(18, (i) => 1068 + i * 62)]);
+}
+function palmRow(to, xs) {
+  to.draw(AT.front + 0.5, "wood", { wide: 1.8 }, ...xs.map((x) => `M${x}-5v-19`));
+  to.draw(AT.front + 0.6, "pine0", { wide: 2.4 }, ...xs.map((x) => `M${x}-24q-6-6-11 1M${x}-24q-3-9-8-8M${x}-24q3-9 8-8M${x}-24q6-6 11 1`));
+}
+
+const OLD = { from: 40, to: 940 };
+const GALATA = { from: 1052, to: 1322, tower: 1176 };
+const BRIDGE = { from: 1300, near: 1392, far: 1846, to: 1990, deck: 60, tall: 150 };
+function blueMosque(to, x, up, isLit) {
+  for (const [dx, tall] of [[-34, 92], [34, 92]])
+    minaret(to, { x: x + dx, tall, layer: AT.back }, up);
+  wall(to, { x, up, wide: 132, tall: 20, windows: 17 }, isLit);
+  wall(to, { x, up: up + 20, wide: 92, tall: 13, windows: 11 }, isLit);
+  wall(to, { x, up: up + 33, wide: 52, tall: 12, windows: 9 }, isLit);
+  for (const dx of [-54, -42, 42, 54])
+    cupola(to, x + dx, up + 20, 6, 6);
+  for (const dx of [-32, 32])
+    cupola(to, x + dx, up + 32, 14, 13);
+  for (const dx of [-29, 29])
+    cupola(to, x + dx, up + 45, 4, 6, AT.lit);
+  cupola(to, x, up + 45, 26, 23, AT.lit);
+  for (const [dx, tall] of [[-88, 76], [-64, 98], [64, 98], [88, 76]])
+    minaret(to, { x: x + dx, tall, galleries: tall > 80 ? 3 : 2 }, up);
+}
+function ayasofya(to, x, up, isLit) {
+  wall(to, { x, up, wide: 124, tall: 24, windows: 13, isRose: true }, isLit);
+  wall(to, { x, up: up + 24, wide: 84, tall: 16, windows: 8, isRose: true }, isLit);
+  for (const dx of [-47, 47])
+    cupola(to, x + dx, up + 24, 11, 9);
+  for (const dx of [-36, 36]) {
+    to.add(AT.lit, "rose0", box(x + dx - 7, up, 14, 44));
+    to.add(AT.lit + 0.1, "rose1", box(x + dx + 2, up, 5, 44));
+  }
+  to.add(AT.body, "rose0", box(x - 30, up + 40, 60, 9));
+  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(13, (i) => box(x - 27 + i * 4.3, up + 42, 1.8, 5)));
+  cupola(to, x, up + 49, 31, 21, AT.lit);
+  for (const [dx, tall] of [[-76, 78], [-60, 84], [60, 84], [76, 78]])
+    minaret(to, { x: x + dx, tall, wide: 5.6, galleries: 1 }, up);
+}
+function palace(to, x, up, isLit) {
+  for (const [dx, wide, tall] of [[-62, 40, 11], [-18, 38, 14], [30, 48, 11]]) {
+    wall(to, { x: x + dx, up, wide, tall, windows: Math.round(wide / 7) }, isLit);
+    to.add(AT.roof, "dome1", `M${n1(x + dx - wide / 2 - 2)} ${n1(-up - tall)}l5-6h${n1(wide - 6)}l5 6z`);
+  }
+  to.add(AT.roof, "stone1", ...times(7, (i) => box(x - 44 + i * 8, up + 16, 2.4, 9)));
+  to.add(AT.lit, "stone0", box(x + 2, up, 13, 42));
+  to.add(AT.lit + 0.1, "stone1", box(x + 10, up, 5, 42));
+  to.add(AT.lit + 0.1, isLit ? "lamp" : "dome1", ...[4.5, 8.5, 12].map((dx) => box(x + dx, up + 32, 1.8, 7)));
+  to.add(AT.lit + 0.1, "dome1", spire(x + 8.5, up + 42, 16, 24));
+}
+function farMosque(to, x, size) {
+  const up = 26 * size;
+  to.add(AT.haze, "isle0", `M${n1(x - 150 * size)} 0q${n1(70 * size)} ${n1(-up * 1.2)} ${n1(150 * size)} ${n1(-up * 1.1)}t${n1(150 * size)} ${n1(up * 1.1)}z`);
+  to.add(AT.haze, "isle0", box(x - 30 * size, up * 0.9, 60 * size, 16 * size), box(x - 18 * size, up * 0.9, 36 * size, 27 * size), dome(x, up * 0.9 + 26 * size, 18 * size, 17 * size));
+  to.add(AT.haze, "isle0", ...[-44, -32, 32, 44].flatMap((dx) => [box(x + dx * size - 1, up * 0.8, 2, 58 * size), spire(x + dx * size, up * 0.8 + 58 * size, 3, 8 * size)]));
+}
+const ridgeAt = (x) => {
+  const t = (x - OLD.from) / (OLD.to - OLD.from);
+  const ends = Math.min(1, t / 0.16) * Math.min(1, (1 - t) / 0.09);
+  return Math.max(0, ends) ** 0.6 * (24 + 5 * Math.sin(x / 71) + 3 * Math.sin(x / 29));
+};
+function oldCity(to, light) {
+  const { isLit } = light;
+  to.add(AT.hill, "isle2", ridge(OLD.from, OLD.to, ridgeAt));
+  const gardens = times(74, (i) => ({ x: OLD.from + 24 + i * 11.2, up: ridgeAt(OLD.from + 24 + i * 11.2) + rnd(i, 53) * 3, r: rnd(i, 54) }));
+  to.rounds(AT.trees, "pine1", ...gardens.map(({ x, up, r }) => ({ x, up: up - 2, r: 5 + r * 4 })));
+  to.rounds(AT.trees + 0.1, "pine0", ...gardens.map(({ x, up, r }) => ({ x: x - 2, up: up + 1, r: 3 + r * 3 })));
+  for (const [from, to_] of [[96, 418], [616, 628], [786, 800]])
+    for (let x = from, i = from;x < to_; i += 1) {
+      const wide = 9 + rnd(i, 55) * 9;
+      house(to, { x, up: ridgeAt(x) * (0.45 + rnd(i, 56) * 0.4), wide, tall: 8 + rnd(i, 57) * 8, seed: i }, light);
+      x += wide + 1 + rnd(i, 58) * 5;
+    }
+  blueMosque(to, 520, 20, isLit);
+  ayasofya(to, 706, 21, isLit);
+  palace(to, 862, 24, isLit);
+  to.add(AT.front, "stone1", box(OLD.from + 20, 0, OLD.to - OLD.from - 44, 5.5), ...times(13, (i) => box(OLD.from + 40 + i * 64, 0, 9, 10)));
+}
+const hillAt = (x) => {
+  const t = (x - GALATA.from) / (GALATA.to - GALATA.from);
+  return 44 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 0.8;
+};
+function galata(to, light) {
+  const { isLit } = light;
+  to.add(AT.hill, "isle2", ridge(GALATA.from, GALATA.to, hillAt));
+  for (const [row, share] of [0.86, 0.5, 0.06].entries())
+    for (let x = GALATA.from + 8 + row * 2, i = row * 40;x < GALATA.to - 14; i += 1) {
+      const wide = 10 + rnd(i, 61) * 8;
+      const tall = 13 + rnd(i, 62) * 11;
+      if (rnd(i, 63) > 0.1)
+        house(to, { x, up: hillAt(x + wide / 2) * share, wide, tall, seed: 200 + i }, light);
+      else
+        to.add(AT.back + 0.3, "pine0", disc(x + wide / 2, hillAt(x) * share + 6, 7));
+      x += wide + 0.5;
+    }
+  const [x, up] = [GALATA.tower, hillAt(GALATA.tower) - 4];
+  to.add(AT.body, "stone0", `M${x - 14} ${n1(-up)}l1.6-62h24.8l1.6 62z`, box(x - 15.5, up + 62, 31, 4), box(x - 11, up + 66, 22, 15), box(x - 13, up + 81, 26, 3));
+  to.add(AT.shade, "stone1", `M${x + 4} ${n1(-up)}v-62h8.4l1.6 62z`, box(x + 4, up + 62, 11.5, 4), box(x + 4, up + 66, 7, 15), box(x + 4, up + 81, 9, 3));
+  to.add(AT.roof, "dome1", spire(x, up + 84, 29, 33), box(x - 0.6, up + 116, 1.2, 8));
+  to.add(AT.roof + 0.1, "dome0", `M${x - 14.5} ${n1(-up - 84)}l14.5-33 1 33z`);
+  to.add(AT.lit, isLit ? "lamp" : "dome1", ...times(5, (i) => `M${n1(x - 9.4 + i * 4.3)} ${n1(-up - 68)}v-7a1 1 0 0 1 2.2 0v7z`), ...[16, 30, 44].flatMap((h) => [box(x - 7, up + h, 2.2, 4.5), box(x + 1, up + h + 4, 2.2, 4.5)]));
+}
+function bridge(to, light) {
+  const { from, near, far, to: end, deck, tall } = BRIDGE;
+  const side = (x) => Math.min(1, Math.max(0, (x - 1900) / 260)) ** 0.8 * (64 + 14 * Math.sin(x / 190) + 6 * Math.sin(x / 67));
+  to.add(AT.haze, "isle0", `M1010 0q160-40 330-34t300-10 330 12 420-8 800 6V0z`);
+  to.add(AT.hill, "isle2", ridge(1900, 3200, side));
+  to.rounds(AT.trees, "pine1", ...times(70, (i) => ({ x: 1960 + i * 18, up: side(1960 + i * 18) * (0.3 + rnd(i, 64) * 0.7), r: 6 + rnd(i, 65) * 6 })));
+  times(44, (i) => house(to, { x: 1980 + i * 27, up: side(1980 + i * 27) * (0.1 + rnd(i, 66) * 0.6), wide: 12 + rnd(i, 67) * 8, tall: 11 + rnd(i, 68) * 8, seed: 400 + i }, light));
+  hungDeck(to, { from, near, far, to: end, deck, tall, ink: "stone1", cable: "stone0" }, light);
+  to.add(AT.back, "stone1", ...[1322, 1370, 1880, 1912].map((x) => box(x, 0, 4, deck - 2)));
+  for (const x of [near, far]) {
+    to.add(AT.back + 0.1, "stone0", box(x - 5, 0, 4, tall), box(x + 3, 0, 4, tall), ...[30, 92, 128].map((up) => box(x - 5, up, 12, 3.5)));
+    to.add(AT.back + 0.2, "stone1", box(x + 5, 0, 2, tall));
+  }
+}
+function ortakoy(to, isLit) {
+  const x = 1346;
+  to.add(AT.front, "stone0", box(x - 30, 0, 60, 4), box(x - 16, 4, 32, 30));
+  to.add(AT.front + 0.1, "stone1", box(x + 7, 4, 9, 30), box(x + 16, 0, 14, 4));
+  to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...[-12, -5, 2].flatMap((dx) => [`M${x + dx} -8v-9a2 2 0 0 1 4 0v9z`, `M${x + dx} -22v-6a2 2 0 0 1 4 0v6z`]));
+  cupola(to, x, 34, 14, 14, AT.front + 0.3);
+  for (const dx of [-22, 22])
+    minaret(to, { x: x + dx, tall: 56, wide: 3, galleries: 1 }, 4);
+}
+function istanbul(to, light) {
+  farMosque(to, 1012, 0.9);
+  oldCity(to, light);
+  galata(to, light);
+  bridge(to, light);
+  ortakoy(to, light.isLit);
+}
+const MAIDEN = { x: 1004, down: 44 };
+const MAIDEN_LAMP = { x: MAIDEN.x + 15, up: -MAIDEN.down + 78 };
+function maidenTower(sky, isLit) {
+  const to = sheet();
+  const glass = isLit ? "lamp" : "dome1";
+  const roof = isWhite(sky) ? "sand1" : "roof";
+  to.add(0, "sea2", oval(0, -5, 86, 6));
+  to.add(1, "belly", `M-74 4q10-12 26-11h96q18 0 26 11z`);
+  to.add(2, "house", box(-58, 4, 112, 11), box(-46, 15, 50, 21), box(36, 15, 14, 13));
+  to.add(3, "stone1", box(-58, 4, 112, 3), box(-8, 15, 12, 21), box(45, 15, 5, 13));
+  to.add(3, roof, "M-50-36l9-9h37l9 9z", "M33-28l10-8 10 8z");
+  to.add(4, glass, ...[-41, -31, -21].map((x) => `M${x}-20v-8a2 2 0 0 1 4 0v8z`));
+  to.add(5, "house", box(2, 15, 26, 52), box(-1, 67, 32, 4), box(5, 71, 20, 14), box(3, 85, 24, 2.5));
+  to.add(6, "stone1", box(18, 15, 10, 52), box(20, 67, 11, 4), box(18, 71, 7, 14));
+  to.add(7, glass, ...[24, 42].map((up) => `M12-${up}v-7a2 2 0 0 1 4 0v7z`), ...[7.5, 13, 18.5].map((x) => box(x, 73, 3.6, 9)));
+  to.add(7, "dome1", `M4-87.5q2-12 11-15 9 3 11 15z`);
+  to.add(8, "dome0", `M4-87.5q2-12 11-15-1 8-3 15z`);
+  to.add(8, "iron", box(14.3, 102, 1.4, 21));
+  to.add(9, "roof", "M15.7-123h14v9h-14z");
+  return `<g transform="translate(${MAIDEN.x},${-SEA + MAIDEN.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-82 2h26m12 3h40m14-2h34m8-2h20"/></g>`;
+}
+const FERRY = { seconds: 420, late: 190, down: 15 };
+function barge(to, pane) {
+  to.add(0, "iron", "M-72 4h140l12-12h-156z");
+  to.add(1, "house", "M-76-7h158l3-5h-164z", box(-60, 25, 118, 2.4));
+  to.add(2, pane, box(-58, 12, 114, 13));
+  to.add(3, "stone1", ...times(13, (i) => box(-59 + i * 9.5, 12, 1.4, 13)), box(-60, 25, 118, 0.9));
+  to.add(4, "house", box(60, 12, 12, 17), box(58, 29, 16, 2));
+  to.add(5, pane, box(63, 20, 8, 6));
+  to.add(5, "iron", box(-70, 12, 1, 15));
+  to.add(5, "roof", "M-69-27h9v6h-9z");
+}
+function ferry(sky, seconds, kind = "ferry") {
+  if (sky.weather === "storm" || sky.weather === "fog" && sky.phase === "night")
     return "";
-  const { late, down, size, seconds } = BOATS[which];
-  return `<g class="b-boat${which}" style="animation-delay:-${(timing.seconds + late) % seconds}s"><g transform="translate(0,${-SEA + down}) scale(${size})"><g class="b-bob"><path class="f-roof" d="M-17 0h36l-7 9h-23z"/><path class="f-sail" d="M1-44V-4h22z"/><path class="f-cloud" d="M-2-38V-4h-15z"/>${timing.isLit ? '<circle class="f-lamp" cx="14" cy="-3" r="2.6"/>' : ""}</g></g></g>`;
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  const pane = isLit ? "lamp" : "sea2";
+  const way = (inner) => `<g class="b-ferry" style="animation-delay:-${(seconds + FERRY.late) % FERRY.seconds}s"><g transform="translate(0,${-SEA + FERRY.down}) scale(.82)">${inner}<path class="s-foam" fill="none" stroke-width="1.8" stroke-linecap="round" opacity=".7" d="M-122 5h44m-28-4h36m150 4h18"/></g></g>`;
+  if (kind === "barge") {
+    barge(to, pane);
+    return way(`<g class="b-bob">${to.svg()}</g>`);
+  }
+  const hull = kind === "orange" ? "roof" : "house";
+  to.add(0, "iron", "M-60 4h116l6-11h-126z");
+  to.add(1, hull, "M-64-7h132l4-6h-138z", box(-54, 13, 104, 11), box(-46, 26, 82, 10), box(16, 38, 15, 9));
+  to.add(2, "stone1", box(-56, 24, 108, 2), box(-48, 36, 86, 2), box(14, 47, 19, 1.6));
+  to.add(3, pane, ...times(16, (i) => box(-50 + i * 6.3, 16, 3.8, 5)), ...times(12, (i) => box(-42 + i * 6.3, 28.5, 3.8, 5)), box(18, 40.5, 11, 4));
+  to.add(4, "lamp", box(-14, 38, 11, 15));
+  to.add(5, "iron", box(-14.5, 51, 12, 5), box(24, 48, 1, 12), box(-40, 38, 1, 12));
+  to.add(5, "roof", "M-39-50h8v5h-8z");
+  const puffs = times(3, (i) => `<path class="b-smoke s-lit" fill="none" stroke-width="8" stroke-linecap="round" opacity="0" style="animation-delay:-${i * 2}s" d="M-9-60h0"/>`).join("");
+  return way(`${puffs}<g class="b-bob">${to.svg()}</g>`);
+}
+
+function sides({ x, tall, half, seed }) {
+  const side = (way, salt) => times(8, (i) => {
+    const t = (i + 1) / 8;
+    const jag = i === 7 ? 0 : (rnd(seed + i, salt) - 0.5) * 0.15;
+    return [x + way * half * (t + jag * 0.5), Math.max(0, tall * ((1 - t) ** 1.18 + jag * (1 - t)))];
+  });
+  return { left: side(-1, 90), right: side(1, 91) };
+}
+const along = (points) => points.map(([x, up]) => `L${n1(x)} ${n1(-up)}`).join("");
+function range(to, layer, peaks, inks) {
+  peaks.forEach((peak, i) => {
+    const at = layer + i * 0.01;
+    const { left, right } = sides(peak);
+    const top = `M${n1(peak.x)} ${n1(-peak.tall)}`;
+    to.add(at, inks.lit, `${top}${along(left)}H${n1(peak.x + peak.half)}${along([...right].reverse())}z`);
+    const spine = times(6, (k) => [peak.x + (k % 2 === 0 ? 0.13 : -0.05) * peak.half * (0.4 + k * 0.22), peak.tall * (1 - (k + 1) / 6.4)]);
+    to.add(at + 0.003, inks.shade, `${top}${along(right)}L${n1(peak.x + peak.half * 0.24)} 0${along([...spine].reverse())}z`);
+    if (inks.snow === undefined)
+      return;
+    const low = peak.tall * (1 - inks.snow);
+    const over = (points) => points.filter(([, up]) => up > low);
+    const [west, east] = [over(left), over(right)];
+    const teeth = times(7, (k) => {
+      const from = west.at(-1)?.[0] ?? peak.x - 8;
+      const end = east.at(-1)?.[0] ?? peak.x + 8;
+      return [end + (from - end) * (k + 0.5) / 7, low + (k % 2 === 0 ? -0.07 : 0.1) * peak.tall * (0.7 + rnd(peak.seed + k, 92))];
+    });
+    to.add(at + 0.005, "sail", `${top}${along(west)}${along([...teeth].reverse())}${along([...east].reverse())}z`);
+    const mid = teeth[3]?.[1] ?? low;
+    to.add(at + 0.006, "cloud", `${top}${along(east)}${along(teeth.slice(0, 3))}L${n1(peak.x + peak.half * 0.05)} ${n1(-mid)}L${n1(peak.x - peak.half * 0.02)} ${n1(-(peak.tall + mid) / 2)}z`);
+  });
+}
+const fir = (x, up, tall) => {
+  const w = tall * 0.2;
+  return `M${n1(x)} ${n1(-up - tall)}l${n1(w * 0.62)} ${n1(tall * 0.38)}h${n1(-w * 0.26)}l${n1(w * 0.5)} ${n1(tall * 0.3)}h${n1(-w * 0.28)}l${n1(w * 0.52)} ${n1(tall * 0.32)}h${n1(-2.2 * w)}l${n1(w * 0.52)} ${n1(-tall * 0.32)}h${n1(-w * 0.28)}l${n1(w * 0.5)} ${n1(-tall * 0.3)}h${n1(-w * 0.26)}z`;
+};
+const firs = (to, { from, every, count, seed, high, tall }) => {
+  const all = times(count, (i) => ({ x: from + i * every + (rnd(i, seed) - 0.5) * every, t: tall * (0.65 + rnd(i, seed + 1) * 0.6) })).map(({ x, t }) => ({ x, t, up: Math.max(0, high(x)) }));
+  to.add(AT.trees + 0.3, "pine1", ...all.map(({ x, up, t }) => fir(x, up, t)));
+  to.add(AT.trees + 0.4, "pine0", ...all.filter((_, i) => i % 2 === 0).map(({ x, up, t }) => `M${n1(x)} ${n1(-up - t)}l${n1(-t * 0.19)} ${n1(t * 0.94)}h${n1(t * 0.12)}z`));
+};
+function chalet(to, { x, up, wide, seed }, { isLit }) {
+  const tall = wide * 0.5;
+  to.add(AT.front, "stone0", box(x, up, wide, tall * 0.55));
+  to.add(AT.front, "rose1", box(x, up + tall * 0.55, wide, tall * 0.5));
+  to.add(AT.front + 0.1, "rose0", spire(x + wide / 2, up + tall, wide, wide * 0.34));
+  to.draw(AT.front + 0.2, "roof", { wide: 3 }, `M${n1(x - 4)} ${n1(-up - tall + 2)}L${n1(x + wide / 2)} ${n1(-up - tall - wide * 0.36)}L${n1(x + wide + 4)} ${n1(-up - tall + 2)}`);
+  to.add(AT.front + 0.2, isLit && rnd(seed, 93) > 0.25 ? "lamp" : "dome1", ...[0.2, 0.62].map((t) => box(x + wide * t, up + tall * 0.6, wide * 0.17, tall * 0.3)), box(x + wide * 0.4, up, wide * 0.18, tall * 0.42));
+}
+const CHAPEL = { x: 1020, up: 74 };
+function church(to, { x, up }, { isLit }) {
+  slab(to, AT.front, "stone", { x: x + 9, up, wide: 42, tall: 20, dark: 0 });
+  to.add(AT.front + 0.1, "roof", `M${x + 5} ${-up - 20}l8-15h34l8 15z`);
+  slab(to, AT.front + 0.2, "stone", { x: x - 9, up, wide: 18, tall: 44 });
+  to.add(AT.front + 0.4, isLit ? "lamp" : "dome1", arch(x - 4, up + 29, 7, 11), ...[17, 28, 39].map((dx) => arch(x + dx, up + 5, 5, 10)));
+  to.add(AT.front + 0.3, "dome1", `M${x - 11} ${-up - 44}h22l-7-9-4-31-4 31z`);
+  to.add(AT.front + 0.4, "dome0", `M${x - 11} ${-up - 44}h10l1-40-4 31z`);
+}
+function mountains(to, light, sky) {
+  const isCold = sky.season === "winter" || isWhite(sky);
+  const snow = isCold ? 0.72 : sky.season === "summer" ? 0.22 : 0.4;
+  range(to, AT.haze, times(9, (i) => ({ x: 60 + i * 392 + rnd(i, 94) * 120, tall: 130 + rnd(i, 95) * 60, half: 300, seed: i * 9 })), { lit: "belly", shade: "isle1", snow: snow * 0.8 });
+  range(to, AT.hill, [[250, 168, 300], [660, 226, 340], [1180, 176, 320], [1560, 236, 360], [2080, 190, 340], [2520, 230, 360], [3000, 180, 330]].map(([x = 0, tall = 0, half = 0], i) => ({ x, tall, half, seed: 100 + i * 9 })), { lit: "dome1", shade: "bird", snow });
+  const foot = (x) => 22 + 15 * Math.sin(x / 190 + 1) + 8 * Math.sin(x / 71);
+  to.add(AT.trees, "isle2", `M0 0${times(81, (i) => `L${i * 40} ${n1(-foot(i * 40))}`).join("")}V0z`);
+  firs(to, { from: 10, every: 22, count: 146, seed: 96, high: (x) => foot(x) - 6, tall: 36 });
+  const field = (x) => mound(x, { from: 830, to: 1390, tall: 24, soft: 0.6 });
+  to.add(AT.back, "lit2", `M830 0${times(15, (i) => `L${830 + i * 40} ${n1(-field(830 + i * 40))}`).join("")}V0z`);
+  church(to, { x: CHAPEL.x, up: 13 }, light);
+  for (const [i, [x, up, wide]] of [[884, 5, 30], [928, 9, 26], [968, 4, 28], [1086, 12, 30], [1128, 5, 34], [1176, 9, 28], [1222, 4, 32], [1270, 7, 26], [1316, 3, 30]].entries())
+    chalet(to, { x, up, wide, seed: i }, light);
+  to.add(AT.front + 0.5, "wood", box(1040, 2, 66, 2.4), ...[1044, 1062, 1080, 1100].map((x) => box(x, 0, 1.8, 4)));
+}
+const LANDING = { x: 1030, up: 62 };
+function plain(to, light, sky) {
+  const roll = (k) => (x) => [74, 58, 15][k] * (0.72 + 0.28 * Math.sin(x / [330, 260, 210][k] + k * 2.2)) + 3 * Math.sin(x / 90 + k);
+  const line = (high) => `M0 0${times(81, (i) => `L${i * 40} ${n1(-high(i * 40))}`).join("")}V0z`;
+  to.add(AT.haze, "isle0", line((x) => roll(0)(x) + 22));
+  to.add(AT.haze + 0.1, "isle1", line(roll(0)));
+  to.add(AT.hill, "isle2", line(roll(1)));
+  const field = (from, wide, high) => `M${from} ${n1(-high(from) * 0.42)}L${from + wide * 0.16} ${n1(-high(from + wide * 0.16) + 1)}${times(4, (i) => `L${n1(from + wide * (0.16 + (i + 1) * 0.16))} ${n1(-high(from + wide * (0.16 + (i + 1) * 0.16)) + 1)}`).join("")}L${from + wide} ${n1(-high(from + wide) * 0.42)}z`;
+  const inks = isWhite(sky) ? ["sand1", "lit2"] : sky.season === "summer" ? ["lamp", "lit2", "leaf0"] : sky.season === "autumn" ? ["leaf0", "sand2", "roof"] : ["lit2", "leaf1", "leaf0"];
+  times(22, (i) => to.add(AT.hill + 0.1 + i % 2 * 0.1, inks[i % inks.length] ?? "lit2", field(i * 148 + rnd(i, 1400) * 40, 128 + rnd(i, 1401) * 40, roll(1))));
+  for (const [x, size] of [[560, 1], [660, 0.86], [742, 0.94], [1480, 1], [1590, 0.88], [1676, 0.96], [2360, 1], [2470, 0.9]]) {
+    const up = roll(0)(x) - 4;
+    const hub = up + 92 * size;
+    to.add(AT.hill - 0.5, "stone0", `M${n1(x - 2)} ${n1(-up)}l1.2 ${n1(-92 * size)}h1.6l1.2 ${n1(92 * size)}z`, disc(x, hub, 2.4));
+    to.draw(AT.hill - 0.4, "stone0", { wide: 2.2 }, ...[0.3, 0.3 + 2.0944, 0.3 + 4.1888].map((turn) => `M${x} ${n1(-hub)}L${n1(x + Math.sin(turn + x) * 40 * size)} ${n1(-hub - Math.cos(turn + x) * 40 * size)}`));
+  }
+  to.add(AT.trees - 0.1, "isle2", line((x) => roll(2)(x) * 0.7));
+  trees(to, { from: 10, every: 31, count: 104, seed: 1410, high: (x) => roll(2)(x) * 0.55, size: 9 });
+  const rows = [[120, 9], [430, 8], [880, 7], [1230, 11], [1720, 9], [2140, 10], [2620, 9]];
+  to.add(AT.back, "pine1", ...rows.flatMap(([x, count], k) => times(count, (i) => poplar(x + i * 13, 40 + rnd(i, 1420 + k) * 22, 5))));
+  to.add(AT.back + 0.1, "pine0", ...rows.flatMap(([x, count], k) => times(count, (i) => poplar(x + i * 13 - 1.8, 35 + rnd(i, 1420 + k) * 20, 2.6))));
+  for (const [x, seed] of [[330, 1], [704, 2], [1096, 3], [1500, 4], [1950, 5], [2460, 6]])
+    farm(to, x, seed, light);
+  to.add(AT.front + 0.5, "wood", box(972, 3, 74, 3), ...[976, 994, 1012, 1040].map((x) => box(x, 0, 2, 5)), box(1028, 4, 4, 56));
+  to.add(AT.front + 0.6, "roof", spire(1030, 68, 13, 7));
+  to.add(AT.front + 0.6, light.isLit ? "lamp" : "sky3", box(1025.5, 59, 9, 9));
+}
+function farm(to, x, seed, { isLit }) {
+  const up = 5;
+  to.add(AT.front, "rose0", `M${x} ${-up}v-20l8-11 15-6 15 6 8 11v20z`);
+  to.add(AT.front + 0.1, "rose1", `M${x + 30} ${-up}v-35l8 4 8 11v20z`);
+  to.draw(AT.front + 0.2, "dome1", { wide: 2.4 }, `M${x - 2} ${-up - 19}l9-13 16-6.4 16 6.4 9 13`);
+  to.add(AT.front + 0.2, "stone0", box(x + 15, up, 14, 15));
+  for (const k of times(1 + seed % 2, (i) => i)) {
+    slab(to, AT.front, "dome", { x: x + 54 + k * 15, up, wide: 12, tall: 34 - k * 7 });
+    to.add(AT.front + 0.2, "dome0", `M${x + 54 + k * 15} ${-up - 34 + k * 7}a6 5 0 0 1 12 0z`);
+  }
+  slab(to, AT.front, "stone", { x: x - 48, up, wide: 32, tall: 14 });
+  to.add(AT.front + 0.1, "roof", `M${x - 52} ${-up - 14}l7-11h26l7 11z`);
+  to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...[-43, -34, -25].map((dx) => box(x + dx, up + 5, 4, 5)));
+}
+const WATCH = { x: 1086, up: 98 };
+function desert(to, light) {
+  const dune = (layer, { x, half, tall }, inks) => {
+    to.add(layer, inks[0], `M${x - half} 0Q${n1(x - half * 0.42)} ${n1(-tall * 0.28)} ${x} ${n1(-tall)}Q${n1(x + half * 0.4)} ${n1(-tall * 0.42)} ${n1(x + half)} 0z`);
+    to.add(layer + 0.02, inks[1], `M${x} ${n1(-tall)}Q${n1(x + half * 0.4)} ${n1(-tall * 0.42)} ${n1(x + half)} 0H${n1(x + half * 0.16)}q${n1(-half * 0.02)} ${n1(-tall * 0.34)} ${n1(-half * 0.14)} ${n1(-tall * 0.52)}t${n1(-half * 0.02)} ${n1(-tall * 0.48)}z`);
+  };
+  times(8, (i) => dune(AT.hill + i * 0.05, { x: 120 + i * 430, half: 330, tall: 70 + rnd(i, 1500) * 26 }, ["sand1", "sand2"]));
+  times(8, (i) => dune(AT.trees + i * 0.05, { x: -40 + i * 440 + rnd(i, 1502) * 60, half: 310, tall: 46 + rnd(i, 1501) * 22 }, ["sand0", "wood"]));
+  dune(AT.trees + 0.42, TREK, ["sand0", "wood"]);
+  caravan(to);
+  town(to, light);
+  const palms = [770, 806, 838, 1214, 1250, 1284, 1330, 240, 276, 520, 1560, 1600, 1920, 2200, 2240, 2700].map((x, i) => ({ x, tall: 42 + rnd(i, 1510) * 24, lean: (rnd(i, 1511) - 0.5) * 16 }));
+  to.draw(AT.front + 0.5, "wood", { wide: 2.8 }, ...palms.map(({ x, tall, lean }) => `M${x}-2q${n1(lean * 0.2)} ${n1(-tall * 0.6)} ${n1(lean)} ${n1(-tall)}`));
+  const crown = ({ x, tall, lean }, k) => `M${n1(x + lean)} ${n1(-tall - 2)}${[[-17, 7], [-15, -3], [-8, -11], [8, -11], [15, -3], [17, 7]].filter((_, i) => (i < 3 ? 0 : 1) === k).map(([dx = 0, dy = 0]) => `q${n1(dx * 0.6)} ${n1(dy - 7)} ${dx} ${dy}m${-dx} ${-dy}`).join("")}`;
+  to.draw(AT.front + 0.6, "pine0", { wide: 3 }, ...palms.map((palm) => crown(palm, 0)));
+  to.draw(AT.front + 0.6, "pine1", { wide: 3 }, ...palms.map((palm) => crown(palm, 1)));
+  to.add(AT.front + 0.4, "pine0", ...times(60, (i) => `M${n1(i * 52 + rnd(i, 1520) * 30)} 0l-3-9 4 5 1-9 2 8 4-6-2 11z`));
+  to.add(AT.front + 0.3, "sand1", `M0 0V-5q400-5 800-1t800-2 800 2 800-1V0z`);
+}
+const TREK = { x: 742, half: 330, tall: 96 };
+function caravan(to) {
+  const at = (t) => {
+    const { x, half, tall } = TREK;
+    const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+    return [a * (x - half) + b * (x - half * 0.42) + c * x, b * tall * 0.28 + c * tall];
+  };
+  const camel = ([x, up]) => `M${n1(x)} ${n1(-up + 1)}v-9l-2-3q1-4 5-4 2-5 5-4 3 0 4 4h3q3 0 4-4l1-5 5-1 1 2-3 1q0 8-5 11l-1 2v10h-1.6v-9h-8v9h-1.6v-9l-2 9z`;
+  const [x, up] = at(0.92);
+  to.add(AT.trees + 0.45, "wood", ...[0.44, 0.56, 0.68, 0.8].map((t) => camel(at(t))), `M${n1(x)} ${n1(-up + 1)}v-9q-1-4 2-4t2 4v9z`, disc(x + 2, up + 13, 2));
+}
+function town(to, { isLit }) {
+  const glass = isLit ? "lamp" : "rose1";
+  const clay = (x, up, wide, tall, layer = AT.front) => {
+    slab(to, layer, "rose", { x, up, wide, tall, dark: 0.28 });
+    to.add(layer + 0.2, glass, ...times(Math.max(1, Math.floor(wide / 15)), (i) => arch(x + 5 + i * 14, up + tall * 0.42, 4, 8)));
+    to.add(layer + 0.2, "wood", ...times(Math.floor(wide / 8), (i) => box(x + 3 + i * 8, up + tall - 5, 1.6, 1.6)));
+  };
+  for (const [x, wide, tall] of [[866, 44, 38], [930, 52, 50], [1000, 46, 44], [1116, 50, 40], [1174, 34, 34]])
+    clay(x, 3, wide, tall, AT.body);
+  for (const [x, wide, tall] of [[846, 40, 22], [892, 46, 26], [944, 38, 20], [988, 56, 28], [1052, 30, 20], [1104, 44, 24], [1154, 50, 20]])
+    clay(x, 3, wide, tall);
+  to.add(AT.body + 0.3, "stone0", `M944-53a14 15 0 0 1 28 0z`);
+  to.add(AT.body + 0.4, "stone1", `M960-67q12 3 12 14h-9q1-8-3-14z`);
+  slab(to, AT.front + 0.1, "rose", { x: WATCH.x - 9, up: 3, wide: 18, tall: 84, dark: 0.34 });
+  to.add(AT.front + 0.3, glass, ...[24, 46, 66].map((up) => arch(WATCH.x - 3, up, 4, 9)));
+  slab(to, AT.front + 0.2, "rose", { x: WATCH.x - 12, up: 87, wide: 24, tall: 4 });
+  to.add(AT.front + 0.3, "rose0", ...[-12, -5, 2, 9].map((dx) => box(WATCH.x + dx, 91, 3.4, 5)));
+}
+const SKERRY = { x: 1030, down: 38 };
+const SKERRY_LAMP = { x: SKERRY.x, up: -SKERRY.down + 92 };
+function fjord(to, light, sky) {
+  const snow = sky.season === "winter" || isWhite(sky) ? 0.78 : sky.season === "summer" ? 0.24 : 0.46;
+  range(to, AT.haze, [[640, 150, 260], [960, 128, 240], [1180, 160, 260]].map(([x = 0, tall = 0, half = 0], i) => ({ x, tall, half, seed: 200 + i * 9 })), { lit: "belly", shade: "isle1", snow: snow * 0.8 });
+  range(to, AT.hill, [[420, 216, 330], [1420, 228, 330], [2200, 200, 360], [2760, 230, 360]].map(([x = 0, tall = 0, half = 0], i) => ({ x, tall, half, seed: 240 + i * 9 })), { lit: "dome1", shade: "bird", snow });
+  range(to, AT.hill + 0.2, [[110, 262, 300], [1700, 274, 330], [3060, 240, 320]].map(([x = 0, tall = 0, half = 0], i) => ({ x, tall, half, seed: 280 + i * 9 })), { lit: "lit2", shade: "isle2", snow: snow * 0.72 });
+  to.draw(AT.hill + 0.3, "foam", { wide: 3, alpha: 0.8 }, "M1606-122q-5 30 2 52t-1 66");
+  to.draw(AT.hill + 0.3, "foam", { wide: 1.4, alpha: 0.7 }, "M1612-116q-3 30 3 50t2 62", "M1594-3h26");
+  firs(to, { from: 6, every: 19, count: 24, seed: 1600, high: (x) => mound(x, { from: -240, to: 470, tall: 26 }), tall: 30 });
+  firs(to, { from: 1330, every: 19, count: 98, seed: 1604, high: (x) => 7 + 7 * Math.sin(x / 120), tall: 30 });
+  to.add(AT.back, "isle2", `M300 0q40-16 120-15t160 6 140 9z`, `M1290 0q50-13 130-12h1780V0z`);
+  for (const [i, [x, wide]] of [[332, 26], [370, 30], [412, 24], [450, 32], [494, 26], [534, 28], [1326, 28], [1366, 24], [1404, 32], [1450, 26], [1492, 30], [1538, 24], [1960, 30], [2010, 26], [2056, 30]].entries())
+    cabin(to, x, wide, i, light);
+}
+function cabin(to, x, wide, seed, { isLit }) {
+  const up = 7;
+  const tall = 12 + rnd(seed, 1610) * 4;
+  const wallInk = seed % 4 === 2 ? "lamp" : "roof";
+  to.add(AT.front, "wood", ...[1, wide / 2, wide - 2.6].map((dx) => box(x + dx, 0, 1.6, up)), box(x - 3, up - 1.6, wide + 6, 1.8));
+  to.add(AT.front, wallInk === "lamp" ? "stone0" : "roof", box(x, up, wide, tall));
+  to.add(AT.front + 0.1, wallInk === "lamp" ? "stone1" : "rose1", box(x + wide * 0.72, up, wide * 0.28, tall));
+  to.add(AT.front + 0.1, "dome1", `M${n1(x - 3)} ${n1(-up - tall)}l6-10h${n1(wide - 6)}l6 10z`);
+  to.add(AT.front + 0.2, isLit && rnd(seed, 1611) > 0.2 ? "lamp" : "sail", ...times(Math.floor(wide / 9), (i) => box(x + 4 + i * 8, up + 4, 4, 5)));
+}
+function skerry(sky, isLit) {
+  const to = sheet();
+  to.add(0, "sea2", oval(0, -5, 78, 6));
+  to.add(1, "belly", "M-66 4q8-10 20-10 10-8 24-7 12-5 28-2 16-1 24 6 18 1 30 13z");
+  if (isWhite(sky))
+    to.add(1.1, "sand1", "M-46-6q10-7 24-7 12-5 28-2 16-1 24 6-40-5-76 3z");
+  to.add(2, "roof", box(20, 10, 30, 12));
+  to.add(2.1, "dome1", `M17-22l6-8h24l6 8z`);
+  to.add(2.2, isLit ? "lamp" : "sail", box(25, 13, 4, 5), box(36, 13, 4, 5));
+  to.add(3, "house", "M-11-13l3.4-66h15.2l3.4 66z");
+  to.add(3.1, "roof", "M-10.2-29l.8-15h18.8l.8 15z", "M-8.6-60l.7-14h15.8l.7 14z");
+  to.add(3.2, "rose1", "M4-13v-66h3.6l3.4 66z");
+  to.add(3.3, "stone1", box(-11, 79, 22, 2.6));
+  to.add(3.3, "lamp", box(-5.5, 82, 11, 11));
+  to.add(3.4, "roof", spire(0, 93, 15, 9));
+  to.draw(3.4, "iron", { wide: 0.9 }, line$2(-10, 86, 10, 86));
+  return `<g transform="translate(${SKERRY.x},${-SEA + SKERRY.down})">${to.svg()}<path class="s-foam" fill="none" stroke-width="1.6" stroke-linecap="round" opacity=".7" d="M-76 2h24m12 3h36m14-2h30m10-2h22"/></g>`;
+}
+
+function fuji(to, x) {
+  const [half, tall] = [400, 156];
+  to.add(AT.haze - 1, "belly", `M${x - half} 0Q${x - 130} ${-tall * 0.34} ${x - 34} ${-tall}q8 5 17 1t17 2 17-2 17-1Q${x + 130} ${-tall * 0.34} ${x + half} 0z`);
+  const gullies = [[-64, 0.72], [-46, 0.56], [-34, 0.7], [-17, 0.5], [-4, 0.68], [13, 0.52], [26, 0.72], [44, 0.56], [62, 0.74]];
+  to.add(AT.haze - 0.9, "sail", `M${x - 34} ${-tall}q8 5 17 1t17 2 17-2 17-1L${x + 70} ${n1(-tall * 0.7)}${[...gullies].reverse().map(([dx, share]) => `L${x + dx} ${n1(-tall * share)}`).join("")}L${x - 70} ${n1(-tall * 0.7)}z`);
+}
+function skytree(to, x, { isLit }) {
+  to.add(AT.body, "stone0", `M${x - 12} 0q7-80 7-150h10q0 70 7 150z`);
+  to.add(AT.body + 0.1, "stone1", `M${x + 1} 0q1-80 0-150h4q0 70 7 150z`);
+  to.draw(AT.body + 0.2, "stone1", { wide: 0.9, alpha: 0.8 }, ...times(14, (i) => `M${n1(x - 11 + i * 0.5)} ${-4 - i * 10}L${n1(x + 10 - i * 0.5)} ${-14 - i * 10}`));
+  to.add(AT.body + 0.3, "dome1", `M${x - 6}-148l-6-9v-5h24v5l-6 9z`, `M${x - 5}-180l-4-6v-4h18v4l-4 6z`);
+  to.add(AT.body + 0.3, "stone0", box(x - 4.4, 162, 8.8, 18), box(x - 2.4, 190, 4.8, 18), box(x - 1, 208, 2, 30));
+  to.add(AT.body + 0.4, isLit ? "lamp" : "stone0", box(x - 11, 157.6, 22, 2.4), box(x - 8, 186.6, 16, 2));
+}
+const TOKYO_TOWER = { x: 962, tall: 200 };
+function tokyoTower(to, { isLit, isSmall }) {
+  const { x } = TOKYO_TOWER;
+  const half = (up) => 2.4 + 35 * Math.exp(-up / 44);
+  const ups = [0, 20, 40, 62, 84, 110, 140, 168];
+  const inside = (up) => up < 62 ? half(up) * 0.62 * (1 - up / 90) : 0;
+  for (const side of [-1, 1])
+    to.add(AT.front + (side === 1 ? 0.1 : 0), side === -1 ? "roof" : "rose1", `M${n1(x + side * half(0))} 0${ups.map((up) => `L${n1(x + side * half(up))} ${-up}`).join("")}L${x}-168${[...ups].reverse().map((up) => `L${n1(x + side * inside(up))} ${-up}`).join("")}z`);
+  to.add(AT.front + 0.2, "stone0", ...[104, 136, 166].map((up) => box(x - half(up), up, 2 * half(up), 10)), box(x - 17, 60, 34, 10), box(x - 7, 124, 14, 6), box(x - 1, 168, 2, 16));
+  to.add(AT.front + 0.2, "roof", box(x - 1, 184, 2, 16));
+  if (!isSmall)
+    to.draw(AT.front + 0.2, "iron", { wide: 1, alpha: 0.5 }, ...times(10, (i) => 6 + i * 9).filter((up) => up < 58 || up > 72).flatMap((up) => [line$2(x - half(up), up, x - inside(up + 9), up + 9), line$2(x + half(up), up, x + inside(up + 9), up + 9)]));
+  to.add(AT.front + 0.3, isLit ? "lamp" : "dome1", box(x - 15, 63, 30, 3.4), box(x - 6, 126, 12, 2.4));
+  if (isLit)
+    to.draw(AT.lamps, "lamp", { wide: 1.6, dash: "1.6 5" }, ...[-1, 1].map((side) => `M${n1(x + side * half(0))} 0${ups.map((up) => `L${n1(x + side * half(up))} ${-up}`).join("")}`));
+}
+const eaves = (x, up, half, top, tall) => `M${n1(x - half)} ${n1(-up - 3)}q${n1(half * 0.5)} 1 ${n1(half - top)} ${n1(-tall + 3)}h${n1(2 * top)}q${n1(half - top - half * 0.5)} ${n1(tall - 2)} ${n1(half - top)} ${n1(tall - 3)}l-3 4h${n1(-2 * half + 6)}z`;
+function pagoda(to, x, { isLit }) {
+  const floors = [[24, 15], [21, 13], [18, 12], [15, 11], [12, 10]];
+  let up = 8;
+  to.add(AT.front, "stone1", box(x - 22, 0, 44, 8));
+  floors.forEach(([half, tall], i) => {
+    slab(to, AT.front, "rose", { x: x - half * 0.56, up, wide: half * 1.12, tall });
+    to.add(AT.front + 0.2, "roof", box(x - half * 0.56, up + tall - 4, half * 1.12, 2));
+    to.add(AT.front + 0.2, isLit ? "lamp" : "dome1", ...[-0.34, 0.02].map((dx) => box(x + half * dx, up + 2, half * 0.3, tall - 8)));
+    up += tall - 1;
+    to.add(AT.front + 0.3, "dome1", eaves(x, up, half + 3, half * 0.42, 8));
+    up += i === floors.length - 1 ? 7 : 5;
+  });
+  to.add(AT.front + 0.3, "iron", box(x - 0.8, up, 1.6, 26), ...times(6, (i) => box(x - 2.8, up + 3 + i * 3, 5.6, 1.4)));
+}
+function temple(to, x, { isLit }) {
+  to.add(AT.front, "rose0", box(x - 34, 4, 68, 24));
+  to.add(AT.front + 0.1, "rose1", box(x + 12, 4, 22, 24));
+  to.add(AT.front + 0.1, isLit ? "lamp" : "dome1", ...times(6, (i) => box(x - 30 + i * 10.6, 7, 7, 15)));
+  to.add(AT.front + 0.2, "dome1", eaves(x, 28, 46, 20, 24));
+  to.add(AT.front + 0.3, "dome0", box(x - 22, 51, 44, 3.4));
+}
+function rainbowBridge(to, light) {
+  const at = { from: 1214, near: 1330, far: 1630, to: 1760, deck: 52, tall: 130 };
+  hungDeck(to, { ...at, ink: "stone1", cable: "stone0", every: 12 }, light);
+  to.add(AT.back, "stone1", box(at.from, 41, at.to - at.from, 3));
+  for (const x of [at.near, at.far]) {
+    to.add(AT.back + 0.2, "stone1", box(x - 20, 0, 40, 9));
+    to.add(AT.back + 0.3, "stone0", `M${x - 14}-9l3-121h6l-2 121z`, `M${x + 7}-9l-2-121h6l3 121z`, box(x - 11, 60, 22, 7), box(x - 10, 116, 20, 10));
+    to.add(AT.back + 0.4, "stone1", `M${x + 10.6}-9l-2.6-121h3l3 121z`);
+  }
+}
+function tokyo(to, light) {
+  fuji(to, 560);
+  farTown(to, { from: 0, to: 3200, tall: (x) => 30 + 14 * Math.sin(x / 140) ** 2, seed: 950 });
+  blocks(to, { from: 24, to: 300, tall: (x) => 52 + 22 * Math.sin(x / 90) ** 2, seed: 960, wide: [18, 32], stuffs: ["stone", "dome"] }, light);
+  skytree(to, 344, light);
+  street(to, { from: 366, to: 560, up: () => 4, wide: [14, 24], tall: [16, 30], seed: 970, roof: "dome1" }, light);
+  temple(to, 616, light);
+  pagoda(to, 700, light);
+  street(to, { from: 740, to: 916, up: () => 4, wide: [14, 24], tall: [18, 34], seed: 984, roof: "dome1" }, light);
+  blocks(to, { from: 764, to: 920, tall: () => 70, seed: 990, layer: AT.back - 0.5, stuffs: ["stone", "dome"] }, light);
+  tokyoTower(to, light);
+  blocks(to, { from: 1006, to: 1216, tall: (x) => 78 + 26 * Math.sin(x / 60) ** 2, seed: 1000, wide: [20, 32], stuffs: ["dome", "stone", "stone"] }, light);
+  for (const x of [1092, 1118]) {
+    block(to, { x, up: 0, wide: 18, tall: 124, seed: x, stuff: "stone", layer: AT.body }, light);
+    to.add(AT.body + 0.1, "stone1", box(x + 5, 124, 8, 6));
+  }
+  block(to, { x: 1086, up: 0, wide: 56, tall: 84, seed: 1010, stuff: "stone", layer: AT.body + 0.3 }, light);
+  rainbowBridge(to, light);
+  blocks(to, { from: 1744, to: 3200, tall: (x) => 60 + 30 * Math.sin(x / 170) ** 2, seed: 1020, wide: [22, 44], stuffs: ["stone", "dome"] }, light);
+  to.draw(AT.front, "stone1", { wide: 2 }, line$2(1960, 44, 1944, 0), line$2(1960, 44, 1976, 0), "M1920-44a40 40 0 1 1 80 0a40 40 0 1 1-80 0");
+  to.add(AT.front + 0.1, light.isLit ? "lamp" : "stone0", ...times(16, (i) => disc(1960 + Math.cos(i * 0.3927) * 40, 44 + Math.sin(i * 0.3927) * 40, 2.2)), spire(1960, 42, 4, 4));
+  bank(to, { from: 0, to: 1232, seed: 1030, gaps: [[566, 730], [924, 1000]] });
+  bank(to, { from: 1750, to: 3200, seed: 1034 });
+}
+
+const VIEWS = {
+  istanbul: { far: istanbul, near: maidenTower, lamp: MAIDEN_LAMP, craft: "ferry", sea: "strait", isTown: true },
+  ankara: { far: ankara, lamp: { x: ATAKULE.x, up: 127 }, craft: "sail", sea: "none", isTown: true },
+  izmir: { far: izmir, lamp: { x: CLOCK.x, up: 94 }, craft: "ferry", sea: "strait", isTown: true },
+  london: { far: london, lamp: { x: 655, up: 132 }, craft: "barge", sea: "none", isTown: true },
+  paris: { far: paris, lamp: { x: EIFFEL.x, up: 213 }, craft: "barge", sea: "none", isTown: true },
+  berlin: { far: berlin, lamp: { x: TV_TOWER.x, up: 147 }, craft: "barge", sea: "none", isTown: true },
+  newyork: { far: newYork, near: liberty, lamp: TORCH, craft: "orange", sea: "strait", isTown: true },
+  sanfrancisco: { far: sanFrancisco, near: alcatraz, lamp: ROCK_LAMP, craft: "ferry", sea: "strait", isTown: true },
+  tokyo: { far: tokyo, lamp: { x: TOKYO_TOWER.x, up: 127 }, craft: "barge", sea: "none", isTown: true },
+  mountain: { far: mountains, lamp: CHAPEL, craft: "sail", sea: "none" },
+  plain: { far: plain, lamp: LANDING, craft: "sail", sea: "none" },
+  desert: { far: desert, lamp: WATCH, craft: "none", sea: "none" },
+  north: { far: fjord, near: skerry, lamp: SKERRY_LAMP, craft: "sail", sea: "open" }
+};
+const viewOf$1 = (sky) => sky.where === undefined || sky.where === "coast" || sky.where === "tropic" ? undefined : VIEWS[sky.where];
+function acrossStill(sky, isSmall = false) {
+  const view = viewOf$1(sky);
+  if (view === undefined)
+    return isles();
+  const to = sheet();
+  const isLit = isLampLit(sky);
+  view.far(to, { isLit, isSmall }, sky);
+  return `<g transform="translate(0,${-SEA})">${to.svg()}</g>`;
+}
+function nearOf(sky, isWorking) {
+  const view = viewOf$1(sky);
+  if (view === undefined)
+    return cape(sky, isWorking);
+  const isLit = isLampLit(sky);
+  const { x, up } = view.lamp;
+  return { still: view.near?.(sky, isLit) ?? "", live: isLit || isWorking ? lampOf({ x, up: SEA + up }, isLit) : "" };
+}
+function craftOf(sky, seconds) {
+  const craft = viewOf$1(sky)?.craft ?? "sail";
+  if (craft === "none")
+    return "";
+  return craft === "sail" ? boat(0, sky, { seconds, isLit: isLampLit(sky) }) : ferry(sky, seconds, craft);
 }
 
 const PAGE_CHROMA = 0.008;
@@ -14502,7 +15567,7 @@ const LAND_TURN = 0.25;
 function lookOf(key, base, sides, shift) {
   const made = new Map;
   const inks = (sky, scheme) => {
-    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? "", isBeach(sky), isWhite(sky)].join(" ");
+    const name = [scheme, sky.phase, sky.weather ?? "", sky.season ?? "", isSandy(sky), isWhite(sky)].join(" ");
     const known = made.get(name);
     if (known !== undefined)
       return known;
@@ -14617,8 +15682,21 @@ const ISLES = { scale: 0.22, x: 8, from: 160 };
 const CAPE = { scale: 0.25, from: 1130, at: 0.36 };
 const BOAT = { scale: 0.34, at: 0.2, down: 2 };
 const PALMS = { scale: 0.34, from: 1470, room: 58 };
-const CITY = { scale: 0.24, x: 0, from: 330 };
-const FERRY = { scale: 0.24, x: 96 };
+const GLIMPSE = {
+  istanbul: { scale: 0.24, from: 330, craft: 96 },
+  ankara: { scale: 0.22, from: 330, craft: 120 },
+  izmir: { scale: 0.24, from: 330, craft: 96 },
+  london: { scale: 0.19, from: 330, craft: 120 },
+  paris: { scale: 0.155, from: 60, craft: 130 },
+  berlin: { scale: 0.21, from: 330, craft: 120 },
+  newyork: { scale: 0.17, from: 100, craft: 110 },
+  sanfrancisco: { scale: 0.19, from: 60, craft: 110 },
+  tokyo: { scale: 0.2, from: 330, craft: 120 },
+  mountain: { scale: 0.16, from: 200, craft: 120 },
+  plain: { scale: 0.19, from: 330, craft: 96 },
+  desert: { scale: 0.22, from: 330, craft: 96 },
+  north: { scale: 0.17, from: 200, craft: 120 }
+};
 const TREE = { scale: 0.23, in: 27 };
 const WAVE_EVERY = 15;
 function water(sky, width) {
@@ -14632,13 +15710,15 @@ function water(sky, width) {
   return `${downward("vs-sea", [[0, "sea0"], [0.45, "sea1"], [1, "sea2"]])}<rect y="${HORIZON}" width="${width}" height="${SAND - HORIZON + 4}" fill="url(#vs-sea)"/><path class="s-wave" fill="none" stroke-width=".9" stroke-linecap="round" opacity=".75" d="${waves}"/>${road}`;
 }
 function across(sky, width, isWorking) {
-  if (sky.where === "istanbul") {
-    const way = ferry(sky, 0);
-    return `${small(farShore(sky, true) + maidenTower(sky) + maidenLamp(sky, isWorking), CITY)}${way === "" ? "" : small(way, { ...FERRY, from: 0 })}`;
+  const { still, live } = nearOf(sky, isWorking);
+  const craft = craftOf(sky, 0);
+  if (sky.where !== undefined && sky.where !== "coast" && sky.where !== "tropic") {
+    const { scale, from, craft: x } = GLIMPSE[sky.where];
+    return `${small(acrossStill(sky, true) + still + live, { scale, x: 0, from })}${craft === "" ? "" : small(craft, { scale, x, from: 0 })}`;
   }
-  const { still, live } = cape(sky, isWorking);
-  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${boat(0, sky, { seconds: 0, isLit: isLampLit(sky) })}</g>`;
+  return `${small(still + live, { ...CAPE, x: width * CAPE.at })}<g transform="translate(${n1(width * BOAT.at)},${n1(HORIZON + BOAT.down + SEA * BOAT.scale)}) scale(${BOAT.scale})">${craft}</g>`;
 }
+const isOpenSea = (sky) => sky.where === undefined || sky.where === "coast" || sky.where === "tropic";
 const edge = (width, up) => times(Math.ceil(width / STEP) + 1, (i) => `${i === 0 ? "M" : "L"}${i * STEP} ${n1(sandY(i * STEP) - up)}`).join("");
 const beach = (width, height) => {
   const under = (up) => `${edge(width, up)}V${height}H0z`;
@@ -14646,7 +15726,7 @@ const beach = (width, height) => {
 };
 const park = (sky, width, height) => {
   const under = (up) => `${edge(width, up)}V${height}H0z`;
-  return `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? "sand1" : "pave"}" d="${under(2.8)}"/>${downward("vs-sand", [[0, "sand1"], [0.5, "sand0"], [1, "sand0"]])}<path fill="url(#vs-sand)" d="${under(0)}"/>`;
+  return `${groundOf(sky) === "park" ? `<path class="f-stone1" d="${under(4.6)}"/><path class="f-${isWhite(sky) ? "sand1" : "pave"}" d="${under(2.8)}"/>` : `<path class="f-shallow" d="${under(3.4)}"/><path class="f-sand2" d="${under(1)}"/>`}${downward("vs-sand", [[0, "sand1"], [0.5, "sand0"], [1, "sand0"]])}<path fill="url(#vs-sand)" d="${under(0)}"/>`;
 };
 const standing = (sky, width, height) => isBeach(sky) ? `<svg x="${width - PALMS.room}" width="${PALMS.room}" height="${height}"><g transform="translate(${n1(PALMS.room - PALMS.from * PALMS.scale)},59) scale(${PALMS.scale})">${palms(() => 0)}</g></svg>` : `<g transform="translate(${width - TREE.in},57) scale(${TREE.scale})">${loneTree(sky)}</g>`;
 const LIES = ["tuft", "shell", "pebbles", "star", "sprig", "drift", "flower", "conch", "rock"];
@@ -14699,7 +15779,7 @@ function shoreOf({ width, height, sky, ground, isWorking, isPath = false }) {
     sky.phase === "night" && !isDullOf(sky.weather) ? stars(width) : "",
     light(sky, width),
     clouds(sky, width),
-    sky.where === "istanbul" ? "" : small(isles(), ISLES),
+    isOpenSea(sky) ? small(acrossStill(sky), ISLES) : "",
     water(sky, width),
     across(sky, width, isWorking),
     fog(sky, width),
@@ -14764,7 +15844,6 @@ const otherOf = (chat) => ({
 const PHASES = ["dawn", "day", "dusk", "night"];
 const WEATHERS = ["clear", "cloudy", "overcast", "fog", "rain", "snow", "storm"];
 const SEASONS = ["spring", "summer", "autumn", "winter"];
-const WHERES = ["istanbul", "tropic", "north", "coast"];
 const FORCES = [0, 1, 2];
 const isMoon = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 8;
 function skyIn(value) {

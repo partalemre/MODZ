@@ -1,7 +1,7 @@
 import { hexOfLch, lchOf } from './lch'
 import { contrast, hexOf, kindOf, luminance, rgbOf } from './sky-palette'
 import type { Scheme } from './sky-palette'
-import { isBeach, isWhite } from './sun'
+import { isSandy, isWhite } from './sun'
 import type { Phase, Season, Sky } from './sun'
 import type { Weather } from './weather'
 
@@ -176,7 +176,7 @@ const LOST = 0.7
 
 // `hour`: the picture as the season and the weather leave it, its ground already the place's own; `grown`: the leaves as
 // they were before the season, for what is evergreen; `isLost`: in fog.
-function named(hour: Hour, phase: Phase, { grown, isLost, isBeach }: { grown: Hour['leaf']; isLost: boolean; isBeach: boolean }): Inks {
+function named(hour: Hour, phase: Phase, { grown, isLost, isSandy }: { grown: Hour['leaf']; isLost: boolean; isSandy: boolean }): Inks {
   const { sky, isle, sea, sand, leaf } = hour
   const far = (hex: string): string => mix(hex, sky[2], 0.45)
   const over = (hex: string): string => mix(hex, sky[3], isLost ? LOST : HAZE)
@@ -192,7 +192,7 @@ function named(hour: Hour, phase: Phase, { grown, isLost, isBeach }: { grown: Ho
     isle0: isle[0], isle1: isle[1], isle2: isle[2], lit0: mix(isle[0], sky[3], 0.4), lit1: mix(isle[1], isle[0], 0.6), lit2: hour.isleLit,
     sea0: sea[0], sea1: sea[1], sea2: sea[2], wave: hour.wave, road: hour.road, foam: hour.foam, shallow: mix(sea[2], hour.foam, 0.28),
     sand0: sand[0], sand1: sand[1], sand2: sand[2], leaf0: leaf[0], leaf1: leaf[1], leaf2: leaf[2],
-    house: hour.house, roof: hour.roof, sail: mix(hour.lit, '#8c8a84', 0.5), lamp: hour.lamp, bloom: towards(mix(hour.roof, hour.foam, 0.6), BLOOM, BLOOM.share), wood: isBeach ? mix(sand[2], '#14131a', 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45), bird: mix(hour.belly, '#14131a', 0.35),
+    house: hour.house, roof: hour.roof, sail: mix(hour.lit, '#8c8a84', 0.5), lamp: hour.lamp, bloom: towards(mix(hour.roof, hour.foam, 0.6), BLOOM, BLOOM.share), wood: isSandy ? mix(sand[2], '#14131a', 0.38) : mix(mix(mix(hour.roof, hour.lawn[2], 0.55), hour.belly, 0.4), dark, 0.45), bird: mix(hour.belly, '#14131a', 0.35),
     stone0: over(stone), stone1: over(mix(stone, hour.belly, 0.42)), rose0: over(rose), rose1: over(mix(rose, hour.belly, 0.45)), dome0: over(mix(lead, hour.lit, 0.45)), dome1: over(mix(lead, dark, 0.22)),
     pine0: pine(grown[1]), pine1: pine(grown[2]), iron: mix(mix(sand[2], hour.belly, 0.4), dark, 0.55), pave: mix(stone, sand[0], 0.5), pool: mix(sky[2], sky[3], 0.5),
     rain: mix(hour.foam, sky[3], 0.25), flake: phase === 'night' ? '#7c86a0' : '#8c9098', fog: mix(hour.lit, sky[3], 0.45),
@@ -204,7 +204,7 @@ export function inksSeen(sky: Sky, scheme: Scheme): Inks {
   const weathered = inWeather(inSeason(HOURS[sky.phase], sky.season ?? 'summer', sky.phase), sky.weather, sky.phase)
   const snowed = isWhite(sky) ? inSnow(weathered, sky.phase) : weathered
   const grown = inWeather(HOURS[sky.phase], sky.weather, sky.phase).leaf
-  const inks = named(isBeach(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === 'fog', isBeach: isBeach(sky) })
+  const inks = named(isSandy(sky) ? snowed : { ...snowed, sand: snowed.lawn }, sky.phase, { grown, isLost: sky.weather === 'fog', isSandy: isSandy(sky) })
 
   return Object.fromEntries(INK_NAMES.map(name => [name, scheme === 'light' ? pastel(inks[name]) : LIGHTS.includes(name) || TOWN.includes(name) ? inks[name] : calm(inks[name])])) as unknown as Inks
 }

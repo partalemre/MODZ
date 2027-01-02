@@ -447,7 +447,7 @@ declare module 'claude-code' {
       // The chat pane's width in cells as heard beside the prompt (hooks/backdrop.tsx): the world's sun keeps over it.
       room: number
       // The sky the backdrop drew (hooks/backdrop.tsx), for the MODZ hub's village to show the same one.
-      sky: { phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' | 'storm'; season?: 'spring' | 'summer' | 'autumn' | 'winter'; where?: 'istanbul' | 'tropic' | 'north' | 'coast'; force?: 0 | 1 | 2; moon?: number; isWhite?: boolean } | null
+      sky: { phase: 'dawn' | 'day' | 'dusk' | 'night'; at: number; weather?: 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' | 'snow' | 'storm'; season?: 'spring' | 'summer' | 'autumn' | 'winter'; where?: 'istanbul' | 'ankara' | 'izmir' | 'london' | 'paris' | 'berlin' | 'newyork' | 'sanfrancisco' | 'tokyo' | 'tropic' | 'north' | 'desert' | 'mountain' | 'plain' | 'coast'; force?: 0 | 1 | 2; moon?: number; isWhite?: boolean } | null
       // The session strip's own count (hooks/strip-svg.ts): tokens, agent time, turns, the last turn's cost.
       // `turnAt`: when the main loop's turn under way began, 0 between turns, so the time shown runs with it.
       tally: { tokens: number; busyMs: number; turns: number; lastCost: number; costBefore: number; turnAt?: number }

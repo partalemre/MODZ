@@ -90,8 +90,9 @@ const BAND = 24
 const aurora = (): string =>
   RIBBONS.map(({ ink, d, late }) => `<g class="b-veil" style="animation-delay:-${late}s" fill="none" stroke="${ink}"><path stroke-width="3" opacity=".5" d="${d}"/>${BANDS.map((alpha, i) => `<path transform="translate(0,${-(i + 0.5) * BAND})" stroke-width="${BAND}" opacity="${alpha}" d="${d}"/>`).join('')}</g>`).join('')
 
-/** What swims by, `seconds` placing each on its round: the whale far out, behind the boats (none comes into the strait at Istanbul), the dolphins before them. */
-export const swimmers = (sky: Sky, seconds: number): { far: string; near: string } => (isCalm(sky) ? { far: sky.where === 'istanbul' ? '' : whale(seconds), near: dolphins(seconds) } : { far: '', near: '' })
+/** What swims by, `seconds` placing each on its round: the whale far out, behind the boats (none comes into a strait), the dolphins before them; nothing in a river or a lake. `sea`: what water it is (backdrop-places.ts). */
+export const swimmers = (sky: Sky, seconds: number, sea: 'open' | 'strait' | 'none'): { far: string; near: string } =>
+  isCalm(sky) && sea !== 'none' ? { far: sea === 'open' ? whale(seconds) : '', near: dolphins(seconds) } : { far: '', near: '' }
 
 const FAIR: readonly (Sky['weather'])[] = [undefined, 'clear', 'cloudy']
 /** What is up in the sky on some days only, behind everything that flies. */

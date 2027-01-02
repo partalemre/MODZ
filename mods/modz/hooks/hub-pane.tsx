@@ -32,6 +32,8 @@ export type HubActions = {
   onCopy: (text: string, press: unknown) => unknown
   // Sends Claude a request the person pressed for, as their own words.
   onAsk: (text: string) => unknown
+  // Hands a press back to the mod whose row it stands on, as a press on its page is.
+  onAct: (pane: string, action: string) => unknown
   // Opens the restore points at the one that takes back what was asked at `askedAt`; the yes is given there.
   onUndoLast: (askedAt: number) => unknown
 }

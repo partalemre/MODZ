@@ -521,9 +521,11 @@ function metersOf(value) {
   return meters.length === 0 ? undefined : meters.slice(0, METERS_MAX);
 }
 function requestOf(value) {
-  const { label, text } = value ?? {};
-  const [named, said] = [textOf$5(label, TITLE_MAX$2), textOf$5(text, DETAIL_MAX)];
-  return named === undefined || said === undefined ? undefined : { label: named, text: said };
+  const { label, text, act, note, isBusy } = value ?? {};
+  const [named, said, asked, why] = [textOf$5(label, TITLE_MAX$2), textOf$5(text, DETAIL_MAX), textOf$5(act, TITLE_MAX$2), textOf$5(note, DETAIL_MAX)];
+  if (named === undefined || said === undefined && asked === undefined)
+    return;
+  return { label: named, ...said === undefined ? { act: asked } : { text: said }, ...why === undefined ? {} : { note: why }, ...isBusy === true ? { isBusy: true } : {} };
 }
 function cardOf$3(value) {
   if (typeof value !== "object" || value === null)
@@ -3756,6 +3758,35 @@ function shortRow(ui, view, row) {
     maxLines: 1
   }, value));
 }
+function askLines(ui, view, row) {
+  const { Box, Button, Text } = ui;
+  const { pane } = row.entry;
+  const ask = row.card?.ask;
+  if (ask === undefined || view.isWorking)
+    return [];
+  if (ask.isBusy)
+    return [h(Text, {
+      key: `ask-busy-${pane}`,
+      dimColor: true
+    }, ask.label)];
+  const press = () => ask.text === undefined ? view.actions.onAct(pane, ask.act ?? "") : view.actions.onAsk(ask.text);
+  return [
+    ask.note === undefined ? null : h(Box, {
+      key: `ask-note-${pane}`,
+      paddingTop: 1
+    }, h(Text, null, ask.note)),
+    h(Box, {
+      key: `ask-row-${pane}`,
+      flexDirection: "row",
+      paddingTop: 1
+    }, h(Button, {
+      key: `ask-${pane}`,
+      label: ask.label,
+      variant: "secondary",
+      onPress: press
+    }))
+  ];
+}
 const meteredRow = (view) => view.isEditing ? null : view.rows.find((row) => row.card?.meters !== undefined && !nowRows(view).some((item) => item.row.entry.pane === row.entry.pane)) ?? null;
 function meterArea(ui, view) {
   const { Box, Svg, Text } = ui;
@@ -3792,7 +3823,7 @@ function meterArea(ui, view) {
   return h(Box, {
     key: "meters",
     flexDirection: "column"
-  }, rowBox(ui, view, { row, under: meters }));
+  }, rowBox(ui, view, { row, under: [...meters, ...askLines(ui, view, row)] }));
 }
 function lineText(ui, opts) {
   const { Text } = ui;
@@ -3804,7 +3835,7 @@ function lineText(ui, opts) {
   }, ` · ${line.value}`));
 }
 function nowRow(ui, view, item) {
-  const { Box, Button, Text } = ui;
+  const { Text } = ui;
   const { row } = item;
   const pane = row.entry.pane;
   const card = row.card;
@@ -3815,18 +3846,7 @@ function nowRow(ui, view, item) {
     key: `now-${pane}-more`,
     dimColor: true
   }, hubWords().more(item.more))] : [];
-  const ask = item.needsYou && !view.isWorking ? card?.ask : undefined;
-  const button = ask === undefined ? [] : [h(Box, {
-    key: `ask-row-${pane}`,
-    flexDirection: "row",
-    paddingTop: 1
-  }, h(Button, {
-    key: `ask-${pane}`,
-    label: ask.label,
-    variant: "secondary",
-    onPress: () => view.actions.onAsk(ask.text)
-  }))];
-  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...button] });
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more, ...item.needsYou ? askLines(ui, view, row) : []] });
 }
 function heading(ui, opts) {
   const { Text } = ui;
@@ -18002,6 +18022,7 @@ const EN = {
   copied: "Copied: paste it into your message box.",
   notCopied: "Could not copy; select the line and copy it yourself.",
   worthSummarizing: "worth summarizing now",
+  memoryFilling: "This chat’s memory is filling up. A summary makes room, and the chat goes on.",
   cacheRead: (tokens) => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`
 };
 const TR = {
@@ -18017,6 +18038,7 @@ const TR = {
   copied: "Kopyalandı: mesaj kutuna yapıştır.",
   notCopied: "Kopyalanamadı; satırı seçip kendin kopyala.",
   worthSummarizing: "özetlemek iyi olur",
+  memoryFilling: "Sohbetin hafızası doluyor. Özetleyince yer açılır, sohbet kaldığı yerden sürer.",
   cacheRead: (tokens) => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`
 };
 const pageWords = () => pick({ en: EN, tr: TR });
@@ -20699,6 +20721,7 @@ function actionsOf($) {
     onIntroSeen: () => run("putting the first-time card away", () => introSeen($)),
     onCopy: (text, press) => run("copying a line", () => copy($, text, press)),
     onAsk: (text) => run("asking Claude", () => $.prompt.submit({ text, asUser: true })),
+    onAct: (page, action) => run(`handing ${action} to ${page}`, () => $.state.set(ACT, { page, action, at: Date.now() })),
     onUndoLast: (askedAt) => run("taking the last request back", () => undoLast($, askedAt))
   };
 }

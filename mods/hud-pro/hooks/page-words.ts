@@ -20,6 +20,8 @@ type PageWords = {
   notCopied: string
   cacheRead: (tokens: string) => string
   worthSummarizing: string
+  // Beside the hub's button: why, and that nothing is lost.
+  memoryFilling: string
 }
 
 const EN: PageWords = {
@@ -35,6 +37,7 @@ const EN: PageWords = {
   copied: 'Copied: paste it into your message box.',
   notCopied: 'Could not copy; select the line and copy it yourself.',
   worthSummarizing: 'worth summarizing now',
+  memoryFilling: 'This chat’s memory is filling up. A summary makes room, and the chat goes on.',
   cacheRead: tokens => `Besides these, ${tokens} tokens were read from the chat kept ready (cache).`,
 }
 
@@ -51,6 +54,7 @@ const TR: PageWords = {
   copied: 'Kopyalandı: mesaj kutuna yapıştır.',
   notCopied: 'Kopyalanamadı; satırı seçip kendin kopyala.',
   worthSummarizing: 'özetlemek iyi olur',
+  memoryFilling: 'Sohbetin hafızası doluyor. Özetleyince yer açılır, sohbet kaldığı yerden sürer.',
   cacheRead: tokens => `Bunlara ek olarak ${tokens} token hazır tutulan sohbetten (cache) okundu.`,
 }
 

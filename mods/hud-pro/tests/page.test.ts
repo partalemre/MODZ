@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { breakdowns, BREAKDOWN, compactions, opens, start, stubSession, USAGE } from './stubs'
+import { breakdowns, BREAKDOWN, compactions, memoryAt, opens, start, stubSession, USAGE } from './stubs'
 
 // The Usage page the MODZ hub draws in its own pane: /hud full and a meter mod's ask go to the hub, the stage closes
 // this mod's pane and reads the breakdown outside any drawing, and a press on the page (modz.act) does what the
@@ -109,4 +109,24 @@ test('a press for another page, or one that is not well formed, does nothing', {
   expect(compactions.count).toBe(0)
   expect(await json($, 'hp-range')).toBeNull()
   expect(await json($, 'sb-heard')).toEqual([])
+})
+
+test('a summary asked from the hub: the card says it runs, then shows the room it made and offers no more', { plugins: [HUB, BUDGET] } as any, async ($: any, on: any) => {
+  const usage = { ...USAGE, context: memoryAt(150_000, 75) }
+  const clock = stubSession(on, usage)
+  const cards: any[] = []
+  on('state.set', { plugin: 'hud-pro', key: 'hub' }, (_: any, e: any, next: any) => (cards.push(e.value), next(e)))
+  await start($, 'desktop')
+  expect(cards.at(-1)).toMatchObject({ tone: 'idle', ask: { label: 'Şimdi özetle', act: 'compact' } })
+  expect(cards.at(-1).meters.at(-1)).toMatchObject({ left: 25, tone: 'warn' })
+
+  // What the engine reads once the chat is a summary.
+  usage.context = memoryAt(38_000, 19)
+  await run($, 'hub-act', JSON.stringify({ action: 'compact' }))
+  await clock.advance(2)
+
+  expect(compactions.count).toBe(1)
+  expect(cards.some(card => card.ask?.isBusy === true)).toBe(true)
+  expect(cards.at(-1).ask).toBeUndefined()
+  expect(cards.at(-1).meters.at(-1)).toMatchObject({ left: 81, tone: 'idle' })
 })

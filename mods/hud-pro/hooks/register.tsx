@@ -6,7 +6,7 @@ import { HIDDEN_KEY, onCommand } from './command'
 import { forecastsFrom, forgetBreakdown } from './context'
 import { breakdownView, onDraw } from './draw-hook'
 import { accountHistory, addSample, hasLimitsMoved, isHistory, mergeHistory } from './history'
-import { EMPTY_HUB, HUB_PANE, hubOf, metersOf } from './hub'
+import { writeHub } from './hub-hooks'
 import { setLang } from './lang'
 import { withMemory } from './memory'
 import { gaugeViews } from './model'
@@ -30,7 +30,6 @@ const usageAtom = atom({ plugin: 'hud-pro', key: 'usage' } as const, null)
 const hiddenAtom = atom({ plugin: 'hud-pro', key: 'isHidden' } as const, false)
 const historyAtom = atom({ plugin: 'hud-pro', key: 'history' } as const, [])
 const contextTurnsAtom = atom({ plugin: 'hud-pro', key: 'contextTurns' } as const, [])
-const hubAtom = atom({ plugin: 'hud-pro', key: 'hub' } as const, EMPTY_HUB)
 const noticesAtom = atom({ plugin: 'hud-pro', key: 'notices' } as const, [])
 const paceAtom = atom({ plugin: 'hud-pro', key: 'pace' } as const, null)
 
@@ -50,16 +49,6 @@ async function record($: EngineInterface, fresh: HudUsage): Promise<void> {
   if (!hasLimitsMoved(before.at(-1), after.at(-1))) return
   const stored = await $.store.get(HISTORY_KEY)
   await $.store.set(HISTORY_KEY, mergeHistory(isHistory(stored) ? stored : [], after))
-}
-
-// The MODZ card: written once at the start, then only when what it shows changes.
-async function writeHub($: EngineInterface, usage: HudUsage, isFirst = false): Promise<void> {
-  const nowMs = await $.clock.now()
-  const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs })
-  const meters = metersOf(usage)
-  const current = await read($, hubAtom)
-  if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone && isSame(current.meters ?? [], meters)) return
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, ...(meters.length === 0 ? {} : { meters }), at: nowMs }))
 }
 
 async function noticeHigh($: EngineInterface, fresh: HudUsage): Promise<void> {

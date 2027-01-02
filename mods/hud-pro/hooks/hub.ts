@@ -5,7 +5,7 @@ import type { Pace } from './pace'
 import { pageWords } from './page-words'
 import { usageWords } from './usage-words'
 import { longLabels, paceWords, words } from './words'
-import type { HubCard, HubMeter, HubTone, HudGauge, HudUsage } from '../types'
+import type { HubAsk, HubCard, HubMeter, HubTone, HudGauge, HudUsage } from '../types'
 
 // The MODZ main panel's view of this mod (DESIGN.md §9): a one-line card under `hub`, and the
 // open request it writes to `modz.open` when its row is pressed.
@@ -52,7 +52,9 @@ export function hubOf(usage: HudUsage | null, told: { pace: Pace | null; nowMs: 
   const five = gauges.find(gauge => gauge.id === FIVE_HOUR)?.percent ?? 0
   const memory = memoryWarning(usage)
 
-  return { detail: [...detail, ...(memory === '' ? [] : [memory])].join(' · '), tone: memory !== '' && hubTone(five) === 'idle' ? 'warn' : hubTone(five) }
+  // A long chat sits past that point for hours and works on: the memory is said, and offered a summary (askOf), but it
+  // does not wait for the person, so it raises no alarm.
+  return { detail: [...detail, ...(memory === '' ? [] : [memory])].join(' · '), tone: hubTone(five) }
 }
 
 const upperFirst = (text: string): string => text.slice(0, 1).toLocaleUpperCase(lang() === 'tr' ? 'tr' : 'en') + text.slice(1)
@@ -70,8 +72,15 @@ export function metersOf(usage: HudUsage | null): HubMeter[] {
   })
 }
 
-// The chat's memory past the point where summarizing pays: said on the card, in the warning tone, since the line
-// above the message box that used to say it is not drawn in the world look.
+// The press that makes room: offered from where summarizing pays, and said as under way while it runs.
+export function askOf(usage: HudUsage | null, isCompacting: boolean): HubAsk | undefined {
+  if (isCompacting) return { label: words().compacting, act: 'compact', isBusy: true }
+
+  return memoryWarning(usage) === '' ? undefined : { label: words().compactNow, act: 'compact', note: pageWords().memoryFilling }
+}
+
+// The chat's memory past the point where summarizing pays: said on the card, since the line above the message box that
+// used to say it is not drawn in the world look.
 function memoryWarning(usage: HudUsage | null): string {
   const memory = usage?.gauges.find(gauge => gauge.id === CONTEXT)
   if (memory === undefined || memory.percent < CONTEXT_WARN) return ''

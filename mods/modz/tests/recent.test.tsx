@@ -68,6 +68,7 @@ test('a card brings its allowances and its offer whole, and nothing malformed', 
   expect(read({ meters: 'x' })?.meters).toBeUndefined()
   expect(read({ ask: { label: 'Fix', text: 'Fix it' } })?.ask).toEqual({ label: 'Fix', text: 'Fix it' })
   expect(read({ ask: { label: 'Fix' } })?.ask).toBeUndefined()
+  expect(read({ ask: { label: 'Sum', act: 'compact', note: 'Full', isBusy: 'yes' } })?.ask).toEqual({ label: 'Sum', act: 'compact', note: 'Full' })
 })
 
 // The mods whose word the hub reads here, each writing its own; a test plugin holds no outside names.
@@ -101,6 +102,15 @@ const planSteps = { name: 'plan-steps', register(on: any) {
 const savvy = { name: 'savvy-progress', register(on: any) {
   on('command.run', { command: 'turn' }, async ($: any, e: any) => {
     await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { isWorking: e.args === 'on', asks: [] })
+
+    return { text: '' }
+  })
+} }
+
+const hudPro = { name: 'hud-pro', register(on: any) {
+  on('command.run', { command: 'memory' }, async ($: any, e: any) => {
+    const ask = e.args === 'busy' ? { label: 'Özetleniyor…', act: 'compact', isBusy: true } : { label: 'Şimdi özetle', act: 'compact', note: 'Sohbetin hafızası doluyor.' }
+    await $.state.set({ plugin: 'hud-pro', key: 'hub' }, { pane: 'usage', detail: '', tone: 'idle', at: 1, meters: [{ label: 'Sohbet hafızası', left: 24, tone: 'warn' }], ask })
 
     return { text: '' }
   })
@@ -192,4 +202,27 @@ test('a plan left halfway is sent on with one press, and only while Claude rests
   await $.command.run({ command: 'turn', args: 'off' })
   await ui.press({ key: 'carry-on' })
   expect(sent).toEqual(['Plana kaldığın yerden devam et.'])
+})
+
+test('a filling memory offers a summary under its bar, without an alarm; the press goes back to its mod', { timeoutMs: 20_000, plugins: [hudPro, savvy] }, async ($: any, on: any) => {
+  const { acts, sent } = await atWork($, on)
+  await $.command.run({ command: 'turn', args: 'off' })
+  await $.command.run({ command: 'memory', args: '' })
+  const ui = await $.ui.mount(PANE)
+  const words = await shown(ui)
+  expect(words).toContain('Sohbetin hafızası doluyor.')
+  expect(words).toContain('Claude hazır')
+  expect(words).not.toContain('Seni bekleyenler')
+
+  await ui.press({ key: 'ask-usage' })
+  expect(acts).toEqual([{ page: 'usage', action: 'compact', at: expect.any(Number) }])
+  expect(sent).toEqual([])
+
+  await $.command.run({ command: 'memory', args: 'busy' })
+  expect(await ui.find({ key: 'ask-usage' })).toBeUndefined()
+  expect(await shown(ui)).toContain('Özetleniyor…')
+
+  await $.command.run({ command: 'memory', args: '' })
+  await $.command.run({ command: 'turn', args: 'on' })
+  expect(await ui.find({ key: 'ask-usage' })).toBeUndefined()
 })

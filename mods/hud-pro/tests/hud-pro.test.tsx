@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { compact, costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
-import { hubOf, isOwnOpen } from '../hooks/hub'
+import { askOf, hubOf, isOwnOpen } from '../hooks/hub'
 import { pageWords } from '../hooks/page-words'
 import { categoryLabel, spacedUnits } from '../hooks/words'
 import { setLang } from '../hooks/lang'
@@ -237,10 +237,14 @@ test('the MODZ card adds the forecast to the window it reads: when it runs out b
   // Too few readings: no forecast, no words.
   expect(hubOf(usage, { pace: { ...ends, readings: 1, perHour: null, fullAt: null }, nowMs }).detail).toBe('5 saatlik haktan %40 kaldı')
   expect(hubOf(usage).detail).toBe('5 saatlik haktan %40 kaldı')
-  // The chat's memory past the point where summarizing pays is said on the card, in the warning tone.
+  // The chat's memory past the point where summarizing pays is said on the card with the press that makes room, and raises
+  // no alarm: a long chat works on for hours past that point.
   const tight = { gauges: [...usage.gauges, { id: 'context', percent: 72 }] } as any
   expect(hubOf(tight).detail).toBe('5 saatlik haktan %40 kaldı · sohbet hafızası %72, özetlemek iyi olur')
-  expect(hubOf(tight).tone).toBe('warn')
+  expect(hubOf(tight).tone).toBe('idle')
+  expect(askOf(tight, false)).toMatchObject({ label: 'Şimdi özetle', act: 'compact', note: expect.stringContaining('doluyor') })
+  expect(askOf(tight, true)).toEqual({ label: 'Özetleniyor…', act: 'compact', isBusy: true })
+  expect(askOf(usage, false)).toBeUndefined()
   expect(hubOf({ gauges: [...usage.gauges, { id: 'context', percent: 40 }] } as any).detail).toBe('5 saatlik haktan %40 kaldı')
 })
 

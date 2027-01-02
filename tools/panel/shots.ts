@@ -117,6 +117,12 @@ function spent(now: number, tr: boolean): Record<string, Record<string, unknown>
   }
 }
 
+// A long chat whose memory is filling up, its last request just done.
+function filling(now: number, tr: boolean, ask: Any): Record<string, Record<string, unknown>> {
+  const bars = meters(tr).map((meter, i) => (i === 2 ? { ...meter, left: 24, tone: 'warn' } : meter))
+  return { ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, modz: ended(now, tr), 'hud-pro': { ...card('usage', '', 'idle', { meters: bars, ask }), host: true } }
+}
+
 export const SHOTS: Shot[] = [
   { name: 'first-run', isFirstRun: true, isNew: true },
   { name: 'opened', isReal: true, isNew: true },
@@ -124,6 +130,8 @@ export const SHOTS: Shot[] = [
   { name: 'back', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, modz: ended(now, tr) }) },
   { name: 'halfway', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, 'plan-steps': { hub: { ...plan(now, tr).hub, tone: 'idle', live: undefined } }, modz: ended(now, tr) }) },
   { name: 'failed', says: (now, tr) => ({ ...quiet(tr), 'savvy-progress': { ...self(now, false), ...card('agents', '', 'idle') }, modz: ended(now, tr), 'test-badge': card('tests', tr ? '42 testten 2’si düştü' : '2 of 42 tests failed', 'bad', { ask: { label: tr ? 'Claude düzeltsin' : 'Ask Claude to fix it', text: 'x' } }) }) },
+  { name: 'filling', says: (now, tr) => filling(now, tr, { label: tr ? 'Şimdi özetle' : 'Summarize now', act: 'compact', note: tr ? 'Sohbetin hafızası doluyor. Özetleyince yer açılır, sohbet kaldığı yerden sürer.' : 'This chat’s memory is filling up. A summary makes room, and the chat goes on.' }) },
+  { name: 'summarizing', says: (now, tr) => filling(now, tr, { label: tr ? 'Özetleniyor…' : 'Summarizing…', act: 'compact', isBusy: true }) },
   { name: 'busy', says: busy },
   { name: 'village', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'day', at: 0.35, season: 'summer' }) },
   { name: 'village-crowd', isWorld: true, says: (now, tr) => under(busy(now, tr), { phase: 'dusk', at: 0.4, season: 'summer' }, crowd(tr)) },

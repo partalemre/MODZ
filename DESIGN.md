@@ -444,8 +444,11 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   noktasını açar). Claude çalışırken çizilmez. Sohbet başına bir kayıt `$.store`'da (`recent`) kalır, en çok 40 sohbet.
 - **Kalan hak (`meters`):** kart en çok üç ölçü verebilir; hub bunları pil gibi çizer, çubuk **kalanı** gösterir. Panel
   dar ise (`METER_COLUMNS`) çubuk çizilmez, ad ve sayı kalır.
-- **Kartın istediği iş (`ask`):** kart `{ label, text }` verirse satırın altında bir düğme çıkar; basınca `text`
-  kişinin mesajı olarak gönderilir. Claude çalışırken çizilmez. Bugün yazan: test-badge ("Claude düzeltsin").
+- **Kartın istediği iş (`ask`):** kart bir düğme verebilir; satırın altında çıkar, Claude çalışırken çizilmez. `text`
+  varsa basınca kişinin mesajı olarak gönderilir (test-badge: "Claude düzeltsin"); `act` varsa `modz.act` ile moda geri
+  verilir (hud-pro: hafızanın %70'i dolunca "Şimdi özetle"). `note` nedenini tek cümleyle söyler; `isBusy` iş sürerken
+  düğmenin yerine sözünü bırakır ("Özetleniyor…"). Dolan hafıza alarm değildir: uzun sohbet o hâlde saatlerce çalışır,
+  cümle "1 şey seni bekliyor" demez (2027-01-02).
 - **Tanıtım kartı (`lead-desk.tsx`):** panelin ne işe yaradığını üç cümlede söyler; "Anladım" denene dek en üstte durur,
   sonra bir daha çıkmaz (`$.store` `isIntroSeen`).
 - **"Şu an" alanı:** cümlenin altında, bölümlerin üstünde (`now.ts`). Sıra: kendi başlığı altında **Seni bekleyenler**:
@@ -514,7 +517,7 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'   // lo · Iris · Moss · Amber · Flare
 type HubLine = { label: string; since?: number; value?: string }   // ne çalışıyor · ne zamandan beri (ms) · kısa gerçek
 type HubMeter = { label: string; left: number; tone: 'idle' | 'warn' | 'bad' }   // kalan yüzde, 0-100
-type HubAsk = { label: string; text: string }   // düğmenin sözü · gönderilecek mesaj
+type HubAsk = { label: string; text?: string; act?: string; note?: string; isBusy?: true }   // düğmenin sözü · gönderilecek mesaj ya da moda dönecek iş · nedeni
 type HubLive = { lines: HubLine[]; more?: number }
 type HubCard = { pane: string; detail: string; tone: HubTone; at: number
                  title?: string; hint?: string; icon?: string; section?: 'work' | 'safety' | 'meter'; badge?: string

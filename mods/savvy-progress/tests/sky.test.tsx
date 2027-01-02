@@ -35,25 +35,23 @@ const seen = (sky: Sky, scheme: Scheme, name: InkName): string => seenOf([TIDEMA
 // A colour is a whole step of a channel once drawn, so a hair under the line is on it.
 const HAIR = 0.03
 
-test('through the glass body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones, at every hour, weather and season', () => {
-  for (const scheme of ['dark', 'light'] as const) {
-    for (const phase of PHASES) {
-      for (const weather of WEATHERS) {
-        for (const season of SEASONS) {
-          for (const ground of GROUNDS_SEEN) {
+// A test for each window and ground: the time limit is one pair's own.
+for (const scheme of ['dark', 'light'] as const)
+  for (const ground of GROUNDS_SEEN)
+    test(`through the glass body text keeps AA over every ink of the shore and dim text 4:1 over the wide ones, at every hour, weather and season (${scheme}, ${JSON.stringify(ground)})`, () => {
+      for (const phase of PHASES)
+        for (const weather of WEATHERS)
+          for (const season of SEASONS) {
             const sky: Sky = { phase, at: 0.5, weather, season, ...ground }
-            for (const name of INK_NAMES) {
-              const where = `${scheme} ${phase} ${weather} ${season} ${JSON.stringify(ground)} ${name} ${seen(sky, scheme, name)}`
-              expect(contrast(seen(sky, scheme, name), TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? LARGE_MIN : AA) - HAIR)
-              if (WIDE.includes(name)) expect(contrast(seen(sky, scheme, name), DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
+            const inks = INK_NAMES.map(name => [name, seen(sky, scheme, name)] as const)
+            for (const [name, ink] of inks) {
+              const where = `${scheme} ${phase} ${weather} ${season} ${name} ${ink}`
+              expect(contrast(ink, TEXT[scheme]), where).toBeGreaterThanOrEqual((LIGHTS.includes(name) ? LARGE_MIN : AA) - HAIR)
+              if (WIDE.includes(name)) expect(contrast(ink, DIM[scheme]), `dim: ${where}`).toBeGreaterThanOrEqual(DIM_MIN - HAIR)
             }
             expect(Math.max(gapOf(seen(sky, scheme, 'sky0'), PAGE[scheme]), gapOf(seen(sky, scheme, 'sky3'), PAGE[scheme])), `${scheme} ${phase} ${weather}`).toBeGreaterThanOrEqual(SEEN_GAP)
           }
-        }
-      }
-    }
-  }
-})
+    })
 
 test('in the dark each hour of a clear sky is told apart by its colours, and day is the lightest', () => {
   const skies = PHASES.map(phase => (['sky0', 'sky1', 'sky2', 'sky3'] as const).map(name => seen({ phase, at: 0.5 }, 'dark', name)))

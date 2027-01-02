@@ -74,9 +74,12 @@ test('the first-time card stands at the top until it is read, and never again', 
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /Bu panel ne işe yarar/ })).toBeDefined()
+  // Until then each row says what it is for.
+  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeDefined()
 
   await ui.press({ key: 'intro-done' })
   expect(await ui.find({ key: 'intro-done' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeUndefined()
   expect(kept.isIntroSeen).toBe(true)
 })
 

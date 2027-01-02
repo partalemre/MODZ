@@ -109,6 +109,11 @@ const savvy = { name: 'savvy-progress', register(on: any) {
 const textOf = (node: any): string => (typeof node === 'string' ? node : (node?.children ?? []).map(textOf).join(''))
 const shown = async (ui: any) => (await ui.findAll({ type: 'Text' })).map(textOf)
 
+// What a turn came to is kept after the turn has ended, without holding it: give that work its turns.
+const settle = async ($: any) => {
+  for (let turn = 0; turn < 40; turn++) await $.command.run({ command: 'wait', args: '' })
+}
+
 async function atWork($: any, on: any) {
   const sent: string[] = []
   const acts: any[] = []
@@ -126,7 +131,7 @@ async function atWork($: any, on: any) {
 
     return { text: e.text }
   })
-  on('turn.complete', () => ({}))
+  on('turn.complete', (_: unknown, e: { answer: string }) => ({ text: e.answer }))
   on('state.set', { plugin: 'modz', key: 'act' }, (_: unknown, e: any, next: any) => {
     acts.push(e.value)
 
@@ -149,6 +154,7 @@ test('once Claude stops, the hub says what was asked and which files came of it,
   await $.command.run({ command: 'wrote', args: '' })
   await $.command.run({ command: 'points', args: '' })
   await $.turn.complete({ turnId: 't', reason: 'answer', answer: 'Bitti.' })
+  await settle($)
 
   const seen = await shown(ui)
   for (const line of ['Sıra sende', 'Son isteğin', 'Giriş sayfasını düzelt', '1 dosya değişti']) expect(seen).toContain(line)
@@ -163,6 +169,7 @@ test('while a turn runs the last request steps aside, and a failing test is not 
   const { sent } = await atWork($, on)
   await $.prompt.submit({ text: 'Giriş sayfasını düzelt' })
   await $.turn.complete({ turnId: 't', reason: 'answer', answer: 'Bitti.' })
+  await settle($)
   await $.command.run({ command: 'fell', args: '' })
   await $.command.run({ command: 'turn', args: 'on' })
   const ui = await $.ui.mount(PANE)
